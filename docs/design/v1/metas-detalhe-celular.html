@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta no celular — TomorrowPath</title>
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+  /* --- Casca do app (igual nas telas do D1c) ------------------------------------------------ */
+  .app {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-3);
+    border-right: var(--line-width) solid var(--border);
+  }
+  .nav__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    color: var(--fg);
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+  }
+  .nav__brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .nav__brand .brand-night,
+  :root[data-theme="dark"] .nav__brand .brand-day {
+    display: none;
+  }
+  :root[data-theme="dark"] .nav__brand .brand-night {
+    display: block;
+  }
+  .nav__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0 0 var(--space-3);
+    list-style: none;
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .nav__list:last-of-type {
+    border-bottom: 0;
+  }
+  .nav__link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .nav__link .icon {
+    color: var(--fg-muted);
+  }
+  .nav__link:hover {
+    background: var(--surface-3);
+  }
+  .nav__link[aria-current="page"] {
+    background: var(--accent-wash);
+    box-shadow: inset var(--line-strong) 0 0 var(--accent);
+    font-weight: var(--weight-semibold);
+  }
+  .nav__link[aria-current="page"] .icon {
+    color: var(--accent);
+  }
+  .nav__foot {
+    margin-top: auto;
+  }
+  .page {
+    width: 100%;
+    max-width: 1120px;
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+  @media (max-width: 899px) {
+    .app {
+      grid-template-columns: 1fr;
+    }
+    .nav {
+      flex-direction: row;
+      align-items: center;
+      overflow-x: auto;
+      padding: var(--space-2) var(--space-3);
+      border-right: 0;
+      border-bottom: var(--line-width) solid var(--border);
+    }
+    .nav__list {
+      display: flex;
+      padding: 0;
+      border: 0;
+    }
+    .nav__foot {
+      margin-top: 0;
+    }
+    .page {
+      padding: var(--space-4) var(--space-3);
+    }
+  }
+
+  /* Link solto (fora de frase): alvo cheio como um botão. */
+  .link-target {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+  /* Celular (até 719 px, como em tokens.css): os rituais vão para a .bottom-nav do ui-kit e as
+     áreas ficam numa faixa no topo, para Metas e Salas continuarem a um toque. */
+  @media (max-width: 719px) {
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-1);
+      padding: var(--space-2) var(--gutter) 0;
+      background: var(--bg);
+    }
+    .nav__list--rituais,
+    .nav__foot {
+      display: none;
+    }
+    .nav__list--areas {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .nav__list--areas .nav__link {
+      justify-content: center;
+      min-height: var(--target-min);
+      border-radius: 0;
+      font-size: var(--step--1);
+    }
+    .nav__list--areas .nav__link[aria-current="page"] {
+      box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+    }
+    .page {
+      padding: var(--space-3) var(--gutter) calc(var(--bottom-nav-height) + var(--space-5));
+    }
+  }
+  /* --- Meta aberta ---------------------------------------------------------------------------- */
+  .crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    font-size: var(--step--1);
+  }
+  .goal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: var(--space-2) 0 var(--space-4);
+  }
+  .goal-head__title {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .goal-head__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    color: var(--fg-muted);
+  }
+
+  /* O percurso ganha mais altura que no kit: rótulos dos marcos em cima, escala embaixo. */
+  .goal .goal__path {
+    min-width: 760px;
+  }
+  .goal__path .goal__milestone-label {
+    fill: var(--fg);
+    font-weight: var(--weight-medium);
+  }
+  .goal__scroll {
+    overflow-x: auto;
+    padding: var(--space-1) 0;
+  }
+  .goal__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .goal__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .key {
+    width: var(--space-5);
+    height: 0;
+    border-top: var(--line-strong) solid var(--path-done);
+  }
+  .key--ahead {
+    border-top-style: dashed;
+    border-top-color: var(--path-ahead);
+  }
+  .key--pace {
+    width: 0;
+    height: var(--space-3);
+    border-top: 0;
+    border-left: var(--line-strong) dotted var(--path-pace);
+  }
+  .key--slack {
+    height: var(--space-3);
+    border: 0;
+    border-radius: 2px;
+    background: var(--path-slack);
+  }
+
+  .goal-body {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+    align-items: start;
+  }
+  .goal-body__side {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .panel {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: var(--line-width) solid var(--border);
+  }
+  .panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  /* Custo e "Ver se cabe" */
+  .cost {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+  }
+  .cost div {
+    border-top: var(--line-width) solid var(--fg);
+    padding-top: var(--space-2);
+  }
+  .cost dt {
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .cost dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--step-3);
+    line-height: var(--leading-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .cost dd small {
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .fit {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--line-width) solid var(--border);
+  }
+  .fit__when {
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .fit__rows {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fit__row {
+    display: grid;
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+  .fit__row .status-pill {
+    justify-self: start;
+  }
+  .fit__row p {
+    font-size: var(--step-0);
+  }
+  .fit__row p + p {
+    margin-top: var(--space-1);
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .fit__way {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+
+  /* Marcos */
+  .milestones {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .milestones li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 40px;
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .milestones li:last-child {
+    border-bottom: 0;
+  }
+  .milestones .icon {
+    color: var(--fg);
+  }
+  .milestones li[data-state="next"] .icon {
+    color: var(--accent);
+  }
+  .milestones li[data-state="ahead"] .icon {
+    color: var(--status-neutral);
+  }
+  .milestones time,
+  .milestones .when {
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .sources {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--step--1);
+  }
+  .sources dt {
+    color: var(--fg-muted);
+  }
+  .sources dd {
+    margin: 0 0 var(--space-1);
+    font-size: var(--step-0);
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: var(--line-width) solid var(--border);
+  }
+  .choices p {
+    color: var(--fg-muted);
+    font-size: var(--step--1);
+    margin-right: auto;
+  }
+  @media (max-width: 1023px) {
+    .goal-body {
+      grid-template-columns: 1fr;
+    }
+  }
+  .goal__path--phone {
+    display: none;
+  }
+  @media (max-width: 719px) {
+    .goal,
+    .panel {
+      padding: var(--space-3);
+    }
+    .goal__path--desk {
+      display: none;
+    }
+    .goal .goal__path--phone {
+      display: block;
+      min-width: 0;
+    }
+    .goal__head .muted {
+      font-size: var(--step--1);
+    }
+    .goal__facts {
+      gap: var(--space-2) var(--space-4);
+    }
+    .panel__head .button {
+      width: 100%;
+    }
+    .choices p {
+      flex-basis: 100%;
+    }
+    .cost {
+      grid-template-columns: 1fr;
+    }
+    .fit__row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7.5 15a4.5 4.5 0 0 1 9 0"/><path d="M12 5v3M5.5 8.5l1.6 1.6M18.5 8.5l-1.6 1.6"/></symbol>
+    <symbol id="i-semana" viewBox="0 0 24 24"><path d="M4 20V11a2 2 0 0 1 4 0v9M10 20V11a2 2 0 0 1 4 0v9M16 20V11a2 2 0 0 1 4 0v9"/><path d="M2.5 20h19"/></symbol>
+    <symbol id="i-mes" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></symbol>
+    <symbol id="i-ano" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v14c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v14"/></symbol>
+    <symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-metas" viewBox="0 0 24 24"><path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.5 4 2.5 4h-11"/></symbol>
+    <symbol id="i-salas" viewBox="0 0 24 24"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9"/><path d="M3.5 20h17"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/></symbol>
+    <symbol id="i-aberto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-encerrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6"/></symbol>
+    <symbol id="i-retomar" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+    <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+    <symbol id="i-recarregar" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-fechada" viewBox="0 0 24 24"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9z"/><path d="M3.5 20h17M14.5 13.5v.1"/></symbol>
+    <symbol id="i-filme" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/></symbol>
+    <symbol id="i-serie" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12.5" rx="2"/><path d="m8.5 2.5 3.5 3.5 3.5-3.5"/></symbol>
+    <symbol id="i-curso" viewBox="0 0 24 24"><path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <nav class="nav" aria-label="Principal">
+    <a class="nav__brand" href="hoje.html">
+      <img class="brand-day" src="../../../assets/brand/tomorrowpath-simbolo.svg" alt="" width="28" height="28">
+      <img class="brand-night" src="../../../assets/brand/tomorrowpath-simbolo-invertida.svg" alt="" width="28" height="28">
+      TomorrowPath
+    </a>
+    <ul class="nav__list nav__list--rituais" aria-label="Rituais">
+      <li><a class="nav__link" href="hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+      <li><a class="nav__link" href="semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+      <li><a class="nav__link" href="mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+      <li><a class="nav__link" href="ano-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+    </ul>
+    <ul class="nav__list nav__list--areas" aria-label="Áreas">
+      <li><a class="nav__link" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+      <li><a class="nav__link" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+      <li><a class="nav__link" href="metas-lista-celular.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+      <li><a class="nav__link" href="salas-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+    </ul>
+    <div class="nav__foot">
+      <a class="nav__link" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    </div>
+  </nav>
+
+<main class="page" data-area="metas">
+    <a class="crumb" href="metas-lista-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-voltar"/></svg>Metas, área Cultura</a>
+
+    <header class="goal-head">
+      <div class="goal-head__title">
+        <h1>Ler 24 livros em 2026</h1>
+        <p class="goal-head__line">
+          <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span>
+          <span>De 01/01 a 31/12/2026</span>
+          <span>Folga de 1 livro para cada lado</span>
+        </p>
+      </div>
+    </header>
+
+    <!-- Elemento-assinatura: percurso com marcos, ritmo e folga. x(n) = 24 + 832·n/24 -->
+    <article class="goal" aria-labelledby="percurso-titulo">
+      <div class="goal__head">
+        <h2 id="percurso-titulo">19 de 24 livros</h2>
+        <p class="muted">Esperado para hoje: 19,5. Dentro da folga, de 18,5 a 20,5.</p>
+      </div>
+      <div class="goal__scroll">
+        <svg class="goal__path goal__path--desk" viewBox="0 0 880 150" role="img" aria-label="Percurso: 19 de 24 livros lidos. Ritmo esperado para hoje: 19,5, com folga de 18,5 a 20,5. Marcos em 6, 12 e 18 livros já passados; o último marco é 24 livros em 31/12.">
+          <!-- folga: 18,53 a 20,53 livros -->
+          <rect x="666.3" y="52" width="69.4" height="44" rx="4" style="fill:var(--path-slack);stroke:var(--path-pace)" stroke-width="1"/>
+          <path d="M682.7 74H856" style="stroke:var(--path-ahead)" stroke-width="2" stroke-dasharray="6 6"/>
+          <path d="M24 74H682.7" style="stroke:var(--path-done)" stroke-width="2"/>
+          <path d="M701 44V104" style="stroke:var(--path-pace)" stroke-width="2" stroke-dasharray="2 4"/>
+          <text x="712" y="122" text-anchor="start">ritmo hoje 19,5</text>
+          <!-- marcos -->
+          <g style="fill:var(--path-done);stroke:var(--path-done)" stroke-width="2">
+            <circle cx="24" cy="74" r="5"/><circle cx="232" cy="74" r="6"/><circle cx="440" cy="74" r="6"/><circle cx="648" cy="74" r="6"/>
+          </g>
+          <circle cx="856" cy="74" r="7" style="fill:var(--surface);stroke:var(--path-ahead)" stroke-width="2"/>
+          <text class="goal__milestone-label" x="232" y="30" text-anchor="middle">6 livros</text>
+          <text x="232" y="46" text-anchor="middle">14/03</text>
+          <text class="goal__milestone-label" x="440" y="30" text-anchor="middle">12 livros</text>
+          <text x="440" y="46" text-anchor="middle">21/06</text>
+          <text class="goal__milestone-label" x="648" y="30" text-anchor="middle">18 livros</text>
+          <text x="648" y="46" text-anchor="middle">03/10</text>
+          <text class="goal__milestone-label" x="856" y="30" text-anchor="end">24 livros</text>
+          <text x="856" y="46" text-anchor="end">até 31/12</text>
+          <!-- onde estou -->
+          <circle cx="682.7" cy="74" r="10" style="fill:var(--surface);stroke:var(--accent)" stroke-width="3"/>
+          <circle cx="682.7" cy="74" r="4" style="fill:var(--accent)"/>
+          <text class="goal__here-label" x="668" y="122" text-anchor="end">19, aqui</text>
+          <text x="24" y="146" text-anchor="start">0</text>
+          <text x="232" y="146" text-anchor="middle">6</text>
+          <text x="440" y="146" text-anchor="middle">12</text>
+          <text x="648" y="146" text-anchor="middle">18</text>
+          <text x="856" y="146" text-anchor="end">24</text>
+        </svg>
+        <svg class="goal__path goal__path--phone" viewBox="0 0 326 118" role="img" aria-label="Percurso: 19 de 24 livros lidos. Ritmo esperado para hoje: 19,5, com folga de 18,5 a 20,5.">
+          <rect x="245.2" y="34" width="25.1" height="40" rx="3" style="fill:var(--path-slack);stroke:var(--path-pace)" stroke-width="1"/>
+          <path d="M251.1 54H314" style="stroke:var(--path-ahead)" stroke-width="2" stroke-dasharray="5 5"/>
+          <path d="M12 54H251.1" style="stroke:var(--path-done)" stroke-width="2"/>
+          <path d="M257.7 26V82" style="stroke:var(--path-pace)" stroke-width="2" stroke-dasharray="2 4"/>
+          <text x="257.7" y="18" text-anchor="middle">ritmo hoje 19,5</text>
+          <g style="fill:var(--path-done);stroke:var(--path-done)" stroke-width="2">
+            <circle cx="12" cy="54" r="4"/><circle cx="87.5" cy="54" r="5"/><circle cx="163" cy="54" r="5"/><circle cx="238.5" cy="54" r="5"/>
+          </g>
+          <circle cx="314" cy="54" r="6" style="fill:var(--surface);stroke:var(--path-ahead)" stroke-width="2"/>
+          <circle cx="251.1" cy="54" r="9" style="fill:var(--surface);stroke:var(--accent)" stroke-width="3"/>
+          <circle cx="251.1" cy="54" r="3.5" style="fill:var(--accent)"/>
+          <text class="goal__here-label" x="238" y="96" text-anchor="end">19, aqui</text>
+          <text x="12" y="114" text-anchor="start">0</text>
+          <text x="87.5" y="114" text-anchor="middle">6</text>
+          <text x="163" y="114" text-anchor="middle">12</text>
+          <text x="314" y="114" text-anchor="end">24</text>
+        </svg>
+      </div>
+      <ul class="goal__legend">
+        <li><span class="key" aria-hidden="true"></span>Lidos</li>
+        <li><span class="key key--ahead" aria-hidden="true"></span>Faltam</li>
+        <li><span class="key key--pace" aria-hidden="true"></span>Ritmo esperado para hoje</li>
+        <li><span class="key key--slack" aria-hidden="true"></span>Folga: ainda é no ritmo</li>
+      </ul>
+      <dl class="goal__facts">
+        <div><dt>Ritmo</dt><dd>2 livros por mês</dd></div>
+        <div><dt>Faltam</dt><dd>5 livros em 10 semanas</dd></div>
+        <div><dt>Próximo marco</dt><dd>24 livros até 31/12</dd></div>
+      </dl>
+    </article>
+
+    <div class="goal-body">
+      <section class="panel" aria-labelledby="custo-titulo">
+        <div class="panel__head">
+          <h2 id="custo-titulo">Quanto esta meta pede</h2>
+          <button type="button" class="button button--primary" aria-describedby="fit-quando">Ver se cabe</button>
+        </div>
+        <dl class="cost">
+          <div><dt>Tempo</dt><dd>4 h <small>por semana</small></dd></div>
+          <div><dt>Dinheiro</dt><dd>R$ 90 <small>por mês, livros novos</small></dd></div>
+        </dl>
+
+        <div class="fit" aria-live="polite">
+          <h3>Até 31/12, nas próximas 10 semanas</h3>
+          <p class="fit__when" id="fit-quando">Conta feita hoje às 08:40 com a agenda, as tarefas e outubro como referência.</p>
+          <ul class="fit__rows">
+            <li class="fit__row">
+              <span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Tempo: não cabe</span>
+              <div>
+                <p>Sozinha, cabe: 4 h de 10 h livres para metas por semana. Somada às outras metas ativas, “Zerar 5 jogos do backlog de RPG” (6 h) e “Terminar o curso de japonês” (2 h), pede 12 h. Não cabe por 2 h por semana.</p>
+                <p>Livre para metas: capacidade da semana depois de reuniões, tarefas e da folga de 30%.</p>
+              </div>
+            </li>
+            <li class="fit__row">
+              <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Dinheiro: cabe</span>
+              <div>
+                <p class="tabular-nums">Em outubro sobraram R$ 2.529,65. Depois do aporte da viagem (R$ 1.400,00) e destes R$ 90,00, ficam R$ 1.039,65.</p>
+                <p>Outubro é a referência; os próximos meses ainda não foram importados.</p>
+              </div>
+            </li>
+          </ul>
+          <div class="fit__way">
+            <p>Com 4 h por semana para o RPG, as duas cabem. O RPG levaria 15 semanas em vez de 10.</p>
+            <div class="kit-row">
+              <button type="button" class="button button--secondary">Usar 4 h para o RPG</button>
+              <button type="button" class="button button--ghost">Manter como está</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="goal-body__side">
+        <section class="panel" aria-labelledby="marcos-titulo">
+          <h2 id="marcos-titulo">Marcos</h2>
+          <ol class="milestones">
+            <li data-state="done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>6 livros</span><time datetime="2026-03-14">14/03</time></li>
+            <li data-state="done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>12 livros</span><time datetime="2026-06-21">21/06</time></li>
+            <li data-state="done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>18 livros</span><time datetime="2026-10-03">03/10</time></li>
+            <li data-state="next"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg><span>24 livros <span class="visually-hidden">(próximo)</span></span><span class="when">até 31/12</span></li>
+          </ol>
+        </section>
+        <section class="panel" aria-labelledby="fonte-titulo">
+          <h2 id="fonte-titulo">De onde vem o progresso</h2>
+          <dl class="sources">
+            <div><dt>Contagem de livros</dt><dd>Reading Room · Livros, resumo do ano. Última consulta hoje às 08:12.</dd></div>
+            <div><dt>Lendo agora</dt><dd>Grande Sertão: Veredas, 62%</dd></div>
+            <div><dt>Hábito ligado</dt><dd>Leitura antes de dormir, força 58%</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+
+    <div class="choices">
+      <p>Pausar guarda o histórico e para o ritmo.</p>
+      <button type="button" class="button button--secondary">Mudar a meta</button>
+      <button type="button" class="button button--secondary">Tirar o prazo</button>
+      <button type="button" class="button button--secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Pausar a meta</button>
+      <button type="button" class="button button--ghost">Desistir da meta</button>
+    </div>
+  </main>
+</div>
+<nav class="bottom-nav" aria-label="Rituais no celular">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="hoje-celular.html" data-tab="hoje"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="semana-celular.html" data-tab="semana"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="mes-fechamento-celular.html" data-tab="mes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano-celular.html" data-tab="ano"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+</body>
+</html>

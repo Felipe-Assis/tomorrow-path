@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ano · dinheiro · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+
+<style>
+
+  /* --- Página: manchete → protagonista → próximo passo → apoio (decisão §10, narrativa) ----- */
+  .page {
+    display: grid;
+    gap: var(--space-6);
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-5) var(--gutter) calc(var(--bottom-nav-height) + var(--safe-bottom) + var(--space-7));
+  }
+  @media (min-width: 1920px) {
+    .page { max-width: 1440px; }
+  }
+  .headline {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .headline__kicker {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .headline h1 {
+    font-size: var(--step-4);
+    font-weight: var(--weight-regular);
+    max-width: 30ch;
+  }
+  .headline__lead {
+    color: var(--fg-muted);
+  }
+  .hero {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .hero__frame {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: var(--line-width) solid var(--border);
+  }
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    border-left: var(--line-strong) solid var(--accent);
+    background: var(--surface-2);
+  }
+  .next p { color: var(--fg-muted); }
+  .next__title { color: var(--fg); font-weight: var(--weight-medium); }
+  .support {
+    display: grid;
+    gap: var(--space-5);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-3);
+    border-bottom: var(--line-width) solid var(--fg);
+  }
+  .section-head p { font-size: var(--step--1); color: var(--fg-muted); }
+  .plain-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .plain-list li {
+    display: grid;
+    gap: var(--space-1);
+    padding-bottom: var(--space-2);
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .plain-list li > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .muted { color: var(--fg-muted); }
+  .small { font-size: var(--step--1); }
+  /* Categoria: cor + ícone + nome, sempre os três (decisão §10). A cor só na amostra. */
+  .cat {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+  }
+  .cat__swatch {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--cat);
+  }
+  .cat .icon { width: 16px; height: 16px; color: var(--fg); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--step--1);
+  }
+  .legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .legend__key { width: 14px; height: 10px; border-radius: 2px; }
+  .table-view table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+  .table-view th, .table-view td { padding: var(--space-1) var(--space-2); text-align: left; border-bottom: var(--line-width) solid var(--border); }
+  .table-view .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; }
+  /* Números do almanaque, reaproveitados do kit (.almanac__numbers) em grade solta */
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-4) var(--space-5);
+    margin: 0;
+  }
+  .numbers div { border-top: var(--line-width) solid var(--fg); padding-top: var(--space-2); }
+  .numbers dt { font-size: var(--step--1); color: var(--fg-muted); }
+  .numbers dd { margin: 0; font-family: var(--font-display); font-size: var(--step-5); line-height: 1; font-variant-numeric: lining-nums; }
+  .numbers dd:not(.numbers__note) { white-space: nowrap; }
+  .numbers dd small { font-size: var(--step-1); }
+  .numbers .numbers__note { font-family: var(--font-sans); font-size: var(--step--1); color: var(--fg-muted); line-height: var(--leading-tight); margin-top: var(--space-1); }
+  .state { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--step--1); }
+  .state .icon { width: 16px; height: 16px; color: var(--status-done); }
+  .state--open .icon { color: var(--status-neutral); }
+  .state--attention .icon { color: var(--status-attention); }
+  svg text { font-family: var(--font-sans); font-size: var(--step--1); fill: var(--fg-muted); }
+  svg .lbl { fill: var(--fg); }
+  svg .lbl--strong { fill: var(--fg); font-weight: var(--weight-semibold); }
+  svg .lbl--display { font-family: var(--font-display); fill: var(--fg); }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 719px) {
+    .page { gap: var(--space-5); padding-top: var(--space-4); }
+    .headline h1 { max-width: none; }
+    .hero__frame { padding: var(--space-3); }
+  }
+
+
+  .rio { display: grid; gap: var(--space-3); }
+  .rio__plot { width: 100%; height: auto; display: block; overflow: visible; }
+  .rio__area { stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; }
+  .rio__grid { stroke: var(--data-grid); stroke-width: 1; }
+  .rio__zero { stroke: var(--data-zero); stroke-width: 1; }
+  .rio__hit { fill: transparent; }
+  .rio__month { cursor: default; }
+  .rio__month:focus-visible { outline: none; }
+  .rio__month:hover .rio__hit, .rio__month:focus-visible .rio__hit { fill: var(--accent-wash); }
+  .rio__month:focus-visible .rio__hit { stroke: var(--accent); stroke-width: var(--focus-width); }
+  .rio__tip { opacity: 0; pointer-events: none; }
+  .rio__month:hover .rio__tip, .rio__month:focus-visible .rio__tip { opacity: 1; }
+  .rio__tip rect { fill: var(--surface); stroke: var(--border-strong); }
+  .rio__tip text { fill: var(--fg); }
+  .rio__tip .muted { fill: var(--fg-muted); }
+  .rio__lead { stroke: var(--fg-muted); stroke-width: 1; }
+  .rio__now { stroke: var(--aurora); stroke-width: 1; stroke-dasharray: 2 3; }
+  .legend--cats li { gap: var(--space-2); }
+  .dumb { display: grid; gap: var(--space-2); }
+  .dumb__row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(120px, 2fr) 90px; align-items: center; gap: var(--space-3); font-size: var(--step--1); }
+  .dumb__track { position: relative; height: 18px; }
+  .dumb__track::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 1px; background: var(--data-grid); }
+  .dumb__line { position: absolute; top: 7px; height: 3px; left: min(var(--a), var(--b)); width: max(calc(var(--b) - var(--a)), calc(var(--a) - var(--b))); background: var(--border-strong); }
+  .dumb__a, .dumb__b { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: var(--radius-full); box-sizing: border-box; }
+  .dumb__a { left: var(--a); background: var(--surface); border: 2px solid var(--fg-muted); }
+  .dumb__b { left: var(--b); background: var(--fg); border: 2px solid var(--surface); }
+  .dumb__delta { text-align: right; font-variant-numeric: tabular-nums; }
+  .dumb__head { display: flex; gap: var(--space-4); font-size: var(--step--1); color: var(--fg-muted); }
+  .dumb__head span { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .dumb__head i { display: inline-block; width: 10px; height: 10px; border-radius: 999px; }
+  @media (max-width: 719px) {
+    .rio-scroll { overflow-x: auto; }
+    .rio__plot { min-width: 640px; }
+    .dumb__row { grid-template-columns: 1fr 80px; row-gap: var(--space-1); }
+    .dumb__track { grid-column: 1 / -1; }
+    .dumb__delta { grid-row: 1; grid-column: 2; }
+  }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+
+<symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+<symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol>
+<symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol>
+<symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+<symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol>
+<symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+<symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol>
+<symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol>
+<symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+<symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+<symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+<symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+<symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+<symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+<symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+<symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+<symbol id="i-seta" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+
+<symbol id="i-categoria-moradia" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
+<symbol id="i-categoria-mercado" viewBox="0 0 24 24"><path d="m3 10 3 11h12l3-11ZM7 10l3-7M17 10l-3-7M9 14v3M15 14v3"/></symbol>
+<symbol id="i-categoria-restaurantes" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18"/></symbol>
+<symbol id="i-categoria-transporte" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2"/></symbol>
+<symbol id="i-categoria-assinaturas" viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4"/></symbol>
+<symbol id="i-categoria-lazer" viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3M15 12v.01M15 16v3"/></symbol>
+<symbol id="i-categoria-saude" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M12 11v6M9 14h6"/></symbol>
+<symbol id="i-categoria-casa-manutencao" viewBox="0 0 24 24"><path d="M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z"/></symbol>
+<symbol id="i-categoria-educacao" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8"/></symbol>
+<symbol id="i-categoria-presentes" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5s2-5 4-5c3-1 4 5-4 5Z"/></symbol>
+<symbol id="i-calendario-gasto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+<symbol id="i-calendario-evento" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><rect x="8" y="14" width="8" height="3" rx="1"/></symbol>
+<symbol id="i-calendario-feito" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="i-calendario-habito" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 18 0M4 16v4M12 16v4M20 16v4"/></symbol>
+<symbol id="i-calendario-vencimento" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"/><circle cx="16" cy="16" r="6"/><path d="M16 13v3l2 1"/></symbol>
+<symbol id="i-calendario-fatura-fecha" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M2 10h15M6 15h4M22 3v18"/></symbol>
+<symbol id="i-calendario-salario-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></symbol>
+<symbol id="i-modo-viagem" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V2h6v4M9 10v6M15 10v6M8 20v2M16 20v2"/></symbol>
+<symbol id="i-modo-mes-pesado" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h10M7 18h10"/></symbol>
+<symbol id="i-modo-revisao-domingo" viewBox="0 0 24 24"><path d="M3 7h13v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM16 8h2a3 3 0 0 1 0 6h-2M2 22h20M7 2v1M12 2v1"/></symbol>
+<symbol id="i-marco" viewBox="0 0 24 24"><path d="M6 21V3h13l-3 4 3 4H6"/></symbol>
+<symbol id="i-habito" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14-2L3 9M3 4v5h5M4 16a8 8 0 0 0 14 2l3-3M16 15h5v5"/></symbol>
+<symbol id="i-fatura" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM9 8h6M9 12h6"/></symbol>
+<symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol>
+<symbol id="i-reading-room" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/></symbol>
+<symbol id="i-gaming-room" viewBox="0 0 24 24"><path d="M7 6h10c2 0 3 2 3.5 4l1 6a3 3 0 0 1-5 3l-2.5-3h-4l-2.5 3a3 3 0 0 1-5-3l1-6C4 8 5 6 7 6Z"/><path d="M8 10v4M6 12h4M16 10h.01M19 13h.01"/></symbol>
+<symbol id="i-ritmo" viewBox="0 0 24 24"><path d="M3 12c3-10 6-10 9 0s6 10 9 0"/></symbol>
+<symbol id="i-limite" viewBox="0 0 24 24"><path d="M3 8v8M21 5v14M3 12h13M16 9v6"/></symbol>
+<symbol id="i-ver-se-cabe" viewBox="0 0 24 24"><path d="M6 4H3v16h3M18 4h3v16h-3"/><rect x="8" y="8" width="8" height="8" rx="2"/></symbol>
+<symbol id="i-revisado" viewBox="0 0 24 24"><path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6"/></symbol>
+<symbol id="i-fechado" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4m-8 9 3 3 5-6"/></symbol>
+<symbol id="i-importado" viewBox="0 0 24 24"><path d="M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-pausar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+<symbol id="i-forca-do-habito" viewBox="0 0 24 24"><path d="M4 20V10M12 20V6M20 20V3M2 20h20"/></symbol>
+<symbol id="i-encerramento-do-dia" viewBox="0 0 24 24"><path d="M3 20h18M8 4a7 7 0 1 0 11 9A7 7 0 0 1 8 4Z"/></symbol>
+<symbol id="i-desistir-sem-culpa" viewBox="0 0 24 24"><path d="M3 21c4-1 8-4 12-8M19 8v9"/></symbol>
+<symbol id="i-capacidade-folga" viewBox="0 0 24 24"><path d="M3 8v8h18V8M7 12h5"/></symbol>
+<symbol id="i-importar-arquivo" viewBox="0 0 24 24"><path d="M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3"/></symbol>
+    <pattern id="hachura" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2"/></pattern>
+  </defs>
+</svg>
+
+<!-- ===================================================================== CASCA DO APP (MASTER §5.1) -->
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<nav class="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="../drafts/hoje.html"><svg viewBox="3 4 634.8 117" role="img" aria-label="TomorrowPath"><use href="#logo-horizontal"/></svg></a>
+  <p class="app-nav__title" id="nav-rituais">Rituais</p>
+  <ul class="app-nav__list" aria-labelledby="nav-rituais">
+    <li><a class="app-nav__link" href="../drafts/hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="app-nav__link" href="../drafts/semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="app-nav__link" href="../drafts/mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="app-nav__link" href="ano-almanaque.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas">
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="app-nav__link" href="../drafts/metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="app-nav__link" href="../drafts/salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="app-nav__foot">
+    <a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas">
+  <ul class="area-strip__list">
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="area-strip__link" href="../drafts/metas-lista-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="area-strip__link" href="../drafts/salas-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+</nav>
+<main class="page" id="conteudo">
+
+  <header class="headline">
+    <p class="headline__kicker"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg> Ano · para onde foi o dinheiro</p>
+    <h1>Moradia é um terço de tudo; Restaurantes quase dobrou desde janeiro e passou do limite em outubro.</h1>
+    <p class="headline__lead">Saídas de janeiro a outubro: R$ 101.019. Cada faixa é uma categoria; a largura é o gasto do mês.</p>
+  </header>
+
+  <section class="hero" aria-labelledby="rio-sec">
+    <h2 class="sr" id="rio-sec">Rio de categorias</h2>
+    <div class="hero__frame rio">
+      <ul class="legend legend--cats" aria-label="Categorias, da maior para a menor"><li class="cat" style="--cat:var(--cat-moradia)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-moradia"/></svg>Moradia</li><li class="cat" style="--cat:var(--cat-mercado)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-mercado"/></svg>Mercado</li><li class="cat" style="--cat:var(--cat-casa-manutencao)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-casa-manutencao"/></svg>Casa e manutenção</li><li class="cat" style="--cat:var(--cat-educacao)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-educacao"/></svg>Educação</li><li class="cat" style="--cat:var(--cat-lazer)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-lazer"/></svg>Lazer</li><li class="cat" style="--cat:var(--cat-transporte)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-transporte"/></svg>Transporte</li><li class="cat" style="--cat:var(--cat-restaurantes)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-restaurantes"/></svg>Restaurantes</li><li class="cat" style="--cat:var(--cat-presentes)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-presentes"/></svg>Presentes</li><li class="cat" style="--cat:var(--cat-saude)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-saude"/></svg>Saúde</li><li class="cat" style="--cat:var(--cat-assinaturas)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-assinaturas"/></svg>Assinaturas</li></ul>
+      <div class="rio-scroll"><svg class="rio__plot" viewBox="0 0 1000 400" role="img" aria-labelledby="rio-t rio-d">
+<title id="rio-t">Para onde foi o dinheiro, mês a mês</title>
+<desc id="rio-d">Área empilhada: uma faixa por categoria de gasto, de janeiro a outubro de 2026. A largura de cada faixa é o gasto do mês naquela categoria. Os valores estão na tabela abaixo.</desc>
+<line class="rio__grid" x1="70" y1="256.5" x2="850" y2="256.5"/>
+<text x="62" y="260.5" text-anchor="end">3 mil</text>
+<line class="rio__grid" x1="70" y1="183.0" x2="850" y2="183.0"/>
+<text x="62" y="187.0" text-anchor="end">6 mil</text>
+<line class="rio__grid" x1="70" y1="109.5" x2="850" y2="109.5"/>
+<text x="62" y="113.5" text-anchor="end">9 mil</text>
+<line class="rio__grid" x1="70" y1="36.0" x2="850" y2="36.0"/>
+<text x="62" y="40.0" text-anchor="end">12 mil</text>
+<line class="rio__zero" x1="70" y1="330" x2="850" y2="330"/>
+<path class="rio__area" d="M70.0,251.6 L156.7,251.6 L243.3,251.6 L330.0,251.6 L416.7,251.6 L503.3,251.6 L590.0,251.6 L676.7,251.6 L763.3,251.6 L850.0,251.6 L850.0,330.0 L763.3,330.0 L676.7,330.0 L590.0,330.0 L503.3,330.0 L416.7,330.0 L330.0,330.0 L243.3,330.0 L156.7,330.0 L70.0,330.0 Z" fill="var(--cat-moradia)"><title>Moradia</title></path>
+<path class="rio__area" d="M70.0,217.5 L156.7,217.0 L243.3,215.9 L330.0,214.9 L416.7,217.6 L503.3,214.3 L590.0,231.3 L676.7,215.6 L763.3,214.8 L850.0,215.3 L850.0,251.6 L763.3,251.6 L676.7,251.6 L590.0,251.6 L503.3,251.6 L416.7,251.6 L330.0,251.6 L243.3,251.6 L156.7,251.6 L70.0,251.6 Z" fill="var(--cat-mercado)"><title>Mercado</title></path>
+<path class="rio__area" d="M70.0,153.3 L156.7,193.0 L243.3,178.8 L330.0,181.1 L416.7,189.6 L503.3,179.8 L590.0,223.4 L676.7,185.7 L763.3,187.9 L850.0,187.8 L850.0,215.3 L763.3,214.8 L676.7,215.6 L590.0,231.3 L503.3,214.3 L416.7,217.6 L330.0,214.9 L243.3,215.9 L156.7,217.0 L70.0,217.5 Z" fill="var(--cat-casa-manutencao)"><title>Casa e manutenção</title></path>
+<path class="rio__area" d="M70.0,131.5 L156.7,171.2 L243.3,157.0 L330.0,159.3 L416.7,167.8 L503.3,158.0 L590.0,201.6 L676.7,163.9 L763.3,166.1 L850.0,166.0 L850.0,187.8 L763.3,187.9 L676.7,185.7 L590.0,223.4 L503.3,179.8 L416.7,189.6 L330.0,181.1 L243.3,178.8 L156.7,193.0 L70.0,153.3 Z" fill="var(--cat-educacao)"><title>Educação</title></path>
+<path class="rio__area" d="M70.0,116.6 L156.7,158.5 L243.3,142.0 L330.0,150.5 L416.7,150.6 L503.3,137.3 L590.0,108.5 L676.7,150.6 L763.3,154.6 L850.0,156.5 L850.0,166.0 L763.3,166.1 L676.7,163.9 L590.0,201.6 L503.3,158.0 L416.7,167.8 L330.0,159.3 L243.3,157.0 L156.7,171.2 L70.0,131.5 Z" fill="var(--cat-lazer)"><title>Lazer</title></path>
+<path class="rio__area" d="M70.0,92.6 L156.7,145.7 L243.3,128.8 L330.0,110.8 L416.7,136.9 L503.3,123.0 L590.0,91.6 L676.7,135.7 L763.3,139.9 L850.0,140.8 L850.0,156.5 L763.3,154.6 L676.7,150.6 L590.0,108.5 L503.3,137.3 L416.7,150.6 L330.0,150.5 L243.3,142.0 L156.7,158.5 L70.0,116.6 Z" fill="var(--cat-transporte)"><title>Transporte</title></path>
+<path class="rio__area" d="M70.0,82.0 L156.7,134.6 L243.3,117.3 L330.0,98.6 L416.7,125.1 L503.3,110.5 L590.0,75.8 L676.7,118.4 L763.3,121.3 L850.0,120.9 L850.0,140.8 L763.3,139.9 L676.7,135.7 L590.0,91.6 L503.3,123.0 L416.7,136.9 L330.0,110.8 L243.3,128.8 L156.7,145.7 L70.0,92.6 Z" fill="var(--cat-restaurantes)"><title>Restaurantes</title></path>
+<path class="rio__area" d="M70.0,73.7 L156.7,115.5 L243.3,108.7 L330.0,87.3 L416.7,109.9 L503.3,95.3 L590.0,75.8 L676.7,101.9 L763.3,107.9 L850.0,106.2 L850.0,120.9 L763.3,121.3 L676.7,118.4 L590.0,75.8 L503.3,110.5 L416.7,125.1 L330.0,98.6 L243.3,117.3 L156.7,134.6 L70.0,82.0 Z" fill="var(--cat-presentes)"><title>Presentes</title></path>
+<path class="rio__area" d="M70.0,65.8 L156.7,109.1 L243.3,98.7 L330.0,58.4 L416.7,102.8 L503.3,87.2 L590.0,71.6 L676.7,92.6 L763.3,96.8 L850.0,93.4 L850.0,106.2 L763.3,107.9 L676.7,101.9 L590.0,75.8 L503.3,95.3 L416.7,109.9 L330.0,87.3 L243.3,108.7 L156.7,115.5 L70.0,73.7 Z" fill="var(--cat-saude)"><title>Saúde</title></path>
+<path class="rio__area" d="M70.0,61.0 L156.7,104.2 L243.3,93.8 L330.0,53.1 L416.7,97.5 L503.3,81.9 L590.0,66.4 L676.7,87.3 L763.3,91.6 L850.0,88.2 L850.0,93.4 L763.3,96.8 L676.7,92.6 L590.0,71.6 L503.3,87.2 L416.7,102.8 L330.0,58.4 L243.3,98.7 L156.7,109.1 L70.0,65.8 Z" fill="var(--cat-assinaturas)"><title>Assinaturas</title></path>
+<text x="70.0" y="350" text-anchor="middle">jan</text>
+<text x="156.7" y="350" text-anchor="middle">fev</text>
+<text x="243.3" y="350" text-anchor="middle">mar</text>
+<text x="330.0" y="350" text-anchor="middle">abr</text>
+<text x="416.7" y="350" text-anchor="middle">mai</text>
+<text x="503.3" y="350" text-anchor="middle">jun</text>
+<text x="590.0" y="350" text-anchor="middle">jul</text>
+<text x="676.7" y="350" text-anchor="middle">ago</text>
+<text x="763.3" y="350" text-anchor="middle">set</text>
+<text x="850.0" y="350" text-anchor="middle">out</text>
+<line class="rio__lead" x1="852" y1="290.8" x2="860" y2="290.8"/>
+<text class="lbl" x="864" y="294.8">Moradia</text>
+<line class="rio__lead" x1="852" y1="233.5" x2="860" y2="233.5"/>
+<text class="lbl" x="864" y="237.5">Mercado</text>
+<line class="rio__lead" x1="852" y1="201.6" x2="860" y2="201.6"/>
+<text class="lbl" x="864" y="205.6">Casa e manutenção</text>
+<line class="rio__lead" x1="852" y1="176.9" x2="860" y2="176.9"/>
+<text class="lbl" x="864" y="180.9">Educação</text>
+<g class="rio__month" tabindex="0" aria-label="Janeiro: saídas R$ 10.980,40; Moradia R$ 3.200,00; Mercado R$ 1.390,50; Casa e manutenção R$ 2.620,00; Educação R$ 890,00; Lazer R$ 610,20; Transporte R$ 980,00; Restaurantes R$ 430,00; Presentes R$ 341,00; Saúde R$ 320,00; Assinaturas R$ 198,70"><rect class="rio__hit" x="70.0" y="36" width="43.3" height="294"/><g class="rio__tip"><rect x="70.0" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="80.0" y="66">Janeiro · R$ 10.980</text><text x="80.0" y="88">Moradia</text><text x="240.0" y="88" text-anchor="end">R$ 3.200</text><text x="80.0" y="106">Casa e manutenção</text><text x="240.0" y="106" text-anchor="end">R$ 2.620</text><text x="80.0" y="124">Mercado</text><text x="240.0" y="124" text-anchor="end">R$ 1.390</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Fevereiro: saídas R$ 9.215,10; Moradia R$ 3.200,00; Mercado R$ 1.410,80; Casa e manutenção R$ 980,00; Educação R$ 890,00; Lazer R$ 520,00; Transporte R$ 520,00; Restaurantes R$ 455,60; Presentes R$ 780,00; Saúde R$ 260,00; Assinaturas R$ 198,70"><rect class="rio__hit" x="113.3" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="70.0" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="80.0" y="66">Fevereiro · R$ 9.215</text><text x="80.0" y="88">Moradia</text><text x="240.0" y="88" text-anchor="end">R$ 3.200</text><text x="80.0" y="106">Mercado</text><text x="240.0" y="106" text-anchor="end">R$ 1.411</text><text x="80.0" y="124">Casa e manutenção</text><text x="240.0" y="124" text-anchor="end">R$ 980</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Março: saídas R$ 9.640,75; Moradia R$ 3.200,00; Mercado R$ 1.455,25; Casa e manutenção R$ 1.515,50; Educação R$ 890,00; Lazer R$ 612,30; Transporte R$ 540,00; Restaurantes R$ 470,00; Presentes R$ 349,00; Saúde R$ 410,00; Assinaturas R$ 198,70"><rect class="rio__hit" x="200.0" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="153.3" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="163.3" y="66">Março · R$ 9.641</text><text x="163.3" y="88">Moradia</text><text x="323.3" y="88" text-anchor="end">R$ 3.200</text><text x="163.3" y="106">Casa e manutenção</text><text x="323.3" y="106" text-anchor="end">R$ 1.516</text><text x="163.3" y="124">Mercado</text><text x="323.3" y="124" text-anchor="end">R$ 1.455</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Abril: saídas R$ 11.302,00; Moradia R$ 3.200,00; Mercado R$ 1.498,60; Casa e manutenção R$ 1.380,30; Educação R$ 890,00; Lazer R$ 356,00; Transporte R$ 1.620,00; Restaurantes R$ 498,40; Presentes R$ 464,00; Saúde R$ 1.180,00; Assinaturas R$ 214,70"><rect class="rio__hit" x="286.7" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="240.0" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="250.0" y="66">Abril · R$ 11.302</text><text x="250.0" y="88">Moradia</text><text x="410.0" y="88" text-anchor="end">R$ 3.200</text><text x="250.0" y="106">Transporte</text><text x="410.0" y="106" text-anchor="end">R$ 1.620</text><text x="250.0" y="124">Mercado</text><text x="410.0" y="124" text-anchor="end">R$ 1.499</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Maio: saídas R$ 9.488,30; Moradia R$ 3.200,00; Mercado R$ 1.388,90; Casa e manutenção R$ 1.140,20; Educação R$ 890,00; Lazer R$ 702,40; Transporte R$ 560,00; Restaurantes R$ 482,10; Presentes R$ 620,00; Saúde R$ 290,00; Assinaturas R$ 214,70"><rect class="rio__hit" x="373.3" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="326.7" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="336.7" y="66">Maio · R$ 9.488</text><text x="336.7" y="88">Moradia</text><text x="496.7" y="88" text-anchor="end">R$ 3.200</text><text x="336.7" y="106">Mercado</text><text x="496.7" y="106" text-anchor="end">R$ 1.389</text><text x="336.7" y="124">Casa e manutenção</text><text x="496.7" y="124" text-anchor="end">R$ 1.140</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Junho: saídas R$ 10.125,60; Moradia R$ 3.200,00; Mercado R$ 1.521,40; Casa e manutenção R$ 1.410,00; Educação R$ 890,00; Lazer R$ 845,70; Transporte R$ 580,00; Restaurantes R$ 512,80; Presentes R$ 621,00; Saúde R$ 330,00; Assinaturas R$ 214,70"><rect class="rio__hit" x="460.0" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="413.3" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="423.3" y="66">Junho · R$ 10.126</text><text x="423.3" y="88">Moradia</text><text x="583.3" y="88" text-anchor="end">R$ 3.200</text><text x="423.3" y="106">Mercado</text><text x="583.3" y="106" text-anchor="end">R$ 1.521</text><text x="423.3" y="124">Casa e manutenção</text><text x="583.3" y="124" text-anchor="end">R$ 1.410</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Julho: saídas R$ 10.760,20; Moradia R$ 3.200,00; Mercado R$ 829,30; Casa e manutenção R$ 320,30; Educação R$ 890,00; Lazer R$ 3.800,00; Transporte R$ 690,00; Restaurantes R$ 645,90; Presentes R$ 0,00; Saúde R$ 170,00; Assinaturas R$ 214,70"><rect class="rio__hit" x="546.7" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="500.0" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="510.0" y="66">Julho · R$ 10.760</text><text x="510.0" y="88">Lazer</text><text x="670.0" y="88" text-anchor="end">R$ 3.800</text><text x="510.0" y="106">Moradia</text><text x="670.0" y="106" text-anchor="end">R$ 3.200</text><text x="510.0" y="124">Educação</text><text x="670.0" y="124" text-anchor="end">R$ 890</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Agosto: saídas R$ 9.904,15; Moradia R$ 3.200,00; Mercado R$ 1.468,75; Casa e manutenção R$ 1.222,00; Educação R$ 890,00; Lazer R$ 540,50; Transporte R$ 610,00; Restaurantes R$ 704,20; Presentes R$ 674,00; Saúde R$ 380,00; Assinaturas R$ 214,70"><rect class="rio__hit" x="633.3" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="586.7" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="596.7" y="66">Agosto · R$ 9.904</text><text x="596.7" y="88">Moradia</text><text x="756.7" y="88" text-anchor="end">R$ 3.200</text><text x="596.7" y="106">Mercado</text><text x="756.7" y="106" text-anchor="end">R$ 1.469</text><text x="596.7" y="124">Casa e manutenção</text><text x="756.7" y="124" text-anchor="end">R$ 1.222</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Setembro: saídas R$ 9.731,90; Moradia R$ 3.200,00; Mercado R$ 1.502,10; Casa e manutenção R$ 1.097,60; Educação R$ 890,00; Lazer R$ 468,90; Transporte R$ 600,00; Restaurantes R$ 758,60; Presentes R$ 550,00; Saúde R$ 450,00; Assinaturas R$ 214,70"><rect class="rio__hit" x="720.0" y="36" width="86.7" height="294"/><g class="rio__tip"><rect x="670.0" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="680.0" y="66">Setembro · R$ 9.732</text><text x="680.0" y="88">Moradia</text><text x="840.0" y="88" text-anchor="end">R$ 3.200</text><text x="680.0" y="106">Mercado</text><text x="840.0" y="106" text-anchor="end">R$ 1.502</text><text x="680.0" y="124">Casa e manutenção</text><text x="840.0" y="124" text-anchor="end">R$ 1.098</text></g></g>
+<g class="rio__month" tabindex="0" aria-label="Outubro: saídas R$ 9.870,35; Moradia R$ 3.200,00; Mercado R$ 1.480,22; Casa e manutenção R$ 1.123,13; Educação R$ 890,00; Lazer R$ 389,90; Transporte R$ 640,00; Restaurantes R$ 812,40; Presentes R$ 600,00; Saúde R$ 520,00; Assinaturas R$ 214,70"><rect class="rio__hit" x="806.7" y="36" width="43.3" height="294"/><g class="rio__tip"><rect x="670.0" y="44" width="180" height="96" rx="6"/><text class="lbl--strong" x="680.0" y="66">Outubro · R$ 9.870</text><text x="680.0" y="88">Moradia</text><text x="840.0" y="88" text-anchor="end">R$ 3.200</text><text x="680.0" y="106">Mercado</text><text x="840.0" y="106" text-anchor="end">R$ 1.480</text><text x="680.0" y="124">Casa e manutenção</text><text x="840.0" y="124" text-anchor="end">R$ 1.123</text></g></g>
+</svg></div>
+      <details class="table-view"><summary>Ver em tabela</summary>
+        <div class="table-scroll"><table>
+          <caption class="sr">Gasto por categoria e mês, janeiro a outubro de 2026</caption>
+          <thead><tr><th scope="col">Categoria</th><th scope="col" class="num">jan</th><th scope="col" class="num">fev</th><th scope="col" class="num">mar</th><th scope="col" class="num">abr</th><th scope="col" class="num">mai</th><th scope="col" class="num">jun</th><th scope="col" class="num">jul</th><th scope="col" class="num">ago</th><th scope="col" class="num">set</th><th scope="col" class="num">out</th><th scope="col" class="num">Total</th></tr></thead>
+          <tbody><tr><th scope="row">Moradia</th><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 3.200</td><td class="num">R$ 32.000</td></tr><tr><th scope="row">Mercado</th><td class="num">R$ 1.390</td><td class="num">R$ 1.411</td><td class="num">R$ 1.455</td><td class="num">R$ 1.499</td><td class="num">R$ 1.389</td><td class="num">R$ 1.521</td><td class="num">R$ 829</td><td class="num">R$ 1.469</td><td class="num">R$ 1.502</td><td class="num">R$ 1.480</td><td class="num">R$ 13.946</td></tr><tr><th scope="row">Casa e manutenção</th><td class="num">R$ 2.620</td><td class="num">R$ 980</td><td class="num">R$ 1.516</td><td class="num">R$ 1.380</td><td class="num">R$ 1.140</td><td class="num">R$ 1.410</td><td class="num">R$ 320</td><td class="num">R$ 1.222</td><td class="num">R$ 1.098</td><td class="num">R$ 1.123</td><td class="num">R$ 12.809</td></tr><tr><th scope="row">Educação</th><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 890</td><td class="num">R$ 8.900</td></tr><tr><th scope="row">Lazer</th><td class="num">R$ 610</td><td class="num">R$ 520</td><td class="num">R$ 612</td><td class="num">R$ 356</td><td class="num">R$ 702</td><td class="num">R$ 846</td><td class="num">R$ 3.800</td><td class="num">R$ 540</td><td class="num">R$ 469</td><td class="num">R$ 390</td><td class="num">R$ 8.846</td></tr><tr><th scope="row">Transporte</th><td class="num">R$ 980</td><td class="num">R$ 520</td><td class="num">R$ 540</td><td class="num">R$ 1.620</td><td class="num">R$ 560</td><td class="num">R$ 580</td><td class="num">R$ 690</td><td class="num">R$ 610</td><td class="num">R$ 600</td><td class="num">R$ 640</td><td class="num">R$ 7.340</td></tr><tr><th scope="row">Restaurantes</th><td class="num">R$ 430</td><td class="num">R$ 456</td><td class="num">R$ 470</td><td class="num">R$ 498</td><td class="num">R$ 482</td><td class="num">R$ 513</td><td class="num">R$ 646</td><td class="num">R$ 704</td><td class="num">R$ 759</td><td class="num">R$ 812</td><td class="num">R$ 5.770</td></tr><tr><th scope="row">Presentes</th><td class="num">R$ 341</td><td class="num">R$ 780</td><td class="num">R$ 349</td><td class="num">R$ 464</td><td class="num">R$ 620</td><td class="num">R$ 621</td><td class="num">R$ 0</td><td class="num">R$ 674</td><td class="num">R$ 550</td><td class="num">R$ 600</td><td class="num">R$ 4.999</td></tr><tr><th scope="row">Saúde</th><td class="num">R$ 320</td><td class="num">R$ 260</td><td class="num">R$ 410</td><td class="num">R$ 1.180</td><td class="num">R$ 290</td><td class="num">R$ 330</td><td class="num">R$ 170</td><td class="num">R$ 380</td><td class="num">R$ 450</td><td class="num">R$ 520</td><td class="num">R$ 4.310</td></tr><tr><th scope="row">Assinaturas</th><td class="num">R$ 199</td><td class="num">R$ 199</td><td class="num">R$ 199</td><td class="num">R$ 215</td><td class="num">R$ 215</td><td class="num">R$ 215</td><td class="num">R$ 215</td><td class="num">R$ 215</td><td class="num">R$ 215</td><td class="num">R$ 215</td><td class="num">R$ 2.099</td></tr><tr><th scope="row">Saídas</th><td class="num">R$ 10.980</td><td class="num">R$ 9.215</td><td class="num">R$ 9.641</td><td class="num">R$ 11.302</td><td class="num">R$ 9.488</td><td class="num">R$ 10.126</td><td class="num">R$ 10.760</td><td class="num">R$ 9.904</td><td class="num">R$ 9.732</td><td class="num">R$ 9.870</td><td class="num">R$ 101.019</td></tr></tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="next" aria-labelledby="proximo">
+    <div>
+      <p class="next__title" id="proximo">Restaurantes passou do limite: R$ 812,40 de R$ 600,00 (R$ 212,40 a mais).</p>
+      <p>O limite é de janeiro; o gasto cresce desde julho. Dá para ver os lançamentos ou mudar o limite.</p>
+    </div>
+    <a class="button button--primary" href="../drafts/mes-fechamento.html">Ver lançamentos de Restaurantes</a>
+  </section>
+  <div class="support">
+    <section aria-labelledby="cmp" class="support__wide">
+      <div class="section-head"><h2 id="cmp">2026 × 2025, de janeiro a outubro</h2><p>2025 inteiro ajustado para dez meses</p></div>
+      <p class="dumb__head"><span><i style="border:2px solid var(--fg-muted)"></i> 2025</span><span><i style="background:var(--fg)"></i> 2026</span><span>diferença</span></p>
+      <div class="dumb"><div class="dumb__row"><span class="cat" style="--cat:var(--cat-moradia)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-moradia"/></svg>Moradia</span><div class="dumb__track" style="--a:92.0%;--b:98.0%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 2.000</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-mercado)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-mercado"/></svg>Mercado</span><div class="dumb__track" style="--a:41.6%;--b:43.8%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 746</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-casa-manutencao)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-casa-manutencao"/></svg>Casa e manutenção</span><div class="dumb__track" style="--a:26.9%;--b:40.4%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 4.509</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-educacao)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-educacao"/></svg>Educação</span><div class="dumb__track" style="--a:20.0%;--b:28.7%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 2.900</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-lazer)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-lazer"/></svg>Lazer</span><div class="dumb__track" style="--a:17.3%;--b:28.5%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 3.746</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-transporte)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-transporte"/></svg>Transporte</span><div class="dumb__track" style="--a:23.0%;--b:24.0%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 332</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-restaurantes)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-restaurantes"/></svg>Restaurantes</span><div class="dumb__track" style="--a:14.3%;--b:19.3%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 1.670</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-presentes)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-presentes"/></svg>Presentes</span><div class="dumb__track" style="--a:12.4%;--b:17.0%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 1.541</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-saude)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-saude"/></svg>Saúde</span><div class="dumb__track" style="--a:11.4%;--b:14.9%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 1.160</span></div><div class="dumb__row"><span class="cat" style="--cat:var(--cat-assinaturas)"><span class="cat__swatch"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-categoria-assinaturas"/></svg>Assinaturas</span><div class="dumb__track" style="--a:7.3%;--b:8.3%" aria-hidden="true"><span class="dumb__line"></span><span class="dumb__a"></span><span class="dumb__b"></span></div><span class="dumb__delta">+R$ 324</span></div></div>
+    </section>
+  </div>
+</main>
+</div>
+
+<nav class="bottom-nav" aria-label="Rituais">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="../drafts/hoje-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="../drafts/semana-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="../drafts/mes-fechamento-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano-almanaque.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var toggle = document.getElementById("theme-toggle");
+  function syncToggle() { toggle.setAttribute("aria-pressed", String(root.getAttribute("data-theme") === "dark")); }
+  toggle.addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") === "dark";
+    if (dark) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", "dark");
+    try {
+      var url = new URL(location.href);
+      if (dark) url.searchParams.delete("theme"); else url.searchParams.set("theme", "dark");
+      history.replaceState(null, "", url);
+    } catch (e) {}
+    syncToggle();
+  });
+  syncToggle();
+
+})();
+</script>
+</body>
+</html>

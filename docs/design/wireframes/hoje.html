@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoje, wireframe — TomorrowPath</title>
+<script>
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="stylesheet" href="wireframe.css">
+<style>
+  /* Hoje: apoio em 3 colunas a 1440, 4 a 1920, 2 entre 720 e 1399, 1 no celular */
+  .hoje-support { grid-template-columns: 5fr 4fr 4fr; }
+  .hoje-support .wf-salas { grid-column: 3; grid-row: 2; }
+  .hoje-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+  .hoje-salas { display: flex; gap: var(--space-4); }
+  .hoje-meta-bar { display: flex; gap: 3px; margin: var(--space-2) 0; }
+  .hoje-meta-bar i { flex: 1; height: 8px; border-radius: 2px; background: var(--fg); }
+  .hoje-meta-bar i.f { background: transparent; border: var(--line-width) solid var(--wf-line); }
+  @media (min-width: 1800px) {
+    .hoje-support { grid-template-columns: 4fr 3fr 3fr 3fr; }
+    .hoje-support .wf-salas { grid-column: 4; grid-row: 1; }
+    .wf-horizon { height: 150px; }
+  }
+  @media (max-width: 1399px) {
+    .hoje-support { grid-template-columns: 1fr 1fr; }
+    .hoje-support .wf-salas { grid-column: 1 / -1; grid-row: auto; }
+  }
+</style>
+</head>
+<body>
+<p class="wf-note"><strong>Wireframe N1 · Hoje (manhã)</strong> <span class="wf-bp"></span> <span>Números pretos = ordem de leitura. Contorno = apoio.</span></p>
+<div class="wf-shell">
+  <nav class="wf-nav" aria-label="Navegação principal">
+    <div class="wf-nav__logo"><img src="../../../assets/brand/tomorrowpath-simbolo.svg" alt=""><span>TomorrowPath</span></div>
+    <p class="wf-nav__group">Rituais</p>
+    <a class="wf-nav__item" aria-current="page"><i class="wf-ico"></i>Hoje</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Semana</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Mês</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Ano</a>
+    <p class="wf-nav__group">Áreas</p>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Dinheiro</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Tempo</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Metas</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Salas</a>
+  </nav>
+  <div>
+    <div class="wf-strip" aria-hidden="true"><span><i class="wf-ico"></i>Dinheiro</span><span><i class="wf-ico"></i>Tempo</span><span><i class="wf-ico"></i>Metas</span><span><i class="wf-ico"></i>Salas</span></div>
+    <main class="wf-main" id="conteudo">
+      <div class="wf-page">
+
+        <section class="wf-zone wf-enter" aria-labelledby="manchete">
+          <p class="wf-tag"><b>1</b>Manchete: a resposta, com número</p>
+          <div class="hoje-head">
+            <p class="wf-kicker">Sábado, 24 de outubro · 08:40</p>
+            <button class="button button--secondary wf-mobile-only" type="button">+ Anotar</button>
+          </div>
+          <h1 class="wf-headline" id="manchete">Hoje sobram <span class="tabular-nums">3 h 18</span>.</h1>
+          <p class="wf-sub">Livre <span class="tabular-nums">4 h 43</span> · Planejado <span class="tabular-nums">1 h 25</span></p>
+        </section>
+
+        <section class="wf-zone wf-enter wf-enter--2" aria-label="Horizonte do dia">
+          <p class="wf-tag wf-tag--hero"><b>2</b>Protagonista: céu da manhã (B4) com o horizonte em cima</p>
+          <div class="wf-hero">
+            <p class="wf-hero__label wf-hero__label--tr"><strong>2 · Protagonista.</strong> Céu da manhã (B4, versão sem sol: o meio sol do “agora” é o sol da tela) com o horizonte do dia desenhado em cima. O céu muda com a hora.</p>
+            <div class="wf-horizon" style="--at:10.4">
+              <div class="wf-horizon__past"></div>
+              <div class="wf-horizon__block" style="--start:12.5;--len:4.7;--h:40%">Caminhada</div>
+              <div class="wf-horizon__block" style="--start:25;--len:6.25;--h:52%">Almoço</div>
+              <div class="wf-horizon__block" style="--start:50;--len:9.4;--h:60%">Conserto do carro</div>
+              <div class="wf-horizon__block wf-horizon__block--out" style="--start:81.25;--len:12.5;--h:44%">Jogo (TV)</div>
+              <div class="wf-horizon__now"><span>agora 08:40</span></div>
+              <div class="wf-horizon__sun"></div>
+              <div class="wf-horizon__line"></div>
+            </div>
+            <div class="wf-ticks tabular-nums" aria-hidden="true"><span>07</span><span>11</span><span>15</span><span>19</span><span>23</span></div>
+          </div>
+          <p class="wf-collapsed">Agenda em lista: os 4 blocos com nome e hora (equivalente em texto do horizonte)</p>
+        </section>
+
+        <section class="wf-zone wf-enter wf-enter--3" aria-label="Próximo passo">
+          <p class="wf-tag"><b>3</b>Próximo passo: um, com verbo</p>
+          <div class="wf-next">
+            <div>
+              <p class="wf-next__what">Caminhada às 09:00, em 20 min</p>
+              <p class="wf-next__meta">Depois, 1 h 15 livre até o almoço: cabem Pagar IPVA e o orçamento do eletricista.</p>
+            </div>
+            <button class="button button--primary" type="button">Encaixar as 2 tarefas</button>
+          </div>
+        </section>
+
+        <div class="wf-grid hoje-support">
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>4</b>Apoio</p>
+            <h2>Tarefas</h2>
+            <div class="wf-row"><span class="wf-check">Pagar IPVA</span><span class="tabular-nums">20 min</span></div>
+            <div class="wf-row"><span class="wf-check">Responder orçamento do eletricista</span><span class="tabular-nums">25 min</span></div>
+            <div class="wf-row"><span class="wf-check">Separar livros para doar</span><span class="tabular-nums">40 min</span></div>
+            <p class="wf-muted" style="margin-top:var(--space-2)">+ Anotar tarefa</p>
+          </section>
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>5</b>Apoio</p>
+            <h2>Hábitos</h2>
+            <div class="wf-chips">
+              <span class="wf-chip"><i class="wf-ico wf-ico--round"></i>Caminhada</span>
+              <span class="wf-chip"><i class="wf-ico wf-ico--round"></i>Leitura</span>
+              <span class="wf-chip wf-chip--done"><i class="wf-ico wf-ico--round"></i>Violão, pausado</span>
+            </div>
+            <h2 style="margin-top:var(--space-4)">Ler 24 livros</h2>
+            <div class="hoje-meta-bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div>
+            <p class="wf-muted">19 de 24 · no ritmo</p>
+          </section>
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>6</b>Apoio</p>
+            <h2>Dinheiro</h2>
+            <div class="wf-row"><span>Fatura até agora</span><span class="tabular-nums">R$ 4.312,80</span></div>
+            <div class="wf-row"><span>Fecha em</span><span class="tabular-nums">28/10</span></div>
+            <p style="margin-top:var(--space-2)"><a>4 lançamentos para revisar</a></p>
+          </section>
+          <section class="wf-support wf-salas">
+            <p class="wf-tag wf-tag--support"><b>7</b>Apoio: as capas dão a cor</p>
+            <h2>Salas</h2>
+            <div class="hoje-salas">
+              <div class="wf-media"><span class="wf-cover"></span><div><p>Grande Sertão</p><p class="wf-muted">62% · Reading Room</p></div></div>
+              <div class="wf-media"><span class="wf-cover"></span><div><p>Silksong</p><p class="wf-muted">18 h · Gaming Room</p></div></div>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </main>
+    <nav class="wf-bottom" aria-label="Rituais"><span aria-current="page"><i class="wf-ico"></i>Hoje</span><span><i class="wf-ico"></i>Semana</span><span><i class="wf-ico"></i>Mês</span><span><i class="wf-ico"></i>Ano</span></nav>
+  </div>
+</div>
+</body>
+</html>

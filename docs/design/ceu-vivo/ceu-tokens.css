@@ -1,0 +1,114 @@
+/* Céu vivo: tokens PROPOSTOS para entrar em design-system/tomorrow-path/tokens.css (camada 3,
+   componente "linha do horizonte"). Ficam aqui até o coordenador integrar; o porquê está em
+   docs/research/10-ceu-vivo.md §2.
+
+   O céu não muda com o tema da interface: são as mesmas paradas no Dia e na Noite. A Noite só
+   escurece a janela um pouco (--ceu-tema-escurece), para um céu de meio-dia não ofuscar a tela
+   escura.
+
+   Cada fase é uma parada na altura do sol. O app interpola entre duas paradas vizinhas em OKLab:
+   -alto   zênite (topo da janela)
+   -meio   meio do céu (55% da altura)
+   -baixo  céu na linha das colinas
+   -veu    cor que tinge colinas e caminho; -veu-p é quanto (0 a 1)
+   -brilho halo em volta do sol; -brilho-p é a força (0 a 1)
+   Manhã e tarde têm paradas próprias perto do horizonte: a tarde é mais quente e mais rosada. */
+:root {
+  /* Altura do sol (graus) em que cada parada vale cheia. Entre duas, interpola. */
+  --ceu-parada-noite: -14;
+  --ceu-parada-hora-azul: -7;
+  --ceu-parada-aurora: -2; /* e o ocaso, à tarde */
+  --ceu-parada-dourada: 3;
+  --ceu-parada-dia: 14;
+
+  --ceu-noite-alto: #0d1726;
+  --ceu-noite-meio: #15233a;
+  --ceu-noite-baixo: #22354d;
+  --ceu-noite-veu: #08111f;
+  --ceu-noite-veu-p: 0.64;
+  --ceu-noite-brilho: #22354d;
+  --ceu-noite-brilho-p: 0;
+
+  --ceu-hora-azul-alto: #1a2c4f;
+  --ceu-hora-azul-meio: #2e4a78;
+  --ceu-hora-azul-baixo: #5a7aa6;
+  --ceu-hora-azul-veu: #14203a;
+  --ceu-hora-azul-veu-p: 0.46;
+  --ceu-hora-azul-brilho: #7d9cc8;
+  --ceu-hora-azul-brilho-p: 0.15;
+
+  --ceu-aurora-alto: #34507e;
+  --ceu-aurora-meio: #9d93ae;
+  --ceu-aurora-baixo: #f0b08c;
+  --ceu-aurora-veu: #3e3550;
+  --ceu-aurora-veu-p: 0.26;
+  --ceu-aurora-brilho: #f6b58a;
+  --ceu-aurora-brilho-p: 0.55;
+
+  --ceu-dourada-alto: #86aac6;
+  --ceu-dourada-meio: #ecd7b8;
+  --ceu-dourada-baixo: #f5c08e;
+  --ceu-dourada-veu: #e59a5c; /* a própria Aurora da marca (--aurora-400) */
+  --ceu-dourada-veu-p: 0.12;
+  --ceu-dourada-brilho: #fbd6a2;
+  --ceu-dourada-brilho-p: 0.6;
+
+  --ceu-dia-alto: #9cc4dc;
+  --ceu-dia-meio: #cfe3ea;
+  --ceu-dia-baixo: #edf3ef; /* quase a bruma (--bruma-100): o dia encosta na marca */
+  --ceu-dia-veu: #ffffff;
+  --ceu-dia-veu-p: 0;
+  --ceu-dia-brilho: #fff6dc;
+  --ceu-dia-brilho-p: 0.35;
+
+  --ceu-dourada-tarde-alto: #8ea6c0;
+  --ceu-dourada-tarde-meio: #f1cfa2;
+  --ceu-dourada-tarde-baixo: #ec9f64;
+  --ceu-dourada-tarde-veu: #d9803f;
+  --ceu-dourada-tarde-veu-p: 0.16;
+  --ceu-dourada-tarde-brilho: #f8c17f;
+  --ceu-dourada-tarde-brilho-p: 0.65;
+
+  --ceu-ocaso-alto: #3e4677;
+  --ceu-ocaso-meio: #b07c98;
+  --ceu-ocaso-baixo: #e98d6a;
+  --ceu-ocaso-veu: #4a2f45;
+  --ceu-ocaso-veu-p: 0.3;
+  --ceu-ocaso-brilho: #f09a72;
+  --ceu-ocaso-brilho-p: 0.55;
+
+  --ceu-hora-azul-tarde-alto: #19254d;
+  --ceu-hora-azul-tarde-meio: #33407a;
+  --ceu-hora-azul-tarde-baixo: #6a6aa2;
+  --ceu-hora-azul-tarde-veu: #151a3a;
+  --ceu-hora-azul-tarde-veu-p: 0.48;
+  --ceu-hora-azul-tarde-brilho: #8a86c0;
+  --ceu-hora-azul-tarde-brilho-p: 0.15;
+
+  /* Paisagem: as tintas da ilustração v2, antes do véu da hora. */
+  --colina-longe: #93ad9f;
+  --colina-meio: #4f8069;
+  --colina-perto: #2c5b4a; /* também o chão onde fica a linha do dia */
+  --caminho: #efe7d3;
+
+  /* Clima: quanto tira de cor (dessatura) e de luz (escurece) do céu e das colinas, em OKLab.
+     Neblina clareia (escurece negativo). */
+  --clima-nublado-dessatura: 0.55;
+  --clima-nublado-escurece: 0.06;
+  --clima-chuva-dessatura: 0.7;
+  --clima-chuva-escurece: 0.18;
+  --clima-neblina-dessatura: 0.45;
+  --clima-neblina-escurece: -0.04;
+  --nevoa: #e8eeea; /* --bruma-100 */
+
+  /* Tintas candidatas para a linha do dia e as bordas dos blocos: o app escolhe a de maior
+     contraste com o chão do momento e confere 3:1. */
+  --chao-tinta-clara: #f4f7f5; /* --bruma-50 */
+  --chao-tinta-escura: #213f38; /* --floresta-900 */
+
+  --ceu-tema-escurece: 0;
+}
+
+:root[data-theme="dark"] {
+  --ceu-tema-escurece: 0.1;
+}

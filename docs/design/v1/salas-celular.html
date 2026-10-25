@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salas no celular — TomorrowPath</title>
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+  /* --- Casca do app (igual nas telas do D1c) ------------------------------------------------ */
+  .app {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-3);
+    border-right: var(--line-width) solid var(--border);
+  }
+  .nav__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    color: var(--fg);
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+  }
+  .nav__brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .nav__brand .brand-night,
+  :root[data-theme="dark"] .nav__brand .brand-day {
+    display: none;
+  }
+  :root[data-theme="dark"] .nav__brand .brand-night {
+    display: block;
+  }
+  .nav__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0 0 var(--space-3);
+    list-style: none;
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .nav__list:last-of-type {
+    border-bottom: 0;
+  }
+  .nav__link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .nav__link .icon {
+    color: var(--fg-muted);
+  }
+  .nav__link:hover {
+    background: var(--surface-3);
+  }
+  .nav__link[aria-current="page"] {
+    background: var(--accent-wash);
+    box-shadow: inset var(--line-strong) 0 0 var(--accent);
+    font-weight: var(--weight-semibold);
+  }
+  .nav__link[aria-current="page"] .icon {
+    color: var(--accent);
+  }
+  .nav__foot {
+    margin-top: auto;
+  }
+  .page {
+    width: 100%;
+    max-width: 1120px;
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+  @media (max-width: 899px) {
+    .app {
+      grid-template-columns: 1fr;
+    }
+    .nav {
+      flex-direction: row;
+      align-items: center;
+      overflow-x: auto;
+      padding: var(--space-2) var(--space-3);
+      border-right: 0;
+      border-bottom: var(--line-width) solid var(--border);
+    }
+    .nav__list {
+      display: flex;
+      padding: 0;
+      border: 0;
+    }
+    .nav__foot {
+      margin-top: 0;
+    }
+    .page {
+      padding: var(--space-4) var(--space-3);
+    }
+  }
+
+  /* Link solto (fora de frase): alvo cheio como um botão. */
+  .link-target {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+  /* Celular (até 719 px, como em tokens.css): os rituais vão para a .bottom-nav do ui-kit e as
+     áreas ficam numa faixa no topo, para Metas e Salas continuarem a um toque. */
+  @media (max-width: 719px) {
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-1);
+      padding: var(--space-2) var(--gutter) 0;
+      background: var(--bg);
+    }
+    .nav__list--rituais,
+    .nav__foot {
+      display: none;
+    }
+    .nav__list--areas {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .nav__list--areas .nav__link {
+      justify-content: center;
+      min-height: var(--target-min);
+      border-radius: 0;
+      font-size: var(--step--1);
+    }
+    .nav__list--areas .nav__link[aria-current="page"] {
+      box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+    }
+    .page {
+      padding: var(--space-3) var(--gutter) calc(var(--bottom-nav-height) + var(--space-5));
+    }
+  }
+  /* --- Salas ---------------------------------------------------------------------------------- */
+  .page-head {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+  }
+  .page-head p {
+    color: var(--fg-muted);
+  }
+  .room-doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .room-door {
+    gap: var(--space-4);
+    padding: var(--space-7) var(--space-5) var(--space-5);
+  }
+  .room-door__name {
+    font-size: var(--step-3);
+  }
+  .room-door__dot {
+    width: var(--space-3);
+    height: var(--space-3);
+  }
+  .room-door__kind {
+    margin-top: var(--space-1);
+    font-size: var(--step-0);
+  }
+  .room-door__state {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    text-align: center;
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .room-door__now {
+    grid-template-columns: 72px minmax(0, 1fr);
+    padding: var(--space-3) 0;
+    border-top: var(--line-width) solid var(--border);
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .room-door__title {
+    font-size: var(--step-1);
+  }
+  /* Na Noite a placa (noite-950) quase some no cartão (1,10:1); o contorno forte desenha a capa. */
+  .room-door__cover {
+    border-color: var(--border-strong);
+  }
+  .room-door__year {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    text-align: center;
+  }
+  .room-door__year dt {
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .room-door__year dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--step-3);
+    line-height: var(--leading-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .room-door__year dd small {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .room-door__go {
+    display: inline-flex;
+    align-items: center;
+    justify-self: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    color: var(--accent-text);
+    font-weight: var(--weight-semibold);
+  }
+  a.room-door:hover .room-door__go {
+    text-decoration: underline;
+  }
+  /* Sala fechada: borda tracejada (forma, não só cor), capa sem a sombra e um botão no lugar do link. */
+  .room-door--closed {
+    border-style: dashed;
+    background: var(--surface-2);
+  }
+  .room-door--closed:hover {
+    background: var(--surface-2);
+  }
+  .room-door--closed .room-door__cover {
+    box-shadow: none;
+  }
+  .room-door--closed .button {
+    justify-self: center;
+  }
+
+  .lists {
+    margin-top: var(--space-6);
+  }
+  .lists__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: var(--line-strong) solid var(--fg);
+  }
+  .lists__head p {
+    color: var(--fg-muted);
+    font-size: var(--step--1);
+  }
+  .lists__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+    margin-top: var(--space-4);
+  }
+  .list {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+  }
+  .list__kind {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .list__title a {
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .list__title a:hover {
+    text-decoration: underline;
+  }
+  .list__count {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Contagem em casas: uma por item, a lista é finita. Feito cheio, desisti hachurado. */
+  .tally {
+    display: flex;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tally li {
+    flex: 1;
+    max-width: var(--space-5);
+    height: var(--space-2);
+    border-radius: 2px;
+    border: var(--line-width) solid var(--border-strong);
+  }
+  .tally .is-done {
+    background: var(--path-done);
+    border-color: var(--path-done);
+  }
+  .tally .is-doing {
+    background: linear-gradient(90deg, var(--path-done) 0 50%, transparent 50%);
+    border-color: var(--path-done);
+  }
+  .tally .is-quit {
+    background: repeating-linear-gradient(135deg, var(--fg-muted) 0 1px, transparent 1px 4px);
+  }
+  .items {
+    display: grid;
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--step--1);
+  }
+  .items li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 36px;
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .items .icon {
+    color: var(--fg);
+  }
+  .items .is-want .icon,
+  .items .is-quit .icon {
+    color: var(--status-neutral);
+  }
+  .items .is-doing .icon {
+    color: var(--accent);
+  }
+  .items__state {
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .list__more {
+    font-size: var(--step--1);
+  }
+  @media (max-width: 1023px) {
+    .lists__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 719px) {
+    .page-head {
+      margin-bottom: var(--space-4);
+    }
+    .room-doors,
+    .lists__grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+    .room-door {
+      padding: var(--space-6) var(--space-3) var(--space-3);
+      gap: var(--space-3);
+    }
+    .items li {
+      min-height: var(--target-min);
+    }
+    .lists__head .button {
+      width: 100%;
+    }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7.5 15a4.5 4.5 0 0 1 9 0"/><path d="M12 5v3M5.5 8.5l1.6 1.6M18.5 8.5l-1.6 1.6"/></symbol>
+    <symbol id="i-semana" viewBox="0 0 24 24"><path d="M4 20V11a2 2 0 0 1 4 0v9M10 20V11a2 2 0 0 1 4 0v9M16 20V11a2 2 0 0 1 4 0v9"/><path d="M2.5 20h19"/></symbol>
+    <symbol id="i-mes" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></symbol>
+    <symbol id="i-ano" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v14c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v14"/></symbol>
+    <symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-metas" viewBox="0 0 24 24"><path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.5 4 2.5 4h-11"/></symbol>
+    <symbol id="i-salas" viewBox="0 0 24 24"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9"/><path d="M3.5 20h17"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/></symbol>
+    <symbol id="i-aberto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-encerrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6"/></symbol>
+    <symbol id="i-retomar" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+    <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+    <symbol id="i-recarregar" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-fechada" viewBox="0 0 24 24"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9z"/><path d="M3.5 20h17M14.5 13.5v.1"/></symbol>
+    <symbol id="i-filme" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/></symbol>
+    <symbol id="i-serie" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12.5" rx="2"/><path d="m8.5 2.5 3.5 3.5 3.5-3.5"/></symbol>
+    <symbol id="i-curso" viewBox="0 0 24 24"><path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <nav class="nav" aria-label="Principal">
+    <a class="nav__brand" href="hoje.html">
+      <img class="brand-day" src="../../../assets/brand/tomorrowpath-simbolo.svg" alt="" width="28" height="28">
+      <img class="brand-night" src="../../../assets/brand/tomorrowpath-simbolo-invertida.svg" alt="" width="28" height="28">
+      TomorrowPath
+    </a>
+    <ul class="nav__list nav__list--rituais" aria-label="Rituais">
+      <li><a class="nav__link" href="hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+      <li><a class="nav__link" href="semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+      <li><a class="nav__link" href="mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+      <li><a class="nav__link" href="ano-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+    </ul>
+    <ul class="nav__list nav__list--areas" aria-label="Áreas">
+      <li><a class="nav__link" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+      <li><a class="nav__link" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+      <li><a class="nav__link" href="metas-lista-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+      <li><a class="nav__link" href="salas-celular.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+    </ul>
+    <div class="nav__foot">
+      <a class="nav__link" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    </div>
+  </nav>
+
+<main class="page" data-area="salas">
+    <header class="page-head">
+      <h1>Salas</h1>
+      <p>Reading Room e Gaming Room continuam sendo apps próprios. Aqui aparece o resumo de cada um e a porta para abrir.</p>
+    </header>
+
+    <div class="room-doors">
+      <a class="room-door" href="http://127.0.0.1:8788/" data-room="reading-room">
+        <div>
+          <h2 class="room-door__name"><span class="room-door__dot" aria-hidden="true"></span>Reading Room</h2>
+          <span class="room-door__kind">Livros</span>
+        </div>
+        <div class="room-door__state">
+          <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Sala aberta</span>
+          <span>Última consulta hoje às 08:12</span>
+        </div>
+        <div class="room-door__now">
+          <span class="room-door__cover" aria-hidden="true"></span>
+          <div>
+            <div class="room-door__label">Lendo</div>
+            <div class="room-door__title">Grande Sertão: Veredas</div>
+            <div class="room-door__progress">62% lido</div>
+          </div>
+        </div>
+        <dl class="room-door__year">
+          <div><dt>Livros em 2026</dt><dd>19</dd></div>
+          <div><dt>Horas de leitura</dt><dd>170 h<small>estimadas pela sala</small></dd></div>
+        </dl>
+        <span class="room-door__go">Abrir o Reading Room<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-externo"/></svg></span>
+      </a>
+
+      <div class="room-door room-door--closed" data-room="gaming-room">
+        <div>
+          <h2 class="room-door__name"><span class="room-door__dot" aria-hidden="true"></span>Gaming Room</h2>
+          <span class="room-door__kind">Jogos</span>
+        </div>
+        <div class="room-door__state">
+          <span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fechada"/></svg>Sala fechada</span>
+          <span>O Gaming Room não está rodando. Estes dados são da última consulta, ontem às 22:10.</span>
+        </div>
+        <div class="room-door__now">
+          <span class="room-door__cover" aria-hidden="true"></span>
+          <div>
+            <div class="room-door__label">Jogando</div>
+            <div class="room-door__title">Hollow Knight: Silksong</div>
+            <div class="room-door__progress">18 h, 41% das conquistas</div>
+          </div>
+        </div>
+        <dl class="room-door__year">
+          <div><dt>Jogos zerados em 2026</dt><dd>2</dd></div>
+          <div><dt>Horas jogadas</dt><dd>146 h<small>medidas pela sala</small></dd></div>
+        </dl>
+        <button type="button" class="button button--secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-recarregar"/></svg>Tentar de novo</button>
+      </div>
+    </div>
+
+    <section class="lists" aria-labelledby="listas">
+      <div class="lists__head">
+        <div>
+          <h2 id="listas">Listas</h2>
+          <p>Filmes, séries e cursos ficam guardados no próprio TomorrowPath.</p>
+        </div>
+        <button type="button" class="button button--secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mais"/></svg>Nova lista</button>
+      </div>
+      <div class="lists__grid">
+        <article class="list" aria-labelledby="l-kurosawa">
+          <span class="list__kind"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-filme"/></svg>Filmes</span>
+          <h3 class="list__title" id="l-kurosawa"><a href="#">Clássicos do Kurosawa</a></h3>
+          <p class="list__count">4 de 10 vistos, 40%. Ligada à meta.</p>
+          <ul class="tally" aria-hidden="true"><li class="is-done"></li><li class="is-done"></li><li class="is-done"></li><li class="is-done"></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+          <ul class="items">
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>Rashomon</span><span class="items__state">Visto</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>Os sete samurais</span><span class="items__state">Visto</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>Viver</span><span class="items__state">Visto</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>Trono manchado de sangue</span><span class="items__state">Visto</span></li>
+            <li class="is-want"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-aberto"/></svg><span>Yojimbo</span><span class="items__state">Quero ver</span></li>
+          </ul>
+          <a class="list__more link-target" href="#">Ver os 10 filmes</a>
+        </article>
+
+        <article class="list" aria-labelledby="l-series">
+          <span class="list__kind"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-serie"/></svg>Séries</span>
+          <h3 class="list__title" id="l-series"><a href="#">Séries para terminar</a></h3>
+          <p class="list__count">1 de 4 vista, 25%. Desisti de 1.</p>
+          <ul class="tally" aria-hidden="true"><li class="is-done"></li><li class="is-doing"></li><li class="is-quit"></li><li></li></ul>
+          <ul class="items">
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>Twin Peaks</span><span class="items__state">Vista</span></li>
+            <li class="is-doing"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg><span>The Wire</span><span class="items__state">Vendo, ep. 34 de 60</span></li>
+            <li class="is-quit"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-encerrada"/></svg><span>Mad Men</span><span class="items__state">Desisti na 3ª temporada</span></li>
+            <li class="is-want"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-aberto"/></svg><span>Severance</span><span class="items__state">Quero ver</span></li>
+          </ul>
+        </article>
+
+        <article class="list" aria-labelledby="l-cursos">
+          <span class="list__kind"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-curso"/></svg>Cursos</span>
+          <h3 class="list__title" id="l-cursos"><a href="#">Cursos de 2026</a></h3>
+          <p class="list__count">1 de 3 concluído, 33%. Desisti de 1.</p>
+          <ul class="tally" aria-hidden="true"><li class="is-done"></li><li class="is-doing"></li><li class="is-quit"></li></ul>
+          <ul class="items">
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>Planilhas para finanças pessoais</span><span class="items__state">Concluído</span></li>
+            <li class="is-doing"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg><span>Japonês para a viagem</span><span class="items__state">12 de 30 aulas</span></li>
+            <li class="is-quit"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-encerrada"/></svg><span>Fotografia básica</span><span class="items__state">Desisti, 8 de 20 aulas</span></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+<nav class="bottom-nav" aria-label="Rituais no celular">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="hoje-celular.html" data-tab="hoje"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="semana-celular.html" data-tab="semana"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="mes-fechamento-celular.html" data-tab="mes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano-celular.html" data-tab="ano"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+</body>
+</html>

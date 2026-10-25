@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escala do céu · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="stylesheet" href="ceu-tokens.css">
+<style>
+  /* Folha de referência da escala de cor do céu: a mesma conta do protótipo, desenhada ao longo
+     do dia e medida. Não é tela do app. */
+  body { background: var(--bg); color: var(--fg); }
+  .ref { max-width: 1200px; margin: 0 auto; padding: var(--space-6) var(--gutter); display: grid; gap: var(--space-5); }
+  .ref h1 { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-4); line-height: var(--leading-display); }
+  .ref h2 { font-size: var(--step-1); }
+  .lede { color: var(--fg-muted); max-width: var(--measure); }
+  .ribbon-block { display: grid; gap: var(--space-2); }
+  .ribbon { position: relative; display: flex; height: 120px; border-radius: var(--radius); overflow: hidden; border: var(--line-width) solid var(--border); }
+  .ribbon--small { height: 56px; }
+  .ribbon i { flex: 1; }
+  /* Chão: a faixa de baixo de cada coluna, onde mora a linha do dia. */
+  .ribbon b { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; display: flex; }
+  .ribbon b i { flex: 1; }
+  /* Eventos: tique fino na faixa; os horários ficam na lista abaixo (ficam perto demais para rotular na faixa). */
+  .ticks { position: relative; height: 10px; margin: -4px 0 0; padding: 0; list-style: none; }
+  .ticks li { position: absolute; left: var(--x); width: 1px; height: 10px; background: var(--fg-muted); }
+  .events { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-1) var(--space-5); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+  .events h3 { font-size: var(--step--1); font-weight: var(--weight-semibold); margin-bottom: var(--space-1); }
+  .events ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--fg-muted); }
+  .events time { display: inline-block; width: 3.4em; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .hours { position: relative; height: 18px; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .hours li { position: absolute; left: var(--x); transform: translateX(-50%); }
+  .multiples { display: grid; gap: var(--space-3); }
+  .multiples > div { display: grid; grid-template-columns: 8rem 1fr; gap: var(--space-3); align-items: center; }
+  .multiples span { display: inline-flex; gap: var(--space-1); align-items: center; }
+  table { border-collapse: collapse; width: 100%; font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: var(--space-2); border-bottom: var(--line-width) solid var(--border); vertical-align: middle; }
+  th { font-weight: var(--weight-semibold); }
+  .sw { display: inline-block; width: 28px; height: 20px; border-radius: var(--radius-sm); border: var(--line-width) solid var(--border); vertical-align: middle; }
+  .hex { display: block; color: var(--fg-muted); font-size: 11px; }
+  .ok::before { content: "✓ "; } .fail { font-weight: var(--weight-semibold); } .fail::before { content: "✕ "; }
+  .table-wrap { overflow-x: auto; }
+  .note { color: var(--fg-muted); font-size: var(--step--1); max-width: var(--measure); }
+  @media (max-width: 719px) { .multiples > div { grid-template-columns: 1fr; gap: var(--space-1); } }
+</style>
+</head>
+<body>
+<main class="ref">
+  <header>
+    <h1>Escala do céu</h1>
+    <p class="lede">O céu do Hoje ao longo de 24/10/2026 em São Paulo, calculado no aparelho pela altura do sol. Cada coluna é um intervalo de 10 minutos: o alto, o meio e o horizonte do céu; embaixo, o chão onde mora a linha do dia, com a linha na tinta escolhida pelo contraste.</p>
+  </header>
+
+  <section class="ribbon-block" aria-labelledby="h-dia">
+    <h2 id="h-dia">O dia inteiro, céu limpo</h2>
+    <div class="ribbon" id="ribbon-main" role="img" aria-label="Faixa de cor do céu de 0h a 24h, céu limpo"></div>
+    <ol class="ticks" id="ticks" aria-hidden="true"></ol>
+    <ol class="hours" id="hours" aria-hidden="true"></ol>
+    <div class="events" id="events"></div>
+  </section>
+
+  <section class="ribbon-block" aria-labelledby="h-clima">
+    <h2 id="h-clima">O mesmo dia com cada clima</h2>
+    <div class="multiples" id="multiples"></div>
+    <p class="note">Nublado e chuva tiram cor e luz do céu (OKLab); neblina tira cor e clareia. A hora continua legível em todos: a ordem noite → azul → dourado → dia não se perde.</p>
+  </section>
+
+  <section aria-labelledby="h-tab">
+    <h2 id="h-tab">Paradas e contrastes medidos</h2>
+    <p class="note" id="tab-note"></p>
+    <div class="table-wrap"><table id="tab"><thead><tr><th>Parada</th><th>Sol</th><th>Alto</th><th>Meio</th><th>Horizonte</th><th>Chão</th><th>Linha</th><th>Linha × chão, pior clima</th><th>Rótulo do bloco</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script src="ceu.js"></script>
+<script>
+(function () {
+  "use strict";
+  var DATE = "2026-10-24", C = { lat: -23.5505, lng: -46.6333, off: -180 };
+  var root = document.documentElement;
+  var token = function (n) { return getComputedStyle(root).getPropertyValue("--" + n); };
+  var dim = parseFloat(token("ceu-tema-escurece")) || 0;
+  var mid = Ceu.localMidnight(DATE, C.off), t = Ceu.times(DATE, C.lat, C.lng);
+  var pad = function (n) { return String(n).padStart(2, "0"); };
+  var hhmm = function (ms) { var m = Math.round((ms - mid) / 60000); return pad(Math.floor(m / 60)) + ":" + pad(m % 60); };
+  var num = function (x) { return x.toFixed(1).replace(".", ","); };
+  var CLIMAS = [["limpo", "Limpo"], ["nublado", "Nublado"], ["chuva", "Chuva"], ["neblina", "Neblina"]];
+
+  function ribbon(el, clima) {
+    var cols = "", ground = "", line = "";
+    for (var m = 0; m < 1440; m += 10) {
+      var ms = mid + (m + 5) * 60000, alt = Ceu.altitude(ms, C.lat, C.lng);
+      var s = Ceu.sky(alt, ms < t.meioDia, token, clima, dim);
+      cols += '<i style="background:linear-gradient(' + s.alto + "," + s.meio + " 45%," + s.baixo + ' 78%)"></i>';
+      ground += '<i style="background:' + s["colina-perto"] + '"></i>';
+      line += '<i style="flex:1;border-bottom:2px solid ' + s.tinta + '"></i>';
+    }
+    el.innerHTML = cols + "<b>" + ground + "</b>" + '<b style="height:0;bottom:14%;background:none">' + line + "</b>";
+  }
+
+  ribbon(document.getElementById("ribbon-main"), "limpo");
+  var hours = "";
+  for (var h = 0; h <= 24; h += 3) hours += '<li style="--x:' + (h / 24 * 100) + '%">' + pad(h) + "</li>";
+  document.getElementById("hours").innerHTML = hours;
+  var ev = [["aurora", "começa a clarear"], ["nascer", "sol nasce"], ["fimDaHoraDourada", "fim da hora dourada"], ["meioDia", "sol mais alto"], ["horaDourada", "começa a hora dourada"], ["por", "sol se põe"], ["crepusculo", "escurece"]];
+  document.getElementById("ticks").innerHTML = ev.map(function (e) { return '<li style="--x:' + ((t[e[0]] - mid) / 864e5 * 100).toFixed(2) + '%"></li>'; }).join("");
+  var li = function (e) { return "<li><time>" + hhmm(t[e[0]]) + "</time>" + e[1] + "</li>"; };
+  document.getElementById("events").innerHTML = "<div><h3>Manhã</h3><ul>" + ev.slice(0, 3).map(li).join("") + "</ul></div><div><h3>Meio do dia</h3><ul>" + li(ev[3]) + "</ul></div><div><h3>Tarde</h3><ul>" + ev.slice(4).map(li).join("") + "</ul></div>";
+
+  var mult = document.getElementById("multiples");
+  CLIMAS.forEach(function (c) {
+    var row = document.createElement("div");
+    row.innerHTML = "<span>" + c[1] + '</span><div class="ribbon ribbon--small" role="img" aria-label="Faixa do céu com ' + c[1].toLowerCase() + '"></div>';
+    mult.appendChild(row);
+    ribbon(row.querySelector(".ribbon"), c[0]);
+  });
+
+  /* Tabela: cada parada no seu ângulo, nos quatro climas; pior contraste da linha. */
+  function srgbMix(a, b, p) {
+    var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), out = "#";
+    [16, 8, 0].forEach(function (sh) { var x = (A >> sh) & 255, y = (B >> sh) & 255; out += Math.round(x * p + y * (1 - p)).toString(16).padStart(2, "0"); });
+    return out;
+  }
+  var surf = root.getAttribute("data-theme") === "dark" ? "#18221f" : "#ffffff";
+  var fg = root.getAttribute("data-theme") === "dark" ? "#e3ece7" : "#213f38";
+  var STOPS = [["Noite", -14, true], ["Hora azul (manhã)", -7, true], ["Aurora", -2, true], ["Hora dourada (manhã)", 3, true], ["Dia", 14, true], ["Hora dourada (tarde)", 3, false], ["Ocaso", -2, false], ["Hora azul (tarde)", -7, false]];
+  var sw = function (hex) { return '<span class="sw" style="background:' + hex + '"></span><span class="hex">' + hex + "</span>"; };
+  var minAll = 99;
+  document.querySelector("#tab tbody").innerHTML = STOPS.map(function (st) {
+    var s = Ceu.sky(st[1], st[2], token, "limpo", dim), worst = 99, worstClima = "";
+    CLIMAS.forEach(function (c) { var x = Ceu.sky(st[1], st[2], token, c[0], dim); if (x.tintaContraste < worst) { worst = x.tintaContraste; worstClima = c[1].toLowerCase(); } });
+    minAll = Math.min(minAll, worst);
+    var block = srgbMix(surf, s["colina-perto"], 0.9), cb = Ceu.contrast(fg, block);
+    return "<tr><th scope=row>" + st[0] + "</th><td>" + (st[1] > 0 ? "+" : "") + st[1] + "°</td><td>" + sw(s.alto) + "</td><td>" + sw(s.meio) + "</td><td>" + sw(s.baixo) + "</td><td>" + sw(s["colina-perto"]) + "</td><td>" + sw(s.tinta) +
+      '</td><td class="' + (worst >= 4.5 ? "ok" : worst >= 3 ? "ok" : "fail") + '">' + num(worst) + ":1 (" + worstClima + ")</td><td class=\"" + (cb >= 4.5 ? "ok" : "fail") + "\">" + num(cb) + ":1</td></tr>";
+  }).join("");
+  document.getElementById("tab-note").textContent = "Tema da interface: " + (dim ? "Noite (céu 10% mais escuro)" : "Dia") + ". Linha do dia e borda dos blocos pedem 3:1 com o chão; os rótulos de nascer e pôr, 4,5:1. Pior caso nesta tabela: " + num(minAll) + ":1. O rótulo do bloco é texto da interface sobre o fundo do bloco (superfície 90% + chão).";
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semana, sete janelas · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+
+a.button { text-decoration: none; }
+.vz { display: grid; gap: var(--space-4); padding: var(--space-5) var(--gutter) var(--space-6); max-width: 1400px; }
+.vz-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); align-items: end; }
+.vz-kicker { display: flex; align-items: center; gap: var(--space-2); font-size: var(--step--1); color: var(--fg-muted); }
+.vz-kicker .tag { padding: 0 var(--space-2); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius-full); }
+.vz-head h1 { grid-column: 1; font-size: var(--step-4); max-width: 30ch; }
+
+.vz-head h1 em { font-style: normal; color: var(--aurora-text); }
+.vz-sub { grid-column: 1; color: var(--fg-muted); max-width: none; }
+.vz-sub strong { color: var(--fg); font-weight: var(--weight-semibold); }
+.vz-next { grid-column: 2; grid-row: 2 / span 2; justify-self: end; display: grid; gap: var(--space-1); justify-items: end; }
+.vz-next p { font-size: var(--step--1); color: var(--fg-muted); }
+.chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2) 2px var(--space-1);
+  border-radius: var(--radius-sm); background: var(--chip-wash, var(--surface-2)); color: var(--fg);
+  font-size: var(--step--1); font-weight: var(--weight-medium); white-space: nowrap; line-height: var(--leading-tight); }
+.chip .icon { color: var(--chip-ink, var(--fg-muted)); width: 16px; height: 16px; }
+.money { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); white-space: nowrap; }
+.footnote { font-size: var(--step--1); color: var(--fg-muted); }
+@media (max-width: 1023px) {
+  .vz-head { grid-template-columns: 1fr; }
+  .vz-next { grid-column: 1; grid-row: auto; justify-self: start; justify-items: start; }
+}
+@media (max-width: 719px) {
+  .vz { padding: var(--space-3) var(--gutter) calc(var(--bottom-nav-height) + var(--safe-bottom) + var(--space-5)); gap: var(--space-3); }
+  .vz-head h1 { font-size: var(--step-3); }
+  .vz-next .button { width: 100%; }
+  .vz-next { justify-self: stretch; justify-items: stretch; }
+}
+
+:root { --cal-agenda-ink: var(--cat-vida-trabalho, #2f6daa); }
+
+a.button { text-decoration: none; }
+.sem-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-4); align-items: start; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: var(--line-width) solid var(--border); border-radius: var(--radius-lg); }
+.card > h2, .lado h2, .prox h2 { font-size: var(--step-1); }
+.sj { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 24px auto auto auto auto auto auto; gap: 6px var(--space-3); margin: 0; padding: 0; list-style: none; }
+.sj__d { display: grid; grid-row: span 7; grid-template-rows: subgrid; justify-items: center; align-items: start; text-align: center; font-size: var(--step--1); }
+.sj__hoje { margin-left: 4px; padding: 0 6px; border-radius: var(--radius-full); background: var(--aurora-wash); color: var(--aurora-text); font-size: 12px; font-weight: var(--weight-semibold); vertical-align: 2px; }
+.sj__noite { display: grid; gap: 2px; }
+.sj__noite > span { display: inline-flex; align-items: center; gap: 4px; }
+.sj__ms { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; align-items: end; }
+.sj__m { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: inset 0 0 0 var(--line-width) var(--border-strong); font-size: 11px; white-space: nowrap; }
+.sj__m .icon { width: 14px; height: 14px; }
+.sj__win { position: relative; display: flex; flex-direction: column-reverse; width: 100%; max-width: 120px; aspect-ratio: 5 / 7; border: var(--line-strong) solid var(--border-strong); border-radius: var(--radius-arch); background: var(--horizon-sky); overflow: hidden; }
+/* O chão sobe com o tempo marcado; cada faixa é uma classe de tarefa, com 2 px de céu entre elas. */
+.sj__seg { display: block; flex: none; height: calc(var(--h) * 100%); background: var(--c); border-top: 2px solid var(--horizon-sky); }
+.sj__seg:last-of-type { box-shadow: 0 -2px 0 var(--horizon-line); }
+.sj__win::after { content: ""; position: absolute; inset: auto 0 0; height: 0; }
+.sj__d--hoje .sj__win { border-color: var(--accent); box-shadow: 0 0 0 var(--line-width) var(--accent); }
+.sj__sol { position: absolute; left: 50%; bottom: calc(var(--busy) * 100% + 2px); width: 36px; height: 18px; margin-left: -18px; border-radius: 36px 36px 0 0; background: var(--aurora-soft); }
+.sj__d--futuro .sj__win { border-style: dashed; }
+.sj__d--futuro .sj__seg { opacity: 0.6; }
+.sj__nome { font-size: var(--step-0); }
+.sj__livre { color: var(--fg-muted); }
+.sj__livre b { color: var(--fg); }
+.sj__l { display: inline-flex; align-items: center; gap: 4px; }
+.sj__l .icon { width: 16px; height: 16px; color: var(--fg-muted); }
+.sj__l--vazio { color: var(--fg-muted); }
+.sj__noite { color: var(--fg-muted); font-size: 12px; }
+.sj__noite .icon { width: 14px; height: 14px; }
+.classes { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
+.lado { display: grid; gap: var(--space-4); }
+.fatos { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.fatos li { display: flex; gap: var(--space-2); align-items: flex-start; }
+.fatos .icon { color: var(--fg-muted); flex: none; }
+.prox { display: grid; gap: var(--space-2); }
+.prox__sub { font-size: var(--step--1); color: var(--fg-muted); }
+.pw { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.pw__d { display: grid; justify-items: center; gap: 2px; font-size: 11px; color: var(--fg-muted); }
+.pw__ms { display: flex; min-height: 16px; }
+.pw__m .icon { width: 14px; height: 14px; color: var(--fg); }
+.pw__win { position: relative; width: 100%; max-width: 32px; aspect-ratio: 3 / 4; border: var(--line-width) dashed var(--border-strong); border-radius: var(--radius-arch); background: var(--horizon-sky); overflow: hidden; }
+.pw__win::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--busy) * 100%); background: var(--horizon-busy); border-top: var(--line-width) solid var(--horizon-line); }
+.pw__fer { font-size: 10px; }
+.tv { border-collapse: collapse; font-size: var(--step--1); width: 100%; }
+.tv th, .tv td { padding: var(--space-1) var(--space-2); border-bottom: var(--line-width) solid var(--border); text-align: left; }
+@media (max-width: 1279px) { .sem-body { grid-template-columns: 1fr; } .lado { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 719px) {
+  .lado { grid-template-columns: 1fr; }
+  .card { padding: var(--space-3); }
+  .sj { gap: 4px; }
+  .sj { grid-template-rows: 18px auto auto auto auto auto auto; gap: 4px; }
+  .sj__hoje { display: block; margin: 0; }
+  .sj__m { padding: 0; background: none; box-shadow: none; font-size: 0; }
+  .sj__m .icon { width: 14px; height: 14px; }
+  .sj__win { border-width: 1px; }
+  .sj__sol { width: 18px; height: 9px; margin-left: -9px; }
+  .sj__nome { font-size: var(--step--1); }
+  .sj__nome b { display: block; }
+  .sj__livre { font-size: 11px; }
+  .sj__livre b { display: block; }
+  .sj__l, .sj__noite { display: none; }
+}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol><symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol><symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol><symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol><symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol><symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol><symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol><symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol><symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol><symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol><symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol><symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol><symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol><symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol><symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol><symbol id="i-cambio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9h8l-3-3M16 15H8l3 3"/></symbol><symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol><symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol><symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol><symbol id="ic-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol><symbol id="ic-calendario-evento" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><rect x="8" y="14" width="8" height="3" rx="1"/></symbol><symbol id="ic-calendario-fatura-fecha" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M2 10h15M6 15h4M22 3v18"/></symbol><symbol id="ic-calendario-feito" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="ic-calendario-gasto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol><symbol id="ic-calendario-habito" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 18 0M4 16v4M12 16v4M20 16v4"/></symbol><symbol id="ic-calendario-salario-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></symbol><symbol id="ic-calendario-vencimento" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"/><circle cx="16" cy="16" r="6"/><path d="M16 13v3l2 1"/></symbol><symbol id="ic-capacidade-folga" viewBox="0 0 24 24"><path d="M3 8v8h18V8M7 12h5"/></symbol><symbol id="ic-categoria-assinaturas" viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4"/></symbol><symbol id="ic-categoria-casa-manutencao" viewBox="0 0 24 24"><path d="M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z"/></symbol><symbol id="ic-categoria-educacao" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8"/></symbol><symbol id="ic-categoria-lazer" viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3M15 12v.01M15 16v3"/></symbol><symbol id="ic-categoria-mercado" viewBox="0 0 24 24"><path d="m3 10 3 11h12l3-11ZM7 10l3-7M17 10l-3-7M9 14v3M15 14v3"/></symbol><symbol id="ic-categoria-moradia" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol><symbol id="ic-categoria-presentes" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5s2-5 4-5c3-1 4 5-4 5Z"/></symbol><symbol id="ic-categoria-restaurantes" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18"/></symbol><symbol id="ic-categoria-saude" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M12 11v6M9 14h6"/></symbol><symbol id="ic-categoria-transporte" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2"/></symbol><symbol id="ic-classe-casa" viewBox="0 0 24 24"><path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"/></symbol><symbol id="ic-classe-dinheiro" viewBox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"/></symbol><symbol id="ic-classe-estudo" viewBox="0 0 24 24"><path d="m3 21 1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20ZM13 6l5 5M4 15l5 5"/></symbol><symbol id="ic-classe-familia" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M17 15a5 5 0 0 1 5 5v1"/></symbol><symbol id="ic-classe-hobbies" viewBox="0 0 24 24"><path d="M13 13 21 3c-5 0-9 3-11 7ZM13 13c1 6-5 8-10 8 2-2 0-5 3-7 2-1 3-1 4 0"/></symbol><symbol id="ic-classe-pessoal" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol><symbol id="ic-classe-saude" viewBox="0 0 24 24"><path d="M12 21 4 13C-2 6 7-1 12 6c5-7 14 0 8 7Z"/></symbol><symbol id="ic-classe-trabalho" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12c5 4 13 4 18 0M12 13v3"/></symbol><symbol id="ic-compra-internacional" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9h8l-3-3M16 15H8l3 3"/></symbol><symbol id="ic-desistir-sem-culpa" viewBox="0 0 24 24"><path d="M3 21c4-1 8-4 12-8M19 8v9"/></symbol><symbol id="ic-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol><symbol id="ic-encerramento-do-dia" viewBox="0 0 24 24"><path d="M3 20h18M8 4a7 7 0 1 0 11 9A7 7 0 0 1 8 4Z"/></symbol><symbol id="ic-estorno" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-4"/></symbol><symbol id="ic-fatura" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM9 8h6M9 12h6"/></symbol><symbol id="ic-fechado" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4m-8 9 3 3 5-6"/></symbol><symbol id="ic-forca-do-habito" viewBox="0 0 24 24"><path d="M4 20V10M12 20V6M20 20V3M2 20h20"/></symbol><symbol id="ic-gaming-room" viewBox="0 0 24 24"><path d="M7 6h10c2 0 3 2 3.5 4l1 6a3 3 0 0 1-5 3l-2.5-3h-4l-2.5 3a3 3 0 0 1-5-3l1-6C4 8 5 6 7 6Z"/><path d="M8 10v4M6 12h4M16 10h.01M19 13h.01"/></symbol><symbol id="ic-guardado-no-celular" viewBox="0 0 24 24"><path d="M15 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M9 6h4m1 10 3 3 5-6"/></symbol><symbol id="ic-habito" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14-2L3 9M3 4v5h5M4 16a8 8 0 0 0 14 2l3-3M16 15h5v5"/></symbol><symbol id="ic-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol><symbol id="ic-importado" viewBox="0 0 24 24"><path d="M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol><symbol id="ic-importar-arquivo" viewBox="0 0 24 24"><path d="M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3"/></symbol><symbol id="ic-limite" viewBox="0 0 24 24"><path d="M3 8v8M21 5v14M3 12h13M16 9v6"/></symbol><symbol id="ic-marco" viewBox="0 0 24 24"><path d="M6 21V3h13l-3 4 3 4H6"/></symbol><symbol id="ic-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol><symbol id="ic-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol><symbol id="ic-modo-mes-pesado" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h10M7 18h10"/></symbol><symbol id="ic-modo-revisao-domingo" viewBox="0 0 24 24"><path d="M3 7h13v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM16 8h2a3 3 0 0 1 0 6h-2M2 22h20M7 2v1M12 2v1"/></symbol><symbol id="ic-modo-viagem" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V2h6v4M9 10v6M15 10v6M8 20v2M16 20v2"/></symbol><symbol id="ic-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol><symbol id="ic-pausar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol><symbol id="ic-reading-room" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/></symbol><symbol id="ic-regra-de-categoria" viewBox="0 0 24 24"><path d="M3 6h6M3 12h3M3 18h6M14 5h5a2 2 0 0 1 2 2v5l-6 6-7-7 6-6Z"/><path d="M17 9h.01"/></symbol><symbol id="ic-revisado" viewBox="0 0 24 24"><path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6"/></symbol><symbol id="ic-ritmo" viewBox="0 0 24 24"><path d="M3 12c3-10 6-10 9 0s6 10 9 0"/></symbol><symbol id="ic-sala-aberta" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0M3 20h18M18 7v15l-6-2V9l6-2Z"/></symbol><symbol id="ic-sala-fechada" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18M14 13h.01"/></symbol><symbol id="ic-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol><symbol id="ic-sem-conexao-com-pc" viewBox="0 0 24 24"><path d="M3 7v9a2 2 0 0 0 2 2h12M8 3h11a2 2 0 0 1 2 2v9M12 18v3M8 21h8M2 2l20 20"/></symbol><symbol id="ic-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol><symbol id="ic-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="ic-transferencia" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4M20 7l-4 4M4 17l4-4"/></symbol><symbol id="ic-ver-se-cabe" viewBox="0 0 24 24"><path d="M6 4H3v16h3M18 4h3v16h-3"/><rect x="8" y="8" width="8" height="8" rx="2"/></symbol></defs></svg>
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<nav class="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="../drafts/hoje.html"><svg viewBox="3 4 634.8 117" role="img" aria-label="TomorrowPath"><use href="#logo-horizontal"/></svg></a>
+  <p class="app-nav__title" id="nav-rituais">Rituais</p>
+  <ul class="app-nav__list" aria-labelledby="nav-rituais"><li><a class="app-nav__link" href="../drafts/hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li><li><a class="app-nav__link" href="semana-a-janelas.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li><li><a class="app-nav__link" href="mes-calendario-a-intensidade.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li><li><a class="app-nav__link" href="../drafts/ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li></ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas"><li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li><li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li><li><a class="app-nav__link" href="../drafts/metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li><li><a class="app-nav__link" href="../drafts/salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li></ul>
+  <div class="app-nav__foot">
+    <a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas"><ul class="area-strip__list"><li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li><li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li><li><a class="area-strip__link" href="../drafts/metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li><li><a class="area-strip__link" href="../drafts/salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li></ul></nav>
+<main class="vz" id="conteudo">
+
+<header class="vz-head">
+  <p class="vz-kicker"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana · Revisão <span class="tag">protótipo V1a</span></p>
+  <h1>A quarta foi a mais cheia. O fim de semana ficou <em>com o céu aberto</em>.</h1>
+  <p class="vz-sub">19 a 25 de outubro · <strong>15 coisas feitas</strong> · saídas <strong class="money">R$ 1.751,23</strong>
+ · domingo ainda pela frente</p>
+  <div class="vz-next"><a class="button button--primary" href="../drafts/semana.html">Começar a revisão</a><p>15 a 25 min · ou a versão de 5 min</p></div>
+</header>
+<div class="sem-body">
+  <section class="card" aria-labelledby="sj-t">
+    <h2 id="sj-t">Sete janelas: o chão é o tempo marcado, o céu é o que sobrou</h2>
+    <ol class="sj"><li class="sj__d">
+  <span class="sj__ms"></span>
+  <span class="sj__win" role="img" aria-label="segunda, 19: 1 h 45 marcado na janela, 8 h 15 livres" style="--busy:0.175"><i class="sj__seg" style="--h:0.175; --c: var(--cat-vida-trabalho)"></i></span>
+  <span class="sj__nome">seg <b>19</b></span>
+  <span class="sj__livre"><b class="tabular-nums">8 h 15</b> livres</span>
+  <span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg><span class="money">R$ 240</span></span><span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg>3 feitos</span><span class="sj__noite"></span>
+</li><li class="sj__d">
+  <span class="sj__ms"><span class="sj__m"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-salario-entrada"/></svg>Freela</span></span>
+  <span class="sj__win" role="img" aria-label="terça, 20: 2 h 45 marcado na janela, 7 h 15 livres" style="--busy:0.275"><i class="sj__seg" style="--h:0.275; --c: var(--cat-vida-trabalho)"></i></span>
+  <span class="sj__nome">ter <b>20</b></span>
+  <span class="sj__livre"><b class="tabular-nums">7 h 15</b> livres</span>
+  <span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg><span class="money">R$ 60</span></span><span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg>3 feitos</span><span class="sj__noite"></span>
+</li><li class="sj__d">
+  <span class="sj__ms"><span class="sj__m"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-limite"/></svg>Limite</span></span>
+  <span class="sj__win" role="img" aria-label="quarta, 21: 6 h 15 marcado na janela, 3 h 45 livres" style="--busy:0.625"><i class="sj__seg" style="--h:0.625; --c: var(--cat-vida-trabalho)"></i></span>
+  <span class="sj__nome">qua <b>21</b></span>
+  <span class="sj__livre"><b class="tabular-nums">3 h 45</b> livres</span>
+  <span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg><span class="money">R$ 180</span></span><span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg>2 feitos</span><span class="sj__noite"></span>
+</li><li class="sj__d">
+  <span class="sj__ms"></span>
+  <span class="sj__win" role="img" aria-label="quinta, 22: 1 h 45 marcado na janela, 8 h 15 livres" style="--busy:0.175"><i class="sj__seg" style="--h:0.175; --c: var(--cat-vida-trabalho)"></i></span>
+  <span class="sj__nome">qui <b>22</b></span>
+  <span class="sj__livre"><b class="tabular-nums">8 h 15</b> livres</span>
+  <span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg><span class="money">R$ 111</span></span><span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg>2 feitos</span><span class="sj__noite"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>19:00 Aula de inglês</span></span>
+</li><li class="sj__d">
+  <span class="sj__ms"></span>
+  <span class="sj__win" role="img" aria-label="sexta, 23: 1 h 15 marcado na janela, 8 h 45 livres" style="--busy:0.125"><i class="sj__seg" style="--h:0.125; --c: var(--cat-vida-trabalho)"></i></span>
+  <span class="sj__nome">sex <b>23</b></span>
+  <span class="sj__livre"><b class="tabular-nums">8 h 45</b> livres</span>
+  <span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg><span class="money">R$ 251</span></span><span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg>3 feitos</span><span class="sj__noite"></span>
+</li><li class="sj__d sj__d--hoje" aria-current="date">
+  <span class="sj__ms"></span>
+  <span class="sj__win" role="img" aria-label="sábado, 24: 3 h 15 marcado na janela, 6 h 45 livres" style="--busy:0.325"><i class="sj__seg" style="--h:0.075; --c: var(--cat-vida-saude)"></i><i class="sj__seg" style="--h:0.100; --c: var(--cat-vida-familia)"></i><i class="sj__seg" style="--h:0.150; --c: var(--cat-vida-casa)"></i><i class="sj__sol"></i></span>
+  <span class="sj__nome">sáb <b>24</b><span class="sj__hoje">hoje</span></span>
+  <span class="sj__livre"><b class="tabular-nums">6 h 45</b> livres</span>
+  <span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg><span class="money">R$ 909</span></span><span class="sj__l"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg>2 feitos</span><span class="sj__noite"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>20:00 Jogo do campeonato</span></span>
+</li><li class="sj__d sj__d--futuro">
+  <span class="sj__ms"></span>
+  <span class="sj__win" role="img" aria-label="domingo, 25: 1 h marcado na janela, 9 h livres" style="--busy:0.100"><i class="sj__seg" style="--h:0.100; --c: var(--cat-vida-pessoal)"></i></span>
+  <span class="sj__nome">dom <b>25</b></span>
+  <span class="sj__livre"><b class="tabular-nums">9 h</b> livres</span>
+  <span class="sj__l sj__l--vazio"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg>—</span><span class="sj__l sj__l--vazio"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg>—</span><span class="sj__noite"></span>
+</li></ol>
+    <ul class="classes" aria-label="Classes de tarefa"><li><span class="chip" style="--chip-wash: var(--cat-vida-trabalho-wash); --chip-ink: var(--cat-vida-trabalho)"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-classe-trabalho"/></svg>Trabalho</span></li><li><span class="chip" style="--chip-wash: var(--cat-vida-saude-wash); --chip-ink: var(--cat-vida-saude)"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-classe-saude"/></svg>Saúde</span></li><li><span class="chip" style="--chip-wash: var(--cat-vida-familia-wash); --chip-ink: var(--cat-vida-familia)"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-classe-familia"/></svg>Família</span></li><li><span class="chip" style="--chip-wash: var(--cat-vida-casa-wash); --chip-ink: var(--cat-vida-casa)"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-classe-casa"/></svg>Casa</span></li><li><span class="chip" style="--chip-wash: var(--cat-vida-pessoal-wash); --chip-ink: var(--cat-vida-pessoal)"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-classe-pessoal"/></svg>Pessoal</span></li></ul>
+    <p class="footnote">Janela das 8 às 18. Compromissos à noite aparecem embaixo, com a lua. Domingo tracejado: ainda não aconteceu.</p>
+    <details class="table-view"><summary>Ver em tabela</summary><table class="tv"><thead><tr><th scope="col">Dia</th><th scope="col">Marcado</th><th scope="col">Livre</th><th scope="col">Saídas</th><th scope="col">Feitos</th></tr></thead><tbody><tr><th scope="row">seg 19</th><td class="tabular-nums">1 h 45</td><td class="tabular-nums">8 h 15</td><td class="money">R$ 240,23</td><td class="tabular-nums">3</td></tr><tr><th scope="row">ter 20</th><td class="tabular-nums">2 h 45</td><td class="tabular-nums">7 h 15</td><td class="money">R$ 59,99</td><td class="tabular-nums">3</td></tr><tr><th scope="row">qua 21</th><td class="tabular-nums">6 h 15</td><td class="tabular-nums">3 h 45</td><td class="money">R$ 180,30</td><td class="tabular-nums">2</td></tr><tr><th scope="row">qui 22</th><td class="tabular-nums">1 h 45</td><td class="tabular-nums">8 h 15</td><td class="money">R$ 111,11</td><td class="tabular-nums">2</td></tr><tr><th scope="row">sex 23</th><td class="tabular-nums">1 h 15</td><td class="tabular-nums">8 h 45</td><td class="money">R$ 250,60</td><td class="tabular-nums">3</td></tr><tr><th scope="row">sáb 24</th><td class="tabular-nums">3 h 15</td><td class="tabular-nums">6 h 45</td><td class="money">R$ 909,00</td><td class="tabular-nums">2</td></tr><tr><th scope="row">dom 25</th><td class="tabular-nums">1 h</td><td class="tabular-nums">9 h</td><td class="money">—</td><td class="tabular-nums">—</td></tr></tbody></table></details>
+  </section>
+  <aside class="lado">
+    <section class="card"><h2>A semana em fatos</h2><ul class="fatos">
+  <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-classe-trabalho"/></svg><span><b class="tabular-nums">13 h 45</b> em trabalho com hora marcada</span></li>
+  <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-feito"/></svg><span><b class="tabular-nums">15</b> coisas feitas, 7 delas hábitos</span></li>
+  <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-gasto"/></svg><span>Saídas <b class="money">R$ 1.751,23</b>, quase metade no sábado (conserto do carro)</span></li>
+  <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-forca-do-habito"/></svg><span>Caminhada <b>72%</b> · leitura <b>58%</b> · violão pausado</span></li>
+  <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-reading-room"/></svg><span>Grande Sertão: Veredas, <b>62%</b></span></li>
+</ul></section>
+    <div class="card"><section class="prox" aria-labelledby="prox-t">
+  <h2 id="prox-t">Semana que vem cabe</h2>
+  <p class="prox__sub">58 h 10 livres na janela das 8 às 18. As metas pedem cerca de 6 h (leitura 4 h, jogos 2 h). Marcos: fatura fecha qua 28, IPVA vence sex 30.</p>
+  <ol class="pw"><li class="pw__d"><span class="pw__ms"></span><span class="pw__win" style="--busy:0.175"></span><span class="pw__n">seg<br>26</span></li><li class="pw__d"><span class="pw__ms"></span><span class="pw__win" style="--busy:0.275"></span><span class="pw__n">ter<br>27</span></li><li class="pw__d"><span class="pw__ms"><span class="pw__m"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-fatura-fecha"/></svg><span class="visually-hidden">Fatura fecha: compras depois disso vão para a próxima</span></span></span><span class="pw__win" style="--busy:0.125"></span><span class="pw__n">qua<br>28</span></li><li class="pw__d"><span class="pw__ms"></span><span class="pw__win" style="--busy:0.175"></span><span class="pw__n">qui<br>29</span></li><li class="pw__d"><span class="pw__ms"><span class="pw__m"><svg class="icon" aria-hidden="true" focusable="false"><use href="#ic-calendario-vencimento"/></svg><span class="visually-hidden">IPVA vence</span></span></span><span class="pw__win" style="--busy:0.158"></span><span class="pw__n">sex<br>30</span></li><li class="pw__d"><span class="pw__ms"></span><span class="pw__win" style="--busy:0.075"></span><span class="pw__n">sáb<br>31</span></li><li class="pw__d"><span class="pw__ms"></span><span class="pw__win" style="--busy:0.200"></span><span class="pw__n">dom<br>01</span></li></ol>
+</section></div>
+  </aside>
+</div>
+<p class="footnote">Semana A · Sete janelas. Dados de exemplo (apêndice do brief); agenda e feitos de cada dia inventados.</p>
+</main>
+</div>
+
+<nav class="bottom-nav" aria-label="Rituais"><ul class="bottom-nav__list"><li><a class="bottom-nav__link" href="../drafts/hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li><li><a class="bottom-nav__link" href="semana-a-janelas.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li><li><a class="bottom-nav__link" href="mes-calendario-a-intensidade.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li><li><a class="bottom-nav__link" href="../drafts/ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li></ul></nav>
+<script>
+
+(function () {
+  var root = document.documentElement, toggle = document.getElementById("theme-toggle");
+  if (!toggle) return;
+  function sync() { toggle.setAttribute("aria-pressed", String(root.getAttribute("data-theme") === "dark")); }
+  toggle.addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") === "dark";
+    if (dark) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", "dark");
+    try {
+      var url = new URL(location.href);
+      if (dark) url.searchParams.delete("theme"); else url.searchParams.set("theme", "dark");
+      history.replaceState(null, "", url);
+    } catch (e) {}
+    sync();
+  });
+  sync();
+})();
+
+
+</script>
+</body>
+</html>

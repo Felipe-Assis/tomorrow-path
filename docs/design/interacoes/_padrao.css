@@ -1,0 +1,367 @@
+/* Padrão de interação (X1, iteração 3). O que entraria no ui-kit.css: .tip, .toast, .count,
+   [data-dim] e o uso do .sheet dentro de <dialog>. Valores só por token; os dois tokens novos
+   (--motion-reveal, --toast-life) estão declarados aqui até entrarem no tokens.css. */
+
+:root {
+  --motion-reveal: 600ms; /* contagem de abertura, portais enchendo, caminho do Ano */
+  --toast-life: 8000ms; /* vida do aviso com desfazer; 5000 sem desfazer (lido pelo JS) */
+}
+
+/* Pastel local (decisão §11): até os --cat-*-pastel existirem no tokens.css, a versão pastel de
+   cada cor categórica é a cor misturada com a superfície. */
+[data-cat] {
+  --cat-pastel: color-mix(in srgb, var(--cat) 55%, var(--surface));
+}
+
+/* --- Página do protótipo ------------------------------------------------------------------- */
+.proto {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--gutter) calc(var(--space-7) + var(--space-6));
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  min-width: 0;
+}
+.proto-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.proto-bar b {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+.proto-bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+.proto-bar a {
+  color: var(--accent-text);
+}
+.proto-note {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 72ch;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.proto-note kbd {
+  font: inherit;
+  padding: 0 var(--space-1);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+}
+.proto-note b {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+
+/* --- P-01 Dica: hover + foco; no toque vira folha ----------------------------------------- */
+.tip {
+  position: fixed;
+  z-index: 30;
+  max-width: 280px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--fg);
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  opacity: 0;
+  visibility: hidden;
+}
+.tip.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+.tip__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+.tip__title .icon {
+  width: 16px;
+  height: 16px;
+}
+.tip__ctx {
+  margin-top: 2px;
+  color: var(--fg-muted);
+}
+.tip dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px var(--space-3);
+  margin: var(--space-1) 0 0;
+}
+.tip dt {
+  color: var(--fg-muted);
+}
+.tip dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+.tip__hint {
+  margin-top: var(--space-1);
+  color: var(--fg-muted);
+}
+/* A seta aponta para o gatilho; --ax vem do JS. */
+.tip::after {
+  content: "";
+  position: absolute;
+  left: var(--ax, 50%);
+  width: 10px;
+  height: 10px;
+  background: var(--surface);
+  transform: translateX(-50%) rotate(45deg);
+}
+.tip[data-place="top"]::after {
+  bottom: -6px;
+  border-right: var(--line-width) solid var(--border-strong);
+  border-bottom: var(--line-width) solid var(--border-strong);
+}
+.tip[data-place="bottom"]::after {
+  top: -6px;
+  border-left: var(--line-width) solid var(--border-strong);
+  border-top: var(--line-width) solid var(--border-strong);
+}
+/* O gatilho de dica é um botão sem casca: o desenho é o do elemento (bloco, célula, portal). */
+.tip-trigger {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* --- P-02 Folha dentro de <dialog> ------------------------------------------------------- */
+dialog.sheet-dialog {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+}
+dialog.sheet-dialog::backdrop {
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+}
+.sheet__title {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  outline: none;
+}
+.sheet__ctx {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.sheet__nums {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: var(--line-width) solid var(--border);
+  border-bottom: var(--line-width) solid var(--border);
+}
+.sheet__nums dt {
+  color: var(--fg-muted);
+}
+.sheet__nums dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+.sheet__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.sheet__list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sheet__list .money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sheet__list time {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  margin-right: var(--space-1);
+}
+@media (min-width: 720px) {
+  dialog.sheet-dialog {
+    inset: 0;
+    width: min(440px, calc(100% - 2 * var(--gutter)));
+    margin: auto;
+  }
+  dialog.sheet-dialog .sheet {
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+  dialog.sheet-dialog .sheet__handle {
+    display: none;
+  }
+  dialog.sheet-dialog .sheet__actions {
+    grid-auto-flow: column;
+    justify-content: start;
+  }
+  dialog.sheet-dialog .sheet__actions .button {
+    width: auto;
+  }
+}
+
+/* --- P-03 Aviso com desfazer ------------------------------------------------------------- */
+.toast {
+  position: fixed;
+  z-index: 40;
+  left: var(--gutter);
+  bottom: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 520px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--step-0);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+}
+.toast.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.toast__text {
+  flex: 1;
+}
+.toast__text b {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+/* O botão fica na cor do fundo da página, sublinhado: o acento sobre --fg não passa 4,5:1 no Dia. */
+.toast__undo {
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--bg);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toast__undo:hover {
+  background: color-mix(in srgb, var(--bg) 14%, transparent);
+}
+/* Exceção registrada da invariante 9: sobre --fg o anel em --accent não contrasta; o anel é --bg. */
+.toast__undo:focus-visible {
+  outline-color: var(--bg);
+}
+.toast__undo[hidden] {
+  display: none;
+}
+@media (max-width: 719px) {
+  .toast {
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: calc(var(--bottom-nav-height) + var(--space-3) + var(--safe-bottom));
+    max-width: none;
+  }
+}
+
+/* --- P-04 Contagem --------------------------------------------------------------------- */
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- P-05 Destaque cruzado ------------------------------------------------------------- */
+/* A forma que não é o par esmaece; texto nunca esmaece (nome e número continuam legíveis). */
+[data-dim="off"] {
+  opacity: 0.35;
+}
+[data-dim-for][data-dim-state="on"] {
+  border-color: var(--fg);
+  box-shadow: inset 0 0 0 var(--line-width) var(--fg);
+}
+[data-dim-out] {
+  min-height: 1.5em;
+  font-size: var(--step--1);
+  color: var(--fg);
+}
+[data-dim-out]:empty::before {
+  content: "\00a0";
+}
+
+/* --- Movimento: só com preferência por movimento ----------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .tip {
+    transition: opacity var(--motion-fast) var(--ease-out), visibility 0s linear var(--motion-fast);
+  }
+  .tip.is-open {
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+  .toast {
+    transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out), visibility 0s linear var(--motion-base);
+  }
+  .toast.is-open {
+    transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+  }
+  [data-dim] {
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+  dialog.sheet-dialog[open]::backdrop {
+    animation: tp-fade var(--motion-base) var(--ease-out) both;
+  }
+  dialog.sheet-dialog[open] .sheet {
+    animation: tp-fade var(--motion-base) var(--ease-out) both;
+  }
+  @media (max-width: 719px) {
+    dialog.sheet-dialog[open] .sheet {
+      animation: tp-sheet-up var(--motion-slow) var(--ease-out) both;
+    }
+  }
+}
+@keyframes tp-fade {
+  from { opacity: 0; }
+}
+@keyframes tp-sheet-up {
+  from { transform: translateY(100%); }
+}

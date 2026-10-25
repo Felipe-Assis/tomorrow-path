@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ano · relógio · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+
+<style>
+
+  /* --- Página: manchete → protagonista → próximo passo → apoio (decisão §10, narrativa) ----- */
+  .page {
+    display: grid;
+    gap: var(--space-6);
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-5) var(--gutter) calc(var(--bottom-nav-height) + var(--safe-bottom) + var(--space-7));
+  }
+  @media (min-width: 1920px) {
+    .page { max-width: 1440px; }
+  }
+  .headline {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .headline__kicker {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+  .headline h1 {
+    font-size: var(--step-4);
+    font-weight: var(--weight-regular);
+    max-width: 30ch;
+  }
+  .headline__lead {
+    color: var(--fg-muted);
+  }
+  .hero {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .hero__frame {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: var(--line-width) solid var(--border);
+  }
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    border-left: var(--line-strong) solid var(--accent);
+    background: var(--surface-2);
+  }
+  .next p { color: var(--fg-muted); }
+  .next__title { color: var(--fg); font-weight: var(--weight-medium); }
+  .support {
+    display: grid;
+    gap: var(--space-5);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-3);
+    border-bottom: var(--line-width) solid var(--fg);
+  }
+  .section-head p { font-size: var(--step--1); color: var(--fg-muted); }
+  .plain-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .plain-list li {
+    display: grid;
+    gap: var(--space-1);
+    padding-bottom: var(--space-2);
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .plain-list li > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .muted { color: var(--fg-muted); }
+  .small { font-size: var(--step--1); }
+  /* Categoria: cor + ícone + nome, sempre os três (decisão §10). A cor só na amostra. */
+  .cat {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+  }
+  .cat__swatch {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--cat);
+  }
+  .cat .icon { width: 16px; height: 16px; color: var(--fg); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--step--1);
+  }
+  .legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .legend__key { width: 14px; height: 10px; border-radius: 2px; }
+  .table-view table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+  .table-view th, .table-view td { padding: var(--space-1) var(--space-2); text-align: left; border-bottom: var(--line-width) solid var(--border); }
+  .table-view .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; }
+  /* Números do almanaque, reaproveitados do kit (.almanac__numbers) em grade solta */
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-4) var(--space-5);
+    margin: 0;
+  }
+  .numbers div { border-top: var(--line-width) solid var(--fg); padding-top: var(--space-2); }
+  .numbers dt { font-size: var(--step--1); color: var(--fg-muted); }
+  .numbers dd { margin: 0; font-family: var(--font-display); font-size: var(--step-5); line-height: 1; font-variant-numeric: lining-nums; }
+  .numbers dd:not(.numbers__note) { white-space: nowrap; }
+  .numbers dd small { font-size: var(--step-1); }
+  .numbers .numbers__note { font-family: var(--font-sans); font-size: var(--step--1); color: var(--fg-muted); line-height: var(--leading-tight); margin-top: var(--space-1); }
+  .state { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--step--1); }
+  .state .icon { width: 16px; height: 16px; color: var(--status-done); }
+  .state--open .icon { color: var(--status-neutral); }
+  .state--attention .icon { color: var(--status-attention); }
+  svg text { font-family: var(--font-sans); font-size: var(--step--1); fill: var(--fg-muted); }
+  svg .lbl { fill: var(--fg); }
+  svg .lbl--strong { fill: var(--fg); font-weight: var(--weight-semibold); }
+  svg .lbl--display { font-family: var(--font-display); fill: var(--fg); }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 719px) {
+    .page { gap: var(--space-5); padding-top: var(--space-4); }
+    .headline h1 { max-width: none; }
+    .hero__frame { padding: var(--space-3); }
+  }
+
+
+  .radial { position: relative; display: grid; gap: var(--space-3); }
+  .radial__plot { width: 100%; max-width: 680px; height: auto; margin: 0 auto; display: block; overflow: visible; }
+  .radial__season { fill: none; stroke: var(--border-strong); stroke-width: 3; }
+  .radial__season-lbl { fill: var(--fg-muted); }
+  .radial__ring-bg { fill: var(--surface-2); }
+  .radial__bar { fill: var(--data-1); stroke: var(--surface); stroke-width: 2; }
+  .radial__bar--future { fill: var(--surface-2); }
+  .radial__hobby { stroke: var(--surface); stroke-width: 2; }
+  .radial__hobby--0 { fill: var(--surface-2); }
+  .radial__hobby--1 { fill: var(--heat-verde-1); }
+  .radial__hobby--2 { fill: var(--heat-verde-2); }
+  .radial__hobby--3 { fill: var(--heat-verde-3); }
+  .radial__hobby--4 { fill: var(--heat-verde-4); }
+  .radial__hobby--5 { fill: var(--heat-verde-5); }
+  .radial__month-lbl { fill: var(--fg); text-anchor: middle; }
+  .radial__month-lbl--future { fill: var(--fg-muted); }
+  .radial__grid { fill: none; stroke: var(--data-grid); stroke-width: 1; }
+  .radial__hit { fill: transparent; }
+  .radial__month { cursor: default; }
+  .radial__month:focus-visible { outline: none; }
+  .radial__month:hover .radial__hit, .radial__month:focus-visible .radial__hit { fill: var(--accent-wash); }
+  .radial__month:focus-visible .radial__hit { stroke: var(--accent); stroke-width: var(--focus-width); }
+  .radial__tip { opacity: 0; pointer-events: none; }
+  .radial__tip text { text-anchor: middle; }
+  .radial__month:hover .radial__tip, .radial__month:focus-visible .radial__tip { opacity: 1; }
+  .radial__center text { text-anchor: middle; }
+  .radial__plot:has(.radial__month:hover, .radial__month:focus-visible) .radial__center { opacity: 0; }
+  .radial__year { font-family: var(--font-display); font-size: var(--step-5); fill: var(--fg); }
+  .radial__now circle { fill: var(--aurora-soft); stroke: var(--surface); stroke-width: 2; }
+  .radial__now line { stroke: var(--aurora); stroke-width: 1; stroke-dasharray: 2 3; }
+  .radial__marco { fill: var(--fg); }
+  .radial__key { display: grid; gap: var(--space-1); font-size: var(--step--1); color: var(--fg-muted); }
+  .radial__key span { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .radial__key i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+  .radial__key .steps { display: inline-flex; gap: 2px; }
+  .radial__key .steps i { width: 10px; }
+  .radial__wrap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--space-4); align-items: center; }
+  @media (max-width: 1023px) { .radial__wrap { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: no-preference) { .radial__tip, .radial__center { transition: opacity var(--motion-fast); } }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+
+<symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+<symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol>
+<symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol>
+<symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+<symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol>
+<symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+<symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol>
+<symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol>
+<symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+<symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+<symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+<symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+<symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+<symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+<symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+<symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+<symbol id="i-seta" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+
+<symbol id="i-categoria-moradia" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
+<symbol id="i-categoria-mercado" viewBox="0 0 24 24"><path d="m3 10 3 11h12l3-11ZM7 10l3-7M17 10l-3-7M9 14v3M15 14v3"/></symbol>
+<symbol id="i-categoria-restaurantes" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18"/></symbol>
+<symbol id="i-categoria-transporte" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2"/></symbol>
+<symbol id="i-categoria-assinaturas" viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4"/></symbol>
+<symbol id="i-categoria-lazer" viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3M15 12v.01M15 16v3"/></symbol>
+<symbol id="i-categoria-saude" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M12 11v6M9 14h6"/></symbol>
+<symbol id="i-categoria-casa-manutencao" viewBox="0 0 24 24"><path d="M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z"/></symbol>
+<symbol id="i-categoria-educacao" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8"/></symbol>
+<symbol id="i-categoria-presentes" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5s2-5 4-5c3-1 4 5-4 5Z"/></symbol>
+<symbol id="i-calendario-gasto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+<symbol id="i-calendario-evento" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><rect x="8" y="14" width="8" height="3" rx="1"/></symbol>
+<symbol id="i-calendario-feito" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="i-calendario-habito" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 18 0M4 16v4M12 16v4M20 16v4"/></symbol>
+<symbol id="i-calendario-vencimento" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"/><circle cx="16" cy="16" r="6"/><path d="M16 13v3l2 1"/></symbol>
+<symbol id="i-calendario-fatura-fecha" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M2 10h15M6 15h4M22 3v18"/></symbol>
+<symbol id="i-calendario-salario-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></symbol>
+<symbol id="i-modo-viagem" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V2h6v4M9 10v6M15 10v6M8 20v2M16 20v2"/></symbol>
+<symbol id="i-modo-mes-pesado" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h10M7 18h10"/></symbol>
+<symbol id="i-modo-revisao-domingo" viewBox="0 0 24 24"><path d="M3 7h13v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM16 8h2a3 3 0 0 1 0 6h-2M2 22h20M7 2v1M12 2v1"/></symbol>
+<symbol id="i-marco" viewBox="0 0 24 24"><path d="M6 21V3h13l-3 4 3 4H6"/></symbol>
+<symbol id="i-habito" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14-2L3 9M3 4v5h5M4 16a8 8 0 0 0 14 2l3-3M16 15h5v5"/></symbol>
+<symbol id="i-fatura" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM9 8h6M9 12h6"/></symbol>
+<symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol>
+<symbol id="i-reading-room" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/></symbol>
+<symbol id="i-gaming-room" viewBox="0 0 24 24"><path d="M7 6h10c2 0 3 2 3.5 4l1 6a3 3 0 0 1-5 3l-2.5-3h-4l-2.5 3a3 3 0 0 1-5-3l1-6C4 8 5 6 7 6Z"/><path d="M8 10v4M6 12h4M16 10h.01M19 13h.01"/></symbol>
+<symbol id="i-ritmo" viewBox="0 0 24 24"><path d="M3 12c3-10 6-10 9 0s6 10 9 0"/></symbol>
+<symbol id="i-limite" viewBox="0 0 24 24"><path d="M3 8v8M21 5v14M3 12h13M16 9v6"/></symbol>
+<symbol id="i-ver-se-cabe" viewBox="0 0 24 24"><path d="M6 4H3v16h3M18 4h3v16h-3"/><rect x="8" y="8" width="8" height="8" rx="2"/></symbol>
+<symbol id="i-revisado" viewBox="0 0 24 24"><path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6"/></symbol>
+<symbol id="i-fechado" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4m-8 9 3 3 5-6"/></symbol>
+<symbol id="i-importado" viewBox="0 0 24 24"><path d="M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-pausar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+<symbol id="i-forca-do-habito" viewBox="0 0 24 24"><path d="M4 20V10M12 20V6M20 20V3M2 20h20"/></symbol>
+<symbol id="i-encerramento-do-dia" viewBox="0 0 24 24"><path d="M3 20h18M8 4a7 7 0 1 0 11 9A7 7 0 0 1 8 4Z"/></symbol>
+<symbol id="i-desistir-sem-culpa" viewBox="0 0 24 24"><path d="M3 21c4-1 8-4 12-8M19 8v9"/></symbol>
+<symbol id="i-capacidade-folga" viewBox="0 0 24 24"><path d="M3 8v8h18V8M7 12h5"/></symbol>
+<symbol id="i-importar-arquivo" viewBox="0 0 24 24"><path d="M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3"/></symbol>
+    <pattern id="hachura" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2"/></pattern>
+  </defs>
+</svg>
+
+<!-- ===================================================================== CASCA DO APP (MASTER §5.1) -->
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<nav class="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="../drafts/hoje.html"><svg viewBox="3 4 634.8 117" role="img" aria-label="TomorrowPath"><use href="#logo-horizontal"/></svg></a>
+  <p class="app-nav__title" id="nav-rituais">Rituais</p>
+  <ul class="app-nav__list" aria-labelledby="nav-rituais">
+    <li><a class="app-nav__link" href="../drafts/hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="app-nav__link" href="../drafts/semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="app-nav__link" href="../drafts/mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="app-nav__link" href="ano-almanaque.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas">
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="app-nav__link" href="../drafts/metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="app-nav__link" href="../drafts/salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="app-nav__foot">
+    <a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas">
+  <ul class="area-strip__list">
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="area-strip__link" href="../drafts/metas-lista-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="area-strip__link" href="../drafts/salas-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+</nav>
+<main class="page" id="conteudo">
+
+  <header class="headline">
+    <p class="headline__kicker"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg> Ano · o relógio de 2026</p>
+    <h1>O ano tem um ritmo: julho e fevereiro foram os meses de mais sobra; abril, o mais apertado.</h1>
+    <p class="headline__lead">Janeiro no alto, o ano gira no sentido do relógio. O sol mostra onde estamos: faltam 68 dias.</p>
+  </header>
+
+  <section class="hero" aria-labelledby="rel-t">
+    <h2 class="sr" id="rel-t">Relógio do ano</h2>
+    <div class="hero__frame radial">
+      <div class="radial__wrap">
+        <svg class="radial__plot" viewBox="0 0 680 680" role="img" aria-labelledby="rad-t rad-d">
+<title id="rad-t">O relógio de 2026</title>
+<desc id="rad-d">Doze fatias, janeiro no alto e o ano no sentido do relógio. A barra de cada fatia cresce com o que sobrou do dinheiro no mês; o anel interno escurece com as horas de leitura e jogo. O sol marca hoje, 24 de outubro. Os valores estão na tabela abaixo.</desc>
+<circle class="radial__grid" cx="340.0" cy="340.0" r="183.3"/>
+<text x="334.0" y="153.7" font-size="11" text-anchor="end">1 mil</text>
+<circle class="radial__grid" cx="340.0" cy="340.0" r="216.7"/>
+<text x="334.0" y="120.3" font-size="11" text-anchor="end">2 mil</text>
+<circle class="radial__grid" cx="340.0" cy="340.0" r="250.0"/>
+<text x="334.0" y="87.0" font-size="11" text-anchor="end">3 mil</text>
+<circle class="radial__ring-bg" cx="340.0" cy="340.0" r="138"/>
+<circle cx="340.0" cy="340.0" r="112" fill="var(--surface)"/>
+<path class="radial__hobby radial__hobby--5" d="M340.0,202.0 A138,138 0 0 1 409.0,220.5 L396.0,243.0 A112,112 0 0 0 340.0,228.0 Z"/>
+<path class="radial__bar" d="M343.4,142.7 A197.32,197.32 0 0 1 435.7,167.4 L412.7,208.8 A150,150 0 0 0 342.6,190.0 Z"/>
+<text class="radial__month-lbl" x="364.6" y="252.2">jan</text>
+<path class="radial__hobby radial__hobby--3" d="M409.0,220.5 A138,138 0 0 1 459.5,271.0 L437.0,284.0 A112,112 0 0 0 396.0,243.0 Z"/>
+<path class="radial__bar" d="M471.9,120.4 A256.1633333333333,256.1633333333333 0 0 1 559.6,208.1 L468.6,262.7 A150,150 0 0 0 417.3,211.4 Z"/>
+<text class="radial__month-lbl" x="407.2" y="276.8">fev</text>
+<path class="radial__hobby radial__hobby--5" d="M459.5,271.0 A138,138 0 0 1 478.0,340.0 L452.0,340.0 A112,112 0 0 0 437.0,284.0 Z"/>
+<path class="radial__bar" d="M551.6,222.7 A241.97500000000002,241.97500000000002 0 0 1 581.9,335.8 L490.0,337.4 A150,150 0 0 0 471.2,267.3 Z"/>
+<text class="radial__month-lbl" x="431.8" y="319.4">mar</text>
+<path class="radial__hobby radial__hobby--2" d="M478.0,340.0 A138,138 0 0 1 459.5,409.0 L437.0,396.0 A112,112 0 0 0 452.0,340.0 Z"/>
+<path class="radial__bar" d="M526.6,343.3 A186.6,186.6 0 0 1 503.2,430.5 L471.2,412.7 A150,150 0 0 0 490.0,342.6 Z"/>
+<text class="radial__month-lbl" x="431.8" y="368.6">abr</text>
+<path class="radial__hobby radial__hobby--4" d="M459.5,409.0 A138,138 0 0 1 409.0,459.5 L396.0,437.0 A112,112 0 0 0 437.0,396.0 Z"/>
+<path class="radial__bar" d="M551.8,467.2 A247.05666666666667,247.05666666666667 0 0 1 467.2,551.8 L417.3,468.6 A150,150 0 0 0 468.6,417.3 Z"/>
+<text class="radial__month-lbl" x="407.2" y="411.2">mai</text>
+<path class="radial__hobby radial__hobby--2" d="M409.0,459.5 A138,138 0 0 1 340.0,478.0 L340.0,452.0 A112,112 0 0 0 396.0,437.0 Z"/>
+<path class="radial__bar" d="M449.5,537.5 A225.81333333333333,225.81333333333333 0 0 1 343.9,565.8 L342.6,490.0 A150,150 0 0 0 412.7,471.2 Z"/>
+<text class="radial__month-lbl" x="364.6" y="435.8">jun</text>
+<path class="radial__hobby radial__hobby--1" d="M340.0,478.0 A138,138 0 0 1 271.0,459.5 L284.0,437.0 A112,112 0 0 0 340.0,452.0 Z"/>
+<path class="radial__bar" d="M335.4,603.0 A262.99333333333334,262.99333333333334 0 0 1 212.5,570.0 L267.3,471.2 A150,150 0 0 0 337.4,490.0 Z"/>
+<text class="radial__month-lbl" x="315.4" y="435.8">jul</text>
+<path class="radial__hobby radial__hobby--5" d="M271.0,459.5 A138,138 0 0 1 220.5,409.0 L243.0,396.0 A112,112 0 0 0 284.0,437.0 Z"/>
+<path class="radial__bar" d="M219.9,539.9 A233.195,233.195 0 0 1 140.1,460.1 L211.4,417.3 A150,150 0 0 0 262.7,468.6 Z"/>
+<text class="radial__month-lbl" x="272.8" y="411.2">ago</text>
+<path class="radial__hobby radial__hobby--4" d="M220.5,409.0 A138,138 0 0 1 202.0,340.0 L228.0,340.0 A112,112 0 0 0 243.0,396.0 Z"/>
+<path class="radial__bar" d="M131.0,455.8 A238.93666666666667,238.93666666666667 0 0 1 101.1,344.2 L190.0,342.6 A150,150 0 0 0 208.8,412.7 Z"/>
+<text class="radial__month-lbl" x="248.2" y="368.6">set</text>
+<path class="radial__hobby radial__hobby--3" d="M202.0,340.0 A138,138 0 0 1 220.5,271.0 L243.0,284.0 A112,112 0 0 0 228.0,340.0 Z"/>
+<path class="radial__bar" d="M105.7,335.9 A234.32166666666666,234.32166666666666 0 0 1 135.1,226.4 L208.8,267.3 A150,150 0 0 0 190.0,337.4 Z"/>
+<text class="radial__month-lbl" x="248.2" y="319.4">out</text>
+<path class="radial__hobby radial__hobby--0" d="M220.5,271.0 A138,138 0 0 1 271.0,220.5 L284.0,243.0 A112,112 0 0 0 243.0,284.0 Z"/>
+<path class="radial__bar radial__bar--future" d="M199.4,255.5 A164,164 0 0 1 255.5,199.4 L262.7,211.4 A150,150 0 0 0 211.4,262.7 Z"/>
+<text class="radial__month-lbl radial__month-lbl--future" x="272.8" y="276.8">nov</text>
+<path class="radial__hobby radial__hobby--0" d="M271.0,220.5 A138,138 0 0 1 340.0,202.0 L340.0,228.0 A112,112 0 0 0 284.0,243.0 Z"/>
+<path class="radial__bar radial__bar--future" d="M260.5,196.6 A164,164 0 0 1 337.1,176.0 L337.4,190.0 A150,150 0 0 0 267.3,208.8 Z"/>
+<text class="radial__month-lbl radial__month-lbl--future" x="315.4" y="252.2">dez</text>
+<text class="lbl--strong" x="268.8" y="609.6" text-anchor="end">R$ 3.390</text>
+<text class="lbl--strong" x="531.8" y="395.4" text-anchor="start">R$ 1.098</text>
+<text class="lbl--strong" x="102.1" y="280.2" text-anchor="end">R$ 2.530</text>
+<path class="radial__season" d="M347.7,44.1 A296,296 0 0 1 626.5,265.5"/>
+<text class="radial__season-lbl" x="536.6" y="96.6" text-anchor="start">verão</text>
+<path class="radial__season" d="M630.0,280.6 A296,296 0 0 1 405.8,628.6"/>
+<text class="radial__season-lbl" x="605.6" y="515.2" text-anchor="start">outono</text>
+<path class="radial__season" d="M390.6,631.6 A296,296 0 0 1 49.6,397.1"/>
+<text class="radial__season-lbl" x="160.9" y="604.4" text-anchor="end">inverno</text>
+<path class="radial__season" d="M47.0,381.8 A296,296 0 0 1 276.7,50.8"/>
+<text class="radial__season-lbl" x="80.4" y="163.8" text-anchor="end">primavera</text>
+<path class="radial__season" d="M291.9,47.9 A296,296 0 0 1 332.3,44.1"/>
+<circle class="radial__marco" cx="590.2" cy="207.7" r="4"><title>Última parcela do sofá, 05/03</title></circle>
+<circle class="radial__marco" cx="621.8" cy="314.5" r="4"><title>Reserva de R$ 10.000 concluída, 28/03</title></circle>
+<circle class="radial__marco" cx="303.6" cy="620.6" r="4"><title>Salvador, 6 dias, 10/07</title></circle>
+<circle class="radial__marco" cx="57.0" cy="338.8" r="4"><title>Violão pausado, 02/10</title></circle>
+<g class="radial__now"><line x1="236.1" y1="298.1" x2="65.4" y2="229.4"/><circle cx="65.4" cy="229.4" r="12"/><text class="lbl" x="81.4" y="233.4">hoje</text></g>
+<g class="radial__center"><text class="radial__year" x="340.0" y="348.0">2026</text><text x="340.0" y="370.0">até 24 de outubro</text></g>
+<g class="radial__month" tabindex="0" aria-label="Janeiro: sobrou R$ 1.420, 35 h 30 de hobby, 2 livros"><path class="radial__hit" d="M340.0,50.0 A290,290 0 0 1 485.0,88.9 L380.0,270.7 A80,80 0 0 0 340.0,260.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Janeiro</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 1.420</text><text x="340.0" y="364.0">35 h 30 de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Fevereiro: sobrou R$ 3.185, 29 h 30 de hobby, 2 livros"><path class="radial__hit" d="M485.0,88.9 A290,290 0 0 1 591.1,195.0 L409.3,300.0 A80,80 0 0 0 380.0,270.7 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Fevereiro</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 3.185</text><text x="340.0" y="364.0">29 h 30 de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Março: sobrou R$ 2.759, 39 h de hobby, 2 livros"><path class="radial__hit" d="M591.1,195.0 A290,290 0 0 1 630.0,340.0 L420.0,340.0 A80,80 0 0 0 409.3,300.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Março</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 2.759</text><text x="340.0" y="364.0">39 h de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Abril: sobrou R$ 1.098, 27 h 30 de hobby, 2 livros"><path class="radial__hit" d="M630.0,340.0 A290,290 0 0 1 591.1,485.0 L409.3,380.0 A80,80 0 0 0 420.0,340.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Abril</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 1.098</text><text x="340.0" y="364.0">27 h 30 de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Maio: sobrou R$ 2.912, 31 h 30 de hobby, 2 livros"><path class="radial__hit" d="M591.1,485.0 A290,290 0 0 1 485.0,591.1 L380.0,409.3 A80,80 0 0 0 409.3,380.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Maio</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 2.912</text><text x="340.0" y="364.0">31 h 30 de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Junho: sobrou R$ 2.274, 28 h de hobby, 2 livros"><path class="radial__hit" d="M485.0,591.1 A290,290 0 0 1 340.0,630.0 L340.0,420.0 A80,80 0 0 0 380.0,409.3 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Junho</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 2.274</text><text x="340.0" y="364.0">28 h de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Julho: sobrou R$ 3.390, 23 h de hobby, 2 livros"><path class="radial__hit" d="M340.0,630.0 A290,290 0 0 1 195.0,591.1 L300.0,409.3 A80,80 0 0 0 340.0,420.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Julho</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 3.390</text><text x="340.0" y="364.0">23 h de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Agosto: sobrou R$ 2.496, 42 h 30 de hobby, 2 livros"><path class="radial__hit" d="M195.0,591.1 A290,290 0 0 1 88.9,485.0 L270.7,380.0 A80,80 0 0 0 300.0,409.3 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Agosto</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 2.496</text><text x="340.0" y="364.0">42 h 30 de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Setembro: sobrou R$ 2.668, 30 h de hobby, 1 livros"><path class="radial__hit" d="M88.9,485.0 A290,290 0 0 1 50.0,340.0 L260.0,340.0 A80,80 0 0 0 270.7,380.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Setembro</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 2.668</text><text x="340.0" y="364.0">30 h de hobby · 1 livro</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Outubro: sobrou R$ 2.530, 29 h 30 de hobby, 2 livros"><path class="radial__hit" d="M50.0,340.0 A290,290 0 0 1 88.9,195.0 L270.7,300.0 A80,80 0 0 0 260.0,340.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="320.0" font-size="20">Outubro</text><text class="lbl--strong" x="340.0" y="344.0">sobrou R$ 2.530</text><text x="340.0" y="364.0">29 h 30 de hobby · 2 livros</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Novembro: ainda não chegou"><path class="radial__hit" d="M88.9,195.0 A290,290 0 0 1 195.0,88.9 L300.0,270.7 A80,80 0 0 0 270.7,300.0 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="334.0" font-size="20">Novembro</text><text x="340.0" y="358.0">ainda não chegou</text></g></g>
+<g class="radial__month" tabindex="0" aria-label="Dezembro: ainda não chegou"><path class="radial__hit" d="M195.0,88.9 A290,290 0 0 1 340.0,50.0 L340.0,260.0 A80,80 0 0 0 300.0,270.7 Z"/><g class="radial__tip"><text class="lbl--display" x="340.0" y="334.0" font-size="20">Dezembro</text><text x="340.0" y="358.0">ainda não chegou</text></g></g>
+</svg>
+        <div class="radial__key">
+          <span><i style="background:var(--data-1)"></i> barra: quanto sobrou no mês</span>
+          <span><span class="steps"><i style="background:var(--heat-verde-1)"></i><i style="background:var(--heat-verde-2)"></i><i style="background:var(--heat-verde-3)"></i><i style="background:var(--heat-verde-4)"></i><i style="background:var(--heat-verde-5)"></i></span> anel: horas de leitura e jogo</span>
+          <span><i style="background:var(--fg);width:8px;height:8px;border-radius:999px"></i> marco do ano</span>
+          <span><i style="background:var(--aurora-soft);width:12px;height:12px;border-radius:999px"></i> hoje</span>
+          <span><i style="background:var(--border-strong);height:3px"></i> aro: as estações</span>
+          <span class="small">Passe o mouse ou o foco por um mês para ver os valores.</span>
+        </div>
+      </div>
+      <details class="table-view"><summary>Ver em tabela</summary>
+        <div class="table-scroll"><table>
+          <caption class="sr">Sobra, horas lidas, horas jogadas e livros por mês</caption>
+          <thead><tr><th scope="col">Mês</th><th scope="col" class="num">Sobrou</th><th scope="col" class="num">Leitura</th><th scope="col" class="num">Jogo</th><th scope="col" class="num">Livros</th></tr></thead>
+          <tbody><tr><th scope="row">Janeiro</th><td class="num">R$ 1.419,60</td><td class="num">19 h 30</td><td class="num">16 h</td><td class="num">2</td></tr><tr><th scope="row">Fevereiro</th><td class="num">R$ 3.184,90</td><td class="num">16 h</td><td class="num">13 h 30</td><td class="num">2</td></tr><tr><th scope="row">Março</th><td class="num">R$ 2.759,25</td><td class="num">18 h</td><td class="num">21 h</td><td class="num">2</td></tr><tr><th scope="row">Abril</th><td class="num">R$ 1.098,00</td><td class="num">15 h 30</td><td class="num">12 h</td><td class="num">2</td></tr><tr><th scope="row">Maio</th><td class="num">R$ 2.911,70</td><td class="num">17 h 30</td><td class="num">14 h</td><td class="num">2</td></tr><tr><th scope="row">Junho</th><td class="num">R$ 2.274,40</td><td class="num">16 h 30</td><td class="num">11 h 30</td><td class="num">2</td></tr><tr><th scope="row">Julho</th><td class="num">R$ 3.389,80</td><td class="num">14 h</td><td class="num">9 h</td><td class="num">2</td></tr><tr><th scope="row">Agosto</th><td class="num">R$ 2.495,85</td><td class="num">18 h 30</td><td class="num">24 h</td><td class="num">2</td></tr><tr><th scope="row">Setembro</th><td class="num">R$ 2.668,10</td><td class="num">17 h</td><td class="num">13 h</td><td class="num">1</td></tr><tr><th scope="row">Outubro</th><td class="num">R$ 2.529,65</td><td class="num">17 h 30</td><td class="num">12 h</td><td class="num">2</td></tr></tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="next" aria-labelledby="proximo">
+    <div>
+      <p class="next__title" id="proximo">Outubro está importado, com 4 lançamentos para revisar.</p>
+      <p>A fatia de outubro só fica certa depois do fechamento.</p>
+    </div>
+    <a class="button button--primary" href="../drafts/mes-fechamento.html">Revisar os 4 de outubro</a>
+  </section>
+  <div class="support">
+
+    <section aria-labelledby="metas-ano">
+      <div class="section-head"><h2 id="metas-ano">Metas</h2><a href="../drafts/metas.html">Ver todas</a></div>
+      <ul class="plain-list"><li><div><span>Ler 24 livros em 2026</span><span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span></div><span class="muted small">19 de 24 livros</span></li><li><div><span>Viagem ao Japão em out/2027</span><span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span></div><span class="muted small">R$ 7.200 de R$ 24.000</span></li><li><div><span>Zerar 5 jogos do backlog de RPG</span><span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Atrás do ritmo</span></div><span class="muted small">2 de 5; cerca de 60 h restantes</span></li><li><div><span>Clássicos do Kurosawa</span><span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Sem prazo</span></div><span class="muted small">4 de 10 filmes, sem prazo</span></li></ul>
+    </section>
+    <section aria-labelledby="habitos-ano">
+      <div class="section-head"><h2 id="habitos-ano">Hábitos</h2></div>
+      <ul class="plain-list"><li><div><span>Caminhada</span><span class="tabular-nums">força 72%</span></div></li><li><div><span>Leitura antes de dormir</span><span class="tabular-nums">força 58%</span></div></li><li><div><span>Violão 3× por semana</span><span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Pausado desde 02/10</span></div></li></ul>
+    </section>
+  </div>
+</main>
+</div>
+
+<nav class="bottom-nav" aria-label="Rituais">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="../drafts/hoje-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="../drafts/semana-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="../drafts/mes-fechamento-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano-almanaque.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var toggle = document.getElementById("theme-toggle");
+  function syncToggle() { toggle.setAttribute("aria-pressed", String(root.getAttribute("data-theme") === "dark")); }
+  toggle.addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") === "dark";
+    if (dark) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", "dark");
+    try {
+      var url = new URL(location.href);
+      if (dark) url.searchParams.delete("theme"); else url.searchParams.set("theme", "dark");
+      history.replaceState(null, "", url);
+    } catch (e) {}
+    syncToggle();
+  });
+  syncToggle();
+
+})();
+</script>
+</body>
+</html>

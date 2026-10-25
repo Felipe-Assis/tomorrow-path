@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anotar tarefa — TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+  /* --- Casca do celular (390 × 844): só tokens mudam; a barra inferior vem do kit --------------- */
+  body { padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom)); }
+  .m-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--gutter) var(--space-3); }
+  .m-top h1 { font-size: var(--step-4); letter-spacing: -0.01em; }
+  .m-top__date { font-family: var(--font-display); font-size: var(--step-0); color: var(--fg-muted); margin-top: var(--space-1); }
+  .m-top__sync { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-2); font-size: var(--step--1); color: var(--fg-muted); }
+  .m-body { display: grid; gap: var(--space-4); padding: 0 var(--gutter) var(--space-5); }
+  .m-section > h2 { font-size: var(--step-1); margin-bottom: var(--space-2); }
+  .m-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+  .m-section__head h2 { font-size: var(--step-1); margin: 0; }
+  .m-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--target-min); padding: var(--space-1) 0; border-top: var(--line-width) solid var(--border); color: var(--fg); text-decoration: none; }
+  .m-line:last-child { border-bottom: var(--line-width) solid var(--border); }
+  .m-line__value { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); white-space: nowrap; }
+  .m-line .icon { color: var(--fg-muted); }
+  .m-line__room { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .m-line__room .room-door__dot { flex: none; }
+  .m-actions { position: fixed; inset: auto 0 calc(var(--bottom-nav-height) + var(--safe-bottom)) 0; z-index: 9; display: grid; gap: var(--space-2); padding: var(--space-2) var(--gutter) var(--space-3); background: var(--bg); border-top: var(--line-width) solid var(--border); }
+  .m-actions .button { width: 100%; }
+  .button--icon { gap: var(--space-1); padding-inline: var(--space-2) var(--space-3); }
+  .figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; line-height: 1; }
+
+  /* --- Tarefas e hábitos (compartilhados pelas telas do Hoje) -------------------------------- */
+  .tasks { display: grid; margin: 0; padding: 0; list-style: none; }
+  .task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: var(--target-min); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); cursor: pointer; }
+  .task:last-child { border-bottom: 0; }
+  .task input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .task__meta { font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .task--done .task__title { color: var(--fg-muted); text-decoration: line-through; text-decoration-thickness: var(--line-width); }
+  .habit { min-height: max(var(--target-min), 40px); }
+  .habit__state { white-space: nowrap; }
+  .habit--paused { cursor: default; }
+
+  .task { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
+  .task__meta { grid-column: 2; white-space: normal; }
+  .task input { width: 22px; height: 22px; grid-row: 1 / span 2; }
+  /* No celular o estado do hábito desce para a segunda linha: nome inteiro, sem quebra estranha. */
+  .habit { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  .habit__state { grid-column: 2; }
+
+  body { overflow: hidden; height: 100vh; }
+  .behind { filter: none; }
+  .capacity .figure { font-size: var(--step-4); }
+  .capacity__math { font-size: var(--step--1); color: var(--fg-muted); }
+  .sheet-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; align-content: end; }
+  .sheet { --target-min: 44px; }
+  .sheet h2 { font-size: var(--step-2); }
+  .sheet .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sheet .segmented--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sheet .segmented__option { padding: 0 var(--space-1); }
+  .fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: var(--space-1); }
+  .fieldset legend { font-size: var(--step--1); font-weight: var(--weight-medium); padding: 0; margin-bottom: var(--space-1); }
+  .queue { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+  .queue li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: var(--space-1) 0; border-top: var(--line-width) solid var(--border); font-size: var(--step--1); }
+  .queue__what { display: grid; gap: 2px; }
+  .queue__what time { color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+  .queue-head h3 { font-family: var(--font-sans); font-size: var(--step--1); font-weight: var(--weight-medium); }
+  .queue-head span { font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7.5 15a4.5 4.5 0 0 1 9 0"/><path d="M12 5v3M5.5 8.5l1.6 1.6M18.5 8.5l-1.6 1.6"/></symbol><symbol id="i-semana" viewBox="0 0 24 24"><path d="M4 20V11a2 2 0 0 1 4 0v9M10 20V11a2 2 0 0 1 4 0v9M16 20V11a2 2 0 0 1 4 0v9"/><path d="M2.5 20h19"/></symbol><symbol id="i-mes" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></symbol><symbol id="i-ano" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v14c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v14"/></symbol><symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol><symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-metas" viewBox="0 0 24 24"><path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.5 4 2.5 4h-11"/></symbol><symbol id="i-salas" viewBox="0 0 24 24"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9"/><path d="M3.5 20h17"/></symbol><symbol id="i-importar" viewBox="0 0 24 24"><path d="M12 3.5V14"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16"/></symbol><symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol><symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol><symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol><symbol id="i-estorno" viewBox="0 0 24 24"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h9.5a5.5 5.5 0 0 1 0 11H10"/></symbol><symbol id="i-cambio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5M12 3.5C9.5 6 8.5 9 8.5 12s1 6 3.5 8.5"/></symbol><symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol><symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol><symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol><symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/></symbol><symbol id="i-arquivo" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></symbol><symbol id="i-erro" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.1"/></symbol><symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol><symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol><symbol id="i-pc-off" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M8 20h8M12 15.5V20M3 3l18 18"/></symbol><symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-seta" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-pc" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M8 20h8M12 15.5V20"/></symbol><symbol id="i-fila" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m17 14 2.5 2.5L23 12" /></symbol><symbol id="i-calendario-dia" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M12 13v4M10 15h4"/></symbol></defs></svg>
+<div class="behind" aria-hidden="true" inert>
+<header class="m-top">
+  <div>
+    <h1>Hoje</h1>
+    <p class="m-top__date">sábado, 24 de outubro</p>
+    <p class="m-top__sync"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pc-off"/></svg><span>Sem conexão com o PC desde 08:38</span></p>
+  </div>
+  <span class="button button--primary button--icon" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mais"/></svg>Anotar</span>
+</header>
+<main class="m-body">
+  <section class="capacity">
+    <p class="muted" style="font-size:var(--step--1);font-weight:var(--weight-medium)">Sobra para hoje</p>
+    <p class="figure">3 h 18</p>
+    <p class="capacity__math">Dados das 08:38, a última vez que o PC respondeu.</p>
+  </section>
+</main>
+<nav class="bottom-nav" aria-label="Rituais">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="hoje-celular.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="semana-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="mes-fechamento-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano-celular.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+</div>
+
+<div class="sheet-backdrop">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="folha-titulo">
+    <span class="sheet__handle" aria-hidden="true"></span>
+    <h2 id="folha-titulo">Anotar tarefa</h2>
+    <div class="field">
+      <label class="field__label" for="tarefa">Tarefa</label>
+      <input class="field__control" id="tarefa" value="Comprar lâmpada da varanda" autocomplete="off">
+    </div>
+    <fieldset class="fieldset">
+      <legend>Para quando</legend>
+      <div class="segmented" data-group role="group">
+        <button type="button" class="segmented__option" aria-pressed="true">Hoje</button>
+        <button type="button" class="segmented__option" aria-pressed="false">Amanhã</button>
+        <button type="button" class="segmented__option" aria-pressed="false">Sem data</button>
+      </div>
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend>Quanto tempo</legend>
+      <div class="segmented segmented--4" data-group role="group">
+        <button type="button" class="segmented__option" aria-pressed="false">15 min</button>
+        <button type="button" class="segmented__option" aria-pressed="true">30 min</button>
+        <button type="button" class="segmented__option" aria-pressed="false">1 h</button>
+        <button type="button" class="segmented__option" aria-pressed="false">Não sei</button>
+      </div>
+    </fieldset>
+    <p class="connection-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pc-off"/></svg><span>Sem conexão com o PC. Guardado no celular, envia quando o PC responder. Última vez que respondeu: hoje às 08:38.</span></p>
+    <div>
+      <div class="queue-head"><h3>Na fila para enviar</h3><span>2 itens</span></div>
+      <ul class="queue">
+        <li><span class="queue__what"><span>Caminhada marcada como feita</span><time>hoje, 09:50</time></span><span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fila"/></svg>Na fila</span></li>
+        <li><span class="queue__what"><span>Tarefa “Ligar para a oficina”, para hoje</span><time>hoje, 10:12</time></span><span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fila"/></svg>Na fila</span></li>
+      </ul>
+    </div>
+    <div class="sheet__actions">
+      <button type="button" class="button button--primary">Guardar tarefa</button>
+      <button type="button" class="button button--ghost">Fechar sem guardar</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  document.querySelectorAll("[data-group]").forEach(function (group) {
+    group.addEventListener("click", function (e) {
+      var b = e.target.closest("[aria-pressed]"); if (!b) return;
+      group.querySelectorAll("[aria-pressed]").forEach(function (o) { o.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true");
+    });
+  });
+  document.querySelectorAll(".habit[aria-pressed]").forEach(function (h) {
+    h.addEventListener("click", function () {
+      var on = h.getAttribute("aria-pressed") === "true";
+      h.setAttribute("aria-pressed", String(!on));
+      var st = h.querySelector(".habit__state"); if (st && st.dataset.on) st.textContent = on ? st.dataset.off : st.dataset.on;
+      var ic = h.querySelector("use"); if (ic) ic.setAttribute("href", on ? "#i-circulo" : "#i-concluido");
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mês, fechamento, wireframe — TomorrowPath</title>
+<script>
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="stylesheet" href="wireframe.css">
+<style>
+  /* Linha principal: folha (protagonista) | próximo passo. A 1920 a fila de revisão entra no meio. */
+  .mes-top { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-5); margin-top: var(--space-5); align-items: start; }
+  .mes-support { grid-template-columns: 1fr 1fr 1fr; }
+
+  .mes-sheet { background: var(--wf-paper); border: var(--line-width) solid var(--wf-line); border-radius: var(--radius-lg); overflow: hidden; }
+  .mes-sheet__art {
+    position: relative; height: 112px;
+    background: repeating-linear-gradient(135deg, transparent 0 14px, var(--wf-hair) 14px 15px), var(--wf-sky);
+    border-bottom: var(--line-strong) solid var(--fg);
+  }
+  .mes-sheet__body { padding: var(--space-4) var(--space-5) var(--space-5); }
+  .mes-month { font-family: var(--font-display); font-size: var(--step-2); }
+  .mes-big { font-family: var(--font-display); font-size: var(--step-6); line-height: 1; margin: var(--space-2) 0; }
+  .mes-pair { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); color: var(--fg-muted); }
+  .mes-pair b { color: var(--fg); font-weight: var(--weight-medium); }
+
+  .mes-cats { display: flex; height: 28px; margin-top: var(--space-5); border-radius: var(--radius-sm); overflow: hidden; gap: 2px; }
+  .mes-cats i { flex: var(--w); background: var(--fg); opacity: var(--o); }
+  .mes-cats i.over { opacity: 1; background: repeating-linear-gradient(135deg, var(--fg) 0 4px, var(--wf-paper) 4px 7px); outline: var(--line-strong) solid var(--fg); outline-offset: -2px; }
+  .mes-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); margin-top: var(--space-3); font-size: var(--step--1); }
+  .mes-legend span { display: flex; align-items: center; gap: 6px; }
+  .mes-legend span::before { content: ""; width: 14px; height: 14px; border-radius: var(--radius-sm); border: var(--line-width) solid var(--wf-line); flex: none; }
+  .mes-callout { margin-top: var(--space-3); padding-left: var(--space-3); border-left: var(--line-strong) solid var(--fg); }
+
+  .mes-steps { list-style: none; padding: 0; margin: 0 0 var(--space-4); display: grid; gap: var(--space-2); }
+  .mes-steps li { display: flex; align-items: center; gap: var(--space-2); color: var(--fg-muted); }
+  .mes-steps li::before { content: ""; width: 20px; height: 20px; border-radius: var(--radius-full); border: var(--line-strong) solid var(--wf-line); flex: none; }
+  .mes-steps li.done::before { background: var(--fg); border-color: var(--fg); }
+  .mes-steps li[aria-current] { color: var(--fg); font-weight: var(--weight-semibold); }
+  .mes-steps li[aria-current]::before { border-color: var(--fg); background: linear-gradient(90deg, var(--fg) 50%, transparent 50%); }
+  .mes-next { flex-direction: column; align-items: stretch; }
+  .mes-next .button { width: 100%; justify-content: center; }
+
+  .mes-queue { display: none; }
+  .mes-future { display: flex; align-items: flex-end; gap: var(--space-2); height: 64px; margin: var(--space-3) 0 var(--space-2); }
+  .mes-future i { flex: 1; height: calc(var(--v) * 1%); border: var(--line-width) dashed var(--wf-line); border-bottom: var(--line-strong) solid var(--fg); background: var(--wf-sky); }
+  .mes-future-x { display: flex; gap: var(--space-2); font-size: var(--step--1); color: var(--fg-muted); }
+  .mes-future-x span { flex: 1; text-align: center; }
+
+  @media (min-width: 1800px) {
+    .mes-top { grid-template-columns: 7fr 5fr; grid-template-areas: "sheet next" "sheet queue"; }
+    .mes-top > :nth-child(1) { grid-area: sheet; }
+    .mes-top > :nth-child(2) { grid-area: next; }
+    .mes-queue { display: block; grid-area: queue; }
+  }
+  @media (max-width: 1399px) {
+    .mes-top { grid-template-columns: 1fr; }
+    .mes-next { flex-direction: row; align-items: center; }
+    .mes-next .button { width: auto; }
+    .mes-steps { grid-auto-flow: column; margin: 0; }
+    .mes-support { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 719px) {
+    .mes-big { font-size: var(--step-5); }
+    .mes-sheet__art { height: 96px; }
+    .mes-sheet__body { padding: var(--space-3); }
+    .mes-legend { grid-template-columns: 1fr 1fr; }
+    .mes-next { flex-direction: column; align-items: stretch; }
+    .mes-steps { grid-auto-flow: row; }
+    .mes-next .button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<p class="wf-note"><strong>Wireframe N1 · Mês, fechamento</strong> <span class="wf-bp"></span> <span>Números pretos = ordem de leitura. Contorno = apoio.</span></p>
+<div class="wf-shell">
+  <nav class="wf-nav" aria-label="Navegação principal">
+    <div class="wf-nav__logo"><img src="../../../assets/brand/tomorrowpath-simbolo.svg" alt=""><span>TomorrowPath</span></div>
+    <p class="wf-nav__group">Rituais</p>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Hoje</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Semana</a>
+    <a class="wf-nav__item" aria-current="page"><i class="wf-ico"></i>Mês</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Ano</a>
+    <p class="wf-nav__group">Áreas</p>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Dinheiro</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Tempo</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Metas</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Salas</a>
+  </nav>
+  <div>
+    <div class="wf-strip" aria-hidden="true"><span><i class="wf-ico"></i>Dinheiro</span><span><i class="wf-ico"></i>Tempo</span><span><i class="wf-ico"></i>Metas</span><span><i class="wf-ico"></i>Salas</span></div>
+    <main class="wf-main" id="conteudo">
+      <div class="wf-page">
+
+        <section class="wf-zone wf-enter" aria-labelledby="manchete">
+          <p class="wf-tag"><b>1</b>Manchete: a resposta do mês</p>
+          <p class="wf-kicker">Outubro de 2026 · fatura fecha em 28/10</p>
+          <h1 class="wf-headline wf-headline--long" id="manchete">Outubro está dentro do previsto, menos restaurantes.</h1>
+        </section>
+
+        <div class="mes-top">
+          <section class="wf-zone wf-enter wf-enter--2" aria-label="Folha do mês">
+            <p class="wf-tag"><b>2</b>Protagonista: a folha do mês</p>
+            <div class="mes-sheet">
+              <div class="mes-sheet__art"><p class="wf-hero__label"><strong>Ilustração (B4, Mês):</strong> paisagem na cabeça da folha de almanaque, faixa baixa.</p></div>
+              <div class="mes-sheet__body">
+                <p class="mes-month">Outubro</p>
+                <p class="wf-muted">Sobra do mês</p>
+                <p class="mes-big tabular-nums">R$ 2.529,65</p>
+                <p class="mes-pair"><span>Entradas <b class="tabular-nums">R$ 12.400,00</b></span><span>Saídas <b class="tabular-nums">R$ 9.870,35</b></span></p>
+                <div class="mes-cats" aria-hidden="true">
+                  <i style="--w:32;--o:.95"></i><i style="--w:15;--o:.78"></i><i class="over" style="--w:8"></i><i style="--w:9;--o:.6"></i><i style="--w:4;--o:.45"></i><i style="--w:12;--o:.32"></i><i style="--w:20;--o:.18"></i>
+                </div>
+                <div class="mes-legend">
+                  <span>Moradia 32%</span><span>Mercado 15%</span><span><b>Restaurantes 8%</b></span><span>Transporte 9%</span><span>Assinaturas 4%</span><span>Outras 5 categorias</span>
+                </div>
+                <p class="mes-callout">Restaurantes passou do limite por <b class="tabular-nums">R$ 212,40</b>.</p>
+                <p class="wf-muted wf-annot" style="margin-top:var(--space-2)">Cada faixa: cor <code>--cat-*</code> + ícone + nome (C3, I2). Hachura = passou do limite.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="wf-zone wf-enter wf-enter--3" aria-label="Próximo passo">
+            <p class="wf-tag"><b>3</b>Próximo passo: onde estou e o que fazer</p>
+            <div class="wf-next mes-next">
+              <ol class="mes-steps">
+                <li class="done">Importado</li>
+                <li aria-current="step">Revisado: faltam 4</li>
+                <li>Fechado</li>
+              </ol>
+              <button class="button button--primary" type="button">Revisar 4 lançamentos</button>
+            </div>
+            <p class="wf-muted wf-annot" style="margin-top:var(--space-2)">Depois da revisão, o botão vira “Fechar outubro”.</p>
+          </section>
+          <section class="wf-zone mes-queue" aria-label="Fila de revisão">
+            <p class="wf-tag wf-tag--support"><b>4</b>Ganha espaço a 1920: a fila na própria página</p>
+            <h2 class="wf-support" style="font-size:var(--step-1);margin-bottom:var(--space-2)">Para revisar</h2>
+            <div class="wf-row"><span>PAG*JOSEMARIA<br><span class="wf-muted">Restaurantes? · regra sugerida</span></span><span class="tabular-nums">−R$ 38,00</span></div>
+            <div class="wf-row"><span>STEAMGAMES.COM<br><span class="wf-muted">Lazer · US$ 19,99</span></span><span class="tabular-nums">−R$ 109,15</span></div>
+            <div class="wf-row"><span>IOF compra internacional<br><span class="wf-muted">junto da compra acima</span></span><span class="tabular-nums">−R$ 4,37</span></div>
+            <div class="wf-row"><span>Amazon Marketplace<br><span class="wf-muted">parcela 2 de 3</span></span><span class="tabular-nums">−R$ 157,90</span></div>
+          </section>
+
+        </div>
+
+        <div class="wf-grid mes-support">
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>5</b>Apoio</p>
+            <h2>Limites</h2>
+            <div class="wf-row"><span>Restaurantes · passou</span><span class="tabular-nums">812 de 600</span></div>
+            <div class="wf-row"><span>Mercado · restam R$ 119,78</span><span class="tabular-nums">1.480 de 1.600</span></div>
+            <p class="wf-muted" style="margin-top:var(--space-2)">Ver as 10 categorias</p>
+          </section>
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>6</b>Apoio</p>
+            <h2>Depois deste mês</h2>
+            <div class="mes-future" aria-hidden="true"><i style="--v:100"></i><i style="--v:100"></i><i style="--v:60"></i><i style="--v:30"></i><i style="--v:30"></i></div>
+            <div class="mes-future-x"><span>nov</span><span>dez</span><span>jan</span><span>fev</span><span>mar</span></div>
+            <p class="wf-muted" style="margin-top:var(--space-2)">R$ 2.940,00 em 3 parcelas, até março</p>
+          </section>
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>7</b>Apoio</p>
+            <h2>Fatura</h2>
+            <div class="wf-row"><span>Até agora</span><span class="tabular-nums">R$ 4.312,80</span></div>
+            <div class="wf-row"><span>Fecha · vence</span><span class="tabular-nums">28/10 · 05/11</span></div>
+          </section>
+        </div>
+        <p class="wf-collapsed" style="margin-top:var(--space-5)">Como calculamos: pagamento da fatura é transferência; parcelas antigas; prévia até 24/10</p>
+        <p class="wf-collapsed">Todos os lançamentos (tabela completa, com filtro por lote)</p>
+
+      </div>
+    </main>
+    <nav class="wf-bottom" aria-label="Rituais"><span><i class="wf-ico"></i>Hoje</span><span><i class="wf-ico"></i>Semana</span><span aria-current="page"><i class="wf-ico"></i>Mês</span><span><i class="wf-ico"></i>Ano</span></nav>
+  </div>
+</div>
+</body>
+</html>

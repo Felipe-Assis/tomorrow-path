@@ -1,0 +1,1201 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajustes · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Antes do CSS, para não piscar. Tema: sem escolha, segue o sistema; ?theme=dark|light e a escolha lembrada (tp.theme) mandam. Barra lateral
+     (completa, trilho, oculta), lado e atalho de uma tecla: a escolha lembrada; ?nav= e ?side=
+     servem só para captura e não são guardados. */
+  (function () {
+    var r = document.documentElement, q = new URLSearchParams(location.search);
+    var th = q.get("theme");
+    if (th !== "dark" && th !== "light") { try { th = localStorage.getItem("tp.theme"); } catch (e) { th = null; } }
+    if (th === "dark" || th === "light") r.setAttribute("data-theme", th);
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var nav = q.get("nav") || get("tp.nav"), side = q.get("side") || get("tp.navSide");
+    if (nav === "full" || nav === "rail" || nav === "hidden") r.setAttribute("data-nav", nav);
+    if (side === "right") r.setAttribute("data-nav-side", "right");
+    if (get("tp.keys") === "off") r.setAttribute("data-keys", "off");
+  })();
+</script>
+<script>
+  /* Só desta tela (Ajustes › Aparência): densidade lembrada. O tema é do kit (head acima e ui-kit.js). */
+  (function () {
+    var r = document.documentElement, q = new URLSearchParams(location.search);
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var d = q.get("densidade") || get("tp.density");
+    if (d === "compacta") r.setAttribute("data-density", "compact");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+  /* Casca, manchete, palco, próximo passo, dica, folha e aviso vêm do ui-kit (MASTER §5); desde a K4
+     também o interruptor (.switch), o aviso em linha (.notice), os fatos (.facts), as linhas de
+     ajuste (.setting), a cabeça de seção e o número com detalhe (.num-trigger). Aqui só o que é
+     desta tela: o mapa das conexões, o índice, as integrações e as listas. */
+
+  .headline__sub .num-trigger, .result .num-trigger { display: inline-flex; align-items: center; gap: 0.3em; min-height: var(--target-min); }
+
+  /* --- Sobre: demonstração do céu (decisão 14). Só escolhe a hora e o tempo; o céu aparece no Hoje. */
+  .sky-demo { display: grid; gap: var(--space-3); max-width: 560px; }
+  .sky-demo .field__label { display: flex; justify-content: space-between; gap: var(--space-3); }
+  .sky-demo input[type="range"] { width: 100%; min-height: var(--target-min); accent-color: var(--accent); }
+  .sky-demo__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+  /* --- Palco: mapa das conexões, três janelas (neste PC, na tailnet, na internet) ------------- */
+  .conn-map { display: grid; grid-template-columns: 1.15fr 0.85fr 1.6fr; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .conn-zone {
+    display: grid; grid-template-rows: auto 1fr; gap: var(--space-3); min-width: 0;
+    padding: var(--space-5) var(--space-4) var(--space-4);
+    border: var(--line-width) solid var(--border-strong); border-radius: var(--radius-door);
+    background: var(--surface);
+  }
+  .conn-zone__head { display: grid; gap: 2px; justify-items: center; text-align: center; }
+  .conn-zone__name { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--step-0); font-weight: var(--weight-medium); }
+  .conn-zone__where { font-size: var(--step--1); color: var(--fg-muted); }
+  .conn-zone__nodes { display: grid; gap: var(--space-2); align-content: start; margin: 0; padding: 0; list-style: none; }
+  .conn-zone--net .conn-zone__nodes { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .node {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-2); align-items: center;
+    min-height: var(--target-min); padding: var(--space-2) var(--space-3);
+    border: var(--line-width) solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+    color: var(--fg); text-decoration: none;
+  }
+  .node:hover { border-color: var(--border-strong); }
+  .node > .icon { grid-row: span 2; width: 22px; height: 22px; }
+  .node__name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+  .node__state { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); font-size: var(--step--1); color: var(--fg-muted); }
+  .node__state .status-pill { font-size: var(--step--1); }
+  /* O próprio app: o centro do mapa, com o filete da marca (decisão de direção §2: a janela) */
+  .node--home { background: var(--surface); }
+  .node__when { white-space: nowrap; }
+  .node--soon { border-style: dashed; background: transparent; }
+  .node[data-state="erro"] { border-color: var(--status-attention); border-width: 2px; }
+  @media (max-width: 1199px) { .conn-map { grid-template-columns: repeat(2, minmax(0, 1fr)); } .conn-zone--net { grid-column: 1 / -1; } }
+  /* Celular: o mapa encolhe para o próximo passo aparecer cedo; a hora de cada nó está na lista abaixo */
+  @media (max-width: 719px) {
+    .conn-map { grid-template-columns: 1fr; gap: var(--space-3); }
+    .conn-zone { gap: var(--space-2); padding: var(--space-5) var(--space-3) var(--space-3); }
+    .conn-zone__where, .node__when, .node--home .node__state { display: none; }
+    .conn-zone__nodes, .conn-zone--net .conn-zone__nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .conn-zone__nodes > li:only-child, .node--home { grid-column: 1 / -1; }
+    .conn-zone__nodes > li:has(.node--home) { grid-column: 1 / -1; }
+    .node { padding: var(--space-2); gap: 2px var(--space-2); }
+    .node > .icon { width: 18px; height: 18px; }
+    .setting.desk-only { display: none; }
+  }
+  @media (min-width: 720px) { .setting.phone-only { display: none; } }
+
+  /* --- Apoio: índice + grupos de ajustes (linhas com filete, sem cartão) --------------------- */
+  .settings { display: grid; gap: var(--space-6); align-items: start; }
+  .toc ol { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .toc a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); font-size: var(--step--1); }
+  .toc__title { margin: 0 0 var(--space-1); font-size: var(--step--1); color: var(--fg-muted); }
+  .toc a[aria-current] { color: var(--fg); font-weight: var(--weight-semibold); }
+  @media (min-width: 1200px) {
+    .settings { grid-template-columns: 180px minmax(0, 1fr); }
+    .toc { position: sticky; top: var(--space-5); }
+    .toc ol { flex-direction: column; }
+  }
+  .groups { display: grid; gap: var(--space-7); min-width: 0; }
+  .group { container-type: inline-size; scroll-margin-top: var(--space-5); min-width: 0; }
+
+  :root[data-density="compact"] .integration { --pad: var(--space-2); }
+  .result { font-size: var(--step--1); }
+  .field:has(> .field__control--time) { flex: none; }
+  .field > .field__control.field__control--time { width: 6.5em; text-align: center; }
+  .integration [data-when-state] { display: grid; gap: var(--space-3); }
+  .integration [data-when-state][hidden] { display: none; }
+  .result b { font-variant-numeric: tabular-nums; }
+  .inline-fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); }
+  .inline-fields .field { min-width: 0; }
+  .inline-fields .field__control { width: auto; }
+  .days { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  /* Cada par Acordar/Dormir é um grupo com o nome dos dias na legenda (revisão B6 M8). */
+  .days__set { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+  .days__name { float: left; min-width: 140px; padding: 0 0 var(--space-2); font-size: var(--step--1); }
+  .note { font-size: var(--step--1); color: var(--fg-muted); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .path { font-family: var(--font-mono); font-size: var(--step--1); overflow-wrap: anywhere; }
+
+
+  /* --- Integrações ---------------------------------------------------------------------------- */
+  .integration { --pad: var(--space-5); display: grid; gap: var(--space-3); padding: var(--pad) 0; border-bottom: var(--line-width) solid var(--border); scroll-margin-top: var(--space-5); }
+  .integration__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .integration__head h3 { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--step-1); }
+  .integration__head h3 .icon { width: 22px; height: 22px; }
+  .integration > p { max-width: var(--measure); }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .button .icon { width: 18px; height: 18px; }
+  .sub-list { display: grid; margin: 0; padding: 0; list-style: none; }
+  .sub-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); }
+  .sub-list > li:first-child { border-top: var(--line-width) solid var(--border); }
+  .sub-list__name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .sub-list__meta { font-size: var(--step--1); color: var(--fg-muted); }
+  .checks { display: grid; gap: 0; margin: 0; padding: 0; border: 0; }
+  .checks legend { margin-bottom: var(--space-1); font-size: var(--step--1); color: var(--fg-muted); }
+  .check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); font-size: var(--step--1); }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .check small { color: var(--fg-muted); font-size: inherit; }
+  .live { font-size: var(--step--1); min-height: 1.4em; }
+  .steps { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--step--1); max-width: var(--measure); }
+  .code { margin: var(--space-2) 0 0; padding: var(--space-3); border-radius: var(--radius); background: var(--surface-2); font-family: var(--font-mono); font-size: var(--step--1); line-height: var(--leading-body); overflow-x: auto; white-space: pre; max-width: 100%; }
+  code { font-family: var(--font-mono); font-size: 0.92em; overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes tp-giro { to { transform: rotate(360deg); } }
+    .status-pill[data-pill="sync"] .icon { animation: tp-giro 1.2s linear infinite; }
+  }
+
+  /* --- Categorias, privacidade, sobre --------------------------------------------------------- */
+  .cat-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+  .cat-rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); }
+  .cat-rows__limit { font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+  .rules { display: grid; margin: 0; padding: 0; list-style: none; }
+  .rules li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); }
+  .rules__text { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--step--1); }
+  .rules__text .icon { flex: none; }
+  .rules__uses { font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .flows { display: grid; margin: 0; padding: 0; list-style: none; }
+  .flows li { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(0, 2fr) minmax(0, 1.2fr); gap: var(--space-1) var(--space-4); padding: var(--space-3) 0; border-bottom: var(--line-width) solid var(--border); font-size: var(--step--1); }
+  .flows li:first-child { padding-top: 0; color: var(--fg-muted); }
+  .flows__to { display: inline-flex; align-items: flex-start; gap: var(--space-2); font-weight: var(--weight-medium); }
+  .flows__to .icon { flex: none; width: 18px; height: 18px; }
+  .flows__when { color: var(--fg-muted); }
+  @container (max-width: 640px) {
+    .flows li { grid-template-columns: 1fr; gap: 2px; }
+    .flows li:first-child { display: none; }
+  }
+  .about { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-5); align-items: center; padding: var(--space-4) 0; border-bottom: var(--line-width) solid var(--border); }
+  .about__logo { width: 220px; height: auto; color: var(--fg); }
+  .about__tagline { font-family: var(--font-display); font-size: var(--step-2); line-height: var(--leading-tight); }
+  @container (max-width: 560px) { .about { grid-template-columns: 1fr; } .about__logo { width: 180px; } }
+  .keys { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+  .keys th, .keys td { padding: var(--space-2) var(--space-2) var(--space-2) 0; text-align: left; border-bottom: var(--line-width) solid var(--border); vertical-align: top; }
+  .keys th { color: var(--fg-muted); font-weight: var(--weight-regular); }
+  .sub-title { margin-top: var(--space-5); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="tp-simbolo" viewBox="0 0 128 128"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+    <symbol id="logo-vertical" viewBox="0 4 355 179"><g transform="translate(113.5 0) scale(1)" fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(11 169) scale(0.02537)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+    <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol>
+    <symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol>
+    <symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+    <symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol>
+    <symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol>
+    <symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol>
+    <symbol id="i-importar" viewBox="0 0 24 24"><path d="M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3"/></symbol>
+    <symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol>
+    <symbol id="i-estorno" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-4"/></symbol>
+    <symbol id="i-cambio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9h8l-3-3M16 15H8l3 3"/></symbol>
+    <symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+    <symbol id="i-arquivo" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></symbol>
+    <symbol id="i-importado" viewBox="0 0 24 24"><path d="M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-revisado" viewBox="0 0 24 24"><path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6"/></symbol>
+    <symbol id="i-fechado" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4m-8 9 3 3 5-6"/></symbol>
+    <symbol id="i-erro" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.1"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+    <symbol id="i-pc-off" viewBox="0 0 24 24"><path d="M3 7v9a2 2 0 0 0 2 2h12M8 3h11a2 2 0 0 1 2 2v9M12 18v3M8 21h8M2 2l20 20"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+    <!-- Categorias, classes e camadas do calendário: cópia de assets/icons/ (fonte). -->
+    <symbol id="i-cat-moradia" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
+    <symbol id="i-cat-mercado" viewBox="0 0 24 24"><path d="m3 10 3 11h12l3-11ZM7 10l3-7M17 10l-3-7M9 14v3M15 14v3"/></symbol>
+    <symbol id="i-cat-restaurantes" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18"/></symbol>
+    <symbol id="i-cat-transporte" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2"/></symbol>
+    <symbol id="i-cat-assinaturas" viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4"/></symbol>
+    <symbol id="i-cat-lazer" viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3M15 12v.01M15 16v3"/></symbol>
+    <symbol id="i-cat-saude" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M12 11v6M9 14h6"/></symbol>
+    <symbol id="i-cat-casa-manutencao" viewBox="0 0 24 24"><path d="M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z"/></symbol>
+    <symbol id="i-cat-educacao" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8"/></symbol>
+    <symbol id="i-cat-presentes" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5s2-5 4-5c3-1 4 5-4 5Z"/></symbol>
+    <symbol id="i-classe-trabalho" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12c5 4 13 4 18 0M12 13v3"/></symbol>
+    <symbol id="i-classe-casa" viewBox="0 0 24 24"><path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"/></symbol>
+    <symbol id="i-classe-pessoal" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+    <symbol id="i-classe-saude" viewBox="0 0 24 24"><path d="M12 21 4 13C-2 6 7-1 12 6c5-7 14 0 8 7Z"/></symbol>
+    <symbol id="i-classe-estudo" viewBox="0 0 24 24"><path d="m3 21 1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20ZM13 6l5 5M4 15l5 5"/></symbol>
+    <symbol id="i-classe-dinheiro" viewBox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"/></symbol>
+    <symbol id="i-classe-hobbies" viewBox="0 0 24 24"><path d="M13 13 21 3c-5 0-9 3-11 7ZM13 13c1 6-5 8-10 8 2-2 0-5 3-7 2-1 3-1 4 0"/></symbol>
+    <symbol id="i-classe-familia" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M17 15a5 5 0 0 1 5 5v1"/></symbol>
+    <symbol id="i-cal-gasto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-cal-evento" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><rect x="8" y="14" width="8" height="3" rx="1"/></symbol>
+    <symbol id="i-cal-feito" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-cal-habito" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 18 0M4 16v4M12 16v4M20 16v4"/></symbol>
+    <symbol id="i-cal-vencimento" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"/><circle cx="16" cy="16" r="6"/><path d="M16 13v3l2 1"/></symbol>
+    <symbol id="i-cal-fatura-fecha" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M2 10h15M6 15h4M22 3v18"/></symbol>
+    <symbol id="i-cal-salario-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></symbol>
+    <!-- K3: barra lateral, recolhido, clima e sol (clima e sol vêm da W1). -->
+    <symbol id="i-barra-lateral" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-clima-limpo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-clima-nublado" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7Z"/></symbol>
+    <symbol id="i-clima-chuva" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7ZM8 17l-1 3M12 17l-1 3M16 17l-1 3"/></symbol>
+    <symbol id="i-clima-neblina" viewBox="0 0 24 24"><path d="M3 9h14M6 13h15M3 17h12M18 17h2"/></symbol>
+    <symbol id="i-nasce" viewBox="0 0 24 24"><path d="M12 14V6M8.5 9.5 12 6l3.5 3.5M3 19h18"/></symbol>
+    <symbol id="i-poe" viewBox="0 0 24 24"><path d="M12 6v8M8.5 10.5 12 14l3.5-3.5M3 19h18"/></symbol>
+  
+    <!-- S1 (Ajustes): ícones novos no traço da casa, a entrar em assets/icons/ (pedido na crítica). -->
+    <symbol id="i-celular" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-conversa" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+    <symbol id="i-pulseira" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.5"/><path d="M9 7V3h6v4M9 17v4h6v-4M12 10v2.5l1.5 1"/></symbol>
+    <symbol id="i-cadeado" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2"/></symbol>
+    <symbol id="i-dados" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/></symbol>
+    <symbol id="i-sobre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+    <symbol id="i-banco" viewBox="0 0 24 24"><path d="M3 9.5 12 4l9 5.5M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7M3 20.5h18"/></symbol>
+    <symbol id="i-copia" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-rede" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.3 3.6 5.2 3.6 8.5s-1.1 6.2-3.6 8.5c-2.5-2.3-3.6-5.2-3.6-8.5S9.5 5.8 12 3.5Z"/></symbol>
+    <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></symbol>
+    <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+    <symbol id="i-recarregar" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-sala-aberta" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0M3 20h18M18 7v15l-6-2V9l6-2Z"/></symbol>
+    <symbol id="i-sala-fechada" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18M14 13h.01"/></symbol>
+    <symbol id="i-reading-room" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/></symbol>
+    <symbol id="i-gaming-room" viewBox="0 0 24 24"><path d="M7 6h10c2 0 3 2 3.5 4l1 6a3 3 0 0 1-5 3l-2.5-3h-4l-2.5 3a3 3 0 0 1-5-3l1-6C4 8 5 6 7 6Z"/><path d="M8 10v4M6 12h4M16 10h.01M19 13h.01"/></symbol>
+    <symbol id="i-regra-de-categoria" viewBox="0 0 24 24"><path d="M3 6h6M3 12h3M3 18h6M14 5h5a2 2 0 0 1 2 2v5l-6 6-7-7 6-6Z"/><path d="M17 9h.01"/></symbol>
+    <symbol id="i-exportar" viewBox="0 0 24 24"><path d="M11 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M10 14 21 3M14 3h7v7"/></symbol>
+    <symbol id="i-capacidade-folga" viewBox="0 0 24 24"><path d="M3 8v8h18V8M7 12h5"/></symbol>
+    <symbol id="i-revisao-domingo" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+  </defs>
+</svg>
+
+<!-- ===================================================================== CASCA DO APP (copiada do ui-kit.html, MASTER §5.1) -->
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<button type="button" class="nav-reveal" data-nav-reveal aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg>Menu</button>
+<nav class="app-nav" id="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="hoje.html" aria-label="TomorrowPath"><svg class="app-nav__logo" viewBox="3 4 634.8 117" aria-hidden="true" focusable="false"><use href="#logo-horizontal"/></svg><svg class="app-nav__symbol" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href="#tp-simbolo"/></svg></a>
+  <ul class="app-nav__list" aria-label="Períodos">
+    <li><a class="app-nav__link" href="hoje.html" aria-keyshortcuts="1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje<kbd class="app-nav__kbd" aria-hidden="true">1</kbd></a></li>
+    <li><a class="app-nav__link" href="semana.html" aria-keyshortcuts="2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana<kbd class="app-nav__kbd" aria-hidden="true">2</kbd></a></li>
+    <li><a class="app-nav__link" href="mes-fechamento.html" aria-keyshortcuts="3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês<kbd class="app-nav__kbd" aria-hidden="true">3</kbd></a></li>
+    <li><a class="app-nav__link" href="ano.html" aria-keyshortcuts="4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano<kbd class="app-nav__kbd" aria-hidden="true">4</kbd></a></li>
+  </ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas">
+    <li><a class="app-nav__link" href="investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="app-nav__link" href="metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="app-nav__link" href="salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="app-nav__foot">
+    <button type="button" class="app-nav__link app-nav__collapse" data-nav-toggle aria-controls="app-nav" aria-expanded="true" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg><span data-nav-toggle-text>Recolher</span><kbd class="app-nav__kbd" aria-hidden="true">[</kbd></button>
+    <a class="app-nav__link" href="ajustes.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" data-theme-toggle aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas e ajustes">
+  <ul class="area-strip__list">
+    <li><a class="area-strip__link" href="investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="area-strip__link" href="metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="area-strip__link" href="salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+    <li><a class="area-strip__link" href="ajustes.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a></li>
+  </ul>
+</nav>
+<main class="page" id="conteudo">
+
+  <header class="headline enter">
+    <p class="headline__kicker"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg> <b>Ajustes</b> · <span class="headline__long">sábado, 24 de outubro</span><span class="headline__short">sáb, 24/10</span></span></p>
+    <h1 class="headline__title headline__title--long">O Banco do Brasil não atualiza desde 20/10.</h1>
+    <p class="headline__sub">
+      <button type="button" class="num-trigger tip-trigger" data-tip="tip-bancos" data-tip-sheet="sheet-bancos">Nubank e Inter atualizados hoje</button> ·
+      <button type="button" class="num-trigger tip-trigger" data-tip="tip-google" data-tip-sheet="sheet-google" data-google-sub>Google Agenda sincronizada às 08:38</button> ·
+      <button type="button" class="num-trigger tip-trigger" data-tip="tip-salas" data-tip-sheet="sheet-salas" data-salas-sub>Reading Room aberta, Gaming Room fechada</button>
+    </p>
+  </header>
+  <template id="tip-bancos"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Bancos no Meu Pluggy</p><dl><dt>Nubank, conta e cartão</dt><dd>hoje às 06:10</dd><dt>Inter, conta e cartão</dt><dd>hoje às 06:12</dd><dt>Banco do Brasil, conta</dt><dd>parou em 20/10</dd></dl><p class="tip__ctx">3 de 5 conexões do Meu Pluggy</p></template>
+  <template id="tip-google"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-evento"/></svg>Google Agenda</p><dl data-list="google"></dl></template>
+  <template id="tip-salas"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</p><dl data-list="salas"></dl><p class="tip__ctx">As salas são os apps irmãos neste PC. Abrem e fecham com eles e não contam como conexão.</p></template>
+
+  <section class="stage enter enter--2" aria-labelledby="palco-t">
+    <h2 class="visually-hidden" id="palco-t">Para onde cada conexão leva os dados</h2>
+    <div class="stage__frame">
+      <ul class="conn-map">
+        <li class="conn-zone">
+          <div class="conn-zone__head"><span class="conn-zone__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pc"/></svg>Neste PC</span><span class="conn-zone__where">nada sai daqui</span></div>
+          <ul class="conn-zone__nodes">
+            <li><a class="node node--home" href="#dados"><svg class="icon" aria-hidden="true" focusable="false"><use href="#tp-simbolo"/></svg><span class="node__name">TomorrowPath</span><span class="node__state">banco local · <span class="nowrap">cópia de hoje, <span class="tabular-nums">03:00</span></span></span></a></li>
+            <li><a class="node" href="#int-salas" data-node="reading"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-reading-room"/></svg><span class="node__name">Reading Room</span><span class="node__state"><span data-pill-of="reading"></span><span class="node__when" data-when-of="reading">hoje, 08:12</span></span></a></li>
+            <li><a class="node" href="#int-b3" data-node="b3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arquivo"/></svg><span class="node__name">B3</span><span class="node__state"><span data-pill-of="b3"></span><span class="node__when">arquivo de 23/10</span></span></a></li>
+            <li><a class="node" href="#int-eua" data-node="eua"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg><span class="node__name">Conta internacional do Inter</span><span class="node__state"><span data-pill-of="eua"></span><span class="node__when">extrato de agosto</span></span></a></li>
+            <li><a class="node" href="#int-salas" data-node="gaming"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gaming-room"/></svg><span class="node__name">Gaming Room</span><span class="node__state"><span data-pill-of="gaming"></span><span class="node__when" data-when-of="gaming">ontem, 22:10</span></span></a></li>
+          </ul>
+        </li>
+        <li class="conn-zone">
+          <div class="conn-zone__head"><span class="conn-zone__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cadeado"/></svg>Na sua tailnet</span><span class="conn-zone__where">rede privada do Tailscale</span></div>
+          <ul class="conn-zone__nodes">
+            <li><a class="node" href="#int-celular" data-node="celular"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-celular"/></svg><span class="node__name">Celular</span><span class="node__state"><span data-pill-of="celular"></span><span class="node__when" data-when-of="celular">hoje, 07:40</span></span></a></li>
+          </ul>
+        </li>
+        <li class="conn-zone conn-zone--net">
+          <div class="conn-zone__head"><span class="conn-zone__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rede"/></svg>Na internet</span><span class="conn-zone__where">só o que Privacidade lista</span></div>
+          <ul class="conn-zone__nodes">
+            <li><a class="node" href="#int-google" data-node="google"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-evento"/></svg><span class="node__name">Google Agenda</span><span class="node__state"><span data-pill-of="google"></span><span class="node__when" data-when-of="google">hoje, 08:38</span></span></a></li>
+            <li><a class="node" href="#int-pluggy" data-node="pluggy"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg><span class="node__name">Meu Pluggy</span><span class="node__state"><span data-pill-of="pluggy"></span><span class="node__when" data-when-of="pluggy">Banco do Brasil</span></span></a></li>
+            <li><a class="node" href="#int-okx" data-node="okx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cambio"/></svg><span class="node__name">OKX</span><span class="node__state"><span data-pill-of="okx"></span><span class="node__when" data-when-of="okx">hoje, 08:38</span></span></a></li>
+            <li><a class="node" href="#int-cotacoes" data-node="cotacoes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg><span class="node__name">Cotações</span><span class="node__state"><span data-pill-of="cotacoes"></span><span class="node__when">hoje, 08:38</span></span></a></li>
+            <li><a class="node" href="#int-clima" data-node="clima"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-limpo"/></svg><span class="node__name">Clima</span><span class="node__state"><span data-pill-of="clima"></span><span class="node__when" data-when-of="clima">hoje, 08:00</span></span></a></li>
+            <li><a class="node" href="#int-claude" data-node="claude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-conversa"/></svg><span class="node__name">Claude</span><span class="node__state"><span data-pill-of="claude"></span><span class="node__when" data-when-of="claude">desligado por padrão</span></span></a></li>
+            <li><a class="node node--soon" href="#int-sono" data-node="sono"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pulseira"/></svg><span class="node__name">Pulseira</span><span class="node__state"><span data-pill-of="sono"></span></span></a></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <div class="stage__foot">
+      <details class="table-view"><summary>Ver em lista</summary><ul class="kit-list" data-list-all></ul></details>
+      <span>Cada janela diz onde o dado fica. Sem uma conexão ligada aqui, nada sai deste PC.</span>
+    </div>
+  </section>
+
+  <section class="next-step enter enter--3" aria-labelledby="proximo-t">
+    <div class="next-step__body">
+      <p class="next-step__kicker">Meu Pluggy · Banco do Brasil</p>
+      <h2 class="next-step__title" id="proximo-t">Reconectar o Banco do Brasil no Meu Pluggy</h2>
+      <p class="next-step__meta">Os lançamentos até 20/10 continuam aqui. Nubank e Inter seguem atualizando.</p>
+    </div>
+    <div class="next-step__actions"><a class="button button--primary" href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">Abrir o Meu Pluggy<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-externo"/></svg><span class="visually-hidden"> (abre em outra aba)</span></a></div>
+  </section>
+
+  <div class="settings">
+    <nav class="toc" aria-labelledby="toc-t">
+      <p class="toc__title" id="toc-t">Nesta página</p>
+      <ol>
+        <li><a href="#aparencia">Aparência</a></li>
+        <li><a href="#horarios">Horários</a></li>
+        <li><a href="#integracoes">Integrações</a></li>
+        <li><a href="#categorias">Categorias e regras</a></li>
+        <li><a href="#dados">Dados e cópias</a></li>
+        <li><a href="#privacidade">Privacidade</a></li>
+        <li><a href="#sobre">Sobre</a></li>
+      </ol>
+    </nav>
+
+    <div class="groups">
+
+      <!-- ================================================================= APARÊNCIA -->
+      <section class="group" id="aparencia" aria-labelledby="aparencia-t">
+        <div class="section-head"><h2 id="aparencia-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg>Aparência</h2><p>Vale para este PC. No celular, o tema segue o celular.</p></div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="tema-t">Tema</span><p>Automático segue o Windows: Noite quando o sistema está no escuro.</p></div>
+          <div class="setting__control">
+            <fieldset class="segmented">
+              <legend class="visually-hidden">Tema</legend>
+              <button type="button" class="segmented__option" data-theme-set="light" aria-pressed="true">Dia</button>
+              <button type="button" class="segmented__option" data-theme-set="dark" aria-pressed="false">Noite</button>
+              <button type="button" class="segmented__option" data-theme-set="auto" aria-pressed="false">Automático</button>
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="setting phone-only">
+          <div class="setting__text"><span class="setting__title">Barra lateral e atalhos</span><p>Só no PC. No celular, Hoje, Semana, Mês e Ano ficam sempre na barra de baixo.</p></div>
+        </div>
+
+        <div class="setting desk-only">
+          <div class="setting__text"><span class="setting__title" id="barra-t">Barra lateral</span><p>Completa, trilho só com ícones, ou oculta com o botão "Menu". Muda já, nesta tela.</p></div>
+          <div class="setting__control">
+            <fieldset class="segmented">
+              <legend class="visually-hidden">Barra lateral</legend>
+              <button type="button" class="segmented__option" data-nav-set="full" aria-pressed="true">Completa</button>
+              <button type="button" class="segmented__option" data-nav-set="rail" aria-pressed="false">Trilho</button>
+              <button type="button" class="segmented__option" data-nav-set="hidden" aria-pressed="false">Oculta</button>
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="setting desk-only">
+          <div class="setting__text"><span class="setting__title" id="lado-t">Lado da barra</span><p>A ordem do Tab não muda: a barra continua antes do conteúdo.</p></div>
+          <div class="setting__control">
+            <fieldset class="segmented">
+              <legend class="visually-hidden">Lado da barra lateral</legend>
+              <button type="button" class="segmented__option" data-nav-side-set="left" aria-pressed="true">Esquerda</button>
+              <button type="button" class="segmented__option" data-nav-side-set="right" aria-pressed="false">Direita</button>
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="dens-t">Densidade</span><p>Compacta aproxima as linhas das listas e dos ajustes. O texto não diminui.</p></div>
+          <div class="setting__control">
+            <fieldset class="segmented">
+              <legend class="visually-hidden">Densidade</legend>
+              <button type="button" class="segmented__option" data-density-set="comfortable" aria-pressed="true">Confortável</button>
+              <button type="button" class="segmented__option" data-density-set="compact" aria-pressed="false">Compacta</button>
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="setting desk-only">
+          <div class="setting__text"><span class="setting__title" id="teclas-t">Atalho de uma tecla</span><p><kbd>[</kbd> recolhe e abre a barra lateral, e <kbd>1</kbd> a <kbd>4</kbd> levam a Hoje, Semana, Mês e Ano. Nunca dentro de um campo de texto.</p></div>
+          <div class="setting__control">
+            <button type="button" class="switch" data-keys-toggle aria-pressed="true" aria-labelledby="teclas-t"><span class="switch__track" aria-hidden="true"></span><span class="switch__on" aria-hidden="true">Ligado</span><span class="switch__off" aria-hidden="true">Desligado</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= HORÁRIOS -->
+      <section class="group" id="horarios" aria-labelledby="horarios-t">
+        <div class="section-head"><h2 id="horarios-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Horários</h2><p>O que muda as contas do Hoje e da Semana.</p></div>
+
+        <div class="setting setting--stack">
+          <div class="setting__text"><span class="setting__title" id="janela-t">Janela do dia</span><p>O Livre é o tempo sem compromisso dentro desta janela, já com a margem descontada.</p></div>
+          <div class="setting__control">
+            <div class="inline-fields" role="group" aria-labelledby="janela-t">
+              <div class="field"><label class="field__label" for="j-ini">Começa</label><input class="field__control field__control--time tabular" id="j-ini" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value="08:00" aria-describedby="hora-dica" autocomplete="off"></div>
+              <div class="field"><label class="field__label" for="j-fim">Termina</label><input class="field__control field__control--time tabular" id="j-fim" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value="18:00" aria-describedby="hora-dica" autocomplete="off"></div>
+              <div class="field"><label class="field__label" for="margem">Margem do dia</label>
+                <select class="field__control" id="margem"><option value="0.2">20%</option><option value="0.3" selected>30%</option><option value="0.4">40%</option></select></div>
+            </div>
+          </div>
+          <p class="visually-hidden" id="hora-dica">Hora em 24 h, como 08:00.</p>
+          <p class="result" id="calc-out" aria-live="polite">Com esta janela, hoje: <button type="button" class="num-trigger tip-trigger" data-tip="tip-livre" data-tip-sheet="sheet-livre" aria-label="Livre 4 h 43. Detalhe" id="calc-livre-btn">Livre <b id="calc-livre">4 h 43</b></button> · Planejado <b>1 h 25</b> · <span id="calc-sobra">Sobra <b>3 h 18</b></span></p>
+          <template id="tip-livre"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-capacidade-folga"/></svg>Livre hoje</p><dl data-livre-dl></dl></template>
+        </div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="rev-t">Dia da revisão da semana</span><p>A Semana sugere a revisão neste dia. A versão curta leva 5 min.</p></div>
+          <div class="setting__control">
+            <div class="field"><label class="visually-hidden" for="rev-dia">Dia da revisão da semana</label>
+              <select class="field__control" id="rev-dia"><option>sexta</option><option>sábado</option><option selected>domingo</option><option>segunda</option></select></div>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="cidade-t">Cidade do céu</span><p>O céu do Hoje é calculado neste PC a partir da cidade. Hoje o sol nasce às <span class="tabular-nums">05:13</span> e se põe às <span class="tabular-nums">18:01</span>.</p></div>
+          <div class="setting__control">
+            <div class="field"><label class="visually-hidden" for="cidade">Cidade do céu</label>
+              <select class="field__control" id="cidade"><option selected>Rio de Janeiro, RJ</option><option>São Paulo, SP</option><option>Porto Alegre, RS</option><option>Recife, PE</option><option>Manaus, AM</option></select></div>
+          </div>
+        </div>
+
+        <div class="setting setting--stack">
+          <div class="setting__text"><span class="setting__title" id="sono-t">Janela de sono</span><p>Acordar e dormir viram as pontas da linha do Hoje. Sem nota, sem fases, sem aviso à noite.</p></div>
+          <div class="setting__control">
+            <button type="button" class="switch" id="sono-switch" aria-pressed="true" aria-labelledby="sono-t" aria-controls="sono-dias"><span class="switch__track" aria-hidden="true"></span><span class="switch__on" aria-hidden="true">Ligada</span><span class="switch__off" aria-hidden="true">Desligada</span></button>
+          </div>
+          <div id="sono-dias">
+            <ul class="days">
+              <li><fieldset class="days__set"><legend class="days__name">Segunda a sexta</legend>
+                <div class="field"><label class="field__label" for="s1a">Acordar</label><input class="field__control field__control--time tabular" id="s1a" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value="07:00" aria-describedby="hora-dica" autocomplete="off"></div>
+                <div class="field"><label class="field__label" for="s1d">Dormir</label><input class="field__control field__control--time tabular" id="s1d" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value="23:30" aria-describedby="hora-dica" autocomplete="off"></div></fieldset></li>
+              <li><fieldset class="days__set"><legend class="days__name">Sábado e domingo</legend>
+                <div class="field"><label class="field__label" for="s2a">Acordar</label><input class="field__control field__control--time tabular" id="s2a" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value="07:30" aria-describedby="hora-dica" autocomplete="off"></div>
+                <div class="field"><label class="field__label" for="s2d">Dormir</label><input class="field__control field__control--time tabular" id="s2d" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value="00:30" aria-describedby="hora-dica" autocomplete="off"></div></fieldset></li>
+            </ul>
+            <p class="note">Hoje, sábado, a linha vai de <span class="tabular-nums" data-sono-hoje>07:30 a 00:30</span>. A janela do dia (<span class="tabular-nums">08:00–18:00</span>) fica dentro dela. Uma meta de regularidade, como "Acordar até 07:30, 5 de 7 dias", é um hábito em <a href="metas.html">Metas</a>.</p>
+          </div>
+          <p class="note" id="sono-off" hidden>Sem janela de sono, a linha do Hoje vai de <span class="tabular-nums">08:00</span> a <span class="tabular-nums">18:00</span>, a janela do dia. Nada sobre sono aparece nem é pedido.</p>
+        </div>
+      </section>
+
+      <!-- ================================================================= INTEGRAÇÕES -->
+      <section class="group" id="integracoes" aria-labelledby="integracoes-t">
+        <div class="section-head"><h2 id="integracoes-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Integrações</h2><p>Todas opcionais. A última sincronização aparece sempre com data e hora.</p></div>
+
+        <!-- Google Agenda -->
+        <article class="integration" id="int-google" data-int="google" aria-labelledby="g-t">
+          <div class="integration__head"><h3 id="g-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-evento"/></svg>Google Agenda</h3><span data-pill-of="google"></span></div>
+          <div data-when-state="conectado sync">
+            <p>Lê os eventos para montar o Hoje e a Semana: reuniões, tempo livre e o Livre do dia.</p>
+            <dl class="facts">
+              <dt>Acesso</dt><dd>só leitura: eventos e lista de agendas</dd>
+              <dt>Última sincronização</dt><dd class="tabular-nums" data-google-last>hoje às 08:38</dd>
+              <dt>Chave</dt><dd>no cofre do Windows, neste PC</dd>
+            </dl>
+            <fieldset class="checks">
+              <legend>Agendas que entram no Hoje</legend>
+              <label class="check"><input type="checkbox" checked> Felipe <small>principal</small></label>
+              <label class="check"><input type="checkbox" checked> Feriados no Brasil <small>dia inteiro, não ocupa tempo</small></label>
+              <label class="check"><input type="checkbox"> Trabalho (compartilhada) <small>só livre ou ocupado</small></label>
+            </fieldset>
+            <div class="actions">
+              <button type="button" class="button button--secondary" id="g-sync"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-recarregar"/></svg>Buscar eventos agora</button>
+              <button type="button" class="button button--ghost" data-sheet="sheet-g-off">Desconectar o Google Agenda</button>
+            </div>
+            <p class="live" id="g-live" role="status"></p>
+          </div>
+          <div data-when-state="nao" hidden>
+            <p>Sem a agenda, o Hoje mostra só as tarefas e calcula o Livre sem os eventos.</p>
+            <div class="actions"><button type="button" class="button button--secondary" data-sheet="sheet-g-on">Conectar o Google Agenda</button></div>
+          </div>
+          <details class="fold"><summary><svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>Como configurar no Google Cloud (uma vez)</summary>
+            <ol class="steps">
+              <li>Criar o projeto <code>tomorrowpath-pessoal</code> e ativar a Google Calendar API.</li>
+              <li>Em Google Auth Platform: nome do app "TomorrowPath", público External, os dois escopos só de leitura.</li>
+              <li>Publicar o app (In production). Em Testing, o login venceria a cada 7 dias.</li>
+              <li>Criar um cliente do tipo Desktop app e escolher aqui o JSON baixado.</li>
+            </ol>
+          </details>
+        </article>
+
+        <!-- Meu Pluggy -->
+        <article class="integration" id="int-pluggy" data-int="pluggy" aria-labelledby="p-t">
+          <div class="integration__head"><h3 id="p-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Meu Pluggy</h3><span data-pill-of="pluggy"></span></div>
+          <p>Traz lançamentos de conta e cartão sem baixar arquivo. O arquivo (OFX, CSV ou PDF) continua sendo o caminho principal.</p>
+          <ul class="sub-list" aria-label="Bancos ligados">
+            <li><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Banco do Brasil <span class="sub-list__meta">conta corrente</span></span><span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Sem atualizar desde 20/10</span></li>
+            <li><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Nubank <span class="sub-list__meta">conta e cartão</span></span><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Atualizado hoje às 06:10</span></li>
+            <li><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Inter <span class="sub-list__meta">conta e cartão</span></span><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Atualizado hoje às 06:12</span></li>
+          </ul>
+          <p class="notice notice--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg><span>O Banco do Brasil parou de atualizar em 20/10. Abra o Meu Pluggy e entre de novo no banco. Os lançamentos até 20/10 continuam aqui.</span></p>
+          <p class="notice"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-vencimento"/></svg><span>O consentimento do Nubank vence em 12/11. Renove pelo Meu Pluggy.</span></p>
+          <dl class="facts">
+            <dt>Conexões</dt><dd class="tabular-nums">3 de 5</dd>
+            <dt>Client ID</dt><dd><code>a3f0…c91e</code></dd>
+            <dt>Client Secret</dt><dd>no cofre do Windows, neste PC</dd>
+          </dl>
+          <div class="actions">
+            <a class="button button--secondary" href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">Abrir o Meu Pluggy<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-externo"/></svg><span class="visually-hidden"> (abre em outra aba)</span></a>
+          </div>
+        </article>
+
+        <!-- Investimentos: OKX, B3, conta internacional do Inter e cotações (D6) -->
+        <article class="integration" id="int-okx" data-int="okx" aria-labelledby="o-t">
+          <div class="integration__head"><h3 id="o-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cambio"/></svg>OKX</h3><span data-pill-of="okx"></span></div>
+          <p>Saldos, staking e lançamentos novos da corretora de cripto, com uma chave só de leitura. Uma busca por dia, quando o app abre.</p>
+          <dl class="facts">
+            <dt>Acesso</dt><dd>só leitura, conferido a cada busca. A chave não negocia nem saca</dd>
+            <dt>O que lê</dt><dd>conta de trading, staking e lançamentos novos</dd>
+            <dt>Última busca</dt><dd class="tabular-nums" data-okx-last>hoje às 08:38</dd>
+            <dt>Chave</dt><dd>no cofre do Windows, neste PC</dd>
+            <dt>Histórico antigo</dt><dd>arquivo CSV da OKX, em Mês › Importação</dd>
+          </dl>
+          <p class="notice"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sobre"/></svg><span>O staking fica fora do saldo da conta de trading. O TomorrowPath lê os dois e soma.</span></p>
+          <p class="notice"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cadeado"/></svg><span>A chave não tem IP fixo e não vence. Se o app deixar de usar a OKX, apague a chave no site da OKX.</span></p>
+          <div class="actions">
+            <button type="button" class="button button--secondary" id="o-sync"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-recarregar"/></svg>Buscar na OKX agora</button>
+            <a class="button button--ghost" href="investimentos.html">Ver os investimentos</a>
+          </div>
+          <p class="live" id="o-live" role="status"></p>
+        </article>
+
+        <article class="integration" id="int-b3" data-int="b3" aria-labelledby="b3-t">
+          <div class="integration__head"><h3 id="b3-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arquivo"/></svg>B3</h3><span data-pill-of="b3"></span></div>
+          <p>Ações e ETFs no Brasil, Tesouro Direto e CDBs, pelo arquivo que a Área do Investidor da B3 exporta. Nada é pedido à B3.</p>
+          <dl class="facts">
+            <dt>Como entra</dt><dd>arquivo Excel, em Mês › Importação</dd>
+            <dt>Último arquivo</dt><dd class="tabular-nums">posição de 23/10, importado em 23/10</dd>
+            <dt>Relatório do mês</dt><dd>o de outubro sai no começo de novembro</dd>
+            <dt>Onde aparece</dt><dd>Investimentos, na área Dinheiro</dd>
+          </dl>
+          <div class="actions">
+            <a class="button button--secondary" href="mes-importacao.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importar"/></svg>Importar um arquivo da B3</a>
+          </div>
+        </article>
+
+        <article class="integration" id="int-eua" data-int="eua" aria-labelledby="eua-t">
+          <div class="integration__head"><h3 id="eua-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Conta internacional do Inter</h3><span data-pill-of="eua"></span></div>
+          <p>Ações e ETFs nos EUA, em dólar. O Inter não exporta planilha dessa conta, então as quantidades vêm do extrato mensal, que chega por e-mail. O preço muda todo dia, pelas cotações.</p>
+          <dl class="facts">
+            <dt>Como entra</dt><dd>quantidades conferidas com o extrato do mês</dd>
+            <dt>Último extrato</dt><dd>agosto, conferido em 09/09</dd>
+            <dt>Próximo</dt><dd>setembro, chegou em 08/10 e falta conferir</dd>
+            <dt>Quantidades</dt><dd>5 ativos, do extrato de agosto</dd>
+            <dt>Custódia nos EUA</dt><dd>DriveWealth desde 15/07/2025. Antes era a APEX</dd>
+          </dl>
+          <div class="actions">
+            <a class="button button--secondary" href="investimentos.html">Conferir o extrato de setembro</a>
+          </div>
+        </article>
+
+        <article class="integration" id="int-cotacoes" data-int="cotacoes" aria-labelledby="ct-t">
+          <div class="integration__head"><h3 id="ct-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Cotações</h3><span data-pill-of="cotacoes"></span></div>
+          <p>O preço do dia, para dar o valor de hoje. Só o código de cada ativo sai deste PC, nunca quantidade ou valor.</p>
+          <ul class="sub-list" aria-label="Fontes de cotação">
+            <li><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arquivo"/></svg>B3 <span class="sub-list__meta">ações e ETFs no Brasil, sem chave</span></span><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Fechamento de 23/10</span></li>
+            <li><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cambio"/></svg>OKX <span class="sub-list__meta">cripto, preço público, sem chave</span></span><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Hoje às 08:38</span></li>
+            <li><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Banco Central <span class="sub-list__meta">dólar PTAX, CDI e inflação, sem chave</span></span><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Boletim de 23/10</span></li>
+            <li><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rede"/></svg>Tiingo <span class="sub-list__meta">ações dos EUA, chave gratuita só de cotação</span></span><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Fechamento de 23/10</span></li>
+          </ul>
+          <p class="note">Sábado e domingo não têm pregão nem PTAX. Vale o último dia útil, sempre com a data.</p>
+        </article>
+
+        <!-- Salas -->
+        <article class="integration" id="int-salas" aria-labelledby="sa-t">
+          <div class="integration__head"><h3 id="sa-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</h3></div>
+          <p>O resumo de cada sala é lido neste PC, a cada 5 min com o Hoje ou Salas abertos. Nada passa pela internet.</p>
+          <ul class="sub-list" aria-label="Salas">
+            <li data-int="reading"><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-reading-room"/></svg>Reading Room <span class="sub-list__meta tabular-nums">127.0.0.1:8788 · última consulta hoje às 08:12</span></span><span data-pill-of="reading"></span></li>
+            <li data-int="gaming"><span class="sub-list__name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gaming-room"/></svg>Gaming Room <span class="sub-list__meta tabular-nums">127.0.0.1:8790</span></span><span data-pill-of="gaming"></span></li>
+          </ul>
+          <p class="notice"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sala-fechada"/></svg><span id="gr-text">O Gaming Room não está rodando. Estes dados são da última consulta, ontem às 22:10.</span></p>
+          <div class="actions">
+            <button type="button" class="button button--secondary" id="gr-retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-recarregar"/></svg>Tentar de novo</button>
+            <a class="button button--ghost" href="http://127.0.0.1:8790/" target="_blank" rel="noopener noreferrer">Abrir a sala<span class="visually-hidden"> Gaming Room (abre em outra aba)</span></a>
+          </div>
+        </article>
+
+        <!-- Celular -->
+        <article class="integration" id="int-celular" data-int="celular" aria-labelledby="c-t">
+          <div class="integration__head"><h3 id="c-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-celular"/></svg>Celular pela tailnet</h3><span data-pill-of="celular"></span></div>
+          <p>No celular: ver o Hoje, marcar hábito, anotar tarefa e enviar arquivo. O TomorrowPath continua neste PC, e o Tailscale faz a ponte.</p>
+          <dl class="facts">
+            <dt>Endereço</dt><dd><code id="c-url">https://casa-01.yak-bebop.ts.net</code></dd>
+            <dt>Quem entra</dt><dd>só a sua conta do Tailscale</dd>
+            <dt>Último acesso</dt><dd class="tabular-nums">hoje às 07:40</dd>
+          </dl>
+          <p class="notice"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sobre"/></svg><span>O nome da máquina, <code>casa-01</code>, vai para o registro público de certificados. Por isso ele não diz quem você é.</span></p>
+          <div class="actions"><button type="button" class="button button--secondary" id="c-copy"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copia"/></svg>Copiar o endereço</button></div>
+          <p class="live" id="c-live" role="status"></p>
+          <details class="fold"><summary><svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>Ligar e desligar no PowerShell</summary>
+            <pre class="code" tabindex="0" aria-label="Comandos do Tailscale">tailscale serve --bg 8792
+tailscale serve status
+tailscale serve reset</pre>
+          </details>
+        </article>
+
+        <!-- Claude (MCP) -->
+        <article class="integration" id="int-claude" data-int="claude" aria-labelledby="m-t">
+          <div class="integration__head"><h3 id="m-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-conversa"/></svg>Claude (MCP)</h3><span data-pill-of="claude"></span></div>
+          <p>Perguntar ao Claude sobre os próprios dados, como "quanto gastei com restaurante em outubro?". São 10 consultas, e nenhuma muda dados. Sono fica de fora.</p>
+          <p class="notice notice--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg><span>As respostas destas ferramentas são enviadas ao Claude quando ele as usa. Ligue só se quiser isso.</span></p>
+          <div class="actions" data-when-state="nao"><button type="button" class="button button--secondary" data-sheet="sheet-mcp">Ligar o acesso do Claude</button></div>
+          <div class="actions" data-when-state="conectado" hidden><button type="button" class="button button--ghost" id="m-off">Desligar o acesso do Claude</button></div>
+        </article>
+
+        <!-- Clima -->
+        <article class="integration" id="int-clima" data-int="clima" aria-labelledby="w-t">
+          <div class="integration__head"><h3 id="w-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-limpo"/></svg>Clima</h3><span data-pill-of="clima"></span></div>
+          <div class="setting">
+            <div class="setting__text"><span class="setting__title" id="w-sw-t">Mostrar o tempo no céu do Hoje</span><p>Sem clima ou sem rede, o céu fica só com a hora.</p></div>
+            <div class="setting__control"><button type="button" class="switch" id="w-switch" aria-pressed="true" aria-labelledby="w-sw-t"><span class="switch__track" aria-hidden="true"></span><span class="switch__on" aria-hidden="true">Ligado</span><span class="switch__off" aria-hidden="true">Desligado</span></button></div>
+          </div>
+          <dl class="facts">
+            <dt>Agora</dt><dd>Céu limpo · <span class="tabular-nums">24°</span>, no Rio de Janeiro</dd>
+            <dt>Última busca</dt><dd class="tabular-nums">hoje às 08:00; a próxima às 09:00</dd>
+            <dt>Fonte</dt><dd>Open-Meteo, com o MET Norway de reserva</dd>
+          </dl>
+          <p class="note">Dados do tempo: Open-Meteo.com (CC BY 4.0).</p>
+        </article>
+
+        <!-- Sono e pulseira -->
+        <article class="integration" id="int-sono" data-int="sono" aria-labelledby="z-t">
+          <div class="integration__head"><h3 id="z-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pulseira"/></svg>Sono e pulseira</h3><span data-pill-of="sono"></span></div>
+          <p>A janela de sono manual já funciona, em <a href="#horarios">Horários</a>. A pulseira entra depois, com um aparelho só: Garmin, pela Personal API (o dado fica na nuvem da Garmin), ou uma pulseira suportada pelo Gadgetbridge (o arquivo fica no celular).</p>
+          <p class="note">Da pulseira, só a hora de deitar, a de acordar e os minutos dormidos.</p>
+        </article>
+      </section>
+
+      <!-- ================================================================= CATEGORIAS E REGRAS -->
+      <section class="group" id="categorias" aria-labelledby="categorias-t">
+        <div class="section-head"><h2 id="categorias-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-regra-de-categoria"/></svg>Categorias e regras</h2><p>A cor segue a categoria em todas as telas.</p></div>
+
+        <h3 class="setting__title sub-title">Categorias de gasto</h3>
+        <ul class="cat-rows" aria-label="Categorias de gasto e limites">
+          <li><span class="cat-chip" data-cat="moradia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-moradia"/></svg>Moradia</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="mercado"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-mercado"/></svg>Mercado</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="restaurantes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-restaurantes"/></svg>Restaurantes</span><span class="cat-rows__limit">Limite R$&nbsp;600,00 · <span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Passou R$&nbsp;212,40 em outubro</span></span></li>
+          <li><span class="cat-chip" data-cat="transporte"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-transporte"/></svg>Transporte</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="assinaturas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-assinaturas"/></svg>Assinaturas</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="lazer"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-lazer"/></svg>Lazer</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="saude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-saude"/></svg>Saúde</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="casa-manutencao"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-casa-manutencao"/></svg>Casa e manutenção</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="educacao"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-educacao"/></svg>Educação</span><span class="cat-rows__limit muted">sem limite</span></li>
+          <li><span class="cat-chip" data-cat="presentes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-presentes"/></svg>Presentes</span><span class="cat-rows__limit muted">sem limite</span></li>
+        </ul>
+
+        <h3 class="setting__title sub-title">Áreas da vida (classes do tempo)</h3>
+        <ul class="cat-list" aria-label="Áreas da vida">
+          <li class="cat-chip" data-cat="vida-trabalho"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg>Trabalho</li>
+          <li class="cat-chip" data-cat="vida-casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</li>
+          <li class="cat-chip" data-cat="vida-pessoal"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Pessoal</li>
+          <li class="cat-chip" data-cat="vida-saude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Saúde</li>
+          <li class="cat-chip" data-cat="vida-estudo"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg>Estudo</li>
+          <li class="cat-chip" data-cat="vida-dinheiro"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro</li>
+          <li class="cat-chip" data-cat="vida-hobbies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Hobbies</li>
+          <li class="cat-chip" data-cat="vida-familia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família</li>
+        </ul>
+
+        <h3 class="setting__title sub-title">Regras</h3>
+        <p class="note">Nascem quando você corrige a categoria de um lançamento no fechamento do mês.</p>
+        <ul class="rules" id="rules" aria-label="Regras de categoria">
+          <li data-rule="josemaria"><span class="rules__text"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-regra-de-categoria"/></svg><span>Sempre que a descrição tiver “PAG*JOSEMARIA”, usar <b>Restaurantes</b>.</span></span><span class="rules__uses">6 lançamentos</span><button type="button" class="button button--ghost" data-rule-del>Apagar regra<span class="visually-hidden"> “PAG*JOSEMARIA”</span></button></li>
+          <li data-rule="uber"><span class="rules__text"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-regra-de-categoria"/></svg><span>Sempre que a descrição tiver “UBER”, usar <b>Transporte</b>.</span></span><span class="rules__uses">14 lançamentos</span><button type="button" class="button button--ghost" data-rule-del>Apagar regra<span class="visually-hidden"> “UBER”</span></button></li>
+          <li data-rule="oficina"><span class="rules__text"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-regra-de-categoria"/></svg><span>Sempre que a descrição tiver “OFICINA”, usar <b>Casa e manutenção</b>.</span></span><span class="rules__uses">2 lançamentos</span><button type="button" class="button button--ghost" data-rule-del>Apagar regra<span class="visually-hidden"> “OFICINA”</span></button></li>
+        </ul>
+        <p class="note" id="rules-empty" hidden>Nenhuma regra. Elas nascem no fechamento do mês, quando você corrige uma categoria.</p>
+      </section>
+
+      <!-- ================================================================= DADOS -->
+      <section class="group" id="dados" aria-labelledby="dados-t">
+        <div class="section-head"><h2 id="dados-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dados"/></svg>Dados e cópias</h2><p>Tudo fica neste PC, num arquivo só.</p></div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title">Banco do TomorrowPath</span><p class="path">C:\Users\Felipe\AppData\Local\TomorrowPath\tomorrowpath.db</p><p class="tabular">18,4 MB</p></div>
+        </div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="copia-t">Cópia de segurança</span><p>Todo dia às <span class="tabular-nums">03:00</span>, em <span class="path">Documentos\TomorrowPath\copias</span>. Ficam as 7 últimas. Última: <span class="tabular-nums" id="copia-last">hoje às 03:00</span>.</p></div>
+          <div class="setting__control">
+            <button type="button" class="switch" aria-pressed="true" aria-labelledby="copia-t" data-switch><span class="switch__track" aria-hidden="true"></span><span class="switch__on" aria-hidden="true">Ligada</span><span class="switch__off" aria-hidden="true">Desligada</span></button>
+            <button type="button" class="button button--secondary" id="copia-now"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copia"/></svg>Fazer uma cópia agora</button>
+          </div>
+          <p class="live" id="copia-live" role="status"></p>
+        </div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="exp-t">Exportar dados</span><p>Lançamentos, tarefas, hábitos e metas, para abrir em planilha.</p></div>
+          <div class="setting__control">
+            <fieldset class="segmented">
+              <legend class="visually-hidden">Formato</legend>
+              <button type="button" class="segmented__option" data-fmt="xlsx" aria-pressed="true">XLSX</button>
+              <button type="button" class="segmented__option" data-fmt="csv" aria-pressed="false">CSV</button>
+            </fieldset>
+            <button type="button" class="button button--secondary" id="exp-go"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-exportar"/></svg>Exportar dados</button>
+          </div>
+          <p class="live" id="exp-live" role="status"></p>
+        </div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title">Importações</span><p>Cada importação é um lote. Desfazer uma importação fica no <a href="mes-importacao.html">Mês</a>.</p></div>
+        </div>
+
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title">Apagar todos os dados deste PC</span><p>Apaga o banco, as cópias e as chaves do cofre do Windows. As salas não mudam.</p></div>
+          <div class="setting__control"><button type="button" class="button button--danger" data-sheet="sheet-apagar">Apagar todos os dados</button></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= PRIVACIDADE -->
+      <section class="group" id="privacidade" aria-labelledby="privacidade-t">
+        <div class="section-head"><h2 id="privacidade-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cadeado"/></svg>Privacidade</h2><p>O que sai deste PC, para onde e quando.</p></div>
+        <ul class="flows" aria-label="O que sai deste PC">
+          <li aria-hidden="true"><span>Para onde</span><span>O quê</span><span>Quando</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-evento"/></svg>Google</span><span>Pedido dos eventos e da lista de agendas. Só leitura. A chave fica no cofre do Windows.</span><span class="flows__when">a cada 15 min com o app aberto</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Pluggy</span><span>Pedido dos lançamentos do Nubank, do Inter e do Banco do Brasil, ligados no Meu Pluggy.</span><span class="flows__when">uma vez por dia</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-limpo"/></svg>Open-Meteo</span><span>Só a cidade: latitude e longitude do centro, com 2 casas. Nada de GPS. A Open-Meteo apaga o registro em 90 dias.</span><span class="flows__when">a cada 60 min</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-celular"/></svg>Tailscale</span><span>O nome da máquina, no registro público de certificados. O tráfego do celular vai cifrado pela sua tailnet.</span><span class="flows__when">ao ligar o HTTPS</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-conversa"/></svg>Anthropic (Claude)</span><span data-claude-flow>Nada, o acesso está desligado.</span><span class="flows__when">só com o acesso ligado</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</span><span>Nada sai. A leitura fica em 127.0.0.1, neste PC.</span><span class="flows__when">—</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cambio"/></svg>OKX</span><span>Pedido dos saldos, do staking e dos lançamentos novos, com a chave só de leitura. A chave fica no cofre do Windows.</span><span class="flows__when">uma vez por dia, ao abrir o app</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Cotações</span><span>Pedido do preço do dia à B3, à OKX, ao Banco Central e ao Tiingo, só com o código de cada ativo. Nenhuma quantidade ou valor vai junto.</span><span class="flows__when">uma vez por dia, ao abrir o app</span></li>
+          <li><span class="flows__to"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arquivo"/></svg>B3 e Inter</span><span>Nada sai. O arquivo da B3 e o extrato da conta internacional entram por este PC.</span><span class="flows__when">—</span></li>
+        </ul>
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title">Registro do app</span><p>Guarda só o código da resposta, a rota e a duração. Nunca chave, descrição de lançamento ou resposta do banco. Nenhum dado de uso é enviado.</p></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= SOBRE -->
+      <section class="group" id="sobre" aria-labelledby="sobre-t">
+        <div class="section-head"><h2 id="sobre-t"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sobre"/></svg>Sobre</h2><p>Versão 0.1 · protótipo de planejamento</p></div>
+        <div class="about">
+          <svg class="about__logo" viewBox="3 4 634.8 117" role="img" aria-label="TomorrowPath"><use href="#logo-horizontal"/></svg>
+          <p class="about__tagline" lang="en">Trace your path.</p>
+        </div>
+        <dl class="facts sub-title">
+          <dt>Endereço neste PC</dt><dd class="tabular-nums">127.0.0.1:8792</dd>
+          <dt>Contrato das salas</dt><dd>versão 1</dd>
+          <dt>Fontes</dt><dd>Newsreader e Inter (SIL OFL 1.1)</dd>
+          <dt>Sol e lua</dt><dd>SunCalc (BSD-2)</dd>
+          <dt>Tempo</dt><dd>Open-Meteo.com (CC BY 4.0)</dd>
+        </dl>
+        <h3 class="setting__title sub-title" id="demo-ceu-t">Demonstração do céu</h3>
+        <div class="sky-demo" role="group" aria-labelledby="demo-ceu-t">
+          <p class="note">Mostra o céu do Hoje em outra hora e com outro tempo, para ver como ele muda. Só o céu muda: a sobra e a agenda continuam as de agora. No uso normal, a hora é a do relógio e o tempo vem da previsão.</p>
+          <div class="field"><label class="field__label" for="demo-hora"><span>Hora</span><output id="demo-hora-out" for="demo-hora" class="tabular-nums">08:40</output></label><input type="range" id="demo-hora" min="300" max="1500" step="5" value="520"></div>
+          <fieldset class="segmented" id="demo-clima"><legend class="visually-hidden">Tempo</legend><button type="button" class="segmented__option" data-clima="limpo" aria-pressed="true">Limpo</button><button type="button" class="segmented__option" data-clima="nublado" aria-pressed="false">Nublado</button><button type="button" class="segmented__option" data-clima="chuva" aria-pressed="false">Chuva</button><button type="button" class="segmented__option" data-clima="neblina" aria-pressed="false">Neblina</button><button type="button" class="segmented__option" data-clima="nenhum" aria-pressed="false">Sem previsão</button></fieldset>
+          <div class="sky-demo__row"><a class="button button--secondary" id="demo-ver" href="hoje.html?h=08:40&amp;clima=limpo"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Ver no Hoje</a><a class="button button--ghost" id="demo-passar" href="hoje.html?passar=1&amp;clima=limpo"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sol"/></svg>Passar o dia no Hoje</a></div>
+        </div>
+        <h3 class="setting__title sub-title">Atalhos de teclado</h3>
+        <div class="table-scroll">
+          <table class="keys">
+            <thead><tr><th scope="col">Tecla</th><th scope="col">Faz</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>vai para Hoje, Semana, Mês ou Ano</td></tr>
+              <tr><td><kbd>[</kbd></td><td>barra lateral completa, em trilho ou oculta</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>desfaz a última ação que tem desfazer</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>fecha a dica, a folha ou o destaque fixo</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- ================================================================= FOLHAS -->
+  <dialog class="sheet-dialog" id="sheet-g-off" aria-labelledby="sheet-g-off-t">
+    <div class="sheet">
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <h2 class="sheet__title" id="sheet-g-off-t">Desconectar o Google Agenda?</h2>
+      <p>O TomorrowPath avisa o Google para cancelar a chave, apaga a chave do cofre do Windows e o cache de eventos. O Hoje passa a mostrar só as tarefas.</p>
+      <div class="sheet__actions">
+        <button type="button" class="button button--primary" id="g-off-go">Desconectar o Google Agenda</button>
+        <button type="button" class="button button--ghost" data-close>Manter conectado</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet-dialog" id="sheet-g-on" aria-labelledby="sheet-g-on-t">
+    <div class="sheet">
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <h2 class="sheet__title" id="sheet-g-on-t">Conectar o Google Agenda</h2>
+      <p>O TomorrowPath vai pedir ao Google permissão só para <b>ler os eventos</b> e <b>ver a lista das suas agendas</b>, para mostrar reuniões e o tempo livre na tela Hoje.</p>
+      <ul>
+        <li>Não cria, não muda e não apaga eventos.</li>
+        <li>Não lê e-mails.</li>
+        <li>A chave de acesso fica no cofre do Windows, neste PC.</li>
+      </ul>
+      <p>O Google vai mostrar o aviso de app não verificado. É esperado: este app é de uso pessoal. Para continuar, abra "Avançado" e escolha seguir para o app.</p>
+      <div class="sheet__actions">
+        <button type="button" class="button button--primary" id="g-on-go">Continuar no Google</button>
+        <button type="button" class="button button--ghost" data-close>Deixar para depois</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet-dialog" id="sheet-mcp" aria-labelledby="sheet-mcp-t">
+    <div class="sheet">
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <h2 class="sheet__title" id="sheet-mcp-t">Ligar o acesso do Claude</h2>
+      <p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-conversa"/></svg>10 consultas, nenhuma muda dados</p>
+      <p>Quando o Claude usar uma consulta, a resposta vai para a Anthropic. Ficam de fora: sono, chaves, descrição completa de lançamento e o arquivo do banco.</p>
+      <dl class="sheet__nums"><dt>Pode responder</dt><dd>gastos por categoria e mês, limites, metas, hábitos, agenda da semana</dd><dt>Banco</dt><dd>aberto só para leitura</dd></dl>
+      <p class="note">Depois de ligar, cole no Claude Code:</p>
+      <pre class="code" tabindex="0" aria-label="Comando para o Claude Code">claude mcp add --transport stdio --scope user tomorrowpath -- uv --directory C:\Users\Felipe\Documents\GitHub\tomorrow-path run tomorrowpath-mcp</pre>
+      <div class="sheet__actions">
+        <button type="button" class="button button--primary" id="mcp-go">Ligar o acesso do Claude</button>
+        <button type="button" class="button button--ghost" data-close>Deixar desligado</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet-dialog" id="sheet-apagar" aria-labelledby="sheet-apagar-t">
+    <div class="sheet">
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <h2 class="sheet__title" id="sheet-apagar-t">Apagar todos os dados deste PC?</h2>
+      <p>Apaga o banco (18,4 MB), as 7 cópias de segurança e as chaves do Google, da Pluggy, da OKX e do Tiingo no cofre do Windows. Não tem desfazer. Para guardar uma cópia antes, use "Exportar dados".</p>
+      <div class="sheet__actions">
+        <button type="button" class="button button--danger" data-close>Apagar todos os dados</button>
+        <button type="button" class="button button--ghost" data-close>Manter os dados</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet-dialog" id="sheet-livre" aria-labelledby="sheet-livre-t">
+    <div class="sheet">
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <h2 class="sheet__title" id="sheet-livre-t">Livre hoje</h2>
+      <dl class="sheet__nums" data-livre-dl></dl>
+      <div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet-dialog" id="sheet-bancos" aria-labelledby="sheet-bancos-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="sheet-bancos-t">Bancos no Meu Pluggy</h2><dl class="sheet__nums"><dt>Nubank, conta e cartão</dt><dd>hoje às 06:10</dd><dt>Inter, conta e cartão</dt><dd>hoje às 06:12</dd><dt>Banco do Brasil, conta</dt><dd>parou em 20/10</dd></dl><p class="sheet__ctx">O consentimento do Nubank vence em 12/11.</p><div class="sheet__actions"><a class="button button--secondary" href="#int-pluggy" data-close>Ver o Meu Pluggy</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+  <dialog class="sheet-dialog" id="sheet-google" aria-labelledby="sheet-google-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="sheet-google-t">Google Agenda</h2><dl class="sheet__nums" data-list="google"></dl><div class="sheet__actions"><a class="button button--secondary" href="#int-google" data-close>Ver o Google Agenda</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+  <dialog class="sheet-dialog" id="sheet-salas" aria-labelledby="sheet-salas-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="sheet-salas-t">Salas</h2><dl class="sheet__nums" data-list="salas"></dl><p class="sheet__ctx">As salas são os apps irmãos neste PC. Abrem e fecham com eles e não contam como conexão.</p><div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+</main>
+</div>
+
+<nav class="bottom-nav" aria-label="Períodos">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+
+<script src="../../../design-system/tomorrow-path/ui-kit.js"></script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var q = new URLSearchParams(location.search);
+  var save = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var icon = function (id) { return '<svg class="icon" aria-hidden="true" focusable="false"><use href="#' + id + '"/></svg>'; };
+
+  /* --- Densidade ------------------------------------------------------------------------------ */
+  function syncDensity() {
+    var c = root.getAttribute("data-density") === "compact";
+    $$("[data-density-set]").forEach(function (b) { b.setAttribute("aria-pressed", String((b.getAttribute("data-density-set") === "compact") === c)); });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-density-set]");
+    if (!b) return;
+    if (b.getAttribute("data-density-set") === "compact") root.setAttribute("data-density", "compact"); else root.removeAttribute("data-density");
+    save("tp.density", b.getAttribute("data-density-set") === "compact" ? "compacta" : "confortavel");
+    syncDensity();
+  });
+  syncDensity();
+
+  /* --- Interruptores simples ------------------------------------------------------------------ */
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest("[data-switch]");
+    if (s) s.setAttribute("aria-pressed", String(s.getAttribute("aria-pressed") !== "true"));
+  });
+
+  /* --- Horários: Livre, Planejado e Sobra com a janela e a margem escolhidas ----------------- */
+  /* Compromissos de 24/10 que ocupam tempo (dados-do-dia.md); o jogo das 20:00 fica fora da janela padrão. */
+  var BUSY = [[540, 585], [660, 720], [900, 990], [1200, 1320]], PLAN = 85;
+  function mins(v) { var p = (v || "00:00").split(":"); return +p[0] * 60 + +p[1]; }
+  function dur(m) { var h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + (r < 10 ? "0" : "") + r : "") : r + " min"; }
+  function calc() {
+    if ($("#j-ini").getAttribute("aria-invalid") || $("#j-fim").getAttribute("aria-invalid")) return;
+    var a = mins($("#j-ini").value), b = mins($("#j-fim").value), f = parseFloat($("#margem").value);
+    if (b <= a) b = a;
+    var busy = BUSY.reduce(function (s, x) { return s + Math.max(0, Math.min(b, x[1]) - Math.max(a, x[0])); }, 0);
+    var free = b - a - busy, livre = Math.floor(free * (1 - f)), sobra = livre - PLAN, pct = Math.round(f * 100);
+    $("#calc-livre").textContent = dur(livre);
+    $("#calc-livre-btn").setAttribute("aria-label", "Livre " + dur(livre) + ". Detalhe");
+    $("#calc-sobra").innerHTML = sobra >= 0 ? "Sobra <b>" + dur(sobra) + "</b>" : "Não cabe por <b>" + dur(-sobra) + "</b>";
+    var dl = "<dt>Sem compromisso</dt><dd>" + dur(free) + "</dd><dt>Margem de " + pct + "%</dt><dd>" + dur(free - livre) + "</dd><dt>Livre</dt><dd>" + dur(livre) + "</dd>";
+    $$("[data-livre-dl]").forEach(function (d) { d.innerHTML = dl; });
+    var t = $("#tip-livre"); if (t) t.content.querySelector("[data-livre-dl]").innerHTML = dl;
+  }
+  /* Hora digitada: aceita 0800, 8:00 ou 08:00; erro junto do campo (voz e tom: o que fazer). */
+  function fixTime(inp) {
+    var v = inp.value.trim().replace(/[^0-9:]/g, ""), m = v.match(/^(\d{1,2}):?(\d{2})$/);
+    var err = inp.parentNode.querySelector(".field__error");
+    if (m && +m[1] < 24 && +m[2] < 60) {
+      inp.value = (m[1].length < 2 ? "0" : "") + m[1] + ":" + m[2];
+      inp.removeAttribute("aria-invalid"); inp.setAttribute("aria-describedby", "hora-dica");
+      if (err) err.remove();
+      return true;
+    }
+    inp.setAttribute("aria-invalid", "true");
+    if (!err) {
+      err = document.createElement("span"); err.className = "field__error"; err.id = inp.id + "-erro";
+      err.innerHTML = icon("i-erro") + "Use 24 h, como 08:00 ou 18:30.";
+      inp.parentNode.appendChild(err);
+    }
+    inp.setAttribute("aria-describedby", err.id);
+    return false;
+  }
+  document.addEventListener("change", function (e) { if (e.target.classList && e.target.classList.contains("field__control--time")) fixTime(e.target); }, true);
+  ["#j-ini", "#j-fim", "#margem"].forEach(function (s) { $(s).addEventListener("change", calc); });
+  calc();
+
+  /* --- Janela de sono ------------------------------------------------------------------------- */
+  var sono = $("#sono-switch");
+  function syncSono() {
+    var on = sono.getAttribute("aria-pressed") === "true";
+    $("#sono-dias").hidden = !on;
+    $("#sono-off").hidden = on;
+    $("[data-sono-hoje]").textContent = $("#s2a").value + " a " + $("#s2d").value;
+  }
+  sono.addEventListener("click", function () { sono.setAttribute("aria-pressed", String(sono.getAttribute("aria-pressed") !== "true")); syncSono(); });
+  ["#s2a", "#s2d"].forEach(function (s) { $(s).addEventListener("change", syncSono); });
+  syncSono();
+
+  /* --- Estados das integrações: conectado, não conectado, erro, sincronizando ---------------- */
+  var NAMES = { google: "Google Agenda", pluggy: "Meu Pluggy", okx: "OKX", b3: "B3", eua: "Conta internacional do Inter", cotacoes: "Cotações", reading: "Reading Room", gaming: "Gaming Room", celular: "Celular", claude: "Claude", clima: "Clima", sono: "Pulseira" };
+  var PILL = {
+    conectado: ["done", "i-concluido", "Conectado"],
+    nao: ["neutral", "i-circulo", "Não conectado"],
+    erro: ["attention", "i-atencao", "Parou em 20/10"],
+    arquivo: ["neutral", "i-arquivo", "Por arquivo"],
+    extrato: ["neutral", "i-arquivo", "Por extrato"],
+    leitura: ["done", "i-concluido", "Só leitura"],
+    emdia: ["done", "i-concluido", "Em dia"],
+    sync: ["progress", "i-recarregar", "Sincronizando"],
+    aberta: ["done", "i-sala-aberta", "Sala aberta"],
+    fechada: ["neutral", "i-sala-fechada", "Sala fechada"],
+    breve: ["neutral", "i-tempo", "Em breve"]
+  };
+  var state = { google: "conectado", pluggy: "erro", okx: "leitura", b3: "arquivo", eua: "extrato", cotacoes: "emdia", reading: "aberta", gaming: "fechada", celular: "conectado", claude: "nao", clima: "conectado", sono: "breve" };
+  var WHEN = { google: "hoje, 08:38", clima: "hoje, 08:00", okx: "hoje, 08:38" };
+  /* Para captura: ?estado=sincronizando (Google buscando) ou ?estado=desconectado (Google sem conexão). */
+  if (q.get("estado") === "sincronizando") state.google = "sync";
+  if (q.get("estado") === "desconectado") state.google = "nao";
+  /* As salas contam à parte (revisão B6 M5): sala fechada não é conexão com erro nem conexão ligada. */
+  var GROUP = { conectado: "ok", leitura: "ok", emdia: "ok", aberta: "salas", fechada: "salas", sync: "ok", erro: "erro", nao: "nao" };
+  function render() {
+    Object.keys(state).forEach(function (k) {
+      var p = PILL[state[k]];
+      $$('[data-pill-of="' + k + '"]').forEach(function (el) {
+        el.innerHTML = '<span class="status-pill status-pill--' + p[0] + '" data-pill="' + state[k] + '">' + icon(p[1]) + p[2] + "</span>";
+      });
+      $$('[data-node="' + k + '"]').forEach(function (n) { n.setAttribute("data-state", state[k]); });
+      $$('[data-int="' + k + '"] [data-when-state]').forEach(function (b) {
+        var want = b.getAttribute("data-when-state").split(" ");
+        b.hidden = want.indexOf(state[k]) < 0;
+      });
+    });
+    $('[data-when-of="google"]').textContent = state.google === "nao" ? "sem conexão" : state.google === "sync" ? "buscando…" : WHEN.google;
+    $('[data-when-of="okx"]').textContent = state.okx === "sync" ? "buscando…" : WHEN.okx;
+    $('[data-when-of="clima"]').textContent = state.clima === "nao" ? "o céu fica só com a hora" : WHEN.clima;
+    $('[data-when-of="claude"]').textContent = state.claude === "nao" ? "desligado por padrão" : "só leitura";
+    $("[data-claude-flow]").textContent = state.claude === "nao" ? "Nada, o acesso está desligado." : "As respostas das consultas que o Claude usar.";
+    /* Contagens da manchete e listas das dicas, folhas e da lista do palco */
+    var groups = { ok: [], salas: [], erro: [], nao: [] };
+    Object.keys(state).forEach(function (k) { var g = GROUP[state[k]]; if (g) groups[g].push(k); });
+    Object.keys(groups).forEach(function (g) {
+      var shown = g === "salas" ? groups[g].filter(function (k) { return state[k] === "aberta"; }).length : groups[g].length;
+      $$('[data-count="' + g + '"]').forEach(function (b) { b.textContent = shown; });
+      $$('[data-count-of="' + g + '"]').forEach(function (b) { b.textContent = groups[g].length; });
+      var html = groups[g].length ? groups[g].map(function (k) { return "<dt>" + NAMES[k] + "</dt><dd>" + PILL[state[k]][2] + "</dd>"; }).join("") : "<dt>Nenhuma</dt><dd></dd>";
+      $$('dl[data-list="' + g + '"]').forEach(function (d) { d.innerHTML = html; });
+      var t = document.getElementById("tip-" + g); if (t) t.content.querySelector("dl").innerHTML = html;
+    });
+    /* Subtítulo: diz quem, não quantos (02-voz-e-tom §6.4); muda com o estado do Google e das salas. */
+    $("[data-google-sub]").textContent = state.google === "nao" ? "Google Agenda sem conexão" : state.google === "sync" ? "Google Agenda buscando eventos" : "Google Agenda sincronizada às " + WHEN.google.replace("hoje, ", "");
+    var gl = state.google === "nao" ? "<dt>Estado</dt><dd>sem conexão</dd>" : "<dt>Última sincronização</dt><dd>" + (state.google === "sync" ? "buscando agora" : WHEN.google.replace(", ", " às ")) + "</dd><dt>Agendas</dt><dd>Felipe, Feriados no Brasil</dd>";
+    $$('dl[data-list="google"]').forEach(function (d) { d.innerHTML = gl; });
+    var tg = document.getElementById("tip-google"); if (tg) tg.content.querySelector("dl").innerHTML = gl;
+    var room = function (k, n) { return n + (state[k] === "aberta" ? " aberta" : state[k] === "sync" ? " consultando" : " fechada"); };
+    $("[data-salas-sub]").textContent = room("reading", "Reading Room") + ", " + room("gaming", "Gaming Room");
+    $("[data-list-all]").innerHTML = Object.keys(state).map(function (k) { return "<li>" + NAMES[k] + ": " + PILL[state[k]][2].toLowerCase() + "</li>"; }).join("");
+  }
+  render();
+
+  /* Google: buscar agora (sincronizando → conectado), desconectar e conectar */
+  var gLive = $("#g-live");
+  function gSync(after) {
+    state.google = "sync"; render();
+    var btn = $("#g-sync"); btn.setAttribute("aria-disabled", "true");
+    gLive.textContent = "Buscando eventos da agenda…";
+    setTimeout(function () {
+      state.google = "conectado"; WHEN.google = "hoje, 08:40";
+      $("[data-google-last]").textContent = "hoje às 08:40";
+      btn.removeAttribute("aria-disabled");
+      gLive.textContent = after || "Agenda em dia, sem evento novo desde 08:38.";
+      render();
+    }, 1600);
+  }
+  $("#g-sync").addEventListener("click", function () { if (this.getAttribute("aria-disabled") !== "true") gSync(); });
+  $("#g-off-go").addEventListener("click", function () {
+    $("#sheet-g-off").close();
+    state.google = "nao"; render();
+    var b = $('[data-int="google"] [data-sheet="sheet-g-on"]'); if (b) b.focus();
+  });
+  $("#g-on-go").addEventListener("click", function () {
+    $("#sheet-g-on").close();
+    gSync("Google Agenda conectado, com 2 agendas e os eventos de 90 dias atrás em diante.");
+    $("#g-sync").focus();
+  });
+  if (state.google === "sync") { gLive.textContent = "Buscando eventos da agenda…"; $("#g-sync").setAttribute("aria-disabled", "true"); }
+
+  /* OKX: buscar agora (sincronizando → conectada, só leitura) */
+  $("#o-sync").addEventListener("click", function () {
+    var b = this; if (b.getAttribute("aria-disabled") === "true") return;
+    state.okx = "sync"; render(); b.setAttribute("aria-disabled", "true");
+    $("#o-live").textContent = "Buscando saldos e staking na OKX…";
+    setTimeout(function () {
+      state.okx = "leitura"; WHEN.okx = "hoje, 08:40"; render(); b.removeAttribute("aria-disabled");
+      $("[data-okx-last]").textContent = "hoje às 08:40";
+      $("#o-live").textContent = "OKX em dia. Chave conferida, só leitura, e nenhum lançamento novo desde 08:38.";
+    }, 1400);
+  });
+
+  /* Gaming Room: tentar de novo */
+  $("#gr-retry").addEventListener("click", function () {
+    var b = this; if (b.getAttribute("aria-disabled") === "true") return;
+    state.gaming = "sync"; render(); b.setAttribute("aria-disabled", "true");
+    setTimeout(function () {
+      state.gaming = "fechada"; render(); b.removeAttribute("aria-disabled");
+      $("#gr-text").textContent = "Nova tentativa às 08:40, e o Gaming Room continua fechado. Estes dados são da última consulta, ontem às 22:10.";
+    }, 1200);
+  });
+
+  /* Claude: ligar (pela folha) e desligar */
+  $("#mcp-go").addEventListener("click", function () {
+    $("#sheet-mcp").close();
+    state.claude = "conectado"; render();
+    $("#m-off").focus();
+  });
+  $("#m-off").addEventListener("click", function () {
+    state.claude = "nao"; render();
+    $('[data-int="claude"] [data-sheet="sheet-mcp"]').focus();
+  });
+
+  /* Clima: ligar e desligar responde no lugar */
+  $("#w-switch").addEventListener("click", function () {
+    var on = this.getAttribute("aria-pressed") !== "true";
+    this.setAttribute("aria-pressed", String(on));
+    state.clima = on ? "conectado" : "nao"; render();
+  });
+
+  /* Celular: copiar o endereço */
+  $("#c-copy").addEventListener("click", function () {
+    var t = $("#c-url").textContent, live = $("#c-live");
+    var done = function () { live.textContent = "Endereço copiado."; };
+    try { navigator.clipboard.writeText(t).then(done, done); } catch (e) { done(); }
+  });
+
+  /* --- Regras: apagar com aviso e desfazer (o foco vai para a próxima linha) ----------------- */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rule-del]");
+    if (!b) return;
+    var li = b.closest("li"), list = li.parentNode, next = li.nextElementSibling || li.previousElementSibling, ref = li.nextElementSibling;
+    var text = li.querySelector(".rules__text > span").textContent;
+    li.remove();
+    $("#rules-empty").hidden = !!list.children.length;
+    if (next) next.querySelector("[data-rule-del]").focus();
+    else { $("#rules-empty").setAttribute("tabindex", "-1"); $("#rules-empty").focus(); }
+    window.tp.toast("Regra apagada: " + text.replace(/^Sempre que a descrição tiver /, "").replace(/\.$/, "") + ".", "Desfazer", function () {
+      list.insertBefore(li, ref && ref.parentNode === list ? ref : null);
+      $("#rules-empty").hidden = true;
+      li.querySelector("[data-rule-del]").focus();
+      window.tp.toast("Regra voltou.", null, null, 3000);
+    });
+  });
+
+  /* --- Sobre: demonstração do céu. Monta os links do Hoje com ?h=, ?clima= e ?passar=1. ---- */
+  var demo = { min: 520, clima: "limpo" };
+  var p2 = function (n) { return String(n).padStart(2, "0"); };
+  var hm = function (m) { return p2(Math.floor(m / 60) % 24) + ":" + p2(m % 60); };
+  function syncDemo() {
+    $("#demo-hora-out").textContent = hm(demo.min);
+    $("#demo-ver").href = "hoje.html?h=" + hm(demo.min) + "&clima=" + demo.clima;
+    $("#demo-passar").href = "hoje.html?passar=1&clima=" + demo.clima;
+    $$("#demo-clima [data-clima]").forEach(function (o) { o.setAttribute("aria-pressed", String(o.getAttribute("data-clima") === demo.clima)); });
+  }
+  $("#demo-hora").addEventListener("input", function (e) { demo.min = +e.target.value; syncDemo(); });
+  $("#demo-clima").addEventListener("click", function (e) { var b = e.target.closest("[data-clima]"); if (!b) return; demo.clima = b.getAttribute("data-clima"); syncDemo(); });
+  /* "Passar o dia" anima o céu; com movimento reduzido o link não aparece. */
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) $("#demo-passar").hidden = true;
+  syncDemo();
+
+  /* --- Dados: cópia agora e exportar respondem no lugar --------------------------------------- */
+  $("#copia-now").addEventListener("click", function () {
+    var b = this, live = $("#copia-live"); if (b.getAttribute("aria-disabled") === "true") return;
+    b.setAttribute("aria-disabled", "true"); live.textContent = "Copiando o banco…";
+    setTimeout(function () { b.removeAttribute("aria-disabled"); $("#copia-last").textContent = "hoje às 08:40"; live.textContent = "Cópia feita: hoje às 08:40, 18,4 MB."; }, 1000);
+  });
+  document.addEventListener("click", function (e) {
+    var f = e.target.closest("[data-fmt]");
+    if (f) $$("[data-fmt]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === f)); });
+  });
+  $("#exp-go").addEventListener("click", function () {
+    var fmt = $('[data-fmt][aria-pressed="true"]').getAttribute("data-fmt");
+    $("#exp-live").textContent = fmt === "csv" ? "Exportado: 4 arquivos CSV em Downloads\\tomorrowpath-2026-10-24." : "Exportado: tomorrowpath-2026-10-24.xlsx em Downloads.";
+  });
+  /* Índice: marca a seção que está no alto da tela (revisão B6 m7). Vale a última que passou de
+     um terço da janela; no fim da página, a última seção. */
+  var tocLinks = $$(".toc a");
+  function tocMark() {
+    var cur = null;
+    tocLinks.forEach(function (a) {
+      var sec = document.getElementById(a.getAttribute("href").slice(1));
+      if (sec && sec.getBoundingClientRect().top < innerHeight / 3) cur = a;
+    });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) cur = tocLinks[tocLinks.length - 1];
+    tocLinks.forEach(function (a) { if (a === cur) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+  }
+  addEventListener("scroll", tocMark, { passive: true });
+  tocMark();
+})();
+</script>
+</body>
+</html>

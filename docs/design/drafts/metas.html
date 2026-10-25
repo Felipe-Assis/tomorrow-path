@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metas · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Antes do CSS, para não piscar (kit, MASTER §5.1). Tema: sem escolha, segue o sistema; ?theme=dark|light e a
+     escolha lembrada (tp.theme) mandam. Barra lateral (completa, trilho, oculta), lado e atalho de uma tecla: a escolha
+     lembrada; ?nav= e ?side= servem só para captura. */
+  (function () {
+    var r = document.documentElement, q = new URLSearchParams(location.search);
+    var th = q.get("theme");
+    if (th !== "dark" && th !== "light") { try { th = localStorage.getItem("tp.theme"); } catch (e) { th = null; } }
+    if (th === "dark" || th === "light") r.setAttribute("data-theme", th);
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var nav = q.get("nav") || get("tp.nav"), side = q.get("side") || get("tp.navSide");
+    if (nav === "full" || nav === "rail" || nav === "hidden") r.setAttribute("data-nav", nav);
+    if (side === "right") r.setAttribute("data-nav-side", "right");
+    if (get("tp.keys") === "off") r.setAttribute("data-keys", "off");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+/* Metas, lista v2 (D2c, corrigida na F1c). Manchete, palco, próximo passo e capas são os blocos do
+   kit (.page, .headline, .stage, .next-step, .room-cover, MASTER §5.2). Aqui fica só o que é das
+   Metas: a barra de horas por semana e as linhas por área. As larguras da barra vêm do dado. */
+/* Meta sem capa (curso, reserva, violão): o ícone da área da vida num quadrado com a cor dela. */
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--cover-w, 48px);
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  border: var(--line-width) solid var(--cat);
+  background: var(--cat-wash);
+  color: var(--fg);
+}
+.tile .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* 2 · Barra de horas por semana, empilhada por meta, com a linha do que está livre. */
+.cap {
+  --total: 12;
+  --free: 10;
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+/* As etiquetas seguem a mesma divisão da faixa (.class-bar do kit, vão de 2 px). */
+.cap__labels {
+  display: grid;
+  grid-template-columns: 4fr 2fr 6fr;
+  gap: var(--line-strong);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cap--adjusted .cap__labels {
+  grid-template-columns: 4fr 2fr 4fr;
+}
+.cap__label[data-dim-state="on"] {
+  box-shadow: none;
+}
+.cap__label[data-dim-state="on"] .cap__name {
+  text-decoration: underline var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+.cap__label {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+  --cover-w: 44px;
+}
+.cap__name {
+  min-width: 0;
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+}
+.cap__name b {
+  display: block;
+  font-size: var(--step-1);
+  font-family: var(--font-display);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+/* O ícone da área vem antes do nome da meta: a cor da faixa é da área (invariante 20). */
+.cap__name .icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 2px;
+}
+.cap__track {
+  position: relative;
+}
+/* Faixa de metas: .class-bar do kit (pastel com o filete de 3 px na cor cheia da área,
+   invariante 22). Cada segmento é gatilho de dica e de folha. */
+.cap .class-bar {
+  height: 56px;
+}
+.cap .class-bar__seg {
+  cursor: pointer;
+}
+/* Prévia e ajuste: com 4 h para o RPG o total vira 10 h e a linha das horas livres vai à ponta. */
+.cap--adjusted {
+  --total: 10;
+}
+.cap--adjusted .cap__seg--rpg {
+  --share: 4;
+}
+.cap--adjusted .cap__over,
+.cap--adjusted .cap__tick--over {
+  display: none;
+}
+.cap--adjusted .cap__tick--free {
+  transform: translateX(-100%);
+}
+.cap__preview {
+  min-height: 1.5em;
+  font-size: var(--step--1);
+  color: var(--fg);
+}
+/* O que passa das horas livres (invariante 21): hachura da superfície, contorno de 2 px em --fg,
+   ícone de limite e "+2 h" escritos no eixo. */
+.cap__over {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--free) / var(--total) * 100%);
+  right: 0;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  cursor: pointer;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface) 6px 10px);
+  box-shadow: inset 0 0 0 var(--line-strong) var(--fg);
+}
+.cap__line {
+  pointer-events: none;
+  position: absolute;
+  bottom: -10px;
+  left: calc(var(--free) / var(--total) * 100%);
+  height: calc(56px + 20px);
+  border-left: var(--line-strong) solid var(--fg);
+}
+.cap__axis {
+  position: relative;
+  height: 40px;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+.cap__tick {
+  position: absolute;
+  top: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.cap__tick .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--fg);
+}
+.cap__tick--free {
+  left: calc(var(--free) / var(--total) * 100%);
+  transform: translateX(-50%);
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+}
+.cap__tick--over {
+  right: 0;
+  color: var(--fg);
+}
+.cap__tick--zero {
+  left: 0;
+}
+.cap-money b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.cap-table[open] {
+  flex-basis: 100%;
+}
+
+/* Apoio: metas por área. Grupo com o nome e o ícone da área na cor dela; linhas sem cartão. */
+.areas {
+  display: grid;
+  gap: var(--space-5);
+}
+.area__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line-strong) solid var(--cat);
+}
+.area__head h2 {
+  font-size: var(--step-1);
+}
+.area__head .icon {
+  color: var(--fg);
+}
+.area__count {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.goal-list {
+  display: grid;
+  gap: 0 var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-list > li {
+  container-type: inline-size;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.goal-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--img-w, 48px) minmax(0, 1fr);
+  grid-template-areas: "img name" "img status" "img prog";
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) 0;
+  --cover-w: var(--img-w, 48px);
+}
+.goal-row > .room-cover,
+.goal-row > .tile {
+  grid-area: img;
+  align-self: start;
+}
+.goal-row__name {
+  grid-area: name;
+  min-width: 0;
+}
+.goal-row__name h3 {
+  font-size: var(--step-1);
+}
+.goal-row__name h3 a {
+  color: var(--fg);
+  text-decoration-color: var(--border-strong);
+}
+/* A linha inteira é o alvo do link (44 px no celular, invariante 16). */
+.goal-row__name h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.goal-row__when {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.goal-row__prog {
+  grid-area: prog;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.goal-row__count {
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.goal-row__count b {
+  font-weight: var(--weight-semibold);
+}
+.goal-row > .status-pill {
+  grid-area: status;
+  justify-self: start;
+}
+.goal-row--paused .goal-row__name,
+.goal-row--paused .goal-row__prog {
+  color: var(--fg-muted);
+}
+/* Mini percurso: feito cheio, à frente tracejado, "aqui" como ponto e o ritmo como risco. */
+/* --o aumenta o alvo sem mudar o desenho: 24 px no mouse (WCAG 2.5.8), 44 px no celular. */
+.mini {
+  --o: 5px;
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: calc(14px + 2 * var(--o));
+  margin: calc(-1 * var(--o)) 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.mini::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--o) + 6px) 0 auto;
+  border-top: var(--line-strong) dashed var(--path-ahead);
+}
+.mini__done {
+  position: absolute;
+  left: 0;
+  top: calc(var(--o) + 5px);
+  width: calc(var(--p) * 100%);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--path-done);
+}
+.mini__here {
+  position: absolute;
+  top: calc(var(--o) + 1px);
+  left: calc(var(--p) * 100% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: var(--line-strong) solid var(--path-done);
+}
+.mini__pace {
+  position: absolute;
+  top: calc(var(--o) - 2px);
+  left: calc(var(--pace) * 100%);
+  height: 18px;
+  border-left: var(--line-strong) dotted var(--path-pace);
+}
+.mini:hover::before {
+  border-top-color: var(--fg);
+}
+.mini__end {
+  position: absolute;
+  right: -2px;
+  top: calc(var(--o) + 2px);
+  width: 16px;
+  height: 8px;
+  border-radius: 16px 16px 0 0;
+  background: var(--horizon-sun);
+}
+.goal-row--paused .mini__done {
+  background: var(--path-ahead);
+}
+@container (min-width: 640px) {
+  .goal-row {
+    grid-template-columns: var(--img-w, 48px) minmax(0, 1fr) minmax(0, 1.4fr) 15em;
+    grid-template-areas: "img name prog status";
+    gap: var(--space-4);
+  }
+  .goal-row > .status-pill {
+    justify-self: end;
+  }
+}
+.done-list summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.done-list ul {
+  display: grid;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.done-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+
+/* Movimento: a entrada é a .enter do kit; aqui só o gesto do protagonista, a barra crescendo. */
+@media (prefers-reduced-motion: no-preference) {
+  .cap .class-bar__seg {
+    transition: flex-grow var(--motion-base) var(--ease-out);
+  }
+  .cap__bar {
+    animation: cap-grow var(--motion-slow) var(--ease-out) 200ms both;
+    transform-origin: left center;
+  }
+  @keyframes cap-grow {
+    from { transform: scaleX(0.6); opacity: 0; }
+  }
+}
+
+/* --- Responsivo (N1 §4.3) --------------------------------------------------------------------- */
+@media (min-width: 1800px) {
+  .goal-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --img-w: 64px;
+  }
+}
+@media (min-width: 720px) and (max-width: 1399px) {
+  .goal-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1023px) {
+  /* Abaixo de 1024 a coluna de 2 h fica estreita: a capa sobe para cima do nome. */
+  .cap__label {
+    flex-direction: column;
+    align-items: start;
+    gap: var(--space-1);
+  }
+}
+@media (max-width: 719px) {
+  .cap__label {
+    --cover-w: 32px;
+  }
+  .cap__name b {
+    font-size: var(--step-0);
+  }
+  .cap .class-bar,
+  .cap__over {
+    height: 44px;
+  }
+  .mini {
+    --o: 15px;
+  }
+  .cap__line {
+    height: calc(44px + 20px);
+  }
+  /* "10 h livres" encosta à esquerda da linha para o "+2 h" caber à direita. */
+  .cap__tick--free {
+    transform: translateX(calc(-100% - var(--space-1)));
+  }
+  /* Pílula e "Ver em tabela" dividem a linha; a frase do dinheiro vem embaixo; a prévia (só no foco pelo
+     teclado; no toque o botão já aplica) não reserva linha: o primário sobe (B6 I8). */
+  .cap__preview {
+    min-height: 0;
+  }
+  .cap-table {
+    order: 1;
+  }
+  .cap-money {
+    order: 2;
+    flex-basis: 100%;
+  }
+  /* Alvo de 44 px no celular (invariante 16) para os recolhidos. */
+  .done-list summary {
+    line-height: var(--target-min);
+  }
+}
+  /* A tabela aberta não pode alargar o palco no celular (T2 v4): o contêiner rola. */
+  .stage, .stage__foot, .cap-table { min-width: 0; max-width: 100%; }
+  .cap-table[open] { flex: 1 1 100%; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="tp-simbolo" viewBox="0 0 128 128"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+    <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol>
+    <symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol>
+    <symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+    <symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol>
+    <symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol>
+    <symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-barra-lateral" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></symbol>
+    <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+    <symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+    <symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+    <symbol id="i-classe-pessoal" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+    <symbol id="i-classe-dinheiro" viewBox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"/></symbol>
+    <symbol id="i-classe-estudo" viewBox="0 0 24 24"><path d="m3 21 1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20ZM13 6l5 5M4 15l5 5"/></symbol>
+    <symbol id="i-classe-hobbies" viewBox="0 0 24 24"><path d="M13 13 21 3c-5 0-9 3-11 7ZM13 13c1 6-5 8-10 8 2-2 0-5 3-7 2-1 3-1 4 0"/></symbol>
+    <symbol id="i-limite" viewBox="0 0 24 24"><path d="M3 8v8M21 5v14M3 12h13M16 9v6"/></symbol>
+    <symbol id="i-modo-viagem" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V2h6v4M9 10v6M15 10v6M8 20v2M16 20v2"/></symbol>
+    <symbol id="i-desistir-sem-culpa" viewBox="0 0 24 24"><path d="M3 21c4-1 8-4 12-8M19 8v9"/></symbol>
+  </defs>
+</svg>
+<!-- Casca copiada do ui-kit.html (MASTER §5.1). -->
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<button type="button" class="nav-reveal" data-nav-reveal aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg>Menu</button>
+<nav class="app-nav" id="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="hoje.html" aria-label="TomorrowPath"><svg class="app-nav__logo" viewBox="3 4 634.8 117" aria-hidden="true" focusable="false"><use href="#logo-horizontal"/></svg><svg class="app-nav__symbol" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href="#tp-simbolo"/></svg></a>
+  <ul class="app-nav__list" aria-label="Períodos">
+    <li><a class="app-nav__link" href="hoje.html" aria-keyshortcuts="1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje<kbd class="app-nav__kbd" aria-hidden="true">1</kbd></a></li>
+    <li><a class="app-nav__link" href="semana.html" aria-keyshortcuts="2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana<kbd class="app-nav__kbd" aria-hidden="true">2</kbd></a></li>
+    <li><a class="app-nav__link" href="mes-fechamento.html" aria-keyshortcuts="3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês<kbd class="app-nav__kbd" aria-hidden="true">3</kbd></a></li>
+    <li><a class="app-nav__link" href="ano.html" aria-keyshortcuts="4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano<kbd class="app-nav__kbd" aria-hidden="true">4</kbd></a></li>
+  </ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas">
+    <li><a class="app-nav__link" href="investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="app-nav__link" href="metas.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="app-nav__link" href="salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="app-nav__foot">
+    <button type="button" class="app-nav__link app-nav__collapse" data-nav-toggle aria-controls="app-nav" aria-expanded="true" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg><span data-nav-toggle-text>Recolher</span><kbd class="app-nav__kbd" aria-hidden="true">[</kbd></button>
+    <a class="app-nav__link" href="ajustes.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" data-theme-toggle aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas e ajustes">
+  <ul class="area-strip__list">
+    <li><a class="area-strip__link" href="investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="area-strip__link" href="metas.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="area-strip__link" href="salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+    <li><a class="area-strip__link" href="ajustes.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a></li>
+  </ul>
+</nav>
+
+<main class="page" id="conteudo" data-dim-group>
+
+  <!-- 1 · Manchete (kit: .headline) -->
+  <header class="headline enter">
+    <p class="headline__kicker"><span><b>Metas</b> · <span class="tabular-nums">5</span> ativas</span></p>
+    <h1 class="headline__title headline__title--long"><span data-when="now">Cabem no dinheiro, mas faltam <span class="nowrap tabular-nums">2 h</span> por semana.</span><span data-when="adj" hidden>Agora cabem todas, no dinheiro e no tempo.</span></h1>
+    <p class="headline__sub"><span class="nowrap">Pedem <b class="tabular-nums"><button type="button" class="num-trigger" data-tip="t-pedem" data-tip-sheet="s-item"><span data-when="now">12 h</span><span data-when="adj" hidden>10 h</span></button></b> por semana</span> · <span class="nowrap"><b class="tabular-nums">10 h</b> livres para metas</span></p>
+  </header>
+
+  <!-- 2 · Palco: a barra mostra por que não cabe -->
+  <section class="stage enter enter--2" aria-labelledby="cap-titulo">
+    <h2 class="visually-hidden" id="cap-titulo">Horas por semana que cada meta pede</h2>
+    <div class="stage__frame">
+      <p class="visually-hidden">As metas pedem 12 h por semana: Ler 24 livros 4 h, curso de japonês 2 h e jogos de RPG 6 h. Livres para metas, 10 h. São 2 h a mais, dentro das horas do RPG. As setas passam de uma meta à outra.</p>
+      <div class="cap" id="cap">
+        <ul class="cap__labels" aria-hidden="true">
+          <li class="cap__label" data-cat="vida-hobbies" data-dim-for="livros" data-dim-text="Ler 24 livros: 4 h por semana, um terço do que as metas pedem."><span class="room-cover room-cover--plate" data-room="reading-room"></span><span class="cap__name"><b>4 h</b><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Ler 24 livros</span></li>
+          <li class="cap__label" data-cat="vida-estudo" data-dim-for="japones" data-dim-text="Curso de japonês: 2 h por semana, atrás do ritmo por 3 aulas."><span class="tile"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg></span><span class="cap__name"><b>2 h</b><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg>Japonês</span></li>
+          <li class="cap__label" data-cat="vida-hobbies" data-dim-for="rpg" data-dim-text="Jogos de RPG: 6 h por semana, metade do que as metas pedem. As 2 h a mais estão aqui."><span class="room-cover room-cover--plate" data-room="gaming-room" style="--cover-ratio: 3 / 4"></span><span class="cap__name"><b><span data-when="now">6 h</span><span data-when="adj" hidden>4 h</span></b><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Zerar 5 jogos de RPG</span></li>
+        </ul>
+        <div class="cap__track">
+          <div class="class-bar cap__bar" role="group" aria-label="Horas por semana de cada meta" data-roving>
+            <button type="button" class="class-bar__seg cap__seg--livros tip-trigger" data-cat="vida-hobbies" data-dim-key="livros" style="--share:4" data-tip="t-cap-livros" data-tip-sheet="s-livros" data-roving-item tabindex="0" aria-label="Ler 24 livros em 2026: 4 h por semana, área Hobbies"></button>
+            <button type="button" class="class-bar__seg cap__seg--japones tip-trigger" data-cat="vida-estudo" data-dim-key="japones" style="--share:2" data-tip="t-cap-japones" data-tip-sheet="s-japones" data-roving-item tabindex="-1" aria-label="Terminar o curso de japonês: 2 h por semana, área Estudo"></button>
+            <button type="button" class="class-bar__seg cap__seg--rpg tip-trigger" data-cat="vida-hobbies" data-dim-key="rpg" style="--share:6" data-tip="t-cap-rpg" data-tip-sheet="s-rpg" data-roving-item tabindex="-1" aria-label="Zerar 5 jogos do backlog de RPG: 6 h por semana, área Hobbies"></button>
+          </div>
+          <button type="button" class="cap__over tip-trigger" data-tip="t-cap-over" data-tip-sheet="s-item" aria-label="Passa 2 h das 10 h livres para metas, dentro das horas do RPG"></button>
+          <span class="cap__line" aria-hidden="true"></span>
+        </div>
+        <div class="cap__axis" aria-hidden="true">
+          <span class="cap__tick cap__tick--zero">0 h</span>
+          <span class="cap__tick cap__tick--free"><span data-when="now">10 h livres</span><span data-when="adj" hidden>10 h livres, cabe</span></span>
+          <span class="cap__tick cap__tick--over"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-limite"/></svg>+2 h</span>
+        </div>
+      </div>
+      <p class="cap__preview" id="cap-preview" aria-live="polite"></p>
+    </div>
+    <div class="stage__foot">
+      <span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Dinheiro: cabe</span>
+      <p data-dim-out aria-live="polite"></p>
+      <span class="cap-money">Pedem <b>R$ 1.490</b> por mês. A sobra do mês até agora é <b>R$ 2.529,65</b>.</span>
+      <details class="table-view cap-table">
+        <summary>Ver em tabela</summary>
+        <div class="table-scroll"><table>
+          <caption class="visually-hidden">Quanto cada meta ativa pede</caption>
+          <thead><tr><th scope="col">Meta</th><th scope="col">Área</th><th scope="col">Por semana</th><th scope="col">Por mês</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ler 24 livros em 2026</th><td>Hobbies</td><td>4 h</td><td>R$ 90,00</td></tr>
+            <tr><th scope="row">Terminar o curso de japonês</th><td>Estudo</td><td>2 h</td><td>R$ 0,00 (já pago)</td></tr>
+            <tr><th scope="row">Zerar 5 jogos do backlog de RPG</th><td>Hobbies</td><td>6 h</td><td>R$ 0,00</td></tr>
+            <tr><th scope="row">Reserva de emergência: 6 meses de custo de vida</th><td>Dinheiro</td><td>0 h</td><td>R$ 1.400,00</td></tr>
+            <tr><th scope="row">Clássicos do Kurosawa</th><td>Hobbies</td><td>sem estimativa</td><td>não informado</td></tr>
+            <tr><th scope="row">Total</th><td></td><td>12 h (livres: 10 h)</td><td>R$ 1.490,00</td></tr>
+          </tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- 3 · Próximo passo (kit: .next-step) -->
+  <section class="next-step enter enter--3" aria-labelledby="next-titulo">
+    <div class="next-step__body">
+      <h2 class="next-step__title" id="next-titulo"><span data-when="now">Faltam 2 h por semana</span><span data-when="adj" hidden>Agora tudo cabe</span></h2>
+      <p class="next-step__meta"><span data-when="now">Com 4 h para o RPG, tudo cabe. Ele leva 15 semanas em vez de 10.</span><span data-when="adj" hidden>O RPG ficou com 4 h por semana e leva 15 semanas em vez de 10.</span></p>
+    </div>
+    <div class="next-step__actions">
+      <button type="button" class="button button--primary" id="ajustar" data-when="now" aria-describedby="cap-preview">Ajustar 2 h</button>
+      <button type="button" class="button button--ghost" id="manter" data-when="now">Manter assim</button>
+      <a class="button button--secondary" id="ver-semana" href="semana.html" data-when="adj" hidden>Ver a semana</a>
+      <span class="next-step__note" id="manter-nota" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- Apoio: metas por área -->
+  <div class="areas">
+    <section data-cat="vida-hobbies" aria-labelledby="area-hobbies">
+      <div class="area__head"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg><h2 id="area-hobbies">Hobbies</h2><span class="area__count">4 metas</span></div>
+      <ul class="goal-list">
+        <li><div class="goal-row dim-row" data-dim-for="livros">
+          <span class="room-cover room-cover--plate" data-room="reading-room" aria-hidden="true"></span>
+          <div class="goal-row__name"><h3><a href="metas-detalhe.html">Ler 24 livros em 2026</a></h3><p class="goal-row__when">até 31/12</p></div>
+          <div class="goal-row__prog"><button type="button" class="mini tip-trigger" style="--p: .7917; --pace: .8125" data-tip="t-mini-livros" data-tip-sheet="s-livros" data-sheet-always aria-label="Percurso de Ler 24 livros: 19 de 24, esperado hoje 19,5"><i class="mini__done"></i><i class="mini__pace"></i><i class="mini__here"></i><i class="mini__end"></i></button><span class="goal-row__count"><b>19</b> de 24 livros</span></div>
+          <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span>
+        </div></li>
+        <li><div class="goal-row dim-row" data-dim-for="rpg">
+          <span class="room-cover room-cover--plate" data-room="gaming-room" style="--cover-ratio: 3 / 4" aria-hidden="true"></span>
+          <div class="goal-row__name"><h3>Zerar 5 jogos do backlog de RPG</h3><p class="goal-row__when">Gaming Room</p></div>
+          <div class="goal-row__prog"><button type="button" class="mini tip-trigger" style="--p: .4" data-tip="t-mini-rpg" data-tip-sheet="s-rpg" data-sheet-always aria-label="Percurso de Zerar 5 jogos de RPG: 2 de 5, sem prazo"><i class="mini__done"></i><i class="mini__here"></i></button><span class="goal-row__count"><b>2</b> de 5 jogos</span></div>
+          <span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Sem prazo</span>
+        </div></li>
+        <li><div class="goal-row">
+          <span class="room-cover" aria-hidden="true"></span>
+          <div class="goal-row__name"><h3>Clássicos do Kurosawa</h3><p class="goal-row__when">filmes</p></div>
+          <div class="goal-row__prog"><button type="button" class="mini tip-trigger" style="--p: .4" data-tip="t-mini-kurosawa" data-tip-sheet="s-kurosawa" data-sheet-always aria-label="Percurso de Clássicos do Kurosawa: 4 de 10 filmes, sem prazo"><i class="mini__done"></i><i class="mini__here"></i></button><span class="goal-row__count"><b>4</b> de 10 filmes</span></div>
+          <span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Sem prazo</span>
+        </div></li>
+        <li><div class="goal-row goal-row--paused">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-classe-hobbies"/></svg></span>
+          <div class="goal-row__name"><h3>Aprender 12 músicas no violão</h3><p class="goal-row__when">3 h por semana, se voltar</p></div>
+          <div class="goal-row__prog"><button type="button" class="mini tip-trigger" style="--p: .4167" data-tip="t-mini-violao" data-tip-sheet="s-violao" data-sheet-always aria-label="Percurso de Aprender 12 músicas no violão: 5 de 12, pausada desde 02/10"><i class="mini__done"></i><i class="mini__here"></i></button><span class="goal-row__count"><b>5</b> de 12 músicas</span></div>
+          <span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Pausada desde 02/10</span>
+        </div></li>
+      </ul>
+    </section>
+
+    <section data-cat="vida-estudo" aria-labelledby="area-estudo">
+      <div class="area__head"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg><h2 id="area-estudo">Estudo</h2><span class="area__count">1 meta</span></div>
+      <ul class="goal-list">
+        <li><div class="goal-row dim-row" data-dim-for="japones">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-classe-estudo"/></svg></span>
+          <div class="goal-row__name"><h3>Terminar o curso de japonês</h3><p class="goal-row__when">até 31/03/2027</p></div>
+          <div class="goal-row__prog"><button type="button" class="mini tip-trigger" style="--p: .4; --pace: .5" data-tip="t-mini-japones" data-tip-sheet="s-japones" data-sheet-always aria-label="Percurso do curso de japonês: 12 de 30 aulas, esperado hoje 15"><i class="mini__done"></i><i class="mini__pace"></i><i class="mini__here"></i><i class="mini__end"></i></button><span class="goal-row__count"><b>12</b> de 30 aulas</span></div>
+          <span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Atrás do ritmo por 3 aulas</span>
+        </div></li>
+      </ul>
+    </section>
+
+    <section data-cat="vida-dinheiro" aria-labelledby="area-dinheiro">
+      <div class="area__head"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg><h2 id="area-dinheiro">Dinheiro</h2><span class="area__count">1 meta</span></div>
+      <ul class="goal-list">
+        <li><div class="goal-row">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-classe-dinheiro"/></svg></span>
+          <div class="goal-row__name"><h3>Reserva de emergência: 6 meses de custo de vida</h3><p class="goal-row__when">R$ 1.400 por mês, sem prazo</p></div>
+          <div class="goal-row__prog"><button type="button" class="mini tip-trigger" style="--p: .64; --pace: .64" data-tip="t-mini-reserva" data-tip-sheet="s-reserva" data-sheet-always aria-label="Percurso da reserva de emergência: R$ 38.400 de R$ 60.000, no ritmo"><i class="mini__done"></i><i class="mini__pace"></i><i class="mini__here"></i><i class="mini__end"></i></button><span class="goal-row__count"><b>R$ 38.400</b> de R$ 60.000</span></div>
+          <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span>
+        </div></li>
+      </ul>
+    </section>
+
+    <details class="done-list">
+      <summary>Concluídas e encerradas (2)</summary>
+      <ul>
+        <li><span>Juntar R$ 10.000 de reserva</span><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Concluída em 28/03</span></li>
+        <li><span>Curso de fotografia · 8 de 20 aulas, ficam no histórico</span><span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-desistir-sem-culpa"/></svg>Encerrada em 15/08</span></li>
+      </ul>
+    </details>
+  </div>
+
+  <p class="footnote">Pausadas, concluídas e encerradas ficam fora da conta. O sono é hábito, não meta: fica na Semana e no Ano. Dados de exemplo, da tabela única do dia. Capas em placa, sem imagem real.</p>
+</main>
+</div>
+
+<!-- Dicas (templates lidos pelo ui-kit.js) e folhas das metas (MASTER §5.3). -->
+<template id="t-pedem"><p class="tip__title">O que as metas pedem por semana</p><dl><dt>Ler 24 livros</dt><dd>4 h</dd><dt>Curso de japonês</dt><dd>2 h</dd><dt>Jogos de RPG</dt><dd>6 h</dd><dt>Livres para metas</dt><dd>10 h</dd></dl><p class="tip__hint">A reserva e o Kurosawa não pedem horas, e o violão está pausado.</p></template>
+<template id="t-cap-livros"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Ler 24 livros em 2026</p><dl><dt>Por semana</dt><dd>4 h</dd><dt>Do que as metas pedem</dt><dd>33 %</dd><dt>Feito</dt><dd>19 de 24</dd></dl><p class="tip__hint">No ritmo, até 31/12.</p></template>
+<template id="t-cap-japones"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg>Terminar o curso de japonês</p><dl><dt>Por semana</dt><dd>2 h</dd><dt>Do que as metas pedem</dt><dd>17 %</dd><dt>Feito</dt><dd>12 de 30 aulas</dd></dl><p class="tip__hint">Atrás do ritmo por 3 aulas, até 31/03/2027.</p></template>
+<template id="t-cap-rpg"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Zerar 5 jogos do backlog de RPG</p><dl><dt>Por semana</dt><dd>6 h</dd><dt>Do que as metas pedem</dt><dd>50 %</dd><dt>Feito</dt><dd>2 de 5 jogos</dd></dl><p class="tip__hint">Sem prazo. As 2 h que passam das livres estão aqui.</p></template>
+<template id="t-cap-over"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-limite"/></svg>Passa 2 h por semana</p><dl><dt>Metas pedem</dt><dd>12 h</dd><dt>Livres para metas</dt><dd>10 h</dd><dt>Passa</dt><dd>2 h</dd></dl><p class="tip__hint">A hachura é o trecho que não cabe.</p></template>
+<template id="t-mini-livros"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Ler 24 livros em 2026</p><dl><dt>Feito</dt><dd>19 de 24</dd><dt>Esperado hoje</dt><dd>19,5</dd><dt>Conta como no ritmo</dt><dd>de 18,5 a 20,5</dd><dt>Prazo</dt><dd>31/12</dd></dl><p class="tip__hint">No ritmo. Até 1 livro de diferença ainda conta.</p></template>
+<template id="t-mini-rpg"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Zerar 5 jogos do backlog de RPG</p><dl><dt>Feito</dt><dd>2 de 5 jogos</dd><dt>Prazo</dt><dd>sem prazo</dd><dt>Pede</dt><dd>6 h por semana</dd></dl><p class="tip__hint">Sem prazo, sem ritmo esperado.</p></template>
+<template id="t-mini-kurosawa"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Clássicos do Kurosawa</p><dl><dt>Feito</dt><dd>4 de 10 filmes</dd><dt>Prazo</dt><dd>sem prazo</dd></dl></template>
+<template id="t-mini-violao"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Aprender 12 músicas no violão</p><dl><dt>Feito</dt><dd>5 de 12 músicas</dd><dt>Pausada</dt><dd>desde 02/10</dd><dt>Se voltar</dt><dd>3 h por semana</dd></dl><p class="tip__hint">Pausada fica fora da conta.</p></template>
+<template id="t-mini-japones"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg>Terminar o curso de japonês</p><dl><dt>Feito</dt><dd>12 de 30 aulas</dd><dt>Esperado hoje</dt><dd>15</dd><dt>Prazo</dt><dd>31/03/2027</dd></dl><p class="tip__hint">Atrás do ritmo por 3 aulas.</p></template>
+<template id="t-mini-reserva"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Reserva de emergência</p><dl><dt>Guardado</dt><dd>R$ 38.400</dd><dt>Meta</dt><dd>R$ 60.000, 6 meses de R$ 10.000</dd><dt>Por mês</dt><dd>R$ 1.400</dd></dl><p class="tip__hint">No ritmo. Com R$ 1.400 por mês, chega lá em fevereiro de 2028.</p></template>
+<dialog class="sheet-dialog" id="s-livros" aria-labelledby="s-livros-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-livros-t">Ler 24 livros em 2026</h2><p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg> Hobbies · Reading Room · até 31/12</p><dl class="sheet__nums"><dt>Feito</dt><dd>19 de 24</dd><dt>Esperado hoje</dt><dd>19,5</dd><dt>Conta como no ritmo</dt><dd>de 18,5 a 20,5</dd><dt>Por semana</dt><dd>4 h</dd><dt>Por mês</dt><dd>R$ 90,00</dd></dl><div class="sheet__actions"><a class="button button--primary" href="metas-detalhe.html">Abrir a meta</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-japones" aria-labelledby="s-japones-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-japones-t">Terminar o curso de japonês</h2><p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg> Estudo · até 31/03/2027</p><dl class="sheet__nums"><dt>Feito</dt><dd>12 de 30 aulas</dd><dt>Esperado hoje</dt><dd>15</dd><dt>Atrás do ritmo</dt><dd>3 aulas</dd><dt>Por semana</dt><dd>2 h</dd></dl><div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-rpg" aria-labelledby="s-rpg-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-rpg-t">Zerar 5 jogos do backlog de RPG</h2><p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg> Hobbies · Gaming Room · sem prazo</p><dl class="sheet__nums"><dt>Feito</dt><dd>2 de 5 jogos</dd><dt>Por semana</dt><dd>6 h</dd><dt>Com o ajuste</dt><dd>4 h, 15 semanas</dd></dl><div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-kurosawa" aria-labelledby="s-kurosawa-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-kurosawa-t">Clássicos do Kurosawa</h2><p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg> Hobbies · filmes · sem prazo</p><dl class="sheet__nums"><dt>Feito</dt><dd>4 de 10 filmes</dd><dt>Por semana</dt><dd>sem estimativa</dd></dl><div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-violao" aria-labelledby="s-violao-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-violao-t">Aprender 12 músicas no violão</h2><p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg> Hobbies · pausada desde 02/10</p><dl class="sheet__nums"><dt>Feito</dt><dd>5 de 12 músicas</dd><dt>Se voltar</dt><dd>3 h por semana</dd></dl><div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-reserva" aria-labelledby="s-reserva-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-reserva-t">Reserva de emergência: 6 meses de custo de vida</h2><p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg> Dinheiro · Tesouro Selic e CDB do Inter · no ritmo</p><dl class="sheet__nums"><dt>Guardado</dt><dd>R$ 38.400,00</dd><dt>Meta</dt><dd>R$ 60.000,00</dd><dt>Faltam</dt><dd>R$ 21.600,00</dd><dt>Por mês</dt><dd>R$ 1.400,00</dd><dt>Chega lá</dt><dd>em fevereiro de 2028</dd></dl><div class="sheet__actions"><a class="button button--primary" href="investimentos.html">Ver os investimentos</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+<!-- Folha genérica: no toque, os gatilhos que só tinham dica abrem a mesma informação (B6 I6). -->
+<dialog class="sheet-dialog" id="s-item" aria-labelledby="s-item-t" data-sheet-fill><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-item-t">Detalhe</h2><p class="sheet__ctx"></p><dl class="sheet__nums"></dl><div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+<nav class="bottom-nav" aria-label="Períodos">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+
+<script src="../../../design-system/tomorrow-path/ui-kit.js"></script>
+<script>
+  /* Prévia e ajuste (escolha 7 da X1): com o ponteiro ou o foco em "Ajustar 2 h", a faixa mostra a
+     versão com 4 h para o RPG; o clique aplica, a tela responde no lugar e o aviso traz o
+     desfazer (também no Ctrl+Z), porque o ajuste muda a meta em outras telas. */
+  (function () {
+    var cap = document.getElementById("cap"), out = document.getElementById("cap-preview");
+    var adj = document.getElementById("ajustar"), keep = document.getElementById("manter");
+    var note = document.getElementById("manter-nota"), applied = false;
+    function preview(on) {
+      if (applied) return;
+      cap.classList.toggle("cap--adjusted", on);
+      out.textContent = on ? "Prévia: com 4 h para o RPG, as três metas cabem nas 10 h livres." : "";
+    }
+    function apply(v) {
+      applied = v;
+      cap.classList.toggle("cap--adjusted", v);
+      out.textContent = "";
+      document.querySelectorAll("[data-when]").forEach(function (el) {
+        el.hidden = el.getAttribute("data-when") !== (v ? "adj" : "now");
+      });
+    }
+    adj.addEventListener("pointerenter", function () { preview(true); });
+    adj.addEventListener("pointerleave", function () { preview(false); });
+    adj.addEventListener("focus", function () { preview(true); });
+    adj.addEventListener("blur", function () { preview(false); });
+    adj.addEventListener("click", function () {
+      apply(true);
+      note.textContent = "";
+      /* O botão sumiu: o foco vai para a ação que ficou no lugar (invariante 17). */
+      document.getElementById("ver-semana").focus();
+      tp.toast("RPG com <b>4 h</b> por semana. As metas cabem.", "Desfazer", function () {
+        var lost = !document.activeElement || document.activeElement.hidden;
+        apply(false);
+        if (lost || document.activeElement === document.body) adj.focus();
+        tp.toast("O RPG voltou a 6 h por semana.");
+      });
+    });
+    keep.addEventListener("click", function () {
+      note.textContent = "Mantido. A conta volta na revisão da semana.";
+    });
+  })();
+</script>
+</body>
+</html>
+

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encerrar com desfazer — TomorrowPath</title>
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="icon" href="../../../assets/brand/favicon.svg">
+<link rel="stylesheet" href="_padrao.css">
+<style>
+  /* Recorte do Encerramento do dia (hoje-encerramento.html v2): manchete, decisões das tarefas e
+     hábitos. O que muda: "Encerrar o dia" dá um aviso com desfazer (o que sai da tela); marcar um
+     hábito responde no lugar, sem aviso; a escolha Amanhã / Outro dia reflete na linha "Amanhã";
+     o desfazer sobrevive ao aviso (menu do ritual e Ctrl+Z). */
+  .headline { display: grid; gap: var(--space-2); }
+  .headline__kicker { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); color: var(--fg-muted); font-size: var(--step-0); }
+  .headline__kicker b { color: var(--fg); font-weight: var(--weight-medium); }
+  .headline__title { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-5); line-height: 1.05; letter-spacing: -0.01em; max-width: 22ch; text-wrap: balance; }
+  .headline__sub { color: var(--fg-muted); font-size: var(--step-1); }
+  .headline__sub b { color: var(--fg); font-weight: var(--weight-regular); }
+  @media (max-width: 719px) { .headline__title { font-size: var(--step-3); } .headline__sub { font-size: var(--step-0); } }
+  /* O "menu do ritual" simplificado: só o item de desfazer, que aparece depois da ação e fica. */
+  .ritual-undo[hidden] { display: none; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-5); align-items: start; }
+  @media (max-width: 1023px) { .layout { grid-template-columns: 1fr; } }
+  .next-step { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-width) solid var(--border); border-left: var(--space-1) solid var(--fg); border-radius: var(--radius); background: var(--surface); }
+  .next-step__title { font-family: var(--font-display); font-weight: var(--weight-medium); font-size: var(--step-1); line-height: var(--leading-tight); }
+  .next-step__meta { margin-top: var(--space-1); color: var(--fg-muted); font-size: var(--step--1); }
+  .decision { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-top: var(--line-width) solid var(--border); }
+  .decision__task { display: grid; gap: var(--space-1); }
+  .decision__meta { display: flex; align-items: center; gap: var(--space-2); font-size: var(--step--1); color: var(--fg-muted); }
+  .decision__date { display: flex; align-items: center; gap: var(--space-2); flex-basis: 100%; font-size: var(--step--1); color: var(--fg-muted); }
+  .decision__date input { width: 9em; padding: 2px var(--space-2); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--fg); font: inherit; font-variant-numeric: tabular-nums; }
+  .decision__date[hidden] { display: none; }
+  .next-step__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-top: var(--space-3); border-top: var(--line-width) solid var(--border); }
+  .next-step__hint { font-size: var(--step--1); color: var(--fg-muted); }
+  .next-step__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  /* Depois de encerrar: o cartão vira uma linha de resultado. */
+  .closed { display: none; gap: var(--space-2); padding: var(--space-4); border: var(--line-width) solid var(--border); border-left: var(--space-1) solid var(--fg); border-radius: var(--radius); background: var(--surface); }
+  .closed__title { font-family: var(--font-display); font-weight: var(--weight-medium); font-size: var(--step-1); }
+  /* Alvo de foco só para o leitor de tela (como o título do painel do Mês): sem anel. */
+  .closed__title:focus { outline: none; }
+  .closed__meta { color: var(--fg-muted); font-size: var(--step--1); }
+  .is-closed .next-step { display: none; }
+  .is-closed .closed { display: grid; }
+  @media (max-width: 719px) {
+    .next-step { padding: var(--space-3); }
+    .decision { flex-direction: column; align-items: stretch; }
+    .next-step__foot { flex-direction: column; align-items: stretch; }
+    .next-step__actions { display: grid; }
+    .next-step .button { width: 100%; }
+  }
+
+  .side { display: grid; gap: var(--space-4); }
+  .side h2 { font-size: var(--step-1); margin-bottom: var(--space-2); }
+  .habits { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .habit--chip { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--target-min); padding: var(--space-1) var(--space-3); border: var(--line-width) solid var(--cat, var(--border-strong)); border-radius: var(--radius-full); background: var(--cat-wash, var(--surface)); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+  .habit--chip[aria-pressed="true"] { border-width: var(--line-strong); }
+  .habit--chip .habit__state { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding-left: var(--space-2); border-left: var(--line-width) solid var(--border-strong); white-space: nowrap; font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .habit--chip .habit__state .icon { width: 1em; height: 1em; }
+  .habit--chip[aria-pressed="true"] .habit__state { color: var(--accent-text); font-weight: var(--weight-semibold); }
+  .habit--chip[aria-pressed="true"] .habit__state .icon { color: var(--accent); }
+  .habit--paused { opacity: var(--opacity-disabled); cursor: default; }
+  .tomorrow { display: grid; gap: var(--space-1); font-size: var(--step-0); }
+  .tomorrow li { display: flex; align-items: center; gap: var(--space-2); }
+  .tomorrow ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+  .tomorrow .icon { color: var(--fg-muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-classe-casa" viewBox="0 0 24 24"><path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"/></symbol>
+  <symbol id="i-classe-saude" viewBox="0 0 24 24"><path d="M12 21 4 13C-2 6 7-1 12 6c5-7 14 0 8 7Z"/></symbol>
+  <symbol id="i-classe-pessoal" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+  <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+  <symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+  <symbol id="i-forca" viewBox="0 0 24 24"><path d="M4 20V11M10 20V6M16 20v-9M22 20V3"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+  <symbol id="i-tarefa" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 3v3M5 8l1.5 1.5M19 8l-1.5 1.5"/></symbol>
+  <symbol id="i-semana" viewBox="0 0 24 24"><path d="M4 20v-9a4 4 0 0 1 8 0v9M12 20v-9a4 4 0 0 1 8 0v9M2 20h20"/></symbol>
+  <symbol id="i-desfazer" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+</svg>
+
+<main class="proto" id="page">
+  <div class="proto-bar">
+    <span><b>Protótipo 05</b> · encerrar o dia com desfazer · recorte do Encerramento</span>
+    <nav><a href="index.html">Todos</a><button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button></nav>
+  </div>
+
+  <section class="headline" aria-labelledby="manchete">
+    <p class="headline__kicker"><span><b>Encerramento do dia</b> · sábado, 24 de outubro · <span class="tabular-nums">22:10</span></span><button type="button" class="button button--ghost ritual-undo" id="ritual-undo" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-desfazer"/></svg>Desfazer: encerrar o dia</button></p>
+    <h1 class="headline__title" id="manchete">Ficaram 2 tarefas; amanhã está livre.</h1>
+    <p class="headline__sub">Feito <b class="tabular-nums">1 de 3</b> · Hábitos <b class="tabular-nums" id="habitos-feitos">1 de 2</b></p>
+  </section>
+
+  <div class="layout">
+    <div id="card-wrap">
+      <section class="next-step" aria-labelledby="h-abertas">
+        <div>
+          <h2 class="next-step__title" id="h-abertas">2 tarefas ficaram abertas</h2>
+          <p class="next-step__meta">Para cada uma: amanhã, outro dia ou deixar de lado. Pagar IPVA foi feita.</p>
+        </div>
+        <div class="decision" data-task="Responder orçamento do eletricista">
+          <div class="decision__task"><span>Responder orçamento do eletricista</span><span class="decision__meta"><span class="cat-chip" data-cat="vida-casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</span>25 min</span></div>
+          <fieldset class="segmented" data-group><legend class="visually-hidden">Destino de “Responder orçamento do eletricista”</legend><button type="button" class="segmented__option" aria-pressed="true" data-dest="amanha">Amanhã</button><button type="button" class="segmented__option" aria-pressed="false" data-dest="outro">Outro dia</button><button type="button" class="segmented__option" aria-pressed="false" data-dest="lado">Deixar de lado</button></fieldset>
+          <label class="decision__date" hidden>Em que dia <input type="text" value="31/10/2026" size="10"> <span>sábado que vem</span></label>
+        </div>
+        <div class="decision" data-task="Separar livros para doar">
+          <div class="decision__task"><span>Separar livros para doar</span><span class="decision__meta"><span class="cat-chip" data-cat="vida-pessoal"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Pessoal</span>40 min</span></div>
+          <fieldset class="segmented" data-group><legend class="visually-hidden">Destino de “Separar livros para doar”</legend><button type="button" class="segmented__option" aria-pressed="false" data-dest="amanha">Amanhã</button><button type="button" class="segmented__option" aria-pressed="true" data-dest="outro">Outro dia</button><button type="button" class="segmented__option" aria-pressed="false" data-dest="lado">Deixar de lado</button></fieldset>
+          <label class="decision__date">Em que dia <input type="text" value="31/10/2026" size="10"> <span>sábado que vem</span></label>
+        </div>
+        <div class="next-step__foot">
+          <span class="next-step__hint">Deixar de lado tira da lista e guarda no histórico.</span>
+          <div class="next-step__actions"><button type="button" class="button button--primary" id="encerrar">Encerrar o dia</button><button type="button" class="button button--ghost">Deixar para depois</button></div>
+        </div>
+      </section>
+      <section class="closed" aria-labelledby="h-fechado">
+        <h2 class="closed__title" id="h-fechado">Dia encerrado às 22:10</h2>
+        <p class="closed__meta" id="closed-meta">1 tarefa para amanhã, 1 para 31/10.</p>
+      </section>
+    </div>
+
+    <aside class="side">
+      <section aria-labelledby="h-habitos">
+        <h2 id="h-habitos">Hábitos de hoje</h2>
+        <ul class="habits" id="habitos">
+          <li><button type="button" class="habit habit--chip" data-cat="vida-saude" aria-pressed="true" data-strength="73" data-base="71"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Caminhada<span class="visually-hidden">, </span><span class="habit__state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span class="habit__state-text">feito</span><span class="visually-hidden">, força </span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-forca"/></svg><span class="count habit__pct" data-unit="pct" data-from="73"><span aria-hidden="true">73 %</span><span class="visually-hidden">73 %</span></span></span></button></li>
+          <li><button type="button" class="habit habit--chip" data-cat="vida-pessoal" aria-pressed="false" data-strength="60" data-base="58"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Leitura antes de dormir<span class="visually-hidden">, </span><span class="habit__state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg><span class="habit__state-text">sem registro</span><span class="visually-hidden">, força </span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-forca"/></svg><span class="count habit__pct" data-unit="pct" data-from="58"><span aria-hidden="true">58 %</span><span class="visually-hidden">58 %</span></span></span></button></li>
+          <li><span class="habit habit--chip habit--paused" data-cat="vida-hobbies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Violão 3× por semana<span class="visually-hidden">, </span><span class="habit__state">pausado</span></span></li>
+        </ul>
+      </section>
+      <section class="tomorrow" aria-labelledby="h-amanha" aria-live="polite">
+        <h2 id="h-amanha">Amanhã, domingo 25/10</h2>
+        <ul><li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tarefa"/></svg><span id="amanha-tarefas">1 tarefa</span></li><li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>agenda vazia</li><li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>revisão da semana, 15 min</li></ul>
+      </section>
+    </aside>
+  </div>
+
+  <div class="proto-note">
+    <p><b>O que experimentar.</b> Troque Amanhã / Outro dia: a linha "Amanhã" ao lado muda na hora (retorno no lugar). Toque em "Leitura antes de dormir": a pílula vira "feito" e a força conta de 58 para 60 % no lugar, sem aviso. Clique em "Encerrar o dia": o cartão vira o resultado e o aviso aparece com <b>Desfazer</b> por 8 s (pausa com o mouse em cima). Quando o aviso some, "Desfazer: encerrar o dia" continua no cabeçalho e no <kbd>Ctrl</kbd>+<kbd>Z</kbd>. Captura: <code>?toast=1</code> abre encerrado.</p>
+    <p>Padrão: P-03 aviso com desfazer, P-04 contagem após ação, 6.3 princípio 3.</p>
+  </div>
+</main>
+
+<script src="_padrao.js"></script>
+<script>
+  (function () {
+    var page = document.getElementById("page");
+    var slow = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--motion-slow")) || 320;
+    var ritualUndo = document.getElementById("ritual-undo");
+
+    /* Segmentado: reflete na linha "Amanhã" (E-15) e mostra o campo de data em "Outro dia". */
+    function refreshTomorrow() {
+      var n = document.querySelectorAll('.decision [data-dest="amanha"][aria-pressed="true"]').length;
+      document.getElementById("amanha-tarefas").textContent = n === 0 ? "sem tarefas" : n === 1 ? "1 tarefa" : n + " tarefas";
+    }
+    document.querySelectorAll(".decision").forEach(function (dec) {
+      dec.addEventListener("click", function (e) {
+        var b = e.target.closest(".segmented__option");
+        if (!b) return;
+        dec.querySelectorAll(".segmented__option").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+        b.setAttribute("aria-pressed", "true");
+        dec.querySelector(".decision__date").hidden = b.getAttribute("data-dest") !== "outro";
+        refreshTomorrow();
+      });
+    });
+
+    /* Hábito: retorno no lugar. A pílula troca ícone e texto; a força conta do valor antigo ao novo. */
+    document.getElementById("habitos").addEventListener("click", function (e) {
+      var b = e.target.closest("button.habit");
+      if (!b) return;
+      var on = b.getAttribute("aria-pressed") !== "true";
+      b.setAttribute("aria-pressed", String(on));
+      b.querySelector(".habit__state-text").textContent = on ? "feito" : "sem registro";
+      b.querySelector(".habit__state .icon use").setAttribute("href", on ? "#i-concluido" : "#i-circulo");
+      var pct = b.querySelector(".habit__pct");
+      var to = parseInt(b.getAttribute(on ? "data-strength" : "data-base"), 10);
+      pct.querySelector(".visually-hidden").textContent = to + " %";
+      window.tpCount(pct, to, slow);
+      var feitos = document.querySelectorAll('button.habit[aria-pressed="true"]').length;
+      document.getElementById("habitos-feitos").textContent = feitos + " de 2";
+    });
+
+    /* Encerrar: o cartão sai da tela, então ganha aviso com desfazer. */
+    function resumo() {
+      var am = document.querySelectorAll('.decision [data-dest="amanha"][aria-pressed="true"]').length;
+      var ou = document.querySelectorAll('.decision [data-dest="outro"][aria-pressed="true"]').length;
+      var la = document.querySelectorAll('.decision [data-dest="lado"][aria-pressed="true"]').length;
+      var p = [];
+      if (am) p.push(am + (am === 1 ? " tarefa" : " tarefas") + " para amanhã");
+      if (ou) p.push(ou + " para 31/10");
+      if (la) p.push(la + " deixada" + (la === 1 ? "" : "s") + " de lado");
+      return p.length ? p.join(", ") + "." : "Nada ficou aberto.";
+    }
+    function encerrar() {
+      var r = resumo();
+      document.getElementById("closed-meta").textContent = r;
+      page.classList.add("is-closed");
+      document.getElementById("manchete").textContent = "Dia encerrado. Amanhã está livre.";
+      ritualUndo.hidden = false;
+      window.tpToast("Dia encerrado. " + r, "Desfazer", reabrir);
+      document.querySelector(".closed__title").setAttribute("tabindex", "-1");
+      document.querySelector(".closed__title").focus();
+    }
+    function reabrir() {
+      page.classList.remove("is-closed");
+      document.getElementById("manchete").textContent = "Ficaram 2 tarefas; amanhã está livre.";
+      ritualUndo.hidden = true;
+      window.tpToast("Dia reaberto.", null, null, 3000);
+      document.getElementById("encerrar").focus();
+    }
+    document.getElementById("encerrar").addEventListener("click", encerrar);
+    ritualUndo.addEventListener("click", function () { if (window.tpHasUndo()) window.tpUndo(); else reabrir(); });
+    document.addEventListener("tp:undo-change", function (e) { /* o item do menu fica mesmo sem o aviso */ });
+    if (new URLSearchParams(location.search).get("toast") === "1") setTimeout(encerrar, 100);
+  })();
+</script>
+</body>
+</html>

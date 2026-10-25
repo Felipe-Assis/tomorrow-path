@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta, detalhe, wireframe — TomorrowPath</title>
+<script>
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="stylesheet" href="wireframe.css">
+<style>
+  .meta-name { display: block; font-family: var(--font-sans); font-size: var(--step-1); font-weight: var(--weight-medium); color: var(--fg); margin-bottom: var(--space-2); }
+  .meta-support { grid-template-columns: 4fr 3fr; }
+
+  /* o percurso: linha em SVG esticável (traço que não escala), marcos e capas em HTML por % */
+  .meta-path { position: absolute; inset: 0; }
+  .meta-path svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .meta-path path, .meta-path line { fill: none; vector-effect: non-scaling-stroke; }
+  .meta-pt { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); transform: translate(-50%, -50%); }
+  .meta-dot { width: 14px; height: 14px; border-radius: var(--radius-full); background: var(--fg); }
+  .meta-dot--here { width: 22px; height: 22px; background: var(--wf-paper); border: 5px solid var(--fg); }
+  .meta-dot--end { background: var(--wf-paper); border: var(--line-strong) solid var(--fg); }
+  .meta-cover { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); transform: translate(-50%, calc(-100% - 14px)); }
+  .meta-cover .wf-cover { width: 40px; }
+  .meta-lbl { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); transform: translate(-50%, 16px); font-size: var(--step--1); white-space: nowrap; text-align: center; }
+  .meta-lbl b { display: block; font-size: var(--step-0); }
+  .meta-slack { position: absolute; left: 79%; width: 7%; top: 24%; height: 24%; background: color-mix(in srgb, var(--wf-paper) 70%, transparent); border: var(--line-width) dashed var(--wf-line); border-radius: var(--radius-sm); }
+  .meta-sun { position: absolute; left: 96%; top: 20%; width: 44px; height: 22px; transform: translate(-50%, -100%); background: var(--wf-sun); border-radius: 44px 44px 0 0; }
+  .meta-strip, .meta-wide { display: none; }
+  .meta-strip .wf-cover { width: 26px; }
+
+  .meta-numbers { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+  .meta-numbers p:first-child { font-family: var(--font-display); font-size: var(--step-4); line-height: 1; }
+  .meta-pill { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-2); border-left: 3px solid var(--fg); background: var(--wf-fill); border-radius: var(--radius-sm); font-size: var(--step--1); font-weight: var(--weight-semibold); }
+  .meta-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
+
+  @media (min-width: 1800px) {
+    .meta-support { grid-template-columns: 4fr 3fr 3fr; }
+    .meta-wide { display: block; }
+    .meta-strip { display: flex; gap: 6px; position: absolute; left: var(--space-4); top: var(--space-4); }
+  }
+  @media (max-width: 1023px) {
+    .meta-support { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 719px) {
+    .meta-cover .wf-cover { width: 26px; }
+    .meta-lbl { font-size: 11px; }
+    .meta-lbl b { font-size: var(--step--1); }
+    .meta-hide-sm { display: none; }
+    .meta-sun { width: 30px; height: 15px; }
+    .meta-numbers p:first-child { font-size: var(--step-3); }
+  }
+</style>
+</head>
+<body>
+<p class="wf-note"><strong>Wireframe N1 · Meta, detalhe</strong> <span class="wf-bp"></span> <span>Números pretos = ordem de leitura. Contorno = apoio.</span></p>
+<div class="wf-shell">
+  <nav class="wf-nav" aria-label="Navegação principal">
+    <div class="wf-nav__logo"><img src="../../../assets/brand/tomorrowpath-simbolo.svg" alt=""><span>TomorrowPath</span></div>
+    <p class="wf-nav__group">Rituais</p>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Hoje</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Semana</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Mês</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Ano</a>
+    <p class="wf-nav__group">Áreas</p>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Dinheiro</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Tempo</a>
+    <a class="wf-nav__item" aria-current="page"><i class="wf-ico"></i>Metas</a>
+    <a class="wf-nav__item"><i class="wf-ico"></i>Salas</a>
+  </nav>
+  <div>
+    <div class="wf-strip" aria-hidden="true"><span><i class="wf-ico"></i>Dinheiro</span><span><i class="wf-ico"></i>Tempo</span><span aria-current="page"><i class="wf-ico"></i>Metas</span><span><i class="wf-ico"></i>Salas</span></div>
+    <main class="wf-main" id="conteudo">
+      <div class="wf-page">
+
+        <section class="wf-zone wf-enter" aria-labelledby="manchete">
+          <p class="wf-tag"><b>1</b>Manchete: o objeto pequeno, a resposta grande</p>
+          <p class="wf-kicker"><a>Metas</a> › Cultura</p>
+          <h1 class="wf-headline wf-headline--long" id="manchete"><span class="meta-name">Ler 24 livros em 2026</span>No ritmo: faltam 5 livros em 10 semanas.</h1>
+        </section>
+
+        <section class="wf-zone wf-enter wf-enter--2" aria-label="Percurso da meta">
+          <p class="wf-tag wf-tag--hero"><b>2</b>Protagonista: o caminho até o horizonte, capas nos marcos</p>
+          <div class="wf-hero">
+            <p class="wf-hero__label wf-hero__label--br"><strong>2 · Protagonista.</strong> O caminho sobe até o horizonte (ilustração B4, Metas). Capas dos livros nos marcos.</p>
+            <div class="meta-path" aria-hidden="true">
+              <svg viewBox="0 0 1000 300" preserveAspectRatio="none">
+                <line x1="0" y1="60" x2="1000" y2="60" stroke="currentColor" stroke-width="2"/>
+                <path d="M30 270 C 160 255, 220 235, 300 230 S 470 190, 550 180 S 720 130, 780 120 L 820 110" stroke="currentColor" stroke-width="4"/>
+                <path d="M820 110 L 960 60" stroke="currentColor" stroke-width="2" stroke-dasharray="8 8"/>
+                <line x1="830" y1="40" x2="830" y2="150" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 5"/>
+              </svg>
+              <div class="meta-slack"></div>
+              <div class="meta-sun"></div>
+              <span class="meta-pt meta-dot" style="--x:3;--y:90"></span>
+              <span class="meta-pt meta-dot" style="--x:30;--y:76.7"></span>
+              <span class="meta-pt meta-dot" style="--x:55;--y:60"></span>
+              <span class="meta-pt meta-dot" style="--x:78;--y:40"></span>
+              <span class="meta-pt meta-dot meta-dot--here" style="--x:82;--y:36.7"></span>
+              <span class="meta-pt meta-dot meta-dot--end" style="--x:96;--y:20"></span>
+              <span class="meta-cover" style="--x:30;--y:76.7"><span class="wf-cover"></span></span>
+              <span class="meta-cover" style="--x:55;--y:60"><span class="wf-cover"></span></span>
+              <span class="meta-cover meta-hide-sm" style="--x:78;--y:40"><span class="wf-cover"></span></span>
+              <span class="meta-lbl tabular-nums" style="--x:30;--y:76.7"><b>6</b>14/03</span>
+              <span class="meta-lbl tabular-nums" style="--x:55;--y:60"><b>12</b>21/06</span>
+              <span class="meta-lbl tabular-nums" style="--x:82;--y:36.7"><b>19, aqui</b><span class="meta-hide-sm">ritmo 19,5</span></span>
+              <span class="meta-lbl tabular-nums" style="--x:94;--y:20"><b>24</b>31/12</span>
+              <div class="meta-strip"><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span><span class="wf-cover"></span></div>
+            </div>
+          </div>
+          <p class="wf-collapsed">Percurso em tabela: marcos, datas, ritmo e folga (equivalente em texto)</p>
+        </section>
+
+        <section class="wf-zone wf-enter wf-enter--3" aria-label="Próximo passo">
+          <p class="wf-tag"><b>3</b>Próximo passo</p>
+          <div class="wf-next">
+            <div class="wf-media">
+              <span class="wf-cover wf-cover--lg"></span>
+              <div>
+                <p class="wf-next__what">Lendo agora: Grande Sertão: Veredas, 62%</p>
+                <p class="wf-next__meta">Para o 24º até 31/12: um livro a cada 2 semanas.</p>
+              </div>
+            </div>
+            <button class="button button--primary" type="button">Ver se cabe</button>
+          </div>
+        </section>
+
+        <div class="wf-grid meta-support">
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>4</b>Apoio: quanto pede e se cabe</p>
+            <div class="meta-numbers">
+              <div><p class="tabular-nums">4 h</p><p class="wf-muted">por semana</p></div>
+              <div><p class="tabular-nums">R$ 90</p><p class="wf-muted">por mês</p></div>
+            </div>
+            <p style="margin-top:var(--space-4)"><span class="meta-pill"><i class="wf-ico wf-ico--round" style="width:14px;height:14px"></i>Tempo: não cabe por 2 h</span></p>
+            <p class="wf-muted" style="margin-top:var(--space-1)">Somada às outras metas ativas, pede 12 h; livres são 10 h.</p>
+            <p style="margin-top:var(--space-3)"><span class="meta-pill"><i class="wf-ico wf-ico--round" style="width:14px;height:14px"></i>Dinheiro: cabe</span></p>
+            <p class="wf-collapsed" style="margin-top:var(--space-3)">Ver a conta e a sugestão (usar 4 h do RPG)</p>
+          </section>
+          <section class="wf-support">
+            <p class="wf-tag wf-tag--support"><b>5</b>Apoio: de onde vem</p>
+            <div class="wf-row"><span>Contagem</span><span>Reading Room</span></div>
+            <div class="wf-row"><span>Hábito ligado</span><span>Leitura, força 58%</span></div>
+            <div class="wf-row"><span>Folga</span><span>1 livro para cada lado</span></div>
+          </section>
+          <section class="wf-support meta-wide">
+            <p class="wf-tag wf-tag--support"><b>6</b>Só na tela larga: marcos em lista</p>
+            <div class="wf-row"><span>6 livros</span><span class="tabular-nums">14/03</span></div>
+            <div class="wf-row"><span>12 livros</span><span class="tabular-nums">21/06</span></div>
+            <div class="wf-row"><span>18 livros</span><span class="tabular-nums">03/10</span></div>
+            <div class="wf-row"><span>24 livros</span><span class="tabular-nums">até 31/12</span></div>
+          </section>
+        </div>
+
+        <div class="meta-actions">
+          <button class="button button--secondary" type="button">Mudar a meta</button>
+          <button class="button button--ghost" type="button">Mais ações: tirar prazo, pausar, desistir</button>
+        </div>
+
+      </div>
+    </main>
+    <nav class="wf-bottom" aria-label="Rituais"><span><i class="wf-ico"></i>Hoje</span><span><i class="wf-ico"></i>Semana</span><span><i class="wf-ico"></i>Mês</span><span><i class="wf-ico"></i>Ano</span></nav>
+  </div>
+</div>
+</body>
+</html>

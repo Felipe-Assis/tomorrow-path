@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1440">
+  <title>Hoje</title><link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css"><link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+  
+  
+  
+  
+  
+  <style>
+    html, body { margin: 0; padding: 0; background: #E8EEEA; }
+    .font-serif { font-family: 'Newsreader', Georgia, serif; font-optical-sizing: auto; }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .hairline { border-color: rgba(83, 102, 95, 0.22); }
+    .hairline-soft { border-color: rgba(83, 102, 95, 0.14); }
+    /* Horizonte: posições em % do trecho 07:00–23:00 (16 h). 1 h = 6,25 %. */
+    .ev-1 { left: 12.5%;  width: 4.6875%; }
+    .ev-2 { left: 25%;    width: 6.25%; }
+    .ev-3 { left: 50%;    width: 9.375%; }
+    .ev-4 { left: 81.25%; width: 12.5%; }
+    .agora { left: 10.4167%; }
+    .passado { width: 10.4167%; }
+    .arco { border-top-left-radius: 9999px; border-top-right-radius: 9999px; }
+    iconify-icon { display: inline-block; vertical-align: middle; }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Inter, system-ui, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.absolute{position:absolute}.relative{position:relative}.inset-y-0{top:0px;bottom:0px}.bottom-2{bottom:0.5rem}.left-0{left:0px}.top-2{top:0.5rem}.bottom-0{bottom:0px}.bottom-\[40px\]{bottom:40px}.bottom-\[46px\]{bottom:46px}.bottom-\[98px\]{bottom:98px}.left-8{left:2rem}.right-0{right:0px}.right-8{right:2rem}.top-0{top:0px}.top-3{top:0.75rem}.top-4{top:1rem}.col-span-6{grid-column:span 6 / span 6}.col-span-5{grid-column:span 5 / span 5}.col-span-7{grid-column:span 7 / span 7}.mx-3{margin-left:0.75rem;margin-right:0.75rem}.my-5{margin-top:1.25rem;margin-bottom:1.25rem}.mb-9{margin-bottom:2.25rem}.mb-10{margin-bottom:2.5rem}.mb-12{margin-bottom:3rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.mt-0\.5{margin-top:0.125rem}.mt-1\.5{margin-top:0.375rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-4{margin-top:1rem}.mt-1{margin-top:0.25rem}.mt-6{margin-top:1.5rem}.ml-\[25px\]{margin-left:25px}.mt-2\.5{margin-top:0.625rem}.mb-6{margin-bottom:1.5rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.h-9{height:2.25rem}.h-\[184px\]{height:184px}.h-\[18px\]{height:18px}.h-\[44px\]{height:44px}.h-\[46px\]{height:46px}.h-\[6px\]{height:6px}.h-px{height:1px}.h-\[104px\]{height:104px}.h-\[10px\]{height:10px}.h-\[172px\]{height:172px}.min-h-\[1080px\]{min-height:1080px}.w-\[1440px\]{width:1440px}.w-\[208px\]{width:208px}.w-\[2px\]{width:2px}.w-\[18px\]{width:18px}.w-px{width:1px}.w-\[10px\]{width:10px}.w-\[124px\]{width:124px}.w-\[72px\]{width:72px}.min-w-0{min-width:0px}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-x-full{--tw-translate-x:-100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.translate-y-\[3px\]{--tw-translate-y:3px;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.select-none{-webkit-user-select:none;user-select:none}.grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-3{gap:0.75rem}.gap-2{gap:0.5rem}.gap-4{gap:1rem}.gap-2\.5{gap:0.625rem}.gap-8{gap:2rem}.gap-1\.5{gap:0.375rem}.gap-5{gap:1.25rem}.gap-\[5px\]{gap:5px}.gap-x-16{column-gap:4rem}.gap-x-8{column-gap:2rem}.gap-x-10{column-gap:2.5rem}.space-y-0\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.125rem * var(--tw-space-y-reverse))}.divide-y > :not([hidden]) ~ :not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px * calc(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px * var(--tw-divide-y-reverse))}.overflow-hidden{overflow:hidden}.whitespace-nowrap{white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-\[4px\]{border-radius:4px}.rounded-md{border-radius:0.375rem}.rounded-\[2px\]{border-radius:2px}.rounded-t-\[3px\]{border-top-left-radius:3px;border-top-right-radius:3px}.border{border-width:1px}.border-\[1\.5px\]{border-width:1.5px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-stone\/60{border-color:rgb(83 102 95 / 0.6)}.border-gold{--tw-border-opacity:1;border-color:rgb(200 164 92 / var(--tw-border-opacity, 1))}.border-plasma{--tw-border-opacity:1;border-color:rgb(76 194 255 / var(--tw-border-opacity, 1))}.border-stone\/50{border-color:rgb(83 102 95 / 0.5)}.bg-bruma{--tw-bg-opacity:1;background-color:rgb(232 238 234 / var(--tw-bg-opacity, 1))}.bg-euc{--tw-bg-opacity:1;background-color:rgb(53 105 91 / var(--tw-bg-opacity, 1))}.bg-bruma\/60{background-color:rgb(232 238 234 / 0.6)}.bg-ink{--tw-bg-opacity:1;background-color:rgb(33 63 56 / var(--tw-bg-opacity, 1))}.bg-stone\/35{background-color:rgb(83 102 95 / 0.35)}.bg-surface{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-stone{--tw-bg-opacity:1;background-color:rgb(83 102 95 / var(--tw-bg-opacity, 1))}.bg-surface\/60{background-color:rgb(255 255 255 / 0.6)}.p-2{padding:0.5rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-16{padding-left:4rem;padding-right:4rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.pb-8{padding-bottom:2rem}.pl-3{padding-left:0.75rem}.pr-2{padding-right:0.5rem}.pt-7{padding-top:1.75rem}.pb-1{padding-bottom:0.25rem}.pb-16{padding-bottom:4rem}.pt-12{padding-top:3rem}.pt-5{padding-top:1.25rem}.pt-0\.5{padding-top:0.125rem}.pt-4{padding-top:1rem}.pb-2{padding-bottom:0.5rem}.pb-4{padding-bottom:1rem}.text-right{text-align:right}.font-sans{font-family:Inter, system-ui, sans-serif}.font-serif{font-family:Newsreader, Georgia, serif}.text-\[14px\]{font-size:14px}.text-\[15px\]{font-size:15px}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[12px\]{font-size:12px}.text-\[13px\]{font-size:13px}.text-\[16px\]{font-size:16px}.text-\[36px\]{font-size:36px}.text-\[56px\]{font-size:56px}.text-\[34px\]{font-size:34px}.text-\[20px\]{font-size:20px}.text-\[22px\]{font-size:22px}.text-\[24px\]{font-size:24px}.text-\[40px\]{font-size:40px}.font-medium{font-weight:500}.leading-none{line-height:1}.leading-tight{line-height:1.25}.tracking-\[-0\.01em\]{letter-spacing:-0.01em}.text-ink{--tw-text-opacity:1;color:rgb(33 63 56 / var(--tw-text-opacity, 1))}.text-stone\/80{color:rgb(83 102 95 / 0.8)}.text-euc{--tw-text-opacity:1;color:rgb(53 105 91 / var(--tw-text-opacity, 1))}.text-stone{--tw-text-opacity:1;color:rgb(83 102 95 / var(--tw-text-opacity, 1))}.text-stone\/60{color:rgb(83 102 95 / 0.6)}.text-bruma{--tw-text-opacity:1;color:rgb(232 238 234 / var(--tw-text-opacity, 1))}.decoration-stone\/40{-webkit-text-decoration-color:rgb(83 102 95 / 0.4);text-decoration-color:rgb(83 102 95 / 0.4)}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.hover\:text-ink:hover{--tw-text-opacity:1;color:rgb(33 63 56 / var(--tw-text-opacity, 1))}.group:hover .group-hover\:underline{-webkit-text-decoration-line:underline;text-decoration-line:underline}</style></head>
+<body>
+  <div class="w-[1440px] min-h-[1080px] flex font-sans text-ink antialiased bg-bruma">
+
+    <!-- Navegação lateral -->
+    <nav class="w-[208px] shrink-0 border-r hairline-soft px-5 pt-7 pb-8 flex flex-col">
+      <div class="font-serif text-[15px] text-stone/80 pl-3 mb-9 select-none">Mirante</div>
+
+      <ul class="space-y-0.5 text-[14px]">
+        <li>
+          <a id="nav-hoje" href="#hoje" class="relative flex items-center gap-3 h-9 pl-3 pr-2 rounded text-ink font-medium">
+            <span class="absolute left-0 top-2 bottom-2 w-[2px] rounded bg-euc"></span>
+            <span class="text-euc" style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></g></svg></span>
+            <span>Hoje</span>
+          </a>
+        </li>
+        <li>
+          <a id="nav-semana" href="#semana" class="flex items-center gap-3 h-9 pl-3 pr-2 rounded text-stone hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 2v3m8-3v3"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"></path></g></svg></span>
+            <span>Semana</span>
+          </a>
+        </li>
+        <li>
+          <a id="nav-mes" href="#mes" class="flex items-center gap-3 h-9 pl-3 pr-2 rounded text-stone hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 2v3m8-3v3"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path></g></svg></span>
+            <span>Mês</span>
+          </a>
+        </li>
+        <li>
+          <a id="nav-ano" href="#ano" class="flex items-center gap-3 h-9 pl-3 pr-2 rounded text-stone hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M16 2v3M3 9h18M8 2v3m9 8h-6m2 4H7m0-4h.01M17 17h.01"></path></g></svg></span>
+            <span>Ano</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="border-t hairline-soft my-5 mx-3"></div>
+
+      <ul class="space-y-0.5 text-[14px]">
+        <li>
+          <a id="nav-dinheiro" href="#dinheiro" class="flex items-center gap-3 h-9 pl-3 pr-2 rounded text-stone hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></g></svg></span>
+            <span>Dinheiro</span>
+          </a>
+        </li>
+        <li>
+          <a id="nav-tempo" href="#tempo" class="flex items-center gap-3 h-9 pl-3 pr-2 rounded text-stone hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 22h14M5 2h14m-2 20v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path></svg></span>
+            <span>Tempo</span>
+          </a>
+        </li>
+        <li>
+          <a id="nav-metas" href="#metas" class="flex items-center gap-3 h-9 pl-3 pr-2 rounded text-stone hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></g></svg></span>
+            <span>Metas</span>
+          </a>
+        </li>
+        <li>
+          <a id="nav-salas" href="#salas" class="flex items-center gap-3 h-9 pl-3 pr-2 rounded text-stone hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10 21H2m8-18H7a2 2 0 0 0-2 2v16m9-9h.01"></path><path d="M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992zm3 0h-3"></path></g></svg></span>
+            <span>Salas</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <!-- Conteúdo -->
+    <main class="flex-1 min-w-0 px-16 pt-12 pb-16">
+
+      <!-- Cabeçalho -->
+      <header class="mb-10">
+        <h1 class="font-serif text-[56px] leading-none tracking-[-0.01em] text-ink">Hoje</h1>
+        <p class="mt-3 text-[16px] text-stone">Sábado, 24 de outubro</p>
+      </header>
+
+      <!-- Linha do horizonte do dia -->
+      <section aria-label="Linha do horizonte do dia" class="mb-12">
+        <div class="flex items-end justify-between mb-4 px-1">
+          <div>
+            <p class="font-serif text-[36px] leading-none text-ink tnum">Livre: 3 h 20</p>
+            <p class="mt-2 text-[14px] text-stone">depois de 30% de folga</p>
+          </div>
+          <p class="text-[13px] text-stone tnum pb-1">07:00 acordar · 23:00 dormir</p>
+        </div>
+
+        <div class="relative h-[184px] bg-surface rounded-md border hairline-soft overflow-hidden">
+          <!-- trilha 07:00–23:00 -->
+          <div class="absolute inset-y-0 left-8 right-8">
+
+            <!-- tempo já passado: um véu leve de bruma sobre o céu -->
+            <div class="passado absolute left-0 top-0 bottom-[46px] bg-bruma/60"></div>
+
+            <!-- marcas de hora -->
+            <div class="absolute left-0 right-0 bottom-[46px] h-px bg-stone/35"></div>
+            <div class="absolute left-0 right-0 bottom-0 h-[46px] text-[11px] text-stone/80 tnum">
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:0%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">07</span><span class="text-[10px] text-stone/60 leading-none mt-0.5">acordar</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:6.25%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">08</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:12.5%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">09</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:18.75%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">10</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:25%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">11</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:31.25%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">12</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:37.5%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">13</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:43.75%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">14</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:50%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">15</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:56.25%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">16</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:62.5%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">17</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:68.75%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">18</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:75%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">19</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:81.25%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">20</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:87.5%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">21</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:93.75%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">22</span></span>
+              <span class="absolute -translate-x-1/2 flex flex-col items-center" style="left:100%"><span class="w-px h-[6px] bg-stone/35"></span><span class="mt-1.5">23</span><span class="text-[10px] text-stone/60 leading-none mt-0.5">dormir</span></span>
+            </div>
+
+            <!-- eventos: bloco sólido sobre a linha, rótulo apoiado logo acima -->
+            <div class="ev-1 absolute bottom-[46px] h-[44px] bg-euc rounded-t-[3px]"></div>
+            <div class="ev-1 absolute bottom-[98px] whitespace-nowrap leading-tight">
+              <p class="text-[13px] text-ink font-medium">Caminhada</p>
+              <p class="text-[12px] text-stone tnum">09:00–09:45</p>
+            </div>
+
+            <div class="ev-2 absolute bottom-[46px] h-[44px] bg-euc rounded-t-[3px]"></div>
+            <div class="ev-2 absolute bottom-[98px] whitespace-nowrap leading-tight">
+              <p class="text-[13px] text-ink font-medium">Almoço com a família</p>
+              <p class="text-[12px] text-stone tnum">11:00–12:00</p>
+            </div>
+
+            <div class="ev-3 absolute bottom-[46px] h-[44px] bg-euc rounded-t-[3px]"></div>
+            <div class="ev-3 absolute bottom-[98px] whitespace-nowrap leading-tight">
+              <p class="text-[13px] text-ink font-medium">Conserto do carro</p>
+              <p class="text-[12px] text-stone tnum">15:00–16:30</p>
+            </div>
+
+            <div class="ev-4 absolute bottom-[46px] h-[44px] bg-euc rounded-t-[3px]"></div>
+            <div class="ev-4 absolute bottom-[98px] whitespace-nowrap leading-tight">
+              <p class="text-[13px] text-ink font-medium">Jogo do campeonato (TV)</p>
+              <p class="text-[12px] text-stone tnum">20:00–22:00</p>
+            </div>
+
+            <!-- agora -->
+            <div class="agora absolute top-4 bottom-[40px] w-px bg-ink"></div>
+            <div class="agora absolute top-3 -translate-x-full pr-2 text-right leading-tight whitespace-nowrap">
+              <p class="text-[12px] text-ink font-medium">agora</p>
+              <p class="text-[12px] text-stone tnum">08:40</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarefas + Dinheiro -->
+      <div class="grid grid-cols-12 gap-x-16 mb-12">
+
+        <section aria-label="Tarefas de hoje" class="col-span-6 border-t hairline pt-5">
+          <h2 class="text-[14px] text-stone mb-5">Tarefas de hoje</h2>
+          <ul class="divide-y hairline-soft">
+            <li class="flex items-baseline gap-4 py-3.5">
+              <span class="shrink-0 w-[18px] h-[18px] rounded-[4px] border-[1.5px] border-stone/60 translate-y-[3px]" role="checkbox" aria-checked="false" aria-label="Pagar IPVA"></span>
+              <span class="flex-1 text-[15px] text-ink">Pagar IPVA</span>
+              <span class="text-[13px] text-stone tnum">vence 30/10</span>
+            </li>
+            <li class="flex items-baseline gap-4 py-3.5">
+              <span class="shrink-0 w-[18px] h-[18px] rounded-[4px] border-[1.5px] border-stone/60 translate-y-[3px]" role="checkbox" aria-checked="false" aria-label="Responder orçamento do eletricista"></span>
+              <span class="flex-1 text-[15px] text-ink">Responder orçamento do eletricista</span>
+            </li>
+            <li class="flex items-baseline gap-4 py-3.5">
+              <span class="shrink-0 w-[18px] h-[18px] rounded-[4px] border-[1.5px] border-stone/60 translate-y-[3px]" role="checkbox" aria-checked="false" aria-label="Separar livros para doar"></span>
+              <span class="flex-1 text-[15px] text-ink">Separar livros para doar</span>
+            </li>
+          </ul>
+          <a id="link-adicionar-tarefa" href="#adicionar-tarefa" class="inline-flex items-center gap-2 mt-4 text-[14px] text-euc hover:text-ink">
+            <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7v14"></path></svg></span>
+            <span>Adicionar tarefa</span>
+          </a>
+        </section>
+
+        <section aria-label="Dinheiro em outubro" class="col-span-6 border-t hairline pt-5">
+          <h2 class="text-[14px] text-stone mb-5">Dinheiro em outubro</h2>
+
+          <div class="flex items-start justify-between gap-8">
+            <div>
+              <p class="text-[13px] text-stone">Fatura atual</p>
+              <p class="font-serif text-[34px] leading-none mt-1.5 text-ink tnum">R$ 4.312,80</p>
+              <p class="mt-2 text-[13px] text-stone tnum">R$ 1.180,00 de parcelas antigas</p>
+            </div>
+            <div class="text-right text-[13px] text-stone tnum pt-0.5">
+              <p>fecha em 28/10</p>
+              <p class="mt-1 text-ink">vence em 05/11 <span class="text-stone">· próximo vencimento</span></p>
+            </div>
+          </div>
+
+          <div class="mt-6 grid grid-cols-2 gap-x-8 text-[15px] tnum">
+            <div class="flex items-center gap-2.5">
+              <span class="text-stone" style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17m10 0H7V7"></path></svg></span>
+              <span class="text-ink">+ R$ 12.400,00</span>
+              <span class="text-stone text-[13px]">entradas</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-stone" style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h10v10M7 17L17 7"></path></svg></span>
+              <span class="text-ink">− R$ 9.870,35</span>
+              <span class="text-stone text-[13px]">saídas</span>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-4 border-t hairline-soft">
+            <p class="flex items-start gap-2.5 text-[14px] text-ink">
+              <span class="text-stone translate-y-[3px]" style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"></path></svg></span>
+              <span class="tnum">Restaurantes passou do limite: R$ 812,40 de R$ 600,00.</span>
+            </p>
+            <a id="link-revisar-lancamentos" href="#dinheiro-revisar" class="inline-flex items-center gap-1.5 mt-2.5 ml-[25px] text-[14px] text-euc hover:text-ink">
+              <span>4 lançamentos para revisar</span>
+              <span style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7l7 7l-7 7"></path></svg></span>
+            </a>
+          </div>
+        </section>
+      </div>
+
+      <!-- Salas + Uma meta -->
+      <div class="grid grid-cols-12 gap-x-16">
+
+        <section aria-label="Salas" class="col-span-7 border-t hairline pt-5">
+          <h2 class="text-[14px] text-stone mb-6">Salas</h2>
+          <div class="grid grid-cols-2 gap-x-10">
+
+            <a id="link-sala-livros" href="#salas-livros" class="group flex items-end gap-5">
+              <div class="arco shrink-0 w-[124px] h-[172px] border border-gold bg-surface/60 flex items-end justify-center pb-4">
+                <div class="w-[72px] h-[104px] bg-ink rounded-[2px] flex items-end p-2">
+                  <span class="font-serif text-[10px] leading-tight text-bruma">Grande Sertão: Veredas</span>
+                </div>
+              </div>
+              <div class="pb-2">
+                <p class="text-[12px] text-stone">Reading Room · Livros</p>
+                <p class="mt-3 text-[12px] text-stone">Lendo</p>
+                <p class="font-serif text-[20px] leading-tight text-ink mt-0.5 group-hover:underline decoration-stone/40">Grande Sertão: Veredas</p>
+                <p class="mt-1.5 text-[14px] text-ink tnum">62% lido</p>
+              </div>
+            </a>
+
+            <a id="link-sala-jogos" href="#salas-jogos" class="group flex items-end gap-5">
+              <div class="arco shrink-0 w-[124px] h-[172px] border border-plasma bg-surface/60 flex items-end justify-center pb-4">
+                <div class="w-[72px] h-[104px] bg-stone rounded-[2px] flex items-end p-2">
+                  <span class="font-serif text-[10px] leading-tight text-bruma">Hollow Knight: Silksong</span>
+                </div>
+              </div>
+              <div class="pb-2">
+                <p class="text-[12px] text-stone">Gaming Room · Jogos</p>
+                <p class="mt-3 text-[12px] text-stone">Jogando</p>
+                <p class="font-serif text-[20px] leading-tight text-ink mt-0.5 group-hover:underline decoration-stone/40">Hollow Knight: Silksong</p>
+                <p class="mt-1.5 text-[14px] text-ink tnum">18 h · 41% das conquistas</p>
+              </div>
+            </a>
+          </div>
+        </section>
+
+        <section aria-label="Uma meta" class="col-span-5 border-t hairline pt-5">
+          <h2 class="text-[14px] text-stone mb-6">Uma meta</h2>
+          <a id="link-meta-livros" href="#metas-ler-24-livros" class="group block">
+            <p class="font-serif text-[22px] leading-tight text-ink group-hover:underline decoration-stone/40">Ler 24 livros em 2026</p>
+            <p class="font-serif text-[40px] leading-none text-ink mt-4 tnum">19 <span class="text-stone text-[24px]">de 24</span></p>
+            <!-- 24 marcas, uma por livro: escala visível -->
+            <div class="mt-4 flex gap-[5px]" aria-hidden="true">
+              <span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] bg-euc"></span><span class="w-[10px] h-[10px] rounded-[2px] border border-stone/50"></span><span class="w-[10px] h-[10px] rounded-[2px] border border-stone/50"></span><span class="w-[10px] h-[10px] rounded-[2px] border border-stone/50"></span><span class="w-[10px] h-[10px] rounded-[2px] border border-stone/50"></span><span class="w-[10px] h-[10px] rounded-[2px] border border-stone/50"></span>
+            </div>
+            <p class="mt-4 flex items-center gap-2 text-[14px] text-ink">
+              <span class="text-euc" style="display:inline-block;vertical-align:-0.125em;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 6L9 17l-5-5"></path></svg></span>
+              <span>no ritmo</span>
+              <span class="text-stone">· cerca de 4 h por semana</span>
+            </p>
+          </a>
+        </section>
+      </div>
+
+    </main>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interações — TomorrowPath</title>
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="icon" href="../../../assets/brand/favicon.svg">
+<link rel="stylesheet" href="_padrao.css">
+<style>
+  .intro { display: grid; gap: var(--space-2); max-width: 64ch; }
+  .intro h1 { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-4); line-height: 1.1; }
+  .intro p { color: var(--fg-muted); }
+  .list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .item { display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: baseline; padding: var(--space-3) var(--space-4); border: var(--line-width) solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .item__n { font-family: var(--font-display); font-size: var(--step-2); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .item a { font-weight: var(--weight-medium); color: var(--accent-text); }
+  .item p { margin: 0; color: var(--fg-muted); font-size: var(--step--1); }
+  .rules { display: grid; gap: var(--space-2); margin: 0; padding: 0 0 0 1.2em; font-size: var(--step--1); color: var(--fg-muted); max-width: 72ch; }
+  .rules b { color: var(--fg); font-weight: var(--weight-medium); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+</svg>
+<main class="proto">
+  <div class="proto-bar">
+    <span><b>Interações e retorno</b> · protótipos da X1 · iteração 3</span>
+    <nav><button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button></nav>
+  </div>
+  <section class="intro">
+    <h1>Cinco interações sobre recortes reais das telas</h1>
+    <p>Cada protótipo aplica o padrão escrito em <code>docs/brainstorm/03-interacoes.md</code> (seção 6) a um pedaço de uma tela v2, sem editar a tela. O CSS e o JS do padrão estão em <code>_padrao.css</code> e <code>_padrao.js</code>, que são o que entraria no ui-kit.</p>
+  </section>
+  <ol class="list">
+    <li class="item"><span class="item__n">01</span><div><a href="01-horizonte-detalhe.html">Blocos do horizonte com detalhe</a><p>Dica no hover e no foco, setas entre os blocos, lista ↔ horizonte, folha no toque, manchete que conta e recalcula ao marcar tarefa.</p></div></li>
+    <li class="item"><span class="item__n">02</span><div><a href="02-dia-do-calendario.html">Dia do calendário</a><p>Dica da célula também no foco, grade pelas setas, clique troca o painel; no celular, folha do dia com a estrutura fixa.</p></div></li>
+    <li class="item"><span class="item__n">03</span><div><a href="03-portal-semana.html">Portal da Semana com a % do dia</a><p>Portais que enchem ao entrar, % no céu no hover e no foco, horas por classe na dica, legenda que destaca a classe nos sete portais e fixa com clique.</p></div></li>
+    <li class="item"><span class="item__n">04</span><div><a href="04-marco-do-ano.html">Marco do Ano</a><p>Bandeiras focáveis com dica; clique abre a folha com a origem e uma ação; colinas com o mês contra a média; o caminho se desenha ao entrar.</p></div></li>
+    <li class="item"><span class="item__n">05</span><div><a href="05-toast-desfazer.html">Encerrar o dia com desfazer</a><p>Aviso com Desfazer por 8 s que pausa no hover; o desfazer sobrevive ao aviso (menu e Ctrl+Z); hábito responde no lugar com a força contando.</p></div></li>
+  </ol>
+  <ul class="rules">
+    <li><b>Hover e foco são o mesmo evento.</b> O que um mostra, o outro mostra. Toque abre folha.</li>
+    <li><b>Dica não tem botão.</b> Precisou de ação ou link, é folha.</li>
+    <li><b>O que fica na tela responde no lugar; o que sai ganha aviso com desfazer.</b></li>
+    <li><b>Conta só tempo e contagens, uma vez.</b> Dinheiro aparece pronto.</li>
+    <li><b>Movimento só com <code>prefers-reduced-motion: no-preference</code>.</b></li>
+  </ul>
+</main>
+<script src="_padrao.js"></script>
+</body>
+</html>

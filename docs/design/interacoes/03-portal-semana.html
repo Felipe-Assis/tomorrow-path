@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal da Semana — TomorrowPath</title>
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="icon" href="../../../assets/brand/favicon.svg">
+<link rel="stylesheet" href="_padrao.css">
+<style>
+  /* Recorte da Semana (semana.html v2): manchete e os sete portais. O que muda: o portal é um
+     <button> que diz a % do dia no hover e no foco (no lugar e na dica), entra se enchendo, e a
+     legenda destaca a classe em todos os portais. As formas preenchidas usam o pastel (§11). */
+  .headline { display: grid; gap: var(--space-2); }
+  .headline__kicker { color: var(--fg-muted); font-size: var(--step-0); }
+  .headline__kicker b { color: var(--fg); font-weight: var(--weight-medium); }
+  .headline__title { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-5); line-height: 1.05; letter-spacing: -0.01em; max-width: 22ch; text-wrap: balance; }
+  .headline__sub { color: var(--fg-muted); font-size: var(--step-1); }
+  .headline__sub b { color: var(--fg); font-weight: var(--weight-regular); }
+  @media (max-width: 719px) { .headline__title { font-size: var(--step-3); } .headline__sub { font-size: var(--step-0); } }
+
+  .stage { display: grid; gap: var(--space-4); padding: var(--space-5) var(--space-5) var(--space-4); border-radius: var(--radius-lg); background: var(--surface); border: var(--line-width) solid var(--border); }
+  .sj { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .sj__d { display: grid; grid-template-rows: 28px auto auto auto; justify-items: center; align-content: start; gap: var(--space-1); text-align: center; }
+  .sj__marks { display: flex; align-items: end; gap: 2px; }
+  .sj__mark { display: inline-flex; align-items: center; gap: 2px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 var(--line-width) var(--border-strong); background: var(--surface-2); color: var(--fg); font: inherit; font-size: var(--step--1); white-space: nowrap; cursor: pointer; }
+  .sj__mark .icon { width: 16px; height: 16px; }
+  /* O portal é um botão: mesma janela, sem casca. */
+  .sj__win { position: relative; display: block; width: 100%; max-width: 128px; aspect-ratio: 5 / 7; margin: 0; padding: 0; border: var(--line-strong) solid var(--border-strong); border-radius: var(--radius-arch); background: var(--horizon-sky); overflow: hidden; cursor: pointer; }
+  .sj__win:hover { border-color: var(--fg); }
+  /* O chão: uma pilha que sobe de baixo. Entra com transform (não height), em cascata. */
+  .sj__fill { position: absolute; inset: 0; display: flex; flex-direction: column-reverse; }
+  .sj__seg { display: block; flex: none; height: calc(var(--h) * 100%); border-top: 2px solid var(--horizon-sky); background: var(--cat-pastel); }
+  .sj__ground { position: absolute; inset: auto 0 calc(var(--busy) * 100%) 0; height: var(--line-strong); background: var(--horizon-line); }
+  .sj__d--hoje .sj__win { border-color: var(--accent); box-shadow: 0 0 0 var(--line-width) var(--accent); }
+  .sj__sun { position: absolute; left: 50%; bottom: calc(var(--busy) * 100% + var(--line-strong)); width: 40px; height: 20px; margin-left: -20px; border-radius: 40px 40px 0 0; background: var(--horizon-sun); }
+  .sj__d--futuro .sj__win { border-style: dashed; }
+  .sj__d--futuro .sj__seg { opacity: 0.55; }
+  /* A % do dia aparece no céu do portal no hover e no foco (retorno no lugar); a dica traz o resto. */
+  .sj__pct { position: absolute; top: 14%; left: 0; right: 0; text-align: center; font-family: var(--font-display); font-size: var(--step-2); font-variant-numeric: tabular-nums; color: var(--fg); opacity: 0; }
+  .sj__win:hover .sj__pct, .sj__win:focus-visible .sj__pct { opacity: 1; }
+  .sj__name { font-size: var(--step-0); }
+  .sj__name b { font-weight: var(--weight-semibold); }
+  .sj__today { margin-left: var(--space-1); padding: 0 var(--space-1); border-radius: var(--radius-full); background: var(--aurora-wash); color: var(--aurora-text); font-size: var(--step--1); font-weight: var(--weight-semibold); }
+  .sj__hours { font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .stage__foot { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: var(--line-width) solid var(--border); }
+  .cat-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  /* Chip da legenda como botão: fixa o destaque com aria-pressed. */
+  button.cat-chip { cursor: pointer; min-height: var(--target-min); }
+  button.cat-chip[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 var(--line-width) var(--fg); font-weight: var(--weight-semibold); }
+  @media (max-width: 719px) {
+    .stage { padding: var(--space-3); }
+    .sj { gap: var(--space-1); }
+    .sj__d { grid-template-rows: 22px auto auto auto; }
+    .sj__mark .sj__mark-text { display: none; }
+    .sj__win { max-width: 48px; border-width: var(--line-width); }
+    .sj__sun { width: 20px; height: 10px; margin-left: -10px; }
+    .sj__pct { font-size: var(--step--1); top: 10%; }
+    .sj__name { font-size: var(--step--1); }
+    .sj__today { display: block; margin: 2px 0 0; }
+    .sj__hours { font-size: 11px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sj__win { transition: border-color var(--motion-fast); }
+    .sj__pct { transition: opacity var(--motion-fast); }
+    @keyframes encher { from { transform: translateY(calc(var(--busy) * 100%)); } }
+    .sj__fill { animation: encher var(--motion-reveal) var(--ease-out) calc(300ms + var(--i) * 40ms) both; }
+    @keyframes nascer { from { opacity: 0; } }
+    .sj__sun { animation: nascer var(--motion-base) var(--ease-out) calc(300ms + 6 * 40ms + var(--motion-reveal)) both; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-classe-trabalho" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12c5 4 13 4 18 0M12 13v3"/></symbol>
+  <symbol id="i-classe-familia" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M17 15a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="i-classe-casa" viewBox="0 0 24 24"><path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"/></symbol>
+  <symbol id="i-classe-saude" viewBox="0 0 24 24"><path d="M12 21 4 13C-2 6 7-1 12 6c5-7 14 0 8 7Z"/></symbol>
+  <symbol id="i-classe-pessoal" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+  <symbol id="i-classe-dinheiro" viewBox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"/></symbol>
+  <symbol id="i-limite" viewBox="0 0 24 24"><path d="M3 8v8M21 5v14M3 12h13M16 9v6"/></symbol>
+  <symbol id="i-cal-salario-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+</svg>
+
+<main class="proto">
+  <div class="proto-bar">
+    <span><b>Protótipo 03</b> · portal da Semana com a % do dia · recorte da Semana</span>
+    <nav><a href="index.html">Todos</a><button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button></nav>
+  </div>
+
+  <section class="headline" aria-labelledby="manchete">
+    <p class="headline__kicker"><b>Semana</b> · 19 a 25 de outubro</p>
+    <h1 class="headline__title" id="manchete">A semana coube. Falta uma escolha: restaurantes.</h1>
+    <p class="headline__sub">Planejado <b class="count" data-to="1605" data-unit="hm" data-tip-text="<div class=&quot;tip__title&quot;>Planejado na semana</div><dl><dt>Trabalho</dt><dd>16 h 45</dd><dt>Casa</dt><dd>2 h 45</dd><dt>Família</dt><dd>3 h</dd><dt>Saúde</dt><dd>2 h 15</dd><dt>Pessoal</dt><dd>1 h 40</dd><dt>Dinheiro</dt><dd>20 min</dd></dl>" tabindex="0"><span aria-hidden="true">0 min</span><span class="visually-hidden">26 h 45</span></b> · <b class="count" data-to="15" data-unit="int"><span aria-hidden="true">0</span><span class="visually-hidden">15</span></b> feitos · domingo pela frente</p>
+  </section>
+
+  <section class="stage" aria-labelledby="sj-titulo" data-dim-group>
+    <h2 class="visually-hidden" id="sj-titulo">Planejado por dia, das 8 às 18</h2>
+    <ol class="sj" data-roving>
+      <li class="sj__d" style="--i:0">
+        <span class="sj__marks"></span>
+        <button type="button" class="sj__win tip-trigger" data-tip="t-seg" data-tip-sheet="s-seg" data-roving-item tabindex="0" aria-label="Segunda, 19: 38 % do dia, 3 h 45 planejadas. Trabalho 3 h 15, casa 30 min." style="--busy: .375"><span class="sj__fill"><i class="sj__seg" data-cat="vida-trabalho" data-dim-key="vida-trabalho" style="--h: .325"></i><i class="sj__seg" data-cat="vida-casa" data-dim-key="vida-casa" style="--h: .05"></i><i class="sj__ground"></i></span><span class="sj__pct" aria-hidden="true">38 %</span></button>
+        <span class="sj__name">seg <b>19</b></span>
+        <span class="sj__hours" aria-hidden="true">3 h 45</span>
+      </li>
+      <li class="sj__d" style="--i:1">
+        <span class="sj__marks"><button type="button" class="sj__mark" data-tip-text="<div class=&quot;tip__title&quot;>Freela entrou</div><dl><dt>Valor</dt><dd>R$ 1.750,00</dd><dt>Origem</dt><dd>extrato, 20/10</dd><dt>Categoria</dt><dd>Entradas › Freela</dd></dl>"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-salario-entrada"/></svg><span class="sj__mark-text">Freela</span><span class="visually-hidden"> entrou, R$ 1.750,00</span></button></span>
+        <button type="button" class="sj__win tip-trigger" data-tip="t-ter" data-tip-sheet="s-ter" data-roving-item tabindex="-1" aria-label="Terça, 20: 35 % do dia, 3 h 30 planejadas. Trabalho 2 h 45, saúde 45 min." style="--busy: .35"><span class="sj__fill"><i class="sj__seg" data-cat="vida-trabalho" data-dim-key="vida-trabalho" style="--h: .275"></i><i class="sj__seg" data-cat="vida-saude" data-dim-key="vida-saude" style="--h: .075"></i><i class="sj__ground"></i></span><span class="sj__pct" aria-hidden="true">35 %</span></button>
+        <span class="sj__name">ter <b>20</b></span>
+        <span class="sj__hours" aria-hidden="true">3 h 30</span>
+      </li>
+      <li class="sj__d" style="--i:2">
+        <span class="sj__marks"><button type="button" class="sj__mark" data-tip-text="<div class=&quot;tip__title&quot;>Restaurantes passou do limite</div><dl><dt>Gasto até 21/10</dt><dd>R$ 812,40</dd><dt>Limite</dt><dd>R$ 600,00</dd><dt>Passou</dt><dd>R$ 212,40</dd></dl>"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-limite"/></svg><span class="sj__mark-text">Limite</span><span class="visually-hidden">: Restaurantes passou do limite</span></button></span>
+        <button type="button" class="sj__win tip-trigger" data-tip="t-qua" data-tip-sheet="s-qua" data-roving-item tabindex="-1" aria-label="Quarta, 21: 66 % do dia, 6 h 35 planejadas, o dia mais cheio. Trabalho 6 h 15, casa 20 min." style="--busy: .6583"><span class="sj__fill"><i class="sj__seg" data-cat="vida-trabalho" data-dim-key="vida-trabalho" style="--h: .625"></i><i class="sj__seg" data-cat="vida-casa" data-dim-key="vida-casa" style="--h: .0333"></i><i class="sj__ground"></i></span><span class="sj__pct" aria-hidden="true">66 %</span></button>
+        <span class="sj__name">qua <b>21</b></span>
+        <span class="sj__hours" aria-hidden="true">6 h 35</span>
+      </li>
+      <li class="sj__d" style="--i:3">
+        <span class="sj__marks"></span>
+        <button type="button" class="sj__win tip-trigger" data-tip="t-qui" data-tip-sheet="s-qui" data-roving-item tabindex="-1" aria-label="Quinta, 22: 38 % do dia, 3 h 45 planejadas. Trabalho 2 h 30, família 30 min, saúde 45 min." style="--busy: .375"><span class="sj__fill"><i class="sj__seg" data-cat="vida-trabalho" data-dim-key="vida-trabalho" style="--h: .25"></i><i class="sj__seg" data-cat="vida-familia" data-dim-key="vida-familia" style="--h: .05"></i><i class="sj__seg" data-cat="vida-saude" data-dim-key="vida-saude" style="--h: .075"></i><i class="sj__ground"></i></span><span class="sj__pct" aria-hidden="true">38 %</span></button>
+        <span class="sj__name">qui <b>22</b></span>
+        <span class="sj__hours" aria-hidden="true">3 h 45</span>
+      </li>
+      <li class="sj__d" style="--i:4">
+        <span class="sj__marks"></span>
+        <button type="button" class="sj__win tip-trigger" data-tip="t-sex" data-tip-sheet="s-sex" data-roving-item tabindex="-1" aria-label="Sexta, 23: 30 % do dia, 3 h planejadas. Trabalho 2 h, pessoal 1 h." style="--busy: .3"><span class="sj__fill"><i class="sj__seg" data-cat="vida-trabalho" data-dim-key="vida-trabalho" style="--h: .2"></i><i class="sj__seg" data-cat="vida-pessoal" data-dim-key="vida-pessoal" style="--h: .1"></i><i class="sj__ground"></i></span><span class="sj__pct" aria-hidden="true">30 %</span></button>
+        <span class="sj__name">sex <b>23</b></span>
+        <span class="sj__hours" aria-hidden="true">3 h</span>
+      </li>
+      <li class="sj__d sj__d--hoje" aria-current="date" style="--i:5">
+        <span class="sj__marks"></span>
+        <button type="button" class="sj__win tip-trigger" data-tip="t-sab" data-tip-sheet="s-sab" data-roving-item tabindex="-1" aria-label="Sábado, 24, hoje: 47 % do dia, 4 h 40 planejadas. Família 1 h, casa 1 h 55, saúde 45 min, pessoal 40 min, dinheiro 20 min." style="--busy: .4667"><span class="sj__fill"><i class="sj__seg" data-cat="vida-familia" data-dim-key="vida-familia" style="--h: .1"></i><i class="sj__seg" data-cat="vida-casa" data-dim-key="vida-casa" style="--h: .1917"></i><i class="sj__seg" data-cat="vida-saude" data-dim-key="vida-saude" style="--h: .075"></i><i class="sj__seg" data-cat="vida-pessoal" data-dim-key="vida-pessoal" style="--h: .0667"></i><i class="sj__seg" data-cat="vida-dinheiro" data-dim-key="vida-dinheiro" style="--h: .0333"></i><i class="sj__ground"></i><i class="sj__sun"></i></span><span class="sj__pct" aria-hidden="true">47 %</span></button>
+        <span class="sj__name">sáb <b>24</b><span class="sj__today">hoje</span></span>
+        <span class="sj__hours" aria-hidden="true">4 h 40</span>
+      </li>
+      <li class="sj__d sj__d--futuro" style="--i:6">
+        <span class="sj__marks"></span>
+        <button type="button" class="sj__win tip-trigger" data-tip="t-dom" data-tip-sheet="s-dom" data-roving-item tabindex="-1" aria-label="Domingo, 25, ainda pela frente: 15 % do dia, 1 h 30 planejada. Família 1 h 30." style="--busy: .15"><span class="sj__fill"><i class="sj__seg" data-cat="vida-familia" data-dim-key="vida-familia" style="--h: .15"></i><i class="sj__ground"></i></span><span class="sj__pct" aria-hidden="true">15 %</span></button>
+        <span class="sj__name">dom <b>25</b></span>
+        <span class="sj__hours" aria-hidden="true">1 h 30</span>
+      </li>
+    </ol>
+    <div class="stage__foot">
+      <ul class="cat-list" aria-label="Classes de tarefa; passe ou clique para destacar">
+        <li><button type="button" class="cat-chip" data-cat="vida-trabalho" data-dim-for="vida-trabalho" data-dim-text="Trabalho: 16 h 45 na semana, 5 dias" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg>Trabalho</button></li>
+        <li><button type="button" class="cat-chip" data-cat="vida-familia" data-dim-for="vida-familia" data-dim-text="Família: 3 h na semana, 3 dias" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família</button></li>
+        <li><button type="button" class="cat-chip" data-cat="vida-casa" data-dim-for="vida-casa" data-dim-text="Casa: 2 h 45 na semana, 3 dias" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</button></li>
+        <li><button type="button" class="cat-chip" data-cat="vida-saude" data-dim-for="vida-saude" data-dim-text="Saúde: 2 h 15 na semana, 3 dias" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Saúde</button></li>
+        <li><button type="button" class="cat-chip" data-cat="vida-pessoal" data-dim-for="vida-pessoal" data-dim-text="Pessoal: 1 h 40 na semana, 2 dias" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Pessoal</button></li>
+        <li><button type="button" class="cat-chip" data-cat="vida-dinheiro" data-dim-for="vida-dinheiro" data-dim-text="Dinheiro: 20 min na semana, 1 dia" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro</button></li>
+      </ul>
+      <p data-dim-out aria-live="polite"></p>
+    </div>
+  </section>
+
+  <div class="proto-note">
+    <p><b>O que experimentar.</b> Recarregue: a manchete conta e os portais enchem, em cascata (só com movimento permitido no sistema). Passe ou dê <kbd>Tab</kbd> num portal: a % aparece no céu e a dica traz as horas por classe; <kbd>←</kbd> <kbd>→</kbd> andam entre os dias. Passe num chip da legenda: a classe fica em evidência nos sete portais e o total da semana aparece; clique fixa (<kbd>Esc</kbd> solta). As formas usam o pastel da classe; a cor cheia fica no chip. Em 390 px, tocar no portal abre a folha.</p>
+    <p>Padrão: P-01, P-02, P-04, P-05 e 6.8.</p>
+  </div>
+</main>
+
+<div hidden>
+  <div id="t-seg"><div class="tip__title">Segunda, 19</div><div class="tip__ctx">38 % do dia planejado · 3 h 45 de 10 h</div><dl><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg> Trabalho</dt><dd>3 h 15</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg> Casa</dt><dd>30 min</dd><dt>Feitos</dt><dd>3</dd><dt>Saídas</dt><dd>R$ 240,23</dd></dl></div>
+  <div id="t-ter"><div class="tip__title">Terça, 20</div><div class="tip__ctx">35 % do dia planejado · 3 h 30 de 10 h</div><dl><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg> Trabalho</dt><dd>2 h 45</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg> Saúde</dt><dd>45 min</dd><dt>Feitos</dt><dd>3</dd><dt>Saídas</dt><dd>R$ 59,99</dd></dl></div>
+  <div id="t-qua"><div class="tip__title">Quarta, 21 · o dia mais cheio</div><div class="tip__ctx">66 % do dia planejado · 6 h 35 de 10 h</div><dl><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg> Trabalho</dt><dd>6 h 15</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg> Casa</dt><dd>20 min</dd><dt>Feitos</dt><dd>2</dd><dt>Saídas</dt><dd>R$ 180,30</dd></dl></div>
+  <div id="t-qui"><div class="tip__title">Quinta, 22</div><div class="tip__ctx">38 % do dia planejado · 3 h 45 de 10 h · 19:00 aula de inglês</div><dl><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg> Trabalho</dt><dd>2 h 30</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg> Família</dt><dd>30 min</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg> Saúde</dt><dd>45 min</dd><dt>Feitos</dt><dd>2</dd></dl></div>
+  <div id="t-sex"><div class="tip__title">Sexta, 23</div><div class="tip__ctx">30 % do dia planejado · 3 h de 10 h</div><dl><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg> Trabalho</dt><dd>2 h</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg> Pessoal</dt><dd>1 h</dd><dt>Feitos</dt><dd>3</dd><dt>Saídas</dt><dd>R$ 250,60</dd></dl></div>
+  <div id="t-sab"><div class="tip__title">Sábado, 24 · hoje</div><div class="tip__ctx">47 % do dia planejado · 4 h 40 de 10 h · 20:00 jogo (TV)</div><dl><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg> Casa</dt><dd>1 h 55</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg> Família</dt><dd>1 h</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg> Saúde</dt><dd>45 min</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg> Pessoal</dt><dd>40 min</dd><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg> Dinheiro</dt><dd>20 min</dd><dt>Saídas</dt><dd>R$ 909,00</dd></dl></div>
+  <div id="t-dom"><div class="tip__title">Domingo, 25 · pela frente</div><div class="tip__ctx">15 % do dia planejado · 1 h 30 de 10 h · sem compromisso</div><dl><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg> Família</dt><dd>1 h 30</dd><dt>Tarefas</dt><dd>1</dd><dt>Sugestão</dt><dd>revisão da semana, 15 min</dd></dl></div>
+</div>
+
+<dialog class="sheet-dialog" id="s-seg" aria-labelledby="s-seg-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-seg-t">Segunda, 19 de outubro</h2><p class="sheet__ctx">38 % do dia planejado · 3 h 45 de 10 h</p><dl class="sheet__nums"><dt>Trabalho</dt><dd>3 h 15</dd><dt>Casa</dt><dd>30 min</dd><dt>Feitos</dt><dd>3</dd><dt>Saídas</dt><dd>R$ 240,23</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir o dia</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-ter" aria-labelledby="s-ter-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-ter-t">Terça, 20 de outubro</h2><p class="sheet__ctx">35 % do dia planejado · 3 h 30 de 10 h · freela entrou</p><dl class="sheet__nums"><dt>Trabalho</dt><dd>2 h 45</dd><dt>Saúde</dt><dd>45 min</dd><dt>Feitos</dt><dd>3</dd><dt>Entradas</dt><dd>R$ 1.750,00</dd><dt>Saídas</dt><dd>R$ 59,99</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir o dia</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-qua" aria-labelledby="s-qua-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-qua-t">Quarta, 21 de outubro</h2><p class="sheet__ctx">66 % do dia planejado · 6 h 35 de 10 h · o dia mais cheio</p><dl class="sheet__nums"><dt>Trabalho</dt><dd>6 h 15</dd><dt>Casa</dt><dd>20 min</dd><dt>Feitos</dt><dd>2</dd><dt>Saídas</dt><dd>R$ 180,30</dd><dt>Restaurantes</dt><dd>passou R$ 212,40</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir o dia</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-qui" aria-labelledby="s-qui-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-qui-t">Quinta, 22 de outubro</h2><p class="sheet__ctx">38 % do dia planejado · 3 h 45 de 10 h · 19:00 aula de inglês</p><dl class="sheet__nums"><dt>Trabalho</dt><dd>2 h 30</dd><dt>Família</dt><dd>30 min</dd><dt>Saúde</dt><dd>45 min</dd><dt>Feitos</dt><dd>2</dd><dt>Saídas</dt><dd>R$ 111,11</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir o dia</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-sex" aria-labelledby="s-sex-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-sex-t">Sexta, 23 de outubro</h2><p class="sheet__ctx">30 % do dia planejado · 3 h de 10 h</p><dl class="sheet__nums"><dt>Trabalho</dt><dd>2 h</dd><dt>Pessoal</dt><dd>1 h</dd><dt>Feitos</dt><dd>3</dd><dt>Saídas</dt><dd>R$ 250,60</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir o dia</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-sab" aria-labelledby="s-sab-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-sab-t">Sábado, 24 de outubro, hoje</h2><p class="sheet__ctx">47 % do dia planejado · 4 h 40 de 10 h · 20:00 jogo (TV), fora da janela</p><dl class="sheet__nums"><dt>Casa</dt><dd>1 h 55</dd><dt>Família</dt><dd>1 h</dd><dt>Saúde</dt><dd>45 min</dd><dt>Pessoal</dt><dd>40 min</dd><dt>Dinheiro</dt><dd>20 min</dd><dt>Saídas</dt><dd>R$ 909,00</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir o Hoje</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-dom" aria-labelledby="s-dom-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-dom-t">Domingo, 25 de outubro</h2><p class="sheet__ctx">15 % do dia planejado · 1 h 30 de 10 h · sem compromisso</p><dl class="sheet__nums"><dt>Família</dt><dd>1 h 30</dd><dt>Tarefas</dt><dd>1</dd><dt>Sugestão</dt><dd>revisão da semana, 15 min</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Planejar domingo</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+<script src="_padrao.js"></script>
+</body>
+</html>

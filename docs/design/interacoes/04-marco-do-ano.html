@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marco do Ano — TomorrowPath</title>
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="icon" href="../../../assets/brand/favicon.svg">
+<link rel="stylesheet" href="_padrao.css">
+<style>
+  /* Recorte do Ano › Caminho (ano.html v2). O que muda: cada bandeira é um <button> com dica no
+     hover e no foco e folha no clique (tem link, então não é dica); as colinas respondem ao
+     hover com o mês; o caminho feito se desenha uma vez ao entrar. */
+  .headline { display: grid; gap: var(--space-2); }
+  .headline__kicker { color: var(--fg-muted); font-size: var(--step-0); }
+  .headline__kicker b { color: var(--fg); font-weight: var(--weight-medium); }
+  .headline__title { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-5); line-height: 1.05; letter-spacing: -0.01em; max-width: 24ch; text-wrap: balance; }
+  .headline__sub { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); color: var(--fg-muted); font-size: var(--step-1); }
+  .headline__sub b { color: var(--fg); font-weight: var(--weight-regular); }
+  @media (max-width: 719px) { .headline__title { font-size: var(--step-3); } .headline__sub { font-size: var(--step-0); } }
+
+  /* O kit dá duas colunas ao .almanac; aqui o caminho ocupa a largura toda. */
+  .almanac { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--surface); border: var(--line-width) solid var(--border); }
+  .almanac__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+  .almanac__year { font-family: var(--font-display); font-size: var(--step-6); font-weight: var(--weight-regular); line-height: 1; font-variant-numeric: lining-nums; }
+  .almanac__motto { font-family: var(--font-display); font-style: italic; color: var(--fg-muted); }
+  .land { display: grid; gap: var(--space-1); }
+  .land__chart { position: relative; height: 220px; border-bottom: var(--line-width) solid var(--horizon-line); }
+  .land__sky { position: absolute; top: 0; bottom: 0; left: var(--a); width: calc(var(--b) - var(--a)); }
+  .land__sky--verao { background: var(--aurora-wash); }
+  .land__sky--outono { background: var(--surface-2); }
+  .land__sky--inverno { background: var(--surface-3); }
+  .land__sky--primavera { background: var(--accent-wash); }
+  .land__svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .land__ground { fill: var(--surface-3); stroke: none; }
+  .land__path { fill: none; stroke-width: var(--line-strong); stroke-linecap: round; }
+  .land__path--done { stroke: var(--path-done); }
+  .land__path--ahead { stroke: var(--path-ahead); stroke-dasharray: 6 6; }
+  /* Colinas: uma área por mês, gatilho de dica (E-34); invisível, só o cursor e a dica. */
+  .land__months-hit { position: absolute; inset: 0; display: flex; margin: 0; padding: 0; list-style: none; }
+  .land__month-hit { flex: 0 0 var(--w); border: 0; padding: 0; background: transparent; cursor: pointer; }
+  .land__month-hit:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .land__value { position: absolute; left: var(--x); top: calc(var(--y) + 30px); transform: translateX(-50%); font-size: var(--step--1); font-weight: var(--weight-semibold); color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .land__flags { margin: 0; padding: 0; list-style: none; }
+  .land__flag { --pole: 30px; position: absolute; left: var(--x); bottom: calc(100% - var(--y)); width: 1px; height: min(var(--pole), calc(var(--y) - 26px)); background: var(--fg); }
+  .land__flag--high { --pole: 58px; }
+  /* A bandeira inteira (marca + rótulo) é um botão sem casca; alvo de 24 px de altura. */
+  .land__flag-btn { position: absolute; left: -9px; bottom: calc(100% - 3px); display: flex; align-items: center; gap: 3px; height: 24px; padding: 0 var(--space-1) 0 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--fg); font: inherit; font-size: var(--step--1); white-space: nowrap; line-height: 18px; cursor: pointer; }
+  .land__flag-btn:hover { background: var(--surface); box-shadow: 0 0 0 var(--line-width) var(--border-strong); }
+  .land__flag--end .land__flag-btn { left: auto; right: -9px; flex-direction: row-reverse; padding: 0 0 0 var(--space-1); }
+  .land__flag-btn .icon { width: 18px; height: 18px; flex: none; }
+  .land__now { position: absolute; left: var(--x); top: 6px; bottom: 0; width: 0; border-left: 1px dashed var(--aurora); pointer-events: none; }
+  .land__sun { position: absolute; top: -6px; left: -13px; width: 26px; height: 26px; border-radius: var(--radius-full); background: var(--aurora-soft); box-shadow: 0 0 0 2px var(--surface); }
+  .land__now-label { position: absolute; top: -2px; left: 18px; font-size: var(--step--1); color: var(--fg); white-space: nowrap; }
+  .land__months { display: flex; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--fg-muted); }
+  .land__months li { flex: 0 0 var(--w); text-align: center; }
+  .land__month--future { opacity: var(--opacity-disabled); }
+  .land__seasons { display: flex; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--fg-muted); }
+  .land__seasons li { flex: 0 0 var(--w); padding-left: var(--space-2); border-left: var(--line-width) solid var(--border); line-height: 1.3; }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--fg-muted); }
+  .legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .legend .icon { width: 16px; height: 16px; color: var(--fg); }
+  .legend .sw { display: inline-block; width: 16px; height: 10px; background: var(--surface-3); border-radius: 2px; }
+  .legend .sun { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--aurora-soft); box-shadow: 0 0 0 1px var(--surface); }
+  @media (max-width: 1023px) { .land__chart { height: 200px; } }
+  @media (max-width: 719px) {
+    .almanac { padding: var(--space-3); }
+    .almanac__year { font-size: var(--step-4); }
+    .almanac__motto { display: none; }
+    .land__chart { height: 150px; }
+    .land__value, .land__now-label { display: none; }
+    .land__flag-btn span { display: none; }
+    .land__flag-btn { left: -12px; width: 30px; height: 30px; justify-content: center; padding: 0; }
+    .land__flag--end .land__flag-btn { right: -12px; }
+    .land__sun { width: 20px; height: 20px; left: -10px; top: -4px; }
+    .land__months, .land__seasons { font-size: 11px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .land__flag-btn { transition: background-color var(--motion-fast), box-shadow var(--motion-fast); }
+    @keyframes desenhar { from { stroke-dashoffset: 1; } }
+    .land__path--done { stroke-dasharray: 1; stroke-dashoffset: 0; animation: desenhar var(--motion-reveal) var(--ease-out) 200ms both; }
+    @keyframes nascer { from { opacity: 0; transform: translateY(6px); } }
+    .land__now { animation: nascer var(--motion-base) var(--ease-out) calc(200ms + var(--motion-reveal)) both; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-marco" viewBox="0 0 24 24"><path d="M6 21V3h13l-3 4 3 4H6"/></symbol>
+  <symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-modo-viagem" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V2h6v4M9 10v6M15 10v6M8 20v2M16 20v2"/></symbol>
+  <symbol id="i-gaming-room" viewBox="0 0 24 24"><path d="M7 6h10c2 0 3 2 3.5 4l1 6a3 3 0 0 1-5 3l-2.5-3h-4l-2.5 3a3 3 0 0 1-5-3l1-6C4 8 5 6 7 6Z"/><path d="M8 10v4M6 12h4M16 10h.01M19 13h.01"/></symbol>
+  <symbol id="i-pausar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+  <symbol id="i-classe-hobbies" viewBox="0 0 24 24"><path d="M13 13 21 3c-5 0-9 3-11 7ZM13 13c1 6-5 8-10 8 2-2 0-5 3-7 2-1 3-1 4 0"/></symbol>
+  <symbol id="i-classe-dinheiro" viewBox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+</svg>
+
+<main class="proto">
+  <div class="proto-bar">
+    <span><b>Protótipo 04</b> · marco do Ano · recorte do Ano › Caminho</span>
+    <nav><a href="index.html">Todos</a><button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button></nav>
+  </div>
+
+  <section class="headline" aria-labelledby="manchete">
+    <p class="headline__kicker"><b>Ano</b> · 1º de janeiro a 24 de outubro de 2026</p>
+    <h1 class="headline__title" id="manchete">Faltam 68 dias, e 2026 está no ritmo.</h1>
+    <p class="headline__sub"><span><b class="count" data-to="19" data-unit="int"><span aria-hidden="true">0</span><span class="visually-hidden">19</span></b> de 24 livros</span><span>Japão <b>R$ 7.200</b> de 24.000</span><span>Sobra do ano <b data-tip-text="<div class=&quot;tip__title&quot;>Sobra do ano</div><dl><dt>9 meses fechados</dt><dd>R$ 22.201</dd><dt>Outubro, até agora</dt><dd>R$ 2.530</dd><dt>Total</dt><dd>R$ 24.731</dd></dl>" tabindex="0">R$ 24.731</b></span></p>
+  </section>
+
+  <section class="almanac" aria-labelledby="h-ano">
+    <div class="almanac__head"><h2 class="almanac__year" id="h-ano">2026</h2><p class="almanac__motto" lang="en">Trace your path.</p></div>
+    <div class="land">
+      <div class="land__chart">
+        <div class="land__sky land__sky--verao" style="--a:0.00%;--b:21.64%"></div><div class="land__sky land__sky--outono" style="--a:21.64%;--b:47.12%"></div><div class="land__sky land__sky--inverno" style="--a:47.12%;--b:72.60%"></div><div class="land__sky land__sky--primavera" style="--a:72.60%;--b:100.00%"></div>
+        <svg class="land__svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="land__ground" d="M0,55.3 C21.2,55.3 21.2,55.3 42.5,55.3 C82.9,55.3 82.9,22.0 123.3,22.0 C163.7,22.0 163.7,30.1 204.1,30.1 C245.9,30.1 245.9,61.3 287.7,61.3 C329.5,61.3 329.5,27.2 371.2,27.2 C413.0,27.2 413.0,39.2 454.8,39.2 C496.6,39.2 496.6,18.2 538.4,18.2 C580.8,18.2 580.8,35.0 623.3,35.0 C665.1,35.0 665.1,31.8 706.8,31.8 C748.6,31.8 748.6,34.4 790.4,34.4 C832.2,34.4 832.2,34.4 874.0,34.4 C915.8,34.4 915.8,34.4 957.5,34.4 L1000,34.4 L1000,100 L0,100 Z"/><clipPath id="ate-hoje"><rect x="0" y="0" width="813.7" height="100"/></clipPath><clipPath id="depois-de-hoje"><rect x="813.7" y="0" width="186.3" height="100"/></clipPath><path class="land__path land__path--done" pathLength="1" clip-path="url(#ate-hoje)" d="M0,55.3 C21.2,55.3 21.2,55.3 42.5,55.3 C82.9,55.3 82.9,22.0 123.3,22.0 C163.7,22.0 163.7,30.1 204.1,30.1 C245.9,30.1 245.9,61.3 287.7,61.3 C329.5,61.3 329.5,27.2 371.2,27.2 C413.0,27.2 413.0,39.2 454.8,39.2 C496.6,39.2 496.6,18.2 538.4,18.2 C580.8,18.2 580.8,35.0 623.3,35.0 C665.1,35.0 665.1,31.8 706.8,31.8 C748.6,31.8 748.6,34.4 790.4,34.4 C832.2,34.4 832.2,34.4 874.0,34.4 C915.8,34.4 915.8,34.4 957.5,34.4 L1000,34.4" vector-effect="non-scaling-stroke"/><path class="land__path land__path--ahead" clip-path="url(#depois-de-hoje)" d="M790.4,34.4 C832.2,34.4 832.2,34.4 874.0,34.4 C915.8,34.4 915.8,34.4 957.5,34.4 L1000,34.4" vector-effect="non-scaling-stroke"/></svg>
+        <ol class="land__months-hit" aria-label="Meses; passe ou dê Tab para ver a sobra do mês">
+          <li style="--w:8.493%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Janeiro · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 1.420</dd><dt>Média do ano</dt><dd>R$ 2.467</dd><dt>Livros</dt><dd>2</dd></dl>" aria-label="Janeiro, mês fechado, sobra R$ 1.420"></button></li>
+          <li style="--w:7.671%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Fevereiro · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 3.185</dd><dt>Média do ano</dt><dd>R$ 2.467</dd><dt>Livros</dt><dd>2</dd></dl>" aria-label="Fevereiro, mês fechado, sobra R$ 3.185"></button></li>
+          <li style="--w:8.493%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Março · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 2.759</dd><dt>Média do ano</dt><dd>R$ 2.467</dd><dt>Marco</dt><dd>Reserva de R$ 10.000</dd></dl>" aria-label="Março, mês fechado, sobra R$ 2.759"></button></li>
+          <li style="--w:8.219%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Abril · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 1.098</dd><dt>Média do ano</dt><dd>R$ 2.467</dd><dt>Pesou</dt><dd>IPVA e dentista</dd></dl>" aria-label="Abril, mês fechado, sobra R$ 1.098"></button></li>
+          <li style="--w:8.493%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Maio · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 2.912</dd><dt>Média do ano</dt><dd>R$ 2.467</dd></dl>" aria-label="Maio, mês fechado, sobra R$ 2.912"></button></li>
+          <li style="--w:8.219%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Junho · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 2.274</dd><dt>Média do ano</dt><dd>R$ 2.467</dd></dl>" aria-label="Junho, mês fechado, sobra R$ 2.274"></button></li>
+          <li style="--w:8.493%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Julho · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 3.390</dd><dt>Média do ano</dt><dd>R$ 2.467</dd><dt>Entrou a mais</dt><dd>R$ 1.750 (freela)</dd></dl>" aria-label="Julho, mês fechado, sobra R$ 3.390"></button></li>
+          <li style="--w:8.493%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Agosto · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 2.496</dd><dt>Média do ano</dt><dd>R$ 2.467</dd><dt>Marco</dt><dd>Final Fantasy VI zerado</dd></dl>" aria-label="Agosto, mês fechado, sobra R$ 2.496"></button></li>
+          <li style="--w:8.219%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Setembro · Mês fechado</div><dl><dt>Sobra</dt><dd>R$ 2.668</dd><dt>Média do ano</dt><dd>R$ 2.467</dd></dl>" aria-label="Setembro, mês fechado, sobra R$ 2.668"></button></li>
+          <li style="--w:8.493%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Outubro · Importado, 4 para revisar</div><dl><dt>Até agora</dt><dd>R$ 2.530</dd><dt>Média do ano</dt><dd>R$ 2.467</dd><dt>Restaurantes</dt><dd>passou R$ 212,40</dd></dl>" aria-label="Outubro, importado, 4 para revisar, R$ 2.530 até agora"></button></li>
+          <li style="--w:8.219%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Novembro</div><div class=&quot;tip__ctx&quot;>ainda não chegou · parcelas futuras R$ 1.470</div>" aria-label="Novembro, ainda não chegou"></button></li>
+          <li style="--w:8.493%"><button type="button" class="land__month-hit" data-tip-text="<div class=&quot;tip__title&quot;>Dezembro</div><div class=&quot;tip__ctx&quot;>ainda não chegou · 13º previsto</div>" aria-label="Dezembro, ainda não chegou"></button></li>
+        </ol>
+        <span class="land__value" style="--x:53.84%;--y:18.2%">sobrou R$ 3.390</span><span class="land__value" style="--x:28.77%;--y:61.3%">sobrou R$ 1.098</span><span class="land__value" style="--x:79.04%;--y:34.4%">R$ 2.530 até agora</span>
+        <ul class="land__flags" aria-label="Marcos do ano; setas andam entre eles, Enter abre" data-roving>
+          <li class="land__flag land__flag--high" style="--x:17.53%;--y:30.1%"><button type="button" class="land__flag-btn" data-tip="t-sofa" data-sheet="s-sofa" data-roving-item tabindex="0" aria-label="Última parcela do sofá, 3 de março, R$ 410,00 por mês desde abril de 2025"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-parcela"/></svg><span>Última parcela do sofá</span></button></li>
+          <li class="land__flag land__flag--low" style="--x:23.84%;--y:30.1%"><button type="button" class="land__flag-btn" data-tip="t-reserva" data-sheet="s-reserva" data-roving-item tabindex="-1" aria-label="Reserva de R$ 10.000, meta concluída em 28 de março"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-marco"/></svg><span>Reserva de R$ 10.000</span></button></li>
+          <li class="land__flag land__flag--high" style="--x:52.33%;--y:18.2%"><button type="button" class="land__flag-btn" data-tip="t-salvador" data-sheet="s-salvador" data-roving-item tabindex="-1" aria-label="Salvador, 6 dias, 10 a 15 de julho, R$ 3.800"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-modo-viagem"/></svg><span>Salvador, 6 dias</span></button></li>
+          <li class="land__flag land__flag--low" style="--x:62.47%;--y:35.0%"><button type="button" class="land__flag-btn" data-tip="t-ff6" data-sheet="s-ff6" data-roving-item tabindex="-1" aria-label="Final Fantasy VI zerado, 18 de agosto, 41 horas medidas pelo Gaming Room"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gaming-room"/></svg><span>Final Fantasy VI zerado</span></button></li>
+          <li class="land__flag land__flag--end land__flag--high" style="--x:75.34%;--y:34.4%"><button type="button" class="land__flag-btn" data-tip="t-violao" data-sheet="s-violao" data-roving-item tabindex="-1" aria-label="Violão pausado em 2 de outubro, o histórico fica guardado"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausar"/></svg><span>Violão pausado</span></button></li>
+        </ul>
+        <div class="land__now" style="--x:81.37%"><span class="land__sun" aria-hidden="true"></span><span class="land__now-label">hoje, 24/10</span></div>
+      </div>
+      <ol class="land__months"><li style="--w:8.493%">jan</li><li style="--w:7.671%">fev</li><li style="--w:8.493%">mar</li><li style="--w:8.219%">abr</li><li style="--w:8.493%">mai</li><li style="--w:8.219%">jun</li><li style="--w:8.493%">jul</li><li style="--w:8.493%">ago</li><li style="--w:8.219%">set</li><li style="--w:8.493%">out</li><li class="land__month--future" style="--w:8.219%">nov</li><li class="land__month--future" style="--w:8.493%">dez</li></ol>
+      <ol class="land__seasons"><li style="--w:21.64%">verão</li><li style="--w:25.48%">outono</li><li style="--w:25.48%">inverno</li><li style="--w:27.40%">primavera</li></ol>
+    </div>
+    <ul class="legend"><li><span class="sw" aria-hidden="true"></span> altura da colina: sobra do mês</li><li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-marco"/></svg> marco do ano</li><li><span class="sun" aria-hidden="true"></span> hoje, 24/10</li><li>— os meses que faltam</li></ul>
+  </section>
+
+  <div class="proto-note">
+    <p><b>O que experimentar.</b> Recarregue: o caminho feito se desenha até hoje, uma vez. Passe ou dê <kbd>Tab</kbd> numa bandeira: a dica diz data, valor e origem; <kbd>←</kbd> <kbd>→</kbd> andam entre os marcos. Clique ou <kbd>Enter</kbd>: a folha abre com a origem e uma ação ("Abrir na Gaming Room"), porque link não cabe numa dica. Passe numa colina: o mês e a sobra, contra a média do ano. Em 390 px só a marca aparece; tocar abre a folha.</p>
+    <p>Padrão: P-01, P-02, P-04 (o caminho é o gesto de entrada do Ano) e 6.8.</p>
+  </div>
+</main>
+
+<div hidden>
+  <div id="t-sofa"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-parcela"/></svg>Última parcela do sofá</div><div class="tip__ctx">3 de março · Dinheiro</div><dl><dt>Parcela</dt><dd>R$ 410,00</dd><dt>Desde</dt><dd>abril de 2025</dd><dt>Total pago</dt><dd>R$ 4.920,00</dd></dl><div class="tip__hint">Enter abre</div></div>
+  <div id="t-reserva"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-marco"/></svg>Reserva de R$ 10.000</div><div class="tip__ctx">28 de março · meta concluída</div><dl><dt>Levou</dt><dd>14 meses</dd><dt>Por mês</dt><dd>R$ 715</dd></dl><div class="tip__hint">Enter abre</div></div>
+  <div id="t-salvador"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-modo-viagem"/></svg>Salvador, 6 dias</div><div class="tip__ctx">10 a 15 de julho · modo viagem</div><dl><dt>Gasto</dt><dd>R$ 3.800</dd><dt>Sobra de julho</dt><dd>R$ 3.390</dd></dl><div class="tip__hint">Enter abre</div></div>
+  <div id="t-ff6"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gaming-room"/></svg>Final Fantasy VI zerado</div><div class="tip__ctx">18 de agosto · Gaming Room</div><dl><dt>Horas medidas</dt><dd>41 h</dd><dt>Conta na meta</dt><dd>2 de 5 RPGs</dd></dl><div class="tip__hint">Enter abre</div></div>
+  <div id="t-violao"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausar"/></svg>Violão pausado</div><div class="tip__ctx">2 de outubro · hábito</div><dl><dt>Antes da pausa</dt><dd>5 de 12 músicas</dd><dt>Histórico</dt><dd>guardado</dd></dl><div class="tip__hint">Enter abre</div></div>
+</div>
+
+<dialog class="sheet-dialog" id="s-sofa" aria-labelledby="s-sofa-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-sofa-t">Última parcela do sofá</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-dinheiro"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro</span> 3 de março de 2026 · cartão</p><dl class="sheet__nums"><dt>Parcela</dt><dd>R$ 410,00</dd><dt>Parcelas</dt><dd>12 de 12</dd><dt>Desde</dt><dd>abril de 2025</dd><dt>Total pago</dt><dd>R$ 4.920,00</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Ver as parcelas</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-reserva" aria-labelledby="s-reserva-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-reserva-t">Reserva de R$ 10.000</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-dinheiro"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro</span> meta concluída em 28 de março</p><dl class="sheet__nums"><dt>Levou</dt><dd>14 meses</dd><dt>Por mês</dt><dd>R$ 715</dd><dt>Onde está</dt><dd>conta de reserva</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Ver a meta</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-salvador" aria-labelledby="s-salvador-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-salvador-t">Salvador, 6 dias</h2><p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-modo-viagem"/></svg> 10 a 15 de julho · modo viagem ligado</p><dl class="sheet__nums"><dt>Gasto na viagem</dt><dd>R$ 3.800</dd><dt>Categoria</dt><dd>Lazer › Viagem</dd><dt>Sobra de julho</dt><dd>R$ 3.390</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Ver julho</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-ff6" aria-labelledby="s-ff6-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-ff6-t">Final Fantasy VI zerado</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-hobbies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Hobbies</span> 18 de agosto · Gaming Room</p><dl class="sheet__nums"><dt>Horas medidas</dt><dd>41 h</dd><dt>Sessões</dt><dd>23</dd><dt>Conta na meta</dt><dd>Zerar 5 jogos de RPG, 2 de 5</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir na Gaming Room</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-violao" aria-labelledby="s-violao-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-violao-t">Violão pausado</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-hobbies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Hobbies</span> pausado em 2 de outubro</p><dl class="sheet__nums"><dt>Antes da pausa</dt><dd>5 de 12 músicas</dd><dt>Ritmo que tinha</dt><dd>3× por semana</dd><dt>Histórico</dt><dd>guardado</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Ver a meta</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+<script src="_padrao.js"></script>
+</body>
+</html>

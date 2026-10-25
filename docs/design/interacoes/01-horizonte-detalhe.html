@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizonte com detalhe — TomorrowPath</title>
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="icon" href="../../../assets/brand/favicon.svg">
+<link rel="stylesheet" href="_padrao.css">
+<style>
+  /* Recorte do Hoje (hoje.html v2): manchete, céu com o horizonte e a lista de tarefas e agenda.
+     O que muda aqui: cada bloco é um <button> com dica no hover e no foco, setas entre blocos,
+     folha no toque, e destaque cruzado com a lista. */
+  .headline { display: grid; gap: var(--space-2); }
+  .headline__kicker { color: var(--fg-muted); font-size: var(--step-0); }
+  .headline__kicker b { color: var(--fg); font-weight: var(--weight-medium); }
+  .headline__title { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-6); line-height: 1.02; letter-spacing: -0.01em; max-width: 18ch; text-wrap: balance; }
+  .headline__sub { color: var(--fg-muted); font-size: var(--step-1); }
+  .headline__sub b { color: var(--fg); font-weight: var(--weight-regular); }
+  @media (max-width: 1023px) { .headline__title { font-size: var(--step-5); } }
+  @media (max-width: 719px) { .headline__title { font-size: var(--step-5); } .headline__sub { font-size: var(--step-0); } }
+  /* O número da manchete é um gatilho de dica (E-01): botão sem casca, mesma tipografia. */
+  .headline__num { padding: 0; border: 0; background: none; font: inherit; color: inherit; border-bottom: var(--line-width) dotted var(--border-strong); cursor: help; }
+
+  .hero-wrap { --hero-h: 360px; --track-h: 112px; --track-x: var(--space-4); --block-h: 56px; --sun-w: 40px; --sun-h: 20px; --h0: 7; --hours: 16; --moon-edge: var(--border-strong); display: grid; gap: var(--space-3); }
+  .hero { position: relative; height: var(--hero-h); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); border: var(--line-width) solid var(--border); }
+  .hero__art { position: absolute; top: 0; left: -5%; width: 110%; height: 100%; object-fit: cover; object-position: center top; }
+  .hero__mist { position: absolute; inset: auto 0 0 0; height: calc(var(--track-h) + var(--space-6)); pointer-events: none; background: linear-gradient(to top, color-mix(in srgb, var(--surface) 76%, transparent) 0 66%, transparent); }
+  .sky-horizon { position: absolute; left: var(--track-x); right: var(--track-x); bottom: var(--space-4); height: var(--track-h); }
+  .sky-horizon__line { position: absolute; left: 0; right: 0; bottom: 0; border-bottom: var(--line-strong) solid var(--horizon-line); }
+  .sky-horizon__out { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--fg) 6%, transparent) 5px 6px); }
+  .sky-horizon__out--start { left: 0; width: calc((8 - var(--h0)) / var(--hours) * 100%); }
+  .sky-horizon__out--end { right: 0; width: calc((var(--h0) + var(--hours) - 18) / var(--hours) * 100%); }
+  .sky-horizon__past { position: absolute; left: 0; top: 0; bottom: 0; width: calc((var(--at) - var(--h0)) / var(--hours) * 100%); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  /* Bloco = botão. O desenho é o da tela v2; some só a casca de botão. */
+  .sky-horizon__block { position: absolute; bottom: 0; left: calc((var(--s) - var(--h0)) / var(--hours) * 100%); width: calc(var(--d) / var(--hours) * 100%); height: var(--block-h); min-width: var(--space-1); margin: 0;
+    display: flex; align-items: flex-start; gap: var(--space-1); padding: var(--space-1) var(--space-2); border: var(--line-width) solid var(--horizon-busy-edge); border-bottom: 0; border-top-width: var(--line-strong); border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: var(--horizon-busy); color: var(--fg); font-size: var(--step--1); line-height: var(--leading-tight); white-space: nowrap; overflow: hidden; container-type: inline-size; }
+  .sky-horizon__block span { overflow: hidden; text-overflow: ellipsis; }
+  @container (max-width: 72px) { .sky-horizon__block span { display: none; } }
+  .sky-horizon__block--out { border-style: dashed; border-top-style: solid; background: color-mix(in srgb, var(--horizon-busy) 55%, transparent); }
+  .sky-horizon__block:hover { border-color: var(--fg); }
+  /* Destaque cruzado: o bloco do par ganha a borda em --fg; os outros esmaecem (só a forma). */
+  .sky-horizon__block[data-dim="on"] { border-color: var(--fg); background: var(--surface); }
+  :root[data-theme="dark"] .hero-wrap { --horizon-busy-edge: var(--fg-muted); --moon-edge: var(--fg-muted); }
+  .sky-horizon__now { position: absolute; left: calc((var(--at) - var(--h0)) / var(--hours) * 100%); top: calc(-1 * var(--space-3)); bottom: calc(-1 * var(--line-strong)); width: 0; border-left: var(--line-strong) solid var(--horizon-now); pointer-events: none; }
+  .sky-horizon__now::after { content: ""; position: absolute; left: calc(-1 * var(--sun-w) / 2 - var(--line-strong) / 2); bottom: 0; width: var(--sun-w); height: var(--sun-h); border-radius: var(--sun-w) var(--sun-w) 0 0; background: var(--horizon-sun); }
+  .sky-horizon__now-label { position: absolute; left: calc((var(--at) - var(--h0)) / var(--hours) * 100% + var(--space-2)); top: calc(-1 * var(--space-3)); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--aurora-text); font-size: var(--step--1); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; line-height: var(--leading-tight); white-space: nowrap; }
+  .sky-scale { position: relative; height: var(--space-4); margin: calc(-1 * var(--space-3)) var(--track-x) 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .sky-scale li { position: absolute; top: 0; left: calc((var(--t) - var(--h0)) / var(--hours) * 100%); transform: translateX(-50%); display: none; }
+  .sky-scale li:first-child { transform: none; } .sky-scale li:last-child { transform: translateX(-100%); }
+  .sky-scale .t-odd { display: block; }
+  @media (max-width: 1399px) { .hero-wrap { --hero-h: 320px; --track-h: 100px; --block-h: 52px; } }
+  @media (max-width: 719px) {
+    .hero-wrap { --hero-h: 260px; --track-h: 76px; --block-h: 36px; --track-x: var(--space-3); --sun-w: 28px; --sun-h: 14px; }
+    .hero { margin-inline: calc(-1 * var(--gutter)); border-radius: 0; border-left: 0; border-right: 0; }
+    .hero__art { left: 0; width: 100%; }
+    .sky-horizon { bottom: var(--space-3); }
+    .sky-horizon__block { font-size: 0; padding: 0; overflow: visible; }
+    .sky-horizon__block span { display: none; }
+    /* Alvo de toque de 44 px sem mudar o desenho do bloco. */
+    .sky-horizon__block::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+    .sky-horizon__now-label { top: calc(-1 * var(--space-4)); }
+    .sky-scale { margin: calc(-1 * var(--space-2)) calc(var(--track-x) - var(--gutter)) 0; }
+    .sky-scale .t-odd { display: none; } .sky-scale .t-m { display: block; }
+  }
+
+  /* Lista: tarefas e agenda, o par do horizonte. */
+  [data-dim-group] { display: grid; gap: var(--space-5); }
+  .support { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-5); }
+  .support h2 { font-size: var(--step-1); margin-bottom: var(--space-2); }
+  .rows { margin: 0; padding: 0; list-style: none; display: grid; }
+  .row { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: var(--space-1) var(--space-2); margin: 0 calc(-1 * var(--space-2)); border-bottom: var(--line-width) solid var(--border); border-radius: var(--radius-sm); }
+  .row:hover, .row:focus-within { background: var(--surface); }
+  .row[data-dim-state="on"] { box-shadow: inset var(--line-strong) 0 0 var(--fg); border-color: var(--border); }
+  .row__time { color: var(--fg-muted); font-variant-numeric: tabular-nums; min-width: 6.5em; font-size: var(--step--1); }
+  .row__title { flex: 1; min-width: 0; }
+  .row__meta { color: var(--fg-muted); font-size: var(--step--1); white-space: nowrap; }
+  .row__open { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+  .row__open:hover { text-decoration-color: var(--border-strong); }
+  .row input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .row.is-done .row__title { text-decoration: line-through; color: var(--fg-muted); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sky-horizon__block { transition: border-color var(--motion-fast), background-color var(--motion-fast), opacity var(--motion-fast); }
+    @keyframes nascer { from { transform: translateY(100%); } }
+    .sky-horizon__now::after { animation: nascer var(--motion-slow) var(--ease-out) 420ms both; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-classe-familia" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M17 15a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="i-classe-casa" viewBox="0 0 24 24"><path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"/></symbol>
+  <symbol id="i-classe-saude" viewBox="0 0 24 24"><path d="M12 21 4 13C-2 6 7-1 12 6c5-7 14 0 8 7Z"/></symbol>
+  <symbol id="i-classe-pessoal" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+  <symbol id="i-classe-dinheiro" viewBox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"/></symbol>
+  <symbol id="i-classe-hobbies" viewBox="0 0 24 24"><path d="M13 13 21 3c-5 0-9 3-11 7ZM13 13c1 6-5 8-10 8 2-2 0-5 3-7 2-1 3-1 4 0"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+  <symbol id="i-cal-vencimento" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"/><circle cx="16" cy="16" r="6"/><path d="M16 13v3l2 1"/></symbol>
+</svg>
+
+<main class="proto">
+  <div class="proto-bar">
+    <span><b>Protótipo 01</b> · horizonte com detalhe · recorte do Hoje</span>
+    <nav><a href="index.html">Todos</a><button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button></nav>
+  </div>
+
+  <section class="headline" aria-labelledby="manchete">
+    <p class="headline__kicker"><b>Hoje</b> · sábado, 24 de outubro · <span class="tabular-nums">08:40</span></p>
+    <h1 class="headline__title" id="manchete">Hoje sobram <button type="button" class="headline__num count tabular-nums" data-tip="t-sobra" data-tip-sheet="s-sobra" data-to="198" data-unit="hm" aria-label="3 h 18, como calculamos"><span aria-hidden="true">0 min</span><span class="visually-hidden">3 h 18</span></button>.</h1>
+    <p class="headline__sub">Livre <b class="tabular-nums">4 h 43</b> · Planejado <b class="tabular-nums">1 h 25</b></p>
+  </section>
+
+  <div data-dim-group>
+  <section class="hero-wrap" aria-labelledby="h-dia">
+    <h2 id="h-dia" class="visually-hidden">O dia</h2>
+    <div class="hero">
+      <picture><source media="(min-width: 1400px)" srcset="../../../assets/brand/ilustracoes/v2/hoje-ceu-manha-1440x360.png"><source media="(min-width: 720px)" srcset="../../../assets/brand/ilustracoes/v2/hoje-ceu-manha-768x320.png"><img class="hero__art" src="../../../assets/brand/ilustracoes/v2/hoje-ceu-manha-390x260.png" alt=""></picture>
+      <div class="hero__mist" aria-hidden="true"></div>
+      <div class="sky-horizon" role="group" aria-label="Horizonte do dia, das 7h às 23h, janela pessoal das 8h às 18h. Agora 8h40. 4 compromissos, 1 fora da janela. Use as setas para andar entre eles." style="--at:8.6667" data-roving>
+        <div class="sky-horizon__out sky-horizon__out--start" data-tip-text="<div class=&quot;tip__title&quot;>Fora da janela do dia</div><div class=&quot;tip__ctx&quot;>A janela vai das 08:00 às 18:00 (Ajustes › Rituais). O que fica fora não conta na sobra.</div>" tabindex="0" aria-label="Antes da janela do dia, das 7h às 8h"></div>
+        <div class="sky-horizon__out sky-horizon__out--end"></div>
+        <div class="sky-horizon__past"></div>
+        <button type="button" class="sky-horizon__block tip-trigger" style="--s:9;--d:0.75" data-tip="t-caminhada" data-tip-sheet="s-caminhada" data-tip-avoid=".sky-horizon__now-label" data-roving-item tabindex="0" data-dim-key="caminhada" data-cat="vida-saude" aria-label="Caminhada, 09:00 às 09:45, Saúde, 45 min, dentro da janela"><span>Caminhada</span></button>
+        <button type="button" class="sky-horizon__block tip-trigger" style="--s:11;--d:1" data-tip="t-almoco" data-tip-sheet="s-almoco" data-roving-item tabindex="-1" data-dim-key="almoco" data-cat="vida-familia" aria-label="Almoço com a família, 11:00 às 12:00, Família, 1 h, dentro da janela"><span>Almoço</span></button>
+        <button type="button" class="sky-horizon__block tip-trigger" style="--s:15;--d:1.5" data-tip="t-conserto" data-tip-sheet="s-conserto" data-roving-item tabindex="-1" data-dim-key="conserto" data-cat="vida-casa" aria-label="Conserto do carro, 15:00 às 16:30, Casa, 1 h 30, dentro da janela"><span>Conserto do carro</span></button>
+        <button type="button" class="sky-horizon__block sky-horizon__block--out tip-trigger" style="--s:20;--d:2" data-tip="t-jogo" data-tip-sheet="s-jogo" data-roving-item tabindex="-1" data-dim-key="jogo" data-cat="vida-hobbies" aria-label="Jogo do campeonato na TV, 20:00 às 22:00, Hobbies, 2 h, fora da janela"><span>Jogo (TV)</span></button>
+        <div class="sky-horizon__line"></div>
+        <div class="sky-horizon__now"></div>
+        <span class="sky-horizon__now-label">agora 08:40</span>
+      </div>
+    </div>
+    <ol class="sky-scale" aria-hidden="true"><li class="t-odd t-m" style="--t:7">07</li><li class="t-odd" style="--t:9">09</li><li class="t-odd t-m" style="--t:11">11</li><li class="t-odd" style="--t:13">13</li><li class="t-odd t-m" style="--t:15">15</li><li class="t-odd" style="--t:17">17</li><li class="t-odd t-m" style="--t:19">19</li><li class="t-odd" style="--t:21">21</li><li class="t-odd t-m" style="--t:23">23</li></ol>
+  </section>
+
+  <div class="support">
+    <section aria-labelledby="h-agenda">
+      <h2 id="h-agenda">Agenda</h2>
+      <ul class="rows">
+        <li class="row" data-dim-for="caminhada"><span class="row__time">09:00–09:45</span><span class="row__title"><button type="button" class="row__open" data-sheet="s-caminhada">Caminhada</button></span><span class="cat-chip" data-cat="vida-saude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Saúde</span></li>
+        <li class="row" data-dim-for="almoco"><span class="row__time">11:00–12:00</span><span class="row__title"><button type="button" class="row__open" data-sheet="s-almoco">Almoço com a família</button></span><span class="cat-chip" data-cat="vida-familia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família</span></li>
+        <li class="row" data-dim-for="conserto"><span class="row__time">15:00–16:30</span><span class="row__title"><button type="button" class="row__open" data-sheet="s-conserto">Conserto do carro</button></span><span class="cat-chip" data-cat="vida-casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</span></li>
+        <li class="row" data-dim-for="jogo"><span class="row__time">20:00–22:00</span><span class="row__title"><button type="button" class="row__open" data-sheet="s-jogo">Jogo do campeonato (TV)</button></span><span class="row__meta">fora da janela</span></li>
+      </ul>
+    </section>
+    <section aria-labelledby="h-tarefas">
+      <h2 id="h-tarefas">Tarefas</h2>
+      <ul class="rows" id="tarefas">
+        <li class="row"><input type="checkbox" id="t1" data-min="20"><label class="row__title" for="t1">Pagar IPVA</label><span class="cat-chip" data-cat="vida-dinheiro"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro</span><span class="row__meta">20 min · <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-vencimento"/></svg><span class="visually-hidden">vence </span>30/10</span></li>
+        <li class="row"><input type="checkbox" id="t2" data-min="25"><label class="row__title" for="t2">Responder orçamento do eletricista</label><span class="cat-chip" data-cat="vida-casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</span><span class="row__meta">25 min</span></li>
+        <li class="row"><input type="checkbox" id="t3" data-min="40"><label class="row__title" for="t3">Separar livros para doar</label><span class="cat-chip" data-cat="vida-pessoal"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Pessoal</span><span class="row__meta">40 min</span></li>
+      </ul>
+    </section>
+  </div>
+  </div>
+
+  <div class="proto-note">
+    <p><b>O que experimentar.</b> Passe o mouse num bloco do horizonte ou dê <kbd>Tab</kbd> até ele: a dica aparece nos dois casos. <kbd>←</kbd> <kbd>→</kbd> andam entre os blocos. Passe na agenda: o bloco correspondente acende e os outros esmaecem. Marque uma tarefa: a manchete recalcula. Em 390 px (ou com <code>?touch=1</code>), tocar no bloco abre a folha.</p>
+    <p>Padrão: P-01 dica, P-02 folha, P-04 contagem, P-05 destaque cruzado, 6.8 teclado (<code>docs/brainstorm/03-interacoes.md</code>).</p>
+  </div>
+</main>
+
+<!-- Conteúdo das dicas: título, contexto, números. Sem botão. -->
+<div hidden>
+  <div id="t-sobra"><div class="tip__title">Como calculamos</div><dl><dt>Janela 08:00–18:00, sem compromisso</dt><dd>6 h 45</dd><dt>Folga de 30 %</dt><dd>−2 h 02</dd><dt>Livre</dt><dd>4 h 43</dd><dt>Planejado (3 tarefas)</dt><dd>−1 h 25</dd><dt>Sobra</dt><dd>3 h 18</dd></dl></div>
+  <div id="t-caminhada"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Caminhada</div><div class="tip__ctx">Saúde · hábito · dentro da janela</div><dl><dt>Horário</dt><dd>09:00–09:45</dd><dt>Duração</dt><dd>45 min</dd><dt>Começa em</dt><dd>20 min</dd></dl></div>
+  <div id="t-almoco"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Almoço com a família</div><div class="tip__ctx">Família · Google Agenda · dentro da janela</div><dl><dt>Horário</dt><dd>11:00–12:00</dd><dt>Duração</dt><dd>1 h</dd><dt>Onde</dt><dd>casa da Ana</dd></dl></div>
+  <div id="t-conserto"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Conserto do carro</div><div class="tip__ctx">Casa · Google Agenda · dentro da janela</div><dl><dt>Horário</dt><dd>15:00–16:30</dd><dt>Duração</dt><dd>1 h 30</dd><dt>Orçamento</dt><dd>R$ 780,00</dd></dl></div>
+  <div id="t-jogo"><div class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Jogo do campeonato (TV)</div><div class="tip__ctx">Hobbies · fora da janela: não conta na sobra</div><dl><dt>Horário</dt><dd>20:00–22:00</dd><dt>Duração</dt><dd>2 h</dd></dl></div>
+</div>
+
+<!-- Folhas: a mesma informação da dica, com estrutura fixa e uma ação. -->
+<dialog class="sheet-dialog" id="s-sobra" aria-labelledby="s-sobra-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-sobra-t">Hoje sobram 3 h 18</h2><p class="sheet__ctx">Janela do dia 08:00–18:00 · folga de 30 %</p><dl class="sheet__nums"><dt>Sem compromisso na janela</dt><dd>6 h 45</dd><dt>Folga</dt><dd>−2 h 02</dd><dt>Livre</dt><dd>4 h 43</dd><dt>Planejado, 3 tarefas</dt><dd>−1 h 25</dd><dt>Sobra</dt><dd>3 h 18</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Mudar a janela</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-caminhada" aria-labelledby="s-caminhada-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-caminhada-t">Caminhada</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-saude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Saúde</span> 09:00–09:45 · hábito · dentro da janela</p><dl class="sheet__nums"><dt>Duração</dt><dd>45 min</dd><dt>Começa em</dt><dd>20 min</dd><dt>Força do hábito</dt><dd>72 %</dd><dt>Últimos 7 dias</dt><dd>4 feitos</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Marcar feita</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-almoco" aria-labelledby="s-almoco-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-almoco-t">Almoço com a família</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-familia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família</span> 11:00–12:00 · Google Agenda</p><dl class="sheet__nums"><dt>Duração</dt><dd>1 h</dd><dt>Onde</dt><dd>casa da Ana</dd><dt>Sincronizado</dt><dd>08:38</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir no Google Agenda</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-conserto" aria-labelledby="s-conserto-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-conserto-t">Conserto do carro</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</span> 15:00–16:30 · Google Agenda · dentro da janela</p><dl class="sheet__nums"><dt>Duração</dt><dd>1 h 30</dd><dt>Orçamento</dt><dd>R$ 780,00</dd><dt>Categoria de gasto</dt><dd>Casa e manutenção</dd><dt>Sincronizado</dt><dd>08:38</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir no Google Agenda</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-jogo" aria-labelledby="s-jogo-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-jogo-t">Jogo do campeonato (TV)</h2><p class="sheet__ctx"><span class="cat-chip" data-cat="vida-hobbies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Hobbies</span> 20:00–22:00 · fora da janela</p><dl class="sheet__nums"><dt>Duração</dt><dd>2 h</dd><dt>Conta na sobra</dt><dd>não</dd></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir no Google Agenda</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+<script src="_padrao.js"></script>
+<script>
+  /* Marcar tarefa: a linha fica riscada no lugar (retorno no lugar, P-03 sem aviso) e a manchete
+     recalcula com uma contagem curta (P-04, --motion-slow). */
+  (function () {
+    var num = document.querySelector(".headline__num");
+    var slow = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--motion-slow")) || 320;
+    document.getElementById("tarefas").addEventListener("change", function (e) {
+      var cb = e.target;
+      if (cb.type !== "checkbox") return;
+      cb.closest(".row").classList.toggle("is-done", cb.checked);
+      var planned = 0;
+      Array.prototype.forEach.call(document.querySelectorAll("#tarefas input"), function (i) { if (!i.checked) planned += parseInt(i.getAttribute("data-min"), 10); });
+      var sobra = 283 - planned; /* Livre 4 h 43 = 283 min */
+      num.setAttribute("aria-label", window.tpFmt(sobra, "hm") + ", como calculamos");
+      num.querySelector(".visually-hidden").textContent = window.tpFmt(sobra, "hm");
+      window.tpCount(num, sobra, slow);
+    });
+  })();
+</script>
+</body>
+</html>

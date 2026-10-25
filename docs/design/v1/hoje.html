@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoje — TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+  /* --- Casca do desktop: trilho lateral de 208 px, como na direção da D0 ---------------------- */
+  .app { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100vh; }
+  .nav { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-3); border-right: var(--line-width) solid var(--border); }
+  .nav__brand { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-2); color: var(--fg); text-decoration: none; font-family: var(--font-display); font-size: var(--step-1); font-weight: var(--weight-medium); }
+  .nav__brand img { width: 28px; height: 28px; }
+  .brand-night, :root[data-theme="dark"] .brand-day { display: none; }
+  :root[data-theme="dark"] .brand-night { display: block; }
+  .nav__list { display: grid; gap: 2px; margin: 0; padding: 0 0 var(--space-3); list-style: none; border-bottom: var(--line-width) solid var(--border); }
+  .nav__list:last-of-type { border-bottom: 0; }
+  .nav__link { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-2); border-radius: var(--radius-sm); color: var(--fg); text-decoration: none; }
+  .nav__link .icon { color: var(--fg-muted); }
+  .nav__link:hover { background: var(--surface-3); }
+  .nav__link[aria-current="page"] { background: var(--accent-wash); box-shadow: inset var(--line-strong) 0 0 var(--accent); font-weight: var(--weight-semibold); }
+  .nav__link[aria-current="page"] .icon { color: var(--accent); }
+  .nav__foot { margin-top: auto; display: grid; gap: var(--space-2); }
+  .page { width: 100%; max-width: 1160px; padding: var(--space-5) var(--space-6) var(--space-7); }
+  .page-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-5); }
+  .page-head__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); }
+  .page-head h1 { font-size: var(--step-5); letter-spacing: -0.01em; }
+  .page-head__date { font-family: var(--font-display); font-size: var(--step-1); color: var(--fg-muted); }
+  .page-head__aside { color: var(--fg-muted); font-size: var(--step--1); }
+  .panel { padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg); background: var(--surface); border: var(--line-width) solid var(--border); }
+  .section { padding-top: var(--space-4); border-top: var(--line-width) solid var(--border); min-width: 0; }
+  .section > h2 { font-size: var(--step-1); margin-bottom: var(--space-3); }
+  .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-6); margin-top: var(--space-5); }
+  .inline-list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+  .with-icon { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .ghost-link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); color: var(--accent-text); text-decoration: none; }
+  .ghost-link:hover { text-decoration: underline; }
+  .figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; line-height: 1; }
+  @media (max-width: 899px) {
+    .app { grid-template-columns: 1fr; }
+    .nav { flex-direction: row; align-items: center; overflow-x: auto; padding: var(--space-2) var(--space-3); border-right: 0; border-bottom: var(--line-width) solid var(--border); }
+    .nav__list { display: flex; padding: 0; border: 0; }
+    .nav__foot { margin-top: 0; }
+    .page { padding: var(--space-4) var(--space-3); }
+    .two-col { grid-template-columns: 1fr; }
+  }
+
+
+  /* --- Tarefas e hábitos (compartilhados pelas telas do Hoje) -------------------------------- */
+  .tasks { display: grid; margin: 0; padding: 0; list-style: none; }
+  .task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: var(--target-min); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); cursor: pointer; }
+  .task:last-child { border-bottom: 0; }
+  .task input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .task__meta { font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .task--done .task__title { color: var(--fg-muted); text-decoration: line-through; text-decoration-thickness: var(--line-width); }
+  .habit { min-height: max(var(--target-min), 40px); }
+  .habit__state { white-space: nowrap; }
+  .habit--paused { cursor: default; }
+
+  /* --- Hoje: a linha do horizonte, mais alta que no kit, com a janela do dia visível ---------- */
+  .horizon--tall { --horizon-height: 152px; }
+  .horizon__head { align-items: flex-end; margin-bottom: var(--space-3); }
+  .horizon__capacity { gap: var(--space-2) var(--space-6); align-items: end; }
+  .horizon__capacity .is-main dd { font-size: var(--step-4); }
+  .horizon__capacity .is-main dt { color: var(--fg); }
+  .horizon__capacity dt { margin-bottom: var(--space-1); }
+  .horizon__next { color: var(--fg-muted); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+  .horizon__track { padding-top: var(--space-4); }
+  .horizon__track > * { min-width: 760px; }
+  .horizon__window { position: relative; height: var(--space-3); margin: 0 0 var(--space-1); left: 6.25%; width: 62.5%; border-top: var(--line-width) solid var(--fg-muted); font-size: var(--step--1); color: var(--fg-muted); }
+  .horizon__window::before, .horizon__window::after { content: ""; position: absolute; top: -1px; width: 0; height: var(--space-1); border-left: var(--line-width) solid var(--fg-muted); }
+  .horizon__window::after { right: 0; }
+  .horizon__window span { position: absolute; left: var(--space-2); top: 2px; line-height: 1; white-space: nowrap; }
+  .horizon__outside { position: absolute; inset: 0 auto 0 var(--start); width: var(--length); background: var(--bg); }
+  .horizon__sky-wrap { position: relative; }
+  .horizon__strip { overflow: hidden; }
+  .horizon--tall .horizon__block { top: auto; bottom: 0; height: 56px; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+  .horizon__block--outside { background: color-mix(in srgb, var(--horizon-busy) 50%, var(--bg)); border-style: dashed; border-top-style: solid; }
+  .horizon__now-label { position: absolute; top: var(--space-2); left: calc(var(--at) + var(--space-2)); font-size: var(--step--1); font-weight: var(--weight-semibold); color: var(--accent-text); font-variant-numeric: tabular-nums; line-height: 1; }
+  .horizon__ends { display: flex; justify-content: space-between; margin-top: calc(-1 * var(--space-1)); font-size: var(--step--1); color: var(--fg-muted); }
+  .horizon__ends span { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .horizon__ends .icon { width: 1em; height: 1em; }
+  /* Os nomes ficam abaixo da linha, cada um preso ao começo do próprio bloco (detalhe do opus). */
+  .horizon__list--placed { position: relative; display: block; height: 60px; margin-top: var(--space-3); }
+  .horizon__list--placed li { position: absolute; top: 0; left: var(--start); display: grid; gap: 2px; padding-left: var(--space-2); border-left: var(--line-width) solid var(--border-strong); line-height: var(--leading-tight); white-space: nowrap; }
+  .horizon__list--placed .horizon__name { font-weight: var(--weight-medium); color: var(--fg); }
+  .horizon__list--placed time { margin: 0; }
+  .horizon__note { color: var(--fg-muted); }
+  .horizon__list--placed li:last-child { left: auto; right: 0; border-left: 0; border-right: var(--line-width) solid var(--border-strong); padding-left: 0; padding-right: var(--space-2); text-align: right; }
+
+  /* --- Dinheiro em outubro: números em texto, sem cartão KPI ---------------------------------- */
+  .money-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+  .money-head .figure { font-size: var(--step-3); margin-top: var(--space-1); }
+  .money-head__dates { font-size: var(--step--1); color: var(--fg-muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .money-flow { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-3) 0 0; }
+  .money-flow div { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .money-flow dt { color: var(--fg-muted); font-size: var(--step--1); }
+  .money-flow dd { margin: 0; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+  .money-flow .icon { color: var(--fg-muted); }
+  .money-note { display: flex; gap: var(--space-2); align-items: flex-start; margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--line-width) solid var(--border); font-variant-numeric: tabular-nums; }
+  .money-note .icon { color: var(--status-attention); margin-top: 2px; }
+
+  /* --- Salas e uma meta ----------------------------------------------------------------------- */
+  .section--wide { grid-column: 1 / -1; }
+  .room-doors { grid-template-columns: repeat(2, minmax(0, 360px)); gap: var(--space-5); }
+  .room-door { padding-top: var(--space-5); }
+  @media (max-width: 899px) { .room-doors { grid-template-columns: 1fr; } }
+  .goal-mini { display: grid; gap: var(--space-2); color: var(--fg); text-decoration: none; }
+  .goal-mini:hover h3 { text-decoration: underline; text-decoration-thickness: var(--line-width); text-underline-offset: 0.18em; }
+  .goal-mini .figure { font-size: var(--step-4); margin-top: var(--space-1); }
+  .goal-mini .figure small { font-size: var(--step-1); color: var(--fg-muted); }
+  .goal-marks { display: flex; gap: 5px; margin: var(--space-1) 0 var(--space-2); }
+  .goal-marks span { width: 10px; height: 10px; border-radius: 2px; background: var(--path-done); }
+  .goal-marks span.is-ahead { background: transparent; border: var(--line-width) solid var(--path-ahead); }
+  .goal-mini__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--step--1); color: var(--fg-muted); }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7.5 15a4.5 4.5 0 0 1 9 0"/><path d="M12 5v3M5.5 8.5l1.6 1.6M18.5 8.5l-1.6 1.6"/></symbol><symbol id="i-semana" viewBox="0 0 24 24"><path d="M4 20V11a2 2 0 0 1 4 0v9M10 20V11a2 2 0 0 1 4 0v9M16 20V11a2 2 0 0 1 4 0v9"/><path d="M2.5 20h19"/></symbol><symbol id="i-mes" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></symbol><symbol id="i-ano" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v14c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v14"/></symbol><symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol><symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-metas" viewBox="0 0 24 24"><path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.5 4 2.5 4h-11"/></symbol><symbol id="i-salas" viewBox="0 0 24 24"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9"/><path d="M3.5 20h17"/></symbol><symbol id="i-importar" viewBox="0 0 24 24"><path d="M12 3.5V14"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16"/></symbol><symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol><symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol><symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol><symbol id="i-estorno" viewBox="0 0 24 24"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h9.5a5.5 5.5 0 0 1 0 11H10"/></symbol><symbol id="i-cambio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5M12 3.5C9.5 6 8.5 9 8.5 12s1 6 3.5 8.5"/></symbol><symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol><symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol><symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol><symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/></symbol><symbol id="i-arquivo" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></symbol><symbol id="i-erro" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.1"/></symbol><symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol><symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol><symbol id="i-pc-off" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M8 20h8M12 15.5V20M3 3l18 18"/></symbol><symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-seta" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-pc" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M8 20h8M12 15.5V20"/></symbol><symbol id="i-fila" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m17 14 2.5 2.5L23 12" /></symbol><symbol id="i-calendario-dia" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M12 13v4M10 15h4"/></symbol></defs></svg>
+<div class="app">
+<nav class="nav" aria-label="Navegação principal">
+  <a class="nav__brand" href="hoje.html"><img class="brand-day" src="../../../assets/brand/tomorrowpath-simbolo.svg" alt="" width="28" height="28"><img class="brand-night" src="../../../assets/brand/tomorrowpath-simbolo-invertida.svg" alt="" width="28" height="28"><span>TomorrowPath</span></a>
+  <ul class="nav__list">
+    <li><a class="nav__link" href="hoje.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="nav__link" href="semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="nav__link" href="mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="nav__link" href="ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+  <ul class="nav__list">
+    <li><a class="nav__link" href="mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="nav__link" href="semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="nav__link" href="metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="nav__link" href="salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="nav__foot">
+    <button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<main class="page" id="conteudo">
+  <header class="page-head">
+    <div class="page-head__title"><h1>Hoje</h1><p class="page-head__date">sábado, 24 de outubro</p></div>
+    <p class="page-head__aside tabular-nums">Agenda do Google lida às 08:38 · Reading Room e Gaming Room abertas</p>
+  </header>
+
+  <section class="horizon horizon--tall panel" aria-labelledby="h-dia">
+    <h2 id="h-dia" class="visually-hidden">O dia</h2>
+    <div class="horizon__head">
+      <dl class="horizon__capacity">
+        <div class="is-main"><dt>Sobra para hoje</dt><dd>3 h 18</dd></div>
+        <div><dt>Livre na janela, já com a folga de 30%</dt><dd>4 h 43</dd></div>
+        <div><dt>Planejado em tarefas</dt><dd>1 h 25</dd></div>
+      </dl>
+      <p class="horizon__next">Próximo: Caminhada às 09:00, em 20 min</p>
+    </div>
+    <div class="horizon__track">
+  <div class="horizon__window" aria-hidden="true"><span>janela do dia 08:00–18:00</span></div>
+  <div class="horizon__sky-wrap">
+  <div class="horizon__strip" role="img" aria-label="Linha do horizonte do dia, das 7h às 23h. Janela pessoal das 8h às 18h. Agora 8h40. Ocupado: caminhada 9h às 9h45, almoço com a família 11h às 12h, conserto do carro 15h às 16h30. Fora da janela: jogo do campeonato 20h às 22h.">
+    <div class="horizon__outside" style="--start:0%;--length:6.25%"></div>
+    <div class="horizon__outside" style="--start:68.75%;--length:31.25%"></div>
+    <div class="horizon__past" style="--at:10.4167%"></div>
+    <div class="horizon__block" style="--start:12.5%;--length:4.6875%" aria-hidden="true"></div><div class="horizon__block" style="--start:25%;--length:6.25%" aria-hidden="true"></div><div class="horizon__block" style="--start:50%;--length:9.375%" aria-hidden="true"></div><div class="horizon__block horizon__block--outside" style="--start:81.25%;--length:12.5%" aria-hidden="true"></div>
+    <div class="horizon__now" style="--at:10.4167%" aria-hidden="true"></div>
+  </div>
+  <span class="horizon__now-label" style="--at:10.4167%" aria-hidden="true">agora 08:40</span>
+  </div>
+  <ol class="horizon__scale" aria-hidden="true"><li style="--at:0.0%">07</li><li style="--at:12.5%">09</li><li style="--at:25.0%">11</li><li style="--at:37.5%">13</li><li style="--at:50.0%">15</li><li style="--at:62.5%">17</li><li style="--at:75.0%">19</li><li style="--at:87.5%">21</li><li style="--at:100.0%">23</li></ol>
+  <div class="horizon__ends" aria-hidden="true"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sol"/></svg>acordar</span><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>dormir</span></div>
+  <ul class="horizon__list horizon__list--placed"><li style="--start:12.5%"><span class="horizon__name">Caminhada</span><time>09:00–09:45</time></li><li style="--start:25%"><span class="horizon__name">Almoço com a família</span><time>11:00–12:00</time></li><li style="--start:50%"><span class="horizon__name">Conserto do carro</span><time>15:00–16:30</time></li><li style="--start:81.25%"><span class="horizon__name">Jogo do campeonato (TV)</span><time>20:00–22:00</time><span class="horizon__note">fora da janela</span></li></ul>
+</div>
+  </section>
+
+  <div class="two-col">
+    <section class="section" aria-labelledby="h-tarefas">
+      <h2 id="h-tarefas">Tarefas de hoje</h2>
+      <ul class="tasks"><li><label class="task"><input type="checkbox" name="t1"><span class="task__title">Pagar IPVA</span><span class="task__meta">20 min · vence 30/10</span></label></li><li><label class="task"><input type="checkbox" name="t2"><span class="task__title">Responder orçamento do eletricista</span><span class="task__meta">25 min</span></label></li><li><label class="task"><input type="checkbox" name="t3"><span class="task__title">Separar livros para doar</span><span class="task__meta">40 min</span></label></li></ul>
+      <a class="ghost-link" href="#anotar-tarefa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mais"/></svg>Anotar tarefa</a>
+    </section>
+
+    <section class="section" aria-labelledby="h-dinheiro">
+      <h2 id="h-dinheiro">Dinheiro em outubro</h2>
+      <div class="money-head">
+        <div>
+          <p class="muted" style="font-size:var(--step--1)">Fatura atual</p>
+          <p class="figure">R$ 4.312,80</p>
+          <p class="muted tabular-nums" style="font-size:var(--step--1);margin-top:var(--space-1)">R$ 1.180,00 em parcelas antigas</p>
+        </div>
+        <p class="money-head__dates">fecha em 28/10<br>vence em 05/11, próximo vencimento</p>
+      </div>
+      <dl class="money-flow">
+        <div><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-entrada"/></svg><dt>Entradas</dt><dd>R$ 12.400,00</dd></div>
+        <div><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg><dt>Saídas</dt><dd>R$ 9.870,35</dd></div>
+      </dl>
+      <p class="money-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg><span>Restaurantes passou do limite: R$ 812,40 de R$ 600,00.</span></p>
+      <a class="ghost-link" href="mes-fechamento.html">4 lançamentos para revisar<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-seta"/></svg></a>
+    </section>
+
+    <section class="section" aria-labelledby="h-habitos">
+      <h2 id="h-habitos">Hábitos</h2>
+      <ul class="habit-list">
+  <li><button type="button" class="habit" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Caminhada<span class="visually-hidden">, </span><span class="habit__state" data-on="feito · força 73%" data-off="marcar · força 72%">marcar · força 72%</span></button></li>
+  <li><button type="button" class="habit" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Leitura antes de dormir<span class="visually-hidden">, </span><span class="habit__state" data-on="feito · força 60%" data-off="marcar · força 58%">marcar · força 58%</span></button></li>
+  <li><span class="habit habit--paused"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Violão 3× por semana<span class="visually-hidden">, </span><span class="habit__state">pausado desde 02/10</span></span></li>
+</ul>
+    </section>
+
+    <section class="section" aria-labelledby="h-meta">
+      <h2 id="h-meta">Uma meta</h2>
+      <a class="goal-mini" href="metas-detalhe.html">
+        <h3>Ler 24 livros em 2026</h3>
+        <p class="figure">19 <small>de 24</small></p>
+        <div class="goal-marks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="is-ahead"></span><span class="is-ahead"></span><span class="is-ahead"></span><span class="is-ahead"></span><span class="is-ahead"></span></div>
+        <p class="goal-mini__line"><span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span><span>cerca de 4 h por semana</span></p>
+      </a>
+    </section>
+
+    <section class="section section--wide" aria-labelledby="h-salas">
+      <h2 id="h-salas">Salas</h2>
+      <div class="room-doors">
+        <a class="room-door" href="salas.html" data-room="reading-room">
+          <span class="room-door__name"><span class="room-door__dot" aria-hidden="true"></span><strong>Reading Room</strong></span>
+          <span class="room-door__kind">Livros</span>
+          <span class="room-door__now">
+            <span class="room-door__cover" aria-hidden="true"></span>
+            <span><span class="room-door__label">Lendo</span><br><span class="room-door__title">Grande Sertão: Veredas</span><br><span class="room-door__progress">62% lido</span></span>
+          </span>
+        </a>
+        <a class="room-door" href="salas.html" data-room="gaming-room">
+          <span class="room-door__name"><span class="room-door__dot" aria-hidden="true"></span><strong>Gaming Room</strong></span>
+          <span class="room-door__kind">Jogos</span>
+          <span class="room-door__now">
+            <span class="room-door__cover" aria-hidden="true"></span>
+            <span><span class="room-door__label">Jogando</span><br><span class="room-door__title">Hollow Knight: Silksong</span><br><span class="room-door__progress">18 h · 41% das conquistas</span></span>
+          </span>
+        </a>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, toggle = document.getElementById("theme-toggle");
+  if (!toggle) return;
+  function sync() { toggle.setAttribute("aria-pressed", String(root.getAttribute("data-theme") === "dark")); }
+  toggle.addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") === "dark";
+    if (dark) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", "dark");
+    try { var u = new URL(location.href); if (dark) u.searchParams.delete("theme"); else u.searchParams.set("theme", "dark"); history.replaceState(null, "", u); } catch (e) {}
+    sync();
+  });
+  sync();
+})();
+</script>
+<script>
+(function () {
+  document.querySelectorAll("[data-group]").forEach(function (group) {
+    group.addEventListener("click", function (e) {
+      var b = e.target.closest("[aria-pressed]"); if (!b) return;
+      group.querySelectorAll("[aria-pressed]").forEach(function (o) { o.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true");
+    });
+  });
+  document.querySelectorAll(".habit[aria-pressed]").forEach(function (h) {
+    h.addEventListener("click", function () {
+      var on = h.getAttribute("aria-pressed") === "true";
+      h.setAttribute("aria-pressed", String(!on));
+      var st = h.querySelector(".habit__state"); if (st && st.dataset.on) st.textContent = on ? st.dataset.off : st.dataset.on;
+      var ic = h.querySelector("use"); if (ic) ic.setAttribute("href", on ? "#i-circulo" : "#i-concluido");
+    });
+  });
+})();
+</script>
+</body>
+</html>

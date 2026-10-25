@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Céu vivo · Hoje · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Tema: Dia é o padrão; ?theme=dark abre a Noite. Roda antes do CSS para não piscar. */
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="stylesheet" href="ceu-tokens.css">
+<style>
+  /* Protótipo do céu vivo (W1, iteração 3). Recorte do Hoje: manchete, céu com a linha do dia,
+     próximo passo. O apoio (tarefas, hábitos, dinheiro, salas) fica igual ao hoje.html. */
+
+  .page { width: 100%; max-width: 1180px; margin: 0 auto; padding: var(--space-5) var(--gutter) calc(var(--space-7) + var(--bottom-nav-height) + var(--safe-bottom)); display: grid; gap: var(--space-5); align-content: start; min-width: 0; }
+  @media (min-width: 1800px) { .page { max-width: 1560px; } }
+  @media (max-width: 719px) { .page { padding-top: var(--space-4); gap: var(--space-4); } }
+
+  /* ===== Manchete ===== */
+  .headline { display: grid; gap: var(--space-2); }
+  .headline__kicker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--fg-muted); font-size: var(--step-0); }
+  .headline__kicker b { color: var(--fg); font-weight: var(--weight-medium); }
+  .kicker-short { display: none; }
+  @media (max-width: 719px) { .kicker-long { display: none; } .kicker-short { display: inline; } }
+  .headline__title { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-6); line-height: 1.02; letter-spacing: -0.01em; max-width: 18ch; text-wrap: balance; }
+  .headline__sub { color: var(--fg-muted); font-size: var(--step-1); }
+  .headline__sub b { color: var(--fg); font-weight: var(--weight-regular); }
+  @media (max-width: 1023px) { .headline__title { font-size: var(--step-5); } }
+  @media (max-width: 719px) { .headline__sub { font-size: var(--step-0); } }
+  /* Clima: sempre em texto e ícone; a camada visual só confirma. */
+  .clima-chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius-full); color: var(--fg); font-size: var(--step--1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .clima-chip .icon { width: 1.1em; height: 1.1em; }
+  .clima-chip[hidden] { display: none; }
+
+  /* ===== Protagonista: o céu calculado com a linha do dia ===== */
+  /* Escala de horas (--h0, --hours) e recuo lateral valem para o céu, o arco do sol e a régua. */
+  .hero-wrap { --hero-h: 360px; --track-x: var(--space-4); --block-h: 56px; --line-y: 28px; --sun: 44px; --h0: 5; --hours: 18;
+    --chao-h: calc(var(--line-y) + var(--block-h) + var(--space-3)); display: grid; gap: var(--space-3); }
+  @media (max-width: 1399px) { .hero-wrap { --hero-h: 320px; --block-h: 52px; } }
+  @media (min-width: 1800px) { .hero-wrap { --hero-h: 420px; --block-h: 64px; --line-y: 32px; --sun: 52px; } }
+  @media (max-width: 719px) { .hero-wrap { --hero-h: 260px; --block-h: 36px; --line-y: 18px; --sun: 30px; --track-x: var(--space-3); --chao-h: calc(var(--line-y) + var(--block-h) + var(--space-2)); } }
+
+  .hero { position: relative; height: var(--hero-h); border-radius: var(--radius-lg); overflow: hidden; border: var(--line-width) solid var(--border); isolation: isolate;
+    /* Valores iniciais (08:40, céu limpo); o script troca a cada minuto. */
+    --ceu-alto: #9cc4dc; --ceu-meio: #cfe3ea; --ceu-baixo: #edf3ef; --brilho: #fff6dc; --brilho-p: 0.35;
+    --c-longe: #93ad9f; --c-meio: #4f8069; --c-perto: #2c5b4a; --c-caminho: #efe7d3; --tinta: #f4f7f5;
+    --sol: #f3c58c; --sol-y: 30%; --glow-y: 30%; --sol-op: 1; --lua-op: 0; --estrelas-op: 0; --nuvem: #e3ecef; --nevoa-v: #e8eeea; --chuva: #e8eeea; }
+  @media (max-width: 719px) { .hero { margin-inline: calc(-1 * var(--gutter)); border-radius: 0; border-left: 0; border-right: 0; } }
+  .ceu__x { --sol-x: calc(var(--track-x) + (var(--at) - var(--h0)) / var(--hours) * (100% - 2 * var(--track-x))); }
+
+  /* Camada 1: o ar. Gradiente em três paradas e o halo do sol (forte só perto do horizonte). */
+  .ceu__ar { position: absolute; inset: 0; z-index: -3;
+    background:
+      radial-gradient(circle at var(--sol-x) var(--glow-y), color-mix(in srgb, var(--brilho) calc(var(--brilho-p) * 100%), transparent) 0, transparent calc(var(--hero-h) * 0.9)),
+      linear-gradient(to bottom, var(--ceu-alto) 0%, var(--ceu-meio) 42%, var(--ceu-baixo) 62%); }
+  .ceu__estrelas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -3; opacity: var(--estrelas-op); }
+  .ceu__estrelas circle { fill: #f4f7f5; }
+
+  /* Camada 2: o astro. O sol sobe pela altura real; a lua é simplificada (ver o documento). */
+  .ceu__sol { position: absolute; z-index: -2; left: var(--sol-x); top: var(--sol-y); width: var(--sun); aspect-ratio: 1; margin: calc(var(--sun) / -2) 0 0 calc(var(--sun) / -2); border-radius: 50%; background: var(--sol); opacity: var(--sol-op); }
+  .ceu__prumo { position: absolute; z-index: -2; left: var(--sol-x); top: var(--sol-y); bottom: var(--chao-h); border-left: var(--line-width) dashed color-mix(in srgb, var(--sol) 80%, transparent); opacity: calc(var(--sol-op) * 0.8); }
+  .ceu__lua { position: absolute; z-index: -2; left: var(--sol-x); top: 26%; width: calc(var(--sun) * 0.7); aspect-ratio: 1; margin-left: calc(var(--sun) * -0.35); border-radius: 50%; box-shadow: inset calc(var(--sun) * -0.16) calc(var(--sun) * -0.06) 0 0 #e9eef0; opacity: var(--lua-op); }
+  .ceu__arco { position: absolute; z-index: -2; top: 0; bottom: 0; left: var(--track-x); right: var(--track-x); width: calc(100% - 2 * var(--track-x)); height: 100%; overflow: visible; }
+  .ceu__arco polyline { fill: none; stroke: var(--sol); stroke-width: 1.5; stroke-dasharray: 2 6; stroke-linecap: round; opacity: 0.7; }
+
+  /* Camada 3: paisagem em SVG. As tintas vêm do script (tinta da paisagem + véu da hora + clima). */
+  .ceu__paisagem { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  .p-longe { fill: var(--c-longe); } .p-meio { fill: var(--c-meio); } .p-caminho { fill: var(--c-caminho); } .p-perto { fill: var(--c-perto); }
+  .p-nuvem { fill: var(--nuvem); }
+  .p-nevoa stop { stop-color: var(--nevoa-v); }
+  .p-chuva line { stroke: var(--chuva); stroke-width: 1.2; stroke-linecap: round; }
+  .clima { display: none; }
+  .hero[data-clima="nublado"] .clima--nuvens,
+  .hero[data-clima="chuva"] .clima--nuvens,
+  .hero[data-clima="chuva"] .clima--fechado,
+  .hero[data-clima="chuva"] .clima--chuva,
+  .hero[data-clima="neblina"] .clima--neblina { display: inline; }
+  .hero[data-clima="chuva"] .p-nuvem { opacity: 0.94; }
+  .clima--chuva { opacity: 0.4; }
+  /* O chão: onde mora a linha do dia. Mesma tinta da colina mais perto. */
+  .ceu__chao { position: absolute; left: 0; right: 0; bottom: 0; height: var(--chao-h); background: var(--c-perto); z-index: -1; }
+
+  /* Camada 4: a linha do dia, por cima de tudo. Tinta escolhida pelo contraste com o chão. */
+  .sky-horizon { position: absolute; left: var(--track-x); right: var(--track-x); bottom: var(--line-y); height: calc(var(--block-h) + var(--space-3)); }
+  .sky-horizon__line { position: absolute; left: 0; right: 0; bottom: 0; border-bottom: var(--line-strong) solid var(--tinta); }
+  .sky-horizon__out { position: absolute; bottom: 0; height: var(--block-h); background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--tinta) 14%, transparent) 5px 6px); }
+  .sky-horizon__out--start { left: 0; width: calc((8 - var(--h0)) / var(--hours) * 100%); }
+  .sky-horizon__out--end { right: 0; width: calc((var(--h0) + var(--hours) - 18) / var(--hours) * 100%); }
+  .sky-horizon__past { position: absolute; left: 0; bottom: 0; height: var(--block-h); width: calc((var(--at) - var(--h0)) / var(--hours) * 100%); background: color-mix(in srgb, var(--tinta) 12%, transparent); }
+  .sky-horizon__block { position: absolute; bottom: 0; left: calc((var(--s) - var(--h0)) / var(--hours) * 100%); width: calc(var(--d) / var(--hours) * 100%); height: var(--block-h); min-width: var(--space-1);
+    display: flex; align-items: flex-start; padding: var(--space-1) var(--space-2); border: var(--line-width) solid var(--tinta); border-bottom: 0; border-top-width: var(--line-strong); border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: color-mix(in srgb, var(--surface) 90%, var(--c-perto)); color: var(--fg); font-size: var(--step--1); line-height: var(--leading-tight); white-space: nowrap; overflow: hidden; container-type: inline-size; }
+  .sky-horizon__block span { overflow: hidden; text-overflow: ellipsis; }
+  @container (max-width: 56px) { .sky-horizon__block span { display: none; } }
+  .sky-horizon__block--out { border-style: dashed; border-top-style: solid; background: color-mix(in srgb, var(--surface) 82%, transparent); }
+  .sky-horizon__now { position: absolute; left: calc((var(--at) - var(--h0)) / var(--hours) * 100%); bottom: calc(-1 * var(--line-strong)); height: calc(var(--block-h) + var(--space-2)); border-left: var(--line-strong) solid var(--tinta); }
+  .sky-horizon__now::after { content: ""; position: absolute; left: calc(-1 * var(--space-1) - 1px); top: calc(-1 * var(--space-1)); width: var(--space-2); height: var(--space-2); border-radius: 50%; background: var(--tinta); }
+  .sky-horizon__now-label { position: absolute; left: calc((var(--at) - var(--h0)) / var(--hours) * 100% + var(--space-2)); bottom: calc(var(--block-h) + var(--space-1)); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--aurora-text); font-size: var(--step--1); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; line-height: var(--leading-tight); white-space: nowrap; box-shadow: var(--shadow-sm); }
+  .sky-horizon__now-label--end { left: auto; right: calc((var(--h0) + var(--hours) - var(--at)) / var(--hours) * 100% + var(--space-2)); }
+  /* Nascer e pôr: tique na linha e rótulo abaixo dela, na tinta do chão (4,5:1 conferido). */
+  .sky-horizon__sun-tick { position: absolute; top: 100%; left: calc((var(--t) - var(--h0)) / var(--hours) * 100%); padding-top: 3px; color: var(--tinta); font-size: var(--step--1); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; display: flex; align-items: center; gap: 2px; }
+  .sky-horizon__sun-tick .icon { width: 1em; height: 1em; margin-left: -0.5em; }
+  /* O pôr cresce para a esquerda: o rótulo termina no tique. */
+  .sky-horizon__sun-tick--end { flex-direction: row-reverse; transform: translateX(-100%); }
+  .sky-horizon__sun-tick--end .icon { margin: 0 -0.5em 0 0; }
+  @media (max-width: 719px) {
+    .sky-horizon__block { font-size: 0; padding: 0; }
+    .sky-horizon__sun-tick span { display: none; }
+  }
+
+  .sky-scale { position: relative; height: var(--space-4); margin: calc(-1 * var(--space-2)) var(--track-x) 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+  .sky-scale li { position: absolute; top: 0; left: calc((var(--t) - var(--h0)) / var(--hours) * 100%); transform: translateX(-50%); display: none; }
+  .sky-scale li:first-child { transform: none; } .sky-scale li:last-child { transform: translateX(-100%); }
+  .sky-scale .t-odd { display: block; }
+  @media (max-width: 719px) { .sky-scale { margin-inline: calc(var(--track-x) - var(--gutter)); } .sky-scale .t-odd { display: none; } .sky-scale .t-m { display: block; } }
+
+  .collapsed { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+  .collapsed details { font-size: var(--step--1); color: var(--fg-muted); }
+  .collapsed summary { cursor: pointer; color: var(--accent-text); width: fit-content; min-height: var(--target-min); display: inline-flex; align-items: center; }
+  .collapsed details[open] { flex-basis: 100%; }
+  .collapsed ul { margin: var(--space-1) 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .collapsed time { font-variant-numeric: tabular-nums; margin-right: var(--space-2); }
+
+  /* ===== Próximo passo ===== */
+  .next-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); padding: var(--space-4); border: var(--line-width) solid var(--border); border-left: var(--space-1) solid var(--fg); border-radius: var(--radius); background: var(--surface); }
+  .next-step__title { font-family: var(--font-display); font-weight: var(--weight-medium); font-size: var(--step-1); line-height: var(--leading-tight); }
+  .next-step__meta { margin-top: var(--space-1); color: var(--fg-muted); font-size: var(--step--1); }
+  @media (max-width: 719px) { .next-step { flex-direction: column; align-items: stretch; padding: var(--space-3); } .next-step .button { width: 100%; } }
+
+  /* ===== Painel do protótipo (não é parte da tela) ===== */
+  .proto { display: grid; gap: var(--space-3); padding: var(--space-3); border: var(--line-width) dashed var(--border-strong); border-radius: var(--radius); background: var(--surface); font-size: var(--step--1); }
+  .proto h2 { font-size: var(--step-0); font-family: var(--font-sans); font-weight: var(--weight-semibold); }
+  .proto__note { color: var(--fg-muted); }
+  .proto__row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: end; }
+  .proto input[type="range"] { width: 100%; min-height: var(--target-min); accent-color: var(--accent); }
+  .proto output { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); color: var(--fg); }
+  .proto .segmented__option { padding: 0 var(--space-2); font-size: var(--step--1); }
+  .proto dl { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-3); margin: 0; }
+  .proto dt { color: var(--fg-muted); }
+  .proto dd { margin: 0; font-variant-numeric: tabular-nums; }
+  @media (min-width: 1024px) { .proto { position: fixed; right: var(--space-4); bottom: var(--space-4); width: 320px; box-shadow: var(--shadow-lg); z-index: 20; } }
+  @media (max-width: 1023px) { .proto { margin: 0 var(--gutter) calc(var(--space-7) + var(--bottom-nav-height)); } }
+  .proto[hidden] { display: none; }
+
+  /* ===== Movimento: nuvens derivam e chuva cai, só se a pessoa não pediu menos movimento ===== */
+  @media (prefers-reduced-motion: no-preference) {
+    .clima--nuvens { animation: deriva 90s linear infinite alternate; }
+    .clima--chuva .chuva-cai { animation: cai 1.6s linear infinite; }
+    @keyframes deriva { to { transform: translateX(60px); } }
+    @keyframes cai { to { transform: translate(-12px, 48px); } }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="tp-simbolo" viewBox="0 0 128 128"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+    <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol>
+    <symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol>
+    <symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+    <symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol>
+    <symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol>
+    <symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <!-- Clima: ícones novos, mesmo traço de 24 px dos ícones da casa. -->
+    <symbol id="i-clima-limpo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-clima-nublado" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7Z"/></symbol>
+    <symbol id="i-clima-chuva" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7ZM8 17l-1 3M12 17l-1 3M16 17l-1 3"/></symbol>
+    <symbol id="i-clima-neblina" viewBox="0 0 24 24"><path d="M3 9h14M6 13h15M3 17h12M18 17h2"/></symbol>
+    <symbol id="i-nasce" viewBox="0 0 24 24"><path d="M12 14V6M8.5 9.5 12 6l3.5 3.5M3 19h18"/></symbol>
+    <symbol id="i-poe" viewBox="0 0 24 24"><path d="M12 6v8M8.5 10.5 12 14l3.5-3.5M3 19h18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></symbol>
+  </defs>
+</svg>
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<nav class="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="../drafts/hoje.html" aria-label="TomorrowPath"><svg class="app-nav__logo" viewBox="3 4 634.8 117" aria-hidden="true" focusable="false"><use href="#logo-horizontal"/></svg><svg class="app-nav__symbol" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href="#tp-simbolo"/></svg></a>
+  <p class="app-nav__title" id="nav-rituais">Rituais</p>
+  <ul class="app-nav__list" aria-labelledby="nav-rituais">
+    <li><a class="app-nav__link" href="hoje-ceu-vivo.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="app-nav__link" href="../drafts/semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="app-nav__link" href="../drafts/mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="app-nav__link" href="../drafts/ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas">
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="app-nav__link" href="../drafts/metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="app-nav__link" href="../drafts/salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="app-nav__foot">
+    <a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas">
+  <ul class="area-strip__list">
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="area-strip__link" href="../drafts/metas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="area-strip__link" href="../drafts/salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+</nav>
+<main class="page" id="conteudo">
+  <section class="headline" aria-labelledby="manchete">
+    <p class="headline__kicker"><span><b>Hoje</b> · <span class="kicker-long">sábado, 24 de outubro</span><span class="kicker-short">sáb, 24/10</span> · <span class="tabular-nums" id="kicker-hora">08:40</span></span><span class="clima-chip" id="clima-chip" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-limpo"/></svg><span></span></span></p>
+    <h1 class="headline__title" id="manchete">Hoje sobram <span class="tabular-nums">3 h 18</span>.</h1>
+    <p class="headline__sub">Livre <b class="tabular-nums">4 h 43</b> · Planejado <b class="tabular-nums">1 h 25</b></p>
+  </section>
+
+  <section class="hero-wrap" aria-labelledby="h-dia">
+    <h2 id="h-dia" class="visually-hidden">O dia</h2>
+    <div class="hero ceu__x" id="ceu" data-clima="limpo" style="--at:8.6667">
+      <div class="ceu__ar" aria-hidden="true"></div>
+      <svg class="ceu__estrelas" id="estrelas" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"></svg>
+      <svg class="ceu__arco" id="arco" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline vector-effect="non-scaling-stroke" points=""/></svg>
+      <div class="ceu__prumo" aria-hidden="true"></div>
+      <div class="ceu__sol" aria-hidden="true"></div>
+      <div class="ceu__lua" aria-hidden="true"></div>
+      <svg class="ceu__paisagem" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="nevoa-faixa" class="p-nevoa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity="0"/><stop offset="0.5" stop-opacity="0.85"/><stop offset="1" stop-opacity="0.2"/></linearGradient>
+          <pattern id="chuva-padrao" class="p-chuva" width="72" height="48" patternUnits="userSpaceOnUse"><line x1="10" y1="2" x2="6" y2="16"/><line x1="44" y1="20" x2="40" y2="34"/><line x1="64" y1="8" x2="61" y2="18"/><line x1="28" y1="34" x2="25" y2="44"/></pattern>
+        </defs>
+        <path class="p-nuvem clima clima--fechado" d="M0 0H1440V70C1300 92 1180 64 1040 84C900 104 780 74 640 92C500 110 360 80 220 96C130 106 60 88 0 98Z"/>
+        <g class="p-nuvem clima clima--nuvens">
+          <rect x="230" y="78" width="170" height="30" rx="15"/><circle cx="285" cy="80" r="24"/><circle cx="335" cy="72" r="32"/>
+          <rect x="560" y="112" width="210" height="34" rx="17"/><circle cx="625" cy="112" r="28"/><circle cx="690" cy="102" r="38"/>
+          <rect x="880" y="62" width="150" height="26" rx="13"/><circle cx="930" cy="62" r="22"/><circle cx="975" cy="56" r="27"/>
+          <rect x="1130" y="96" width="180" height="30" rx="15"/><circle cx="1190" cy="96" r="25"/><circle cx="1245" cy="88" r="33"/>
+        </g>
+        <path class="p-longe" d="M0 206C160 182 300 190 460 198C620 206 720 184 880 180C1040 176 1180 196 1440 188V360H0Z"/>
+        <rect class="clima clima--neblina" x="0" y="150" width="1440" height="80" fill="url(#nevoa-faixa)"/>
+        <path class="p-meio" d="M0 226C200 206 360 214 520 222C700 232 820 210 980 204C1160 198 1300 216 1440 210V360H0Z"/>
+        <path class="p-caminho" d="M766 192C780 194 782 199 768 204C732 214 700 220 708 230C716 239 694 246 650 254L746 254C766 244 774 238 758 229C744 221 792 210 802 202C810 196 792 192 774 192Z"/>
+        <path class="p-perto" d="M0 244C220 230 420 238 600 246C780 254 900 236 1100 232C1260 228 1360 238 1440 234V360H0Z"/>
+        <rect class="clima clima--neblina" x="0" y="196" width="1440" height="90" fill="url(#nevoa-faixa)" opacity="0.7"/>
+        <g class="clima clima--chuva"><g class="chuva-cai"><rect x="-40" y="-48" width="1520" height="460" fill="url(#chuva-padrao)"/></g></g>
+      </svg>
+      <div class="ceu__chao" aria-hidden="true"></div>
+      <div class="sky-horizon" id="horizonte" role="img" aria-label="">
+        <div class="sky-horizon__out sky-horizon__out--start"></div>
+        <div class="sky-horizon__out sky-horizon__out--end"></div>
+        <div class="sky-horizon__past"></div>
+        <div class="sky-horizon__block" style="--s:9;--d:0.75" aria-hidden="true"><span>Caminhada</span></div><div class="sky-horizon__block" style="--s:11;--d:1" aria-hidden="true"><span>Almoço</span></div><div class="sky-horizon__block" style="--s:15;--d:1.5" aria-hidden="true"><span>Conserto do carro</span></div><div class="sky-horizon__block sky-horizon__block--out" style="--s:20;--d:2" aria-hidden="true"><span>Jogo (TV)</span></div>
+        <div class="sky-horizon__line"></div>
+        <span class="sky-horizon__sun-tick" id="tick-nasce" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-nasce"/></svg><span></span></span>
+        <span class="sky-horizon__sun-tick sky-horizon__sun-tick--end" id="tick-poe" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-poe"/></svg><span></span></span>
+        <div class="sky-horizon__now"></div>
+        <span class="sky-horizon__now-label" id="agora">agora 08:40</span>
+      </div>
+    </div>
+    <ol class="sky-scale" aria-hidden="true"><li class="t-odd t-m" style="--t:5">05</li><li class="t-even" style="--t:6">06</li><li class="t-odd" style="--t:7">07</li><li class="t-even" style="--t:8">08</li><li class="t-odd t-m" style="--t:9">09</li><li class="t-even" style="--t:10">10</li><li class="t-odd" style="--t:11">11</li><li class="t-even" style="--t:12">12</li><li class="t-odd t-m" style="--t:13">13</li><li class="t-even" style="--t:14">14</li><li class="t-odd" style="--t:15">15</li><li class="t-even" style="--t:16">16</li><li class="t-odd t-m" style="--t:17">17</li><li class="t-even" style="--t:18">18</li><li class="t-odd" style="--t:19">19</li><li class="t-even" style="--t:20">20</li><li class="t-odd t-m" style="--t:21">21</li><li class="t-even" style="--t:22">22</li><li class="t-odd" style="--t:23">23</li></ol>
+    <div class="collapsed">
+      <details><summary>Agenda em lista</summary><ul><li><time>09:00–09:45</time>Caminhada</li><li><time>11:00–12:00</time>Almoço com a família</li><li><time>15:00–16:30</time>Conserto do carro</li><li><time>20:00–22:00</time>Jogo do campeonato (TV) · fora da janela</li></ul></details>
+      <details id="ceu-detalhe"><summary>Céu de hoje</summary><ul id="ceu-lista"></ul><p id="ceu-fonte"></p></details>
+    </div>
+  </section>
+
+  <section class="next-step" aria-labelledby="h-proximo">
+    <div>
+      <h2 class="next-step__title" id="h-proximo">Caminhada às 09:00, em 20 min</h2>
+      <p class="next-step__meta">Depois, 1 h 15 livre: cabem IPVA e orçamento.</p>
+    </div>
+    <button type="button" class="button button--primary">Encaixar as 2 tarefas</button>
+  </section>
+</main>
+</div>
+
+<aside class="proto" id="proto" aria-labelledby="proto-titulo">
+  <div><h2 id="proto-titulo">Protótipo do céu vivo</h2><p class="proto__note">Controles só desta demonstração. No app, a hora é a do relógio e o clima vem da previsão.</p></div>
+  <div class="field">
+    <label class="field__label" for="hora">Hora: <output id="hora-out" for="hora">08:40</output></label>
+    <input type="range" id="hora" min="300" max="1380" step="5" value="520">
+  </div>
+  <div class="proto__row">
+    <button type="button" class="button button--secondary" id="passar" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Passar o dia</button>
+    <div class="field" style="flex:1"><label class="field__label" for="cidade">Cidade</label>
+      <select class="field__control" id="cidade"><option value="sp">São Paulo</option><option value="poa">Porto Alegre</option><option value="manaus">Manaus</option><option value="recife">Recife</option></select></div>
+  </div>
+  <fieldset class="segmented" id="clima-grupo" style="width:100%">
+    <legend class="visually-hidden">Clima</legend>
+    <button type="button" class="segmented__option" data-clima="limpo" aria-pressed="true">Limpo</button>
+    <button type="button" class="segmented__option" data-clima="nublado" aria-pressed="false">Nublado</button>
+    <button type="button" class="segmented__option" data-clima="chuva" aria-pressed="false">Chuva</button>
+    <button type="button" class="segmented__option" data-clima="neblina" aria-pressed="false">Neblina</button>
+  </fieldset>
+  <dl>
+    <dt>Fase</dt><dd id="r-fase">Dia</dd>
+    <dt>Sol</dt><dd id="r-sol">41° acima do horizonte</dd>
+    <dt>Entre</dt><dd id="r-entre">dourada → dia</dd>
+    <dt>Linha × chão</dt><dd id="r-contraste">7,4:1</dd>
+    <dt>Local</dt><dd id="r-local">−23,55; −46,63 · UTC−3</dd>
+  </dl>
+</aside>
+
+<nav class="bottom-nav" aria-label="Rituais">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="hoje-ceu-vivo.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="../drafts/semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="../drafts/mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="../drafts/ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+<script src="ceu.js"></script>
+<script>
+(function () {
+  "use strict";
+  var DATE = "2026-10-24";
+  /* A cidade vem de Ajustes › Rituais; só ela sai do app (para o clima), nunca a posição exata. */
+  var CITIES = {
+    sp: { nome: "São Paulo", lat: -23.5505, lng: -46.6333, off: -180 },
+    poa: { nome: "Porto Alegre", lat: -30.0346, lng: -51.2177, off: -180 },
+    manaus: { nome: "Manaus", lat: -3.119, lng: -60.0217, off: -240 },
+    recife: { nome: "Recife", lat: -8.0476, lng: -34.877, off: -180 }
+  };
+  var CLIMA = {
+    limpo: { texto: "Céu limpo · 24°", icone: "#i-clima-limpo", fala: "céu limpo" },
+    nublado: { texto: "Nublado · 21°", icone: "#i-clima-nublado", fala: "nublado" },
+    chuva: { texto: "Chuva · 18°", icone: "#i-clima-chuva", fala: "chuva" },
+    neblina: { texto: "Neblina · 16°", icone: "#i-clima-neblina", fala: "neblina" }
+  };
+  var H0 = 5, HOURS = 18, HORIZON_Y = 54, TOP_Y = 9; /* % da altura do céu */
+
+  var root = document.documentElement, hero = document.getElementById("ceu");
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var state = { min: 520, clima: "limpo", city: "sp" };
+  if (params.get("h")) { var hv = params.get("h").split(":"); state.min = Math.round(hv.length > 1 ? +hv[0] * 60 + +hv[1] : parseFloat(hv[0]) * 60); }
+  if (CLIMA[params.get("clima")]) state.clima = params.get("clima");
+  if (CITIES[params.get("cidade")]) state.city = params.get("cidade");
+  if (params.get("painel") === "0") $("proto").hidden = true;
+  if (params.get("detalhe") === "1") $("ceu-detalhe").open = true;
+
+  var token = function (n) { return getComputedStyle(root).getPropertyValue("--" + n); };
+  var pad = function (n) { return String(n).padStart(2, "0"); };
+  var hhmm = function (min) { min = Math.round(min); return pad(Math.floor(min / 60) % 24) + ":" + pad(min % 60); };
+  var num = function (x, d) { return x.toFixed(d).replace(".", ",").replace("-", "−"); };
+  var cache = {};
+
+  function day(cityKey) {
+    if (cache[cityKey]) return cache[cityKey];
+    var c = CITIES[cityKey], mid = Ceu.localMidnight(DATE, c.off), t = Ceu.times(DATE, c.lat, c.lng);
+    var local = function (ms) { return ms === null ? null : (ms - mid) / 60000; };
+    var noonAlt = Ceu.altitude(t.meioDia, c.lat, c.lng), pts = [];
+    for (var m = H0 * 60; m <= (H0 + HOURS) * 60; m += 10) {
+      var a = Ceu.altitude(mid + m * 60000, c.lat, c.lng);
+      if (a > -1) pts.push(((m / 60 - H0) / HOURS * 1000).toFixed(1) + "," + (sunY(a, noonAlt) * 10).toFixed(1));
+    }
+    return (cache[cityKey] = { c: c, mid: mid, t: t, local: local, noonAlt: noonAlt, arc: pts.join(" ") });
+  }
+  function sunY(alt, noonAlt) { return HORIZON_Y - alt / noonAlt * (HORIZON_Y - TOP_Y); }
+
+  function update() {
+    var d = day(state.city), c = d.c, ms = d.mid + state.min * 60000;
+    var alt = Ceu.altitude(ms, c.lat, c.lng), morning = ms < d.t.meioDia;
+    var dim = parseFloat(token("ceu-tema-escurece")) || 0;
+    var s = Ceu.sky(alt, morning, token, state.clima, dim);
+    var veiled = state.clima === "limpo" ? 1 : state.clima === "neblina" ? 0.5 : state.clima === "nublado" ? 0.45 : 0.25;
+    var night = Math.max(0, Math.min(1, (-alt - 4) / 8));
+    var vars = {
+      "--at": (state.min / 60).toFixed(4),
+      "--ceu-alto": s.alto, "--ceu-meio": s.meio, "--ceu-baixo": s.baixo, "--brilho": s.brilho, "--brilho-p": s.brilhoP.toFixed(3),
+      "--c-longe": s["colina-longe"], "--c-meio": s["colina-meio"], "--c-perto": s["colina-perto"], "--c-caminho": s.caminho, "--tinta": s.tinta,
+      "--sol": Ceu.mix("#e59a5c", "#f8dca6", Math.max(0, Math.min(1, alt / 35))),
+      "--sol-y": sunY(Math.max(alt, -6), d.noonAlt).toFixed(2) + "%", "--glow-y": Math.min(sunY(alt, d.noonAlt), HORIZON_Y).toFixed(2) + "%",
+      "--sol-op": (alt > -1 ? veiled : 0).toFixed(2), "--lua-op": (night * (state.clima === "limpo" ? 1 : 0.35)).toFixed(2),
+      "--estrelas-op": (night * (state.clima === "limpo" ? 0.9 : state.clima === "neblina" ? 0.2 : 0)).toFixed(2),
+      "--nuvem": state.clima === "chuva" ? Ceu.mix(s.meio, "#5b6670", 0.35) : Ceu.mix(s.meio, "#ffffff", 0.45),
+      "--nevoa-v": Ceu.mix(token("nevoa").trim(), s.veu, s.veuP * 0.9), "--chuva": Ceu.mix(s.baixo, "#ffffff", 0.5)
+    };
+    for (var k in vars) hero.style.setProperty(k, vars[k]);
+    hero.dataset.clima = state.clima;
+
+    var at = state.min / 60, label = $("agora");
+    label.textContent = "agora " + hhmm(state.min);
+    label.classList.toggle("sky-horizon__now-label--end", at > H0 + HOURS - 2.5);
+    $("kicker-hora").textContent = hhmm(state.min);
+    $("hora-out").textContent = hhmm(state.min);
+    $("hora").value = state.min;
+
+    var chip = $("clima-chip"), cl = CLIMA[state.clima];
+    chip.hidden = false;
+    chip.querySelector("use").setAttribute("href", cl.icone);
+    chip.querySelector("span").textContent = cl.texto;
+
+    /* Nascer e pôr: rótulo só se a tinta passa 4,5:1 no chão (texto pequeno). */
+    var rise = d.local(d.t.nascer), set = d.local(d.t.por);
+    [["tick-nasce", rise, "nasce "], ["tick-poe", set, "põe "]].forEach(function (x) {
+      var el = $(x[0]), inRange = x[1] !== null && x[1] / 60 > H0 && x[1] / 60 < H0 + HOURS;
+      el.hidden = !inRange;
+      if (!inRange) return;
+      el.style.setProperty("--t", (x[1] / 60).toFixed(4));
+      el.querySelector("span").textContent = s.tintaContraste >= 4.5 ? x[2] + hhmm(x[1]) : "";
+    });
+
+    var where = alt >= 0 ? num(alt, 0) + "° acima do horizonte" : num(-alt, 0) + "° abaixo do horizonte";
+    $("horizonte").setAttribute("aria-label", "Céu às " + hhmm(state.min) + " em " + c.nome + ": " + s.nome.toLowerCase() + ", sol " + where + ", " + cl.fala +
+      ". Sol nasce " + hhmm(rise) + " e se põe " + hhmm(set) + ". Horizonte do dia das 5h às 23h, janela pessoal das 8h às 18h. Caminhada 9h às 9h45, almoço 11h às 12h, conserto do carro 15h às 16h30 e, fora da janela, jogo 20h às 22h.");
+    $("r-fase").textContent = s.nome + (morning ? " (manhã)" : " (tarde)");
+    $("r-sol").textContent = where;
+    $("r-entre").textContent = s.de + " → " + s.para + " (" + Math.round(s.t * 100) + "%)";
+    $("r-contraste").textContent = num(s.tintaContraste, 1) + ":1 (mínimo 3:1; rótulo 4,5:1)";
+    $("r-local").textContent = num(c.lat, 2) + "; " + num(c.lng, 2) + " · UTC" + (c.off / 60 < 0 ? "−" : "+") + Math.abs(c.off / 60);
+  }
+
+  function renderDay() {
+    var d = day(state.city);
+    $("arco").querySelector("polyline").setAttribute("points", d.arc);
+    var t = d.t, f = function (ms) { return ms === null ? "não acontece hoje" : hhmm(d.local(ms)); };
+    var rows = [["Começa a clarear (aurora)", t.aurora], ["Sol nasce", t.nascer], ["Fim da hora dourada", t.fimDaHoraDourada], ["Sol mais alto", t.meioDia], ["Hora dourada", t.horaDourada], ["Sol se põe", t.por], ["Escurece (fim do crepúsculo)", t.crepusculo]];
+    $("ceu-lista").innerHTML = rows.map(function (r) { return "<li><time>" + f(r[1]) + "</time>" + r[0] + "</li>"; }).join("");
+    $("ceu-fonte").textContent = "Calculado no aparelho para " + d.c.nome + ", sem internet. A cidade muda em Ajustes › Rituais.";
+  }
+
+  /* Estrelas: posições fixas (semente), só no alto do céu. */
+  (function () {
+    var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, out = "";
+    for (var i = 0; i < 46; i++) out += '<circle cx="' + (rnd() * 1440).toFixed(0) + '" cy="' + (8 + rnd() * 140).toFixed(0) + '" r="' + (0.8 + rnd() * 1.1).toFixed(1) + '"/>';
+    $("estrelas").innerHTML = out;
+  })();
+
+  $("hora").addEventListener("input", function (e) { state.min = +e.target.value; update(); });
+  $("cidade").value = state.city;
+  $("cidade").addEventListener("change", function (e) { state.city = e.target.value; renderDay(); update(); });
+  $("clima-grupo").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-clima]"); if (!b) return;
+    state.clima = b.dataset.clima; syncClima(); update();
+  });
+  function syncClima() { document.querySelectorAll("#clima-grupo [data-clima]").forEach(function (o) { o.setAttribute("aria-pressed", String(o.dataset.clima === state.clima)); }); }
+
+  var raf = null, last = 0;
+  $("passar").addEventListener("click", function () {
+    var btn = this;
+    if (raf) { cancelAnimationFrame(raf); raf = null; btn.setAttribute("aria-pressed", "false"); return; }
+    if (state.min >= 1380) state.min = 300;
+    btn.setAttribute("aria-pressed", "true"); last = 0;
+    var step = function (ts) {
+      if (last) state.min = Math.min(1380, state.min + (ts - last) / 1000 * 90); /* 18 h em 12 s */
+      last = ts; update();
+      if (state.min < 1380) raf = requestAnimationFrame(step); else { raf = null; btn.setAttribute("aria-pressed", "false"); }
+    };
+    raf = requestAnimationFrame(step);
+  });
+
+  var toggle = $("theme-toggle");
+  function syncToggle() { toggle.setAttribute("aria-pressed", String(root.getAttribute("data-theme") === "dark")); }
+  toggle.addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") === "dark";
+    if (dark) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", "dark");
+    try { var url = new URL(location.href); if (dark) url.searchParams.delete("theme"); else url.searchParams.set("theme", "dark"); history.replaceState(null, "", url); } catch (e) {}
+    syncToggle(); update();
+  });
+
+  syncToggle(); syncClima(); renderDay(); update();
+})();
+</script>
+</body>
+</html>

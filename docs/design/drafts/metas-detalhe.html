@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ler 24 livros em 2026 · Metas · TomorrowPath</title>
+<link rel="icon" href="../../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Antes do CSS, para não piscar (kit, MASTER §5.1). Tema: sem escolha, segue o sistema; ?theme=dark|light e a
+     escolha lembrada (tp.theme) mandam. Barra lateral (completa, trilho, oculta), lado e atalho de uma tecla: a escolha
+     lembrada; ?nav= e ?side= servem só para captura. */
+  (function () {
+    var r = document.documentElement, q = new URLSearchParams(location.search);
+    var th = q.get("theme");
+    if (th !== "dark" && th !== "light") { try { th = localStorage.getItem("tp.theme"); } catch (e) { th = null; } }
+    if (th === "dark" || th === "light") r.setAttribute("data-theme", th);
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var nav = q.get("nav") || get("tp.nav"), side = q.get("side") || get("tp.navSide");
+    if (nav === "full" || nav === "rail" || nav === "hidden") r.setAttribute("data-nav", nav);
+    if (side === "right") r.setAttribute("data-nav-side", "right");
+    if (get("tp.keys") === "off") r.setAttribute("data-keys", "off");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<style>
+/* Metas, detalhe v2 (D2c, corrigida na F1c). Manchete, palco com arte, próximo passo e capas são os
+   blocos do kit (.page, .headline, .stage__frame--art, .stage__tag, .next-step, .room-cover,
+   MASTER §5.2). Aqui fica só a cena do caminho e o apoio. No caminho, x = data (01/01 a 31/12) e
+   y = livros (0 no chão, 24 no horizonte): x = 5 + dia/365 × 87 e y = 94 − livros × 2,5, em % da
+   cena. */
+
+/* 2 · A cena: a paisagem usa as tintas das ilustrações v2 e não muda com o tema, como as
+   ilustrações. A altura por faixa é a do .stage__frame--art. */
+.scene {
+  --scene-sky: var(--bruma-50);
+  --scene-far: var(--pedra-400);
+  --scene-mid: var(--eucalipto-600);
+  --scene-near: var(--floresta-900);
+  --scene-road: var(--bruma-50);
+  background: var(--scene-sky);
+}
+/* Na Noite, só o céu da cena segue o tema: claro, era a maior área clara da tela escura (B6 M3). */
+:root[data-theme="dark"] .scene {
+  --scene-sky: var(--horizon-sky);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .scene {
+    --scene-sky: var(--horizon-sky);
+  }
+}
+.scene__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene__far { fill: var(--scene-far); }
+.scene__mid { fill: var(--scene-mid); }
+.scene__near { fill: var(--scene-near); }
+.scene__done {
+  fill: none;
+  stroke: var(--scene-road);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.scene__halo {
+  fill: none;
+  stroke: var(--scene-near);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.scene__ahead {
+  fill: none;
+  stroke: var(--scene-road);
+  stroke-width: 3;
+  stroke-dasharray: 8 7;
+  stroke-linecap: round;
+}
+.at {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+}
+.scene__sun {
+  border: 0;
+  width: 72px;
+  height: 36px;
+  border-radius: 72px 72px 0 0;
+  background: var(--aurora-soft);
+  transform: translate(-50%, -100%);
+}
+/* Marco: pedra sólida (como nas ilustrações) com a capa do livro acima. */
+/* Marcos, "aqui" e o sol do horizonte são botões (dica no hover e no foco, folha no clique,
+   Enter e toque); sem casca, o desenho é o da cena. */
+.scene .tip-trigger {
+  padding: 0;
+  cursor: pointer;
+}
+/* A cena não muda com o tema e o chão é escuro: o anel do kit fica sobre um halo da superfície
+   para manter 3:1 (o anel em si não muda, invariante 9). */
+.scene .tip-trigger:focus-visible {
+  box-shadow: 0 0 0 calc(var(--focus-offset) + var(--focus-width) + 2px) var(--surface);
+}
+/* Alvo de 44 px no toque sem mudar o desenho: pelo menos 44 px, mesmo no marco sem capa (B6 M5). */
+.scene .tip-trigger::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(44px, calc(100% + 22px));
+  height: max(44px, calc(100% + 22px));
+  transform: translate(-50%, -50%);
+}
+.stone {
+  border: 0;
+  background: none;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  transform: translate(-50%, calc(-100% + 6px));
+  --cover-w: 34px;
+}
+.stone__block {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--aurora-soft);
+  box-shadow: 0 0 0 2px var(--scene-near);
+}
+/* Etiquetas da cena: o .stage__tag do kit, só posicionado. Não pegam o toque, que é do ponto embaixo. */
+.scene .stage__tag {
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-sm);
+}
+.scene .stage__tag small {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.scene__tag--below {
+  transform: translate(-50%, 14px);
+}
+.here {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 4px solid var(--fg);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%);
+}
+/* Folga: de 18,5 a 20,5 livros no dia de hoje (5 pontos de altura). */
+.slack {
+  width: 30px;
+  height: 5%;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--scene-road) 45%, transparent);
+  border: var(--line-width) dashed var(--scene-road);
+  transform: translate(-50%, -50%);
+}
+.scene__tag--here {
+  transform: translate(14px, -130%);
+  font-weight: var(--weight-semibold);
+}
+.scene__tag--end {
+  transform: translate(-50%, calc(-100% - 44px));
+}
+.scene__tag--start {
+  transform: translate(0, -130%);
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.key__done,
+.key__ahead {
+  width: 24px;
+  border-top: 4px solid var(--fg);
+}
+.key__ahead {
+  border-top: 2px dashed var(--fg);
+}
+.key__stone {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--aurora-soft);
+}
+.path-table[open] {
+  flex-basis: 100%;
+}
+.stone:hover .stone__block,
+.stone:focus-visible .stone__block {
+  box-shadow: 0 0 0 2px var(--scene-near), 0 0 0 4px var(--surface);
+}
+/* Tela larga: as 19 capas lidas numa fileira, abaixo do caminho. */
+.shelf {
+  display: none;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  --cover-w: 44px;
+}
+
+/* Apoio: sem cartão. */
+.apoio {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+.apoio__item h2 {
+  margin-bottom: var(--space-2);
+  font-size: var(--step-1);
+}
+/* O livro de agora saiu do próximo passo (revisão 10, M6) e fica no apoio. */
+.reading-now__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.asks {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0 0 var(--space-3);
+}
+.asks dt {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.asks dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-variant-numeric: tabular-nums;
+}
+.asks dd small {
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.fits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.more-calc {
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+}
+.more-calc summary,
+.more summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.more-calc p {
+  margin-top: var(--space-2);
+}
+.rows {
+  display: grid;
+  margin: 0;
+}
+.rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.rows dt {
+  color: var(--fg-muted);
+}
+.rows dd {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: right;
+}
+.marks {
+  display: none;
+}
+.marks ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.marks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  border-bottom: var(--line-width) solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.marks .icon {
+  color: var(--fg-muted);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--line-width) solid var(--border);
+}
+.more ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Movimento: a entrada é a .enter do kit; aqui só o gesto do protagonista, o trecho percorrido se
+   desenhando até "aqui". */
+@media (prefers-reduced-motion: no-preference) {
+  .scene__done {
+    stroke-dasharray: 200;
+    animation: scene-draw 400ms var(--ease-out) 200ms both;
+  }
+  @keyframes scene-draw {
+    from { stroke-dashoffset: 200; }
+    to { stroke-dashoffset: 0; }
+  }
+}
+
+/* --- Responsivo (N1 §4.3) --------------------------------------------------------------------- */
+@media (min-width: 1800px) {
+  .stone {
+    --cover-w: 40px;
+  }
+  .shelf {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .apoio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .marks {
+    display: block;
+  }
+}
+@media (max-width: 1023px) {
+  .stone--6 .room-cover {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  /* A cena simplifica no celular: 2 capas, sem etiquetas dos marcos. */
+  .scene__sun {
+    width: 44px;
+    height: 22px;
+  }
+  .stone__label,
+  .scene__tag--start,
+  .scene__tag--here small {
+    display: none;
+  }
+  .stone {
+    --cover-w: 26px;
+  }
+  .scene__tag--here {
+    transform: translate(-50%, 18px);
+  }
+  .scene__tag--end {
+    transform: translate(-100%, calc(-100% - 28px));
+  }
+  .key {
+    display: none;
+  }
+  .apoio {
+    grid-template-columns: 1fr;
+  }
+  /* Alvo de 44 px no celular (invariante 16): migalha, recolhidos. */
+  .more-calc summary,
+  .more summary {
+    line-height: var(--target-min);
+  }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="tp-simbolo" viewBox="0 0 128 128"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+    <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol>
+    <symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol>
+    <symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+    <symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol>
+    <symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol>
+    <symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-barra-lateral" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></symbol>
+    <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+    <symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+    <symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+    <symbol id="i-desistir-sem-culpa" viewBox="0 0 24 24"><path d="M3 21c4-1 8-4 12-8M19 8v9"/></symbol>
+  </defs>
+</svg>
+
+<!-- Casca copiada do ui-kit.html (MASTER §5.1). -->
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<button type="button" class="nav-reveal" data-nav-reveal aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg>Menu</button>
+<nav class="app-nav" id="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="hoje.html" aria-label="TomorrowPath"><svg class="app-nav__logo" viewBox="3 4 634.8 117" aria-hidden="true" focusable="false"><use href="#logo-horizontal"/></svg><svg class="app-nav__symbol" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href="#tp-simbolo"/></svg></a>
+  <ul class="app-nav__list" aria-label="Períodos">
+    <li><a class="app-nav__link" href="hoje.html" aria-keyshortcuts="1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje<kbd class="app-nav__kbd" aria-hidden="true">1</kbd></a></li>
+    <li><a class="app-nav__link" href="semana.html" aria-keyshortcuts="2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana<kbd class="app-nav__kbd" aria-hidden="true">2</kbd></a></li>
+    <li><a class="app-nav__link" href="mes-fechamento.html" aria-keyshortcuts="3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês<kbd class="app-nav__kbd" aria-hidden="true">3</kbd></a></li>
+    <li><a class="app-nav__link" href="ano.html" aria-keyshortcuts="4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano<kbd class="app-nav__kbd" aria-hidden="true">4</kbd></a></li>
+  </ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas">
+    <li><a class="app-nav__link" href="investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="app-nav__link" href="metas.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="app-nav__link" href="salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="app-nav__foot">
+    <button type="button" class="app-nav__link app-nav__collapse" data-nav-toggle aria-controls="app-nav" aria-expanded="true" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg><span data-nav-toggle-text>Recolher</span><kbd class="app-nav__kbd" aria-hidden="true">[</kbd></button>
+    <a class="app-nav__link" href="ajustes.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" data-theme-toggle aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas e ajustes">
+  <ul class="area-strip__list">
+    <li><a class="area-strip__link" href="investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="area-strip__link" href="metas.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="area-strip__link" href="salas.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+    <li><a class="area-strip__link" href="ajustes.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a></li>
+  </ul>
+</nav>
+
+<main class="page" id="conteudo">
+
+  <!-- 1 · Manchete (kit: .headline): a área e o objeto no rótulo, a resposta grande -->
+  <header class="headline enter">
+    <p class="headline__kicker"><span><b><a href="metas.html">Metas</a></b> · Hobbies · Ler 24 livros em 2026</span></p>
+    <h1 class="headline__title headline__title--long">Faltam <span class="tabular-nums">5</span> livros em <span class="tabular-nums">10</span> semanas, e você está no ritmo.</h1>
+    <p class="headline__sub"><span class="nowrap"><b class="tabular-nums">19</b> de 24 livros</span> · <span class="nowrap">até 31/12</span> · cerca de <b class="tabular-nums">4 h</b> por semana</p>
+  </header>
+
+  <!-- 2 · Palco: o caminho até o horizonte (kit: .stage__frame--art, etiquetas em .stage__tag) -->
+  <section class="stage enter enter--2" aria-labelledby="caminho-titulo">
+    <h2 class="visually-hidden" id="caminho-titulo">O percurso até 24 livros</h2>
+    <p class="visually-hidden" id="caminho-resumo">Percurso de 0 a 24 livros, de 1º de janeiro a 31 de dezembro. Etapas: 6 livros em 14/03, 12 em 21/06, 18 em 03/10. Hoje, 24/10, 19 livros. O ritmo esperado é 19,5, e de 18,5 a 20,5 ainda conta como no ritmo. O percurso termina no horizonte: 24 livros até 31/12. As setas passam de um ponto ao outro, e Enter abre o detalhe.</p>
+    <div class="stage__frame stage__frame--art scene" data-room="reading-room" role="group" aria-labelledby="caminho-titulo" aria-describedby="caminho-resumo" data-roving>
+      <svg class="scene__art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="scene__far" d="M0 38 C20 33 40 39 60 36 C75 34 85 34 100 34 V100 H0Z"/>
+        <path class="scene__mid" d="M0 52 C20 44 45 50 65 46 C80 43 90 44 100 46 V100 H0Z"/>
+        <path class="scene__near" d="M0 72 C25 62 50 74 75 64 C88 59 95 61 100 63 V100 H0Z"/>
+        <path class="scene__halo" vector-effect="non-scaling-stroke" d="M75.8 46.5 C80 43.5 88 37 92 34"/>
+        <path class="scene__ahead" vector-effect="non-scaling-stroke" d="M75.8 46.5 C80 43.5 88 37 92 34"/>
+        <path class="scene__done" vector-effect="non-scaling-stroke" pathLength="200" d="M5 94 C7.9 91.5 15.6 84 22.4 79 C29.2 74 37.9 69 46 64 C54.1 59 65.8 51.9 70.8 49 C73 47.7 74.5 47.1 75.8 46.5"/>
+      </svg>
+      <span class="at stage__tag scene__tag--end" style="--x: 92; --y: 34" aria-hidden="true">24 <small>até 31/12</small></span>
+      <span class="at stage__tag scene__tag--start" style="--x: 5; --y: 94" aria-hidden="true">0 <small>01/01</small></span>
+
+      <button type="button" class="at stone stone--6 tip-trigger" style="--x: 22.4; --y: 79" data-tip="t-m6" data-tip-sheet="s-m6" data-sheet-always data-roving-item tabindex="0" aria-label="Etapa de 6 livros, em 14/03"><span class="room-cover room-cover--plate" aria-hidden="true"></span><span class="stone__block" aria-hidden="true"></span></button>
+      <span class="at stage__tag scene__tag--below stone__label" style="--x: 22.4; --y: 79" aria-hidden="true">6 <small>14/03</small></span>
+      <button type="button" class="at stone stone--12 tip-trigger" style="--x: 46; --y: 64" data-tip="t-m12" data-tip-sheet="s-m12" data-sheet-always data-roving-item tabindex="-1" aria-label="Etapa de 12 livros, em 21/06"><span class="room-cover room-cover--plate" aria-hidden="true"></span><span class="stone__block" aria-hidden="true"></span></button>
+      <span class="at stage__tag scene__tag--below stone__label" style="--x: 46; --y: 64" aria-hidden="true">12 <small>21/06</small></span>
+      <button type="button" class="at stone stone--18 tip-trigger" style="--x: 70.8; --y: 49" data-tip="t-m18" data-tip-sheet="s-m18" data-sheet-always data-roving-item tabindex="-1" aria-label="Etapa de 18 livros, em 03/10"><span class="room-cover room-cover--plate" aria-hidden="true"></span><span class="stone__block" aria-hidden="true"></span></button>
+      <span class="at stage__tag scene__tag--below stone__label" style="--x: 70.8; --y: 49" aria-hidden="true">18 <small>03/10</small></span>
+
+      <span class="at slack" style="--x: 75.8; --y: 45.25" aria-hidden="true"></span>
+      <button type="button" class="at here tip-trigger" style="--x: 75.8; --y: 46.5" data-tip="t-aqui" data-tip-sheet="s-aqui" data-sheet-always data-roving-item tabindex="-1" aria-label="Hoje, 24/10, 19 livros, esperado 19,5"></button>
+      <button type="button" class="at scene__sun tip-trigger" style="--x: 92; --y: 34" data-tip="t-fim" data-tip-sheet="s-fim" data-sheet-always data-roving-item tabindex="-1" aria-label="Horizonte de 24 livros até 31/12"></button>
+      <span class="at stage__tag scene__tag--here" style="--x: 75.8; --y: 46.5" aria-hidden="true">19, aqui<small> · ritmo 19,5</small></span>
+    </div>
+    <ul class="shelf" data-room="reading-room" aria-label="Os 19 livros lidos em 2026">
+      <li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li>
+      <li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li>
+      <li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li>
+      <li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li><li class="room-cover room-cover--plate" aria-hidden="true"></li>
+    </ul>
+    <div class="stage__foot">
+      <ul class="key" aria-label="Legenda do percurso">
+        <li><i class="key__done" aria-hidden="true"></i>Lidos</li>
+        <li><i class="key__ahead" aria-hidden="true"></i>Faltam</li>
+        <li><i class="key__stone" aria-hidden="true"></i>Etapa</li>
+      </ul>
+      <details class="table-view path-table">
+        <summary>Percurso em tabela</summary>
+        <table>
+          <caption class="visually-hidden">Etapas e ritmo da meta Ler 24 livros em 2026</caption>
+          <thead><tr><th scope="col">Ponto</th><th scope="col">Livros</th><th scope="col">Data</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Etapa</th><td>6</td><td>14/03</td></tr>
+            <tr><th scope="row">Etapa</th><td>12</td><td>21/06</td></tr>
+            <tr><th scope="row">Etapa</th><td>18</td><td>03/10</td></tr>
+            <tr><th scope="row">Hoje</th><td>19 (esperado 19,5, e de 18,5 a 20,5 conta como no ritmo)</td><td>24/10</td></tr>
+            <tr><th scope="row">Horizonte</th><td>24</td><td>até 31/12</td></tr>
+          </tbody>
+        </table>
+      </details>
+    </div>
+  </section>
+
+  <!-- 3 · Próximo passo (kit: .next-step com capa): a mesma decisão da lista de Metas -->
+  <section class="next-step enter enter--3" aria-labelledby="next-titulo">
+    <div class="next-step__body">
+      <h2 class="next-step__title" id="next-titulo">Faltam 2 h por semana para todas as metas</h2>
+      <p class="next-step__meta">Tirar 2 h do RPG resolve. Ele leva 15 semanas em vez de 10.</p>
+    </div>
+    <div class="next-step__actions"><button type="button" class="button button--primary">Ajustar 2 h</button></div>
+  </section>
+
+  <!-- Apoio -->
+  <div class="apoio">
+    <section class="apoio__item reading-now" aria-labelledby="lendo" data-room="reading-room">
+      <h2 id="lendo">Lendo agora</h2>
+      <div class="reading-now__row"><span class="room-cover room-cover--plate" aria-hidden="true"></span><p><b>Grande Sertão: Veredas</b><br><span class="tabular-nums">62%</span>, pelo Reading Room</p></div>
+    </section>
+    <section class="apoio__item" aria-labelledby="pede">
+      <h2 id="pede">Quanto pede</h2>
+      <dl class="asks">
+        <div><dt>Tempo</dt><dd>4 h <small>por semana</small></dd></div>
+        <div><dt>Dinheiro</dt><dd>R$ 90 <small>por mês</small></dd></div>
+      </dl>
+      <ul class="fits">
+        <li><span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Tempo: não cabe por 2 h</span></li>
+        <li><span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Dinheiro: cabe</span></li>
+      </ul>
+      <details class="more-calc">
+        <summary>Ver a conta</summary>
+        <p>Sozinha, cabe: 4 h de 10 h livres para metas. Com o RPG (6 h) e o japonês (2 h), pede 12 h. Com 4 h para o RPG, as três cabem.</p>
+        <p>A sobra do mês de outubro, até agora, é R$ 2.529,65. Depois dos R$ 1.400,00 da reserva de emergência e destes R$ 90,00, ficam R$ 1.039,65. Conta feita hoje às 08:40.</p>
+      </details>
+    </section>
+    <section class="apoio__item" aria-labelledby="vem">
+      <h2 id="vem">De onde vem</h2>
+      <dl class="rows">
+        <div><dt>Contagem</dt><dd data-room="reading-room"><span class="room-dot" aria-hidden="true"></span>Reading Room</dd></div>
+        <div><dt>Hábito ligado</dt><dd>Leitura antes de dormir, força 58%</dd></div>
+        <div><dt>Conta como no ritmo</dt><dd>até 1 livro para cada lado</dd></div>
+      </dl>
+    </section>
+    <section class="apoio__item marks" aria-labelledby="marcos">
+      <h2 id="marcos">Etapas</h2>
+      <ol>
+        <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>6 livros</span><span>14/03</span></li>
+        <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>12 livros</span><span>21/06</span></li>
+        <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg><span>18 livros</span><span>03/10</span></li>
+        <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg><span>24 livros</span><span>até 31/12</span></li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="button button--secondary">Mudar a meta</button>
+    <details class="more">
+      <summary>Mais ações</summary>
+      <ul>
+        <li><button type="button" class="button button--ghost">Tirar o prazo</button></li>
+        <li><button type="button" class="button button--ghost"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Pausar a meta</button></li>
+        <li><button type="button" class="button button--ghost"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-desistir-sem-culpa"/></svg>Desistir da meta</button></li>
+      </ul>
+    </details>
+  </div>
+
+  <p class="footnote">Dados de exemplo, da tabela única do dia. Capas em placa, sem imagem real.</p>
+</main>
+</div>
+
+<!-- Dicas (templates lidos pelo ui-kit.js) e folhas dos pontos do caminho (MASTER §5.3). O
+     esperado na data é a reta de 0 a 24 livros no ano. -->
+<template id="t-m6"><p class="tip__title">Etapa de 6 livros</p><dl><dt>Alcançado em</dt><dd>14/03</dd><dt>Esperado na data</dt><dd>4,8</dd></dl><p class="tip__hint">Enter abre o detalhe.</p></template>
+<template id="t-m12"><p class="tip__title">Etapa de 12 livros</p><dl><dt>Alcançado em</dt><dd>21/06</dd><dt>Esperado na data</dt><dd>11,3</dd></dl><p class="tip__hint">Enter abre o detalhe.</p></template>
+<template id="t-m18"><p class="tip__title">Etapa de 18 livros</p><dl><dt>Alcançado em</dt><dd>03/10</dd><dt>Esperado na data</dt><dd>18,1</dd></dl><p class="tip__hint">Enter abre o detalhe.</p></template>
+<template id="t-aqui"><p class="tip__title">19 livros hoje, 24/10</p><dl><dt>Esperado hoje</dt><dd>19,5</dd><dt>Conta como no ritmo</dt><dd>de 18,5 a 20,5</dd><dt>Faltam</dt><dd>5 em 10 semanas</dd></dl><p class="tip__hint">No ritmo. Até 1 livro de diferença ainda conta.</p></template>
+<template id="t-fim"><p class="tip__title">Horizonte de 24 livros</p><dl><dt>Prazo</dt><dd>31/12</dd><dt>Faltam</dt><dd>5 livros, 68 dias</dd><dt>Ritmo</dt><dd>1 livro a cada 2 semanas</dd></dl></template>
+<dialog class="sheet-dialog" id="s-m6" aria-labelledby="s-m6-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-m6-t">Etapa de 6 livros</h2><p class="sheet__ctx">Ler 24 livros em 2026 · Reading Room</p><dl class="sheet__nums"><dt>Alcançado em</dt><dd>14/03</dd><dt>Esperado na data</dt><dd>4,8</dd><dt>Diferença</dt><dd>1,2 à frente</dd></dl><div class="sheet__actions"><a class="button button--primary" href="salas.html">Ver na Reading Room</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-m12" aria-labelledby="s-m12-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-m12-t">Etapa de 12 livros</h2><p class="sheet__ctx">Ler 24 livros em 2026 · Reading Room</p><dl class="sheet__nums"><dt>Alcançado em</dt><dd>21/06</dd><dt>Esperado na data</dt><dd>11,3</dd><dt>Diferença</dt><dd>0,7 à frente</dd></dl><div class="sheet__actions"><a class="button button--primary" href="salas.html">Ver na Reading Room</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-m18" aria-labelledby="s-m18-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-m18-t">Etapa de 18 livros</h2><p class="sheet__ctx">Ler 24 livros em 2026 · Reading Room</p><dl class="sheet__nums"><dt>Alcançado em</dt><dd>03/10</dd><dt>Esperado na data</dt><dd>18,1</dd><dt>Diferença</dt><dd>no ritmo</dd></dl><div class="sheet__actions"><a class="button button--primary" href="salas.html">Ver na Reading Room</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-aqui" aria-labelledby="s-aqui-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-aqui-t">19 livros hoje, 24 de outubro</h2><p class="sheet__ctx">No ritmo · lendo Grande Sertão: Veredas, 62%</p><dl class="sheet__nums"><dt>Esperado hoje</dt><dd>19,5</dd><dt>Conta como no ritmo</dt><dd>de 18,5 a 20,5</dd><dt>Faltam</dt><dd>5 livros em 10 semanas</dd></dl><div class="sheet__actions"><a class="button button--primary" href="salas.html">Ver na Reading Room</a><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-fim" aria-labelledby="s-fim-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-fim-t">Horizonte de 24 livros até 31/12</h2><p class="sheet__ctx">Ler 24 livros em 2026</p><dl class="sheet__nums"><dt>Faltam</dt><dd>5 livros</dd><dt>Dias</dt><dd>68</dd><dt>Ritmo</dt><dd>1 livro a cada 2 semanas</dd><dt>Pede</dt><dd>4 h por semana</dd></dl><div class="sheet__actions"><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+<nav class="bottom-nav" aria-label="Períodos">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="hoje.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="semana.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="mes-fechamento.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="ano.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+
+<script src="../../../design-system/tomorrow-path/ui-kit.js"></script>
+</body>
+</html>
+

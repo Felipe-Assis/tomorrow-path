@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dia do calendário — TomorrowPath</title>
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  })();
+</script>
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/tokens.css">
+<link rel="stylesheet" href="../../../design-system/tomorrow-path/ui-kit.css">
+<link rel="icon" href="../../../assets/brand/favicon.svg">
+<link rel="stylesheet" href="_padrao.css">
+<style>
+  /* Recorte do Mês › Calendário (mes-calendario.html v2), camada Gastos. O que muda: a dica da
+     célula aparece também no foco, a grade anda pelas setas (um só tabindex), clicar seleciona e
+     o painel do dia troca; em 390 px, tocar abre a folha do dia. */
+  .headline { display: grid; gap: var(--space-2); }
+  .headline__kicker { color: var(--fg-muted); font-size: var(--step-0); }
+  .headline__kicker b { color: var(--fg); font-weight: var(--weight-medium); }
+  .headline__title { font-family: var(--font-display); font-weight: var(--weight-regular); font-size: var(--step-5); line-height: 1.05; letter-spacing: -0.01em; max-width: 22ch; text-wrap: balance; }
+  @media (max-width: 719px) { .headline__title { font-size: var(--step-3); } }
+
+  .cal-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-4); align-items: start; }
+  @media (max-width: 1023px) { .cal-body { grid-template-columns: 1fr; } .dia { display: none; } }
+  .cal-card { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: var(--line-width) solid var(--border); border-radius: var(--radius-lg); }
+  .cal-month { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+  .cal-month h2 { font-size: var(--step-3); }
+  .cal-month h2 span { color: var(--fg-muted); font-size: var(--step-1); margin-left: var(--space-1); }
+  .cal-sub { font-size: var(--step--1); color: var(--fg-muted); }
+  .cal { width: calc(100% + 8px); margin: -4px; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+  .cal th { font-size: var(--step--1); font-weight: var(--weight-medium); color: var(--fg-muted); text-align: left; padding: 0 var(--space-1) var(--space-1); }
+  .cal abbr { text-decoration: none; }
+  .cal td { padding: 0; vertical-align: top; }
+  .d { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; height: 88px; padding: 6px; text-align: left;
+    border: var(--line-width) solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: inherit; font-size: var(--step--1); cursor: pointer; overflow: hidden; }
+  .d:hover { border-color: var(--border-strong); }
+  .d[aria-pressed="true"] { border: var(--line-strong) solid var(--accent); padding: 5px; }
+  .d__num { align-self: flex-start; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: var(--radius-full); font-size: var(--step--1); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; background: var(--surface); line-height: 1; }
+  .d[aria-current="date"] .d__num { box-shadow: 0 0 0 var(--line-strong) var(--aurora); }
+  .d--fora { background: var(--surface-2); border-style: dashed; }
+  .d--fora .d__num { color: var(--fg-muted); background: transparent; font-weight: var(--weight-regular); }
+  .d--futuro { background: var(--surface); }
+  .d__v { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; padding: 0 5px; border-radius: var(--radius-sm); background: var(--surface); font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); white-space: nowrap; line-height: 20px; }
+  .d__v--fixa { font-weight: var(--weight-regular); color: var(--fg-muted); font-size: 0.85em; padding: 0 3px; }
+  .d__m { position: absolute; top: 6px; right: 6px; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: var(--surface); color: var(--fg); box-shadow: inset 0 0 0 var(--line-width) var(--border-strong); }
+  .d__m .icon { width: 16px; height: 16px; }
+  .d[data-g="1"] { background: var(--heat-aurora-1); border-color: var(--heat-aurora-edge, transparent); }
+  .d[data-g="2"] { background: var(--heat-aurora-2); border-color: var(--heat-aurora-edge, transparent); }
+  .d[data-g="3"] { background: var(--heat-aurora-3); }
+  .d[data-g="4"] { background: var(--heat-aurora-4); }
+  .d[data-g="5"] { background: var(--heat-aurora-5); }
+  .cal-foot { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--step--1); color: var(--fg-muted); }
+  @media (max-width: 559px) {
+    .cal-card { padding: var(--space-3); }
+    .d { height: 56px; padding: 4px; }
+    .d__v { display: none; }
+    .d__m { top: auto; bottom: 4px; right: 4px; width: 18px; height: 18px; }
+    .d__m .icon { width: 12px; height: 12px; }
+  }
+
+  /* Painel do dia (desktop): troca com a seleção. */
+  .dia { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: var(--line-width) solid var(--border); border-radius: var(--radius-lg); position: sticky; top: var(--space-4); }
+  .dia__titulo { font-size: var(--step-2); }
+  .dia__resumo { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--step--1); }
+  .dia__resumo b { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+  .dia__bloco { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: var(--line-width) solid var(--border); }
+  .dia__sec { font-family: var(--font-sans); font-size: var(--step-0); font-weight: var(--weight-semibold); }
+  .dia__lista { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+  .dia__lista li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+  .dia__lista time { color: var(--fg-muted); font-variant-numeric: tabular-nums; min-width: 3.2em; }
+  .dia__lista .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dia__nota { color: var(--fg-muted); font-size: var(--step--1); }
+  .dia__vazio { color: var(--fg-muted); font-size: var(--step--1); }
+  @media (prefers-reduced-motion: no-preference) { .d { transition: border-color var(--motion-fast); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-fatura" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="i-vencimento" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"/><circle cx="16" cy="16" r="6"/><path d="M16 13v3l2 1"/></symbol>
+  <symbol id="i-fixa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h4.5a2 2 0 0 1 0 4H9"/></symbol>
+  <symbol id="i-marco" viewBox="0 0 24 24"><path d="M6 21V3h13l-3 4 3 4H6"/></symbol>
+  <symbol id="i-limite" viewBox="0 0 24 24"><path d="M3 8v8M21 5v14M3 12h13M16 9v6"/></symbol>
+  <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+</svg>
+
+<main class="proto">
+  <div class="proto-bar">
+    <span><b>Protótipo 02</b> · dia do calendário · recorte do Mês, camada Gastos</span>
+    <nav><a href="index.html">Todos</a><button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button></nav>
+  </div>
+
+  <section class="headline" aria-labelledby="manchete">
+    <p class="headline__kicker"><b>Mês</b> · Outubro 2026</p>
+    <h1 class="headline__title" id="manchete">O conserto pesou no sábado.</h1>
+  </section>
+
+  <div class="cal-body">
+    <section class="cal-card" aria-labelledby="h-cal">
+      <div class="cal-month"><h2 id="h-cal">Outubro <span>2026</span></h2><span class="cal-sub">Gasto variável · contas fixas fora da escala</span></div>
+      <table class="cal" data-roving data-roving-cols="7">
+        <caption class="visually-hidden">Outubro de 2026, gasto variável por dia. Use as setas para andar entre os dias; Enter abre o dia.</caption>
+        <thead><tr><th scope="col"><abbr title="segunda">seg</abbr></th><th scope="col"><abbr title="terça">ter</abbr></th><th scope="col"><abbr title="quarta">qua</abbr></th><th scope="col"><abbr title="quinta">qui</abbr></th><th scope="col"><abbr title="sexta">sex</abbr></th><th scope="col"><abbr title="sábado">sáb</abbr></th><th scope="col"><abbr title="domingo">dom</abbr></th></tr></thead>
+        <tbody id="grade"></tbody>
+      </table>
+      <div class="cal-foot"><span>Escala: até R$ 80 · 200 · 350 · 600 · acima</span><span>Dica no hover e no foco; <kbd>Enter</kbd> abre o dia</span></div>
+    </section>
+
+    <aside class="dia" aria-labelledby="dia-titulo" aria-live="polite">
+      <h2 class="dia__titulo" id="dia-titulo">Sábado, 24 de outubro</h2>
+      <p class="dia__resumo" id="dia-resumo"><span>Saídas <b>R$ 909,00</b></span><span><b>4</b> compromissos</span><span><b>2</b> feitos</span></p>
+      <div class="dia__bloco" id="dia-detalhe">
+        <p class="dia__sec">Gastos</p>
+        <ul class="dia__lista"><li><span>Conserto do carro <span class="dia__nota">Casa e manutenção</span></span><span class="money">−R$ 780,00</span></li><li><span>Almoço com a família <span class="dia__nota">Restaurantes</span></span><span class="money">−R$ 129,00</span></li></ul>
+        <p class="dia__sec">Agenda</p>
+        <ul class="dia__lista"><li><span><time>09:00</time>Caminhada</span></li><li><span><time>11:00</time>Almoço com a família</span></li><li><span><time>15:00</time>Conserto do carro</span></li><li><span><time>20:00</time>Jogo do campeonato (TV)</span></li></ul>
+        <p class="dia__sec">Feito</p>
+        <ul class="dia__lista"><li><span>Caminhada</span><span class="dia__nota">hábito</span></li><li><span>Pagar IPVA</span><span class="dia__nota">tarefa</span></li></ul>
+      </div>
+      <p class="dia__vazio" id="dia-vazio" hidden>Os lançamentos deste dia estão em Mês › Fechamento. Este protótipo só detalha o dia 24.</p>
+    </aside>
+  </div>
+
+  <div class="proto-note">
+    <p><b>O que experimentar.</b> Passe ou dê <kbd>Tab</kbd> numa célula: a dica traz saídas, compromissos e feitos (no desktop ela é curta, porque o painel ao lado traz a lista). Setas andam na grade, <kbd>Home</kbd> e <kbd>End</kbd> vão às pontas da semana. Clique ou <kbd>Enter</kbd> seleciona e o painel troca. Em 390 px, tocar abre a folha do dia com a estrutura fixa (título, contexto, números, lista, uma ação).</p>
+    <p>Padrão: P-01, P-02 e 6.8 (grade).</p>
+  </div>
+</main>
+
+<dialog class="sheet-dialog" id="s-24" aria-labelledby="s-24-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-24-t">Sábado, 24 de outubro</h2><p class="sheet__ctx">hoje · 4 compromissos · 3 h 15 na janela · 2 feitos</p><dl class="sheet__nums"><dt>Saídas do dia</dt><dd>R$ 909,00</dd><dt>Sábados do trimestre, média</dt><dd>R$ 310,00</dd><dt>Para revisar</dt><dd>1 lançamento</dd></dl><ul class="sheet__list"><li><span>Conserto do carro · Casa e manutenção</span><span class="money">−R$ 780,00</span></li><li><span>Almoço com a família · Restaurantes</span><span class="money">−R$ 129,00</span></li><li><span><time>09:00</time>Caminhada</span><span class="muted">feito</span></li><li><span><time>15:00</time>Conserto do carro</span></li><li><span><time>20:00</time>Jogo do campeonato (TV)</span></li></ul><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Revisar 1 lançamento</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+<dialog class="sheet-dialog" id="s-dia" aria-labelledby="s-dia-t"><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h2 class="sheet__title" id="s-dia-t">Dia</h2><p class="sheet__ctx" id="s-dia-ctx"></p><dl class="sheet__nums" id="s-dia-nums"></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-close>Abrir no Fechamento</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+
+<script src="_padrao.js"></script>
+<script>
+  /* Grade de outubro: dados de exemplo (apêndice do brief e dados-do-dia.md para o dia 24). */
+  (function () {
+    var dias = [
+      { d: 28, m: "set", g: 301, a: 2, f: 1, fora: true }, { d: 29, m: "set", g: 48, a: 1, f: 0, fora: true }, { d: 30, m: "set", g: 62, a: 0, f: 1, fora: true, marco: ["fatura", "Fatura de setembro fechou"] },
+      { d: 1, g: 280, a: 2, f: 1 }, { d: 2, g: 86, a: 1, f: 1 }, { d: 3, g: 505, a: 3, f: 2 }, { d: 4, g: 64, a: 0, f: 1 },
+      { d: 5, g: 746, a: 2, f: 1, marco: ["vencimento", "Fatura venceu, R$ 3.980,10 paga"] }, { d: 6, g: 165, a: 1, f: 1 }, { d: 7, g: 0, a: 2, f: 1, marco: ["marco", "Salário entrou, R$ 12.400,00"] }, { d: 8, g: 76, a: 1, f: 1 }, { d: 9, g: 187, a: 2, f: 1 }, { d: 10, g: 0, fixa: 3200, a: 0, f: 0, marco: ["fixa", "Contas fixas, R$ 3.200,00, fora da escala"] }, { d: 11, g: 462, a: 1, f: 1 },
+      { d: 12, g: 523, a: 0, f: 1, marco: ["marco", "Feriado"] }, { d: 13, g: 114, a: 2, f: 1 }, { d: 14, g: 498, a: 1, f: 1 }, { d: 15, g: 290, a: 2, f: 1 }, { d: 16, g: 69, a: 1, f: 2 }, { d: 17, g: 590, a: 2, f: 1 }, { d: 18, g: 265, a: 1, f: 1 },
+      { d: 19, g: 240, a: 3, f: 3 }, { d: 20, g: 60, a: 3, f: 3, marco: ["marco", "Freela entrou, R$ 1.750,00"] }, { d: 21, g: 180, a: 2, f: 2, marco: ["limite", "Restaurantes passou do limite em R$ 212,40"] }, { d: 22, g: 111, a: 3, f: 2 }, { d: 23, g: 251, a: 3, f: 3 }, { d: 24, g: 909, a: 4, f: 2, hoje: true }, { d: 25, g: null, a: 0, f: 0, futuro: true },
+      { d: 26, g: null, futuro: true }, { d: 27, g: null, futuro: true }, { d: 28, g: null, futuro: true, marco: ["fatura", "Fatura fecha, R$ 4.312,80 até agora"] }, { d: 29, g: null, futuro: true }, { d: 30, g: null, futuro: true, marco: ["concluido", "IPVA, pago em 24/10"] }, { d: 31, g: null, futuro: true },
+      { d: 1, m: "nov", g: null, futuro: true, fora: true }
+    ];
+    var nomes = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
+    function passo(g) { return !g ? 0 : g <= 80 ? 1 : g <= 200 ? 2 : g <= 350 ? 3 : g <= 600 ? 4 : 5; }
+    function brl(v) { return "R$ " + v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    var tb = document.getElementById("grade"), tr = null, html = "";
+    dias.forEach(function (x, i) {
+      if (i % 7 === 0) html += (i ? "</tr>" : "") + "<tr>";
+      var mes = x.m || "out";
+      var rot = nomes[i % 7] + ", " + x.d + " de " + (mes === "set" ? "setembro" : mes === "nov" ? "novembro" : "outubro");
+      var cls = "d" + (x.fora ? " d--fora" : "") + (x.futuro ? " d--futuro" : "");
+      var vals = x.futuro ? "" : x.fixa ? "<span class=\"d__v d__v--fixa\">" + brl(x.fixa).replace(",00", "") + " fixas</span>" : x.g ? "<span class=\"d__v\">R$ " + x.g + "</span>" : "";
+      var tipTitle = "<div class=\"tip__title\">" + rot + (x.hoje ? " · hoje" : "") + "</div>";
+      var tipDl = x.futuro
+        ? "<div class=\"tip__ctx\">ainda não chegou" + (x.marco ? " · " + x.marco[1] : "") + "</div>"
+        : "<dl><dt>Saídas</dt><dd>" + (x.fixa ? brl(x.fixa) + " fixas" : x.g ? brl(x.g) : "sem gasto") + "</dd><dt>Compromissos</dt><dd>" + (x.a || 0) + "</dd><dt>Feitos</dt><dd>" + (x.f || 0) + "</dd></dl>" + (x.marco ? "<div class=\"tip__hint\">" + x.marco[1] + "</div>" : "");
+      var label = rot + (x.hoje ? "; hoje" : "") + (x.futuro ? "; ainda não chegou" : "; saídas " + (x.fixa ? brl(x.fixa) + " fixas" : x.g ? brl(x.g) : "nenhuma") + "; " + (x.a || 0) + " compromissos; " + (x.f || 0) + " feitos") + (x.marco ? "; " + x.marco[1] : "");
+      var marco = x.marco ? "<span class=\"d__m\" aria-hidden=\"true\"><svg class=\"icon\" focusable=\"false\"><use href=\"#i-" + x.marco[0] + "\"/></svg></span>" : "";
+      html += "<td><button type=\"button\" class=\"" + cls + "\" data-g=\"" + (x.fora || x.futuro ? 0 : passo(x.g)) + "\" data-i=\"" + i + "\" data-roving-item tabindex=\"" + (x.hoje ? "0" : "-1") + "\" data-tip-text=\"" + (tipTitle + tipDl).replace(/"/g, "&quot;") + "\" data-tip-sheet=\"" + (x.hoje ? "s-24" : "s-dia") + "\"" + (x.hoje ? " aria-current=\"date\" aria-pressed=\"true\"" : " aria-pressed=\"false\"") + " aria-label=\"" + label + "\"><span class=\"d__num\">" + x.d + "</span>" + marco + vals + "</button></td>";
+    });
+    tb.innerHTML = html + "</tr>";
+
+    /* Clique ou Enter: seleciona e o painel troca (desktop). No toque, _padrao.js abre a folha. */
+    var titulo = document.getElementById("dia-titulo"), resumo = document.getElementById("dia-resumo"), det = document.getElementById("dia-detalhe"), vazio = document.getElementById("dia-vazio");
+    tb.addEventListener("click", function (e) {
+      var b = e.target.closest("button.d");
+      if (!b || innerWidth < 720) return;
+      Array.prototype.forEach.call(tb.querySelectorAll("button.d"), function (x) { x.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true");
+      var x = dias[parseInt(b.getAttribute("data-i"), 10)];
+      var rot = b.getAttribute("aria-label").split(";")[0];
+      titulo.textContent = rot.charAt(0).toUpperCase() + rot.slice(1);
+      if (x.hoje) { resumo.innerHTML = "<span>Saídas <b>R$ 909,00</b></span><span><b>4</b> compromissos</span><span><b>2</b> feitos</span>"; det.hidden = false; vazio.hidden = true; return; }
+      resumo.innerHTML = x.futuro ? "<span>ainda não chegou</span>" + (x.marco ? "<span>" + x.marco[1] + "</span>" : "") : "<span>Saídas <b>" + (x.fixa ? brl(x.fixa) + " fixas" : x.g ? brl(x.g) : "nenhuma") + "</b></span><span><b>" + (x.a || 0) + "</b> compromissos</span><span><b>" + (x.f || 0) + "</b> feitos</span>" + (x.marco ? "<span>" + x.marco[1] + "</span>" : "");
+      det.hidden = true; vazio.hidden = false;
+    });
+    /* Folha genérica (toque) para os outros dias: preenche com o mesmo dado da dica. */
+    tb.addEventListener("click", function (e) {
+      var b = e.target.closest("button.d[data-tip-sheet='s-dia']");
+      if (!b) return;
+      var x = dias[parseInt(b.getAttribute("data-i"), 10)];
+      var rot = b.getAttribute("aria-label").split(";")[0];
+      document.getElementById("s-dia-t").textContent = rot.charAt(0).toUpperCase() + rot.slice(1);
+      document.getElementById("s-dia-ctx").textContent = x.futuro ? "ainda não chegou" : (x.a || 0) + " compromissos · " + (x.f || 0) + " feitos" + (x.marco ? " · " + x.marco[1] : "");
+      document.getElementById("s-dia-nums").innerHTML = x.futuro ? "" : "<dt>Saídas do dia</dt><dd>" + (x.fixa ? brl(x.fixa) + " fixas" : x.g ? brl(x.g) : "nenhuma") + "</dd>";
+    }, true);
+  })();
+</script>
+</body>
+</html>
