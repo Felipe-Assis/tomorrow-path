@@ -1,0 +1,1689 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TomorrowPath · ui-kit</title>
+<link rel="icon" href="../../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+  /* Antes do CSS, para não piscar. Tema: sem escolha, segue o sistema; ?theme=dark|light e a escolha lembrada (tp.theme) mandam. Barra lateral
+     (completa, trilho, oculta), lado e atalho de uma tecla: a escolha lembrada; ?nav= e ?side=
+     servem só para captura e não são guardados. */
+  (function () {
+    var r = document.documentElement, q = new URLSearchParams(location.search);
+    var th = q.get("theme");
+    if (th !== "dark" && th !== "light") { try { th = localStorage.getItem("tp.theme"); } catch (e) { th = null; } }
+    if (th === "dark" || th === "light") r.setAttribute("data-theme", th);
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var nav = q.get("nav") || get("tp.nav"), side = q.get("side") || get("tp.navSide");
+    if (nav === "full" || nav === "rail" || nav === "hidden") r.setAttribute("data-nav", nav);
+    if (side === "right") r.setAttribute("data-nav-side", "right");
+    if (get("tp.keys") === "off") r.setAttribute("data-keys", "off");
+  })();
+</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="ui-kit.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="tp-simbolo" viewBox="0 0 128 128"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="logo-horizontal" viewBox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(137.5 109) scale(0.03731)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+    <symbol id="logo-vertical" viewBox="0 4 355 179"><g transform="translate(113.5 0) scale(1)" fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-width="12" stroke-linejoin="round"/><path d="M20 104h88" stroke-width="10" stroke-linecap="round"/><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"/><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"/></g><path transform="translate(11 169) scale(0.02537)" fill="currentColor" d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z"/></symbol>
+    <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"/></symbol>
+    <symbol id="i-semana" viewBox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"/></symbol>
+    <symbol id="i-mes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M8 16h4"/></symbol>
+    <symbol id="i-ano" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M13 8h3M13 12h3"/></symbol>
+    <symbol id="i-dinheiro" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-metas" viewBox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"/></symbol>
+    <symbol id="i-salas" viewBox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"/></symbol>
+    <symbol id="i-importar" viewBox="0 0 24 24"><path d="M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3"/></symbol>
+    <symbol id="i-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-saida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-parcela" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></symbol>
+    <symbol id="i-estorno" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-4"/></symbol>
+    <symbol id="i-cambio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9h8l-3-3M16 15H8l3 3"/></symbol>
+    <symbol id="i-andamento" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-concluido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+    <symbol id="i-arquivo" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></symbol>
+    <symbol id="i-importado" viewBox="0 0 24 24"><path d="M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-revisado" viewBox="0 0 24 24"><path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6"/></symbol>
+    <symbol id="i-fechado" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4m-8 9 3 3 5-6"/></symbol>
+    <symbol id="i-erro" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.1"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></symbol>
+    <symbol id="i-pc-off" viewBox="0 0 24 24"><path d="M3 7v9a2 2 0 0 0 2 2h12M8 3h11a2 2 0 0 1 2 2v9M12 18v3M8 21h8M2 2l20 20"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></symbol>
+    <!-- Categorias, classes e camadas do calendário: cópia de assets/icons/ (fonte). -->
+    <symbol id="i-cat-moradia" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
+    <symbol id="i-cat-mercado" viewBox="0 0 24 24"><path d="m3 10 3 11h12l3-11ZM7 10l3-7M17 10l-3-7M9 14v3M15 14v3"/></symbol>
+    <symbol id="i-cat-restaurantes" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18"/></symbol>
+    <symbol id="i-cat-transporte" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2"/></symbol>
+    <symbol id="i-cat-assinaturas" viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4"/></symbol>
+    <symbol id="i-cat-lazer" viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3M15 12v.01M15 16v3"/></symbol>
+    <symbol id="i-cat-saude" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M12 11v6M9 14h6"/></symbol>
+    <symbol id="i-cat-casa-manutencao" viewBox="0 0 24 24"><path d="M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z"/></symbol>
+    <symbol id="i-cat-educacao" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8"/></symbol>
+    <symbol id="i-cat-presentes" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5s2-5 4-5c3-1 4 5-4 5Z"/></symbol>
+    <symbol id="i-classe-trabalho" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12c5 4 13 4 18 0M12 13v3"/></symbol>
+    <symbol id="i-classe-casa" viewBox="0 0 24 24"><path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"/></symbol>
+    <symbol id="i-classe-pessoal" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+    <symbol id="i-classe-saude" viewBox="0 0 24 24"><path d="M12 21 4 13C-2 6 7-1 12 6c5-7 14 0 8 7Z"/></symbol>
+    <symbol id="i-classe-estudo" viewBox="0 0 24 24"><path d="m3 21 1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20ZM13 6l5 5M4 15l5 5"/></symbol>
+    <symbol id="i-classe-dinheiro" viewBox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"/></symbol>
+    <symbol id="i-classe-hobbies" viewBox="0 0 24 24"><path d="M13 13 21 3c-5 0-9 3-11 7ZM13 13c1 6-5 8-10 8 2-2 0-5 3-7 2-1 3-1 4 0"/></symbol>
+    <symbol id="i-classe-familia" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M17 15a5 5 0 0 1 5 5v1"/></symbol>
+    <symbol id="i-cal-gasto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-cal-evento" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><rect x="8" y="14" width="8" height="3" rx="1"/></symbol>
+    <symbol id="i-cal-feito" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-cal-habito" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 18 0M4 16v4M12 16v4M20 16v4"/></symbol>
+    <symbol id="i-cal-vencimento" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"/><circle cx="16" cy="16" r="6"/><path d="M16 13v3l2 1"/></symbol>
+    <symbol id="i-cal-fatura-fecha" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M2 10h15M6 15h4M22 3v18"/></symbol>
+    <symbol id="i-cal-salario-entrada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></symbol>
+    <!-- K3: barra lateral, recolhido, clima e sol (clima e sol vêm da W1). -->
+    <symbol id="i-barra-lateral" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-clima-limpo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-clima-nublado" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7Z"/></symbol>
+    <symbol id="i-clima-chuva" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7ZM8 17l-1 3M12 17l-1 3M16 17l-1 3"/></symbol>
+    <symbol id="i-clima-neblina" viewBox="0 0 24 24"><path d="M3 9h14M6 13h15M3 17h12M18 17h2"/></symbol>
+    <symbol id="i-nasce" viewBox="0 0 24 24"><path d="M12 14V6M8.5 9.5 12 6l3.5 3.5M3 19h18"/></symbol>
+    <symbol id="i-poe" viewBox="0 0 24 24"><path d="M12 6v8M8.5 10.5 12 14l3.5-3.5M3 19h18"/></symbol>
+    <!-- K4: desenhos das telas v3 (assets/icons/, catálogo #k4) -->
+    <symbol id="i-celular" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></symbol>
+    <symbol id="i-conversa" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+    <symbol id="i-pulseira" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.5"/><path d="M9 7V3h6v4M9 17v4h6v-4M12 10v2.5l1.5 1"/></symbol>
+    <symbol id="i-cadeado" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2"/></symbol>
+    <symbol id="i-dados" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/></symbol>
+    <symbol id="i-sobre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+    <symbol id="i-banco" viewBox="0 0 24 24"><path d="M3 9.5 12 4l9 5.5M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7M3 20.5h18"/></symbol>
+    <symbol id="i-copia" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-rede" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.3 3.6 5.2 3.6 8.5s-1.1 6.2-3.6 8.5c-2.5-2.3-3.6-5.2-3.6-8.5S9.5 5.8 12 3.5Z"/></symbol>
+    <symbol id="i-acordar" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4 3 6M19 4l2 2"/></symbol>
+    <symbol id="i-clima-noite" viewBox="0 0 24 24"><path d="M16.5 15.5A6.5 6.5 0 1 1 9 5a5 5 0 0 0 7.5 10.5Z"/><path d="M18 3v4M16 5h4"/></symbol>
+    <symbol id="i-clima-sem" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/></symbol>
+    <symbol id="i-fila" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m17 14 2.5 2.5L23 12"/></symbol>
+    <symbol id="i-curso" viewBox="0 0 24 24"><path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5"/></symbol>
+    <symbol id="i-serie" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12.5" rx="2"/><path d="m8.5 2.5 3.5 3.5 3.5-3.5"/></symbol>
+    <symbol id="i-encerrado" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6"/></symbol>
+  </defs>
+</svg>
+
+<!-- ===================================================================== CASCA DO APP -->
+<!-- Casca única: copie daqui (MASTER §5.1). A própria página do kit é o exemplo. -->
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell">
+<button type="button" class="nav-reveal" data-nav-reveal aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg>Menu</button>
+<nav class="app-nav" id="app-nav" aria-label="Navegação principal">
+  <a class="app-nav__brand" href="#s-hoje" aria-label="TomorrowPath"><svg class="app-nav__logo" viewBox="3 4 634.8 117" aria-hidden="true" focusable="false"><use href="#logo-horizontal"/></svg><svg class="app-nav__symbol" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href="#tp-simbolo"/></svg></a>
+  <ul class="app-nav__list" aria-label="Períodos">
+    <li><a class="app-nav__link" href="#s-hoje" aria-current="page" aria-keyshortcuts="1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje<kbd class="app-nav__kbd" aria-hidden="true">1</kbd></a></li>
+    <li><a class="app-nav__link" href="#s-semana" aria-keyshortcuts="2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana<kbd class="app-nav__kbd" aria-hidden="true">2</kbd></a></li>
+    <li><a class="app-nav__link" href="#s-mes" aria-keyshortcuts="3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês<kbd class="app-nav__kbd" aria-hidden="true">3</kbd></a></li>
+    <li><a class="app-nav__link" href="#s-ano" aria-keyshortcuts="4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano<kbd class="app-nav__kbd" aria-hidden="true">4</kbd></a></li>
+  </ul>
+  <p class="app-nav__title" id="nav-areas">Áreas</p>
+  <ul class="app-nav__list" aria-labelledby="nav-areas">
+    <li><a class="app-nav__link" href="../../docs/design/drafts/investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="app-nav__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="app-nav__link" href="#s-metas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="app-nav__link" href="#s-salas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+  </ul>
+  <div class="app-nav__foot">
+    <button type="button" class="app-nav__link app-nav__collapse" data-nav-toggle aria-controls="app-nav" aria-expanded="true" aria-keyshortcuts="["><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-barra-lateral"/></svg><span data-nav-toggle-text>Recolher</span><kbd class="app-nav__kbd" aria-hidden="true">[</kbd></button>
+    <a class="app-nav__link" href="../../docs/design/drafts/ajustes.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a>
+    <button type="button" class="app-nav__link app-nav__theme" id="theme-toggle" data-theme-toggle aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</button>
+  </div>
+</nav>
+<nav class="area-strip" aria-label="Áreas e ajustes">
+  <ul class="area-strip__list">
+    <li><a class="area-strip__link" href="../../docs/design/drafts/investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+    <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+    <li><a class="area-strip__link" href="#s-metas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+    <li><a class="area-strip__link" href="#s-salas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+    <li><a class="area-strip__link" href="../../docs/design/drafts/ajustes.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a></li>
+  </ul>
+</nav>
+<main class="kit" id="conteudo">
+
+  <section class="kit-intro" aria-labelledby="titulo">
+    <h1 id="titulo">TomorrowPath, ui-kit</h1>
+    <p class="muted">Espécime do design system. Abre de dia; <a href="?theme=dark">?theme=dark</a> abre a Noite. Os valores vêm de <code>tokens.css</code>, os nomes dos tokens são os mesmos do Reading Room e do Gaming Room. Dados de exemplo fictícios (brief de produto, apêndice).</p>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-casca">
+    <div class="kit-section__head">
+      <h2 id="s-casca">Casca do app</h2>
+      <p>Esta página usa a casca única de todas as telas. No desktop, a barra lateral <code>.app-nav</code> com Hoje a Ano (sem título, teclas <kbd>1</kbd> a <kbd>4</kbd>), "Áreas", Ajustes e o botão "Noite" no pé, e o link "Pular para o conteúdo" no primeiro Tab. De 720 a 1023 px, a mesma <code>.app-nav</code> vira um trilho de 84 px: símbolo no lugar do logo, ícone em cima e rótulo embaixo, títulos dos grupos ocultos só da vista. No celular (até 719 px), a faixa de áreas <code>.area-strip</code> no topo e a barra inferior <code>.bottom-nav</code> com os quatro rituais. Tela que ainda não existe fica com <code>aria-disabled="true"</code>, nunca <code>href="#"</code>. Marcação, rótulos e destinos de cada tela: MASTER §5.1.</p>
+    </div>
+    <div class="kit-grid">
+      <div class="kit-panel">
+        <h3>Barra lateral: estado e lado</h3>
+        <p class="kit-caption">Os mesmos controles de Ajustes › Aparência, ligados à barra desta página. A escolha fica lembrada (no protótipo, <code>localStorage</code>; sem ele, só não é lembrada). O botão da barra avança <b>completa → trilho → oculta</b>; oculta, sobra o botão "Menu". Atalho: <kbd>[</kbd> fora de campo de texto.</p>
+        <p class="field__label" aria-hidden="true">Barra lateral</p>
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Barra lateral</legend>
+          <button type="button" class="segmented__option" data-nav-set="full" aria-pressed="true">Completa</button>
+          <button type="button" class="segmented__option" data-nav-set="rail" aria-pressed="false">Trilho</button>
+          <button type="button" class="segmented__option" data-nav-set="hidden" aria-pressed="false">Oculta</button>
+        </fieldset>
+        <p class="field__label" aria-hidden="true">Lado</p>
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Lado da barra lateral</legend>
+          <button type="button" class="segmented__option" data-nav-side-set="left" aria-pressed="true">Esquerda</button>
+          <button type="button" class="segmented__option" data-nav-side-set="right" aria-pressed="false">Direita</button>
+        </fieldset>
+        <div class="kit-row">
+          <button type="button" class="button button--secondary" data-keys-toggle aria-pressed="true">Atalho de uma tecla <kbd aria-hidden="true">[</kbd></button>
+        </div>
+        <p class="kit-caption" data-nav-out aria-live="polite"></p>
+      </div>
+      <div class="kit-panel">
+        <h3>Como fica em cada largura</h3>
+        <div class="kit-scroll">
+          <table class="kit-table">
+            <thead><tr><th scope="col">Escolha</th><th scope="col">1024 px ou mais</th><th scope="col">720 a 1023</th><th scope="col">Até 719</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Completa</th><td>232 px, logo e nomes</td><td>trilho de 84 px</td><td rowspan="3">barra inferior + faixa de áreas</td></tr>
+              <tr><th scope="row">Trilho</th><td>84 px, símbolo, ícone sobre o nome</td><td>trilho de 84 px</td></tr>
+              <tr><th scope="row">Oculta</th><td colspan="2">coluna de 64 px só com o botão "Menu"</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="kit-caption">Lado direito: a coluna troca de lado e a borda também; o DOM não muda (link de pular, barra, conteúdo), então a ordem do Tab continua a mesma. O botão da barra tem <code>aria-controls</code>, <code>aria-expanded</code> (verdadeiro só na completa) e <code>aria-keyshortcuts="["</code>. Se a barra some com o foco dentro dela, o foco vai para "Menu"; se "Menu" some, volta para o botão da barra.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== NARRATIVA DA TELA -->
+  <!-- Manchete, palco e próximo passo: copie daqui (MASTER §5.2). Na tela, a manchete é o <h1>. -->
+  <section class="kit-section" aria-labelledby="s-narrativa">
+    <div class="kit-section__head">
+      <h2 id="s-narrativa">Narrativa da tela: manchete, palco e próximo passo</h2>
+      <p>Toda tela abre nesta ordem, no DOM e no Tab: a <strong>manchete</strong> (a resposta do ritual, o único <code>&lt;h1&gt;</code>), <strong>um palco</strong> com o protagonista e <strong>um próximo passo</strong> com o único botão primário. O resto é apoio, sem caixa. Aqui a manchete é um <code>&lt;p&gt;</code> e os títulos descem um nível porque a página do kit já tem o seu <code>&lt;h1&gt;</code>; a marcação de tela está no MASTER §5.2.</p>
+    </div>
+    <div class="kit-screen">
+      <div class="headline enter">
+        <p class="headline__kicker"><span><b>Hoje</b> · <span class="headline__long">sábado, 24 de outubro</span><span class="headline__short">sáb, 24/10</span> · <span class="tabular-nums">08:40</span></span></p>
+        <p class="headline__title">Hoje sobram <span class="tabular-nums">3 h 18</span>.</p>
+        <p class="headline__sub">Livre <b class="tabular-nums">4 h 43</b> · Planejado <b class="tabular-nums">1 h 25</b></p>
+      </div>
+      <section class="stage enter enter--2" aria-labelledby="kit-palco">
+        <h3 class="visually-hidden" id="kit-palco">O dia sobre o céu da manhã</h3>
+        <div class="stage__frame stage__frame--art">
+          <picture><source media="(min-width: 1400px)" srcset="../../assets/brand/ilustracoes/v2/hoje-ceu-manha-1440x360.png"><source media="(min-width: 720px)" srcset="../../assets/brand/ilustracoes/v2/hoje-ceu-manha-768x320.png"><img class="stage__art" src="../../assets/brand/ilustracoes/v2/hoje-ceu-manha-390x260.png" alt=""></picture>
+          <div class="stage__mist" aria-hidden="true"></div>
+          <span class="stage__tag kit-stage-tag"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sol"/></svg>agora <span class="tabular-nums">08:40</span></span>
+        </div>
+        <div class="stage__foot">
+          <details class="table-view"><summary>Agenda em lista</summary><ul class="kit-list"><li><time>09:00</time> Caminhada</li><li><time>11:00</time> Almoço com a família</li><li><time>15:00</time> Conserto do carro</li><li><time>20:00</time> Jogo do campeonato</li></ul></details>
+          <span>No Hoje, o horizonte do dia é desenhado sobre o chão do céu.</span>
+        </div>
+      </section>
+      <section class="next-step enter enter--3" aria-labelledby="kit-proximo">
+        <div class="next-step__body">
+          <h3 class="next-step__title" id="kit-proximo">Caminhada às 09:00, em 20 min</h3>
+          <p class="next-step__meta">Depois ficam 1 h 15 livres para a conta de luz e o orçamento.</p>
+        </div>
+        <div class="next-step__actions"><button type="button" class="button button--primary">Encaixar as 2 tarefas</button></div>
+      </section>
+    </div>
+
+    <div class="kit-grid">
+      <div class="kit-panel kit-panel--wide">
+        <h3>Manchete longa e palco sem ilustração</h3>
+        <div class="headline">
+          <p class="headline__kicker"><span><b>Semana</b> · 19 a 25 de outubro</span></p>
+          <p class="headline__title headline__title--long">A semana <em>coube</em>. Falta uma escolha: restaurantes.</p>
+          <p class="headline__sub">Planejado <b class="tabular-nums">30 h</b> · Feito <b class="tabular-nums">24 de 31</b></p>
+        </div>
+        <section class="stage" aria-labelledby="kit-palco-2">
+          <h4 class="visually-hidden" id="kit-palco-2">Sete janelas da semana</h4>
+          <div class="stage__frame">
+            <ol class="week">
+              <li class="week__day"><span class="week__window" style="--busy:38%" aria-hidden="true"></span><span class="week__name">seg 19</span><span class="week__busy">6 h</span></li>
+              <li class="week__day"><span class="week__window" style="--busy:34%" aria-hidden="true"></span><span class="week__name">ter 20</span><span class="week__busy">5 h 30</span></li>
+              <li class="week__day"><span class="week__window" style="--busy:44%" aria-hidden="true"></span><span class="week__name">qua 21</span><span class="week__busy">7 h</span></li>
+              <li class="week__day"><span class="week__window" style="--busy:25%" aria-hidden="true"></span><span class="week__name">qui 22</span><span class="week__busy">4 h</span></li>
+              <li class="week__day"><span class="week__window" style="--busy:31%" aria-hidden="true"></span><span class="week__name">sex 23</span><span class="week__busy">5 h</span></li>
+              <li class="week__day week__day--today" aria-current="date"><span class="week__window" style="--busy:9%" aria-hidden="true"></span><span class="week__name">sáb 24, hoje</span><span class="week__busy">1 h 25</span></li>
+              <li class="week__day"><span class="week__window" style="--busy:6%" aria-hidden="true"></span><span class="week__name">dom 25</span><span class="week__busy">1 h</span></li>
+            </ol>
+          </div>
+          <div class="stage__foot"><details class="table-view"><summary>Ver em tabela</summary><p>Horas planejadas de segunda a domingo: 6 h, 5 h 30, 7 h, 4 h, 5 h, 1 h 25 e 1 h.</p></details></div>
+        </section>
+        <p class="kit-caption">Frase com mais de cinco palavras leva <code>headline__title--long</code>. No máximo um trecho em <code>&lt;em&gt;</code> (Aurora, <code>--aurora-text</code>). Sem ilustração, a moldura do palco ganha padding; no celular ela sangra até a borda nos dois casos.</p>
+      </div>
+
+      <div class="kit-panel">
+        <h3>Próximo passo com capa</h3>
+        <section class="next-step" aria-labelledby="kit-proximo-2" data-room="reading-room">
+          <span class="next-step__media room-cover room-cover--lg room-cover--plate" aria-hidden="true"></span>
+          <div class="next-step__body">
+            <p class="next-step__kicker">Reading Room · lendo agora</p>
+            <h4 class="next-step__title" id="kit-proximo-2">Grande Sertão: Veredas, 62%</h4>
+            <p class="next-step__meta">Para o 24º até 31/12: um livro a cada 2 semanas.</p>
+          </div>
+          <div class="next-step__actions"><button type="button" class="button button--secondary">Ver se cabe</button></div>
+        </section>
+        <p class="kit-caption">A capa vem antes do título (N1 P6). Na tela este seria o único primário; aqui fica secundário porque o kit já mostra um primário acima.</p>
+      </div>
+
+      <div class="kit-panel">
+        <h3>Próximo passo empilhado</h3>
+        <section class="next-step next-step--stacked" aria-labelledby="kit-proximo-3">
+          <div class="next-step__body">
+            <ol class="closing" aria-label="Fechamento do mês">
+              <li class="closing__step closing__step--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importado"/></svg>Importado</li>
+              <li class="closing__step" aria-current="step"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisado"/></svg>Revisado: faltam 4</li>
+              <li class="closing__step"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fechado"/></svg>Fechado</li>
+            </ol>
+            <h4 class="next-step__title" id="kit-proximo-3">Revisar 4 lançamentos</h4>
+            <p class="next-step__meta">A fatura fecha em 28/10.</p>
+          </div>
+          <div class="next-step__actions"><button type="button" class="button button--secondary">Revisar 4 lançamentos</button><span class="next-step__note">Nada é gravado antes de confirmar.</span></div>
+        </section>
+        <p class="kit-caption"><code>next-step--stacked</code> quando o passo leva conteúdo (passos do fechamento, tarefas do encerramento). Em coluna estreita o cartão comum também quebra sozinho.</p>
+      </div>
+
+      <div class="kit-panel">
+        <h3>Capa e placa</h3>
+        <div class="kit-sizes">
+          <figure data-room="reading-room"><span class="room-cover room-cover--sm room-cover--plate" aria-hidden="true"></span><figcaption>sm 32</figcaption></figure>
+          <figure data-room="reading-room"><span class="room-cover room-cover--plate" aria-hidden="true"></span><figcaption>48</figcaption></figure>
+          <figure data-room="gaming-room"><span class="room-cover room-cover--lg room-cover--plate" aria-hidden="true"></span><figcaption>lg 64</figcaption></figure>
+          <figure data-room="gaming-room"><span class="room-cover room-cover--xl room-cover--plate" aria-hidden="true"></span><figcaption>xl 120</figcaption></figure>
+          <figure><span class="room-cover room-cover--xl" aria-hidden="true"><img class="room-cover__img" src="../../assets/brand/ilustracoes/07-capa-almanaque.png" alt=""></span><figcaption>com imagem</figcaption></figure>
+        </div>
+        <p class="kit-caption">Sem imagem, ou no <code>onError</code> do <code>&lt;img&gt;</code>: tira o <code>&lt;img&gt;</code> e põe <code>room-cover--plate</code> (placa <code>--room-plate</code> com o ponto da sala, que vem do <code>data-room</code> mais próximo). Nada de capa falsa desenhada em CSS. O título fica sempre escrito ao lado.</p>
+      </div>
+
+      <div class="kit-panel kit-panel--wide">
+        <h3>Célula de calor: grade do mês</h3>
+        <div class="heat-grid">
+          <table class="heat-grid__table">
+            <caption class="visually-hidden">Outubro de 2026, camada Gastos (duas semanas de exemplo)</caption>
+            <thead><tr><th scope="col"><abbr title="segunda">seg</abbr></th><th scope="col"><abbr title="terça">ter</abbr></th><th scope="col"><abbr title="quarta">qua</abbr></th><th scope="col"><abbr title="quinta">qui</abbr></th><th scope="col"><abbr title="sexta">sex</abbr></th><th scope="col"><abbr title="sábado">sáb</abbr></th><th scope="col"><abbr title="domingo">dom</abbr></th></tr></thead>
+            <tbody>
+              <tr><td><button type="button" class="heat-cell heat-cell--out heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">28</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 46,50</span></span><span class="visually-hidden">segunda, 28 de setembro: saídas R$ 46,50</span></button></td><td><button type="button" class="heat-cell heat-cell--out" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">29</span><span class="visually-hidden">terça, 29 de setembro: nenhum gasto</span></button></td><td><button type="button" class="heat-cell heat-cell--out heat-low" style="--heat:var(--heat-aurora-2);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">30</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 230,00</span></span><span class="visually-hidden">quarta, 30 de setembro: saídas R$ 230,00</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">1</span><span class="heat-cell__marks" aria-hidden="true"><span class="heat-cell__mark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-salario-entrada"/></svg></span></span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 120,00</span></span><span class="visually-hidden">quinta, 1 de outubro: saídas R$ 120,00; salário</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">2</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 64,90</span></span><span class="visually-hidden">sexta, 2 de outubro: saídas R$ 64,90</span></button></td><td><button type="button" class="heat-cell" style="--heat:var(--heat-aurora-3)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">3</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 310,00</span></span><span class="visually-hidden">sábado, 3 de outubro: saídas R$ 310,00</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">4</span><span class="visually-hidden">domingo, 4 de outubro: nenhum gasto</span></button></td></tr>
+              <tr><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">19</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 84,10</span></span><span class="visually-hidden">segunda, 19 de outubro: saídas R$ 84,10</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">20</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 12,00</span></span><span class="visually-hidden">terça, 20 de outubro: saídas R$ 12,00</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-2);--heat-edge:var(--heat-aurora-edge)" aria-pressed="true"><span class="heat-cell__num" aria-hidden="true">21</span><span class="heat-cell__marks" aria-hidden="true"><span class="heat-cell__mark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-vencimento"/></svg></span></span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 212,40</span></span><span class="visually-hidden">quarta, 21 de outubro: saídas R$ 212,40; vencimento</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">22</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 150,00</span></span><span class="visually-hidden">quinta, 22 de outubro: saídas R$ 150,00</span></button></td><td><button type="button" class="heat-cell" style="--heat:var(--heat-aurora-4)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">23</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 612,30</span></span><span class="visually-hidden">sexta, 23 de outubro: saídas R$ 612,30</span></button></td><td><button type="button" class="heat-cell" style="--heat:var(--heat-aurora-5)" aria-current="date" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">24</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 909,00</span></span><span class="visually-hidden">sábado, 24 de outubro, hoje: saídas R$ 909,00</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">25</span><span class="visually-hidden">domingo, 25 de outubro: ainda não chegou</span></button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="kit-caption">Camada Gastos, duas semanas de exemplo: 28/09 a 04/10 (dias de setembro esmaecidos e tracejados) e 19 a 25/10. Hoje (24) com o anel em Aurora no número; o dia escolhido (21) com o contorno do acento; marcas no canto (salário, vencimento); domingo 25 ainda não chegou e fica sem cor. Valores em plaquinha da superfície. Abaixo de 560 px de largura a mesma grade vira a compacta (seção Cor).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== MARCA -->
+  <section class="kit-section" aria-labelledby="s-marca">
+    <div class="kit-section__head">
+      <h2 id="s-marca">Marca</h2>
+      <p>Janela em arco apoiada no horizonte. Dentro, a colina com a estrada recortada subindo até o topo e o meio sol nascendo atrás dela: o caminho até o amanhã. O horizonte fica na base das pernas, então o símbolo não lê como "A".</p>
+    </div>
+    <div class="kit-grid">
+      <div class="kit-panel">
+        <h3>Assinaturas</h3>
+        <svg viewBox="3 4 634.8 117" style="height:56px;width:auto;max-width:100%;color:var(--fg)" role="img" aria-label="TomorrowPath, assinatura horizontal"><use href="#logo-horizontal"/></svg>
+        <svg viewBox="0 4 355 179" style="height:120px;width:auto;color:var(--fg)" role="img" aria-label="TomorrowPath, assinatura vertical"><use href="#logo-vertical"/></svg>
+        <p class="kit-tagline" lang="en">Trace your path.</p>
+        <p class="kit-caption">Inline com <code>currentColor</code>: seguem <code>--fg</code> nos dois temas. A frase de marca vem da identidade verbal e fica sempre abaixo ou ao lado do logotipo, em Newsreader e <code>--fg-muted</code>.</p>
+      </div>
+      <div class="kit-panel">
+        <h3>Tamanhos</h3>
+        <div class="kit-sizes">
+          <figure><svg viewBox="0 0 128 128" width="16" height="16" style="color:var(--fg)" aria-hidden="true"><use href="#tp-simbolo"/></svg><figcaption>16</figcaption></figure>
+          <figure><svg viewBox="0 0 128 128" width="32" height="32" style="color:var(--fg)" aria-hidden="true"><use href="#tp-simbolo"/></svg><figcaption>32</figcaption></figure>
+          <figure><svg viewBox="0 0 128 128" width="64" height="64" style="color:var(--fg)" aria-hidden="true"><use href="#tp-simbolo"/></svg><figcaption>64</figcaption></figure>
+          <figure><svg viewBox="0 0 128 128" width="128" height="128" style="color:var(--fg)" aria-hidden="true"><use href="#tp-simbolo"/></svg><figcaption>128</figcaption></figure>
+        </div>
+        <div class="kit-sizes">
+          <figure><img src="../../assets/brand/favicon.svg" width="16" height="16" alt=""><figcaption>favicon 16</figcaption></figure>
+          <figure><img src="../../assets/brand/favicon.svg" width="32" height="32" alt=""><figcaption>favicon 32</figcaption></figure>
+          <figure><img src="../../assets/brand/app-icon.svg" width="32" height="32" alt=""><figcaption>ícone 32</figcaption></figure>
+          <figure><img src="../../assets/brand/app-icon.svg" width="128" height="128" alt="Ícone do app TomorrowPath"><figcaption>ícone 512, a 128</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="kit-panel">
+      <h3>Variações testadas</h3>
+      <p class="kit-caption">Na placa do Dia fixa, porque cada estudo é um arquivo com a tinta gravada. Cada estudo a 16, 32 e 64 px; todos os 30 estudos estão em <code>assets/brand/estudos/</code>.</p>
+      <ul class="kit-studies">
+        <li><div class="kit-plate-day kit-sizes"><img src="../../assets/brand/estudos/r4-janela-sol-solto.svg" width="16" height="16" alt=""><img src="../../assets/brand/estudos/r4-janela-sol-solto.svg" width="32" height="32" alt=""><img src="../../assets/brand/estudos/r4-janela-sol-solto.svg" width="64" height="64" alt=""></div>Antes do nome: janela e sol, sem caminho</li>
+        <li><div class="kit-plate-day kit-sizes"><img src="../../assets/brand/estudos/r5-c1-curva.svg" width="16" height="16" alt=""><img src="../../assets/brand/estudos/r5-c1-curva.svg" width="32" height="32" alt=""><img src="../../assets/brand/estudos/r5-c1-curva.svg" width="64" height="64" alt=""></div>Caminho em traço até o sol: vira cogumelo</li>
+        <li><div class="kit-plate-day kit-sizes"><img src="../../assets/brand/estudos/r5-c4-abaixo.svg" width="16" height="16" alt=""><img src="../../assets/brand/estudos/r5-c4-abaixo.svg" width="32" height="32" alt=""><img src="../../assets/brand/estudos/r5-c4-abaixo.svg" width="64" height="64" alt=""></div>Caminho abaixo da janela: parece fio de luminária</li>
+        <li><div class="kit-plate-day kit-sizes"><img src="../../assets/brand/estudos/r6-a-estrada-s-sol.svg" width="16" height="16" alt=""><img src="../../assets/brand/estudos/r6-a-estrada-s-sol.svg" width="32" height="32" alt=""><img src="../../assets/brand/estudos/r6-a-estrada-s-sol.svg" width="64" height="64" alt=""></div>Estrada cheia em S: lê como broto ou chama</li>
+        <li><div class="kit-plate-day kit-sizes"><img src="../../assets/brand/estudos/r8-a-colina-estrada-curva.svg" width="16" height="16" alt=""><img src="../../assets/brand/estudos/r8-a-colina-estrada-curva.svg" width="32" height="32" alt=""><img src="../../assets/brand/estudos/r8-a-colina-estrada-curva.svg" width="64" height="64" alt=""></div>Estrada recortada sob o sol: cogumelo de novo</li>
+        <li data-chosen><div class="kit-plate-day kit-sizes"><img src="../../assets/brand/estudos/r9-c-colina-alta.svg" width="16" height="16" alt=""><img src="../../assets/brand/estudos/r9-c-colina-alta.svg" width="32" height="32" alt=""><img src="../../assets/brand/estudos/r9-c-colina-alta.svg" width="64" height="64" alt=""></div><strong>Estrada sobe à esquerda, sol nasce à direita: escolhido</strong></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===================================================================== COR -->
+  <section class="kit-section" aria-labelledby="s-cor">
+    <div class="kit-section__head">
+      <h2 id="s-cor">Cor</h2>
+      <p>Um acento só, o eucalipto, em controles, links, foco e seleção. A Aurora é a cor quente da marca, nunca de controle. Categorias de gasto e áreas da vida ganham cor terrosa, sempre com ícone e nome. Áreas do TomorrowPath (Dinheiro, Tempo, Metas, Salas) não têm cor. Ouro e plasma são só das salas. Dinheiro nunca é verde ou vermelho: entradas e saídas levam sinal, ícone e nome.</p>
+    </div>
+    <ul class="kit-swatches" id="swatches"></ul>
+    <div class="kit-grid">
+      <div class="kit-panel">
+        <h3>Aurora: o sol nascente</h3>
+        <p class="kit-caption">Contraponto quente do verde. Entra no sol das ilustrações, no "agora" do horizonte, em destaque editorial. Nunca em botão, link, foco ou seleção; como texto, só <code>--aurora-text</code>.</p>
+        <ol class="aurora-scale" aria-label="Escala Aurora, de 50 a 800"><li style="background:var(--aurora-50)"><span class="visually-hidden">aurora-50</span></li><li style="background:var(--aurora-100)"><span class="visually-hidden">aurora-100</span></li><li style="background:var(--aurora-200)"><span class="visually-hidden">aurora-200</span></li><li style="background:var(--aurora-300)"><span class="visually-hidden">aurora-300</span></li><li style="background:var(--aurora-400)"><span class="visually-hidden">aurora-400</span></li><li style="background:var(--aurora-500)"><span class="visually-hidden">aurora-500</span></li><li style="background:var(--aurora-600)"><span class="visually-hidden">aurora-600</span></li><li style="background:var(--aurora-700)"><span class="visually-hidden">aurora-700</span></li><li style="background:var(--aurora-800)"><span class="visually-hidden">aurora-800</span></li></ol>
+        <div class="kit-headline">
+          <svg class="kit-headline__sun" viewBox="0 0 24 12" aria-hidden="true" focusable="false"><path d="M2 12a10 10 0 0 1 20 0z"/></svg>
+          <p class="kit-headline__text">Hoje sobram <span class="kit-headline__num">3 h 18</span></p>
+          <p class="kit-headline__note">Destaque editorial: o sol em <code>--aurora-soft</code>, faixa em <code>--aurora-wash</code>, texto em <code>--fg</code>.</p>
+        </div>
+      </div>
+      <div class="kit-panel">
+        <h3>Categorias de gasto</h3>
+        <ul class="cat-list">
+          <li class="cat-chip" data-cat="moradia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-moradia"/></svg>Moradia</li>
+          <li class="cat-chip" data-cat="mercado"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-mercado"/></svg>Mercado</li>
+          <li class="cat-chip" data-cat="restaurantes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-restaurantes"/></svg>Restaurantes</li>
+          <li class="cat-chip" data-cat="transporte"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-transporte"/></svg>Transporte</li>
+          <li class="cat-chip" data-cat="assinaturas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-assinaturas"/></svg>Assinaturas</li>
+          <li class="cat-chip" data-cat="lazer"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-lazer"/></svg>Lazer</li>
+          <li class="cat-chip" data-cat="saude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-saude"/></svg>Saúde</li>
+          <li class="cat-chip" data-cat="casa-manutencao"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-casa-manutencao"/></svg>Casa e manutenção</li>
+          <li class="cat-chip" data-cat="educacao"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-educacao"/></svg>Educação</li>
+          <li class="cat-chip" data-cat="presentes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-presentes"/></svg>Presentes</li>
+        </ul>
+        <h3>Áreas da vida e classes de tarefa</h3>
+        <ul class="cat-list">
+          <li class="cat-chip" data-cat="vida-trabalho"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg>Trabalho</li>
+          <li class="cat-chip" data-cat="vida-casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</li>
+          <li class="cat-chip" data-cat="vida-pessoal"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Pessoal</li>
+          <li class="cat-chip" data-cat="vida-saude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Saúde</li>
+          <li class="cat-chip" data-cat="vida-estudo"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-estudo"/></svg>Estudo</li>
+          <li class="cat-chip" data-cat="vida-dinheiro"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro</li>
+          <li class="cat-chip" data-cat="vida-hobbies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Hobbies</li>
+          <li class="cat-chip" data-cat="vida-familia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família</li>
+        </ul>
+        <p class="kit-caption">Dez tintas terrosas em ordem fixa (<code>--cat-1..10</code>). A cor fica na borda e no fundo do chip; ícone e nome sempre em <code>--fg</code>. Saúde e Educação/Estudo têm a mesma cor nos dois conjuntos.</p>
+      </div>
+      <div class="kit-panel kit-panel--wide">
+        <h3>Pastel: cor cheia em marca pequena, pastel em forma preenchida</h3>
+        <p class="kit-caption">Cada categoria tem duas versões. A <b>cheia</b> (<code>--cat-N</code>) só em marca pequena: ponto, borda do chip, filete de 2 a 3 px, linha. O <b>pastel</b> (<code>--cat-N-pastel</code>; <code>--cat-pastel</code> pelo <code>[data-cat]</code>) em forma preenchida: portal, área, faixa de calendário, bloco do horizonte, colina pintada, segmento de barra. O pastel não desenha a forma sozinho (fica a 1,2–2,8:1 da superfície): vai sempre com o filete na cor cheia, 2 px de superfície entre vizinhas, e texto só em <code>--fg</code>.</p>
+        <ul class="kit-pastels" aria-label="Pastel das dez categorias">
+          <li class="kit-pastel" style="--cat:var(--cat-1);--cat-pastel:var(--cat-1-pastel)"><span class="kit-pastel__fill cat-fill"><b>1 · ardósia</b><span>Moradia · Trabalho</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-1-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-2);--cat-pastel:var(--cat-2-pastel)"><span class="kit-pastel__fill cat-fill"><b>2 · vinho</b><span>Presentes · Família</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-2-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-3);--cat-pastel:var(--cat-3-pastel)"><span class="kit-pastel__fill cat-fill"><b>3 · oliva</b><span>Mercado</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-3-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-4);--cat-pastel:var(--cat-4-pastel)"><span class="kit-pastel__fill cat-fill"><b>4 · rosa</b><span>Lazer · Hobbies</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-4-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-5);--cat-pastel:var(--cat-5-pastel)"><span class="kit-pastel__fill cat-fill"><b>5 · mostarda</b><span>Casa e manutenção · Casa</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-5-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-6);--cat-pastel:var(--cat-6-pastel)"><span class="kit-pastel__fill cat-fill"><b>6 · ameixa</b><span>Educação · Estudo</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-6-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-7);--cat-pastel:var(--cat-7-pastel)"><span class="kit-pastel__fill cat-fill"><b>7 · folha</b><span>Saúde</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-7-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-8);--cat-pastel:var(--cat-8-pastel)"><span class="kit-pastel__fill cat-fill"><b>8 · lavanda</b><span>Assinaturas · Pessoal</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-8-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-9);--cat-pastel:var(--cat-9-pastel)"><span class="kit-pastel__fill cat-fill"><b>9 · castanho</b><span>Restaurantes</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-9-pastel"></span></li>
+          <li class="kit-pastel" style="--cat:var(--cat-10);--cat-pastel:var(--cat-10-pastel)"><span class="kit-pastel__fill cat-fill"><b>10 · petróleo</b><span>Transporte · Dinheiro</span></span><span class="kit-pastel__ratio tabular-nums" data-pair="--cat-10-pastel"></span></li>
+        </ul>
+        <div class="kit-grid">
+          <figure class="kit-figure">
+            <svg class="kit-portal" viewBox="0 0 120 160" role="img" aria-label="Portal de quarta, 21: Trabalho 6 h 15 e Casa 20 min; o resto do dia livre">
+              <defs><clipPath id="kit-arco"><path d="M6 156V60a54 54 0 0 1 108 0v96z"/></clipPath></defs>
+              <g clip-path="url(#kit-arco)">
+                <rect class="kit-portal__sky" x="0" y="0" width="120" height="160"/>
+                <path class="cat-hill" data-cat="vida-casa" d="M-4 120C24 108 52 112 72 116C92 120 108 112 124 110V164H-4Z"/>
+                <path class="cat-hill" data-cat="vida-trabalho" d="M-4 132C30 124 60 130 86 128C104 126 116 130 124 128V164H-4Z"/>
+              </g>
+              <path class="kit-portal__frame" d="M6 156V60a54 54 0 0 1 108 0v96z"/>
+            </svg>
+            <figcaption class="kit-caption">Colina pintada (<code>.cat-hill</code>): pastel com a crista de 2 px na cor cheia. Ordem das camadas = ordem fixa das classes.</figcaption>
+          </figure>
+          <figure class="kit-figure">
+            <ul class="kit-agenda" aria-label="Agenda de sábado, 24">
+              <li class="cat-fill cat-fill--side" data-cat="vida-saude"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg><span>Caminhada</span><time class="tabular-nums">09:00</time></li>
+              <li class="cat-fill cat-fill--side" data-cat="vida-familia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg><span>Almoço com a família</span><time class="tabular-nums">11:00</time></li>
+              <li class="cat-fill cat-fill--side" data-cat="vida-casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg><span>Conserto do carro</span><time class="tabular-nums">15:00</time></li>
+            </ul>
+            <figcaption class="kit-caption">Faixa de calendário (<code>.cat-fill</code>, <code>--side</code>): pastel, filete de 2 px à esquerda na cor cheia, ícone e nome em <code>--fg</code>.</figcaption>
+          </figure>
+        </div>
+      </div>
+      <div class="kit-panel kit-panel--wide">
+        <h3>Calendário: camadas e intensidade</h3>
+        <ul class="cal-legend">
+          <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-gasto"/></svg>Gasto</li>
+          <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-evento"/></svg>Evento</li>
+          <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-feito"/></svg>Feito</li>
+          <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-habito"/></svg>Hábito</li>
+          <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-vencimento"/></svg>Vencimento</li>
+          <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-fatura-fecha"/></svg>Fatura fecha</li>
+          <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-salario-entrada"/></svg>Salário ou entrada</li>
+        </ul>
+        <div class="heat-scale"><span class="heat-scale__label">Gastos</span><span>Menos</span><ol class="heat-scale__steps" aria-label="Intensidade de 1 a 5"><li class="heat-scale__step heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)"><span class="visually-hidden">1 de 5</span></li><li class="heat-scale__step heat-low" style="--heat:var(--heat-aurora-2);--heat-edge:var(--heat-aurora-edge)"><span class="visually-hidden">2 de 5</span></li><li class="heat-scale__step" style="--heat:var(--heat-aurora-3)"><span class="visually-hidden">3 de 5</span></li><li class="heat-scale__step" style="--heat:var(--heat-aurora-4)"><span class="visually-hidden">4 de 5</span></li><li class="heat-scale__step" style="--heat:var(--heat-aurora-5)"><span class="visually-hidden">5 de 5</span></li></ol><span>Mais</span></div>
+        <div class="heat-scale"><span class="heat-scale__label">Agenda e feitos</span><span>Menos</span><ol class="heat-scale__steps" aria-label="Intensidade de 1 a 5"><li class="heat-scale__step heat-low" style="--heat:var(--heat-verde-1);--heat-edge:var(--heat-verde-edge)"><span class="visually-hidden">1 de 5</span></li><li class="heat-scale__step heat-low" style="--heat:var(--heat-verde-2);--heat-edge:var(--heat-verde-edge)"><span class="visually-hidden">2 de 5</span></li><li class="heat-scale__step" style="--heat:var(--heat-verde-3)"><span class="visually-hidden">3 de 5</span></li><li class="heat-scale__step" style="--heat:var(--heat-verde-4)"><span class="visually-hidden">4 de 5</span></li><li class="heat-scale__step" style="--heat:var(--heat-verde-5)"><span class="visually-hidden">5 de 5</span></li></ol><span>Mais</span></div>
+        <ol class="heat-week" aria-label="Semana de exemplo: gasto e feitos por dia">
+          <li class="heat-day"><span class="heat-day__name">seg 19</span><span class="heat-day__bar" style="--heat:var(--heat-aurora-3)"></span><span class="heat-day__value tabular-nums">R$ 84,10</span><span class="heat-day__bar" style="--heat:var(--heat-verde-2)"></span><span class="heat-day__value">3 feitos</span></li>
+          <li class="heat-day"><span class="heat-day__name">ter 20</span><span class="heat-day__bar" style="--heat:var(--heat-aurora-1)"></span><span class="heat-day__value tabular-nums">R$ 12,00</span><span class="heat-day__bar" style="--heat:var(--heat-verde-3)"></span><span class="heat-day__value">4 feitos</span></li>
+          <li class="heat-day"><span class="heat-day__name">qua 21</span><span class="heat-day__bar" style="--heat:var(--heat-aurora-4)"></span><span class="heat-day__value tabular-nums">R$ 212,40</span><span class="heat-day__bar" style="--heat:var(--heat-verde-2)"></span><span class="heat-day__value">3 feitos</span></li>
+          <li class="heat-day"><span class="heat-day__name">qui 22</span><span class="heat-day__bar" style="--heat:var(--heat-aurora-2)"></span><span class="heat-day__value tabular-nums">R$ 38,00</span><span class="heat-day__bar" style="--heat:var(--heat-verde-4)"></span><span class="heat-day__value">6 feitos</span></li>
+          <li class="heat-day"><span class="heat-day__name">sex 23</span><span class="heat-day__bar" style="--heat:var(--heat-aurora-5)"></span><span class="heat-day__value tabular-nums">R$ 498,90</span><span class="heat-day__bar" style="--heat:var(--heat-verde-1)"></span><span class="heat-day__value">1 feito</span></li>
+          <li class="heat-day"><span class="heat-day__name">sáb 24</span><span class="heat-day__bar" style="--heat:var(--heat-aurora-2)"></span><span class="heat-day__value tabular-nums">R$ 46,50</span><span class="heat-day__bar" style="--heat:var(--heat-verde-3)"></span><span class="heat-day__value">4 feitos</span></li>
+          <li class="heat-day"><span class="heat-day__name">dom 25</span><span class="heat-day__bar heat-day__bar--empty"></span><span class="heat-day__value tabular-nums">nada</span><span class="heat-day__bar heat-day__bar--empty"></span><span class="heat-day__value">nada ainda</span></li>
+        </ol>
+        <p class="kit-caption">Cinco passos, sempre sobre <code>--surface</code>. Dia sem nada fica sem cor. Nunca texto sobre o calor: o número vem ao lado ou num rótulo da superfície; a cor só ajuda a achar o dia mais cheio. Os passos 1 e 2 levam a borda <code>--heat-*-edge</code> quando a célula não tem número.</p>
+        <div class="kit-grid">
+          <div>
+            <p class="kit-caption">Celular, camada Tudo: pontos em posição fixa</p>
+            <div class="heat-grid kit-narrow"><table class="heat-grid__table"><caption class="visually-hidden">Semana de exemplo, camada Tudo</caption><thead><tr><th scope="col"><abbr title="segunda">seg</abbr></th><th scope="col"><abbr title="terça">ter</abbr></th><th scope="col"><abbr title="quarta">qua</abbr></th><th scope="col"><abbr title="quinta">qui</abbr></th><th scope="col"><abbr title="sexta">sex</abbr></th><th scope="col"><abbr title="sábado">sáb</abbr></th><th scope="col"><abbr title="domingo">dom</abbr></th></tr></thead><tbody><tr><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">19</span><span class="cal-dots" aria-hidden="true"><i class="cal-dot cal-dot--gasto"></i><i class="cal-dot cal-dot--agenda"></i><i class="cal-dot cal-dot--feito"></i></span><span class="visually-hidden">segunda, 19 de outubro: gasto, agenda, feito</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">20</span><span class="cal-dots" aria-hidden="true"><i class="cal-dot cal-dot--gasto"></i><i class="cal-dot cal-dot--agenda cal-dot--off"></i><i class="cal-dot cal-dot--feito"></i></span><span class="visually-hidden">terça, 20 de outubro: gasto, feito</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">21</span><span class="heat-cell__marks" aria-hidden="true"><span class="heat-cell__mark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-vencimento"/></svg></span></span><span class="cal-dots" aria-hidden="true"><i class="cal-dot cal-dot--gasto"></i><i class="cal-dot cal-dot--agenda"></i><i class="cal-dot cal-dot--feito"></i></span><span class="visually-hidden">quarta, 21 de outubro: gasto, agenda, feito; vencimento</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">22</span><span class="cal-dots" aria-hidden="true"><i class="cal-dot cal-dot--gasto cal-dot--off"></i><i class="cal-dot cal-dot--agenda"></i><i class="cal-dot cal-dot--feito"></i></span><span class="visually-hidden">quinta, 22 de outubro: agenda, feito</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">23</span><span class="cal-dots" aria-hidden="true"><i class="cal-dot cal-dot--gasto"></i><i class="cal-dot cal-dot--agenda cal-dot--off"></i><i class="cal-dot cal-dot--feito"></i></span><span class="visually-hidden">sexta, 23 de outubro: gasto, feito</span></button></td><td><button type="button" class="heat-cell" aria-current="date" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">24</span><span class="cal-dots" aria-hidden="true"><i class="cal-dot cal-dot--gasto"></i><i class="cal-dot cal-dot--agenda"></i><i class="cal-dot cal-dot--feito cal-dot--off"></i></span><span class="visually-hidden">sábado, 24 de outubro, hoje: gasto, agenda</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">25</span><span class="cal-dots" aria-hidden="true"><i class="cal-dot cal-dot--gasto cal-dot--off"></i><i class="cal-dot cal-dot--agenda cal-dot--off"></i><i class="cal-dot cal-dot--feito cal-dot--off"></i></span><span class="visually-hidden">domingo, 25 de outubro: ainda não chegou</span></button></td></tr></tbody></table></div>
+            <ul class="cal-legend cal-legend--dots"><li><i class="cal-dot cal-dot--gasto" aria-hidden="true"></i><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-gasto"/></svg>Gasto</li><li><i class="cal-dot cal-dot--agenda" aria-hidden="true"></i><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-evento"/></svg>Agenda</li><li><i class="cal-dot cal-dot--feito" aria-hidden="true"></i><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-feito"/></svg>Feito</li></ul>
+          </div>
+          <div>
+            <p class="kit-caption">Celular, camada Gastos: calor sem valor escrito na célula</p>
+            <div class="heat-grid kit-narrow"><table class="heat-grid__table"><caption class="visually-hidden">Semana de exemplo, camada Gastos</caption><thead><tr><th scope="col"><abbr title="segunda">seg</abbr></th><th scope="col"><abbr title="terça">ter</abbr></th><th scope="col"><abbr title="quarta">qua</abbr></th><th scope="col"><abbr title="quinta">qui</abbr></th><th scope="col"><abbr title="sexta">sex</abbr></th><th scope="col"><abbr title="sábado">sáb</abbr></th><th scope="col"><abbr title="domingo">dom</abbr></th></tr></thead><tbody><tr><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">19</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 84,10</span></span><span class="visually-hidden">segunda, 19 de outubro: saídas R$ 84,10</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">20</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 12,00</span></span><span class="visually-hidden">terça, 20 de outubro: saídas R$ 12,00</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-2);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">21</span><span class="heat-cell__marks" aria-hidden="true"><span class="heat-cell__mark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-vencimento"/></svg></span></span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 212,40</span></span><span class="visually-hidden">quarta, 21 de outubro: saídas R$ 212,40; vencimento</span></button></td><td><button type="button" class="heat-cell heat-low" style="--heat:var(--heat-aurora-1);--heat-edge:var(--heat-aurora-edge)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">22</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 150,00</span></span><span class="visually-hidden">quinta, 22 de outubro: saídas R$ 150,00</span></button></td><td><button type="button" class="heat-cell" style="--heat:var(--heat-aurora-4)" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">23</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 612,30</span></span><span class="visually-hidden">sexta, 23 de outubro: saídas R$ 612,30</span></button></td><td><button type="button" class="heat-cell" style="--heat:var(--heat-aurora-5)" aria-current="date" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">24</span><span class="heat-cell__values" aria-hidden="true"><span class="heat-cell__value">R$ 909,00</span></span><span class="visually-hidden">sábado, 24 de outubro, hoje: saídas R$ 909,00</span></button></td><td><button type="button" class="heat-cell" aria-pressed="false"><span class="heat-cell__num" aria-hidden="true">25</span><span class="visually-hidden">domingo, 25 de outubro: ainda não chegou</span></button></td></tr></tbody></table></div>
+          </div>
+        </div>
+        <p class="kit-caption">Pontos: <code>--layer-gasto</code>, <code>--layer-agenda</code>, <code>--layer-feito</code>, sempre nessa ordem e com a legenda de ícone e nome. O número do dia fica num círculo da superfície, nunca sobre o calor.</p>
+      </div>
+      <div class="kit-panel kit-panel--wide">
+        <h3>Ano: céu das estações, sem registro e limite</h3>
+        <ol class="sky-seasons" aria-label="Céu das estações, de exemplo">
+          <li class="sky-season" style="--sky:var(--sky-verao)"><span>Verão</span></li>
+          <li class="sky-season" style="--sky:var(--sky-outono)"><span>Outono</span></li>
+          <li class="sky-season" style="--sky:var(--sky-inverno)"><span>Inverno</span><i class="sky-season__now" aria-hidden="true"></i><span class="visually-hidden">hoje</span></li>
+          <li class="sky-season" style="--sky:var(--sky-primavera)"><span>Primavera</span></li>
+        </ol>
+        <p class="kit-caption"><code>--sky-verao</code>, <code>--sky-outono</code>, <code>--sky-inverno</code>, <code>--sky-primavera</code>: fundo de faixa larga, com o nome da estação sempre escrito em <code>--fg-muted</code>. A linha de hoje é <code>--aurora</code>; o sol (<code>--aurora-soft</code>) leva anel de 2 px de <code>--surface</code>.</p>
+        <div class="kit-row">
+          <span class="heat-none-demo" aria-hidden="true"><i class="heat-none"></i></span><span class="kit-caption">Sem registro: célula sem cor com ponto de 3 px em <code>--border-strong</code>.</span>
+        </div>
+        <div class="limit-demo" data-cat="restaurantes">
+          <span class="limit-demo__label"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cat-restaurantes"/></svg>Restaurantes</span>
+          <span class="limit-bar" role="img" aria-label="Restaurantes: R$ 640 de R$ 500, passou R$ 140 do limite"><span class="limit-bar__in" style="width:78%"></span><span class="limit-bar__over" style="width:22%"></span></span>
+          <span class="limit-demo__value"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Passou R$ 140</span>
+        </div>
+        <p class="kit-caption">Passou do limite sobre cor de categoria: o trecho que passou leva hachura em <code>--surface</code> e contorno de 2 px em <code>--fg</code>; ícone e texto dizem o que houve. Nunca <code>--status-attention</code> sobre a cor da categoria (1,4:1).</p>
+      </div>
+    </div>
+    <div class="kit-panel">
+      <h3>Contraste medido neste tema</h3>
+      <p class="kit-caption">Calculado aqui mesmo a partir das cores resolvidas dos tokens (WCAG 2.2). A tabela completa, com os dois temas, está em <code>docs/brand/03-identidade-visual.md</code>.</p>
+      <div class="kit-scroll">
+        <table class="kit-table" id="contrast">
+          <thead><tr><th scope="col">Par</th><th scope="col">Uso</th><th scope="col">Razão</th><th scope="col">Mínimo</th><th scope="col">Resultado</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== TIPOGRAFIA -->
+  <section class="kit-section" aria-labelledby="s-tipo">
+    <div class="kit-section__head">
+      <h2 id="s-tipo">Tipografia</h2>
+      <p>Newsreader nos títulos e nos números do almanaque; Inter em toda a interface, como nas salas. Escala 1,25 a partir de 16 px.</p>
+    </div>
+    <div class="kit-type">
+      <div class="kit-type__row"><span>step-6 · Newsreader 400</span><span style="font-family:var(--font-display);font-size:var(--step-6);line-height:1">2026</span></div>
+      <div class="kit-type__row"><span>step-5 · Newsreader 500</span><span style="font-family:var(--font-display);font-size:var(--step-5);font-weight:500;line-height:1.1">Outubro</span></div>
+      <div class="kit-type__row"><span>h1 · step-4</span><p style="font-family:var(--font-display);font-size:var(--step-4);font-weight:500;line-height:var(--leading-display);margin:0">Trace your path.</p></div>
+      <div class="kit-type__row"><span>h2 · step-2</span><h2>Fechamento do mês</h2></div>
+      <div class="kit-type__row"><span>h3 · step-1</span><h3>Ler 24 livros em 2026</h3></div>
+      <div class="kit-type__row"><span>corpo · Inter 400</span><p>A fatura fecha dia 28 e vence dia 5. Quatro lançamentos estão para revisar; o resto as regras já resolveram.</p></div>
+      <div class="kit-type__row"><span>valor · Inter 600 tabular</span><p class="tabular-nums" style="font-weight:600">+R$ 12.400,00<br>−R$ 157,90<br>Saídas R$ 9.870,35</p></div>
+      <div class="kit-type__row"><span>legenda · step--1</span><p class="kit-caption">Sábado, 24 de outubro de 2026, 10:20</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== CONTROLES -->
+  <section class="kit-section" aria-labelledby="s-ctrl">
+    <div class="kit-section__head">
+      <h2 id="s-ctrl">Controles e status</h2>
+      <p>Botão primário só um por tela. Foco: anel de 2 px no acento, afastado 2 px. Status sempre com ícone e texto; a cor entra pelo ícone, pela borda e pelo fundo lavado, nunca pelo texto.</p>
+    </div>
+    <div class="kit-grid">
+      <div class="kit-panel">
+        <h3>Botões</h3>
+        <div class="kit-row">
+          <button type="button" class="button button--primary">Fechar outubro</button>
+          <button type="button" class="button button--secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importar"/></svg>Importar fatura</button>
+          <button type="button" class="button button--ghost">Ver a semana</button>
+        </div>
+        <div class="kit-row">
+          <button type="button" class="button button--danger">Desfazer importação</button>
+          <button type="button" class="button button--primary" disabled>Fechar outubro</button>
+        </div>
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Período</legend>
+          <button type="button" class="segmented__option" aria-pressed="true">Hoje</button>
+          <button type="button" class="segmented__option" aria-pressed="false">Semana</button>
+          <button type="button" class="segmented__option" aria-pressed="false">Mês</button>
+          <button type="button" class="segmented__option" aria-pressed="false">Ano</button>
+        </fieldset>
+      </div>
+      <div class="kit-panel">
+        <h3>Campos</h3>
+        <div class="field">
+          <label class="field__label" for="f-desc">Descrição</label>
+          <input class="field__control" id="f-desc" value="PAG*JOSEMARIA">
+          <span class="field__hint">Como aparece na fatura. Você pode renomear.</span>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-cat">Categoria</label>
+          <select class="field__control" id="f-cat"><option>Sem categoria</option><option>Mercado</option><option>Restaurantes</option><option>Casa</option></select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="f-val">Limite de Restaurantes</label>
+          <input class="field__control field__control--money" id="f-val" value="6OO,00" aria-invalid="true" aria-describedby="f-val-erro">
+          <span class="field__error" id="f-val-erro"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-erro"/></svg>Use só números, como 600 ou 600,00.</span>
+        </div>
+      </div>
+      <div class="kit-panel">
+        <h3>Pílulas de status</h3>
+        <div class="kit-row">
+          <span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importado"/></svg>Importado</span>
+          <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisado"/></svg>Revisado</span>
+          <span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fechado"/></svg>Fechado</span>
+        </div>
+        <div class="kit-row">
+          <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span>
+          <span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Atrás do ritmo</span>
+          <span class="status-pill status-pill--neutral"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Pausado</span>
+          <span class="status-pill status-pill--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Concluído</span>
+        </div>
+        <div class="kit-row">
+          <span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Para revisar</span>
+        </div>
+        <p class="kit-caption">"Atrás do ritmo" é um aviso com medida, não uma falha. Não existe pílula vermelha.</p>
+      </div>
+      <div class="kit-panel">
+        <h3>Segmentado de links e recolhidos</h3>
+        <nav class="segmented segmented--nav" aria-label="Visões do ano">
+          <a class="segmented__option" href="#s-ctrl" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Caminho</a>
+          <a class="segmented__option" href="#s-ctrl"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Dias</a>
+          <a class="segmented__option" href="#s-ctrl"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a>
+          <a class="segmented__option" href="#s-ctrl"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Prateleira</a>
+        </nav>
+        <p class="kit-caption">Quando cada opção é outra página (visões do Ano; Calendário, Fechamento e Importação do Mês): <code>&lt;nav class="segmented segmented--nav"&gt;</code> com links e <code>aria-current="page"</code>. Até 719 px vira uma linha de opções iguais, ícone sobre o nome. Estado na mesma página continua <code>&lt;button aria-pressed&gt;</code>.</p>
+        <details class="table-view"><summary>Ver em tabela</summary><p class="kit-caption">O conteúdo recolhido aparece aqui.</p></details>
+        <details class="fold"><summary><svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>Como calculamos</summary><p class="kit-caption">Com o ícone <code>i-chevron</code> em <code>.fold__chevron</code>.</p></details>
+        <p class="kit-caption">Todo <code>&lt;summary&gt;</code> tem alvo cheio (<code>--target-min</code>) e um chevron que gira ao abrir; em <code>.table-view</code> o chevron vem do CSS. <code>&lt;a class="button"&gt;</code> não leva sublinhado.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== INTERAÇÃO -->
+  <!-- Dica, folha, aviso com desfazer, contagem e destaque cruzado: copie daqui (MASTER §5.3). -->
+  <section class="kit-section" aria-labelledby="s-interacao">
+    <div class="kit-section__head">
+      <h2 id="s-interacao">Interação: detalhe, retorno e destaque</h2>
+      <p>Todo número agregado, rótulo cortado e marca de gráfico tem detalhe no hover <b>e</b> no foco do teclado; no toque, o mesmo detalhe abre numa folha. Ação que tira algo da tela dá retorno curto com desfazer. Comportamento em <code>ui-kit.js</code>; movimento só com <code>prefers-reduced-motion: no-preference</code>.</p>
+    </div>
+    <div class="kit-grid">
+      <div class="kit-panel">
+        <h3>Dica: hover, foco e toque</h3>
+        <div class="kit-row">
+          <button type="button" class="tip-trigger kit-tipnum" data-tip="tip-saidas" data-tip-sheet="sheet-saidas" aria-label="Saídas da semana: R$ 1.751,23">Saídas <b class="tabular-nums">R$ 1.751,23</b></button>
+          <button type="button" class="tip-trigger kit-tipcut cat-fill cat-fill--side" data-cat="vida-familia" data-tip="tip-almoco" data-tip-sheet="sheet-almoco" aria-label="Almoço com a família, 11:00 às 12:00, Família"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg><span>Almoço com a família</span></button>
+        </div>
+        <template id="tip-saidas"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg>Saídas de 19 a 25/10</p><dl><dt>Maior dia</dt><dd>sáb 24, R$ 909,00</dd><dt>Média por dia</dt><dd>R$ 291,87</dd><dt>Dias com gasto</dt><dd>6 de 7</dd></dl><p class="tip__hint">Enter abre o detalhe</p></template>
+        <template id="tip-almoco"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Almoço com a família</p><dl><dt>Horário</dt><dd>11:00–12:00</dd><dt>Classe</dt><dd>Família</dd></dl></template>
+        <p class="kit-caption">Hover abre depois de <code>--motion-fast</code> e fecha 150 ms depois de o ponteiro sair (dá tempo de entrar na dica); foco abre na hora; Esc fecha sem mover o foco. A dica não tem botão nem link. O gatilho tem o nome inteiro (<code>aria-label</code>); a dica é <code>aria-describedby</code>, nunca o único lugar do dado. No toque, ou com Enter, abre a folha.</p>
+      </div>
+      <div class="kit-panel">
+        <h3>Folha de detalhe</h3>
+        <div class="kit-row">
+          <button type="button" class="button button--secondary" data-sheet="sheet-saidas">Abrir a folha das saídas</button>
+        </div>
+        <dialog class="sheet-dialog" id="sheet-saidas" aria-labelledby="sheet-saidas-t">
+          <div class="sheet">
+            <span class="sheet__handle" aria-hidden="true"></span>
+            <h3 class="sheet__title" id="sheet-saidas-t">Saídas da semana</h3>
+            <p class="sheet__ctx"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg>19 a 25/10 · 6 dias com gasto</p>
+            <dl class="sheet__nums"><dt>Total</dt><dd>R$ 1.751,23</dd><dt>Maior dia</dt><dd>sáb 24, R$ 909,00</dd><dt>Média por dia</dt><dd>R$ 291,87</dd></dl>
+            <ul class="sheet__list">
+              <li><span><time>seg 19</time>3 lançamentos</span><span class="tabular-nums">R$ 240,23</span></li>
+              <li><span><time>ter 20</time>3 lançamentos</span><span class="tabular-nums">R$ 59,99</span></li>
+              <li><span><time>qua 21</time>2 lançamentos</span><span class="tabular-nums">R$ 180,30</span></li>
+              <li><span><time>qui 22</time>2 lançamentos</span><span class="tabular-nums">R$ 111,11</span></li>
+              <li><span><time>sex 23</time>3 lançamentos</span><span class="tabular-nums">R$ 250,60</span></li>
+              <li><span><time>sáb 24</time>2 lançamentos</span><span class="tabular-nums">R$ 909,00</span></li>
+            </ul>
+            <div class="sheet__actions">
+              <button type="button" class="button button--primary" data-close>Ver no Mês</button>
+              <button type="button" class="button button--ghost" data-close>Fechar</button>
+            </div>
+          </div>
+        </dialog>
+        <dialog class="sheet-dialog" id="sheet-almoco" aria-labelledby="sheet-almoco-t">
+          <div class="sheet">
+            <span class="sheet__handle" aria-hidden="true"></span>
+            <h3 class="sheet__title" id="sheet-almoco-t">Almoço com a família</h3>
+            <p class="sheet__ctx"><span class="cat-chip" data-cat="vida-familia"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família</span><span class="tabular-nums">sábado, 11:00–12:00</span></p>
+            <dl class="sheet__nums"><dt>Duração</dt><dd>1 h</dd><dt>Agenda</dt><dd>Google Agenda</dd></dl>
+            <div class="sheet__actions">
+              <button type="button" class="button button--primary" data-close>Abrir na agenda</button>
+              <button type="button" class="button button--ghost" data-close>Fechar</button>
+            </div>
+          </div>
+        </dialog>
+        <p class="kit-caption"><code>&lt;dialog class="sheet-dialog"&gt;</code> com a <code>.sheet</code> dentro: título (a coisa), contexto, números em <code>&lt;dl&gt;</code>, lista e uma ação primária. Até 719 px sobe de baixo, com alça; a partir de 720, diálogo central de 440 px. Foco no título ao abrir; Esc, o fundo e "Fechar" fecham; o foco volta a quem abriu.</p>
+      </div>
+      <div class="kit-panel">
+        <h3>Aviso com desfazer</h3>
+        <ul class="kit-tasks" id="kit-tasks" aria-label="Tarefas de domingo">
+          <li><span>Orçamento do eletricista</span><button type="button" class="button button--ghost" data-leave>Deixar de lado</button></li>
+          <li><span>Separar livros para doar</span><button type="button" class="button button--ghost" data-leave>Deixar de lado</button></li>
+          <li><span>Ligar para a tia</span><button type="button" class="button button--ghost" data-leave>Deixar de lado</button></li>
+        </ul>
+        <p class="kit-caption">A tarefa sai da lista, o foco vai para a próxima linha (invariante 17) e o aviso diz o que houve. "Desfazer" fica 8 s (<code>--toast-life</code>), pausa com o ponteiro ou o foco nele, e continua no <kbd>Ctrl</kbd>+<kbd>Z</kbd> depois que o aviso some, até a próxima ação. O foco nunca é levado para o aviso (<code>role="status"</code>).</p>
+      </div>
+      <div class="kit-panel kit-panel--wide">
+        <h3>Contagem e portais enchendo</h3>
+        <p class="kit-count">Hoje sobram <span class="count" id="kit-count" data-to="198" data-unit="hm"><span aria-hidden="true">3 h 18</span><span class="visually-hidden">3 h 18</span></span></p>
+        <ol class="week week--reveal" id="kit-week" aria-label="Semana de 19 a 25/10, horas planejadas">
+          <li class="week__day" style="--i:0"><span class="week__window" style="--busy:23%" aria-hidden="true"></span><span class="week__name">seg 19</span><span class="week__busy">3 h 45</span></li>
+          <li class="week__day" style="--i:1"><span class="week__window" style="--busy:22%" aria-hidden="true"></span><span class="week__name">ter 20</span><span class="week__busy">3 h 30</span></li>
+          <li class="week__day" style="--i:2"><span class="week__window" style="--busy:41%" aria-hidden="true"></span><span class="week__name">qua 21</span><span class="week__busy">6 h 35</span></li>
+          <li class="week__day" style="--i:3"><span class="week__window" style="--busy:23%" aria-hidden="true"></span><span class="week__name">qui 22</span><span class="week__busy">3 h 45</span></li>
+          <li class="week__day" style="--i:4"><span class="week__window" style="--busy:19%" aria-hidden="true"></span><span class="week__name">sex 23</span><span class="week__busy">3 h</span></li>
+          <li class="week__day week__day--today" style="--i:5" aria-current="date"><span class="week__window" style="--busy:29%" aria-hidden="true"></span><span class="week__name">sáb 24, hoje</span><span class="week__busy">4 h 40</span></li>
+          <li class="week__day" style="--i:6"><span class="week__window" style="--busy:3%" aria-hidden="true"></span><span class="week__name">dom 25</span><span class="week__busy">25 min</span></li>
+        </ol>
+        <div class="kit-row">
+          <button type="button" class="button button--secondary" id="kit-replay">Repetir a entrada</button>
+        </div>
+        <p class="kit-caption">Uma contagem por tela, na abertura (<code>--motion-reveal</code>, 600 ms), em duração, contagem ou porcentagem; <b>dinheiro nunca conta</b>. O número final está no DOM desde o início (<code>.visually-hidden</code>); o leitor de tela não ouve a contagem. Os portais enchem com <code>scaleY</code> em cascata de <code>--motion-stagger</code> (40 ms). Movimento reduzido: tudo aparece pronto.</p>
+      </div>
+      <div class="kit-panel kit-panel--wide">
+        <h3>Destaque cruzado: legenda e gráfico</h3>
+        <div class="kit-dim" data-dim-group>
+          <p class="kit-caption">Semana de 19 a 25/10 por classe, 25 h 40 planejadas</p>
+          <div class="class-bar" role="group" aria-label="Semana por classe; use as setas" data-roving>
+            <button type="button" class="class-bar__seg" data-cat="vida-trabalho" data-dim-key="trabalho" style="--share:1005" data-tip="tip-c-trabalho" data-roving-item tabindex="0" aria-label="Trabalho: 16 h 45, 65 % da semana"></button>
+            <button type="button" class="class-bar__seg" data-cat="vida-familia" data-dim-key="familia" style="--share:90" data-tip="tip-c-familia" data-roving-item tabindex="-1" aria-label="Família: 1 h 30, 6 % da semana"></button>
+            <button type="button" class="class-bar__seg" data-cat="vida-casa" data-dim-key="casa" style="--share:190" data-tip="tip-c-casa" data-roving-item tabindex="-1" aria-label="Casa: 3 h 10, 12 % da semana"></button>
+            <button type="button" class="class-bar__seg" data-cat="vida-saude" data-dim-key="saude" style="--share:135" data-tip="tip-c-saude" data-roving-item tabindex="-1" aria-label="Saúde: 2 h 15, 9 % da semana"></button>
+            <button type="button" class="class-bar__seg" data-cat="vida-pessoal" data-dim-key="pessoal" style="--share:100" data-tip="tip-c-pessoal" data-roving-item tabindex="-1" aria-label="Pessoal: 1 h 40, 6 % da semana"></button>
+            <button type="button" class="class-bar__seg" data-cat="vida-dinheiro" data-dim-key="dinheiro" style="--share:20" data-tip="tip-c-dinheiro" data-roving-item tabindex="-1" aria-label="Dinheiro: 20 min, 1 % da semana"></button>
+          </div>
+          <ul class="cat-list" aria-label="Legenda; clique para fixar o destaque">
+            <li><button type="button" class="cat-chip" data-cat="vida-trabalho" data-dim-for="trabalho" data-dim-text="Trabalho: 16 h 45 na semana, 65 %" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg>Trabalho<span class="cat-chip__num">16 h 45</span></button></li>
+            <li><button type="button" class="cat-chip" data-cat="vida-familia" data-dim-for="familia" data-dim-text="Família: 1 h 30 na semana, 6 %" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família<span class="cat-chip__num">1 h 30</span></button></li>
+            <li><button type="button" class="cat-chip" data-cat="vida-casa" data-dim-for="casa" data-dim-text="Casa: 3 h 10 na semana, 12 %" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa<span class="cat-chip__num">3 h 10</span></button></li>
+            <li><button type="button" class="cat-chip" data-cat="vida-saude" data-dim-for="saude" data-dim-text="Saúde: 2 h 15 na semana, 9 %" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Saúde<span class="cat-chip__num">2 h 15</span></button></li>
+            <li><button type="button" class="cat-chip" data-cat="vida-pessoal" data-dim-for="pessoal" data-dim-text="Pessoal: 1 h 40 na semana, 6 %" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Pessoal<span class="cat-chip__num">1 h 40</span></button></li>
+            <li><button type="button" class="cat-chip" data-cat="vida-dinheiro" data-dim-for="dinheiro" data-dim-text="Dinheiro: 20 min na semana, 1 %" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro<span class="cat-chip__num">20 min</span></button></li>
+          </ul>
+          <p data-dim-out aria-live="polite"></p>
+        </div>
+        <template id="tip-c-trabalho"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-trabalho"/></svg>Trabalho</p><dl><dt>Na semana</dt><dd>16 h 45</dd><dt>Parte da semana</dt><dd>65 %</dd><dt>Dias com Trabalho</dt><dd>5</dd></dl></template>
+        <template id="tip-c-familia"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg>Família</p><dl><dt>Na semana</dt><dd>1 h 30</dd><dt>Parte da semana</dt><dd>6 %</dd></dl></template>
+        <template id="tip-c-casa"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Casa</p><dl><dt>Na semana</dt><dd>3 h 10</dd><dt>Parte da semana</dt><dd>12 %</dd></dl></template>
+        <template id="tip-c-saude"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Saúde</p><dl><dt>Na semana</dt><dd>2 h 15</dd><dt>Parte da semana</dt><dd>9 %</dd></dl></template>
+        <template id="tip-c-pessoal"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Pessoal</p><dl><dt>Na semana</dt><dd>1 h 40</dd><dt>Parte da semana</dt><dd>6 %</dd></dl></template>
+        <template id="tip-c-dinheiro"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-dinheiro"/></svg>Dinheiro</p><dl><dt>Na semana</dt><dd>20 min</dd><dt>Parte da semana</dt><dd>1 %</dd></dl></template>
+        <p class="kit-caption">Passar ou focar num segmento destaca o chip e vice-versa; o resto <b>não texto</b> cai para opacidade 0,35 e a cor não muda. Clique no chip fixa (<code>aria-pressed</code>), clique de novo ou Esc solta. O único texto que muda é o total da classe, anunciado uma vez. Na barra, as setas andam entre os segmentos (um só ponto de Tab).</p>
+      </div>
+      <div class="kit-panel kit-panel--wide">
+        <h3>Teclado</h3>
+        <div class="kit-scroll">
+          <table class="kit-table">
+            <thead><tr><th scope="col">Tecla</th><th scope="col">Faz</th><th scope="col">Onde</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>Tab</kbd></td><td>manchete, palco (um ponto por palco), próximo passo, apoio</td><td>todas</td></tr>
+              <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>bloco, portal, segmento vizinho; a dica acompanha</td><td>palco e barras</td></tr>
+              <tr><td><kbd>Enter</kbd> <kbd>Espaço</kbd></td><td>abre a folha do item; no chip, fixa o destaque</td><td>todas</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>fecha dica, folha ou destaque fixo, nessa ordem</td><td>todas</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>desfaz a última ação desfazível</td><td>todas, fora de campo</td></tr>
+              <tr><td><kbd>[</kbd></td><td>barra lateral: completa → trilho → oculta</td><td>desktop, fora de campo; desligável</td></tr>
+              <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>vai para Hoje, Semana, Mês ou Ano (decisão 9); a tecla aparece no link da barra completa</td><td>todas, fora de campo e sem diálogo aberto; desligável</td></tr>
+              <tr><td><kbd>N</kbd>, <kbd>?</kbd></td><td>anotar tarefa, lista de atalhos (propostos pela X1, sem decisão)</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== RITUAIS -->
+  <!-- ===================================================================== APOIO E AJUSTES (K4) -->
+  <!-- Blocos que as telas v3 repetiam (MASTER §5.6). Nas telas, o título da seção é <h2>; aqui desce um nível. -->
+  <section class="kit-section" aria-labelledby="s-apoio">
+    <div class="kit-section__head">
+      <h2 id="s-apoio">Apoio e ajustes</h2>
+      <p>O que vinha igual em várias telas v3 e a K4 trouxe para o kit: o apoio da zona 4 (cabeça de seção, lista simples, estado em linha, número com detalhe, tabela equivalente, hábito em chip) e as linhas de Ajustes (interruptor, aviso em linha, fatos de dois lados). Sem cartão e sem sombra, como manda o apoio (§5.2, regra 5).</p>
+    </div>
+    <div class="kit-grid">
+      <div class="kit-panel">
+        <h3>Cabeça de seção, lista e estado</h3>
+        <div class="section-head"><h4>Contas e salas</h4><p>até 24/10</p><a href="#s-apoio">Ver todas</a></div>
+        <ul class="plain-list">
+          <li><div><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Banco do Brasil, conta corrente</span><span class="state state--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Desde 20/10</span></div><span class="small muted">Sem atualizar</span></li>
+          <li><div><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Nubank, cartão</span><span class="state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Hoje, 06:10</span></div></li>
+          <li><div><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Gaming Room</span><span class="state state--open"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Sala fechada</span></div><span class="small muted">Dados de ontem, 22:10</span></li>
+        </ul>
+        <p class="footnote"><code>.footnote</code>: nota curta do apoio, em <code>--fg-muted</code>.</p>
+      </div>
+      <div class="kit-panel">
+        <h3>Número com detalhe e tabela</h3>
+        <p>Nubank e Inter <button type="button" class="num-trigger tip-trigger tabular-nums" data-tip-text="Nubank às 06:10 e Inter às 06:12, pelo Meu Pluggy">atualizados hoje</button> · Google Agenda sincronizada às <button type="button" class="num-trigger tip-trigger tabular-nums" data-tip-text="Agendas Felipe e Feriados no Brasil">08:38</button></p>
+        <p class="headline__sub">Livre <b class="tabular-nums"><button type="button" class="num-trigger tip-trigger" data-tip-text="6 h 45 sem compromisso menos a margem de 30%">4 h 43</button></b> · Planejado <b class="tabular-nums">1 h 25</b></p>
+        <p class="mode-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Última abertura em 18/10. <a href="#s-apoio">Começar só com hoje</a></p>
+        <details class="table-view"><summary>Ver em tabela</summary><div class="table-scroll"><table><thead><tr><th scope="col">Conexão</th><th scope="col">Estado</th><th scope="col" class="num">Última</th></tr></thead><tbody><tr><th scope="row">Google Agenda</th><td>Conectado</td><td class="num">08:38</td></tr><tr><th scope="row">Meu Pluggy</th><td>Banco do Brasil parado</td><td class="num">20/10</td></tr><tr><th scope="row">Clima</th><td>Conectado</td><td class="num">08:00</td></tr></tbody></table></div></details>
+        <p class="kit-caption"><code>.num-trigger</code> num <code>&lt;button&gt;</code> (sem casca) ou num <code>&lt;b tabindex="0"&gt;</code> (o peso fica). A dica abre no hover e no foco; no toque, a folha.</p>
+      </div>
+      <div class="kit-panel">
+        <h3>Hábito em chip</h3>
+        <ul class="habit-list" aria-label="Hábitos de hoje">
+          <li><button type="button" class="habit habit--chip" data-cat="vida-saude" aria-pressed="true" data-kit-habit><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Caminhada<span class="visually-hidden">, </span><span class="habit__state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>feito</span></button></li>
+          <li><button type="button" class="habit habit--chip" data-cat="vida-pessoal" aria-pressed="false" data-kit-habit><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-pessoal"/></svg>Leitura antes de dormir<span class="visually-hidden">, </span><span class="habit__state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>sem registro</span></button></li>
+          <li><span class="habit habit--chip habit--paused" data-cat="vida-hobbies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Violão 3× por semana<span class="visually-hidden">, </span><span class="habit__state">pausado</span></span></li>
+        </ul>
+        <p class="kit-caption">Cor e ícone da classe na borda e no wash; feito é ícone + texto. Abaixo de 360 px de lista o estado desce para a linha de baixo.</p>
+      </div>
+      <div class="kit-panel kit-panel--wide kit-settings">
+        <h3>Linhas de ajuste, interruptor, aviso em linha e fatos</h3>
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="kit-tema-t">Tema</span><p>Automático segue o sistema: Noite quando o Windows está no escuro. Sem escolha, o app fica no Automático.</p></div>
+          <div class="setting__control"><fieldset class="segmented"><legend class="visually-hidden">Tema</legend><button type="button" class="segmented__option" data-theme-set="light" aria-pressed="false">Dia</button><button type="button" class="segmented__option" data-theme-set="dark" aria-pressed="false">Noite</button><button type="button" class="segmented__option" data-theme-set="auto" aria-pressed="true">Automático</button></fieldset></div>
+        </div>
+        <div class="setting">
+          <div class="setting__text"><span class="setting__title" id="kit-clima-t">Mostrar o tempo no céu do Hoje</span><p>Open-Meteo, só com a cidade. Desligado, o céu fica só com a hora.</p></div>
+          <div class="setting__control"><button type="button" class="switch" aria-pressed="true" aria-labelledby="kit-clima-t" data-kit-switch><span class="switch__track" aria-hidden="true"></span><span class="switch__on" aria-hidden="true">Ligado</span><span class="switch__off" aria-hidden="true">Desligado</span></button></div>
+        </div>
+        <div class="setting setting--stack">
+          <div class="setting__text"><span class="setting__title">Meu Pluggy</span><p>3 de 5 conexões.</p></div>
+          <div class="setting__control"><p class="notice notice--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg><span>O Banco do Brasil parou de atualizar em 20/10. Abra o Meu Pluggy e entre de novo no banco.</span></p></div>
+        </div>
+        <dl class="facts"><dt>Última sincronização</dt><dd>hoje, 08:38</dd><dt>Agendas</dt><dd>Felipe, Feriados no Brasil</dd><dt>Endereço</dt><dd><code>casa-01.yak-bebop.ts.net</code></dd></dl>
+        <p class="notice"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sobre"/></svg><span>Aviso em linha neutro: fica na tela até a situação mudar. O aviso com desfazer (<code>.toast</code>) é outro bloco.</span></p>
+        <p class="kit-caption">O interruptor é <code>&lt;button aria-pressed&gt;</code> com o nome no título do ajuste (<code>aria-labelledby</code>); "Ligado/Desligado" só repete o estado. A linha empilha quando o grupo tem menos de 600 px; os fatos viram uma coluna abaixo de 480 px. <code>:root[data-density="compact"]</code> aperta as linhas.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-hoje">
+    <div class="kit-section__head">
+      <h2 id="s-hoje">Hoje: a linha do horizonte do dia</h2>
+      <p>Do acordar ao dormir. Compromissos são blocos; o tempo livre é céu aberto; o "agora" é o meio sol da marca no horizonte. A capacidade aparece como texto, sem gráfico extra.</p>
+    </div>
+    <div class="kit-panel horizon">
+      <div class="horizon__head">
+        <h3>Hoje, sábado, 24 de outubro</h3>
+        <dl class="horizon__capacity">
+          <div><dt>Livre</dt><dd>4 h 43</dd></div>
+          <div><dt>Planejado</dt><dd>1 h 25</dd></div>
+          <div><dt>Sobra</dt><dd>3 h 18</dd></div>
+        </dl>
+        <p class="kit-caption">Margem de 30% já descontada do livre.</p>
+      </div>
+      <div class="horizon__track">
+      <div class="horizon__strip" role="img" aria-label="Dia das 07:00 às 23:00. Agora 10:20. Ocupado: caminhada 09:00 às 09:45, almoço 11:00 às 12:00, conserto do carro 15:00 às 16:30, jogo do campeonato 20:00 às 22:00.">
+        <div class="horizon__past" style="--at:20.83%"></div>
+        <div class="horizon__block" style="--start:12.5%;--length:4.69%" aria-hidden="true"><span class="horizon__block-label">Caminhada</span></div>
+        <div class="horizon__block" style="--start:25%;--length:6.25%" aria-hidden="true"><span class="horizon__block-time">11:00</span><span class="horizon__block-label">Almoço com a família</span></div>
+        <div class="horizon__block" style="--start:50%;--length:9.38%" aria-hidden="true"><span class="horizon__block-time">15:00</span><span class="horizon__block-label">Conserto do carro</span></div>
+        <div class="horizon__block" style="--start:81.25%;--length:12.5%" aria-hidden="true"><span class="horizon__block-time">20:00</span><span class="horizon__block-label">Jogo do campeonato</span></div>
+        <div class="horizon__now" style="--at:20.83%" aria-hidden="true"></div>
+      </div>
+      <ol class="horizon__scale" aria-hidden="true">
+        <li style="--at:0%">07</li><li style="--at:12.5%">09</li><li style="--at:25%">11</li><li style="--at:37.5%">13</li><li style="--at:50%">15</li><li style="--at:62.5%">17</li><li style="--at:75%">19</li><li style="--at:87.5%">21</li><li style="--at:100%">23</li>
+      </ol>
+      </div>
+      <ul class="horizon__list">
+        <li><time>09:00</time>Caminhada (feito)</li>
+        <li><time>11:00</time>Almoço com a família</li>
+        <li><time>15:00</time>Conserto do carro</li>
+        <li><time>20:00</time>Jogo do campeonato</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===================================================================== CÉU VIVO -->
+  <!-- O horizonte em camadas do Hoje: copie daqui (MASTER §5.4). Precisa de ceu.js e ui-kit.js. -->
+  <section class="kit-section" aria-labelledby="s-ceu">
+    <div class="kit-section__head">
+      <h2 id="s-ceu">Hoje: o céu vivo</h2>
+      <p>O céu do Hoje é calculado, não escolhido: a cor vem da altura do sol, que o app calcula no aparelho a partir da cidade (sem API); o clima é opcional e só tira cor e luz. Cinco camadas: ar, astro (o sol é o "agora"; a lua tem altura e fase reais), paisagem (colinas e caminho, tingidas pela hora), clima e a linha do dia. A tinta da linha é a de maior contraste com o chão do momento.</p>
+    </div>
+    <div class="kit-panel">
+      <div class="headline">
+        <p class="headline__kicker"><span><b>Hoje</b> · sábado, 24 de outubro · <span class="tabular-nums" id="kit-sky-hora">08:40</span></span><button type="button" class="weather-chip tip-trigger" id="kit-sky-chip" data-tip="kit-tip-ceu" data-tip-sheet="kit-sheet-item" aria-label="Céu limpo · 24°. Céu de hoje"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-limpo"/></svg><span>Céu limpo · 24°</span></button></p>
+      </div>
+      <section class="stage" aria-labelledby="kit-ceu-titulo" style="--h0:5;--hours:18">
+        <h3 class="visually-hidden" id="kit-ceu-titulo">O dia</h3>
+        <div class="stage__frame stage__frame--art live-sky" id="kit-sky" data-lat="-22.91" data-lng="-43.17" data-utc-offset="-180" data-date="2026-10-24" data-time="08:40" data-clima="limpo" data-city="Rio de Janeiro" style="--wake:7.5;--bed:22.5;--win-start:8;--win-end:18;--at:8.6667">
+          <div class="live-sky__scene" role="img" aria-label="Céu às 08:40 no Rio de Janeiro.">
+            <div class="live-sky__air"></div>
+            <svg class="live-sky__stars" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"></svg>
+            <svg class="live-sky__arc" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline vector-effect="non-scaling-stroke" points=""/></svg>
+            <div class="live-sky__plumb"></div>
+            <div class="live-sky__sun"></div>
+            <div class="live-sky__moon"></div>
+            <svg class="live-sky__land" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="kit-nevoa" class="live-sky__fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity="0"/><stop offset="0.5" stop-opacity="0.85"/><stop offset="1" stop-opacity="0.2"/></linearGradient>
+                <pattern id="kit-chuva" class="live-sky__rain" width="72" height="48" patternUnits="userSpaceOnUse"><line x1="10" y1="2" x2="6" y2="16"/><line x1="44" y1="20" x2="40" y2="34"/><line x1="64" y1="8" x2="61" y2="18"/><line x1="28" y1="34" x2="25" y2="44"/></pattern>
+              </defs>
+              <path class="live-sky__cloud live-sky__weather live-sky__weather--overcast" d="M0 0H1440V70C1300 92 1180 64 1040 84C900 104 780 74 640 92C500 110 360 80 220 96C130 106 60 88 0 98Z"/>
+              <g class="live-sky__cloud live-sky__weather live-sky__weather--clouds">
+                <rect x="230" y="78" width="170" height="30" rx="15"/><circle cx="285" cy="80" r="24"/><circle cx="335" cy="72" r="32"/>
+                <rect x="560" y="112" width="210" height="34" rx="17"/><circle cx="625" cy="112" r="28"/><circle cx="690" cy="102" r="38"/>
+                <rect x="880" y="62" width="150" height="26" rx="13"/><circle cx="930" cy="62" r="22"/><circle cx="975" cy="56" r="27"/>
+                <rect x="1130" y="96" width="180" height="30" rx="15"/><circle cx="1190" cy="96" r="25"/><circle cx="1245" cy="88" r="33"/>
+              </g>
+              <path class="live-sky__far" d="M0 206C160 182 300 190 460 198C620 206 720 184 880 180C1040 176 1180 196 1440 188V360H0Z"/>
+              <rect class="live-sky__weather live-sky__weather--fog" x="0" y="150" width="1440" height="80" fill="url(#kit-nevoa)"/>
+              <path class="live-sky__mid" d="M0 226C200 206 360 214 520 222C700 232 820 210 980 204C1160 198 1300 216 1440 210V360H0Z"/>
+              <path class="live-sky__path" d="M766 192C780 194 782 199 768 204C732 214 700 220 708 230C716 239 694 246 650 254L746 254C766 244 774 238 758 229C744 221 792 210 802 202C810 196 792 192 774 192Z"/>
+              <path class="live-sky__near" d="M0 244C220 230 420 238 600 246C780 254 900 236 1100 232C1260 228 1360 238 1440 234V360H0Z"/>
+              <rect class="live-sky__weather live-sky__weather--fog" x="0" y="196" width="1440" height="90" fill="url(#kit-nevoa)" opacity="0.7"/>
+              <rect class="live-sky__weather live-sky__weather--rain" x="-40" y="-48" width="1520" height="460" fill="url(#kit-chuva)"/>
+            </svg>
+            <div class="live-sky__ground"></div>
+          </div>
+          <div class="live-sky__day" role="group" aria-label="Linha do dia, das 05:00 às 23:00. Acordou às 07:30, dormir às 22:30. Janela das 08:00 às 18:00, com 4 compromissos, 1 fora dela. Use as setas." data-roving>
+            <div class="live-sky__out live-sky__out--start" aria-hidden="true"></div>
+            <div class="live-sky__out live-sky__out--end" aria-hidden="true"></div>
+            <div class="live-sky__past" aria-hidden="true"></div>
+            <button type="button" class="live-sky__end live-sky__end--wake tip-trigger" style="--t:7.5" data-tip="tip-acordar" data-tip-sheet="kit-sheet-item" data-roving-item tabindex="-1" aria-label="Acordou às 07:30, dentro da janela de sono"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-acordar"/></svg><span>acordou 07:30</span></button>
+            <button type="button" class="live-sky__block tip-trigger" data-cat="vida-saude" style="--s:9;--d:0.75" data-tip="tip-b-caminhada" data-tip-sheet="kit-sheet-item" data-sheet-action="Abrir na agenda" data-tip-avoid="#kit-sky .live-sky__now-label" data-roving-item tabindex="0" aria-label="Caminhada, 09:00 às 09:45, Saúde"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg><span>Caminhada</span></button>
+            <button type="button" class="live-sky__block tip-trigger" data-cat="vida-familia" style="--s:11;--d:1" data-tip="tip-almoco" data-tip-sheet="sheet-almoco" data-roving-item tabindex="-1" aria-label="Almoço com a família, 11:00 às 12:00, Família"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-familia"/></svg><span>Almoço com a família</span></button>
+            <button type="button" class="live-sky__block tip-trigger" data-cat="vida-casa" style="--s:15;--d:1.5" data-tip="tip-b-carro" data-tip-sheet="kit-sheet-item" data-sheet-action="Abrir na agenda" data-roving-item tabindex="-1" aria-label="Conserto do carro, 15:00 às 16:30, Casa"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg><span>Conserto do carro</span></button>
+            <button type="button" class="live-sky__block live-sky__block--out tip-trigger" data-cat="vida-hobbies" style="--s:20;--d:2" data-tip="tip-b-jogo" data-tip-sheet="kit-sheet-item" data-sheet-action="Abrir na agenda" data-roving-item tabindex="-1" aria-label="Jogo do campeonato na TV, 20:00 às 22:00, Hobbies, fora da janela"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg><span>Jogo (TV)</span></button>
+            <button type="button" class="live-sky__end live-sky__end--bed tip-trigger" style="--t:22.5" data-tip="tip-dormir" data-tip-sheet="kit-sheet-item" data-roving-item tabindex="-1" aria-label="Dormir às 22:30, meta de sono"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg><span>dormir 22:30</span></button>
+            <div class="live-sky__asleep" aria-hidden="true"></div>
+            <div class="live-sky__asleep live-sky__asleep--end" aria-hidden="true"></div>
+            <div class="live-sky__line" aria-hidden="true"></div>
+            <span class="live-sky__tick live-sky__tick--rise" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-nasce"/></svg><span></span></span>
+            <span class="live-sky__tick live-sky__tick--set" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-poe"/></svg><span></span></span>
+            <div class="live-sky__now" aria-hidden="true"></div>
+            <span class="live-sky__now-label stage__tag" aria-hidden="true">agora 08:40</span>
+          </div>
+        </div>
+        <ol class="live-sky__scale" aria-hidden="true"><li class="live-sky__scale-m" style="--t:5">05</li><li style="--t:7">07</li><li class="live-sky__scale-m" style="--t:9">09</li><li style="--t:11">11</li><li class="live-sky__scale-m" style="--t:13">13</li><li style="--t:15">15</li><li class="live-sky__scale-m" style="--t:17">17</li><li style="--t:19">19</li><li class="live-sky__scale-m" style="--t:21">21</li><li style="--t:23">23</li></ol>
+        <div class="stage__foot">
+          <details class="table-view"><summary>Agenda em lista</summary><ul class="kit-list"><li><time>09:00–09:45</time>Caminhada · Saúde</li><li><time>11:00–12:00</time>Almoço com a família · Família</li><li><time>15:00–16:30</time>Conserto do carro · Casa</li><li><time>20:00–22:00</time>Jogo do campeonato (TV) · Hobbies · fora da janela</li></ul></details>
+          <details class="table-view"><summary>Céu de hoje</summary><ul class="kit-list" id="kit-sky-list"></ul><p class="kit-caption">Calculado no aparelho para o Rio de Janeiro, sem internet. A cidade muda em Ajustes › Horários; o clima vem da Open-Meteo só com a cidade.</p></details>
+        </div>
+      </section>
+      <template id="kit-tip-ceu"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-limpo"/></svg>Céu de hoje no Rio de Janeiro</p><dl><dt>Sol nasce</dt><dd>—</dd><dt>Sol se põe</dt><dd>—</dd></dl><p class="tip__ctx">Céu limpo · 24°</p></template>
+      <template id="tip-acordar"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-acordar"/></svg>Acordou às 07:30</p><dl><dt>Janela</dt><dd>07:30 ± 30 min</dd><dt>Na semana</dt><dd>5 de 6 dias</dd></dl><p class="tip__ctx">Meta de sono, com folga</p></template>
+      <template id="tip-dormir"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Dormir às 22:30</p><dl><dt>Janela</dt><dd>22:30 ± 30 min</dd><dt>Noite</dt><dd>9 h</dd></dl><p class="tip__ctx">Exemplo do espécime; o Hoje usa a janela de Ajustes › Rituais</p></template>
+      <dialog class="sheet-dialog" id="kit-sheet-item" aria-labelledby="kit-sheet-item-t" data-sheet-fill><div class="sheet"><span class="sheet__handle" aria-hidden="true"></span><h4 class="sheet__title" id="kit-sheet-item-t">Detalhe</h4><p class="sheet__ctx"></p><dl class="sheet__nums"></dl><div class="sheet__actions"><button type="button" class="button button--primary" data-sheet-primary data-close hidden>Abrir</button><button type="button" class="button button--ghost" data-close>Fechar</button></div></div></dialog>
+      <template id="tip-b-caminhada"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-saude"/></svg>Caminhada</p><dl><dt>Horário</dt><dd>09:00–09:45</dd><dt>Classe</dt><dd>Saúde</dd><dt>Começa em</dt><dd>20 min</dd></dl></template>
+      <template id="tip-b-carro"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-casa"/></svg>Conserto do carro</p><dl><dt>Horário</dt><dd>15:00–16:30</dd><dt>Classe</dt><dd>Casa</dd></dl></template>
+      <template id="tip-b-jogo"><p class="tip__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-classe-hobbies"/></svg>Jogo do campeonato (TV)</p><dl><dt>Horário</dt><dd>20:00–22:00</dd><dt>Classe</dt><dd>Hobbies</dd></dl><p class="tip__ctx">Fora da janela das 08:00 às 18:00</p></template>
+      <div class="kit-sky-controls">
+        <div class="field">
+          <label class="field__label" for="kit-sky-range">Hora do protótipo: <output id="kit-sky-out" for="kit-sky-range" class="tabular-nums">08:40</output></label>
+          <input type="range" id="kit-sky-range" min="300" max="1380" step="5" value="520">
+        </div>
+        <fieldset class="segmented" id="kit-sky-clima">
+          <legend class="visually-hidden">Clima do protótipo</legend>
+          <button type="button" class="segmented__option" data-clima="limpo" aria-pressed="true">Limpo</button>
+          <button type="button" class="segmented__option" data-clima="nublado" aria-pressed="false">Nublado</button>
+          <button type="button" class="segmented__option" data-clima="chuva" aria-pressed="false">Chuva</button>
+          <button type="button" class="segmented__option" data-clima="neblina" aria-pressed="false">Neblina</button>
+        </fieldset>
+        <p class="kit-caption" id="kit-sky-status" aria-live="polite"></p>
+      </div>
+      <p class="kit-caption">Controles só do espécime: no app a hora é a do relógio (o bloco recalcula uma vez por minuto quando não tem <code>data-time</code>) e o clima vem da previsão. Nuvem, chuva e neblina ficam paradas: o MASTER não permite loop fora do carregamento.</p>
+    </div>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-semana">
+    <div class="kit-section__head">
+      <h2 id="s-semana">Semana: sete janelas</h2>
+      <p>Cada dia é uma janela. O chão sobe com o tempo ocupado; o céu que sobra é tempo livre. Hoje leva a borda do acento e a palavra "hoje". As horas são o tempo planejado do dia.</p>
+    </div>
+    <div class="kit-panel">
+      <ol class="week">
+        <li class="week__day"><span class="week__window" style="--busy:38%" aria-hidden="true"></span><span class="week__name">seg 19</span><span class="week__busy">6 h</span></li>
+        <li class="week__day"><span class="week__window" style="--busy:34%" aria-hidden="true"></span><span class="week__name">ter 20</span><span class="week__busy">5 h 30</span></li>
+        <li class="week__day"><span class="week__window" style="--busy:44%" aria-hidden="true"></span><span class="week__name">qua 21</span><span class="week__busy">7 h</span></li>
+        <li class="week__day"><span class="week__window" style="--busy:25%" aria-hidden="true"></span><span class="week__name">qui 22</span><span class="week__busy">4 h</span></li>
+        <li class="week__day"><span class="week__window" style="--busy:31%" aria-hidden="true"></span><span class="week__name">sex 23</span><span class="week__busy">5 h</span></li>
+        <li class="week__day week__day--today" aria-current="date"><span class="week__window" style="--busy:9%" aria-hidden="true"></span><span class="week__name">sáb 24, hoje</span><span class="week__busy">1 h 25</span></li>
+        <li class="week__day"><span class="week__window" style="--busy:6%" aria-hidden="true"></span><span class="week__name">dom 25</span><span class="week__busy">1 h</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-mes">
+    <div class="kit-section__head">
+      <h2 id="s-mes">Mês: a folha do mês e a fatura</h2>
+      <p>Cabeçalho de almanaque com o estado do fechamento. Na lista, parcela, estorno e compra em dólar se explicam em texto; o valor leva sinal e ícone, sempre na cor do texto.</p>
+    </div>
+    <article class="month-sheet" aria-labelledby="mes-titulo">
+      <header class="month-sheet__head">
+        <h3 class="month-sheet__title" id="mes-titulo">Outubro</h3>
+        <span class="month-sheet__year">2026</span>
+      </header>
+      <ol class="closing" aria-label="Fechamento do mês">
+        <li class="closing__step closing__step--done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importado"/></svg>Importado</li>
+        <li class="closing__step" aria-current="step"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisado"/></svg>Revisado: faltam 4 para revisar</li>
+        <li class="closing__step"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fechado"/></svg>Fechado</li>
+      </ol>
+      <dl class="month-sheet__figures">
+        <div><dt>Entradas</dt><dd>R$ 12.400,00</dd></div>
+        <div><dt>Saídas</dt><dd>R$ 9.870,35</dd></div>
+        <div><dt>Sobra do mês</dt><dd>R$ 2.529,65</dd></div>
+        <div><dt>Fatura atual, fecha dia 28</dt><dd>R$ 4.312,80</dd></div>
+      </dl>
+      <div class="ledger-box">
+        <table class="ledger">
+          <caption>Lançamentos da fatura em revisão</caption>
+          <thead><tr><th scope="col">Data</th><th scope="col">Lançamento</th><th scope="col">Situação</th><th scope="col" class="ledger__num">Valor</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="ledger__date">12/10</td>
+              <td class="ledger__item"><div class="ledger__desc">Amazon Marketplace</div><div class="ledger__meta"><span>Casa</span><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-parcela"/></svg> Parcela antiga, 2 de 3, compra de setembro</span></div></td>
+              <td class="ledger__state"><span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisado"/></svg>Revisado</span></td>
+              <td class="ledger__num"><span class="ledger__amount"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg><span class="visually-hidden">Saída de</span>−R$ 157,90</span></td>
+            </tr>
+            <tr>
+              <td class="ledger__date">18/10</td>
+              <td class="ledger__item"><div class="ledger__desc">STEAMGAMES.COM</div><div class="ledger__meta"><span>Lazer</span><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cambio"/></svg> US$ 19,99 → R$ 109,15 (cotação R$ 5,46)</span></div></td>
+              <td class="ledger__state"><span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisado"/></svg>Revisado</span></td>
+              <td class="ledger__num"><span class="ledger__amount"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg><span class="visually-hidden">Saída de</span>−R$ 109,15</span></td>
+            </tr>
+            <tr>
+              <td class="ledger__date">18/10</td>
+              <td class="ledger__item"><div class="ledger__desc">IOF COMPRA INTERNACIONAL</div><div class="ledger__meta"><span>Lazer</span><span>Imposto da compra em dólar acima</span></div></td>
+              <td class="ledger__state"><span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisado"/></svg>Revisado</span></td>
+              <td class="ledger__num"><span class="ledger__amount"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg><span class="visually-hidden">Saída de</span>−R$ 4,37</span></td>
+            </tr>
+            <tr aria-selected="true">
+              <td class="ledger__date">20/10</td>
+              <td class="ledger__item"><div class="ledger__desc">ESTORNO MERCADO LIVRE</div><div class="ledger__meta"><span>Casa</span><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-estorno"/></svg> Estorno da compra de 02/10</span></div></td>
+              <td class="ledger__state"><span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Para revisar</span></td>
+              <td class="ledger__num"><span class="ledger__amount"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-estorno"/></svg><span class="visually-hidden">Estorno de R$ 64,90</span><span aria-hidden="true">+R$ 64,90</span></span></td>
+            </tr>
+            <tr>
+              <td class="ledger__date">21/10</td>
+              <td class="ledger__item"><div class="ledger__desc">PAG*JOSEMARIA</div><div class="ledger__meta"><span>Sem categoria</span></div></td>
+              <td class="ledger__state"><span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Para revisar</span></td>
+              <td class="ledger__num"><span class="ledger__amount"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg><span class="visually-hidden">Saída de</span>−R$ 38,00</span></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="ledger__foot"><td colspan="3">Fatura de outubro. Parcelas antigas: <span class="tabular-nums">R$ 1.180,00</span>; compras novas: <span class="tabular-nums">R$ 3.132,80</span>.</td><td class="ledger__num"><span class="ledger__amount">R$ 4.312,80</span></td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </article>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-fluxo">
+    <div class="kit-section__head">
+      <h2 id="s-fluxo">Gráfico: fluxo de caixa</h2>
+      <p>Entradas em ardósia lisa, saídas em barro hachurado: duas diferenças além da cor, e nenhuma é verde ou vermelha. O valor fica em texto, e a tabela está logo abaixo. Passe o mouse ou use Tab nos meses.</p>
+    </div>
+    <div class="kit-panel cashflow" id="cashflow">
+      <h3>Entradas e saídas, maio a outubro</h3>
+      <ul class="cashflow__legend">
+        <li><span class="cashflow__key cashflow__key--in" aria-hidden="true"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-entrada"/></svg>Entradas (+)</li>
+        <li><span class="cashflow__key cashflow__key--out" aria-hidden="true"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg>Saídas (−)</li>
+      </ul>
+      <div class="kit-scroll"><svg class="cashflow__plot" viewBox="0 0 880 250" role="group" aria-label="Gráfico de colunas de entradas e saídas por mês. Os mesmos números estão na tabela abaixo."></svg></div>
+      <div class="tooltip" role="status" hidden></div>
+      <details class="table-view">
+        <summary>Ver em tabela</summary>
+        <div class="kit-scroll">
+          <table class="kit-table">
+            <thead><tr><th scope="col">Mês</th><th scope="col">Entradas</th><th scope="col">Saídas</th><th scope="col">Sobra do mês</th></tr></thead>
+            <tbody id="cashflow-table"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-metas">
+    <div class="kit-section__head">
+      <h2 id="s-metas">Metas: o percurso, as etapas e o ritmo</h2>
+      <p>O percurso tracejado vira linha cheia até onde estou. A linha de ritmo marca onde eu "deveria" estar hoje, com uma faixa de margem antes dela: dentro da faixa ainda é "no ritmo".</p>
+    </div>
+    <article class="goal" aria-labelledby="meta-titulo">
+      <div class="goal__head">
+        <h3 id="meta-titulo">Ler 24 livros em 2026</h3>
+        <span class="status-pill status-pill--progress"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>No ritmo</span>
+      </div>
+      <div class="kit-scroll"><svg class="goal__path" viewBox="0 0 880 112" role="img" aria-label="19 de 24 livros lidos. Ritmo esperado para hoje: 19,5. Etapas em 6, 12, 18 e 24.">
+        <!-- x(n) = 16 + 848·n/24; margem de 2 livros antes do ritmo -->
+        <rect x="635.4" y="30" width="70.7" height="36" rx="4" style="fill:var(--path-slack)"/>
+        <path d="M687.3 48H864" style="stroke:var(--path-ahead)" stroke-width="2" stroke-dasharray="6 6"/>
+        <path d="M16 48H687.3" style="stroke:var(--path-done)" stroke-width="2"/>
+        <path d="M706.1 22V74" style="stroke:var(--path-pace)" stroke-width="2" stroke-dasharray="2 4"/>
+        <text x="706.1" y="14" text-anchor="middle">ritmo hoje 19,5</text>
+        <g style="fill:var(--path-done);stroke:var(--path-done)" stroke-width="2">
+          <circle cx="16" cy="48" r="5"/><circle cx="228" cy="48" r="5"/><circle cx="440" cy="48" r="5"/><circle cx="652" cy="48" r="5"/>
+        </g>
+        <circle cx="864" cy="48" r="6" style="fill:var(--surface);stroke:var(--path-ahead)" stroke-width="2"/>
+        <circle cx="687.3" cy="48" r="9" style="fill:var(--surface);stroke:var(--accent)" stroke-width="3"/>
+        <circle cx="687.3" cy="48" r="3.5" style="fill:var(--accent)"/>
+        <text x="16" y="106" text-anchor="start">0</text><text x="228" y="106" text-anchor="middle">6</text><text x="440" y="106" text-anchor="middle">12</text><text x="652" y="106" text-anchor="middle">18</text><text x="864" y="106" text-anchor="end">24 livros</text>
+        <text class="goal__here-label" x="676" y="80" text-anchor="end">19, aqui</text>
+      </svg></div>
+      <dl class="goal__facts">
+        <div><dt>Lidos</dt><dd>19 de 24</dd></div>
+        <div><dt>Esperado hoje</dt><dd>19,5</dd></div>
+        <div><dt>Faltam</dt><dd>5 livros em 10 semanas</dd></div>
+        <div><dt>Custo</dt><dd>cerca de 4 h por semana</dd></div>
+      </dl>
+    </article>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-ano">
+    <div class="kit-section__head">
+      <h2 id="s-ano">Ano: o almanaque</h2>
+      <p>Página editorial, números grandes em Newsreader, filete de tinta acima de cada número. Sem gráfico: o número é a figura.</p>
+    </div>
+    <article class="almanac" aria-labelledby="ano-titulo">
+      <div class="almanac__cover">
+        <div>
+          <p class="kit-caption">Almanaque</p>
+          <h3 class="almanac__year" id="ano-titulo">2026</h3>
+        </div>
+        <p class="muted">De janeiro até 24 de outubro.</p>
+      </div>
+      <dl class="almanac__numbers">
+        <div><dt>Livros lidos</dt><dd>19</dd></div>
+        <div><dt>Jogos de RPG zerados</dt><dd>2</dd></div>
+        <div><dt>Filmes do Kurosawa</dt><dd>4</dd></div>
+        <div><dt>Guardado para a reserva</dt><dd>R$ 38.400</dd></div>
+      </dl>
+    </article>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-salas">
+    <div class="kit-section__head">
+      <h2 id="s-salas">Salas: um arco por sala</h2>
+      <p>A cor da sala fica só na borda do arco e no ponto. No Dia ela usa o acento claro da própria sala; a cor original aparece na placa escura da capa. O texto é sempre a tinta do TomorrowPath.</p>
+    </div>
+    <div class="room-doors">
+      <a class="room-door" href="#s-salas" data-room="reading-room">
+        <div>
+          <h3 class="room-door__name"><span class="room-door__dot" aria-hidden="true"></span>Reading Room</h3>
+          <span class="room-door__kind">Livros</span>
+        </div>
+        <div class="room-door__now">
+          <span class="room-door__cover" aria-hidden="true"></span>
+          <div>
+            <div class="room-door__label">Lendo</div>
+            <div class="room-door__title">Grande Sertão: Veredas</div>
+            <div class="room-door__progress">62% lido</div>
+          </div>
+        </div>
+      </a>
+      <a class="room-door" href="#s-salas" data-room="gaming-room">
+        <div>
+          <h3 class="room-door__name"><span class="room-door__dot" aria-hidden="true"></span>Gaming Room</h3>
+          <span class="room-door__kind">Jogos</span>
+        </div>
+        <div class="room-door__now">
+          <span class="room-door__cover" aria-hidden="true"></span>
+          <div>
+            <div class="room-door__label">Jogando</div>
+            <div class="room-door__title">Hollow Knight: Silksong</div>
+            <div class="room-door__progress">18 h, 41% das conquistas</div>
+          </div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ===================================================================== ESTADOS -->
+  <!-- ===================================================================== CELULAR -->
+  <section class="kit-section" aria-labelledby="s-celular">
+    <div class="kit-section__head">
+      <h2 id="s-celular">Celular: o que se faz na rua</h2>
+      <p>Mesmos rituais, mesmos componentes, só os tokens mudam: alvo de toque de 44 px, escala 1,2, margem de 16 px e navegação inferior com Hoje, Semana, Mês e Ano. No celular dá para consultar o Hoje, anotar tarefa, marcar hábito, enviar a fatura e revisar lançamentos. Diálogo vira folha que sobe de baixo. Molduras de 390 × 844.</p>
+    </div>
+    <div class="kit-phones">
+      <div>
+        <div class="kit-phone">
+          <nav class="area-strip area-strip--static" aria-label="Áreas (exemplo)">
+            <ul class="area-strip__list">
+              <li><a class="area-strip__link" href="../../docs/design/drafts/investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+              <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+              <li><a class="area-strip__link" href="#s-metas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+              <li><a class="area-strip__link" href="#s-salas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+            </ul>
+          </nav>
+          <div class="kit-phone__top"><h3>Hoje, sábado, 24 de outubro</h3></div>
+          <div class="kit-phone__body">
+            <div class="horizon">
+              <dl class="horizon__capacity">
+                <div><dt>Livre</dt><dd>4 h 43</dd></div>
+                <div><dt>Planejado</dt><dd>1 h 25</dd></div>
+                <div><dt>Sobra</dt><dd>3 h 18</dd></div>
+              </dl>
+              <div class="horizon__track">
+              <div class="horizon__strip" role="img" aria-label="Dia das 07:00 às 23:00. Agora 10:20. Ocupado: caminhada 09:00 às 09:45, almoço 11:00 às 12:00, conserto do carro 15:00 às 16:30, jogo do campeonato 20:00 às 22:00.">
+                <div class="horizon__past" style="--at:20.83%"></div>
+                <div class="horizon__block" style="--start:12.5%;--length:4.69%" aria-hidden="true"><span class="horizon__block-label">Caminhada</span></div>
+                <div class="horizon__block" style="--start:25%;--length:6.25%" aria-hidden="true"><span class="horizon__block-label">Almoço</span></div>
+                <div class="horizon__block" style="--start:50%;--length:9.38%" aria-hidden="true"><span class="horizon__block-label">Carro</span></div>
+                <div class="horizon__block" style="--start:81.25%;--length:12.5%" aria-hidden="true"><span class="horizon__block-label">Jogo</span></div>
+                <div class="horizon__now" style="--at:20.83%" aria-hidden="true"></div>
+              </div>
+              <ol class="horizon__scale" aria-hidden="true">
+                <li style="--at:0%">07</li><li style="--at:12.5%">09</li><li style="--at:25%">11</li><li style="--at:37.5%">13</li><li style="--at:50%">15</li><li style="--at:62.5%">17</li><li style="--at:75%">19</li><li style="--at:87.5%">21</li><li style="--at:100%">23</li>
+              </ol>
+              </div>
+              <ul class="horizon__list">
+                <li><time>09:00</time>Caminhada (feito)</li>
+                <li><time>11:00</time>Almoço com a família</li>
+                <li><time>15:00</time>Conserto do carro</li>
+                <li><time>20:00</time>Jogo do campeonato</li>
+              </ul>
+            </div>
+            <div class="capture">
+              <div class="field">
+                <label class="field__label" for="m-tarefa">Anotar tarefa</label>
+                <input class="field__control" id="m-tarefa" value="Comprar lâmpada da varanda">
+              </div>
+              <button type="button" class="button button--secondary">Anotar</button>
+            </div>
+            <p class="connection-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pc-off"/></svg><span>Sem conexão com o PC. A tarefa fica guardada neste celular e vai para o PC quando a conexão voltar.</span></p>
+            <div class="habit-block">
+              <h3>Hábitos</h3>
+              <ul class="habit-list">
+                <li><button type="button" class="habit" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Caminhada<span class="habit__state">feito</span></button></li>
+                <li><button type="button" class="habit" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Leitura antes de dormir<span class="habit__state">marcar</span></button></li>
+              </ul>
+            </div>
+            <div class="kit-row">
+              <p class="muted">A fatura fecha dia 28.</p>
+              <button type="button" class="button button--primary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importar"/></svg>Enviar PDF da fatura</button>
+            </div>
+          </div>
+          <nav class="bottom-nav bottom-nav--static" aria-label="Períodos (exemplo)">
+            <ul class="bottom-nav__list">
+              <li><a class="bottom-nav__link" href="#s-celular" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+              <li><a class="bottom-nav__link" href="#s-celular"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+              <li><a class="bottom-nav__link" href="#s-celular"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+              <li><a class="bottom-nav__link" href="#s-celular"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+            </ul>
+          </nav>
+        </div>
+        <p class="kit-phone__caption">Hoje: consultar, anotar, marcar hábito, enviar a fatura.</p>
+      </div>
+
+      <div>
+        <div class="kit-phone">
+          <nav class="area-strip area-strip--static" aria-label="Áreas (exemplo)">
+            <ul class="area-strip__list">
+              <li><a class="area-strip__link" href="../../docs/design/drafts/investimentos.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</a></li>
+              <li><a class="area-strip__link" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</a></li>
+              <li><a class="area-strip__link" href="#s-metas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</a></li>
+              <li><a class="area-strip__link" href="#s-salas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</a></li>
+            </ul>
+          </nav>
+          <div class="kit-phone__top"><h3>Outubro: 4 para revisar</h3></div>
+          <div class="kit-phone__body">
+            <div class="ledger-box">
+              <table class="ledger">
+                <caption>Lançamentos para revisar</caption>
+                <thead><tr><th scope="col">Data</th><th scope="col">Lançamento</th><th scope="col">Situação</th><th scope="col" class="ledger__num">Valor</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td class="ledger__date">21/10</td>
+                    <td class="ledger__item"><div class="ledger__desc">PAG*JOSEMARIA</div><div class="ledger__meta"><span>Sem categoria</span></div></td>
+                    <td class="ledger__state"><span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Para revisar</span></td>
+                    <td class="ledger__num"><span class="ledger__amount"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg><span class="visually-hidden">Saída de</span>−R$ 38,00</span></td>
+                  </tr>
+                  <tr>
+                    <td class="ledger__date">20/10</td>
+                    <td class="ledger__item"><div class="ledger__desc">ESTORNO MERCADO LIVRE</div><div class="ledger__meta"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-estorno"/></svg> Estorno da compra de 02/10</span></div></td>
+                    <td class="ledger__state"><span class="status-pill status-pill--attention"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Para revisar</span></td>
+                    <td class="ledger__num"><span class="ledger__amount"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-estorno"/></svg><span class="visually-hidden">Estorno de R$ 64,90</span><span aria-hidden="true">+R$ 64,90</span></span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <nav class="bottom-nav bottom-nav--static" aria-label="Períodos (exemplo)">
+            <ul class="bottom-nav__list">
+              <li><a class="bottom-nav__link" href="#s-celular"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+              <li><a class="bottom-nav__link" href="#s-celular"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+              <li><a class="bottom-nav__link" href="#s-celular" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+              <li><a class="bottom-nav__link" href="#s-celular"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+            </ul>
+          </nav>
+          <div class="kit-phone__overlay sheet-backdrop">
+            <div class="sheet" role="dialog" aria-modal="false" aria-labelledby="folha-titulo">
+              <span class="sheet__handle" aria-hidden="true"></span>
+              <div>
+                <h3 id="folha-titulo">Categoria de PAG*JOSEMARIA</h3>
+                <p class="muted tabular-nums">−R$ 38,00 em 21/10</p>
+              </div>
+              <fieldset class="choice-list">
+                <legend class="visually-hidden">Categoria</legend>
+                <button type="button" class="choice" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Mercado</button>
+                <button type="button" class="choice" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Restaurantes</button>
+                <button type="button" class="choice" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Casa</button>
+                <button type="button" class="choice" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circulo"/></svg>Lazer</button>
+              </fieldset>
+              <div class="sheet__actions">
+                <button type="button" class="button button--primary">Salvar categoria</button>
+                <button type="button" class="button button--ghost">Revisar depois</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="kit-phone__caption">Mês: revisar lançamentos; a escolha abre numa folha, não num modal.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="kit-section" aria-labelledby="s-estados">
+    <div class="kit-section__head">
+      <h2 id="s-estados">Estados de tela</h2>
+      <p>Vazio convida a agir. Erro diz o que houve e o que fazer, sem pedir desculpa. Carregando nunca é tela em branco.</p>
+    </div>
+    <div class="kit-grid">
+      <div class="empty-state">
+        <img class="empty-state__art" src="../../assets/brand/ilustracoes/02-dinheiro-sem-importacao.png" width="200" height="200" alt="">
+        <h3>Nenhum lançamento em outubro</h3>
+        <p class="muted">Importe o extrato ou a fatura do mês para começar o fechamento.</p>
+        <button type="button" class="button button--primary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importar"/></svg>Importar extrato ou fatura</button>
+      </div>
+      <div class="error-state" role="alert">
+        <h3 class="error-state__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-erro"/></svg>Não deu para ler esta fatura</h3>
+        <p>O PDF não segue o modelo que o TomorrowPath conhece para este cartão. Nada foi gravado. Se o banco oferecer, tente o CSV da fatura.</p>
+        <button type="button" class="button button--secondary">Escolher outro arquivo</button>
+      </div>
+      <div class="kit-panel" aria-busy="true">
+        <h3>Carregando a agenda</h3>
+        <div class="skeleton" aria-hidden="true"><span class="skeleton__line"></span><span class="skeleton__line"></span><span class="skeleton__line"></span></div>
+        <p class="kit-caption">O brilho só corre com movimento permitido.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== ÍCONES -->
+  <section class="kit-section" aria-labelledby="s-icones">
+    <div class="kit-section__head">
+      <h2 id="s-icones">Iconografia</h2>
+      <p>Grade de 24 px, traço de 2 px, pontas e cantos redondos, mesma família do Lucide. Na navegação o ícone vem sempre com o nome. Os desenhos próprios vêm de <code>assets/icons/</code> (fonte: <code>docs/brand/07-iconografia.md</code>): Ano é o volume fechado; o livro aberto é só do Reading Room. Entrada, saída e os estados genéricos ficam com o Lucide na implementação.</p>
+    </div>
+    <ul class="kit-icons">
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dinheiro"/></svg>Dinheiro</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tempo"/></svg>Tempo</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-metas"/></svg>Metas</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-salas"/></svg>Salas</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-entrada"/></svg>Entrada</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-saida"/></svg>Saída</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-parcela"/></svg>Parcela</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-estorno"/></svg>Estorno</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cambio"/></svg>Compra internacional</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importar"/></svg>Importar arquivo</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importado"/></svg>Importado</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisado"/></svg>Revisado</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fechado"/></svg>Fechado</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>Em andamento</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Concluído</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Atenção</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>Pausado</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-celular"/></svg>Celular</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pc"/></svg>PC</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rede"/></svg>Na internet</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-banco"/></svg>Banco</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-conversa"/></svg>Claude</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pulseira"/></svg>Pulseira</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cadeado"/></svg>Privacidade</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dados"/></svg>Dados</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copia"/></svg>Cópia</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sobre"/></svg>Sobre</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-acordar"/></svg>Acordar</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lua"/></svg>Noite</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-limpo"/></svg>Céu limpo</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clima-sem"/></svg>Sem previsão</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-fila"/></svg>Fila de envio</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-curso"/></svg>Curso</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-serie"/></svg>Série</li>
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-encerrado"/></svg>Encerrado</li>
+    </ul>
+  </section>
+
+  <!-- ===================================================================== APLICAÇÕES -->
+  <section class="kit-section" aria-labelledby="s-apl">
+    <div class="kit-section__head">
+      <h2 id="s-apl">Aplicações</h2>
+      <p>Tela de abertura, aba do navegador e banner do README.</p>
+    </div>
+    <div class="kit-grid">
+      <div class="kit-splash">
+        <svg viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href="#tp-simbolo"/></svg>
+        <p class="kit-splash__name">TomorrowPath</p>
+        <p class="kit-tagline" lang="en">Trace your path.</p>
+        <p class="muted">Sábado, 24 de outubro</p>
+        <p class="kit-caption">Frase de marca escolhida pelo dono em 25/10/2026 (<code>01-plataforma-de-marca.md</code> §5). Fica em inglês, como o nome, com <code>lang="en"</code>; nunca é traduzida na tela.</p>
+      </div>
+      <div class="kit-panel">
+        <h3>Aba do navegador</h3>
+        <div class="kit-plate-day"><span class="kit-tab"><img src="../../assets/brand/favicon.svg" width="16" height="16" alt="">Hoje · TomorrowPath</span></div>
+        <div class="kit-plate-night"><span class="kit-tab" style="background:var(--noite-900);color:var(--noite-100);border-color:var(--noite-700)"><img src="../../assets/brand/favicon.svg" width="16" height="16" alt="">Hoje · TomorrowPath</span></div>
+        <h3>Banner do README</h3>
+        <img class="kit-banner" src="../../assets/brand/readme-banner.svg" alt="TomorrowPath">
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<nav class="bottom-nav" aria-label="Períodos">
+  <ul class="bottom-nav__list">
+    <li><a class="bottom-nav__link" href="#s-hoje" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hoje"/></svg>Hoje</a></li>
+    <li><a class="bottom-nav__link" href="#s-semana"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-semana"/></svg>Semana</a></li>
+    <li><a class="bottom-nav__link" href="#s-mes"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mes"/></svg>Mês</a></li>
+    <li><a class="bottom-nav__link" href="#s-ano"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ano"/></svg>Ano</a></li>
+  </ul>
+</nav>
+
+<script src="ceu.js"></script>
+<script src="ui-kit.js"></script>
+<script>
+(function () {
+  var root = document.documentElement;
+
+  /* --- Tema: o botão "Noite" e o grupo Dia/Noite/Automático são do ui-kit.js; aqui só repinta
+     as amostras de cor quando o tema muda (escolha ou sistema). */
+  new MutationObserver(function () { paintColor(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { paintColor(); });
+
+  /* --- Cor e contraste, lidos dos tokens resolvidos ----------------------------------------- */
+  var probe = document.createElement("span");
+  probe.style.display = "none";
+  document.body.appendChild(probe);
+  function rgbOf(token, over) {
+    probe.style.color = "var(" + token + ")";
+    var cs = getComputedStyle(probe).color;
+    var m = cs.replace("srgb", "").match(/[\d.]+/g).map(Number);
+    var k = cs.indexOf("color(") === 0 ? 255 : 1;
+    var c = [m[0] * k, m[1] * k, m[2] * k], a = m.length > 3 ? m[3] : 1;
+    if (a < 1) {
+      var b = rgbOf(over || "--surface");
+      c = c.map(function (v, i) { return v * a + b[i] * (1 - a); });
+    }
+    return c;
+  }
+  function lum(c) {
+    return c.map(function (v) {
+      v /= 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }).reduce(function (s, v, i) { return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  }
+  function ratio(a, b) {
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function hex(c) {
+    return "#" + c.map(function (v) { return Math.round(v).toString(16).padStart(2, "0"); }).join("");
+  }
+  var swatches = [
+    ["--bg", "Fundo"], ["--surface", "Superfície"], ["--surface-2", "Faixa e céu"], ["--surface-3", "Hover e bloco ocupado"],
+    ["--border", "Divisória"], ["--border-strong", "Contorno de controle"], ["--fg", "Tinta"], ["--fg-muted", "Texto secundário"],
+    ["--accent", "Acento"], ["--accent-strong", "Acento em hover"], ["--danger", "Destrutivo"], ["--status-attention", "Atenção"],
+    ["--room-reading", "Reading Room"], ["--room-gaming", "Gaming Room"],
+    ["--data-1", "Dados 1, entradas"], ["--data-2", "Dados 2, saídas"], ["--data-3", "Dados 3"], ["--data-4", "Dados 4"],
+    ["--aurora", "Aurora, marca"], ["--aurora-soft", "Aurora, sol"], ["--aurora-text", "Aurora, texto"], ["--aurora-wash", "Aurora, faixa"],
+    ["--cat-1", "Categoria 1"],
+    ["--cat-2", "Categoria 2"],
+    ["--cat-3", "Categoria 3"],
+    ["--cat-4", "Categoria 4"],
+    ["--cat-5", "Categoria 5"],
+    ["--cat-6", "Categoria 6"],
+    ["--cat-7", "Categoria 7"],
+    ["--cat-8", "Categoria 8"],
+    ["--cat-9", "Categoria 9"],
+    ["--cat-10", "Categoria 10"]
+  ];
+  var pairs = [
+    ["--fg", "--bg", "Texto principal", 4.5], ["--fg", "--surface", "Texto em cartão", 4.5],
+    ["--fg", "--surface-3", "Texto em bloco ocupado", 4.5], ["--fg-muted", "--bg", "Texto secundário", 4.5],
+    ["--fg-muted", "--surface", "Secundário em cartão", 4.5], ["--fg-muted", "--surface-3", "Secundário em bloco", 4.5],
+    ["--accent-text", "--bg", "Link", 4.5], ["--accent-text", "--surface", "Link em cartão", 4.5],
+    ["--on-accent", "--accent", "Botão primário", 4.5], ["--on-danger", "--danger", "Botão destrutivo", 4.5],
+    ["--accent", "--bg", "Anel de foco", 3], ["--border-strong", "--surface", "Contorno de campo", 3],
+    ["--horizon-busy-edge", "--horizon-sky", "Borda do bloco ocupado", 3], ["--horizon-now", "--horizon-sky", "Agora no horizonte", 3],
+    ["--status-neutral", "--surface", "Status neutro", 3], ["--status-attention", "--surface", "Status de atenção", 3],
+    ["--room-reading", "--surface", "Arco do Reading Room", 3], ["--room-gaming", "--surface", "Arco do Gaming Room", 3],
+    ["--room-reading-on-plate", "--room-plate", "Ouro na placa", 3], ["--room-gaming-on-plate", "--room-plate", "Plasma na placa", 3],
+    ["--data-1", "--surface", "Série entradas", 3], ["--data-2", "--surface", "Série saídas", 3],
+    ["--data-3", "--surface", "Série 3", 3], ["--data-4", "--surface", "Série 4", 3],
+    ["--aurora", "--surface", "Aurora em cartão", 3], ["--aurora", "--bg", "Aurora no fundo", 3],
+    ["--aurora-text", "--surface", "Texto Aurora", 4.5], ["--aurora-text", "--bg", "Texto Aurora no fundo", 4.5],
+    ["--fg", "--aurora-wash", "Texto na faixa Aurora", 4.5], ["--heat-verde-1", "--surface", "Intensidade verde 1", 2],
+    ["--heat-aurora-1", "--surface", "Intensidade Aurora 1", 2], ["--heat-aurora-edge", "--surface", "Borda do calor Aurora", 3], ["--heat-verde-edge", "--surface", "Borda do calor verde", 3], ["--layer-gasto", "--surface", "Ponto gasto", 3], ["--layer-agenda", "--surface", "Ponto agenda", 3], ["--layer-feito", "--surface", "Ponto feito", 3], ["--layer-gasto", "--surface-2", "Ponto gasto na faixa", 3], ["--layer-agenda", "--surface-2", "Ponto agenda na faixa", 3], ["--layer-feito", "--surface-2", "Ponto feito na faixa", 3], ["--fg-muted", "--sky-verao", "Rótulo no céu de verão", 4.5], ["--fg-muted", "--sky-outono", "Rótulo no céu de outono", 4.5], ["--fg-muted", "--sky-inverno", "Rótulo no céu de inverno", 4.5], ["--fg-muted", "--sky-primavera", "Rótulo no céu de primavera", 4.5], ["--aurora", "--sky-verao", "Hoje no céu de verão", 3], ["--aurora", "--sky-outono", "Hoje no céu de outono", 3], ["--aurora", "--sky-inverno", "Hoje no céu de inverno", 3], ["--aurora", "--sky-primavera", "Hoje no céu de primavera", 3], ["--border-strong", "--surface", "Ponto sem registro", 3], ["--surface", "--cat-restaurantes", "Hachura do limite", 3], ["--cat-1", "--surface", "Categoria 1", 3], ["--fg", "--cat-1-wash", "Nome no chip 1", 4.5], ["--cat-2", "--surface", "Categoria 2", 3], ["--fg", "--cat-2-wash", "Nome no chip 2", 4.5], ["--cat-3", "--surface", "Categoria 3", 3], ["--fg", "--cat-3-wash", "Nome no chip 3", 4.5], ["--cat-4", "--surface", "Categoria 4", 3], ["--fg", "--cat-4-wash", "Nome no chip 4", 4.5], ["--cat-5", "--surface", "Categoria 5", 3], ["--fg", "--cat-5-wash", "Nome no chip 5", 4.5], ["--cat-6", "--surface", "Categoria 6", 3], ["--fg", "--cat-6-wash", "Nome no chip 6", 4.5], ["--cat-7", "--surface", "Categoria 7", 3], ["--fg", "--cat-7-wash", "Nome no chip 7", 4.5], ["--cat-8", "--surface", "Categoria 8", 3], ["--fg", "--cat-8-wash", "Nome no chip 8", 4.5], ["--cat-9", "--surface", "Categoria 9", 3], ["--fg", "--cat-9-wash", "Nome no chip 9", 4.5], ["--cat-10", "--surface", "Categoria 10", 3], ["--fg", "--cat-10-wash", "Nome no chip 10", 4.5]
+  ];
+  var fmt = function (n) { return n.toFixed(2).replace(".", ",") + ":1"; };
+  function paintColor() {
+    var ul = document.getElementById("swatches");
+    ul.textContent = "";
+    swatches.forEach(function (s) {
+      var c = rgbOf(s[0]);
+      var li = document.createElement("li");
+      li.className = "kit-swatch";
+      li.innerHTML = '<span class="kit-swatch__chip" style="background:var(' + s[0] + ')"></span>' +
+        "<strong>" + s[1] + "</strong><code>" + s[0] + "</code><span class=\"muted tabular-nums\">" + hex(c) +
+        " · fundo " + fmt(ratio(c, rgbOf("--bg"))) + "</span>";
+      ul.appendChild(li);
+    });
+    var tb = document.querySelector("#contrast tbody");
+    tb.textContent = "";
+    pairs.forEach(function (p) {
+      var r = ratio(rgbOf(p[0]), rgbOf(p[1]));
+      var ok = r >= p[3];
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td><code>" + p[0] + "</code> / <code>" + p[1] + "</code></td><td>" + p[2] +
+        '</td><td class="num">' + fmt(r) + '</td><td class="num">' + String(p[3]).replace(".", ",") +
+        ":1</td><td>" + (ok ? "Passa" : "<strong>Reprova</strong>") + "</td>";
+      tb.appendChild(tr);
+    });
+    /* Pastel: hex resolvido e contraste do texto (--fg) por cima. */
+    Array.prototype.forEach.call(document.querySelectorAll(".kit-pastel__ratio"), function (el) {
+      var c = rgbOf(el.getAttribute("data-pair"));
+      el.textContent = hex(c) + " · texto " + fmt(ratio(rgbOf("--fg"), c));
+    });
+  }
+  paintColor();
+
+  /* --- Interruptor e hábito do espécime: respondem no lugar ----------------------------------- */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-kit-switch], [data-kit-habit]");
+    if (b) b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+  });
+
+  /* --- Fluxo de caixa ---------------------------------------------------------------------- */
+  var months = [
+    ["Maio", "mai", 11900, 10420.10], ["Junho", "jun", 11900, 9105.60], ["Julho", "jul", 12400, 11230.00],
+    ["Agosto", "ago", 12400, 8960.45], ["Setembro", "set", 12400, 10050.20], ["Outubro", "out", 12400, 9870.35]
+  ];
+  var brl = function (v) { return "R$ " + v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.querySelector(".cashflow__plot");
+  var x0 = 72, x1 = 856, y0 = 208, y1 = 24, max = 14000;
+  var Y = function (v) { return y0 - (v / max) * (y0 - y1); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e);
+    return e;
+  }
+  var defs = el("defs", {});
+  var pat = el("pattern", { id: "hachura-saida", patternUnits: "userSpaceOnUse", width: 6, height: 6, patternTransform: "rotate(45)" }, defs);
+  el("rect", { width: 6, height: 6, style: "fill:var(--data-out)" }, pat);
+  el("rect", { width: 2, height: 6, style: "fill:var(--surface);opacity:.45" }, pat);
+  [0, 5000, 10000].forEach(function (v) {
+    el("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), class: v ? "cashflow__grid" : "cashflow__zero" });
+    var t = el("text", { x: x0 - 8, y: Y(v) + 4, "text-anchor": "end" });
+    t.textContent = v ? "R$ " + v / 1000 + " mil" : "R$ 0";
+  });
+  var band = (x1 - x0) / months.length, bw = 22, gap = 2;
+  var tip = document.querySelector("#cashflow .tooltip");
+  var tbody = document.getElementById("cashflow-table");
+  months.forEach(function (m, i) {
+    var cx = x0 + band * i + band / 2;
+    var g = el("g", { class: "cashflow__month", tabindex: 0, role: "img",
+      "aria-label": m[0] + ": entradas " + brl(m[2]) + ", saídas " + brl(m[3]) + ", sobra do mês " + brl(m[2] - m[3]) });
+    el("rect", { class: "cashflow__hit", x: cx - band / 2 + 4, y: y1 - 8, width: band - 8, height: y0 - y1 + 36, rx: 6 }, g);
+    el("path", { class: "cashflow__bar--in", d: bar(cx - gap / 2 - bw, Y(m[2]), bw, y0 - Y(m[2])) }, g);
+    el("path", { class: "cashflow__bar--out", d: bar(cx + gap / 2, Y(m[3]), bw, y0 - Y(m[3])) }, g);
+    var lab = el("text", { x: cx, y: y0 + 20, "text-anchor": "middle" }, g);
+    lab.textContent = m[1];
+    if (i === months.length - 1) {
+      var a = el("text", { class: "cashflow__value", x: cx - gap / 2 - bw / 2, y: Y(m[2]) - 6, "text-anchor": "end" }, g);
+      a.textContent = "+ 12,4 mil";
+      var b = el("text", { class: "cashflow__value", x: cx + gap / 2 + bw / 2, y: Y(m[3]) - 6, "text-anchor": "start" }, g);
+      b.textContent = "− 9,9 mil";
+    }
+    function show() {
+      tip.innerHTML = "<strong>" + m[0] + "</strong><dl><dt>Entradas</dt><dd>" + brl(m[2]) + "</dd><dt>Saídas</dt><dd>" +
+        brl(m[3]) + "</dd><dt>Sobra do mês</dt><dd>" + brl(m[2] - m[3]) + "</dd></dl>";
+      tip.hidden = false;
+      var box = svg.getBoundingClientRect(), host = svg.parentNode.getBoundingClientRect();
+      var px = box.left - host.left + (cx / 880) * box.width;
+      var left = Math.min(Math.max(px - 100, 8), host.width - 216);
+      tip.style.left = left + "px";
+      tip.style.top = (box.top - host.top + 8) + "px";
+    }
+    g.addEventListener("mouseenter", show);
+    g.addEventListener("focus", show);
+    g.addEventListener("mouseleave", function () { tip.hidden = true; });
+    g.addEventListener("blur", function () { tip.hidden = true; });
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<th scope=\"row\">" + m[0] + "</th><td class=\"num\">" + brl(m[2]) + "</td><td class=\"num\">" + brl(m[3]) +
+      "</td><td class=\"num\">" + brl(m[2] - m[3]) + "</td>";
+    tbody.appendChild(tr);
+  });
+  /* Coluna com topo arredondado de 4 px e base reta no zero (marks-and-anatomy). */
+  function bar(x, y, w, h) {
+    var r = Math.min(4, h);
+    return "M" + x + " " + (y + h) + "V" + (y + r) + "Q" + x + " " + y + " " + (x + r) + " " + y +
+      "H" + (x + w - r) + "Q" + (x + w) + " " + y + " " + (x + w) + " " + (y + r) + "V" + (y + h) + "Z";
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") tip.hidden = true; });
+
+  /* --- Espécime: aviso com desfazer ------------------------------------------------------ */
+  var tasks = document.getElementById("kit-tasks");
+  function emptyNote() {
+    var e = tasks.querySelector(".kit-tasks__empty");
+    if (tasks.querySelector("[data-leave]")) { if (e) e.remove(); return null; }
+    if (!e) {
+      e = document.createElement("li");
+      e.className = "kit-tasks__empty";
+      e.tabIndex = -1;
+      e.textContent = "Nada para domingo.";
+      tasks.appendChild(e);
+    }
+    return e;
+  }
+  tasks.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-leave]");
+    if (!b) return;
+    var li = b.closest("li"), name = li.querySelector("span").textContent;
+    var idx = Array.prototype.indexOf.call(tasks.children, li);
+    var next = li.nextElementSibling || li.previousElementSibling;
+    li.remove();
+    var empty = emptyNote();
+    /* O foco vai para a próxima linha (ou a anterior); nunca para o <body> nem para o aviso. */
+    if (next && next.querySelector("button")) next.querySelector("button").focus(); else if (empty) empty.focus();
+    var t = document.createElement("b");
+    t.textContent = name;
+    window.tp.toast(t.outerHTML + " ficou de lado.", "Desfazer", function () {
+      emptyNote();
+      tasks.insertBefore(li, tasks.children[idx] || null);
+      emptyNote();
+      window.tp.toast(t.outerHTML + " voltou para domingo.", null, null, 3000);
+    });
+  });
+
+  /* --- Espécime: contagem e portais -------------------------------------------------------- */
+  document.getElementById("kit-replay").addEventListener("click", function () {
+    var w = document.getElementById("kit-week");
+    w.classList.remove("week--reveal");
+    void w.offsetWidth;
+    w.classList.add("week--reveal");
+    var c = document.getElementById("kit-count");
+    c.setAttribute("data-from", "0");
+    window.tp.count(c, 198, parseFloat(getComputedStyle(root).getPropertyValue("--motion-reveal")) || 600);
+  });
+
+  /* --- Espécime: céu vivo ----------------------------------------------------------------- */
+  var sky = document.getElementById("kit-sky");
+  var range = document.getElementById("kit-sky-range");
+  var CLIMA = {
+    limpo: ["Céu limpo · 24°", "#i-clima-limpo"], nublado: ["Nublado · 21°", "#i-clima-nublado"],
+    chuva: ["Chuva · 18°", "#i-clima-chuva"], neblina: ["Neblina · 16°", "#i-clima-neblina"]
+  };
+  var p2 = function (n) { return String(n).padStart(2, "0"); };
+  var hm = function (m) { m = Math.round(m); return p2(Math.floor(m / 60) % 24) + ":" + p2(m % 60); };
+  var num = function (x, d) { return x.toFixed(d).replace(".", ","); };
+  var qs = new URLSearchParams(location.search);
+  if (qs.get("h")) { var hp = qs.get("h").split(":"); range.value = +hp[0] * 60 + +(hp[1] || 0); }
+  if (CLIMA[qs.get("clima")]) sky.dataset.clima = qs.get("clima");
+  var listDone = false;
+  var chip = document.getElementById("kit-sky-chip"), tipCeu = document.getElementById("kit-tip-ceu").content;
+  sky.addEventListener("tp:sky", function (e) {
+    var d = e.detail;
+    /* Céu limpo com o sol abaixo do horizonte usa o ícone da noite; os outros climas não mudam. */
+    var icon = d.alt < 0 && sky.dataset.clima === "limpo" ? "#i-clima-noite" : CLIMA[sky.dataset.clima][1];
+    chip.querySelector("use").setAttribute("href", icon);
+    tipCeu.querySelector(".tip__title use").setAttribute("href", icon);
+    var where = d.alt >= 0 ? num(d.alt, 0) + "° acima do horizonte" : num(-d.alt, 0) + "° abaixo do horizonte";
+    document.getElementById("kit-sky-status").textContent = d.nome + (d.morning ? " (manhã)" : " (tarde)") +
+      ", sol " + where + " · linha × chão " + num(d.ink, 1) + ":1 (mínimo 3:1; rótulo de nascer e pôr só com 4,5:1)";
+    if (listDone) return;
+    listDone = true;
+    var t = d.t, f = function (x) { return x === null ? "não acontece hoje" : hm(d.local(x)); };
+    var rows = [["Começa a clarear (aurora)", t.aurora], ["Sol nasce", t.nascer], ["Fim da hora dourada", t.fimDaHoraDourada],
+      ["Sol mais alto", t.meioDia], ["Hora dourada", t.horaDourada], ["Sol se põe", t.por], ["Escurece (fim do crepúsculo)", t.crepusculo]];
+    var dd = tipCeu.querySelectorAll("dd");
+    dd[0].textContent = f(t.nascer);
+    dd[1].textContent = f(t.por);
+    var ul = document.getElementById("kit-sky-list");
+    rows.forEach(function (r) {
+      var li = document.createElement("li"), tm = document.createElement("time");
+      tm.textContent = f(r[1]);
+      li.appendChild(tm);
+      li.appendChild(document.createTextNode(r[0]));
+      ul.appendChild(li);
+    });
+    var lm = document.createElement("li");
+    lm.textContent = "Lua " + (d.moon.waxing ? "crescente" : "minguante") + ", " + Math.round(d.moon.fraction * 100) + "% iluminada";
+    ul.appendChild(lm);
+  });
+  function syncSky() {
+    var min = +range.value;
+    window.tp.sky.set(sky, { min: min, clima: sky.dataset.clima });
+    document.getElementById("kit-sky-out").textContent = hm(min);
+    document.getElementById("kit-sky-hora").textContent = hm(min);
+    var c = CLIMA[sky.dataset.clima];
+    chip.querySelector("span").textContent = c[0];
+    chip.setAttribute("aria-label", c[0] + ". Céu de hoje");
+    tipCeu.querySelector(".tip__ctx").textContent = c[0];
+    Array.prototype.forEach.call(document.querySelectorAll("#kit-sky-clima [data-clima]"), function (o) {
+      o.setAttribute("aria-pressed", String(o.getAttribute("data-clima") === sky.dataset.clima));
+    });
+  }
+  range.addEventListener("input", syncSky);
+  document.getElementById("kit-sky-clima").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-clima]");
+    if (!b) return;
+    sky.dataset.clima = b.getAttribute("data-clima");
+    syncSky();
+  });
+  syncSky();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,4356 @@
+/* CSS de referência do ui-kit do TomorrowPath. Classes BEM sem prefixo: quando o app existir, cada
+   bloco vira um componente (Componente/Componente.css) com o mesmo nome. Só var(--token); hex
+   só em tokens.css. As classes .kit-* são do espécime, não do produto. */
+
+/* --- Base (no app: theme.css) --------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 100%;
+  line-height: var(--leading-body);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-medium);
+  font-optical-sizing: auto;
+  line-height: var(--leading-display);
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--step-4);
+}
+h2 {
+  font-size: var(--step-2);
+}
+h3 {
+  font-size: var(--step-1);
+  line-height: var(--leading-tight);
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+a {
+  color: var(--accent-text);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: var(--line-width);
+}
+a:hover {
+  text-decoration-thickness: var(--line-strong);
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.25em;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+/* [hidden] vence o display do componente (botão, chip): sem isso, um botão escondido aparece. */
+[hidden] {
+  display: none !important;
+}
+
+/* Tecla de atalho escrita na interface ("[" da barra lateral, Ctrl+Z do aviso). */
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 var(--space-1);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* --- Botão ----------------------------------------------------------------------------------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  font-size: var(--step-0);
+  line-height: var(--leading-tight);
+  text-decoration: none; /* <a class="button"> não herda o sublinhado do link (F1a, F1c, F1d) */
+  cursor: pointer;
+}
+/* Número ou trecho em <span> sem classe junto do texto ("Revisar as <span>3</span>"): o span entra no
+   mesmo texto, para o gap do flex não virar um espaço duplo. :where() deixa qualquer classe vencer. */
+:where(.button > span:not([class])) {
+  display: contents;
+}
+.button--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.button--primary:hover {
+  background: var(--accent-strong);
+}
+.button--secondary {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.button--secondary:hover,
+.button--ghost:hover {
+  background: var(--surface-3);
+}
+.button--ghost {
+  color: var(--accent-text);
+}
+.button[aria-pressed="true"] {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+.button--danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+/* --- Campo ----------------------------------------------------------------------------------- */
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.field__label {
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+}
+.field__hint {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.field__control {
+  min-height: var(--target-min);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+.field__control--money {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.field__control[aria-invalid="true"] {
+  border-color: var(--danger);
+  border-width: var(--line-strong);
+}
+.field__error {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  font-size: var(--step--1);
+  color: var(--fg);
+}
+.field__error .icon {
+  color: var(--danger);
+}
+
+/* --- Seletor segmentado (Hoje / Semana / Mês / Ano) ----------------------------------------- */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  /* <fieldset> nasce com min-inline-size: min-content e não encolhe; a 320 px passava do cartão (F3a). */
+  min-inline-size: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-1);
+  gap: var(--space-1);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.segmented__option {
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.segmented__option[aria-pressed="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+/* Segmentado de links: troca de visão que é outra página (Caminho · Dias · Dinheiro · Prateleira
+   do Ano; Calendário · Fechamento · Importação do Mês). <nav class="segmented segmented--nav"
+   aria-label="…"> com <a class="segmented__option" aria-current="page"> na visão aberta. Estado
+   que não muda de página continua <button aria-pressed>. */
+.segmented--nav {
+  display: inline-flex;
+}
+.segmented--nav .segmented__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-decoration: none;
+}
+.segmented--nav .segmented__option .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--fg-muted);
+}
+.segmented--nav .segmented__option:hover {
+  background: var(--surface-3);
+}
+.segmented--nav .segmented__option[aria-current="page"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+  font-weight: var(--weight-semibold);
+}
+.segmented--nav .segmented__option[aria-current="page"] .icon {
+  color: var(--accent);
+}
+/* No celular: uma linha de opções iguais, ícone em cima e nome embaixo, alvo de 44 px. */
+@media (max-width: 719px) {
+  .segmented--nav {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+  .segmented--nav .segmented__option {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--space-1) 2px;
+    font-size: var(--step--1);
+    text-align: center;
+  }
+}
+
+/* --- Pílula de status: ícone + texto + cor; a cor só no ícone, na borda e no wash ------------ */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: calc(var(--space-1) / 2) var(--space-2) calc(var(--space-1) / 2) var(--space-1);
+  border-radius: var(--radius-sm);
+  border-left: var(--line-strong) solid var(--pill-color, var(--status-neutral));
+  background: color-mix(in srgb, var(--pill-color, var(--status-neutral)) 10%, transparent);
+  color: var(--fg);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.status-pill .icon {
+  color: var(--pill-color, var(--status-neutral));
+}
+.status-pill--neutral {
+  --pill-color: var(--status-neutral);
+}
+.status-pill--progress {
+  --pill-color: var(--status-progress);
+}
+.status-pill--attention {
+  --pill-color: var(--status-attention);
+}
+.status-pill--done {
+  --pill-color: var(--status-done);
+}
+
+/* --- Narrativa da tela: página, manchete, palco, próximo passo, capa (MASTER §5.2) ----------- */
+/* Ordem fixa no DOM e na leitura: .headline (com o único h1) → .stage (um) → .next-step (um, com o
+   único primário) → apoio. Até 719 px o ui-kit.js põe o .next-step logo depois da manchete
+   (decisão 15). */
+.page {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  width: 100%; /* na grade da casca, a margem automática encolheria a página até o conteúdo (F1c) */
+  min-width: 0;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--gutter) calc(var(--space-7) + var(--bottom-nav-height) + var(--safe-bottom));
+}
+@media (min-width: 1800px) {
+  .page {
+    max-width: 1560px;
+  }
+}
+@media (max-width: 719px) {
+  .page {
+    gap: var(--space-4);
+    padding-top: var(--space-4);
+  }
+}
+
+/* Manchete: rótulo do ritual em cima, a resposta (h1) e uma linha só de números rotulados. O bloco
+   envolve o h1; nunca é o próprio h1 (rascunhos antigos usam .headline no h1 até adotarem o kit). */
+.headline:where(:not(h1)) {
+  display: grid;
+  gap: var(--space-2);
+}
+.headline__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  max-width: none;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.headline__kicker b {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+}
+/* Ação curta opcional na ponta do rótulo (o "Anotar" do Hoje no celular). */
+.headline__action {
+  margin-left: auto;
+}
+.headline__short {
+  display: none;
+}
+.headline__title {
+  max-width: 18ch;
+  font-family: var(--font-display);
+  font-size: var(--step-6);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+/* Frase (mais de ~5 palavras): um passo menor, linha mais longa. */
+.headline__title--long {
+  max-width: 22ch;
+  font-size: var(--step-5);
+}
+/* No máximo um trecho em Aurora por manchete (invariante 19). */
+.headline__title em {
+  font-style: normal;
+  color: var(--aurora-text);
+}
+.headline__sub {
+  color: var(--fg-muted);
+  font-size: var(--step-1);
+}
+.headline__sub b {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+@media (max-width: 1023px) {
+  .headline__title {
+    font-size: var(--step-5);
+  }
+  .headline__title--long {
+    font-size: var(--step-4);
+  }
+}
+@media (max-width: 719px) {
+  .headline__long {
+    display: none;
+  }
+  .headline__short {
+    display: inline;
+  }
+  .headline__title--long {
+    font-size: var(--step-3);
+  }
+  .headline__sub {
+    font-size: var(--step-0);
+  }
+}
+
+/* Palco: a área do protagonista, a maior da tela e a única com imagem e cor de marca. A moldura
+   sangra até a borda no celular; o equivalente em texto fica no pé, recolhido. */
+.stage {
+  display: grid;
+  /* Coluna presa à largura: uma tabela aberta no pé rola dentro dela, não na página. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+.stage__frame {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+/* Com ilustração: altura por faixa (N1 P2), arte por baixo e bruma no chão para o dado ficar legível. */
+.stage__frame--art {
+  --stage-h: 360px;
+  height: var(--stage-h);
+  padding: 0;
+  background: var(--surface-2);
+}
+.stage__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  filter: brightness(var(--arte-brilho));
+}
+.stage__mist {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 45%;
+  pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--surface) 76%, transparent) 0 66%, transparent);
+}
+/* Rótulo sobre a arte: sempre numa etiqueta da superfície, nunca texto solto na ilustração. */
+.stage__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+.stage__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+/* Recolhido aberto no pé ocupa a linha inteira; listas de texto do palco ("Agenda em lista",
+   "Céu de hoje") sem marcador, hora tabular (K4: vinha igual nas três telas do Hoje). */
+.stage__foot details[open] {
+  flex-basis: 100%;
+  /* Sem isto a tabela larga aberta empurra a página a 390 px (revisão 10); a .table-scroll rola. */
+  min-width: 0;
+}
+.stage__foot details ul {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stage__foot details time {
+  margin-right: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.stage__foot details p {
+  margin-top: var(--space-1);
+}
+/* O total do destaque cruzado tem linha própria no pé: aparecer não empurra o resto (H1c). */
+.stage__foot [data-dim-out] {
+  flex-basis: 100%;
+  order: 3;
+}
+@media (min-width: 1800px) {
+  .stage__frame--art {
+    --stage-h: 420px;
+  }
+}
+@media (max-width: 1399px) {
+  .stage__frame--art {
+    --stage-h: 320px;
+  }
+}
+@media (max-width: 1023px) {
+  .stage__frame {
+    padding: var(--space-4);
+  }
+}
+@media (max-width: 719px) {
+  .stage__frame {
+    margin-inline: calc(-1 * var(--gutter));
+    padding: var(--space-3) var(--gutter);
+    border-inline-width: 0;
+    border-radius: 0;
+  }
+  .stage__frame--art {
+    --stage-h: 260px;
+    padding: 0;
+  }
+}
+
+/* Próximo passo: um cartão, uma ação, o único primário da tela. Só o filete de 4 px na tinta (não
+   no acento) marca o cartão: o olho acha onde agir sem depender de cor. Quebra sozinho em coluna
+   estreita. */
+.next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-left: var(--space-1) solid var(--fg);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.next-step__media {
+  flex: none;
+}
+.next-step__body {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: var(--measure);
+}
+.next-step__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.next-step__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+.next-step__meta {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.next-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.next-step__note {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+/* Decisão com conteúdo (passos do fechamento, tarefas do encerramento): tudo em coluna, ação no pé. */
+.next-step--stacked {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+.next-step.next-step--stacked > * {
+  flex: none;
+}
+.next-step--stacked .next-step__body {
+  max-width: none;
+}
+/* Com capa, o texto fica colado nela e a sobra vai toda para antes do botão (F1c: a 1440 o
+   space-between abria um vão entre a capa e o título). */
+.next-step__media + .next-step__body {
+  margin-inline-end: auto;
+}
+@media (min-width: 1800px) {
+  .next-step {
+    justify-content: flex-start;
+  }
+  .next-step__media + .next-step__body {
+    margin-inline-end: 0;
+  }
+}
+@media (max-width: 719px) {
+  .next-step {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+  .next-step__body {
+    max-width: none;
+  }
+  /* Largura cheia em vez de flex-basis: vale tanto no cartão em linha quanto no empilhado. */
+  .next-step__actions {
+    display: grid;
+    width: 100%;
+  }
+  .next-step__actions .button {
+    width: 100%;
+  }
+}
+
+/* Capa de item de sala (livro, jogo, filme): a imagem quando existe; sem imagem (ou no onError) vira placa com o ponto da sala
+   (invariante 15). Só decoração (aria-hidden): o título está sempre escrito ao lado. */
+.room-cover {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--cover-w, 48px);
+  aspect-ratio: var(--cover-ratio, 2 / 3);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--room-plate);
+  /* Na Noite a placa quase some no cartão (1,96:1): o contorno de fora desenha a capa nos dois temas. */
+  box-shadow: 0 0 0 var(--line-width) var(--border-strong);
+}
+.room-cover--sm {
+  --cover-w: 32px;
+}
+.room-cover--lg {
+  --cover-w: 64px;
+}
+.room-cover--xl {
+  --cover-w: 120px;
+}
+.room-cover__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.room-cover--plate::after {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--room-on-plate);
+}
+.room-cover--sm.room-cover--plate::after {
+  width: var(--space-1);
+  height: var(--space-1);
+}
+
+/* --- Linha do horizonte do dia (Hoje) ------------------------------------------------------- */
+.horizon {
+  display: grid;
+  gap: var(--space-2);
+}
+.horizon__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.horizon__capacity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+.horizon__capacity dt {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.horizon__capacity dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* Abaixo de 720 px a faixa rola no próprio contêiner, sem espremer as horas. */
+.horizon__track {
+  overflow-x: auto;
+}
+.horizon__track > * {
+  min-width: 720px;
+}
+.horizon__strip {
+  position: relative;
+  height: var(--horizon-height);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--horizon-sky);
+  border-bottom: var(--line-strong) solid var(--horizon-line);
+}
+.horizon__past {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--at);
+  border-radius: var(--radius) 0 0 0;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in srgb, var(--fg) 7%, transparent) 6px 7px
+  );
+}
+.horizon__block {
+  position: absolute;
+  bottom: var(--space-1);
+  top: var(--space-2);
+  left: var(--start);
+  width: var(--length);
+  min-width: var(--space-1);
+  padding: 2px var(--space-1);
+  border: var(--line-width) solid var(--horizon-busy-edge);
+  border-top-width: var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--horizon-busy);
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* O rótulo nunca sai do bloco: corta com reticências; o nome inteiro está na lista abaixo. */
+.horizon__block-time,
+.horizon__block-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.horizon__block-time {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.horizon__now {
+  position: absolute;
+  left: var(--at);
+  top: 0;
+  bottom: calc(-1 * var(--line-strong));
+  width: 0;
+  border-left: var(--line-strong) solid var(--horizon-now);
+}
+/* O "agora" é o meio sol da marca nascendo no horizonte. */
+.horizon__now::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-2) - 1px);
+  bottom: 0;
+  width: var(--space-3);
+  height: var(--space-2);
+  border-radius: var(--space-2) var(--space-2) 0 0;
+  background: var(--horizon-sun);
+}
+.horizon__scale {
+  position: relative;
+  height: var(--space-4);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.horizon__scale li {
+  position: absolute;
+  left: var(--at);
+  transform: translateX(-50%);
+}
+.horizon__scale li:first-child {
+  transform: none;
+}
+.horizon__scale li:last-child {
+  transform: translateX(-100%);
+}
+.horizon__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.horizon__list time {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  margin-right: var(--space-1);
+}
+
+/* --- Céu vivo (Hoje): o horizonte em camadas ------------------------------------------------- */
+/* Vem da W1 (docs/research/10-ceu-vivo.md, docs/design/ceu-vivo/). Cinco camadas, de trás para a
+   frente: ar (gradiente pela altura do sol), astro (sol na altura real = o "agora"; lua com
+   posição e fase reais), paisagem (colinas e caminho, tingidas pela hora), clima (nuvem, chuva,
+   neblina, paradas) e a linha do dia por cima de tudo. As cores calculadas chegam do ui-kit.js
+   (ceu.js) como --sky-*, --hill-*, --sun-*; sem script, fica o céu de dia. O bloco é a moldura
+   do palco: <div class="stage__frame stage__frame--art live-sky">. A escala de horas (--h0,
+   --hours) fica no <section class="stage"> para valer também na régua de baixo. */
+.live-sky {
+  --track-x: var(--space-4);
+  --block-h: 52px;
+  --line-y: 28px;
+  --sun: 44px;
+  /* Faixa dos nomes de fora, acima dos blocos (F3a, revisão B6 I3): só a partir de 1024 px. */
+  --label-h: 0px;
+  --ground-h: calc(var(--line-y) + var(--block-h) + var(--label-h) + var(--space-3));
+  --sun-x: calc(var(--track-x) + (var(--at, 12) - var(--h0, 5)) / var(--hours, 18) * (100% - 2 * var(--track-x)));
+  /* Céu de dia até o script calcular a hora. */
+  --sky-top: var(--ceu-dia-alto);
+  --sky-mid: var(--ceu-dia-meio);
+  --sky-low: var(--ceu-dia-baixo);
+  --sky-glow: var(--ceu-dia-brilho);
+  --sky-glow-p: var(--ceu-dia-brilho-p);
+  --hill-far: var(--colina-longe);
+  --hill-mid: var(--colina-meio);
+  --hill-near: var(--colina-perto-dia);
+  --sky-path: var(--caminho);
+  --sky-ink: var(--chao-tinta-escura);
+  --sun-color: var(--ceu-sol-alto);
+  --sun-y: 30%;
+  --glow-y: 30%;
+  --sun-op: 1;
+  --moon-y: 26%;
+  --moon-op: 0;
+  --moon-lit: 1;
+  --stars-op: 0;
+  --cloud: var(--ceu-nuvem-clara);
+  --fog: var(--nevoa);
+  --rain: var(--nevoa);
+  isolation: isolate;
+}
+@media (min-width: 1024px) {
+  .live-sky {
+    --label-h: 20px;
+  }
+}
+@media (min-width: 1800px) {
+  .live-sky {
+    --block-h: 64px;
+    --line-y: 32px;
+    --sun: 52px;
+  }
+}
+@media (min-width: 1400px) and (max-width: 1799px) {
+  .live-sky {
+    --block-h: 56px;
+  }
+}
+@media (max-width: 719px) {
+  .live-sky {
+    --track-x: var(--space-3);
+    --block-h: 36px;
+    --line-y: 18px;
+    --sun: 30px;
+    --ground-h: calc(var(--line-y) + var(--block-h) + var(--space-2));
+  }
+}
+.live-sky__scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+/* Camada 1: o ar. Três paradas e o halo do sol, forte só perto do horizonte. */
+.live-sky__air {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at var(--sun-x) var(--glow-y), color-mix(in srgb, var(--sky-glow) calc(var(--sky-glow-p) * 100%), transparent) 0, transparent 300px),
+    linear-gradient(to bottom, var(--sky-top) 0%, var(--sky-mid) 42%, var(--sky-low) 62%);
+}
+.live-sky__stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: var(--stars-op);
+}
+.live-sky__stars circle {
+  fill: var(--ceu-estrela);
+}
+/* Camada 2: o astro. O sol é o "agora": a coluna dele é a hora atual na linha do dia. */
+.live-sky__arc {
+  position: absolute;
+  top: 0;
+  left: var(--track-x);
+  width: calc(100% - 2 * var(--track-x));
+  height: 100%;
+  overflow: visible;
+}
+.live-sky__arc polyline {
+  fill: none;
+  stroke: var(--sun-color);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.live-sky__sun {
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--sun-y);
+  width: var(--sun);
+  aspect-ratio: 1;
+  margin: calc(var(--sun) / -2) 0 0 calc(var(--sun) / -2);
+  border-radius: var(--radius-full);
+  background: var(--sun-color);
+  opacity: var(--sun-op);
+}
+.live-sky__plumb {
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--sun-y);
+  bottom: var(--ground-h);
+  border-left: var(--line-width) dashed color-mix(in srgb, var(--sun-color) 80%, transparent);
+  opacity: calc(var(--sun-op) * 0.8);
+}
+/* Lua: altura e fase reais (ceu.js); a sombra é um disco da cor do céu deslocado pela fase. */
+.live-sky__moon {
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--moon-y);
+  width: calc(var(--sun) * 0.7);
+  aspect-ratio: 1;
+  margin: calc(var(--sun) * -0.35) 0 0 calc(var(--sun) * -0.35);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--ceu-lua);
+  opacity: var(--moon-op);
+}
+.live-sky__moon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: var(--sky-top);
+  transform: translateX(calc(var(--moon-lit) * 100%));
+}
+/* Camadas 3 e 4: paisagem e clima, num SVG só. O chão é a colina mais perto. */
+.live-sky__land {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.live-sky__far {
+  fill: var(--hill-far);
+}
+.live-sky__mid {
+  fill: var(--hill-mid);
+}
+.live-sky__near {
+  fill: var(--hill-near);
+}
+.live-sky__path {
+  fill: var(--sky-path);
+}
+.live-sky__cloud {
+  fill: var(--cloud);
+}
+.live-sky__fog stop {
+  stop-color: var(--fog);
+}
+.live-sky__rain line {
+  stroke: var(--rain);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.live-sky__weather {
+  display: none;
+}
+.live-sky[data-clima="nublado"] .live-sky__weather--clouds,
+.live-sky[data-clima="chuva"] .live-sky__weather--clouds,
+.live-sky[data-clima="chuva"] .live-sky__weather--overcast,
+.live-sky[data-clima="chuva"] .live-sky__weather--rain,
+.live-sky[data-clima="neblina"] .live-sky__weather--fog {
+  display: inline;
+}
+.live-sky[data-clima="chuva"] .live-sky__cloud {
+  opacity: 0.94;
+}
+.live-sky__weather--rain {
+  opacity: 0.4;
+}
+.live-sky__ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ground-h);
+  background: var(--hill-near);
+}
+
+/* Camada 5: a linha do dia. A tinta (--sky-ink) é a de maior contraste com o chão do momento,
+   nunca abaixo de --ceu-chao-contraste-min (K4). Blocos em pastel com o filete de cima na cor
+   cheia da classe. O chão é claro de dia e escuro no crepúsculo e à noite (ceu.js). */
+.live-sky__day {
+  position: absolute;
+  z-index: 1;
+  left: var(--track-x);
+  right: var(--track-x);
+  bottom: var(--line-y);
+  height: calc(var(--block-h) + var(--space-3));
+}
+.live-sky__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-bottom: var(--line-strong) solid var(--sky-ink);
+  pointer-events: none;
+}
+.live-sky__out {
+  position: absolute;
+  bottom: 0;
+  height: var(--block-h);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--sky-ink) 14%, transparent) 5px 6px);
+  pointer-events: none;
+}
+.live-sky__out--start {
+  left: 0;
+  width: calc((var(--win-start, 8) - var(--h0)) / var(--hours) * 100%);
+}
+.live-sky__out--end {
+  right: 0;
+  width: calc((var(--h0) + var(--hours) - var(--win-end, 18)) / var(--hours) * 100%);
+}
+.live-sky__past {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc((var(--at, 12) - var(--h0)) / var(--hours) * 100%);
+  height: var(--block-h);
+  background: color-mix(in srgb, var(--sky-ink) 12%, transparent);
+  pointer-events: none;
+}
+.live-sky__block {
+  position: absolute;
+  bottom: 0;
+  left: calc((var(--s) - var(--h0)) / var(--hours) * 100%);
+  width: calc(var(--d) / var(--hours) * 100%);
+  min-width: var(--space-1);
+  height: var(--block-h);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--sky-ink);
+  border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--cat-pastel);
+  box-shadow: inset 0 var(--line-strong) 0 var(--cat);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  container-type: inline-size;
+  cursor: pointer;
+}
+.live-sky__block .icon {
+  width: 16px;
+  height: 16px;
+}
+.live-sky__block span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Fora da janela pessoal: contorno tracejado. */
+.live-sky__block--out {
+  border-style: dashed;
+}
+/* Exceção registrada da invariante 9: sobre o chão do céu o acento não passa 3:1; o anel usa a
+   tinta escolhida para o chão (--sky-ink). */
+.live-sky__block:focus-visible {
+  outline-color: var(--sky-ink);
+}
+/* Pela largura útil do próprio bloco: abaixo de 48 px só o ícone; abaixo de 14 px, nada. */
+@container (max-width: 48px) {
+  .live-sky__block span {
+    display: none;
+  }
+}
+@container (max-width: 14px) {
+  .live-sky__block .icon {
+    display: none;
+  }
+}
+/* Nome de fora (F3a, revisão B6 I3): a partir de 1024 px, o bloco que não cabe o nome (menos de
+   160 px úteis) leva o nome numa faixa logo acima, na tinta do chão (o chão sobe --label-h para
+   cobrir a faixa, então vale o mesmo piso de contraste da linha). O bloco fica com o ícone. Quando
+   dois nomes se encostam, o ui-kit.js esconde o de depois (data-label-off); o nome continua no
+   aria-label, na dica, na folha e em "Agenda em lista". */
+@media (min-width: 1024px) {
+  .live-sky__block {
+    overflow: visible;
+  }
+  @container (max-width: 159px) {
+    .live-sky__block span {
+      display: block;
+      position: absolute;
+      left: calc(-1 * var(--line-width));
+      bottom: calc(100% + 3px);
+      max-width: 14em;
+      color: var(--sky-ink);
+      font-weight: var(--weight-medium);
+      pointer-events: none;
+    }
+  }
+  .live-sky__block span[data-label-off] {
+    visibility: hidden;
+  }
+}
+.live-sky__now {
+  position: absolute;
+  left: calc((var(--at, 12) - var(--h0)) / var(--hours) * 100%);
+  bottom: calc(-1 * var(--line-strong));
+  height: calc(var(--block-h) + var(--label-h) + var(--space-2));
+  border-left: var(--line-strong) solid var(--sky-ink);
+  pointer-events: none;
+}
+.live-sky__now::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-1) - 1px);
+  top: calc(-1 * var(--space-1));
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--sky-ink);
+}
+/* Rótulo do "agora": etiqueta da superfície (.stage__tag), texto em Aurora. */
+.live-sky__now-label {
+  position: absolute;
+  left: calc((var(--at, 12) - var(--h0)) / var(--hours) * 100% + var(--space-2));
+  bottom: calc(var(--block-h) + var(--label-h) + var(--space-1));
+  color: var(--aurora-text);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.live-sky__now-label--end {
+  left: auto;
+  right: calc((var(--h0) + var(--hours) - var(--at, 12)) / var(--hours) * 100% + var(--space-2));
+}
+/* Nascer e pôr: tique e rótulo abaixo da linha, na tinta do chão (o script só escreve o texto
+   quando a tinta passa 4,5:1). */
+.live-sky__tick {
+  position: absolute;
+  top: 100%;
+  left: calc((var(--t) - var(--h0)) / var(--hours) * 100%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: 3px;
+  color: var(--sky-ink);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.live-sky__tick .icon {
+  width: 1em;
+  height: 1em;
+  margin-left: -0.5em;
+}
+.live-sky__tick--set {
+  flex-direction: row-reverse;
+  transform: translateX(-100%);
+}
+.live-sky__tick--set .icon {
+  margin: 0 -0.5em 0 0;
+}
+/* Pontas de sono (R9, H1a; K4): a linha vai do acordar (--wake) ao dormir (--bed), em horas, no
+   .live-sky (sem elas, a linha cobre a escala inteira). Antes e depois, traço pontilhado
+   (.live-sky__asleep, --end no fim). Cada ponta é um botão com dica e folha: tique que cruza a
+   linha, ícone (i-acordar, i-lua) e rótulo na tinta do chão; o rótulo escrito só a partir de
+   1400 px, abaixo fica o tique com o ícone (o texto está no nome, na dica e na folha). */
+.live-sky__line {
+  left: calc((var(--wake, var(--h0)) - var(--h0)) / var(--hours) * 100%);
+  right: calc((var(--h0) + var(--hours) - var(--bed, 99)) / var(--hours) * 100%);
+}
+.live-sky__asleep {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc((var(--wake, var(--h0)) - var(--h0)) / var(--hours) * 100%);
+  border-bottom: var(--line-strong) dotted var(--sky-ink);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.live-sky__asleep--end {
+  left: auto;
+  right: 0;
+  width: calc((var(--h0) + var(--hours) - var(--bed, 99)) / var(--hours) * 100%);
+}
+.live-sky__end {
+  position: absolute;
+  top: 100%;
+  left: calc((var(--t) - var(--h0)) / var(--hours) * 100%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -1px 0 0 calc(-1 * var(--space-2));
+  padding: 3px var(--space-2) 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--sky-ink);
+  font: inherit;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.live-sky__end::before {
+  content: "";
+  position: absolute;
+  left: var(--space-2);
+  top: calc(-1 * var(--space-2));
+  width: var(--line-strong);
+  height: calc(var(--space-2) + var(--space-1));
+  margin-left: calc(-1 * var(--line-strong) / 2);
+  border-radius: 1px;
+  background: var(--sky-ink);
+}
+.live-sky__end .icon {
+  width: 1em;
+  height: 1em;
+}
+.live-sky__end--bed {
+  left: auto;
+  right: calc((var(--h0) + var(--hours) - var(--t)) / var(--hours) * 100%);
+  flex-direction: row-reverse;
+  margin: -1px calc(-1 * var(--space-2)) 0 0;
+}
+.live-sky__end--bed::before {
+  left: auto;
+  right: var(--space-2);
+  margin: 0 calc(-1 * var(--line-strong) / 2) 0 0;
+}
+/* A ponta é também .tip-trigger, que vem depois no arquivo e herda cor e fonte: a tinta do chão e o
+   tamanho voltam aqui. */
+.live-sky__day .live-sky__end {
+  color: var(--sky-ink);
+  font-size: var(--step--1);
+  line-height: 1;
+}
+/* Mesma exceção registrada dos blocos: o anel usa a tinta do chão. */
+.live-sky__end:focus-visible {
+  outline-color: var(--sky-ink);
+}
+@media (max-width: 1399px) {
+  .live-sky__end span {
+    display: none;
+  }
+}
+/* Régua de horas, fora da moldura. */
+.live-sky__scale {
+  --track-x: var(--space-4);
+  position: relative;
+  height: var(--space-4);
+  margin: calc(-1 * var(--space-2)) var(--track-x) 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+.live-sky__scale li {
+  position: absolute;
+  top: 0;
+  left: calc((var(--t) - var(--h0)) / var(--hours) * 100%);
+  transform: translateX(-50%);
+}
+.live-sky__scale li:first-child {
+  transform: none;
+}
+.live-sky__scale li:last-child {
+  transform: translateX(-100%);
+}
+@media (max-width: 719px) {
+  .live-sky__block {
+    padding: var(--space-1);
+  }
+  .live-sky__block span,
+  .live-sky__tick span {
+    display: none;
+  }
+  .live-sky__scale {
+    --track-x: var(--space-3);
+    margin-inline: calc(var(--track-x) - var(--gutter));
+  }
+  .live-sky__scale li:not(.live-sky__scale-m) {
+    display: none;
+  }
+}
+
+/* Selo de clima ao lado da data, na manchete: ícone e texto; a camada visual só confirma. */
+.weather-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  color: var(--fg);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.weather-chip .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+/* Como gatilho de dica e folha ("Céu de hoje"): botão sem fundo próprio. */
+button.weather-chip {
+  background: transparent;
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+/* --- Lançamentos (fatura) ------------------------------------------------------------------- */
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step-0);
+}
+.ledger caption {
+  text-align: left;
+  padding-bottom: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.ledger th {
+  text-align: left;
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  color: var(--fg-muted);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--line-width) solid var(--border);
+}
+.ledger td {
+  padding: var(--space-2);
+  border-bottom: var(--line-width) solid var(--border);
+  vertical-align: top;
+}
+.ledger tbody tr:hover {
+  background: var(--surface-2);
+}
+.ledger tr[aria-selected="true"] {
+  background: var(--accent-wash);
+}
+.ledger__date {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.ledger__desc {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.ledger__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+}
+.ledger__num {
+  text-align: right;
+  white-space: nowrap;
+}
+.ledger__amount {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.ledger__amount .icon {
+  color: var(--fg-muted);
+}
+.ledger__foot td {
+  border-bottom: 0;
+  padding-top: var(--space-3);
+}
+
+/* --- Folha do mês (Mês) --------------------------------------------------------------------- */
+.month-sheet {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+}
+.month-sheet__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--line-strong) solid var(--fg);
+}
+.month-sheet__title {
+  font-size: var(--step-5);
+  letter-spacing: -0.01em;
+}
+.month-sheet__year {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  color: var(--fg-muted);
+}
+.month-sheet__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.month-sheet__figures dt {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.month-sheet__figures dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-display);
+}
+
+/* Fechamento: importado → revisado → fechado. Estado em texto e forma, não só cor. */
+.closing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: passo;
+}
+.closing__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: var(--line-width) dashed var(--border-strong);
+  border-radius: var(--radius-full);
+  font-size: var(--step--1);
+  color: var(--fg);
+}
+.closing__step--done {
+  border-style: solid;
+  border-color: var(--fg);
+}
+.closing__step[aria-current="step"] {
+  border: var(--line-strong) solid var(--accent);
+  background: var(--accent-wash);
+  font-weight: var(--weight-semibold);
+}
+
+/* --- Percurso da meta (Metas) --------------------------------------------------------------- */
+.goal {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+}
+.goal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.goal__path,
+.cashflow__plot {
+  min-width: 704px; /* texto do SVG nunca abaixo de 80% do tamanho; menor que isso, rola */
+}
+.goal__path {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.goal__path text {
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  fill: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.goal__path .goal__here-label {
+  fill: var(--fg);
+  font-weight: var(--weight-semibold);
+}
+.goal__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+.goal__facts dt {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.goal__facts dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Semana: sete janelas ------------------------------------------------------------------- */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.week__day {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  text-align: center;
+  font-size: var(--step--1);
+}
+.week__window {
+  position: relative;
+  width: 100%;
+  max-width: var(--week-window-max, 72px);
+  aspect-ratio: 3 / 4;
+  border: var(--line-strong) solid var(--border-strong);
+  border-radius: var(--radius-arch);
+  background: var(--horizon-sky);
+  overflow: hidden;
+}
+/* O chão sobe com o tempo ocupado; o céu que sobra é o tempo livre. */
+.week__window::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--busy);
+  background: var(--horizon-busy);
+  border-top: var(--line-strong) solid var(--horizon-line);
+}
+.week__day--today .week__window {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 var(--line-width) var(--accent);
+}
+.week__name {
+  font-weight: var(--weight-medium);
+}
+.week__busy {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Portal pintado (H1c; K4): um filho .week__fill (a paisagem do dia, em SVG ou camadas) toma o
+   lugar do chão liso do ::after e é ele que enche no .week--reveal. --week-window-max muda o
+   tamanho do portal; --week-delay atrasa a cascata (a Semana espera a contagem da manchete). */
+.week__window:has(> .week__fill)::after {
+  content: none;
+}
+.week__fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Almanaque do ano (Ano) ----------------------------------------------------------------- */
+.almanac {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+}
+.almanac__cover {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-4);
+  padding-right: var(--space-5);
+  border-right: var(--line-width) solid var(--border);
+}
+.almanac__year {
+  font-family: var(--font-display);
+  font-size: var(--step-6);
+  font-weight: var(--weight-regular);
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+}
+.almanac__numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+}
+.almanac__numbers div {
+  border-top: var(--line-width) solid var(--fg);
+  padding-top: var(--space-2);
+}
+.almanac__numbers dt {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.almanac__numbers dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-5);
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* --- Porta de sala (Salas) ------------------------------------------------------------------ */
+.room-doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 360px));
+  gap: var(--space-4);
+}
+.room-door {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  border: var(--line-strong) solid var(--room);
+  border-radius: var(--radius-door);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+.room-door:hover {
+  background: var(--surface-2);
+}
+.room-door__name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+.room-door__dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--room);
+}
+.room-door__kind {
+  display: block;
+  text-align: center;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.room-door__now {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.room-door__cover {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--room-plate);
+  border: var(--line-width) solid var(--border);
+  position: relative;
+  box-shadow: var(--shadow-sm);
+}
+.room-door__cover::after {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--room-on-plate);
+}
+.room-door__label {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.room-door__title {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+.room-door__progress {
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Gráfico de fluxo de caixa -------------------------------------------------------------- */
+.cashflow {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+}
+.cashflow__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.cashflow__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cashflow__key {
+  width: var(--space-3);
+  height: var(--space-2);
+  border-radius: 2px;
+}
+.cashflow__key--in {
+  background: var(--data-in);
+}
+.cashflow__key--out {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--data-out) 0 2px,
+    color-mix(in srgb, var(--data-out) 55%, var(--surface)) 2px 4px
+  );
+}
+.cashflow__plot {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.cashflow__plot text {
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  fill: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cashflow__plot .cashflow__value {
+  fill: var(--fg);
+  font-weight: var(--weight-semibold);
+}
+.cashflow__grid {
+  stroke: var(--data-grid);
+  stroke-width: 1;
+}
+.cashflow__zero {
+  stroke: var(--data-zero);
+  stroke-width: 1;
+}
+.cashflow__bar--in {
+  fill: var(--data-in);
+}
+.cashflow__bar--out {
+  fill: url(#hachura-saida);
+}
+.cashflow__hit {
+  fill: transparent;
+  cursor: default;
+}
+.cashflow__month:focus-visible {
+  outline: none;
+}
+.cashflow__month:hover .cashflow__hit,
+.cashflow__month:focus-visible .cashflow__hit {
+  fill: var(--surface-3);
+}
+.cashflow__month:focus-visible .cashflow__hit {
+  stroke: var(--accent);
+  stroke-width: var(--focus-width);
+}
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  min-width: 200px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  font-size: var(--step--1);
+  pointer-events: none;
+}
+.tooltip[hidden] {
+  display: none;
+}
+.tooltip dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px var(--space-3);
+  margin: var(--space-1) 0 0;
+}
+.tooltip dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+/* Recolhidos: todo <summary> tem alvo cheio (32 px; 44 no toque) e um chevron que gira quando
+   abre (F1a M11, F1d I10/I11). Em .table-view o chevron é desenhado pelo CSS; em .fold vem do
+   ícone i-chevron (.fold__chevron), para quem já usa o SVG. */
+.table-view > summary,
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: fit-content;
+  min-height: var(--target-min);
+  color: var(--accent-text);
+  font-size: var(--step--1);
+  list-style: none;
+  cursor: pointer;
+}
+.table-view > summary::-webkit-details-marker,
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.table-view:not(.fold) > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  margin: 0 0.3em 0 0.1em;
+  border-right: var(--line-strong) solid currentColor;
+  border-bottom: var(--line-strong) solid currentColor;
+  transform: rotate(-45deg);
+}
+.table-view[open]:not(.fold) > summary::before {
+  transform: rotate(45deg);
+}
+.fold__chevron {
+  width: 16px;
+  height: 16px;
+}
+.fold[open] > summary .fold__chevron {
+  transform: rotate(90deg);
+}
+.table-view table {
+  margin-top: var(--space-2);
+}
+
+/* --- Estados de tela ------------------------------------------------------------------------ */
+.empty-state,
+.error-state {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+}
+/* Ilustração de assets/brand/ilustracoes/, entre 160 e 240 px; o símbolo da marca não entra aqui. */
+.empty-state__art {
+  width: 200px;
+  height: auto;
+}
+.error-state {
+  border-left: var(--line-strong) solid var(--danger);
+}
+.error-state__title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.error-state__title .icon {
+  color: var(--danger);
+}
+.skeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+.skeleton__line {
+  height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+.skeleton__line:nth-child(2) {
+  width: 70%;
+}
+.skeleton__line:nth-child(3) {
+  width: 45%;
+}
+
+/* --- Cor categórica: chip, legenda do calendário e intensidade --------------------------------- */
+/* A cor da categoria fica na borda e no fundo; ícone e nome em --fg. Nunca a única pista. */
+.cat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2) 2px var(--space-1);
+  border: var(--line-width) solid var(--cat);
+  border-left-width: var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--cat-wash);
+  color: var(--fg);
+  font-size: var(--step--1);
+}
+.cat-chip .icon {
+  width: 16px;
+  height: 16px;
+}
+/* Chip como botão (legenda que fixa o destaque cruzado): mesmo desenho, alvo cheio. */
+button.cat-chip {
+  min-height: var(--target-min);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+button.cat-chip[aria-pressed="true"] {
+  border-width: var(--line-strong);
+  font-weight: var(--weight-semibold);
+}
+.cat-chip__num {
+  margin-left: var(--space-1);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pastel (invariante 22): forma preenchida usa --cat-pastel, com a cor cheia só no filete (2 a 3
+   px) ou na borda, 2 px de --surface entre vizinhas, texto e ícone em --fg. O pastel fica entre
+   1,2 e 2,8:1 da superfície: quem desenha a forma (3:1) é o filete na cor cheia. */
+.cat-fill {
+  background: var(--cat-pastel);
+  box-shadow: inset 0 var(--line-strong) 0 var(--cat);
+  color: var(--fg);
+}
+.cat-fill--side {
+  box-shadow: inset var(--line-strong) 0 0 var(--cat);
+}
+/* Faixa de classes: o tempo (ou o gasto) dividido por classe, numa linha só. Cada segmento é um
+   gatilho de dica; o nome e o número ficam na legenda, fora da cor. */
+.class-bar {
+  display: flex;
+  gap: var(--line-strong);
+  min-width: 0;
+  height: var(--space-6);
+}
+.class-bar__seg {
+  flex: var(--share) 1 0;
+  min-width: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--cat-pastel);
+  box-shadow: inset 0 3px 0 var(--cat);
+  font: inherit;
+  cursor: default;
+}
+.class-bar__seg[data-dim="on"] {
+  box-shadow: inset 0 3px 0 var(--cat), inset 0 0 0 var(--line-strong) var(--fg);
+}
+/* Colina pintada (portal da Semana, paisagem do Ano): pastel com a crista de 2 px na cor cheia. */
+.cat-hill {
+  fill: var(--cat-pastel);
+  stroke: var(--cat);
+  stroke-width: var(--line-strong);
+  stroke-linejoin: round;
+}
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.heat-scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.heat-scale__label {
+  min-width: 8em;
+  color: var(--fg);
+}
+.heat-scale__steps {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.heat-scale__step {
+  width: var(--space-4);
+  height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--heat);
+}
+/* Semana de exemplo: o número fica fora da cor, nunca escrito sobre o passo. */
+.heat-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.heat-day {
+  display: grid;
+  gap: 2px;
+  justify-items: stretch;
+  text-align: center;
+}
+.heat-day__name {
+  color: var(--fg);
+}
+.heat-day__bar {
+  height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--heat);
+}
+.heat-day__bar--empty {
+  background: none;
+  border: var(--line-width) dashed var(--border);
+}
+.heat-day__value {
+  color: var(--fg-muted);
+}
+/* Passos 1 e 2 sem número escrito: borda interna de 1 px separa "pouco" de "nada" (3:1). */
+.heat-low {
+  box-shadow: inset 0 0 0 var(--line-width) var(--heat-edge);
+}
+/* Célula de calor (calendário do mês). Grade em <table> com os dias da semana em <th>; cada dia é um
+   <button> com o nome acessível completo. O número do dia fica num círculo da superfície e os
+   valores em plaquinhas da superfície: nunca texto direto sobre o calor (invariante 21). A grade se
+   ajusta à própria largura: abaixo de 560 px vira a grade compacta do celular (número, um marco e
+   os pontos das camadas). O passo vem do dado: style="--heat:var(--heat-aurora-3)". */
+.heat-grid {
+  container: heat-grid / inline-size;
+  min-width: 0;
+}
+.heat-grid__table {
+  width: calc(100% + 2 * var(--space-1));
+  margin: calc(-1 * var(--space-1));
+  border-collapse: separate;
+  border-spacing: var(--space-1);
+  table-layout: fixed;
+}
+.heat-grid__table th {
+  padding: 0 var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+.heat-grid__table abbr {
+  text-decoration: none;
+}
+.heat-grid__table td {
+  padding: 0;
+  vertical-align: top;
+}
+.heat-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 88px;
+  padding: var(--space-1);
+  overflow: hidden;
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--heat, var(--surface));
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--step--1);
+  text-align: left;
+  cursor: pointer;
+}
+.heat-cell:hover {
+  border-color: var(--border-strong);
+}
+/* Passos 1 e 2: a borda vira a aresta 3:1 do próprio passo (.heat-low). */
+.heat-cell.heat-low {
+  border-color: transparent;
+}
+.heat-cell[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 var(--line-width) var(--accent);
+}
+.heat-cell__num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* Hoje: anel em Aurora em volta do número (o "agora" da grade); a palavra "hoje" vai no nome. */
+.heat-cell[aria-current="date"] .heat-cell__num {
+  box-shadow: 0 0 0 var(--line-strong) var(--aurora);
+}
+/* Dias do mês anterior e do seguinte: esmaecidos e tracejados; o número continua na superfície. */
+.heat-cell--out {
+  border-style: dashed;
+  background-image: linear-gradient(color-mix(in srgb, var(--surface-2) 55%, transparent), color-mix(in srgb, var(--surface-2) 55%, transparent));
+}
+.heat-cell--out .heat-cell__num {
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+}
+.heat-cell__marks {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  gap: 2px;
+}
+.heat-cell__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 var(--line-width) var(--border-strong);
+}
+.heat-cell__mark .icon {
+  width: 16px;
+  height: 16px;
+}
+.heat-cell__values {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: auto;
+}
+.heat-cell__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+.heat-cell__value .icon {
+  width: 14px;
+  height: 14px;
+}
+.heat-cell .cal-dots {
+  display: none;
+}
+@container heat-grid (max-width: 559px) {
+  .heat-grid__table {
+    width: calc(100% + 4px);
+    margin: -2px;
+    border-spacing: 2px;
+  }
+  .heat-grid__table th {
+    padding: 0 0 2px;
+    text-align: center;
+  }
+  .heat-cell {
+    align-items: center;
+    min-height: 52px;
+    padding: 2px;
+    border-radius: var(--radius-sm);
+  }
+  /* 20 px deixa o número livre do marco no canto mesmo na célula de 46 px. */
+  .heat-cell__num {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 2px;
+  }
+  .heat-cell__marks {
+    top: 1px;
+    right: 1px;
+  }
+  .heat-cell__mark {
+    width: 14px;
+    height: 14px;
+    background: none;
+    box-shadow: none;
+  }
+  .heat-cell__mark:not(:first-child),
+  .heat-cell__values {
+    display: none;
+  }
+  .heat-cell__mark .icon {
+    width: 12px;
+    height: 12px;
+  }
+  .heat-cell .cal-dots {
+    display: flex;
+    margin-top: auto;
+    padding-bottom: 2px;
+  }
+}
+.cal-dots {
+  display: flex;
+  gap: 3px;
+}
+.cal-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--dot);
+}
+.cal-dot--gasto {
+  --dot: var(--layer-gasto);
+}
+.cal-dot--agenda {
+  --dot: var(--layer-agenda);
+}
+.cal-dot--feito {
+  --dot: var(--layer-feito);
+}
+.cal-dot--off {
+  background: none;
+}
+.cal-legend--dots {
+  margin-top: var(--space-2);
+}
+/* Ano: céu das estações. Faixa larga com o nome escrito; a cor da estação é só clima. */
+.sky-seasons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sky-season {
+  position: relative;
+  min-height: 72px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--sky);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.sky-season__now {
+  position: absolute;
+  inset: var(--space-2) auto 0 50%;
+  width: var(--line-strong);
+  background: var(--aurora);
+}
+.sky-season__now::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: -7px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--aurora-soft);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+/* Sem registro: sem cor, com um ponto (a célula vazia não empata com o passo 1). */
+.heat-none-demo {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+.heat-none {
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+/* Passou do limite sobre cor de categoria: hachura da superfície + contorno de 2 px em --fg. */
+.limit-demo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+}
+.limit-demo__label,
+.limit-demo__value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg);
+}
+.limit-bar {
+  display: flex;
+  gap: 2px;
+  height: var(--space-3);
+}
+.limit-bar__in {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--cat);
+}
+.limit-bar__over {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: repeating-linear-gradient(135deg, var(--cat) 0 3px, var(--surface) 3px 6px);
+  box-shadow: inset 0 0 0 var(--line-strong) var(--fg);
+}
+
+/* --- Casca do app: barra lateral (desktop) e faixa de áreas (celular) ----------------------- */
+/* Uma casca para todas as telas. Desktop: .app-nav à esquerda. Até 719 px: .area-strip no topo e
+   .bottom-nav no pé; a barra lateral some. Tela que não existe: <a role="link" aria-disabled>. */
+.skip-link {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-2);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+/* Largura da coluna da barra, lida também pelo aviso (.toast) para não cair em cima dela. */
+:root {
+  --nav-col: var(--nav-width);
+  --nav-start: var(--nav-col);
+}
+:root[data-nav-side="right"] {
+  --nav-start: 0px;
+}
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--nav-col) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.app-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-3);
+  border-right: var(--line-width) solid var(--border);
+  background: var(--bg);
+}
+.app-nav__brand {
+  display: block;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  color: var(--fg);
+}
+.app-nav__brand svg {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+.app-nav__brand .app-nav__symbol {
+  display: none;
+}
+.app-nav__title {
+  margin: var(--space-4) 0 var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.app-nav__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Os períodos (Hoje a Ano) não têm título na tela (02-voz-e-tom §6.3): a lista leva
+   aria-label="Períodos" e só o espaço do título que saiu. */
+.app-nav__brand + .app-nav__list {
+  margin-top: var(--space-4);
+}
+.app-nav__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.app-nav__link .icon {
+  color: var(--fg-muted);
+}
+.app-nav__link:hover {
+  background: var(--surface-3);
+}
+.app-nav__link[aria-current="page"] {
+  background: var(--accent-wash);
+  box-shadow: inset var(--line-strong) 0 0 var(--accent);
+  font-weight: var(--weight-semibold);
+}
+.app-nav__link[aria-current="page"] .icon {
+  color: var(--accent);
+}
+/* Tema: <button aria-pressed>; ligado = Noite. O texto não muda, o estado vem do aria-pressed. */
+.app-nav__theme[aria-pressed="true"] {
+  background: var(--accent-wash);
+  font-weight: var(--weight-semibold);
+}
+.app-nav__theme[aria-pressed="true"] .icon {
+  color: var(--accent);
+}
+.app-nav__foot {
+  display: grid;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--line-width) solid var(--border);
+}
+/* Faixa de áreas: só no celular, presa no topo, com o desenho da barra inferior. */
+.area-strip {
+  display: none;
+}
+.area-strip__list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.area-strip__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  padding: 0 var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  text-decoration: none;
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 transparent;
+}
+/* Com Ajustes no fim (K4: no celular não há barra lateral), cinco itens: ícone sobre o nome, para
+   "Dinheiro" caber a 375 px. */
+.area-strip__list:has(> li:nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.area-strip__list:has(> li:nth-child(5)) .area-strip__link {
+  flex-direction: column;
+  gap: 2px;
+  padding-block: var(--space-1);
+  line-height: 1.1;
+}
+.area-strip__link[aria-current="page"] {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+}
+.area-strip__link[aria-current="page"] .icon {
+  color: var(--accent);
+}
+.app-nav__link[aria-disabled="true"],
+.area-strip__link[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+.app-nav__link[aria-disabled="true"]:hover {
+  background: none;
+}
+/* Trilho de 720 a 1023 px (decisão de direção §10.1): a mesma .app-nav com 84 px, símbolo no
+   lugar do logo, ícone em cima e rótulo embaixo. Os títulos "Rituais" e "Áreas" somem só da vista
+   (as listas continuam rotuladas por eles); um espaço separa os dois grupos. */
+@media (min-width: 720px) and (max-width: 1023px) {
+  :root {
+    --nav-col: var(--nav-rail-width);
+  }
+  .app-nav {
+    padding: var(--space-3) var(--space-1);
+  }
+  .app-nav__brand {
+    padding: var(--space-1) 0 var(--space-2);
+  }
+  .app-nav__brand .app-nav__logo {
+    display: none;
+  }
+  .app-nav__brand .app-nav__symbol {
+    display: block;
+    height: 32px;
+    margin: 0 auto;
+  }
+  .app-nav__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .app-nav__list + .app-nav__title + .app-nav__list {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--line-width) solid var(--border);
+  }
+  .app-nav__brand + .app-nav__title + .app-nav__list,
+  .app-nav__brand + .app-nav__list {
+    margin-top: var(--space-2);
+  }
+  .app-nav__link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--space-1) 2px;
+    font-size: var(--step--1);
+    line-height: var(--leading-tight);
+    text-align: center;
+  }
+  .app-nav__link .icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 719px) {
+  .app-shell {
+    display: block;
+  }
+  .app-nav {
+    display: none;
+  }
+  .area-strip {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    background: var(--bg);
+    border-bottom: var(--line-width) solid var(--border);
+  }
+}
+/* Dentro da moldura de celular do kit a faixa é estática. */
+.area-strip--static {
+  display: block;
+  position: static;
+  border-bottom: var(--line-width) solid var(--border);
+}
+
+/* Barra lateral: três estados e dois lados (decisão de direção §11). :root[data-nav] guarda a
+   escolha (full, rail, hidden; sem atributo = completa) e :root[data-nav-side="right"] o lado. A
+   escolha é um teto: de 720 a 1023 px a completa aparece como trilho; abaixo de 720 vale a barra
+   inferior. O botão da barra (.app-nav__collapse) avança completa → trilho → oculta; oculta, a
+   barra deixa só o botão "Menu" (.nav-reveal) na própria coluna, sem cobrir o conteúdo. */
+:root[data-nav-side="right"] .app-nav__collapse .icon,
+:root[data-nav-side="right"] .nav-reveal .icon {
+  transform: scaleX(-1);
+}
+.app-nav__kbd {
+  margin-left: auto;
+  color: var(--fg-muted);
+}
+.nav-reveal {
+  display: none;
+}
+:root[data-nav-side="right"] .app-shell {
+  grid-template-columns: minmax(0, 1fr) var(--nav-col);
+}
+:root[data-nav-side="right"] .app-nav,
+:root[data-nav-side="right"] .nav-reveal {
+  order: 2;
+}
+:root[data-nav-side="right"] .app-nav {
+  border-right: 0;
+  border-left: var(--line-width) solid var(--border);
+}
+/* Trilho escolhido a partir de 1024 px: as mesmas regras do trilho automático de 720 a 1023. */
+:root[data-nav="rail"] {
+  --nav-col: var(--nav-rail-width);
+}
+:root[data-nav="rail"] .app-nav {
+  padding: var(--space-3) var(--space-1);
+}
+:root[data-nav="rail"] .app-nav__brand {
+  padding: var(--space-1) 0 var(--space-2);
+}
+:root[data-nav="rail"] .app-nav__brand .app-nav__logo {
+  display: none;
+}
+:root[data-nav="rail"] .app-nav__brand .app-nav__symbol {
+  display: block;
+  height: 32px;
+  margin: 0 auto;
+}
+:root[data-nav="rail"] .app-nav__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+:root[data-nav="rail"] .app-nav__list + .app-nav__title + .app-nav__list {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--line-width) solid var(--border);
+}
+:root[data-nav="rail"] .app-nav__brand + .app-nav__title + .app-nav__list,
+:root[data-nav="rail"] .app-nav__brand + .app-nav__list {
+  margin-top: var(--space-2);
+}
+:root[data-nav="rail"] .app-nav__link {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-1) 2px;
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  text-align: center;
+}
+:root[data-nav="rail"] .app-nav__link .icon {
+  width: 24px;
+  height: 24px;
+}
+/* No trilho a tecla não cabe; o atalho segue no aria-keyshortcuts e na dica de Ajustes. Com o
+   atalho de uma tecla desligado, as teclas escritas somem também. */
+:root[data-nav="rail"] .app-nav__kbd,
+:root[data-keys="off"] .app-nav__kbd {
+  display: none;
+}
+@media (min-width: 720px) and (max-width: 1023px) {
+  .app-nav__kbd {
+    display: none;
+  }
+}
+@media (min-width: 720px) {
+  :root[data-nav="hidden"] {
+    --nav-col: var(--nav-hidden-width);
+  }
+  :root[data-nav="hidden"] .app-nav {
+    display: none;
+  }
+  :root[data-nav="hidden"] .nav-reveal {
+    position: sticky;
+    top: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    align-self: start;
+    justify-self: center;
+    width: calc(var(--nav-hidden-width) - var(--space-3));
+    min-height: var(--target-min);
+    margin-top: var(--space-3);
+    padding: var(--space-1) 2px;
+    border: var(--line-width) solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--step--1);
+    line-height: var(--leading-tight);
+    cursor: pointer;
+  }
+  :root[data-nav="hidden"] .nav-reveal:hover {
+    background: var(--surface-3);
+  }
+  :root[data-nav="hidden"] .nav-reveal .icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 719px) {
+  :root,
+  :root[data-nav] {
+    --nav-col: 0px;
+    --nav-start: 0px;
+  }
+}
+
+/* --- Celular: navegação inferior, folha, hábitos, captura ------------------------------------ */
+/* Navegação inferior com os quatro rituais. Só aparece até 719 px; no desktop a navegação é a
+   barra lateral (.app-nav). Ícone + nome sempre; o ritual atual leva aria-current. */
+.bottom-nav {
+  display: none;
+}
+.bottom-nav__list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bottom-nav__link {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: var(--bottom-nav-height);
+  padding: var(--space-1) 0;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  text-decoration: none;
+  box-shadow: inset 0 var(--line-strong) 0 transparent;
+}
+.bottom-nav__link .icon {
+  width: 24px;
+  height: 24px;
+}
+.bottom-nav__link[aria-current="page"] {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 var(--line-strong) 0 var(--accent);
+}
+.bottom-nav__link[aria-current="page"] .icon {
+  color: var(--accent);
+}
+@media (max-width: 719px) {
+  .bottom-nav {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    padding-bottom: var(--safe-bottom);
+    background: var(--surface);
+    border-top: var(--line-width) solid var(--border);
+  }
+}
+/* Dentro da moldura de celular do kit a barra é estática. */
+.bottom-nav--static {
+  display: block;
+  position: static;
+  background: var(--surface);
+  border-top: var(--line-width) solid var(--border);
+  --bottom-nav-height: 64px;
+}
+
+/* Folha (sheet): sobe de baixo no celular, no lugar do modal largo. No desktop, o mesmo bloco
+   vira um diálogo central estreito. Em produção é um <dialog> nativo. */
+.sheet {
+  display: grid;
+  gap: var(--space-3);
+  max-height: var(--sheet-max-height);
+  overflow-y: auto;
+  padding: var(--space-2) var(--gutter) calc(var(--space-4) + var(--safe-bottom));
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.sheet__handle {
+  justify-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.sheet__actions {
+  display: grid;
+  gap: var(--space-2);
+}
+.sheet__actions .button {
+  width: 100%;
+}
+.sheet-backdrop {
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+}
+
+/* Escolha em lista (categoria, destino da tarefa): um botão por opção, alvo cheio. */
+.choice-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.choice .icon {
+  color: var(--border-strong);
+}
+.choice[aria-pressed="true"] {
+  border: var(--line-strong) solid var(--accent);
+  background: var(--accent-wash);
+  font-weight: var(--weight-semibold);
+}
+.choice[aria-pressed="true"] .icon {
+  color: var(--accent);
+}
+
+/* Hábito: marcar é um toque. Feito = ícone de concluído + texto "feito", nunca só cor. */
+.habit-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.habit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.habit .icon {
+  color: var(--border-strong);
+}
+.habit[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.habit[aria-pressed="true"] .icon {
+  color: var(--accent);
+}
+.habit__state {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+/* Hábito em chip (Hoje, Encerramento, Captura; K4): a cor e o ícone da classe, borda esquerda
+   cheia; feito = ícone + texto, nunca só cor. Abaixo de 360 px de lista, o estado desce. */
+.habit-list {
+  container-type: inline-size;
+}
+.habit--chip {
+  display: flex;
+  grid-template-columns: none;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border-color: var(--cat);
+  border-left-width: var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--cat-wash);
+}
+.habit--chip .icon {
+  color: var(--fg);
+}
+.habit--chip .habit__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding-left: var(--space-2);
+  border-left: var(--line-width) solid var(--border-strong);
+  white-space: nowrap;
+}
+.habit--chip .habit__state .icon {
+  width: 1em;
+  height: 1em;
+}
+.habit--chip[aria-pressed="true"] {
+  border-color: var(--cat);
+  background: var(--cat-wash);
+  box-shadow: inset 0 0 0 var(--line-width) var(--accent);
+}
+.habit--chip[aria-pressed="true"] .habit__state {
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+.habit--chip[aria-pressed="true"] .habit__state .icon {
+  color: var(--accent);
+}
+.habit--paused {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: default;
+}
+.habit--paused .icon {
+  color: var(--fg-muted);
+}
+@container (max-width: 360px) {
+  .habit--chip {
+    flex-wrap: wrap;
+    border-radius: var(--radius);
+  }
+  .habit--chip .habit__state {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: calc(16px + var(--space-2));
+    border-left: 0;
+  }
+}
+
+/* Captura rápida: campo + botão na mesma linha. */
+.capture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+/* Sem conexão com o PC (F-05): aviso em texto, sem cor de erro. */
+.connection-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  border-left: var(--line-strong) solid var(--status-neutral);
+  background: var(--surface-2);
+  font-size: var(--step--1);
+}
+.connection-note .icon {
+  color: var(--status-neutral);
+}
+
+/* --- Interação: dica, folha de detalhe, aviso com desfazer, contagem, destaque cruzado ------- */
+/* Padrão da X1 (docs/brainstorm/03-interacoes.md §6); comportamento em ui-kit.js; regras no
+   MASTER §5.3. Hover e foco mostram o mesmo; toque abre a folha. */
+
+/* Dica: sem botão nem link dentro (se precisa de ação, é folha). Abre acima do gatilho; se não
+   cabe, abaixo; a seta aponta para o gatilho (--tip-x, vindo do JS). Substitui o .tooltip, que
+   continua só no gráfico de fluxo de caixa até ele adotar a .tip. */
+.tip {
+  position: fixed;
+  z-index: 30;
+  max-width: 280px;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  color: var(--fg);
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  opacity: 0;
+  visibility: hidden;
+}
+.tip.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+.tip__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+.tip__title .icon {
+  width: 16px;
+  height: 16px;
+}
+.tip__ctx,
+.tip__hint {
+  margin-top: 2px;
+  color: var(--fg-muted);
+}
+.tip dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px var(--space-3);
+  margin: var(--space-1) 0 0;
+}
+.tip dt {
+  color: var(--fg-muted);
+}
+.tip dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+.tip::after {
+  content: "";
+  position: absolute;
+  left: var(--tip-x, 50%);
+  width: 10px;
+  height: 10px;
+  background: var(--surface);
+  transform: translateX(-50%) rotate(45deg);
+}
+.tip[data-place="top"]::after {
+  bottom: -6px;
+  border-right: var(--line-width) solid var(--border-strong);
+  border-bottom: var(--line-width) solid var(--border-strong);
+}
+.tip[data-place="bottom"]::after {
+  top: -6px;
+  border-left: var(--line-width) solid var(--border-strong);
+  border-top: var(--line-width) solid var(--border-strong);
+}
+/* Gatilho sem casca: o desenho é o do próprio elemento (bloco, célula, portal, segmento). */
+.tip-trigger {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Folha de detalhe dentro de <dialog>: sobe de baixo no celular; a partir de 720 px vira um
+   diálogo central estreito (440 px) com a mesma estrutura: título, contexto, números, lista,
+   uma ação. Ao abrir, foco no título; Esc e o fundo fecham; o foco volta a quem abriu. */
+dialog.sheet-dialog {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+}
+dialog.sheet-dialog::backdrop {
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+}
+.sheet__title {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+/* O título recebe o foco ao abrir (tabindex="-1"): não é controle, então sem anel. */
+.sheet__title:focus {
+  outline: none;
+}
+.sheet__ctx {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.sheet__nums {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: var(--line-width) solid var(--border);
+  border-bottom: var(--line-width) solid var(--border);
+}
+.sheet__nums dt {
+  color: var(--fg-muted);
+}
+.sheet__nums dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+.sheet__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.sheet__list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sheet__list time {
+  margin-right: var(--space-1);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 720px) {
+  dialog.sheet-dialog {
+    inset: 0;
+    width: min(440px, calc(100% - 2 * var(--gutter)));
+    margin: auto;
+  }
+  dialog.sheet-dialog .sheet {
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+  dialog.sheet-dialog .sheet__handle {
+    display: none;
+  }
+  dialog.sheet-dialog .sheet__actions {
+    grid-auto-flow: column;
+    justify-content: start;
+  }
+  dialog.sheet-dialog .sheet__actions .button {
+    width: auto;
+  }
+}
+
+/* Aviso com desfazer: uma linha com o resultado em números e o botão que repete o verbo. Fundo
+   --fg, texto --bg. O botão fica na cor do fundo da página, sublinhado: o acento sobre --fg não
+   passa 4,5:1 no Dia. Fica no canto de baixo da área de conteúdo, fora da barra lateral. */
+.toast {
+  position: fixed;
+  z-index: 40;
+  left: calc(var(--nav-start) + var(--gutter));
+  bottom: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: min(520px, calc(100vw - var(--nav-col) - 2 * var(--gutter)));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(var(--space-2));
+}
+.toast.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.toast__text {
+  flex: 1;
+}
+.toast__text b {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.toast__undo {
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--bg);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toast__undo:hover {
+  background: color-mix(in srgb, var(--bg) 14%, transparent);
+}
+/* Exceção registrada da invariante 9: sobre --fg o anel em --accent não contrasta; o anel é --bg. */
+.toast__undo:focus-visible {
+  outline-color: var(--bg);
+}
+@media (max-width: 719px) {
+  .toast {
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: calc(var(--bottom-nav-height) + var(--space-3) + var(--safe-bottom));
+    max-width: none;
+  }
+}
+
+/* Contagem: o número visível conta (aria-hidden); o valor final está no DOM desde o início, num
+   .visually-hidden ao lado. Dinheiro nunca conta. */
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Destaque cruzado: a forma que não é o par esmaece; texto nunca esmaece (nome e número ficam
+   legíveis) e a cor nunca muda (filtrar não repinta). */
+[data-dim="off"] {
+  opacity: 0.35;
+}
+/* No horizonte o nome do bloco é texto (dentro ou na faixa de fora, F3a): esmaece a forma, não o nome. */
+.live-sky__block[data-dim="off"] {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--sky-ink) 35%, transparent);
+  background: color-mix(in srgb, var(--cat-pastel) 35%, transparent);
+  box-shadow: inset 0 var(--line-strong) 0 color-mix(in srgb, var(--cat) 35%, transparent);
+}
+.live-sky__block[data-dim="off"] .icon {
+  opacity: 0.35;
+}
+[data-dim-for][data-dim-state="on"] {
+  border-color: var(--fg);
+  box-shadow: inset 0 0 0 var(--line-width) var(--fg);
+}
+[data-dim-out] {
+  min-height: 1.5em;
+  color: var(--fg);
+  font-size: var(--step--1);
+}
+/* Numa linha de lista a caixa pesa: o par em evidência ganha um filete de 2 px à esquerda (H1c;
+   Metas e a "Agenda em lista" do Hoje). */
+.dim-row {
+  padding-inline-start: var(--space-2);
+}
+.dim-row[data-dim-for][data-dim-state="on"] {
+  border-color: transparent;
+  box-shadow: inset var(--line-strong) 0 0 var(--fg);
+}
+
+/* --- Apoio e ajustes (K4): blocos que as telas v3 repetiam ---------------------------------- */
+/* Apoio (zona 4, MASTER §5.2 regra 5): sem cartão nem sombra, h2 em step-1, filete entre linhas.
+   Vinham iguais em Ano, Prateleira, Salas e Volta (e parte em Ajustes, Semana e Metas). */
+.support {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5) var(--space-6);
+}
+.support__wide {
+  grid-column: 1 / -1;
+}
+.support h2 {
+  font-size: var(--step-1);
+}
+@media (max-width: 719px) {
+  .support {
+    grid-template-columns: 1fr;
+  }
+}
+/* Cabeça de seção: título, contexto curto e um link, com o filete de --fg embaixo. */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line-width) solid var(--fg);
+}
+.section-head :is(h2, h3, h4) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: var(--weight-medium);
+}
+.section-head p,
+.section-head a {
+  font-size: var(--step--1);
+}
+.section-head p {
+  color: var(--fg-muted);
+}
+.section-head a,
+.mode-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+/* Lista simples com filete: nome (ícone separado do nome, B5 M12) e valor ou pílula. */
+.plain-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plain-list li {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.plain-list li > div {
+  display: flex;
+  /* Nome e valor descem para duas linhas quando não cabem (a 320 px transbordava; pedido da F3b). */
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.plain-list li > div > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.plain-list .status-pill {
+  flex: none;
+}
+/* Estado em linha (texto + ícone colorido), para listas densas onde a pílula pesa. */
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+.state .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--status-done);
+}
+.state--open .icon {
+  color: var(--status-neutral);
+}
+.state--attention .icon {
+  color: var(--status-attention);
+}
+/* Legenda curta no pé do palco: amostra (ícone ou <i> com a cor) + nome. Some no celular, onde
+   a lista em texto do palco faz o papel. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+}
+@media (max-width: 719px) {
+  .legend {
+    display: none;
+  }
+}
+/* Nota de modo (Volta, fim de ano): linha pequena com ícone, sem cor de status. */
+.mode-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.mode-note .icon {
+  color: var(--fg-muted);
+}
+.footnote {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.small {
+  font-size: var(--step--1);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.link-target {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+}
+/* Link no rótulo da manchete ("Metas ›") com alvo cheio no celular. */
+@media (max-width: 719px) {
+  .headline__kicker a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}
+.table-scroll {
+  overflow-x: auto;
+}
+/* Tabela equivalente (invariante 13) dentro do "Ver em tabela": uma só aparência em todas as
+   telas (antes .tv local em Semana, Metas e Calendário). */
+.table-view table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--fg);
+  font-size: var(--step--1);
+}
+.table-view th,
+.table-view td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--line-width) solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.table-view th[scope="col"] {
+  color: var(--fg-muted);
+  font-weight: var(--weight-medium);
+}
+.table-view .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Número que abre detalhe (manchete, apoio, linha de valor): texto com sublinhado pontilhado,
+   não caixa; é gatilho de dica (.tip-trigger) e, no toque, de folha. Alvo pela linha de texto
+   (exceção de alvo em linha da WCAG 2.5.8); onde está sozinho, a tela dá a altura. Substitui o
+   .headline__num, o .tip-num e os botões de valor locais. */
+.num-trigger {
+  border-radius: var(--radius-sm);
+  text-decoration: underline dotted var(--border-strong);
+  text-decoration-thickness: max(1px, 0.03em);
+  text-underline-offset: 0.15em;
+  cursor: help;
+}
+/* Como <button>: sem casca; num <b> ou <span tabindex="0"> o peso do texto fica. */
+button.num-trigger {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.num-trigger:hover {
+  text-decoration-color: var(--fg);
+}
+
+/* Ponto da sala ao lado do nome escrito (invariante 4): a cor da sala só aqui ou na borda. */
+.room-dot {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-right: 2px;
+  border-radius: var(--radius-full);
+  background: var(--room);
+  vertical-align: middle;
+}
+/* Faixa de categorias dentro da folha (.class-bar sem margem). */
+.sheet__cats {
+  margin: 0;
+}
+
+/* Interruptor (Ajustes, S1): <button aria-pressed> (invariante 9), nunca checkbox estilizado. O
+   nome vem do título do ajuste (aria-labelledby); "Ligado/Desligado" é só a leitura visual do
+   estado, que também está no aria-pressed. */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+.switch__track {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+}
+.switch__track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--fg-muted);
+}
+.switch[aria-pressed="true"] .switch__track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.switch[aria-pressed="true"] .switch__track::after {
+  left: 19px;
+  background: var(--on-accent);
+}
+.switch__on,
+.switch[aria-pressed="true"] .switch__off {
+  display: none;
+}
+.switch[aria-pressed="true"] .switch__on {
+  display: inline;
+}
+.switch__on,
+.switch__off {
+  min-width: 6.5em;
+  text-align: left;
+}
+
+/* Aviso em linha: fica na tela (não some como o .toast). Borda esquerda e ícone na cor do status,
+   texto em --fg; erro de campo continua no .field__error. */
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  max-width: var(--measure);
+  padding: var(--space-3);
+  border-left: 4px solid var(--status-neutral);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--step--1);
+}
+.notice > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--status-neutral);
+}
+.notice--attention {
+  border-left-color: var(--status-attention);
+}
+.notice--attention > .icon {
+  color: var(--status-attention);
+}
+
+/* Fatos de dois lados (<dl>): rótulo em --fg-muted, valor em --fg; vira uma coluna em contêiner
+   estreito. Para números de folha use .sheet__nums; aqui o valor pode ser texto longo. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--step--1);
+}
+.facts dt {
+  color: var(--fg-muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 480px) {
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .facts dd {
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* Linha de ajuste: título e explicação à esquerda, controle à direita; empilha em contêiner
+   estreito (o grupo em volta é container-type: inline-size). Densidade compacta por
+   :root[data-density="compact"] (Ajustes › Aparência). */
+.setting {
+  --pad: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  padding: var(--pad) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+:root[data-density="compact"] .setting {
+  --pad: var(--space-2);
+}
+.setting__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.setting__title {
+  font-size: var(--step-0);
+  font-weight: var(--weight-medium);
+}
+.setting__text p {
+  max-width: var(--measure);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.setting__control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.setting--stack {
+  grid-template-columns: 1fr;
+}
+.setting--stack .setting__control {
+  justify-content: flex-start;
+}
+.setting .segmented {
+  margin: 0;
+}
+@container (max-width: 600px) {
+  .setting {
+    grid-template-columns: 1fr;
+  }
+  .setting__control {
+    justify-content: flex-start;
+  }
+}
+
+/* --- Responsivo por contêiner: o componente se ajusta à própria largura ----------------------- */
+/* Assim o mesmo bloco funciona na coluna do desktop, na moldura de celular do kit e no celular. */
+.horizon,
+.ledger-box {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .horizon__track > * {
+    min-width: 0;
+  }
+  /* Blocos sem rótulo: os nomes ficam na lista logo abaixo, que já é o equivalente em texto. */
+  .horizon__block {
+    font-size: 0;
+    padding: 0;
+  }
+  .horizon__scale li:nth-child(even) {
+    display: none;
+  }
+  .horizon__capacity dd {
+    font-size: var(--step-1);
+  }
+  .horizon__list {
+    display: grid;
+    gap: var(--space-1);
+  }
+}
+/* Lançamentos viram lista empilhada: data e valor na primeira linha, descrição, situação. */
+@container (max-width: 560px) {
+  .ledger thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .ledger,
+  .ledger tbody,
+  .ledger tfoot {
+    display: block;
+  }
+  .ledger tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "data valor"
+      "item item"
+      "estado estado";
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-3) 0;
+    border-bottom: var(--line-width) solid var(--border);
+  }
+  .ledger td {
+    padding: 0;
+    border: 0;
+  }
+  .ledger__date {
+    grid-area: data;
+  }
+  .ledger__num {
+    grid-area: valor;
+  }
+  .ledger__item {
+    grid-area: item;
+  }
+  .ledger__state {
+    grid-area: estado;
+  }
+  .ledger__foot {
+    grid-template-areas: "item valor";
+  }
+  .ledger__foot td:first-child {
+    grid-area: item;
+  }
+}
+
+/* --- Moldura de celular do kit (espécime, não vai para o app) -------------------------------- */
+.kit-phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: flex-start;
+}
+.kit-phone {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: 390px;
+  max-width: 100%;
+  min-height: 844px;
+  overflow: hidden;
+  border: var(--line-strong) solid var(--border-strong);
+  border-radius: 28px;
+  background: var(--bg);
+  --gutter: var(--space-3);
+  --target-min: 44px;
+}
+.kit-phone__caption {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+  margin-top: var(--space-2);
+}
+.kit-phone__top {
+  padding: var(--space-4) var(--gutter) var(--space-2);
+}
+.kit-phone__body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: 0 var(--gutter) var(--space-4);
+}
+.kit-phone__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+}
+@media (max-width: 719px) {
+  .kit-phone {
+    width: 100%;
+    min-height: 0;
+    border-radius: var(--radius-lg);
+  }
+  .kit-phone .bottom-nav--static,
+  .kit-phone .area-strip--static {
+    display: none;
+  }
+}
+
+/* --- Movimento: tudo opcional ---------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .segmented__option,
+  .room-door,
+  .ledger tbody tr {
+    transition: background-color var(--motion-fast) var(--ease-out);
+  }
+  .horizon__now::after {
+    animation: nascer var(--motion-slow) var(--ease-out) both;
+  }
+  /* Entrada da narrativa (N1 §5), opt-in: manchete .enter, palco .enter--2, próximo passo
+     .enter--3. Só opacidade, uma vez, tudo pronto em menos de 500 ms. O apoio não anima. */
+  .enter {
+    animation: nascer var(--motion-slow) var(--ease-out) both;
+  }
+  .enter--2 {
+    animation-delay: 90ms;
+  }
+  .enter--3 {
+    animation-delay: 180ms;
+  }
+  /* Interação (MASTER §5.3): dica e destaque só opacidade em --motion-fast; aviso sobe 8 px em
+     --motion-base; folha sobe em --motion-slow no celular e só aparece no desktop. */
+  .tip {
+    transition: opacity var(--motion-fast) var(--ease-out), visibility 0s linear var(--motion-fast);
+  }
+  .tip.is-open {
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+  .toast {
+    transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out), visibility 0s linear var(--motion-base);
+  }
+  .toast.is-open {
+    transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+  }
+  [data-dim] {
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+  .fold__chevron,
+  .table-view > summary::before {
+    transition: transform var(--motion-fast) var(--ease-out);
+  }
+  dialog.sheet-dialog[open]::backdrop,
+  dialog.sheet-dialog[open] .sheet {
+    animation: nascer var(--motion-base) var(--ease-out) both;
+  }
+  /* Portais enchendo (gesto da Semana): o chão sobe com scaleY, em cascata de --motion-stagger
+     pelo --i de cada dia; termina antes de 1 s. */
+  .switch__track::after {
+    transition: left var(--motion-fast) var(--ease-out);
+  }
+  .habit--chip {
+    transition: box-shadow var(--motion-fast) var(--ease-out);
+  }
+  .week--reveal .week__window::after,
+  .week--reveal .week__fill {
+    transform-origin: bottom;
+    animation: encher var(--motion-reveal) var(--ease-out) both;
+    animation-delay: calc(var(--week-delay, 0ms) + var(--i, 0) * var(--motion-stagger));
+  }
+  .skeleton__line {
+    background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 50%, var(--surface-3) 100%);
+    background-size: 200% 100%;
+    animation: brilho var(--motion-shimmer) linear infinite;
+  }
+  @keyframes nascer {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (max-width: 719px) {
+    dialog.sheet-dialog[open] .sheet {
+      animation: subir var(--motion-slow) var(--ease-out) both;
+    }
+  }
+  @keyframes encher {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes subir {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes brilho {
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* ============================================================================================ */
+/* Espécime (.kit-*): layout da página do ui-kit, não vai para o app.                           */
+/* ============================================================================================ */
+.kit {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--gutter) calc(var(--space-7) + var(--bottom-nav-height) + var(--safe-bottom));
+}
+.kit-intro {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6) 0 var(--space-5);
+}
+.kit-intro h1 {
+  font-size: var(--step-5);
+}
+.kit-section {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6) 0;
+  border-top: var(--line-width) solid var(--border);
+}
+.kit-section__head {
+  display: grid;
+  gap: var(--space-2);
+}
+.kit-section__head p {
+  color: var(--fg-muted);
+}
+.kit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.kit-panel {
+  display: grid;
+  /* Coluna que encolhe: sem ela, a tabela do calendário alargava o painel a 320 px (F3a). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+  min-width: 0;
+}
+.kit-caption {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.kit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.kit-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+/* Placa fixa de Dia: os estudos do símbolo são arquivos com a tinta gravada. */
+.kit-plate-day {
+  background: var(--bruma-100);
+  color: var(--floresta-900);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.kit-plate-night {
+  background: var(--floresta-900);
+  color: var(--bruma-100);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.kit-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: end;
+}
+.kit-sizes figure {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--step--1);
+}
+.kit-studies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-studies li {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+}
+.kit-studies li[data-chosen] .kit-plate-day {
+  box-shadow: 0 0 0 var(--line-strong) var(--accent);
+}
+/* Linhas de ajuste no espécime: o painel é o contêiner, como o grupo em Ajustes. */
+.kit-settings {
+  container-type: inline-size;
+}
+.kit-grid > .kit-panel--wide {
+  grid-column: 1 / -1;
+}
+/* Narrativa no kit: a mesma grade da .page, sem a margem (o .kit já tem a dele). */
+.kit-screen {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.kit-stage-tag {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+}
+.kit-narrow {
+  max-width: 360px;
+}
+.kit-list {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-list time {
+  margin-right: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 719px) {
+  .kit-screen {
+    gap: var(--space-4);
+  }
+}
+.aurora-scale {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.aurora-scale li {
+  height: var(--space-5);
+}
+.kit-headline {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--aurora-wash);
+}
+.kit-headline__sun {
+  width: var(--space-6);
+  height: var(--space-4);
+  fill: var(--aurora-soft);
+}
+.kit-headline__text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  line-height: var(--leading-display);
+}
+.kit-headline__num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.kit-headline__note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.kit-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-swatch {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--step--1);
+}
+.kit-swatch__chip {
+  height: 56px;
+  border-radius: var(--radius);
+  border: var(--line-width) solid var(--border);
+}
+.kit-swatch code,
+.kit code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+.kit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+.kit-table th,
+.kit-table td {
+  text-align: left;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--line-width) solid var(--border);
+}
+.kit-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kit-type {
+  display: grid;
+  gap: var(--space-2);
+}
+.kit-type__row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  border-bottom: var(--line-width) solid var(--border);
+  padding-bottom: var(--space-2);
+}
+.kit-type__row > span {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.kit-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-icons li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-1);
+  font-size: var(--step--1);
+  text-align: center;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.kit-icons .icon {
+  width: 24px;
+  height: 24px;
+}
+.kit-splash {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-3);
+  min-height: 320px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  border: var(--line-width) solid var(--border);
+  text-align: center;
+}
+.kit-splash svg {
+  width: 72px;
+  height: 72px;
+  color: var(--fg);
+}
+.kit-tagline {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  color: var(--fg-muted);
+  line-height: var(--leading-tight);
+}
+.kit-splash__name {
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+}
+.kit-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+  border-bottom: 0;
+  font-size: var(--step--1);
+}
+.kit-banner {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: var(--line-width) solid var(--border);
+}
+@media (max-width: 719px) {
+  .almanac {
+    grid-template-columns: 1fr;
+    padding: var(--space-4);
+  }
+  .almanac__cover {
+    border-right: 0;
+    padding-right: 0;
+    border-bottom: var(--line-width) solid var(--border);
+    padding-bottom: var(--space-4);
+  }
+  .kit-type__row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Espécime K3: pastel, interação e céu vivo (layout da página do kit, não vai para o app). */
+.kit-pastels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-pastel {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--step--1);
+}
+.kit-pastel__fill {
+  display: grid;
+  gap: 2px;
+  min-height: var(--space-7);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 3px 0 var(--cat);
+}
+.kit-pastel__fill b {
+  font-weight: var(--weight-semibold);
+}
+.kit-pastel__ratio {
+  color: var(--fg-muted);
+}
+.kit-figure {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  margin: 0;
+}
+.kit-portal {
+  width: 120px;
+  height: auto;
+}
+.kit-portal__sky {
+  fill: var(--surface-2);
+}
+.kit-portal__frame {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: var(--line-strong);
+}
+.kit-agenda {
+  display: grid;
+  gap: var(--line-strong);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.kit-agenda li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+}
+.kit-agenda time {
+  margin-left: auto;
+}
+.kit-agenda .icon {
+  width: 16px;
+  height: 16px;
+}
+.kit-tipnum {
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: var(--line-width) dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.kit-tipnum b {
+  font-weight: var(--weight-semibold);
+}
+.kit-tipcut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 128px;
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+.kit-tipcut span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kit-tipcut .icon {
+  width: 16px;
+  height: 16px;
+}
+.kit-tasks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-tasks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  border-bottom: var(--line-width) solid var(--border);
+}
+.kit-tasks li .button {
+  flex: none;
+  white-space: nowrap;
+}
+.kit-tasks__empty {
+  color: var(--fg-muted);
+}
+.kit-count {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  line-height: var(--leading-tight);
+}
+.kit-dim {
+  display: grid;
+  gap: var(--space-3);
+}
+.kit-sky-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+}
+.kit-sky-controls .field {
+  flex: 1 1 240px;
+}
+.kit-sky-controls input[type="range"] {
+  width: 100%;
+  min-height: var(--target-min);
+  accent-color: var(--accent);
+}
+.kit-sky-controls .kit-caption {
+  flex-basis: 100%;
+}

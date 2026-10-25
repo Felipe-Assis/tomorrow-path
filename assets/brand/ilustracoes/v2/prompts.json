@@ -1,0 +1,68 @@
+{
+  "date": "2026-10-24",
+  "tool": "Codex image_gen built-in",
+  "edicao_metas": {
+    "source": "C:/Users/Felipe/.codex/generated_images/01a16fe2-ec22-7c13-8447-17c1998fccc2/exec-ca2c075e-e6ac-42e5-bc78-04135e711f75.png",
+    "destino": "originais/10-metas.png",
+    "tentativa_anterior": "originais/descartados/10-metas-primeira-geracao.png",
+    "prompt": "Edit this illustration. Repair the accidental transparent hole in the dark green foreground at the lower RIGHT: all landscape INSIDE the arch must be completely OPAQUE. Remove the shrub-like scalloped shapes on left and right, replacing them with simple smooth solid forest green fields. Preserve the same wide arch, pale inner sky, half-sun on horizon, rising ivory path and EXACTLY THREE solid orange milestone stones. Make exterior completely transparent and clean, no white fragments beyond the arch edge. Flat solid clean paper-cut shapes, no texture, no lighting, no gradients, no text, no people. Preserve composition, aspect ratio and colors."
+  },
+  "base": "Use case: illustration-story. One standalone editorial hero illustration for TomorrowPath, personal life planning in Brazil. Sophisticated flat cut paper architectural landscape; wide low panoramic composition inside one broad rounded arch/window, layered gently curved horizons and an ivory path, very few large shapes. Solid matte fills only, no gradients, no texture, no glow, no shadows, no 3D. Palette forest #213F38, eucalyptus #35695B, sage #8A9C95, mist #E8EEEA, warm white #F4F7F5, Aurora orange #E59A5C and its light peach tone. Sun ALWAYS a true half-disc with flat bottom touching horizontal horizon, never full circle. Transparent exterior; interior sky opaque. Broad light mist outer edge adjacent to dark forest edge ensures readability on both #E8EEEA and #111917. 3:1 landscape canvas, artwork fills width, transparent safety margin 4%; path and sun in central 55% for responsive crop. No text, no lettering, no numbers, no branding, no faces, no people, no tourist landmarks, no money icons, no foliage decoration, no dotted path, no hollow waypoint, no map pin. ",
+  "scenes": [
+    {
+      "id": "01-hoje-manha",
+      "prompt": "Morning. Quiet pale peach sky, low Aurora half-sun specifically LEFT of center behind level horizon, three large layered green fields, a broad light winding path starting foreground center, open air and generous clear sky. Low wide arch like an open view.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-d029366c-0a2c-4a22-bb0f-2585da59a06e.png"
+    },
+    {
+      "id": "02-hoje-tarde",
+      "prompt": "Afternoon. Warm ivory sky and warm peach upper field, Aurora half-sun just RIGHT of center touching a high distant horizon, richer broad eucalyptus foreground and gently bending light path. Warm calm afternoon rather than sunset.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-9d711769-a5e1-4fa1-a8e2-a28861977ccc.png"
+    },
+    {
+      "id": "03-hoje-noite",
+      "prompt": "Night. Opaque sky #18221F inside broad arch, one simple pale CRESCENT MOON left of center and exactly three tiny stars. No sun. Layered dark forest and muted sage horizons, warm pale Aurora path, light mist outer rim to read on both themes. No glow.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-6ca1dc1f-4fd7-4864-bae5-53258e0c179e.png"
+    },
+    {
+      "id": "04-semana",
+      "prompt": "Weekly rhythm: exactly SEVEN small adjacent rounded arch windows, equal width, one horizontal row, even gaps, all seven fully visible. Continuous ground silhouette rises progressively from left to right across all seven windows as a metaphor of planned time. Quiet pale sky; tiny Aurora half-sun in only one window. No charts, no grid, no ticks, no days or writing. The seven frames and shared rising ground ARE the subject, entire composition within canvas.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-05b3b216-d710-4e80-9c7c-65a5a06089cc.png"
+    },
+    {
+      "id": "05-mes",
+      "prompt": "One landscape almanac paper leaf, front-facing with a small folded lower-right corner and two offset blank page layers behind it. Within page one wide rounded window contains an Aurora half-sun at horizon, green fields and ivory winding path. Paper leaf is broad and horizontal, with thin dark edge. Absolutely no calendar grid, numbers, holes, binding, typography or marks.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-9d882f73-b986-4b09-9eba-43273b2b5d76.png"
+    },
+    {
+      "id": "06-ano-verao",
+      "prompt": "Brazilian summer seasonal almanac illustration: broad warm ivory sky, strong Aurora half-sun at horizon, broad lush deep green and eucalyptus rolling fields, a simple light curved path, one broad flat pale cloud indicating humid summer. Abstract Brazilian landscape, no beach, no palm tree, no landmark. Warm full forms; no foliage decoration.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-8b12a59a-aaf1-42c8-82d9-ad6163977b30.png"
+    },
+    {
+      "id": "07-ano-outono",
+      "prompt": "Brazilian autumn seasonal almanac illustration: pale warm mist sky, Aurora half-sun at horizon, layered muted sage hills and one broad earthy terracotta #B8652F field among forest green, light curved path. No fallen maple leaves, no bare trees, no northern-hemisphere clichés. Quieter dryer earth tones, clean broad cutouts.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-7f438226-2522-4295-a5bd-3eb397b03086.png"
+    },
+    {
+      "id": "08-ano-inverno",
+      "prompt": "Brazilian winter seasonal almanac illustration: cool mist sky, muted sage and deep forest low hills, two broad flat low mist bands, small Aurora half-sun sitting on the horizon, ivory winding path. NO snow, NO icy peaks, no leafless trees. Mild restrained abstract cool-season landscape, no gradients.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-73d1948b-5f3c-4243-ab06-4ab834ecd976.png"
+    },
+    {
+      "id": "09-ano-primavera",
+      "prompt": "Brazilian spring seasonal almanac illustration: pale mist sky and fresh sage/eucalyptus fields, Aurora half-sun sitting on horizon, ivory curved path, one broad muted plum #954D90 field as an abstract flowering band, not individual flowers. No petals, leaves, garden objects, decorative foliage. Fresh broad planes, not a tourist scene.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-ca6f8657-dff8-4a33-941c-222c723bb516.png"
+    },
+    {
+      "id": "10-metas",
+      "prompt": "A broad ivory path climbs gently from foreground to a level horizon inside a low wide arch. Exactly THREE small solid squared milestone stones beside the path, filled shapes, different distances, clearly not circular map markers. Aurora half-sun touches horizon near path destination. No flags, no trophies, no target, no hollow dots, no dotted line. Calm room for progress, broad forest and sage fields.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-c8cab226-31e6-4b5e-8113-81b652b3e622.png"
+    },
+    {
+      "id": "11-fechamento-mes",
+      "prompt": "Monthly closing complete: in front of a wide rounded window landscape, a CLOSED horizontal ledger with opaque ivory cover and forest spine, single modest dark geometric CHECK MARK centered on cover, one narrow Aurora bookmark. Behind ledger a clear Aurora HALF-SUN with flat bottom touching horizon, sage and eucalyptus fields, no full sun. No confetti, no award, no text, no numbers, no calendar grid.",
+      "source": "C:\\Users\\Felipe\\.codex\\generated_images\\01a16fe2-ec22-7c13-8447-17c1998fccc2\\exec-a77076a1-1abd-4f3f-a0dc-9cb39835f86d.png"
+    }
+  ]
+}

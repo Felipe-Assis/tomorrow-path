@@ -1,0 +1,613 @@
+{
+  "data": "2026-10-24",
+  "fundos": {
+    "dia": "#E8EEEA",
+    "noite": "#111917"
+  },
+  "total": 33,
+  "arquivos": [
+    {
+      "arquivo": "01-hoje-manha-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        20,
+        29,
+        2153,
+        693
+      ],
+      "pixels_transparentes": 210073,
+      "pixels_opacos": 2133,
+      "bytes": 275235
+    },
+    {
+      "arquivo": "01-hoje-manha-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        20,
+        29,
+        2153,
+        693
+      ],
+      "pixels_transparentes": 102620,
+      "pixels_opacos": 1499,
+      "bytes": 137386
+    },
+    {
+      "arquivo": "01-hoje-manha-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        20,
+        29,
+        2153,
+        693
+      ],
+      "pixels_transparentes": 9158,
+      "pixels_opacos": 705,
+      "bytes": 84248
+    },
+    {
+      "arquivo": "02-hoje-tarde-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        12,
+        27,
+        2160,
+        707
+      ],
+      "pixels_transparentes": 205128,
+      "pixels_opacos": 1563,
+      "bytes": 291555
+    },
+    {
+      "arquivo": "02-hoje-tarde-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        12,
+        27,
+        2160,
+        707
+      ],
+      "pixels_transparentes": 95434,
+      "pixels_opacos": 1503,
+      "bytes": 150291
+    },
+    {
+      "arquivo": "02-hoje-tarde-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        12,
+        27,
+        2160,
+        707
+      ],
+      "pixels_transparentes": 8702,
+      "pixels_opacos": 713,
+      "bytes": 88568
+    },
+    {
+      "arquivo": "03-hoje-noite-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        16,
+        14,
+        2156,
+        709
+      ],
+      "pixels_transparentes": 227187,
+      "pixels_opacos": 2037,
+      "bytes": 277798
+    },
+    {
+      "arquivo": "03-hoje-noite-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        16,
+        14,
+        2156,
+        709
+      ],
+      "pixels_transparentes": 98710,
+      "pixels_opacos": 1374,
+      "bytes": 152031
+    },
+    {
+      "arquivo": "03-hoje-noite-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        16,
+        14,
+        2156,
+        709
+      ],
+      "pixels_transparentes": 9525,
+      "pixels_opacos": 712,
+      "bytes": 90767
+    },
+    {
+      "arquivo": "04-semana-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        35,
+        155,
+        2137,
+        561
+      ],
+      "pixels_transparentes": 157037,
+      "pixels_opacos": 4259,
+      "bytes": 397815
+    },
+    {
+      "arquivo": "04-semana-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        35,
+        155,
+        2137,
+        561
+      ],
+      "pixels_transparentes": 144120,
+      "pixels_opacos": 2428,
+      "bytes": 135982
+    },
+    {
+      "arquivo": "04-semana-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "sete janelas em duas linhas: quatro + três; ordem preservada",
+      "origem_bbox": [
+        35,
+        155,
+        2137,
+        561
+      ],
+      "pixels_transparentes": 38865,
+      "pixels_opacos": 2085,
+      "bytes": 92375
+    },
+    {
+      "arquivo": "05-mes-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        147,
+        65,
+        2040,
+        659
+      ],
+      "pixels_transparentes": 147897,
+      "pixels_opacos": 2445,
+      "bytes": 348875
+    },
+    {
+      "arquivo": "05-mes-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        147,
+        65,
+        2040,
+        659
+      ],
+      "pixels_transparentes": 71140,
+      "pixels_opacos": 848,
+      "bytes": 175788
+    },
+    {
+      "arquivo": "05-mes-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        147,
+        65,
+        2040,
+        659
+      ],
+      "pixels_transparentes": 58251,
+      "pixels_opacos": 895,
+      "bytes": 52026
+    },
+    {
+      "arquivo": "06-ano-verao-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        14,
+        5,
+        2158,
+        708
+      ],
+      "pixels_transparentes": 215264,
+      "pixels_opacos": 2121,
+      "bytes": 292970
+    },
+    {
+      "arquivo": "06-ano-verao-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        14,
+        5,
+        2158,
+        708
+      ],
+      "pixels_transparentes": 89379,
+      "pixels_opacos": 1195,
+      "bytes": 164656
+    },
+    {
+      "arquivo": "06-ano-verao-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        14,
+        5,
+        2158,
+        708
+      ],
+      "pixels_transparentes": 8634,
+      "pixels_opacos": 589,
+      "bytes": 91226
+    },
+    {
+      "arquivo": "07-ano-outono-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        2,
+        0,
+        2169,
+        715
+      ],
+      "pixels_transparentes": 220613,
+      "pixels_opacos": 2115,
+      "bytes": 275522
+    },
+    {
+      "arquivo": "07-ano-outono-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        2,
+        0,
+        2169,
+        715
+      ],
+      "pixels_transparentes": 90656,
+      "pixels_opacos": 1474,
+      "bytes": 152499
+    },
+    {
+      "arquivo": "07-ano-outono-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        2,
+        0,
+        2169,
+        715
+      ],
+      "pixels_transparentes": 9070,
+      "pixels_opacos": 692,
+      "bytes": 90023
+    },
+    {
+      "arquivo": "08-ano-inverno-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        4,
+        18,
+        2167,
+        704
+      ],
+      "pixels_transparentes": 228673,
+      "pixels_opacos": 1973,
+      "bytes": 292894
+    },
+    {
+      "arquivo": "08-ano-inverno-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        4,
+        18,
+        2167,
+        704
+      ],
+      "pixels_transparentes": 106399,
+      "pixels_opacos": 1475,
+      "bytes": 154822
+    },
+    {
+      "arquivo": "08-ano-inverno-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        4,
+        18,
+        2167,
+        704
+      ],
+      "pixels_transparentes": 9710,
+      "pixels_opacos": 701,
+      "bytes": 94604
+    },
+    {
+      "arquivo": "09-ano-primavera-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        12,
+        11,
+        2158,
+        703
+      ],
+      "pixels_transparentes": 225437,
+      "pixels_opacos": 2075,
+      "bytes": 294090
+    },
+    {
+      "arquivo": "09-ano-primavera-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        12,
+        11,
+        2158,
+        703
+      ],
+      "pixels_transparentes": 100138,
+      "pixels_opacos": 824,
+      "bytes": 160545
+    },
+    {
+      "arquivo": "09-ano-primavera-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        12,
+        11,
+        2158,
+        703
+      ],
+      "pixels_transparentes": 9709,
+      "pixels_opacos": 533,
+      "bytes": 95065
+    },
+    {
+      "arquivo": "10-metas-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        4,
+        1,
+        2168,
+        714
+      ],
+      "pixels_transparentes": 230855,
+      "pixels_opacos": 2010,
+      "bytes": 270340
+    },
+    {
+      "arquivo": "10-metas-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        4,
+        1,
+        2168,
+        714
+      ],
+      "pixels_transparentes": 95991,
+      "pixels_opacos": 1427,
+      "bytes": 152238
+    },
+    {
+      "arquivo": "10-metas-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        4,
+        1,
+        2168,
+        714
+      ],
+      "pixels_transparentes": 9696,
+      "pixels_opacos": 684,
+      "bytes": 89421
+    },
+    {
+      "arquivo": "11-fechamento-mes-1440x360.png",
+      "dimensoes": [
+        1440,
+        360
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        36,
+        27,
+        2136,
+        678
+      ],
+      "pixels_transparentes": 195421,
+      "pixels_opacos": 1866,
+      "bytes": 308111
+    },
+    {
+      "arquivo": "11-fechamento-mes-768x320.png",
+      "dimensoes": [
+        768,
+        320
+      ],
+      "modo": "RGBA",
+      "recorte": "conter a silhueta completa, centralizada",
+      "origem_bbox": [
+        36,
+        27,
+        2136,
+        678
+      ],
+      "pixels_transparentes": 97143,
+      "pixels_opacos": 1528,
+      "bytes": 153371
+    },
+    {
+      "arquivo": "11-fechamento-mes-390x260.png",
+      "dimensoes": [
+        390,
+        260
+      ],
+      "modo": "RGBA",
+      "recorte": "recorte central 3:2; remove laterais do arco, preserva horizonte e caminho",
+      "origem_bbox": [
+        36,
+        27,
+        2136,
+        678
+      ],
+      "pixels_transparentes": 8085,
+      "pixels_opacos": 712,
+      "bytes": 95693
+    }
+  ],
+  "buracos_internos_acima_16px": [],
+  "conferencia": {
+    "arquivo": "conferencia-v2.png",
+    "dimensoes": [
+      2240,
+      3096
+    ],
+    "aplicacoes": 66
+  }
+}
