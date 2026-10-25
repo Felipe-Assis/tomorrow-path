@@ -1,0 +1,478 @@
+# 03 — Arquitetura do TomorrowPath
+
+## 1. Resumo
+
+O TomorrowPath será um app pessoal local, em `127.0.0.1:8792`, com um processo FastAPI e SQLite.
+React organiza Hoje, Semana e Mês; o almanaque do Ano fica na V1.
+Importações passam por prévia, revisão e confirmação; cada lote pode ser desfeito com controle de dependências.
+Compras e parcelas contam como gasto; pagamento da fatura e transferências próprias não contam.
+Google Calendar é somente leitura; tarefas, hábitos, metas e revisões pertencem ao TomorrowPath.
+As salas continuam independentes, consultadas pelo backend por um resumo pequeno e versionado.
+Segredos ficam no cofre do Windows, separados do banco e das exportações.
+Copiar somente a infraestrutura e os componentes necessários do Gaming Room, com origem registrada.
+Este documento é uma proposta de implementação; nenhum componente descrito aqui foi implementado nesta tarefa.
+
+**Data:** 24/10/2026. **Autoridade de escopo:** [brief do produto](01-product-brief.md), depois [integração com as salas](02-integracao-com-as-salas.md). Os IDs F-xx abaixo são desse brief, não dos apps irmãos. Decisões novas são **inferidas/recomendadas**. Fatos externos **verificados** têm URL e data na seção 10; observações locais vêm da [auditoria A1](../research/04-reuso-dos-apps-irmaos.md), lida nesta data. [Índice dos ADRs](../adr/README.md).
+
+## 2. Componentes e execução
+
+```mermaid
+flowchart TB
+  UI[React: Hoje / Semana / Mês e áreas] -->|mesma origem /api| API
+  subgraph PC[PC Windows — servidor 127.0.0.1:8792]
+    API[FastAPI: rotas, validação, arquivos do frontend] --> S[Serviços por área]
+    S --> DB[(SQLite WAL)]
+    S --> J[Fila local: importação e sincronização]
+    J --> P[Parsers e cálculos em core]
+    J --> DB
+    J --> G[Cliente Google Calendar]
+    J --> R[Cliente de resumos das salas]
+    J -. V1 .-> M[Cliente Meu Pluggy]
+    G --> K[Cofre Windows via keyring]
+    M -.-> K
+    API --> DIST[frontend/dist]
+  end
+  F[OFX / CSV / XLSX / PDF escolhido pelo usuário] --> J
+  G -->|HTTPS só leitura| GC[Google Calendar]
+  R -->|GET resumo| RR[Reading Room :8788]
+  R -->|GET resumo| GR[Gaming Room :8790]
+  M -. HTTPS só leitura .-> MP[Meu Pluggy — V1]
+```
+
+| Parte | Responsabilidade e limite | Requisito |
+|---|---|---|
+| `app/routers` | HTTP, modelos Pydantic, erros e resposta; sem fórmulas de domínio | F-00 |
+| `app/services` | Casos de uso, transações SQL curtas, permissões locais e montagem dos rituais | F-10–35 |
+| `core/` | Parsers, normalização, deduplicação, cálculo e mapeamento de respostas; relógio e transporte injetados quando necessários | F-11–18, F-20, F-22–35 |
+| `app/jobs` | Um worker no processo; parsing bloqueante fora do event loop; persistência do andamento; sem broker ou serviço Windows | F-11–13, F-20, F-35 |
+| SQLite | Um banco próprio; transações explícitas, FKs ligadas em toda conexão; WAL e timeout de escrita | F-00 |
+| Clientes | Funções próprias para Google e salas; sem protocolo genérico de provedores no MVP | F-20, F-35 |
+
+Jobs têm `queued → running → succeeded/failed/cancelled`, progresso por etapa e resultado por ID. O scheduler do processo consulta Calendar a cada 10 minutos enquanto aberto; a cadência é uma decisão de projeto, não uma garantia da API. Deduplicar jobs em voo pela combinação tipo/conta/agenda/ano. HTTP e parsing não mantêm transação SQL aberta. Gravações usam uma transação curta por aplicação de lote ou ciclo de sync. Ao reiniciar, jobs em andamento tornam-se `failed` com código `interrupted`; nova tentativa é explícita e idempotente. A interface faz polling apenas enquanto o job está ativo: SSE não é necessário neste corte.
+
+Salas: links desde a fase 1 (F-34 antecipada conforme a decisão de integração); resumo na fase 3. Consultas têm destino fixo, timeout proposto de 2 s e corpo máximo proposto de 256 KiB. Esses valores são limites do TomorrowPath a validar, não limites das salas. `GET` no TomorrowPath lê cache; um `POST` de atualização ou scheduler busca o resumo. Falha preserva a última leitura válida, com data e indicação de indisponibilidade.
+
+Google: OAuth desktop com PKCE S256, `state` de uso único, navegador do sistema e callback loopback temporário. Só `calendar.events.readonly`. Começar por `primary`; agendas adicionais recebem ID explícito informado pelo usuário. Não chamar `calendarList.list` presumindo que esse escopo também permite listar agendas [S2, S3]. O listener de callback é temporário, dentro do mesmo processo, com porta efêmera; a URL do produto continua 8792.
+
+Para cada agenda, guardar um `syncToken` e um conjunto fixo de parâmetros. Sync completo usa `singleEvents=false`, conservando séries e exceções; instâncias são expandidas localmente apenas para o intervalo solicitado pela tela. Sync incremental inclui cancelamentos e só avança o cursor depois da última página aplicada. Não combinar `syncToken` com `timeMin`, `timeMax` ou `orderBy` [S1, S2]. Em 410, invalidar cursor/cache corrente dessa agenda, reconstruir em uma nova geração e só publicar a geração completa; a anterior pode aparecer como desatualizada, nunca como agenda atual. Testar RRULE, exceções e fusos antes de aceitar a fase 2.
+
+Meu Pluggy é exclusivamente F-40/V1: reaproveitará o caminho de importação, revisão e deduplicação, mas o MVP não cria tabelas nem autenticação para ele. A página do fornecedor descreve o conector pessoal gratuito limitado a cinco conexões [S8]; elegibilidade e condições devem ser verificadas novamente na implementação.
+
+## 3. Repositório e origem das cópias
+
+Layout **planejado**, seguindo a separação do Gaming Room:
+
+```text
+tomorrow-path/
+  app/                 main.py, settings.py, security.py, errors.py, db.py
+    models/            contratos HTTP e enums de domínio
+    routers/           money, imports, time, goals, rooms, rituals, settings, jobs
+    services/          casos de uso e SQL por área
+    jobs/              fila e scheduler locais
+  core/
+    imports/           ofx, csv, xlsx, pdf por banco, normalização e dedup
+    money/             valores, parcelas e consolidação
+    time/              capacidade, força de hábitos, recorrência
+    goals/             ritmo e custo
+    integrations/      google_calendar.py, rooms.py, secrets.py
+  frontend/
+    src/app/           shell, rotas, providers
+    src/views/         Hoje, Semana, Mes, Dinheiro, Tempo, Metas, Salas, Ajustes
+    src/components/    Nome/index.tsx + Nome.css (BEM)
+    src/hooks/         consultas por recurso
+    src/api/           client.ts e tipos gerados
+    src/lib/           formatação e funções de apresentação
+    src/styles/        tokens.css, fonts.css, base.css
+    public/fonts/      woff2 locais e licenças
+    openapi.json       contrato gerado e versionado
+  design-system/tomorrow-path/   referência visual e tokens aprovados
+  docs/                plan, research, adr, brand
+  scripts/             run_dev.ps1, check.ps1, gen_openapi.py, backup.py
+  tests/               unidades, API, migração, fixtures anonimizadas
+  pyproject.toml       Python 3.12/uv; ferramentas do projeto
+  run.py               inicia o servidor local
+```
+
+Banco, backups e uploads temporários ficam em diretório de dados local próprio, fora dos arquivos versionados. Não usar caminhos do Reading Room/Gaming Room. Em desenvolvimento, propor Vite em `127.0.0.1:5175` com `strictPort` e proxy `/api` para 8792; não mudar portas dos irmãos. Em uso normal, FastAPI serve o build e tudo passa por 8792.
+
+**Registro de origem obrigatório ao copiar:** arquivo original, revisão `gaming-room@07eab5c29d1366e970237c72b40864ce494059e2`, data e adaptação. Cabe em comentário curto no arquivo; arquivos sem comentários terão a origem registrada na documentação da implementação. Não foi feita nenhuma cópia nesta fase.
+
+| Copiar/adaptar quando necessário | Origem no Gaming Room | Adaptação no TomorrowPath |
+|---|---|---|
+| Settings e factory | `app/settings.py`, `app/main.py` | Prefixo `TOMORROW_PATH_`, dados próprios, porta 8792; remover tracker e provedores de jogos |
+| Migrações | mecanismo de `app/db.py` | Novo histórico `user_version`; não copiar tabelas nem migrações do catálogo |
+| Proteção local e erros | `app/security.py`, `app/errors.py` | `X-TomorrowPath: 1`, hosts/origens exatos; erro HTTP plano `{code, message}` conforme este brief |
+| Cofre | `core/providers/secrets.py`, `tests/memory_keyring.py` | Namespace `tomorrow-path/google`; sem credenciais dos irmãos |
+| Geração de contrato | `scripts/gen_openapi.py`, `tests/test_openapi_sync.py`, `frontend/src/api/client.ts` | Modelos próprios; adaptar o cliente ao erro plano, sem herdar o envelope `error` da origem |
+| Harness e scripts | `tests/conftest.py`, `tests/e2e_server.py`, `frontend/playwright.config.ts`, `scripts/check.ps1`, `scripts/run_dev.ps1` | Dados sintéticos, cofre em memória, portas próprias; encerrar só processos iniciados pelo script |
+| Fila, de forma reduzida | `app/jobs/queue.py`, `app/jobs/scheduler.py` | Um worker, polling; sem broker SSE e sem importadores de jogos |
+| Primitivos sob demanda | `frontend/src/components/{Button,Field,Dialog,ConfirmDialog,Checkbox,PageHeader,ErrorState,Stat,ChartTable,BarList}/` | Textos pt-BR, tokens do TomorrowPath e dependências revisadas por componente |
+
+Fontes locais: A1 §2–4 e ADRs do Gaming Room, consultados em 24/10/2026. O envelope real do Gaming Room é `{error: {code, message, details?}}`: a cópia exige adaptação consciente, não compatibilidade presumida. Não copiar schemas, catálogo, tracker, capas, telas de domínio ou código do Reading Room. Repositórios independentes e privados; sem submódulo, monorepo ou pacote compartilhado (ADR-02).
+
+## 4. Modelo de dados do MVP
+
+### Convenções
+
+- PK `id` é inteiro local, salvo chaves compostas indicadas. FKs com exclusão restrita por padrão. Cadastros referenciados são arquivados, não apagados.
+- Instantes em UTC ISO 8601; datas civis `YYYY-MM-DD`, mês `YYYY-MM`; fuso de apresentação `America/Sao_Paulo`. Eventos de dia inteiro preservam datas e fim exclusivo, sem conversão para meia-noite UTC.
+- Dinheiro BRL em `INTEGER` de centavos. Decimal de quantidade/cotação serializado como texto decimal e calculado com Decimal; nunca dinheiro em float. API limita inteiros à faixa exata suportada pelo cliente JavaScript.
+- `created_at`, `updated_at` e `revision` acompanham registros editáveis; `expected_revision` detecta edição concorrente e prévia vencida. JSON só para documentos delimitados: mapeamento, respostas, snapshot ou payload externo, nunca um sistema de objetos definido pelo usuário.
+- Campos `?` são opcionais. Valores ausentes não viram zero. Índices de consulta por data, estado e FKs; unicidade e `CHECK` defendem as invariantes descritas.
+
+### 4.1 Dinheiro
+
+| Entidade / F-xx | Campos principais e chaves | Regras |
+|---|---|---|
+| `account` — F-10, F-14, F-15 | `id`, nome, instituição?, `kind` corrente/cartão/carteira, `currency=BRL`, `opening_balance_cents`, `opening_date`, `closing_day?`, `due_day?`, `archived_at?` | Conta própria; saldo inicial não é receita. Cartão usa saldo negativo para dívida. Dia de fechamento/vencimento é previsão; datas reais pertencem à fatura. |
+| `import_profile` — F-12, F-13 | `id`, nome, banco, formato, `parser_version`, encoding, separador, mapa de colunas, formato de data/número, convenção de sinal, `revision` | Perfil CSV/XLSX e identificação do leitor PDF por banco. Uma alteração exige nova prévia; não guardar senha do PDF. |
+| `import_batch` — F-11–13, F-19 | `id`, `account_id`, `profile_id?`, hash SHA-256, nome exibido sanitizado, formato, versão do parser/perfil, estado, contagens, datas, `undo_at?`, `revision` | Estados `preview/committed/undone/failed`. Mesmo hash+conta em lote ativo é reapresentado, não reaplicado; lote desfeito pode ser reimportado explicitamente. Upload bruto temporário, apagado após aplicação/cancelamento/expiração. |
+| `import_row` — F-11–14, F-19 | PK `(batch_id,row_number)`, dados normalizados, hash de conteúdo, FITID?, candidatos, decisão, `transaction_id?`, `effect` criar/vincular/alterar/ignorar, `before_json?`, `after_revision?` | Proveniência por linha para deduplicação e undo. Snapshot só dos campos/registros alterados pelo lote. Dados financeiros protegidos como o banco; nenhum payload bruto em log. |
+| `transaction` — F-10–19 | `id`, `account_id`, `posted_on`, `competence_month`, `amount_cents` com sinal, `kind` receita/despesa/estorno/transferência, descrição original e normalizada, `category_id?`, categoria origem/manual?, `review_state`, `invoice_id?`, `installment_id?`, `reversal_of_id?`, `iof_of_id?`, `source`, `external_namespace?`, `fitid?`, `content_key`, `original_currency?`, `original_minor_units?`, `original_scale?`, `exchange_rate_decimal?`, `iof_cents?`, `iof_mode?`, `voided_at?` | Débito negativo, crédito positivo também no cartão. BRL do documento é autoridade. `review_state` pendente/revisado; pendente não compõe totais definitivos. Categoria não decide se é transferência. `UNIQUE(account_id,external_namespace,fitid)` para FITID ativo não nulo; conteúdo é índice de candidatos, não UNIQUE. |
+| `transfer` — F-14, F-15 | `id`, `from_account_id`, `to_account_id`, `amount_cents>0`, `out_transaction_id?`, `in_transaction_id?`, `invoice_id?`, `kind` própria/pagamento_fatura, estado proposta/confirmada | Contas distintas; ao menos uma ponta observada. Cada transação participa de no máximo uma transferência; pontas confirmadas têm valores opostos iguais. Permitir uma ponta aguardando extrato, sem inventar lançamento. Taxas ficam fora, como despesa separada. Pagamentos parciais permitem várias transferências na mesma fatura. |
+| `invoice` — F-14, F-17 | `id`, `account_id`, competência, `closes_on`, `due_on`, total informado, saldo anterior?, ajustes informados?, `statement_status`, `reconciled_at?` | `UNIQUE(account_id,competence_month)` no corte mensal. Aberta/fechada é estado do documento; paga/parcial/em aberto é derivado dos pagamentos confirmados e total devido. Total informado não cria despesa. Conferir itens, créditos e saldo anterior antes de conciliar. |
+| `installment_purchase` — F-14, F-18 | `id`, cartão, descrição, data da compra?, total de parcelas, total em centavos?, qualidade informado/estimado, `first_month?`, `cancelled_at?` | Identidade da compra parcelada. Não exigir total exato quando só se conhece `2/3`; estimativa nunca substitui valor informado. Não fundir compras só porque comerciante e valor coincidem. |
+| `installment` — F-14, F-18 | `id`, `purchase_id`, número, mês esperado, `expected_amount_cents`, qualidade, estado prevista/lançada/cancelada | `UNIQUE(purchase_id,number)`; `1≤number≤total`. `transaction.installment_id` é único para lançamento de parcela; estorno usa `reversal_of_id`. Previsão não vira transação; ao chegar documento, vincular a parcela existente. |
+| `category` — F-10, F-16, F-18 | `id`, nome, tipo receita/despesa, `parent_id?`, arquivada | Máximo dois níveis, sem ciclos. Estorno herda categoria da compra, quando conhecida. Transferência não tem categoria de gasto. |
+| `category_rule` — F-16 | `id`, prioridade, ativa, `account_id?`, descrição exata/contém, faixa de centavos?, `category_id`, origem correção/manual | Condições simples combinadas por AND; primeira regra aplicável vence. Sem regex livre no MVP. Correção oferece criar regra e mostra seu alcance; nunca sobrescreve categoria manual já revisada. |
+| `monthly_limit` — F-18 | PK `(month,category_id)`, `limit_cents≥0` | Só despesa. Não somar limites de pai e filho: aceitar limite no pai ou nos filhos no mesmo mês, nunca ambos. |
+| `month_close` — F-17 | PK `month`, estado importado/revisado/fechado, `revision`, data do fechamento? | Fechar exige resolver pendências, conciliar faturas escolhidas e confirmar cobertura das contas. Corrigir mês fechado exige reabertura explícita. |
+| `month_event` — F-17, F-19 | `id`, mês, de/para, instante, motivo, `snapshot_json`, `operation_id` único | Append-only; fechamento guarda totais, limites, contas/faturas cobertas e versão da fórmula. Reabrir acrescenta evento; não reescreve fechamento anterior. |
+
+**Competência e saldo.** Para cartão, a competência é o mês da fatura; para débito/crédito em conta ou carteira, o mês de lançamento. Essa convenção alimenta Mês, categorias e limites. Saldo da conta usa data de lançamento e inclui transferências; fluxo consolidado de consumo exclui transferências. Mostrar o rótulo “por mês da fatura” para não vender esse total como movimento de caixa bancário.
+
+**Moeda e IOF.** `original_minor_units=1999`, escala 2, moeda USD, `amount_cents=-10915` preservam o exemplo STEAMGAMES.COM. Cotação informada é preferida; se só houver divisão, marcar `109,15/19,99 ≈ 5,460230115` como cotação efetiva inferida. IOF de 437 centavos pode ser outra transação com `iof_of_id`; nesse caso `iof_cents` na compra é apenas referência e `iof_mode=separate`. Se o valor BRL da própria linha já inclui o imposto, usar `included` e não somar novamente. IOF desconhecido permanece nulo; nenhuma alíquota legal fixa é embutida no parser (ADR-03).
+
+**Estorno.** Crédito positivo `kind=estorno`, ligado à compra quando identificável; reduz despesa da categoria no mês em que aparece, não aumenta receita. Estorno parcial não altera o lançamento original. Sem vínculo confiável, fica em revisão; não cancelar parcelas futuras automaticamente só porque houve crédito.
+
+**Deduplicação em duas etapas (ADR-05).** FITID tem escopo de conta e namespace do arquivo. Mesmo FITID com campos divergentes vira conflito, nunca sobrescrita silenciosa. Sem ID confiável, comparar chave versionada de conta, data, valor BRL, descrição normalizada conservadora e número/total da parcela. Mesmo arquivo é idempotente; documentos distintos com chave igual geram sugestão, pois podem existir duas compras legítimas idênticas. Aproximação de data até três dias é somente sugestão. Normalização não apaga identificadores de parcela nem a descrição original. Importar OFX+CSV+PDF sobrepostos preserva a ligação de todas as observações ao lançamento escolhido.
+
+**Desfazer (F-19).** Prévia lista efeitos e dependências. Em uma transação SQL: anular criações exclusivas do lote, remover seus vínculos de origem e restaurar alterações que ainda tenham a revisão esperada. Uma transação também observada por outro lote permanece; sua proveniência continua válida. Transferências/parcelas criadas no lote só são revertidas se não houver uso posterior. Se houver edição posterior, fatura fechada ou vínculo dependente, devolver `409 undo_dependency` com contagens seguras; permitir reabrir o mês/desfazer lotes dependentes antes de repetir. Não desfazer parcialmente, nem apagar correção manual. O lote e sua trilha ficam com estado desfeito; novas consultas excluem valores anulados. O usuário pode reimportar o arquivo depois. Não é event sourcing de todo o banco: o diário de efeitos existe especificamente para F-19.
+
+### 4.2 Tempo
+
+| Entidade / F-xx | Campos principais e chaves | Regras |
+|---|---|---|
+| `calendar_connection` — F-20 | `id`, nome exibido, referência do cofre, escopos concedidos, estado, último erro seguro | Um vínculo Google do usuário; token OAuth só no cofre. Desconectar revoga/remove segredo e permite escolher apagar cache. |
+| `calendar_sync` — F-20 | PK `(connection_id,calendar_id)`, nome, fuso, selecionada, `sync_token?`, parâmetros fixos/versionados, `generation`, último sucesso, estado | Cursor é por agenda, não por evento. Sem OAuth nesta tabela; só salvar novo cursor com o conjunto completo aplicado. |
+| `external_event` — F-20, F-22 | PK `(connection_id,calendar_id,external_id,generation)`, título?, início/fim ou datas civis, fuso, estado, transparência, resposta do próprio usuário?, `recurring_event_id?`, `original_start?`, `recurrence?`, `etag?`, `updated_at_source`, `fetched_at` | Cache mínimo; cancelamento pode vir só com ID. Série/ocorrência excepcional não podem ser contadas duas vezes. Não guardar descrição, convidados ou anexos se não necessários. Ocupado apenas quando não cancelado, não recusado e não transparente. |
+| `task` — F-21, F-22, F-24, F-30 | `id`, título, `planned_on?`, `due_on?`, estado aberta/feita/largada, `estimate_min?`, `actual_min?`, `done_at?`, `area_id?` | Data planejada difere do vencimento. Estimativa atende capacidade F-22; minutos realizados opcionais atendem revisão F-24, sempre rotulados como autorrelato. Meta/marco vêm de `goal_link`, sem FK duplicada. |
+| `habit` — F-23, F-30 | `id`, nome, gatilho, versão mínima, `frequency_n`, `frequency_days`, `period_anchor`, alvo por registro?, unidade?, início, arquivado, `area_id?` | `0<N≤D`; frequência diária ou N vezes por período explícito. Alterar frequência cria novo segmento datado em configuração JSON validada, preservando cálculo histórico. Força derivada, não verdade gravada. |
+| `habit_record` — F-23 | PK `(habit_id,local_date)`, resultado feito/mínimo/falta, valor?, minutos reais?, `recorded_at`, origem PC | Uma contribuição diária; repetir PUT não duplica. Ausência no dia aberto é desconhecida; dia encerrado sem marca vira falta somente se elegível. Correção retroativa recalcula os dias seguintes. |
+| `pause` — F-23, F-32 | `id`, `habit_id?`, `goal_id?`, início, fim exclusivo?, motivo? | Exatamente um alvo; períodos sem sobreposição no mesmo alvo. Dia pausado não entra no cálculo; pausa de meta suspende ritmo. Encerrar pausa conserva o intervalo. |
+| `day_close` — F-22 | PK `local_date`, estado rascunho/encerrado, decisões sobre pendências, linha de diário?, `closed_at?`, `revision` | Fechar e aplicar adiar/largar tarefas na mesma transação. Decisões guardam IDs, data anterior/nova e revisão; conflito não aplica metade. Reabrir é explícito. |
+| `weekly_review` — F-24 | PK `week_start`, modo completa/curta, etapa limpar/rever/planejar, respostas por etapa, `snapshot_json?`, `finished_at?`, `revision` | Semana segunda–domingo em fuso local. Retomar rascunho; versão curta é revisão válida. Snapshot registra cobertura e minutos estimados/autorrelatados, não atividade inventada. |
+
+### 4.3 Metas, listas e salas
+
+| Entidade / F-xx | Campos principais e chaves | Regras |
+|---|---|---|
+| `life_area` — F-30 | `id`, nome, posição, arquivada | Lista simples de áreas, sem tipos definidos pelo usuário. |
+| `goal` — F-30–32 | `id`, `area_id`, título, motivo?, unidade, alvo, valor inicial, início, ritmo e período?, tolerância absoluta na mesma unidade, prazo?, custo restante em minutos?, custo restante BRL?, esforço min/período?, aporte BRL/período?, modo de progresso, estado ativa/pausada/concluída/desisti | Unidades iniciais fixas: item, livro, jogo, filme, página, minuto, BRL. Meta ativa exige ao menos um custo informado; zero explícito é válido, nulo é desconhecido. Prazo opcional. Não confundir aporte com despesa nem esforço com progresso. |
+| `milestone` — F-30 | `id`, `goal_id`, título, ordem, alvo parcial?, prazo?, `done_at?` | Pertence a uma meta; conclusão não acrescenta progresso automaticamente se ele já vier de outra fonte. |
+| `goal_link` — F-30, F-33, F-35 | `id`, `goal_id`, `milestone_id?`, tipo tarefa/hábito/lista/item_lista/item_sala/resumo_sala, FK correspondente ou sala+leitor+ID externo+medida+ano, papel apoio/progresso | Exatamente um destino. FK de marco deve ser da mesma meta. Uma tarefa/hábito tem no máximo uma meta principal; outras fontes podem apoiar várias metas. Item externo é referência, sem cópia de catálogo; total anual usa resumo_sala. |
+| `goal_progress` — F-30, F-32, F-35 | `id`, `goal_id`, `observed_at`, valor absoluto, unidade, origem manual/lista/sala, qualidade measured/estimated/unknown, `source_key`, `supersedes_id?` | Observações append-only, `UNIQUE(goal_id,source_key)`. Progresso atual usa última observação da fonte selecionada, não soma snapshots. Correção aponta para observação anterior. Nulo para desconhecido; não converter 41% de conquistas em jogos concluídos. |
+| `goal_state_event` — F-30, F-32 | `id`, `goal_id`, de/para, instante, motivo?, `operation_id` único | Append-only junto à atualização do estado; desisti e pausa são estados legítimos. Reativar acrescenta evento e preserva os anteriores. |
+| `finite_list` — F-33 | `id`, título, domínio filme/série/curso, descrição?, arquivada | Finita e manual no MVP; sem regras dinâmicas nem busca de metadados. |
+| `list_item` — F-33 | `id`, `list_id`, título, posição, estado quero/em_andamento/concluído/desisti, progresso?, total?, unidade?, `completed_at?` | Curso/série pode ter contagem de aulas/episódios, sem tabela por episódio. `% concluído=concluídos/itens`; desisti permanece no denominador e é mostrado separadamente. Remover item altera o escopo da lista de forma explícita. |
+| `room_summary_cache` — F-34, F-35 | PK `(room,reader_key,year)`, `schema_version`, `generated_at`, `fetched_at`, `payload`, último erro seguro?, última tentativa | `room=reading/gaming`; `reader_key` explícito no Reading Room e vazio no Gaming Room. Payload validado antes de substituir cache. Desconhecido não vira zero; falha não apaga último sucesso. |
+
+**Contrato das salas.** O cliente só lê `GET /api/hub/summary?year=2026` e seleção explícita de leitor no Reading Room, conforme contrato a implementar no irmão. JSON v1 contém sala, ano, fuso, leitor quando aplicável, `generated_at`, `now[]` (ID, título, caminho relativo e progresso com unidade/fonte) e `year` (medidas com `measured/estimated/unknown`). `fetched_at` pertence ao TomorrowPath. Validar identidade, versão, ano e leitor antes de usar. Nunca consultar catálogo/banco para completar campo ausente. URL de item deve permanecer na origem fixa da sala. Sala incompatível, fechada e sem informação são estados distintos. Preço de jogo não gera transação.
+
+**Progresso de metas.** Escolher uma fonte principal por meta: manual, lista, resumo anual ou item de sala. Links de apoio não entram na soma. Vários itens só podem ser agregados se têm a mesma unidade, IDs distintos e regra explícita; rejeitar fonte repetida. Um item que sai de `now` não se torna concluído: preservar observação anterior com data e avisar que o resumo não cobre mais o item. Se o contrato ainda não expõe uma medida, a meta fica manual ou sem atualização, sem endpoint extra escondido.
+
+### 4.4 Apoio operacional estritamente necessário
+
+| Entidade / F-xx | Campos principais e chaves | Regras |
+|---|---|---|
+| `job` — F-11–13, F-20, F-35 | `id`, tipo, chave em voo, estado, etapa, contagens, IDs de parâmetros/resultado, erro seguro?, início/fim | Sem transações, títulos, tokens ou arquivos completos no campo de erro. Cancelamento cooperativo antes da aplicação; commit atômico não é interrompido pela metade. |
+| `settings` — F-00, F-22, F-31 | PK singleton, fuso, janelas disponíveis por dia da semana, folga padrão 30%, previsões por mês (entrada, reserva e despesa por categoria)?, `revision` | Previsões são uma lista JSON de esquema fechado com mês único e IDs de categoria válidos; sem chave arbitrária. Capacidade e orçamento exigem essas entradas; sem cobertura, resposta é “faltam dados”. Hosts/portas e diretório do banco são configuração de inicialização, não editáveis pela UI. |
+
+Não há tabela de usuário, sessão de mídia, domínio genérico, carteira de investimentos, fila offline ou conector Pluggy no MVP. Exportação F-19 inclui todas as tabelas de domínio e suas relações em arquivos CSV por entidade ou abas XLSX, com manifesto de versão/unidades; exclui segredos e uploads temporários. Escape de fórmulas de planilha protege títulos/descrições que começam por `=`, `+`, `-` ou `@`. Exportação e backup são operações distintas: o backup consistente do SQLite preserva o banco para restauração.
+
+## 5. Cálculos e exemplos do apêndice
+
+Todos os exemplos usam o [apêndice do produto](01-product-brief.md#apêndice-dados-de-exemplo-para-protótipos). Valores adicionais estão marcados como **hipótese de cálculo**. Não foi consultado dado financeiro real.
+
+### 5.1 Capacidade do dia — F-22
+
+> **Nomes na interface** (vocabulário fixado em `docs/brand/02-voz-e-tom.md`): o que esta seção
+> chama de `capacidade` (tempo livre já sem a folga) aparece na tela como **Livre**; `Σ estimativas`
+> aparece como **Planejado**; `saldo` aparece como **Sobra**. No exemplo: Livre 4 h 43, Planejado
+> 1 h 25, Sobra 3 h 18. O `livre` desta fórmula (antes da folga) não aparece na tela.
+
+`livre = duração(janelas disponíveis − união dos intervalos ocupados)`
+
+`capacidade = floor(livre × (1 − folga)); saldo = capacidade − Σ estimativas das tarefas abertas planejadas`
+
+União evita descontar duas reuniões simultâneas duas vezes; recortar intervalos aos limites do dia/janela. Não descontar de novo um hábito que já está na agenda. Eventos de dia inteiro ocupados bloqueiam a janela; transparentes são apenas lembretes. Sem duração de evento ou estimativa de tarefa, mostrar cobertura incompleta.
+
+Exemplo de **24/10/2026**: hipótese de janela pessoal 08:00–18:00 = 600 min. Caminhada 45 + almoço 60 + carro 90 = 195 min ocupados. O jogo às 20:00 está fora da janela; o apêndice não informa seu fim. Livre = 405 min; capacidade com 30% = `floor(283,5)=283 min` (4 h 43). Hipóteses para as três tarefas citadas: IPVA 20 min, orçamento do eletricista 25 min, separar livros 40 min, se escolhidas para hoje. Planejado = 85 min; saldo = 198 min (3 h 18). O IPVA vencer em 30/10 não o agenda automaticamente hoje.
+
+### 5.2 Força do hábito — F-23
+
+Recorrência matemática verificada no Loop: `f=N/D`, `m=0,5^(√f/13)`, `S_d=m×S_anterior+(1−m)×x_d` [S4]. Usar `0≤S≤1`; exibir `100S%`, sem arredondar o estado intermediário. Hábito novo começa em `S=0` na data de início, sem simular faltas anteriores ao cadastro; percentuais do apêndice são condições iniciais fictícias do exemplo, não valores importados de histórico real. A fonte define a recorrência, não toda a política do TomorrowPath.
+
+Para hábito diário: `x=1` se feito ou versão mínima; `x=0` se falta em dia já encerrado. Pausa congela a força; dia atual ainda aberto não reduz. Hipótese: os 72% da caminhada do apêndice são a força **antes** da marca de hoje. Com `m≈0,9480775`, fazer hoje produz `0,72m+1(1−m)=0,734538`, ou **73,45%**; faltar produz **68,26%**, sem zerar. Para leitura a 58%, fazer hoje daria **60,18%**. Não inferir as marcas passadas desses percentuais.
+
+**Adaptação explícita para N por período:** a fonte `Score.kt` não especifica como transformar calendário flexível em `x`. No TomorrowPath, agrupar D dias elegíveis a partir de `period_anchor`, sem dias pausados; quando o período terminar, definir `x=min(1,repetições/N)` e aplicar a recorrência D vezes (`S_novo=m^D S_antigo+(1−m^D)x`). Durante período aberto, mostrar força consolidada e marcas parciais separadas. Isso evita punir descanso planejado, mas não afirma equivalência ao algoritmo completo do Loop. Violão 3×/7 dias pausado no apêndice não muda a força; o valor anterior não foi fornecido. Duas faltas só geram aviso em duas oportunidades vencidas (dias diários ou períodos flexíveis), nunca notificação em descanso ou pausa. Validar essa política antes da fase 2 (ADR-09).
+
+### 5.3 Linha de ritmo — F-32
+
+`esperado(t)=min(alvo, inicial + ritmo_por_período × períodos_ativos_decorridos)`
+
+Se houver prazo e nenhum ritmo escolhido: `ritmo=(alvo−inicial)/períodos_ativos_até_prazo`. Sem prazo e sem ritmo, mostrar progresso, sem dizer atrasado. Faixa `[max(0,esperado−tolerância), min(alvo,esperado+tolerância)]`. Pausas não avançam períodos ativos; manter prazo fixo exige recalcular ritmo após a pausa e informar a mudança, nunca fazê-la silenciosamente.
+
+Exemplo “Ler 24 livros em 2026”, 19 feitos: hipóteses de início 01/01, inicial zero, avaliação no fim de 24/10, sem pausas, alvo até fim de 31/12 e tolerância de 1 livro. São 297/365 dias: esperado `24×297/365=19,5288`; faixa **18,5288–20,5288**. Com 19, está no ritmo. Conquistas de Silksong a 41% não representam 0,41 jogo terminado.
+
+### 5.4 Custo e “cabe / não cabe” — F-31
+
+Comparar sempre o **mesmo horizonte**. Para cada semana: `demanda_min = esforço previsto das metas + tarefas sem sobreposição`; `oferta_min = Σ capacidade diária`. Um esforço de meta já representado por tarefa não é somado duas vezes. Para cada mês: `disponível_cents = entradas_previstas − despesas_previstas − reserva − aportes de outras metas`. Cada obrigação entra uma vez: parcelas previstas já incluídas numa categoria não são subtraídas novamente. Repetir comparação por semana/mês até o horizonte; não compensar falta em novembro com sobra em março sem saldo reservado explícito.
+
+Previsões mensais em `settings` são entradas explícitas do usuário; mês anterior não se repete automaticamente. Por categoria, usar `max(previsão_total_da_categoria, despesas_líquidas_revisadas + parcelas_ainda_previstas_naquele_mês)`; somar categorias uma vez, incluindo uma linha explícita sem categoria quando necessária. Um limite mensal pode preencher a previsão por escolha do usuário, mas não prova que todos os gastos estão cobertos. Essa previsão é o total esperado da categoria, já incluindo suas parcelas. Aportes de meta são reservas do plano, não transações de despesa; se um custo de meta já estiver na previsão de categoria, marcá-lo no pedido de avaliação como coberto e não subtrair novamente. A resposta identifica a cobertura adotada. Falta de previsão/categoria/custo obriga a resposta de dados insuficientes.
+
+`cabe = demanda_min≤oferta_min E aporte_necessário≤disponível_cents`. Se faltam estimativas/agenda/cobertura financeira, retornar **dados insuficientes**. “Cabe no orçamento” e “no ritmo da meta” são respostas distintas. Metas sem prazo podem comparar o ritmo escolhido ao próximo mês; isso não promete data de conclusão.
+
+Viagem: `24.000−7.200=R$16.800` restantes; a R$1.400/mês são 12 aportes. Hipótese de aportes de nov/2026 a out/2027 e nenhuma pausa: atinge o alvo. Custo de tempo informado é zero. Usando outubro como **cenário de referência**, e supondo despesas completas, nenhuma reserva extra e repetição desse orçamento, sobra `12.400−9.870,35=R$2.529,65`; aporte de 1.400 cabe e deixa **R$1.129,65**. Isso não prova que os próximos 12 meses cabem; o apêndice não fornece suas previsões.
+
+Leitura pede 4 h/semana. RPG tem 60 h restantes: hipótese de 10 semanas de planejamento pede 6 h/semana. Juntas pedem 10 h; se a capacidade semanal residual, já descontadas outras tarefas, for **8 h (hipótese)**, faltam 2 h: não cabe nesse horizonte. Com 4 h para RPG, levaria 15 semanas. A lista Kurosawa está em `4/10=40%`, mas não tem duração dos filmes nem custo monetário: não declarar que cabe sem informar ao menos um custo e a cobertura dos demais.
+
+### 5.5 Parcelas futuras — F-18
+
+`comprometido(m)=Σ expected_amount_cents das parcelas ativas do mês m ainda não contabilizadas como lançamento revisado naquele mês`.
+
+Para a visão total de obrigações, incluir uma única vez a parcela realizada **ou** prevista por identidade `(purchase_id,number)`. Para “futuras”, usar meses posteriores ao mês selecionado. Não somar total original da compra, previsões e linhas da fatura entre si.
+
+O apêndice informa **R$2.940,00 em três parcelas futuras até março**; não dá os meses/valores individuais. Hipótese demonstrativa: R$980 em novembro, janeiro e março; soma `98.000×3=294.000 centavos`. Importar a parcela de novembro troca previsão por realizado, mantendo a obrigação de novembro em R$980, não R$1.960. A linha AMAZON de R$157,90 (2/3) sugere uma terceira parcela, mas não se sabe se ela já está nos R$2.940: não adicioná-la a esse agregado de exemplo sem reconciliar sua origem.
+
+### 5.6 Fluxo do mês e fatura — F-14, F-17, F-18
+
+`entradas = Σ créditos revisados de receita`.
+
+`saídas_líquidas = −Σ valores revisados de despesa/estorno por competência`.
+
+`fluxo = entradas − saídas_líquidas`; excluir anulados, prévias e ambas as pontas de transferência. Estorno positivo reduz saídas. O saldo de cada conta inclui suas transferências observadas, sem inventar contrapartida ausente.
+
+Outubro: `1.240.000−987.035=252.965 centavos`, ou **R$2.529,65**. Para essa conta, a hipótese é que as linhas tenham sido revisadas e já estejam incluídas no total do apêndice; enquanto houver lançamentos “para revisar”, apresentar o total provisório separado do confirmado. A fatura de R$4.312,80 já representa compras, não uma despesa adicional quando paga. Se fosse somada de novo, saídas virariam R$14.183,15 e fluxo −R$1.783,15: caso de regressão obrigatório. Pela divisão do apêndice, parcelas antigas = R$1.180 e restante da fatura = `4.312,80−1.180=R$3.132,80`; o restante precisa ser classificado antes de ser chamado de “compras novas”, pois pode conter taxas/créditos.
+
+Restaurantes excedeu o limite em `812,40−600=R$212,40`; Mercado tem `1.600−1.480,22=R$119,78` restantes. As sete primeiras categorias somam R$7.257,22. O apêndice atualizado acrescenta Casa e manutenção R$1.123,13, Educação R$890,00 e Presentes R$600,00: `7.257,22+1.123,13+890+600=R$9.870,35`, conciliando as categorias com as saídas do mês.
+
+## 6. API do MVP
+
+Prefixo `/api`; routers por área. IDs internos não são caminhos de arquivo. Erro HTTP plano **`{code, message}`**, mensagem segura em pt-BR: 400 formato, 404 ausência, 409 conflito/revisão/dependência, 422 validação e 503 integração indisponível. Listas grandes paginadas com filtros explícitos; datas ISO, dinheiro em centavos, quantidades decimais como strings. `POST` de job retorna 202 e ID; consultas GET não fazem escrita de domínio. Edições recebem revisão esperada; confirmação de importação também recebe versão/hash da prévia. Erros do FastAPI, inclusive 422, usam o mesmo contrato sem ecoar conteúdo sensível.
+
+OpenAPI deriva dos modelos Pydantic e gera `frontend/openapi.json` e `src/api/types.ts`; teste compara schema e tipos. Swagger pode ficar disponível localmente em `/docs`. Não depender do OpenAPI inteiro das salas.
+
+Cada combinação de métodos na tabela representa operações distintas no mesmo recurso; `{id}` é sempre validado no servidor.
+
+| Método e caminho (após `/api`) | Efeito / F-xx |
+|---|---|
+| `GET /health` | Estado mínimo do processo, sem caminhos ou dados pessoais — F-00. |
+| `GET /settings` | Preferências permitidas e cobertura das configurações — F-00, F-22. |
+| `PATCH /settings` | Altera fuso, janelas, folga e previsões permitidas — F-22, F-31. |
+| `GET /money/accounts` | Lista contas e saldos com data/cobertura — F-10. |
+| `POST /money/accounts` | Cadastra conta própria — F-10. |
+| `PATCH /money/accounts/{id}` | Corrige cadastro ou arquiva — F-10. |
+| `GET /money/transactions` | Lançamentos por mês/conta/categoria/revisão — F-10–18. |
+| `POST /money/transactions` | Exceção manual, com prévia de possível duplicata — F-10. |
+| `PATCH /money/transactions/{id}` | Revisa, categoriza ou vincula estorno/IOF — F-14, F-16. |
+| `GET /money/categories` | Categorias ativas e arquivadas — F-10. |
+| `POST /money/categories` | Cria categoria no limite de dois níveis — F-10. |
+| `PATCH /money/categories/{id}` | Renomeia, reordena hierarquia ou arquiva — F-10. |
+| `GET /money/category-rules` | Regras ordenadas — F-16. |
+| `POST /money/category-rules` | Cria regra aprovada a partir de correção — F-16. |
+| `PATCH /money/category-rules/{id}` | Altera/desativa regra — F-16. |
+| `POST /money/category-rules/preview` | Simula alcance sem gravar categoria — F-16. |
+| `POST /money/category-rules/apply` | Aplica regra aos IDs pendentes aprovados — F-16. |
+| `GET /money/limits?month=` | Limites e consumo sem transferências — F-18. |
+| `PUT /money/limits/{month}/{category_id}` | Define/substitui limite mensal — F-18. |
+| `DELETE /money/limits/{month}/{category_id}` | Remove limite de mês aberto — F-18. |
+| `GET /money/invoices` | Faturas, vencimentos e situação de pagamento — F-14. |
+| `GET /money/invoices/{id}` | Itens, parcelas, estornos e pagamentos — F-14. |
+| `POST /money/invoices` | Cadastro manual excepcional ou preparação do primeiro arquivo — F-14. |
+| `PATCH /money/invoices/{id}` | Corrige datas/total e confirma conciliação — F-14, F-17. |
+| `GET /money/installments?from=&to=` | Compromissos com fonte/qualidade por mês — F-18. |
+| `PATCH /money/installment-purchases/{id}` | Confirma identidade, total ou cancelamento; revalida previsões — F-14. |
+| `GET /money/transfer-suggestions` | Candidatos próprios/fatura sem casamento automático — F-15. |
+| `POST /money/transfers` | Confirma par ou ponta identificada aguardando extrato — F-14, F-15. |
+| `DELETE /money/transfers/{id}` | Desfaz vínculo em período aberto e devolve pontas à revisão — F-15. |
+| `GET /imports/profiles` | Perfis por banco/formato — F-12, F-13. |
+| `POST /imports/profiles` | Salva mapeamento validado — F-12. |
+| `PATCH /imports/profiles/{id}` | Nova revisão do perfil, exigindo nova prévia — F-12. |
+| `GET /imports` | Histórico dos lotes e possibilidade de undo — F-19. |
+| `POST /imports/preview` | Recebe upload e conta/perfil; retorna job de parsing, sem lançar valores — F-11–13. |
+| `GET /imports/{id}` | Prévia paginada, totais, duplicatas e erros por linha — F-11–13. |
+| `PATCH /imports/{id}/rows/{row}` | Confirma interpretação, duplicata ou transação distinta — F-11–16. |
+| `POST /imports/{id}/commit` | Aplica lote aprovado uma única vez — F-11–13. |
+| `POST /imports/{id}/undo-preview` | Simula undo e dependências, sem mudar domínio — F-19. |
+| `POST /imports/{id}/undo` | Reverte efeitos atomicamente ou recusa conflito — F-19. |
+| `DELETE /imports/{id}/preview` | Descarta prévia não aplicada e upload temporário — F-19. |
+| `GET /exports?format=csv` ou `format=xlsx` | Download completo das entidades de domínio, sem segredo — F-19. |
+| `POST /backups` | Produz backup consistente no diretório próprio — F-00, F-19. |
+| `GET /jobs/{id}` | Progresso e resultado seguro — F-11–13, F-20, F-35. |
+| `POST /jobs/{id}/cancel` | Solicita cancelamento antes de aplicação atômica — F-11–13. |
+| `POST /jobs/{id}/retry` | Repete falha usando checkpoint/IDs, sem duplicar aplicação — F-11–13, F-20, F-35. |
+| `GET /time/calendar/status` | Conexão, agendas e última atualização — F-20. |
+| `POST /time/calendar/connect` | Inicia OAuth e retorna URL de autorização — F-20. |
+| `DELETE /time/calendar/connect` | Desconecta; opção explícita de remover cache — F-20. |
+| `PUT /time/calendar/calendars` | Seleciona `primary` e IDs adicionais, sem ampliar escopos — F-20. |
+| `POST /time/calendar/sync` | Agenda job incremental ou completo necessário — F-20. |
+| `GET /time/events?from=&to=` | Ocorrências do cache no intervalo, com atualidade — F-20. |
+| `GET /time/tasks` | Tarefas por data/estado/meta — F-21. |
+| `POST /time/tasks` | Captura rápida; estimativa pode ser preenchida depois — F-21. |
+| `PATCH /time/tasks/{id}` | Agenda, conclui, larga ou corrige tarefa — F-21. |
+| `GET /time/habits` | Hábitos, marcas e força consolidada — F-23. |
+| `POST /time/habits` | Cadastra gatilho, frequência e versão mínima — F-23. |
+| `PATCH /time/habits/{id}` | Edita/arquiva e preserva segmentos históricos de frequência — F-23. |
+| `PUT /time/habits/{id}/records/{date}` | Marca/corrige dia de forma idempotente — F-23. |
+| `DELETE /time/habits/{id}/records/{date}` | Remove marca equivocada e recalcula — F-23. |
+| `POST /pauses` | Pausa hábito ou meta com intervalo — F-23, F-32. |
+| `PATCH /pauses/{id}` | Encerra/corrige intervalo sem perder histórico — F-23, F-32. |
+| `GET /goals/areas` | Áreas da vida — F-30. |
+| `POST /goals/areas` | Cria área simples — F-30. |
+| `PATCH /goals/areas/{id}` | Renomeia/arquiva área — F-30. |
+| `GET /goals` | Metas por área/estado, ritmo e cobertura — F-30–32. |
+| `POST /goals` | Cria meta com unidade, alvo e custo — F-30, F-31. |
+| `GET /goals/{id}` | Meta, marcos, vínculos e observações — F-30–35. |
+| `PATCH /goals/{id}` | Edita plano ou estado, registrando evento — F-30–32. |
+| `POST /goals/{id}/progress` | Observação manual absoluta ou correção explícita — F-30, F-32. |
+| `GET /goals/{id}/history` | Eventos e observações imutáveis — F-30, F-32. |
+| `POST /goals/{id}/milestones` | Cria marco — F-30. |
+| `PATCH /goals/{id}/milestones/{milestone_id}` | Edita ou conclui marco — F-30. |
+| `POST /goals/{id}/links` | Liga tarefa/hábito/lista/item/medida da sala — F-30, F-35. |
+| `DELETE /goals/{id}/links/{link_id}` | Remove vínculo e recalcula cobertura, sem apagar origem — F-30, F-35. |
+| `GET /goals/{id}/fit?from=&to=` | Compara custo com tempo e orçamento no mesmo horizonte — F-31. |
+| `GET /lists` | Listas finitas — F-33. |
+| `POST /lists` | Cria lista manual — F-33. |
+| `GET /lists/{id}` | Itens e progresso — F-33. |
+| `PATCH /lists/{id}` | Edita/arquiva lista — F-33. |
+| `POST /lists/{id}/items` | Adiciona item ao escopo — F-33. |
+| `PATCH /lists/{id}/items/{item_id}` | Edita progresso, estado ou ordem — F-33. |
+| `DELETE /lists/{id}/items/{item_id}` | Remove item após aviso da mudança de denominador — F-33. |
+| `GET /rooms` | Portas, disponibilidade e última consulta — F-34. |
+| `GET /rooms/{room}/summary?year=` | Resumo validado do cache com leitor configurado — F-35. |
+| `POST /rooms/{room}/refresh` | Busca apenas endpoint de resumo fixo — F-34, F-35. |
+| `PUT /rooms/reading/reader` | Seleciona ID explícito sem trocar leitor ativo da sala — F-35. |
+| `GET /rituals/today?date=` | Agenda, capacidade, tarefas, hábitos, salas e vencimento — F-22. |
+| `GET /rituals/days/{date}/close` | Rascunho/resultado do encerramento — F-22. |
+| `PUT /rituals/days/{date}/close` | Salva decisões ou conclui atomicamente — F-22. |
+| `POST /rituals/days/{date}/reopen` | Reabre encerramento sem desfazer tarefas silenciosamente — F-22. |
+| `GET /rituals/weeks/{week_start}` | Revisão, tempo por área, gastos e próximo período — F-24. |
+| `PUT /rituals/weeks/{week_start}` | Salva etapa ou conclui revisão completa/curta — F-24. |
+| `GET /rituals/months/{month}` | Fluxo, categorias, parcelas e estado do fechamento — F-17, F-18. |
+| `POST /rituals/months/{month}/review` | Marca revisado quando pendências forem resolvidas — F-17. |
+| `POST /rituals/months/{month}/close` | Grava fechamento e snapshot imutável — F-17. |
+| `POST /rituals/months/{month}/reopen` | Reabre com motivo e evento, liberando correção — F-17. |
+
+Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` e fora da SPA. É a única exceção intencional ao GET sem efeito: consome `state` válido de uso único e troca o código; não aceita mutação financeira. Não há endpoints de Ano, Pluggy, escrita no Google, PWA offline ou MCP no MVP.
+
+## 7. Frontend, rotas e tokens
+
+| Rota | Ritual/área e fase |
+|---|---|
+| `/` → `/hoje` | Hoje reúne capacidade e próximos passos; mostrar só áreas já entregues, sem números fictícios. |
+| `/hoje/encerrar` | Encerramento F-22, fase 2. |
+| `/semana` | Revisão F-24, fase 2; data/etapa na URL. |
+| `/mes/:month` | Fechamento F-17, primeira tela útil da fase 1. |
+| `/ano/:year` | Reservada ao almanaque F-43/V1; sem tela vazia navegável no MVP. |
+| `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. |
+| `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. |
+| `/metas`, `/metas/:id`, `/metas/areas`, `/listas/:id` | Metas, custos, listas finitas e marcos. |
+| `/salas` | Links desde a fase 1; resumo na fase 3; listas nativas também acessíveis aqui. |
+| `/ajustes` | Janelas disponíveis, integração, importação/exportação e preferências. |
+
+**Estado e consultas.** TanStack Query para dados do servidor; URL para mês, data e filtros; formulário local para edição não salva. Não copiar transações nem agenda para localStorage. Cache persistente de dados financeiros no navegador e fila offline ficam fora do MVP. Atalho de captura funciona com o TomorrowPath em foco; atalho global do Windows não é requisito.
+
+| Família de query keys | Invalidar quando |
+|---|---|
+| `['money','accounts']`, `['money','transactions', filtros]`, `['money','invoices', id]`, `['money','limits', month]`, `['money','installments', intervalo]` | Commit/undo/revisão/transferência/estorno; invalidar meses efetivamente afetados. |
+| `['imports', id]`, `['jobs', id]` | Alterar prévia ou job terminar; polling para estados ativos. |
+| `['time','events', from, to]`, `['time','tasks', filtros]`, `['time','habits', intervalo]` | Sync aplicado, tarefa alterada, marca/pausa corrigida. |
+| `['goals', filtros]`, `['goal', id]`, `['goal-fit', id, horizonte]`, `['lists', id]` | Progresso, custo, vínculo, agenda, orçamento ou lista mudarem. |
+| `['rooms', room, reader, year]` | Novo resumo válido; reader/ano impedem misturar identidades. |
+| `['ritual','today', date]`, `['ritual','week', start]`, `['ritual','month', month]` | Toda mutação relevante de suas fontes; respostas incluem atualidade e cobertura. |
+
+Edições financeiras confirmadas só aparecem como concluídas após resposta do servidor. Marcar hábito pode mostrar estado pendente local, mas falha restaura a marca anterior e oferece repetir. Requisições canceladas ao navegar não devem virar aviso de “servidor offline”.
+
+**Tokens para código (F-01; ADR-08).** A origem visual é `design-system/tomorrow-path/tokens.css` e `fonts.css`, lidos em 24/10/2026; o design system está sendo consolidado em paralelo. Na implementação, copiar `tokens.css` para `frontend/src/styles/tokens.css` com registro de origem e comparar os arquivos no gate. Copiar fontes/licenças para `frontend/public/fonts`; adaptar apenas as URLs de `fonts.css` para `/fonts/...`. Importar fonts, tokens e base uma vez no shell; componentes consomem nomes semânticos `room-ui v1`, nunca hex de marca direto. CSS BEM por componente; sem Tailwind/CSS-in-JS. Tema Dia é padrão e Noite é escolha explícita, conforme tokens atuais; atributos de área/sala só usam extensões documentadas. Mudança de token nasce no design system e é refletida no frontend na mesma entrega; não manter dois valores concorrentes. Tabelas textuais acompanham gráficos; estado tem texto/ícone, além de cor.
+
+## 8. Segurança e privacidade
+
+| Controle | Decisão do TomorrowPath |
+|---|---|
+| Escuta e Host | Bind só `127.0.0.1:8792`; allowlist exata de Host/porta para app e dev; rejeitar fora antes de servir API ou SPA. Não confiar em `X-Forwarded-Host` no MVP. |
+| Mutação | Exigir `X-TomorrowPath: 1` e validar Origin/Referer presentes contra origens locais exatas; ausência permitida só para cliente local sem navegador, que ainda precisa do cabeçalho. GET de domínio não altera dados. Callback OAuth tem validação própria de state/PKCE/expiração. |
+| CORS | Nenhum middleware CORS. Frontend usa mesma origem/proxy; backend consulta salas. Não abrir LAN para facilitar testes. |
+| Conteúdo | CSP restritiva, fontes/scripts locais e proibição de framing; conteúdo externo é texto, sem HTML cru. Links das salas limitados às origens cadastradas. |
+| Segredos | `keyring` com backend Windows suportado [S5], namespace próprio. Refresh/access token não entram em SQLite, exportação, resposta ou log. Não usar fallback de texto se o cofre falhar. Backup exige reconectar em outro perfil Windows. |
+| Arquivos | Upload por seletor, nunca abrir caminho arbitrário recebido em JSON. Arquivo temporário com nome gerado e tamanho/páginas/tempo limitados; rejeitar caminhos UNC/dispositivos. Senha PDF só em memória durante leitura. Arquivo com OCR necessário fica como não suportado neste corte, sem serviço remoto. |
+| Logs | Apenas códigos, duração, contagem e IDs internos de operação. Sem valor, descrição, conta bancária, título de evento, payload, senha ou token; também sanitizar exceções e validações. Redigir query string do callback para não registrar código OAuth. |
+| Integrações | Destinos fixos HTTPS no Google; salas com IP/porta/caminho permitidos, sem redirect, cookies ou encaminhamento de cabeçalho de mutação. Sem telemetria, Gmail, LLM remoto ou senha bancária. |
+| Backup e migração | `user_version` sequencial, backup consistente via API SQLite antes de reconstruir tabela [S6]. Validar integridade/FKs e versão na mesma migração; falha mantém banco anterior utilizável. Não copiar apenas `.db` aberto em WAL [S7]. Testar restauração. |
+| Limite da proteção | App pessoal sem login no MVP. SQLite e backups contêm informações pessoais em claro no disco; cofre protege segredos, não os lançamentos. Não promete isolamento contra processos maliciosos no mesmo perfil Windows. |
+
+F-41 muda a fronteira de acesso: Tailscale Serve é adiado à V1 (ADR-10). Antes de expor: revisar Host/origem do proxy, identidade autorizada, proteção contra cabeçalhos forjados e armazenamento offline. Não basta trocar bind para `0.0.0.0`.
+
+## 9. Testes e critérios obrigatórios
+
+Esta fase entregou documentos; os testes abaixo são o plano de aceite da implementação. Não foram executados testes de produto nem abertos bancos dos irmãos.
+
+| Camada | Estratégia e casos obrigatórios |
+|---|---|
+| Parsers | pytest com fixtures sintéticas/anonimizadas de cada banco aceito: OFX com encoding/formatos distintos, CSV pt-BR, XLSX, PDF com parcela/estorno/IOF/câmbio, arquivo vazio/corrompido/senha errada e total divergente. Sem números reais de conta/CPF nos fixtures. |
+| Finanças | **Pagamento de fatura nunca vira gasto**, antes/depois de chegar a segunda ponta; transferência própria nunca vira receita; gasto novo, parcela antiga, previsão e estorno contados uma vez; IOF separado/incluso; saldo inicial fora do fluxo; soma em centavos. |
+| Importação/undo | Repetir arquivo/commit não duplica; OFX+CSV sobrepostos; FITID divergente pede revisão; duas compras idênticas permanecem possíveis; crash antes/depois do commit; undo completo, compartilhamento entre lotes e conflito com edição posterior; reimportação após undo. |
+| Tempo e metas | Reproduzir seção 5; união de reuniões sobrepostas, fora da janela, dia inteiro, fuso, estimativa ausente; pausa/retorno/correção retroativa; N por período e versão mínima; tolerância no limite, custo zero vs desconhecido, duas fontes iguais não duplicam progresso. |
+| Integrações | `httpx.MockTransport`, relógio e cofre em memória: paginação, cancelamento, 410, falha na última página sem avançar cursor, 401/reautorização, 429/backoff; recorrências e exceções; sala fechada, versão errada, leitor/ano errado, unknown/estimated, redirect e corpo excessivo. |
+| API | TestClient com DB temporário: `{code,message}` em todos os erros, 409 de revisão, endpoints/enum por OpenAPI, cabeçalho/Host/origem, não vazamento em validação/logs, callback inválido e repetido; nenhum GET de domínio escreve. |
+| Migrações e backup | Fixture de cada versão anterior; reconstrução com backup, rollback em falha, FKs/integridade, restauração em cópia e reconexão ao cofre separada; geração de OpenAPI nunca toca banco real. |
+| Frontend | Vitest/Testing Library para decisões de risco: prévia vs confirmado, falha ao marcar, duplicata ambígua, formulário com conflito e dados incompletos. Verificação de foco/teclado e contraste, texto equivalente aos gráficos. |
+| E2E | Playwright, servidor e DB descartáveis: importar→revisar→fechar→reabrir→desfazer; agenda simulada→planejar→encerrar; hábito pausado; meta com custo→não cabe; sala indisponível mantendo o restante da tela. |
+| Gate | `check.ps1`: lint/tipos, unidades/API/migração, OpenAPI/tipos sincronizados, build e E2E dos fluxos entregues; copiar só os comandos pertinentes do Gaming Room. Sem Docker obrigatório. |
+
+Aceite de cada fase exige cobertura de estados vazio/carregando/erro/desatualizado, além do caminho de sucesso. Regra de cálculo nova exige fixture de fronteira, não apenas teste que repete sua implementação. Os números de sucesso do produto (tempo de fechamento, uso semanal) exigem observação do uso; teste automatizado não prova esses resultados.
+
+## 10. Riscos, perguntas abertas e fontes
+
+### Riscos e próximos passos
+
+| Questão | Decisão até esclarecer / impacto |
+|---|---|
+| Quais bancos/cartões e PDFs reais? | F-13 depende de amostras anonimizadas. Criar somente leitores desses bancos; não prometer PDF universal. |
+| Planilhas históricas e formatos | F-12 usa mapeamento CSV; XLSX entra pelo mesmo perfil conforme fontes do brief. Confirmar planilhas antes de implementar leitor. |
+| Resumo de sala ainda não existe | F-35 requer trabalho aditivo futuro em cada irmão, fora desta tarefa. Até lá, links e dados desconhecidos; nunca leitura direta do banco. |
+| Leitor do Reading Room e medidas de meta | Fixar reader ID e medidas expostas; `now` não é catálogo completo. Meta por item fora de `now` pode precisar de atualização manual. |
+| Custos e disponibilidade incompletos | “Cabe” só com horizonte/cobertura suficientes. Janela diária, fim do jogo na TV, duração do 1:1 e estimativas não constam totalmente do apêndice. |
+| Força semanal difere do Loop completo | Recorrência é a mesma; consolidação por período é adaptação proposta. Validar UX e fixtures para 3×/semana, pausas e alteração de frequência antes da fase 2. |
+| OAuth e agendas compartilhadas | Confirmar consentimento/escopos em conta de teste e acesso por ID; não adicionar calendarlist ou Gmail implicitamente. Tratar token revogado sem perder tarefas. |
+| Expansão de recorrências | Necessária para capacidade correta. Selecionar biblioteca mantida na implementação, testar RRULE/exceções/fusos; não escrever um interpretador improvisado. |
+| Deduplicação ambígua | Conteúdo não prova identidade. Revisão extra custa tempo, mas evita apagar compra legítima. Medir o objetivo de fechamento após usar arquivos reais. |
+| Undo com dependências | Pode exigir reabrir mês ou desfazer lote posterior. Interface deve antecipar a dependência e nunca perder correção silenciosamente. |
+| Fechamento vs caixa | Definição por competência de fatura precisa estar visível; se o usuário pedir caixa diário consolidado, será outro relatório, não mudança silenciosa da fórmula. |
+| PWA e acesso externo | F-41 continua V1; autenticação do proxy e conflitos offline precisam de desenho próprio. |
+| Dependências e SQLite distribuído | Fixar versões/lockfiles e conferir correções de SQLite antes da implementação. Este documento não valida versões binárias instaladas. |
+
+### Fontes e grau de verificação
+
+As recomendações deste documento são decisões de projeto, não promessas dos fornecedores. Fontes técnicas externas abaixo foram abertas em **24/10/2026**; não foram executadas APIs autenticadas. Não se verificou funcionamento com contas Google, bancos ou Meu Pluggy do usuário.
+
+| Ref. | Fonte, URL e afirmação verificada |
+|---|---|
+| S1 | [Google — sincronização incremental](https://developers.google.com/workspace/calendar/api/guides/sync), acesso 24/10/2026. `nextSyncToken` na última página, cancelamentos no incremental e reconstrução em 410. |
+| S2 | [Google — Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list), acesso 24/10/2026. Restrições de filtros com syncToken, séries/instâncias e ID `primary`. |
+| S3 | [Google — OAuth desktop](https://developers.google.com/identity/protocols/oauth2/native-app) e [escopos Calendar](https://developers.google.com/workspace/calendar/api/auth), acesso 24/10/2026. PKCE/loopback e separação entre leitura de eventos e lista de agendas. |
+| S4 | [Loop — Score.kt](https://raw.githubusercontent.com/iSoron/uhabits/dev/uhabits-core/src/commonMain/kotlin/org/isoron/uhabits/core/models/Score.kt), acesso 24/10/2026. Recorrência da força e frequência N/D; não valida a política de pausas/períodos adotada aqui. Implementar a matemática com testes próprios, sem copiar código do projeto. |
+| S5 | [keyring — documentação](https://keyring.readthedocs.io/en/latest/), acesso 24/10/2026. Backend Windows Credential Locker entre os suportados. |
+| S6 | [SQLite — Backup API](https://www.sqlite.org/backup.html), acesso 24/10/2026. API própria para snapshot consistente do banco. |
+| S7 | [SQLite — WAL](https://www.sqlite.org/wal.html), acesso 24/10/2026. WAL usa arquivos associados ao banco; o backup precisa tratar o estado completo. |
+| S8 | [Pluggy — preços e uso pessoal](https://www.pluggy.ai/precos), acesso 24/10/2026. Conector MeuPluggy para dados próprios, gratuito e limitado a cinco conexões; revalidar condições na V1. |
+| S9 | [Tailscale — Serve](https://tailscale.com/docs/features/tailscale-serve), acesso 24/10/2026. Proxy para serviço local dentro da tailnet; suporte HTTPS. Escolha e adiamento são decisões do TomorrowPath. |
+
+Fontes locais lidas em 24/10/2026: [R1 finanças §3–5](../research/01-financas.md), [R2 rotina §3.2, §4 e §6](../research/02-rotina-e-agenda.md), [R3 interesses §7](../research/03-interesses-e-life-os.md), [A1 reuso](../research/04-reuso-dos-apps-irmaos.md), [síntese](../research/05-sintese.md), brief e decisão de integração. Modelo de formato: `C:/Users/Felipe/Documents/GitHub/gaming-room/docs/plan/03-architecture.md` e `docs/adr/*.md`, lidos sem modificações. Campos/ADRs do catálogo não foram transplantados para o modelo do TomorrowPath.
+
+### Conferência desta entrega
+
+- Dez seções e seis cálculos com exemplos; 34 entidades, todas com requisito F-xx na própria linha.
+- Dez ADRs e índice; links locais e estrutura de tabelas conferidos, arquivos em UTF-8.
+- Cálculos recalculados por script: capacidade 283 min, caminhada 73,45%/68,26%, leitura 60,18%, ritmo 19,5288 livros e fluxo R$2.529,65. Categorias atualizadas conciliam R$9.870,35.
+- Somente este documento e `docs/adr/` foram escritos pela tarefa A2; sem código de produto, commits, instalações, containers ou alterações nos repositórios irmãos. Testes de execução do produto continuam sendo trabalho futuro da implementação.

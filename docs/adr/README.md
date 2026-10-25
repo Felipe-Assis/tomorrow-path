@@ -1,0 +1,24 @@
+# Decisões de arquitetura do TomorrowPath
+
+Este índice reúne dez decisões para orientar a implementação do MVP e o adiamento da PWA.
+O nome do produto é TomorrowPath; diretórios e identificadores técnicos permanecem `tomorrow-path`.
+O [brief de produto](../plan/01-product-brief.md) define escopo e fases; a [arquitetura](../plan/03-arquitetura.md) detalha entidades, cálculos, API e testes.
+Os ADRs são registros de ideação, não evidência de código implementado.
+As diretrizes já fixadas pelo brief são mantidas; detalhes novos são propostas a validar na implementação.
+
+Registro: **24/10/2026**. O nome TomorrowPath e o cabeçalho `X-TomorrowPath: 1` incorporam a decisão vinculante do dono transmitida pelo coordenador nesta data. Fontes locais foram lidas em 24/10/2026; fatos externos citam URL e acesso no ADR correspondente ou na seção 10 da arquitetura.
+
+| ADR | Decisão | Requisitos | Situação |
+|---|---|---|---|
+| [01 — Stack local](01-stack-local.md) | Um processo, SQLite e frontend na mesma origem | F-00 | Diretriz do brief; execução por implementar |
+| [02 — Repositório e cópia](02-repositorio-e-origem.md) | Repositório independente; cópia seletiva com origem | F-00, F-01 | Diretriz da integração |
+| [03 — Valores monetários](03-dinheiro-e-moeda.md) | Centavos inteiros; origem cambial e IOF explícitos | F-10, F-14, F-18 | Diretriz do brief; representação proposta |
+| [04 — Faturas e parcelas](04-faturas-parcelas-transferencias.md) | Compra gera gasto; pagamento é transferência | F-14, F-15, F-18 | Diretriz do brief; conciliação proposta |
+| [05 — Importação reversível](05-deduplicacao-e-importacao.md) | FITID e conteúdo com revisão de ambiguidades | F-11–13, F-19 | Diretriz do brief; undo proposto |
+| [06 — Google só leitura](06-google-calendar.md) | OAuth desktop, cursor por agenda e cache local | F-20 | Diretriz do brief; sync proposto |
+| [07 — Resumo das salas](07-resumo-das-salas.md) | HTTP local versionado, sem acesso aos bancos | F-34, F-35 | Diretriz da integração; contrato ainda por implementar |
+| [08 — Tokens room-ui v1](08-tokens-room-ui.md) | Nomes semânticos comuns, aparência própria | F-01 | Diretriz da integração |
+| [09 — Força dos hábitos](09-habitos-sem-streak.md) | Recorrência do Loop com pausa e sem streak | F-23 | Diretriz do brief; frequência flexível proposta |
+| [10 — PWA adiada](10-pwa-tailscale-v1.md) | **Substituída:** celular no MVP por decisão do dono (F-02 a F-05) | F-41 → F-02..F-05 | Substituída em 2026-10-24 |
+
+Ao substituir uma decisão, acrescentar outro ADR com ligação ao anterior. Não apagar o motivo nem transformar proposta não validada em comportamento existente.

@@ -1,0 +1,69 @@
+# 06 — Decisões do dono
+
+Atualizado em 2026-10-25 com as respostas do dono à lista da revisão final. "Decidido" vale como
+requisito; "em estudo" está numa pesquisa da iteração 4.
+
+## Respostas e decisões
+
+| # | Assunto | Decisão | Estado |
+|---|---|---|---|
+| 1 | Bancos e corretoras | **Inter, Banco do Brasil e Nubank** (conta e cartão); corretora de cripto **OKX**. Leitores de fatura da F-13 começam por Nubank, Inter e BB | decidido |
+| 2 | Planilhas e investimentos | importar históricos e **ver o progresso dos investimentos**: OKX por CSV (ou API só de leitura), bancos pelo Excel da Área do Investidor da B3, cotações sem chave (OKX, B3, Banco Central). Tela `investimentos.html`. Pesquisas: `docs/research/12-investimentos.md`, `13-inspiracao-murano.md` | decidido (V1) |
+| 3 | Celular | **Android** (Health Connect, Gadgetbridge e push da PWA disponíveis) | decidido |
+| 4 | Estado | **Rio de Janeiro**: cidade padrão do céu vivo e do clima, calendário financeiro do RJ (IPVA e IPTU do Rio) | decidido |
+| 5 | Dados das salas no Hoje | o que estou lendo e jogando agora, com o progresso | decidido |
+| 6 | Frase de marca | proposta: **"Você traça o caminho."**; reserva: "Um caminho traçado por você." (12 opções em `docs/brand/01-plataforma-de-marca.md` §5) | **aguarda o dono** |
+| 7 | Sono e pulseira | Mi Band pelo **Gadgetbridge** com exportação automática do banco SQLite e Syncthing até uma pasta no PC; reserva: exportação do Health Connect. Só o sono entra (V2); passos e frequência cardíaca opcionais (`11-sono-e-smart-band.md` §6) | decidido, depende do modelo |
+| 8 | Arrastar tarefa para a linha do dia | depois do MVP | decidido pelo coordenador |
+| 9 | Atalhos de teclado | números: 1 Hoje, 2 Semana, 3 Mês, 4 Ano | decidido pelo coordenador |
+| 10 | MCP | o app **oferece** ferramentas por MCP; o Claude Code ou o Claude Desktop usa. Agendado: Agendador do Windows roda `claude -p` com a assinatura, só com o MCP do TomorrowPath, e devolve um rascunho que o dono confere (F-46, `docs/plan/07-mcp-e-automacao.md`) | decidido (V1) |
+| 11 | Revisão de lançamentos em sequência | fila na própria tela | decidido pelo coordenador |
+| 12 | Escala da linha do dia no Hoje | das 5h à 1h da manhã, para caber o acordar e o dormir | decidido |
+| 13 | Clima no Encerramento | leitura das 22:00, com ícone de noite | decidido |
+| 14 | Modo de demonstração do céu | vai para Ajustes › Sobre | decidido |
+| 15 | Celular: próximo passo logo depois da manchete | sim | decidido |
+| 16 | Colina do Ano | neutra | decidido |
+| 17 | Modo Volta com o céu vivo | sim | decidido |
+| 18 | Visões "Dias" e "Dinheiro" do Ano | o dono não quer tirar sem ver: **refazer as duas como telas de verdade**, dentro da casca, para avaliar | decidido pelo coordenador |
+| 19 | Salas sem botão primário | manter | decidido |
+| 20 | Manchetes e rótulos | **menos jargão e menos cara de IA**: frases diretas, como se diria a alguém; sem termos internos ("marcos", "modo Prateleira") nem trocadilho com a marca | decidido (revisão de texto na iteração 4) |
+
+## Perguntas novas (das pesquisas da iteração 4)
+
+| # | Pergunta | Por quê |
+|---|---|---|
+| 21 | Qual a frase de marca: "Você traça o caminho." ou outra da lista? | identidade, banner, abertura |
+| 22 | Onde estão os investimentos nos bancos (Caixinhas do Nubank, CDB do Inter, CDB/poupança/fundos no BB, Tesouro)? | decide se o Excel da B3 basta ou se precisa do Pluggy |
+| 23 | O dinheiro do Japão está separado num lugar só? Qual? | ligação da meta com o investimento |
+| 24 | Na OKX há saldo em Earn ou staking? | o CSV comum não cobre tudo |
+| 25 | Pode mandar um Excel da B3 e um CSV da OKX com valores trocados? | conferir colunas antes de construir |
+| 26 | Qual o modelo exato da Mi Band? Quer manter o app Mi Fitness (nota de sono)? | o Gadgetbridge substitui o Mi Fitness |
+| 27 | Plano do Claude: Pro ou Max? O PC fica ligado no domingo de manhã? Quer a revisão do mês automática também? | limites de uso e agendamento da F-46 |
+
+## Respostas às perguntas novas (2026-10-25)
+
+| # | Decisão | Estado |
+|---|---|---|
+| 21 | Frase de marca: **"Trace your path"** | decidido pelo dono |
+| 22 | Carteira: ações e ETFs no Brasil, Tesouro Direto, CDBs, cripto na OKX, **ações e ETFs americanos pela APEX via Banco Inter** | decidido; fontes em estudo (E2, E3) |
+| 23 | Não há dinheiro separado para o Japão: a meta "Viagem ao Japão" era dado de exemplo e sai. No lugar, o exemplo passa a ser **"Reserva de emergência: 6 meses de custo de vida"**, guardada no Tesouro Selic e num CDB do Inter (valores fictícios) | decidido pelo coordenador |
+| 24 | Há **staking na OKX**: entra na API e na tela de Investimentos | decidido; API em estudo (E1) |
+| 25 | Extratos reais em `C:/Users/Felipe/Documents/Extratos` (B3 e OKX) e chave da OKX no `.env` local (fora do git) | em análise (E1, E2) |
+| 26 | **Xiaomi Smart Band 8** (suportada pelo Gadgetbridge) | decidido |
+| 27 | **Claude Max x20**; a revisão agendada roda assim que o PC ligar depois do horário perdido | decidido; detalhes em estudo (M2) |
+
+## O que as pesquisas da iteração 5 encontraram
+
+| Assunto | Achado | Fonte |
+|---|---|---|
+| Custódia nos EUA | o Inter **trocou a APEX pela DriveWealth em 15/07/2025**; o extrato chega por e-mail todo mês, sem CSV nem API para o cliente; dividendos com 30% retidos. Cotações dos EUA: Tiingo (grátis, uso pessoal), Alpha Vantage de reserva; câmbio pela PTAX | `docs/research/12-investimentos.md` §8 |
+| OKX | chave do `.env` confirmada **só leitura** (sem restrição de IP e sem validade: vale restringir o IP na OKX). Patrimônio = conta de trading + **On-chain Earn (staking), fora do saldo de trading**; histórico de lançamentos até fev/2021, ordens só 3 meses | `docs/research/14-okx-api.md` |
+| Extratos | o **Relatório Consolidado mensal da B3** (desde 2019) dá a linha de patrimônio; o Funding History da OKX é quase todo rendimento de staking; relatórios de IR e PDFs são redundantes | `docs/research/15-extratos-do-dono.md` |
+| Revisão agendada | Agendador do Windows com gatilho diário às 08:00, "executar assim que possível após um início agendado perdido" e gatilho no logon; o app mostra "Preparar agora" se estiver atrasada; Max x20 cobre `claude -p` | `docs/plan/07-mcp-e-automacao.md` §3.4 e §3.7 |
+
+## Ainda em aberto, menores
+
+Perguntas com contexto nos próprios documentos: banco de ideias
+(`docs/brainstorm/01-banco-de-ideias.md`, 9), finanças no Brasil (`08-…` §7, 5), IA e privacidade
+(`09-…` §5.3, 4), visualizações do mês (`02a-…` §7, 3) e do ano (`02b-…`, 4), interações
+(`03-interacoes.md`, 3).
