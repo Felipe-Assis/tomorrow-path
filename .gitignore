@@ -1,0 +1,46 @@
+# Segredos: chaves ficam só no .env local (modelo em .env.example)
+.env
+.env.*
+!.env.example
+
+# Dados financeiros e pessoais reais nunca entram no repositório
+dados-reais/
+extratos/
+*.ofx
+*.qfx
+
+# Banco local e cópias do app (quando existir)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.bak-*
+
+# Temporários dos agentes e das ferramentas de captura
+tmp/
+tmp-*/
+**/tmp/
+**/tmp-*/
+*-profile/
+.playwright-mcp/
+premium-audit.json
+
+# Estado local de ferramentas de design e de agentes
+.superdesign/
+.superpowers/
+
+# Python e Node (para quando houver código)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+dist/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
