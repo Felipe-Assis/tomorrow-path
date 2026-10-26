@@ -81,6 +81,12 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | 41 | Contas fixas no calendário | camada **opcional** "Vencimentos"; por padrão ficam fora da intensidade, como marcos |
 | 42 | Semana em tela grande | abre nas janelas, com as faixas a um toque |
 
+## Decisões tomadas na execução (26/10/2026)
+
+| # | Assunto | Decisão |
+|---|---|---|
+| 43 | Horas de leitura no resumo do Reading Room (S-2) | `reading_minutes` vai como `unknown` com valor `null`, como manda o contrato congelado (`04` §3). A linha S-2 do plano pedia `estimated` e foi corrigida: o app não inventa estimativa |
+
 ## Ainda em aberto, menores
 
 Perguntas com contexto nos próprios documentos: banco de ideias
