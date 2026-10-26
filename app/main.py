@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.queue import JobQueue
+from app.routers import pauses, time_habits
 from app.routers.health import router
 from app.security import LocalOnlyMiddleware
 from app.settings import Settings
@@ -41,6 +42,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.add_middleware(LocalOnlyMiddleware, port=config.port)
     app.include_router(router)
+    app.include_router(time_habits.router)
+    app.include_router(pauses.router)
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> FileResponse:

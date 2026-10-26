@@ -5,7 +5,10 @@ from collections.abc import Iterator, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-_FOUNDATION = Path(__file__).parent / "migrations" / "pending" / "foundation.sql"
+_PENDING = Path(__file__).parent / "migrations" / "pending"
+_FOUNDATION = _PENDING / "foundation.sql"
+# Número provisório; o coordenador renumera no merge (05 §7).
+_HABITS = _PENDING / "habits.sql"
 
 
 def get_conn(path: Path) -> sqlite3.Connection:
@@ -31,7 +34,10 @@ def write_tx(con: sqlite3.Connection) -> Iterator[None]:
 def init_db(path: Path, *, migrations: Sequence[tuple[int, str]] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if migrations is None:
-        migrations = [(1, _FOUNDATION.read_text(encoding="utf-8"))]
+        migrations = [
+            (1, _FOUNDATION.read_text(encoding="utf-8")),
+            (2, _HABITS.read_text(encoding="utf-8")),
+        ]
     with closing(get_conn(path)) as con:
         current = int(con.execute("PRAGMA user_version").fetchone()[0])
         for version, sql in migrations:
