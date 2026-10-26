@@ -19,6 +19,7 @@ from app.models.money import (
 )
 from app.models.money_rules import RuleIn
 from app.services.money import fetch_one, now_iso, require_revision
+from app.services.money.rules import is_transfer, load_rules, match_row
 from core.imports.normalized import (
     NormalizedRow,
     content_key,
@@ -241,11 +242,14 @@ def update_transaction(
         and body.category_id is not None
         and body.category_id != current["category_id"]
         and current["kind"] != TransactionKind.transferencia
+        and not is_transfer(con, transaction_id)
         and current["voided_at"] is None
         # Truncar a descrição ampliaria o alcance da regra sugerida.
         and 0 < len(suggestion_description) <= 500
     ):
+        winner = match_row(load_rules(con), current, int(current["account_id"]))
         result.rule_suggestion = RuleIn(
+            priority=max(0, winner.priority - 1) if winner else 100,
             description=suggestion_description,
             category_id=body.category_id,
             origin="correcao",

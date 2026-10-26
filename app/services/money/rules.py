@@ -224,11 +224,17 @@ def coverage(con: sqlite3.Connection, month: str) -> CategoryCoverage:
     )
 
 
-def categorize_preview(con: sqlite3.Connection, batch_id: int) -> None:
+def categorize_preview(
+    con: sqlite3.Connection, batch_id: int, *, row_number: int | None = None
+) -> None:
     batch = fetch_one(con, "SELECT account_id FROM import_batch WHERE id = ?", batch_id)
     assert batch is not None
     rules = load_rules(con)
-    for row in con.execute("SELECT * FROM import_row WHERE batch_id = ?", (batch_id,)).fetchall():
+    rows = con.execute(
+        "SELECT * FROM import_row WHERE batch_id = ? AND (? IS NULL OR row_number = ?)",
+        (batch_id, row_number, row_number),
+    ).fetchall()
+    for row in rows:
         winner = match_row(rules, row, int(batch["account_id"]))
         category_id = winner.category_id if winner else None
         source = "regra" if winner else None

@@ -430,3 +430,104 @@ def test_rule_id_outside_sqlite_range_is_safe_validation_error(client):
     )
     assert response.status_code == 422
     assert set(response.json()) == {"code", "message"}
+
+
+def test_deciding_one_row_does_not_approve_changed_categories_on_other_rows(
+    client, db_path, monkeypatch
+):
+    cat = setup_money(client)
+    saved = rule(client, cat, priority=100)
+    original = transaction(client, description="PADARIA")
+    data = imported(
+        client,
+        db_path,
+        monkeypatch,
+        b"2026-10-21;-10915;STEAMGAMES.COM;F9\n2026-10-20;-10915;PADARIA\n",
+    )
+    assert data["rows"][0]["category_id"] == cat
+    patch(client, f"{URL}/{saved['id']}", {"expected_revision": 1, "category_id": 1})
+    batch_id = data["batch"]["id"]
+    decision = patch(
+        client,
+        f"/api/imports/{batch_id}/rows/2",
+        {"expected_revision": data["batch"]["revision"], "decision": "distinta"},
+    )
+    assert decision["row_number"] == 2
+    # Confirmar sem reler a prévia não aprova a mudança da primeira linha.
+    error = post(
+        client,
+        f"/api/imports/{batch_id}/commit",
+        {"expected_revision": data["batch"]["revision"] + 1},
+        409,
+    )
+    assert error["code"] == "preview_stale"
+    assert client.get("/api/money/transactions").json()["items"] == [original]
+    assert client.get(f"/api/imports/{batch_id}").json()["rows"][0] == data["rows"][0]
+    with closing(get_conn(db_path)) as con:
+        assert (
+            con.execute(
+                "SELECT category_rule_revision FROM import_row"
+                " WHERE batch_id = ? AND row_number = 1",
+                (batch_id,),
+            ).fetchone()[0]
+            == 1
+        )
+
+
+@pytest.mark.parametrize("leg", ["out", "in"])
+@pytest.mark.parametrize("state", ["confirmada", "proposta"])
+def test_correction_of_confirmed_transfer_leg_does_not_offer_rule(client, db_path, leg, state):
+    cat = setup_money(client)
+    other = post(client, "/api/money/accounts", {**CORRENTE, "name": "Outra conta"})
+    tx = transaction(
+        client,
+        account_id=1 if leg == "out" else other["id"],
+        description="PIX ENTRE CONTAS",
+        amount_cents=-10915 if leg == "out" else 10915,
+        kind="despesa" if leg == "out" else "receita",
+    )
+    if leg == "in":
+        cat = next(
+            c["id"] for c in client.get("/api/money/categories").json() if c["type"] == "receita"
+        )
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "INSERT INTO transfer(from_account_id, to_account_id, amount_cents,"
+            " out_transaction_id, in_transaction_id, kind, state)"
+            " VALUES (1, ?, 10915, ?, ?, 'propria', ?)",
+            (
+                other["id"],
+                tx["id"] if leg == "out" else None,
+                tx["id"] if leg == "in" else None,
+                state,
+            ),
+        )
+    updated = patch(
+        client, f"/api/money/transactions/{tx['id']}", {"expected_revision": 1, "category_id": cat}
+    )
+    assert updated["category_id"] == cat
+    assert (updated["rule_suggestion"] is None) == (state == "confirmada")
+    assert client.get(URL).json() == []
+
+
+@pytest.mark.parametrize("priority", [100, 1, 0])
+def test_saved_correction_suggestion_precedes_matching_rule_when_possible(
+    client, db_path, monkeypatch, priority
+):
+    cat = setup_money(client)
+    previous = rule(client, cat, priority=priority)
+    data = imported(client, db_path, monkeypatch)
+    commit_import(db_path, data["batch"]["id"])
+    tx = client.get("/api/money/transactions").json()["items"][0]
+    corrected = patch(
+        client, f"/api/money/transactions/{tx['id']}", {"expected_revision": 1, "category_id": 1}
+    )
+    assert len(client.get(URL).json()) == 1
+    saved = post(client, URL, corrected["rule_suggestion"])
+    future = imported(client, db_path, monkeypatch, b"2026-10-21;-10915;STEAMGAMES.COM;F2\n")
+    if priority > 0:
+        assert future["rows"][0]["category_id"] == 1
+        assert future["rows"][0]["category_rule_id"] == saved["id"]
+    else:
+        # No limite zero, o desempate por ID exige editar a regra anterior explicitamente.
+        assert future["rows"][0]["category_rule_id"] == previous["id"]

@@ -450,7 +450,8 @@ def decide_row(
         "UPDATE import_batch SET revision = revision + 1, updated_at = ? WHERE id = ?",
         (now_iso(), batch_id),
     )
-    category_rules.categorize_preview(con, batch_id)
+    # O PATCH devolve só esta linha; as demais mantêm a prévia já vista pelo usuário.
+    category_rules.categorize_preview(con, batch_id, row_number=row_number)
     updated = fetch_one(
         con, "SELECT * FROM import_row WHERE batch_id = ? AND row_number = ?", batch_id, row_number
     )
