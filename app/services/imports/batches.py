@@ -756,14 +756,20 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
         installment_dependents, installment_months = installments.undo_dependencies(
             con, plan.void_ids
         )
+        plan.dependent = int(dependents) + installment_dependents
+        months.update(installment_months)
+        plan.closed_months = closed_months(con, months)
+    changed_ids = set(plan.void_ids) | {
+        transaction_id for _, transaction_id, _ in plan.restore_rows
+    }
+    if changed_ids:
+        marks = ",".join("?" * len(changed_ids))
         closed_statements = con.execute(
             "SELECT COUNT(*) FROM [transaction] t JOIN invoice i ON i.id = t.invoice_id"
             f" WHERE t.id IN ({marks}) AND i.statement_status = 'fechada'",
-            tuple(plan.void_ids),
+            tuple(changed_ids),
         ).fetchone()[0]
-        plan.dependent = int(dependents) + installment_dependents + int(closed_statements)
-        months.update(installment_months)
-        plan.closed_months = closed_months(con, months)
+        plan.dependent += int(closed_statements)
     return plan
 
 

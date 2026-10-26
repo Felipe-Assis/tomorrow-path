@@ -46,7 +46,8 @@ def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[Transf
     result = [TransferSuggestion.model_validate(dict(row)) for row in rows]
     # A descrição do extrato reconhece a operação, mas a conta de destino exige escolha.
     pending = con.execute(
-        "SELECT t.* FROM [transaction] t WHERE t.kind = 'transferencia'"
+        "SELECT t.*, a.kind AS account_kind FROM [transaction] t"
+        " JOIN account a ON a.id = t.account_id WHERE t.kind = 'transferencia'"
         " AND t.review_state = 'pendente' AND t.voided_at IS NULL"
         " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id OR"
         " in_transaction_id = t.id)"
@@ -58,14 +59,22 @@ def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[Transf
         reason = recognized_reason(row["description_normalized"])
         if reason is None:
             continue
-        kind = "investimento" if reason == "investimento" else "cartao"
+        outgoing = row["amount_cents"] < 0
+        if reason == "pagamento_fatura":
+            if row["account_kind"] == "cartao" and not outgoing:
+                kind = "corrente"
+            elif row["account_kind"] == "corrente" and outgoing:
+                kind = "cartao"
+            else:
+                continue
+        else:
+            kind = "investimento"
         for account in con.execute(
             "SELECT id FROM account WHERE kind = ? AND archived_at IS NULL AND id <> ? ORDER BY id",
             (kind, row["account_id"]),
         ):
             if len(result) >= stop:
                 break
-            outgoing = row["amount_cents"] < 0
             result.append(
                 TransferSuggestion.model_validate(
                     dict(

@@ -160,7 +160,12 @@ def update_purchase(con: sqlite3.Connection, purchase_id: int, body: PurchasePat
         + " WHERE id = ?",
         (*changes.values(), purchase_id),
     )
-    if body.model_fields_set & {"total_count", "total_cents", "first_month", "quality"}:
+    if body.cancelled is False or body.model_fields_set & {
+        "total_count",
+        "total_cents",
+        "first_month",
+        "quality",
+    }:
         revalidate_forecasts(con, purchase_id)
     row = fetch_one(con, "SELECT * FROM installment_purchase WHERE id = ?", purchase_id)
     assert row is not None

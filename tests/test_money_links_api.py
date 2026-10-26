@@ -10,13 +10,156 @@ from app.services.imports.readers import READERS, ParsedDocument
 from core.imports.normalized import NormalizedRow
 from core.money.consolidation import FlowEntry, month_totals
 from core.money.types import ReviewState, TransactionKind
+from tests.test_imports_service import commit, parse_lines, preview
 from tests.test_money_api import CARTAO, CORRENTE, HEADERS, patch, post  # noqa: F401
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
 from tests.test_money_links_followups import tx
+from tests.test_money_links_imports import parcel_reader
 
 client = money_client
 db_path = money_db_path
+
+
+@pytest.mark.parametrize(
+    "changes,expected",
+    [
+        ({"total_count": 4}, [(3, "2026-11", 15790), (4, "2026-12", 15790)]),
+        ({"total_cents": 60001}, [(3, "2026-11", 20000)]),
+        ({"first_month": "2026-10"}, [(3, "2026-12", 15790)]),
+    ],
+)
+def test_reactivate_purchase_rebuilds_forecasts(client, db_path, monkeypatch, changes, expected):
+    accounts(client)
+    monkeypatch.setitem(READERS, "ofx", parcel_reader)
+    commit(db_path, preview(db_path, b"2", account_id=2))
+    url = "/api/money/installment-purchases/1"
+    observed = client.get("/api/money/installments?from=2026-10&to=2026-10").json()[0]
+    patch(client, url, {"expected_revision": 1, "cancelled": True})
+    patch(client, url, {"expected_revision": 2, **changes})
+    patch(client, url, {"expected_revision": 3, "cancelled": False})
+    future = client.get("/api/money/installments?from=2026-11&to=2026-12").json()
+    assert [(i["number"], i["expected_month"], i["obligation_cents"]) for i in future] == expected
+    october = client.get("/api/money/installments?from=2026-10&to=2026-10").json()
+    assert next(i for i in october if i["id"] == observed["id"]) == observed
+
+
+@pytest.mark.parametrize("closed_month", ["2026-10", "2026-11", "2026-12"])
+def test_reactivate_purchase_checks_affected_months_atomically(
+    client, db_path, monkeypatch, closed_month
+):
+    accounts(client)
+    monkeypatch.setitem(READERS, "ofx", parcel_reader)
+    commit(db_path, preview(db_path, b"2", account_id=2))
+    url = "/api/money/installment-purchases/1"
+    patch(client, url, {"expected_revision": 1, "cancelled": True})
+    patch(client, url, {"expected_revision": 2, "total_count": 4})
+    with closing(get_conn(db_path)) as con, con:
+        before_purchase = tuple(con.execute("SELECT * FROM installment_purchase").fetchone())
+        before_rows = [tuple(r) for r in con.execute("SELECT * FROM installment ORDER BY id")]
+        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY, state TEXT)")
+        con.execute("INSERT INTO month_close VALUES(?, 'fechado')", (closed_month,))
+    result = patch(client, url, {"expected_revision": 3, "cancelled": False}, 409)
+    assert result["code"] == "month_closed"
+    with closing(get_conn(db_path)) as con:
+        assert (
+            tuple(con.execute("SELECT * FROM installment_purchase").fetchone()) == before_purchase
+        )
+        assert [
+            tuple(r) for r in con.execute("SELECT * FROM installment ORDER BY id")
+        ] == before_rows
+
+
+@pytest.mark.parametrize("another_card", [False, True])
+def test_card_payment_first_suggests_current_account(client, db_path, monkeypatch, another_card):
+    accounts(client)
+    if another_card:
+        post(client, "/api/money/accounts", {**CARTAO, "name": "Outro cartão sintético"})
+
+    def payment_reader(data):
+        return ParsedDocument(
+            rows=[
+                NormalizedRow(
+                    date(2026, 11, 1),
+                    431280,
+                    "PAGAMENTO RECEBIDO",
+                    "PAGAMENTO RECEBIDO",
+                    kind=TransactionKind.transferencia,
+                )
+            ],
+            namespace="teste:cartao",
+            parser_version="sintetico-1",
+            competence_month="2026-11",
+        )
+
+    monkeypatch.setitem(READERS, "ofx", payment_reader)
+    commit(db_path, preview(db_path, b"pagamento sintetico", account_id=2))
+    entries = client.get("/api/money/transactions").json()["items"]
+    assert len(entries) == 1
+    incoming = entries[0]
+    assert (incoming["kind"], incoming["review_state"]) == ("transferencia", "pendente")
+    response = client.get("/api/money/transfer-suggestions")
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "from_account_id": 1,
+            "to_account_id": 2,
+            "amount_cents": 431280,
+            "out_transaction_id": None,
+            "in_transaction_id": incoming["id"],
+            "reason": "pagamento_fatura",
+        }
+    ]
+    assert client.get("/api/money/transfer-suggestions").json() == response.json()
+    with closing(get_conn(db_path)) as con:
+        assert con.execute("SELECT COUNT(*) FROM transfer").fetchone()[0] == 0
+    assert client.get("/api/money/transactions").json()["items"] == entries
+
+
+@pytest.mark.parametrize("mixed_batch", [False, True])
+def test_undo_fitid_restore_with_closed_invoice_is_atomic(
+    client, db_path, monkeypatch, mixed_batch
+):
+    accounts(client)
+    inv = invoice(client)
+    monkeypatch.setitem(READERS, "csv", lambda data: parse_lines(data, "csv:077"))
+    monkeypatch.setitem(READERS, "ofx", lambda data: parse_lines(data, "ofx:077"))
+    commit(db_path, preview(db_path, b"2026-10-20;-1000;COMPRA SINTETICA", fmt="csv", account_id=2))
+    content = b"2026-10-20;-1000;COMPRA SINTETICA;SYNTH1"
+    if mixed_batch:
+        content += b"\n2026-11-02;-2000;OUTRA COMPRA SINTETICA;SYNTH2"
+    batch_id = preview(db_path, content, account_id=2)
+    batch = commit(db_path, batch_id)
+    assert batch.changed_count == 1
+    assert batch.created_count == int(mixed_batch)
+    inv = client.get(f"/api/money/invoices/{inv['id']}").json()
+    patch(
+        client,
+        f"/api/money/invoices/{inv['id']}",
+        {
+            "expected_revision": inv["revision"],
+            "statement_status": "fechada",
+        },
+    )
+    entries = client.get("/api/money/transactions").json()["items"]
+    response = client.post(f"/api/imports/{batch_id}/undo-preview", headers=HEADERS)
+    assert response.status_code == 200
+    plan = response.json()
+    result = post(
+        client,
+        f"/api/imports/{batch_id}/undo",
+        {
+            "expected_revision": batch.revision,
+        },
+        409,
+    )
+    assert result["code"] == "undo_dependency"
+    assert plan["can_undo"] is False
+    assert plan["restore_count"] == 1
+    assert plan["dependent_count"] == 1
+    assert plan["void_count"] == int(mixed_batch)
+    assert client.get("/api/money/transactions").json()["items"] == entries
+    assert client.get(f"/api/imports/{batch_id}").json()["batch"]["state"] == "committed"
 
 
 def test_unlink_transfer_used_by_investment_movement_returns_conflict(client, db_path):
