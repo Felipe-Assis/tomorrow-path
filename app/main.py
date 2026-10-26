@@ -25,6 +25,7 @@ from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
 from app.routers.settings import router as settings_router
 from app.routers.time_tasks import router as tasks_router
+from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
 from app.settings import Settings
 
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(money_invoices_router)
     app.include_router(money_limits_router)
     app.include_router(settings_router)
+    app.include_router(weather_router)
     app.include_router(money_transfers_router)
     app.include_router(money_rules_router)
     app.include_router(investments_router)

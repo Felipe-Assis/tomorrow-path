@@ -21,6 +21,7 @@ _MIGRATIONS = [
     (12, _PENDING / "money_links.sql"),
     (13, _PENDING / "money_limits.sql"),
     (14, _PENDING / "settings_preferences.sql"),
+    (15, _PENDING / "weather.sql"),
 ]
 
 

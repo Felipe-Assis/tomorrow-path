@@ -1,0 +1,15 @@
+{
+  "latitude": -22.91,
+  "longitude": -43.17,
+  "timezone": "America/Sao_Paulo",
+  "current": {"time": "2026-10-26T08:00", "temperature_2m": 24, "weather_code": 0, "cloud_cover": 10, "precipitation": 0, "visibility": 10000, "is_day": 1},
+  "hourly": {
+    "time": ["2026-10-26T08:00", "2026-10-26T09:00", "2026-10-26T22:00", "2026-10-27T00:00"],
+    "temperature_2m": [24, 25, 22, 21],
+    "weather_code": [0, 2, 0, 61],
+    "cloud_cover": [10, 40, 5, 100],
+    "precipitation": [0, 0, 0, 0.5],
+    "visibility": [10000, 9000, 10000, 8000],
+    "is_day": [1, 1, 0, 0]
+  }
+}

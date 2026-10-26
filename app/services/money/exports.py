@@ -50,6 +50,7 @@ EXPORT_TABLES = (
     "task",
     "transaction",
     "transfer",
+    "weather_cache",
 )
 
 
