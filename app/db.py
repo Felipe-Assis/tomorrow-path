@@ -6,12 +6,12 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 _PENDING = Path(__file__).parent / "migrations" / "pending"
-# Números provisórios: imports.sql (WP 1.2) entra como 3 porque a 1.13 não está neste branch;
-# a 1.13 usa 3 e o orquestrador renumera a importação para 4 no merge.
 _MIGRATIONS = [
     (1, _PENDING / "foundation.sql"),
     (2, _PENDING / "money.sql"),
-    (3, _PENDING / "imports.sql"),
+    (3, _PENDING / "settings.sql"),
+    (4, _PENDING / "rooms.sql"),
+    (5, _PENDING / "imports.sql"),
 ]
 
 

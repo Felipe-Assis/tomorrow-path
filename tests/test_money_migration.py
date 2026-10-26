@@ -28,9 +28,7 @@ def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "money.db"
     init_db(path)
     with closing(get_conn(path)) as con:
-        # Versão relativa: migrações posteriores (1.2, 1.13) entram depois desta.
-        money_version = next(v for v, file in _MIGRATIONS if file.name == "money.sql")
-        assert con.execute("PRAGMA user_version").fetchone()[0] >= money_version
+        assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {
             "account",

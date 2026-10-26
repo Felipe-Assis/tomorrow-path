@@ -37,9 +37,9 @@ def test_migration_follows_money_and_keeps_foreign_keys_clean(tmp_path):
     assert versions == list(range(1, len(versions) + 1))
     money_version = next(v for v, file in _MIGRATIONS if file.name == "money.sql")
     imports_version = next(v for v, file in _MIGRATIONS if file.name == "imports.sql")
-    assert imports_version == money_version + 1
+    assert imports_version > money_version
     path = tmp_path / "imports.db"
-    init_db(path, migrations=[(n, f.read_text(encoding="utf-8")) for n, f in _MIGRATIONS[:2]])
+    init_db(path, migrations=[(n, f.read_text(encoding="utf-8")) for n, f in _MIGRATIONS[:imports_version - 1]])
     init_db(path)
     with closing(get_conn(path)) as con:
         assert con.execute("PRAGMA user_version").fetchone()[0] == imports_version

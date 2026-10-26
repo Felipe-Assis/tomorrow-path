@@ -129,10 +129,9 @@ def test_database_migration_is_atomic(tmp_path):
     db = importlib.import_module("app.db")
     path = tmp_path / "test.db"
     db.init_db(path)
-    # Versão relativa: cada WP com migração acrescenta uma entrada em `_MIGRATIONS`.
-    current = len(db._MIGRATIONS)
+    current_version = db._MIGRATIONS[-1][0]
     with closing(db.get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == current
+        assert con.execute("PRAGMA user_version").fetchone()[0] == current_version
         assert con.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         con.execute("INSERT INTO job(kind, dedup_key, status) VALUES ('teste', 'a', 'queued')")
@@ -141,11 +140,14 @@ def test_database_migration_is_atomic(tmp_path):
         db.init_db(
             path,
             migrations=[
-                (current + 1, "CREATE TABLE partial(id INTEGER); INSERT INTO missing VALUES(1);")
+                (
+                    current_version + 1,
+                    "CREATE TABLE partial(id INTEGER); INSERT INTO missing VALUES(1);",
+                )
             ],
         )
     with closing(db.get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == current
+        assert con.execute("PRAGMA user_version").fetchone()[0] == current_version
         assert con.execute("SELECT kind FROM job").fetchone()[0] == "teste"
         assert con.execute("SELECT name FROM sqlite_master WHERE name='partial'").fetchone() is None
 
