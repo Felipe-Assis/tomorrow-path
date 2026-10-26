@@ -103,3 +103,13 @@ Também na 1.13: `position.applied_cents?` guarda o "Valor Aplicado" do Tesouro 
 - Draft aprovado: `docs/design/drafts/investimentos.html` (crítica `critica-d6-v5.md`).
 
 [Índice](README.md)
+
+## Ajustes de 26/10/2026 (WP 1.14 e 1.15)
+
+- OKX: depósito ou saque de cripto muda a quantidade, mas não entra no guardado, que conta só reais que entraram ou saíram. A prévia avisa "entrada sem valor em reais".
+- OKX: uma movimentação por Order id do Trading History, do tipo conversão (aceite literal da WP 1.15).
+- OKX: CSVs que se sobrepõem são deduplicados pelos IDs de origem, guardados numa tabela auxiliar.
+- B3: renda fixa entra somada por emissor, indexador e vencimento; o lote individual não é guardado.
+- B3: fundo sem classe clara entra como "outro" e a prévia pede a classificação.
+- B3: uma aba ausente no arquivo significa "sem informação", nunca posição zero.
+

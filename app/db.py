@@ -16,6 +16,7 @@ _MIGRATIONS = [
     (7, _PENDING / "imports.sql"),
     (8, _PENDING / "investments.sql"),
     (9, _PENDING / "category_rules.sql"),
+    (10, _PENDING / "okx_imports.sql"),
 ]
 
 
