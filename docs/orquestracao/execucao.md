@@ -42,3 +42,6 @@ Pendências abertas:
 - 2.2 APROVADA na segunda revisão. Para a 2.5: M3 (faixa do Anotar acima do h1), B9 'Tarefa guardada.' continua anunciado depois de trocar de página, B10 alerta 4xx antigo depois do Esc, B11 Esc guarda o rascunho mas o botão descarta.
 - 2.4 integrada. Decisões da correção: trocar para diário começa hoje; início no passado = 422 before_today; manchete 'Hoje teve Caminhada.' (sem flexão de gênero); M5 é guarda no cliente. Baixos B1-B11 no relatório da 2.4 (levar para a 2.12).
 - e2e celular instável: shell.spec.ts:90/107 (atalho com foco em campo criado por evaluate; corrida de foco). A 3.1 investiga e corrige o teste.
+- Várias worktrees rodando e2e ao mesmo tempo esgotam portas efêmeras do Windows (net::ERR_NO_BUFFER_SPACE). Não é falha de código: repetir depois de alguns minutos; o gate do main é a referência.
+- 1.15: depósito/saque de cripto muda a posição mas não conta no guardado (ADR-11), com aviso 'entrada sem valor em reais'; CSVs sobrepostos deduplicados por ID de origem (tabela auxiliar).
+- 1.7 integrada após correção dos médios com testes de regressão, sem segunda revisão (política de economia). Limitação: prioridade 0 em conflito exige ajuste manual da regra anterior.
