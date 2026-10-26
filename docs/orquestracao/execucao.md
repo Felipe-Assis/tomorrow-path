@@ -33,7 +33,7 @@ Pendências abertas:
 - 0.4 revisão APROVADA com 2 médios para resolver na integração: (M1) os blobs são LF; o README e o esperado não devem afirmar CRLF, e os leitores aceitam os dois; (M2) a aba Renda Fixa tem 17 colunas e o formato real tem 19 (2 sem nome): registrar nos Limites do README.
 - 2.3 APROVADA (0 alto, 0 médio). Baixos para a 2.5 e a 2.11: evento com fim antes do início é descartado em silêncio; estimativa negativa aceita; acordar = deitar vira 24 h; filtrar cancelados/recusados é dever de quem chama. O mypy não roda em tests/ (3 avisos de tipo em tests/test_capacity.py).
 - 0.3: o botão para ocultar/mover a barra lateral ficou para a 1.17 (Ajustes), como o implementador documentou.
-- 2.2 entrega tarefas sem área/classe; a 3.1 acrescenta `task.area_id` (cor da classe) e o seletor quando a tabela de áreas existir.
+- 2.2 entrega tarefas sem área/classe; a 3.1 acrescenta `task.area_id` (cor da classe) na API; o seletor na captura fica para a 2.5 e a 3.7.
 - 0.3 APROVADA na segunda revisão. Baixo para a 1.17: com localStorage bloqueado, o botão de atalhos em Ajustes mostra 'ligado' com os atalhos desligados.
 - 1.1 APROVADA na segunda revisão e integrada (money.sql = versão 2). Baixos para a 1.6: N2 baixar total_count abaixo de uma parcela existente não é bloqueado; N3 duas linhas de IOF podem apontar para a mesma compra; B4-B10 do relatório da 1.1.
 - A tabela `settings` (03 §4.4, singleton com `revision`) nasce na 3.5, em `settings.sql` própria, só com `reading_reader_id`; fuso, janelas, margem e previsões entram com 2.11, 1.17 e 1.8, sem recriar a tabela.
@@ -41,4 +41,4 @@ Pendências abertas:
 - 3.5 APROVADA. Para a 3.7: M1 datas como 'hoje/ontem às' (04 §3.6); baixos: título grudado no texto, reader_not_found mostrado como versão incompatível, reader_id enorme dá 500, exceção fora do httpx consome a tentativa.
 - 2.2 APROVADA na segunda revisão. Para a 2.5: M3 (faixa do Anotar acima do h1), B9 'Tarefa guardada.' continua anunciado depois de trocar de página, B10 alerta 4xx antigo depois do Esc, B11 Esc guarda o rascunho mas o botão descarta.
 - 2.4 integrada. Decisões da correção: trocar para diário começa hoje; início no passado = 422 before_today; manchete 'Hoje teve Caminhada.' (sem flexão de gênero); M5 é guarda no cliente. Baixos B1-B11 no relatório da 2.4 (levar para a 2.12).
-- e2e celular falhou uma vez no main (51cbea4) e passou em duas repetições: teste instável sob carga das outras worktrees; investigar no WP de docs/verificação da fase 1 se repetir.
+- e2e celular instável: shell.spec.ts:90/107 (atalho com foco em campo criado por evaluate; corrida de foco). A 3.1 investiga e corrige o teste.
