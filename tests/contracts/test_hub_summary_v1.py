@@ -108,16 +108,11 @@ def erros(validador: Draft202012Validator, payload: Any) -> list[str]:
 
 def tamanho_em_bytes(payload: Any) -> int:
     """Tamanho da resposta como a sala a serve: JSON compacto em UTF-8, sem escapar acentos."""
-    return len(
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    )
+    return len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
 
 def exemplos() -> dict[str, Any]:
-    return {
-        nome: carregar_json(EXEMPLOS_DIR / f"{nome}.json")
-        for nome in ("reading", "gaming")
-    }
+    return {nome: carregar_json(EXEMPLOS_DIR / f"{nome}.json") for nome in ("reading", "gaming")}
 
 
 def vetores() -> list[tuple[str, dict[str, Any]]]:
@@ -385,11 +380,7 @@ def test_resposta_acima_de_64_kib_e_recusada() -> None:
 def _rodar_sem_pytest() -> int:
     import traceback
 
-    testes = [
-        (n, f)
-        for n, f in sorted(globals().items())
-        if n.startswith("test_") and callable(f)
-    ]
+    testes = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     falhas = 0
     for nome, funcao in testes:
         try:
