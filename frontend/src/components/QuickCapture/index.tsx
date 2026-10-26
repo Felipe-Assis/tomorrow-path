@@ -34,11 +34,14 @@ export default function QuickCapture() {
   const { pathname } = useLocation();
   const mutation = useMutation({ mutationFn: createTask, retry: false });
 
+  // No Hoje o "+ Anotar" fica na linha da data (M3 da 2.2) e chama esta folha por "tp:anotar".
+  const anchor = () => trigger.current ?? document.querySelector<HTMLElement>("[aria-controls=quick-capture]");
+
   function open() {
     if (document.querySelector("dialog[open]")) return;
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : trigger.current;
+    opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : anchor();
     setNotice("");
-    const box = trigger.current?.getBoundingClientRect();
+    const box = (opener.current ?? anchor())?.getBoundingClientRect();
     if (box) {
       dialog.current?.style.setProperty("--capture-top", `${box.bottom}px`);
       dialog.current?.style.setProperty("--capture-right", `${Math.max(0, innerWidth - box.right)}px`);
@@ -50,9 +53,15 @@ export default function QuickCapture() {
 
   function restoreFocus() {
     setOpened(false);
+    // Esc, "Fechar sem guardar" e a troca de página descartam o rascunho do mesmo jeito (B10, B11);
+    // só a tentativa de resultado incerto fica para repetir com o mesmo id.
+    if (attempt === null) {
+      setTitle(""); setWhen("Hoje"); setEstimate(null);
+      mutation.reset();
+    }
     const target = opener.current;
     if (target?.isConnected && target !== document.body) target.focus();
-    else trigger.current?.focus();
+    else anchor()?.focus();
   }
 
   useEffect(() => {
@@ -66,10 +75,13 @@ export default function QuickCapture() {
       open();
     }
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    document.addEventListener("tp:anotar", open);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("tp:anotar", open); };
   }, []);
 
-  useEffect(() => { dialog.current?.close(); }, [pathname]);
+  // A confirmação "Tarefa guardada." não segue para a próxima página (B9).
+  useEffect(() => { dialog.current?.close(); setNotice(""); }, [pathname]);
+  const inline = pathname === "/hoje";
 
   function discard() {
     setTitle(""); setWhen("Hoje"); setEstimate(null); setAttempt(null);
@@ -98,11 +110,11 @@ export default function QuickCapture() {
 
   return (
     <div className="quick-capture">
-      <div className="quick-capture__bar">
+      <div className={inline ? "quick-capture__bar quick-capture__bar--inline" : "quick-capture__bar"}>
         <span role="status">{notice}</span>
-        <Button ref={trigger} aria-keyshortcuts="N" aria-expanded={opened} aria-controls="quick-capture" onClick={open}>
+        {!inline && <Button ref={trigger} aria-keyshortcuts="N" aria-expanded={opened} aria-controls="quick-capture" onClick={open}>
           <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Anotar
-        </Button>
+        </Button>}
       </div>
       <dialog id="quick-capture" ref={dialog} className="quick-capture__dialog" aria-labelledby="capture-title" onClose={restoreFocus}
         onCancel={(event) => { if (mutation.isPending) event.preventDefault(); }}>

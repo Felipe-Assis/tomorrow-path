@@ -30,6 +30,16 @@ async function graves(page: Page) {
   return violations.filter((item) => item.impact === "serious" || item.impact === "critical").map((item) => item.id);
 }
 
+async function hojeVazioANoite(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-10-24T23:50:00-03:00"));
+  await page.route("**/api/rituals/today", (route) => route.fulfill({ json: {
+    date: "2026-10-24", window: null, sleep_enabled: false, night: null,
+    margin_pct: 30, margin_offer: false, calendar_coverage: false, calendar_connected: false,
+    capacity: null, events: [], tasks: [], carried: [], invoices: [], previous_open_on: null, close_state: null,
+  } }));
+  await page.route("**/api/rituals/today/visit", (route) => route.fulfill({ json: { previous_open_on: null } }));
+}
+
 for (const tema of ["light", "dark"] as const) {
   test(`toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (${tema})`, async ({ page }, info) => {
     test.setTimeout(120_000);
@@ -42,6 +52,8 @@ for (const tema of ["light", "dark"] as const) {
         await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
         await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
       } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum arquivo importado.");
+      // Hoje e Encerramento (2.5) mostram o dia sem tarefas, não o estado vazio genérico.
+      else if (rota.startsWith("/hoje")) await expect(page.locator(".next-step"), rota).toBeVisible();
       // Telas de Dinheiro da 1.10 leem o banco do e2e, que outros testes já podem ter preenchido (contas,
       // e as categorias padrão da migração): vale o estado vazio ou a tela com dados, nunca o carregando.
       else if (["/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites"].includes(rota)) {
@@ -70,9 +82,10 @@ for (const tema of ["light", "dark"] as const) {
 }
 
 test("a raiz abre o Hoje e o Mês abre o mês atual", async ({ page }) => {
+  await hojeVazioANoite(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/hoje$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Hoje" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Nenhuma tarefa ficou aberta hoje.", exact: true })).toBeVisible();
   await page.goto("/mes");
   await expect(page).toHaveURL(/\/mes\/\d{4}-\d{2}$/);
 });
@@ -120,7 +133,8 @@ test("atalhos 1, 2 e 3 levam a Hoje, Semana e Mês, fora de campo de texto", asy
   await page.keyboard.press("4");
   await expect(page).toHaveURL(/\/hoje$/);
   // A URL muda antes de o efeito da navegação levar o foco ao título.
-  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeFocused();
+  // Desde a 2.5 o h1 do Hoje é a manchete do dia, não a palavra "Hoje".
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.evaluate(() => {
     const campo = document.createElement("input");
     campo.setAttribute("aria-label", "Campo de teste");
@@ -173,7 +187,8 @@ test("trocar de tela pela navegação leva o foco ao título, que é anunciado (
 
 test("atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17)", async ({ page }) => {
   await page.goto("/hoje");
-  await page.getByRole("link", { name: "Importar arquivo" }).focus();
+  // Desde a 2.5 o Hoje é a tela de verdade: a ação que some é um link do apoio.
+  await page.getByRole("link", { name: "Ver todas as tarefas" }).focus();
   await page.keyboard.press("2");
   const titulo = page.getByRole("heading", { level: 1, name: "Semana" });
   await expect(titulo).toBeFocused();
@@ -221,6 +236,7 @@ test("o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarr
 });
 
 test("Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar", async ({ page }) => {
+  await hojeVazioANoite(page);
   await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
   let solta = () => {};
   const segura = new Promise<void>((resolve) => { solta = resolve; });
@@ -229,5 +245,5 @@ test("Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarre
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.locator("#root").innerHTML()).toBe("");
   solta();
-  await expect(page.getByRole("heading", { level: 1, name: "Hoje" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Nenhuma tarefa ficou aberta hoje.", exact: true })).toBeVisible();
 });

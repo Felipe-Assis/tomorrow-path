@@ -35,13 +35,6 @@ def delete_sleep(wake_date: date, con: Db) -> Response:
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
-@router.get("/rituals/today")
-def get_today(con: Db, today: Today, response: Response) -> TodayOut:
-    response.headers["Cache-Control"] = "no-store"
-    con.execute("BEGIN")
-    return sleep.today_snapshot(con, today)
-
-
 @router.put("/time/sleep/{wake_date}/margin")
 def choose_margin(
     wake_date: date, body: MarginChoice, con: Db, today: Today, response: Response

@@ -31,10 +31,10 @@ test("rotas do MVP seguem a tabela do 03 §7", () => {
   ]);
 });
 
-// Hábitos, calendário e as telas de Dinheiro da 1.10 têm dados do servidor; os testes delas ficam
-// no e2e (dinheiro.spec.ts). A fatura ainda é só o estado vazio.
+// Hábitos, calendário, Hoje, Encerramento e Dinheiro têm dados do servidor e testes no e2e.
+// A fatura ainda é só o estado vazio.
 for (const pattern of [
-  "/hoje", "/hoje/encerrar", "/semana",
+  "/semana",
   "/dinheiro/faturas/:id",
   "/tempo/agenda", "/tempo/tarefas",
   "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",

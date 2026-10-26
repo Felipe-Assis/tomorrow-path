@@ -13,6 +13,8 @@ import { currentMonth, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
 import Ajustes from "../views/Ajustes";
 import Investimentos from "../views/Investimentos";
+import Hoje from "../views/Hoje";
+import Encerramento from "../views/Hoje/Encerramento";
 import Contas from "../views/Dinheiro/Contas";
 import Lancamentos from "../views/Dinheiro/Lancamentos";
 import Categorias from "../views/Dinheiro/Categorias";
@@ -34,17 +36,6 @@ interface Placeholder {
 const IMPORTAR: EmptyStateAction = { label: "Importar extrato ou fatura", to: "/dinheiro/importar" };
 
 const placeholders: Placeholder[] = [
-  {
-    path: "/hoje", kicker: "Hoje", title: "Hoje", art: "01-hoje-dia-livre",
-    empty: "Comece pelo dinheiro",
-    text: "Importe um extrato da conta (OFX ou CSV) ou a fatura do cartão em PDF. Agenda e salas você conecta depois, em Ajustes.",
-    action: { label: "Importar arquivo", to: "/dinheiro/importar" },
-  },
-  {
-    path: "/hoje/encerrar", kicker: "Hoje", title: "Encerrar o dia", art: "01-hoje-dia-livre",
-    empty: "Nada para encerrar ainda",
-    text: "O encerramento mostra as tarefas e os hábitos do dia. Eles aparecem aqui quando houver tarefas e hábitos no TomorrowPath.",
-  },
   {
     path: "/semana", kicker: "Semana", title: "Semana", art: "01-hoje-dia-livre",
     empty: "A semana ainda está vazia",
@@ -169,6 +160,8 @@ export default function AppRoutes() {
       <Route path="/" element={<Navigate to="/hoje" replace />} />
       <Route path="/mes" element={<CurrentMonth />} />
       <Route path="/mes/:month" element={<MonthView />} />
+      <Route path="/hoje" element={<Hoje />} />
+      <Route path="/hoje/encerrar" element={<Encerramento />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
       {placeholders.map((item) => (
