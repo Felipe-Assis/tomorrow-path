@@ -2,6 +2,8 @@ import importlib.util
 import threading
 from contextlib import closing
 
+import pytest
+
 from app.db import get_conn, init_db
 
 
@@ -69,6 +71,59 @@ def test_restart_marks_unfinished_jobs_and_failure_is_safe(tmp_path, caplog):
                 ("failed", "interrupted"),
                 ("failed", "job_failed"),
             ]
+        assert "payload-sintetico-confidencial" not in caplog.text
+    finally:
+        queue.stop()
+
+
+@pytest.mark.parametrize("failure", ["running", "succeeded", "failed", "invalid_result"])
+def test_database_error_does_not_stop_worker(tmp_path, failure, caplog, monkeypatch):
+    cls = queue_class()
+    path = tmp_path / "jobs.db"
+    init_db(path)
+    if failure != "invalid_result":
+        with closing(get_conn(path)) as con:
+            con.executescript(f"""
+                CREATE TRIGGER reject_transition BEFORE UPDATE ON job
+                WHEN NEW.dedup_key='bad' AND NEW.status='{failure}'
+                BEGIN SELECT RAISE(ABORT, 'payload-sintetico-confidencial'); END;
+            """)
+    # Capturar a morte da thread sem deixar o aviso do pytest esconder a regressão.
+    crashes = []
+    monkeypatch.setattr(threading, "excepthook", crashes.append)
+    completed = threading.Event()
+
+    def bad(job):
+        if failure == "failed":
+            raise ValueError("payload-sintetico-confidencial")
+        return {} if failure == "invalid_result" else 1
+
+    def good(job):
+        completed.set()
+        return 42
+
+    queue = cls(path)
+    queue.start()
+    try:
+        bad_id = queue.submit("teste", "bad", bad)
+        good_id = queue.submit("teste", "good", good)
+        assert completed.wait(5), "O worker não processou o próximo job após erro do SQLite."
+        queue.join()
+        assert queue.worker.is_alive()
+        assert crashes == []
+        with closing(get_conn(path)) as con:
+            good_row = con.execute(
+                "SELECT status, result_id FROM job WHERE id=?", (good_id,)
+            ).fetchone()
+            assert tuple(good_row) == ("succeeded", 42)
+            bad_row = con.execute(
+                "SELECT status, error_code FROM job WHERE id=?", (bad_id,)
+            ).fetchone()
+            if failure != "failed":
+                assert tuple(bad_row) == ("failed", "job_failed")
+            else:
+                assert bad_row[0] == "running"
+                assert any(record.name == "app.jobs.queue" for record in caplog.records)
         assert "payload-sintetico-confidencial" not in caplog.text
     finally:
         queue.stop()

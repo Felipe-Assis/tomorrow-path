@@ -162,3 +162,77 @@ def test_secrets_use_one_service_and_memory_keyring():
     assert "teste-valor-em-memoria" not in repr(vault)
     vault.delete("google.refresh_token")
     assert vault.get("google.refresh_token") is None
+
+
+def test_500_logs_only_exception_type_and_operation_id(local_app, caplog):
+    import logging
+    from uuid import UUID
+
+    with (
+        caplog.at_level(logging.ERROR),
+        TestClient(local_app, base_url="http://127.0.0.1:8792") as client,
+    ):
+        response = client.get(
+            "/api/test-failure?private=payload-sintetico-confidencial",
+            headers={"X-Request-ID": "payload-sintetico-confidencial"},
+        )
+    assert response.status_code == 500
+    records = [record for record in caplog.records if record.name == "app.security"]
+    assert len(records) == 1
+    assert records[0].exception_type == "RuntimeError"
+    assert UUID(records[0].operation_id).version == 4
+    assert records[0].exception_type in records[0].getMessage()
+    assert records[0].operation_id in records[0].getMessage()
+    assert records[0].exc_info is None
+    assert "payload-sintetico-confidencial" not in response.text + repr(vars(records[0]))
+
+
+def test_nul_path_returns_client_error(local_app):
+    with TestClient(local_app, base_url="http://127.0.0.1:8792") as client:
+        response = client.get("/index.html%00")
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_path"
+
+
+@pytest.mark.parametrize("invalid_reference", [False, True])
+def test_table_rebuild_preserves_children_and_checks_references(tmp_path, invalid_reference):
+    from app.db import get_conn, init_db
+
+    path = tmp_path / "rebuild.db"
+    init_db(
+        path,
+        migrations=[
+            (
+                1,
+                """
+        CREATE TABLE parent(id INTEGER PRIMARY KEY);
+        CREATE TABLE child(id INTEGER PRIMARY KEY,
+            parent_id INTEGER REFERENCES parent(id) ON DELETE CASCADE);
+        INSERT INTO parent VALUES(1);
+        INSERT INTO child VALUES(10, 1), (20, 1);
+    """,
+            )
+        ],
+    )
+    migration = """
+        CREATE TABLE parent_new(id INTEGER PRIMARY KEY, name TEXT);
+        INSERT INTO parent_new(id) SELECT id FROM parent;
+        DROP TABLE parent;
+        ALTER TABLE parent_new RENAME TO parent;
+    """
+    if invalid_reference:
+        migration += "UPDATE child SET parent_id=999;"
+        with pytest.raises(sqlite3.IntegrityError):
+            init_db(path, migrations=[(2, migration)])
+    else:
+        init_db(path, migrations=[(2, migration)])
+    with closing(get_conn(path)) as con:
+        assert [tuple(row) for row in con.execute("SELECT * FROM child ORDER BY id")] == [
+            (10, 1),
+            (20, 1),
+        ]
+        assert con.execute("PRAGMA user_version").fetchone()[0] == (1 if invalid_reference else 2)
+        assert con.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert con.execute("PRAGMA foreign_key_check").fetchone() is None
+    with closing(get_conn(path.with_suffix(".bak-v1"))) as backup:
+        assert backup.execute("SELECT count(*) FROM child").fetchone()[0] == 2

@@ -49,7 +49,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if path == "api" or path.startswith("api/"):
             raise api_error(404, "not_found", "Recurso não encontrado.")
         # Validar antes de resolver: um UNC pode abrir SMB no Windows.
-        if path.startswith("/") or "\\" in path or ":" in path or ".." in path.split("/"):
+        if (
+            path.startswith("/")
+            or "\\" in path
+            or ":" in path
+            or "\0" in path
+            or ".." in path.split("/")
+        ):
             raise api_error(400, "invalid_path", "Caminho inválido.")
         root = config.frontend_dist_path.resolve()
         target = (root / path).resolve()

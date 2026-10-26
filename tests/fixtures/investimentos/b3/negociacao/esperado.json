@@ -1,0 +1,39 @@
+{
+  "arquivo": "b3-negociacao.sintetico.xlsx",
+  "moeda": "BRL",
+  "abas": {
+    "Negociação": {
+      "linhas_dados": 3,
+      "colunas": 9
+    }
+  },
+  "contagem_por_tipo": {
+    "Compra": 2,
+    "Venda": 1
+  },
+  "contagem_por_mercado": {
+    "Mercado à Vista": 1,
+    "Mercado Fracionário": 1,
+    "Futuro": 1
+  },
+  "valor_por_mercado_centavos": {
+    "Mercado à Vista": 123400,
+    "Mercado Fracionário": 8638,
+    "Futuro": 2000000
+  },
+  "compras_sem_futuro_centavos": 132038,
+  "quantidade_abcd3_sem_futuro": "107",
+  "codigos_normalizados": {
+    "ABCD3": "ABCD3",
+    "ABCD3F": "ABCD3"
+  },
+  "linhas_futuro_ignoradas_com_aviso": [
+    4
+  ],
+  "armadilhas": [
+    "Somar lote padrão e fracionário no mesmo ativo.",
+    "O futuro não entra no guardado; seu valor bruto fica separado."
+  ],
+  "origem": "docs/research/fixtures-extratos/b3-negociacao.sintetico.xlsx",
+  "data_copia": "2026-10-26"
+}
