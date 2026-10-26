@@ -1,8 +1,10 @@
 """Varre arquivos destinados ao git e linhas adicionadas no branch, sem ler .env."""
 
+import math
 import os
 import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 PATTERNS = {
@@ -15,7 +17,7 @@ PATTERNS = {
     "aws": re.compile(r"AKIA[A-Z0-9]{16}"),
 }
 ASSIGNMENT = re.compile(
-    r"""(?i)[\w-]*(?:api_key|apikey|secret|passphrase|password|senha|token|client_secret|OK-ACCESS-KEY)[\w-]*["']?\s*[:=]\s*["']([^"'\s]{16,})["']"""
+    r"""(?i)[\w-]*(?:api_key|apikey|secret|passphrase|password|senha|token|client_secret|OK-ACCESS-KEY)[\w-]*["']?\s*[:=]\s*(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"',;]+))"""
 )
 PLACEHOLDER = re.compile(r"(?i)teste|fake|exemplo|dummy|xxxx|^<.*>$")
 
@@ -35,9 +37,39 @@ def rules(line: str) -> list[str]:
     if re.search(r"nao-e-segredo:\s*\S.+", line):
         return []
     found = [name for name, pattern in PATTERNS.items() if pattern.search(line)]
-    if any(not PLACEHOLDER.search(match[1]) for match in ASSIGNMENT.finditer(line)):
+    if any(
+        secret_literal(next(value for value in match.groups() if value))
+        for match in ASSIGNMENT.finditer(line)
+    ):
         found.append("atribuicao")
     return found
+
+
+def secret_literal(value: str) -> bool:
+    if len(value) < 16 or PLACEHOLDER.search(value):
+        return False
+    # Exclui prosa, URLs e referências a código; inclui UUID, hexadecimal e base64.
+    if not re.fullmatch(r"[A-Za-z0-9_+/=-]+", value):
+        return False
+    if not re.search(r"[A-Za-z]", value) or not re.search(r"[0-9]", value):
+        return False
+    entropy = -sum((n / len(value)) * math.log2(n / len(value)) for n in Counter(value).values())
+    return entropy >= 3.5
+
+
+def decode_text(raw: bytes) -> str | None:
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    if b"\0" in raw:
+        return None
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Exportações bancárias usam ambos; latin-1 também preserva bytes indefinidos no cp1252.
+        try:
+            return raw.decode("cp1252")
+        except UnicodeDecodeError:
+            return raw.decode("latin-1")
 
 
 def inspect(path: str, text: str, start: int = 1) -> list[tuple[str, int, str]]:
@@ -68,22 +100,46 @@ def scan() -> tuple[list[tuple[str, int, str]], int, int]:
         if not target.is_file():
             continue
         raw = target.read_bytes()
-        if b"\0" in raw:
-            continue
         try:
-            content = raw.decode("utf-8-sig")
+            content = decode_text(raw)
         except UnicodeDecodeError:
+            findings.append((path, 0, "nao_lido"))
             continue
-        findings.extend(inspect(path, content))
+        if content is not None:
+            findings.extend(inspect(path, content))
     base = os.environ.get("TOMORROW_PATH_SCAN_BASE", "main")
     history = git(
-        "log", "--format=", "--no-ext-diff", "--no-renames", "--unified=0", "-p", f"{base}..HEAD"
+        "log",
+        "--format=commit %H",
+        "--no-ext-diff",
+        "--no-renames",
+        "--unified=0",
+        "-p",
+        f"{base}..HEAD",
     ).decode("utf-8", errors="replace")
     count = int(git("rev-list", "--count", f"{base}..HEAD"))
     path = ""
     number = 0
+    commit = ""
     for line in history.splitlines():
-        if line.startswith("+++ b/"):
+        if re.fullmatch(r"commit [0-9a-f]{40,64}", line):
+            commit = line.split()[1]
+        elif match := re.fullmatch(r"Binary files .+ and b/(.+) differ", line):
+            binary_path = match[1]
+            if env_file(binary_path):
+                findings.append((binary_path, 0, "env_no_git"))
+                continue
+            # Git não fornece linhas para UTF-16. Verifica essa versão inteira do texto.
+            raw = git("show", f"{commit}:{binary_path}")
+            if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+                try:
+                    content = decode_text(raw)
+                except UnicodeDecodeError:
+                    findings.append((binary_path, 0, "nao_lido"))
+                else:
+                    if content is not None:
+                        findings.extend(inspect(binary_path, content))
+        elif line.startswith("+++ b/"):
             path = line[6:]
         elif line.startswith("@@"):
             match = re.search(r"\+(\d+)", line)
