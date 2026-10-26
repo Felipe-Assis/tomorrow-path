@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**24 de 76 WPs integrados.**
+**26 de 76 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -29,11 +29,11 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.13 | 1 | Modelo de investimentos e contrato dos leitores | Fable; correção Astra | Astra | integrado |
 | 1.14 | 1 | Leitor do Relatório Consolidado mensal da B3 | Astra | Astra | integrado |
 | 1.15 | 1 | Leitor dos CSVs da OKX (Funding e Trading History) | Astra | Astra | integrado |
-| 1.16 | 1 | Tela Investimentos | Astra | Astra (código) + Opus (design) | correção em andamento |
+| 1.16 | 1 | Tela Investimentos | Astra | Astra (código) + Opus (design) | integrado |
 | 1.17 | 1 | Ajustes, base | Astra | Astra (código) + Opus (design) | integrado |
 | 1.18 | 1 | Calendário do mês e camada Vencimentos | Astra | Astra (código) + Opus (design) | integrado |
 | 1.19 | 1 | Docs da fase 1 | — | — | a fazer |
-| 1.20 | 1 | Rotas de importação de investimentos (B3 e OKX) | Astra | — | em andamento |
+| 1.20 | 1 | Rotas de importação de investimentos (B3 e OKX) | Astra | Astra | integrado |
 | 2.1 | 2 | Google Calendar só leitura | — | — | a fazer |
 | 2.2 | 2 | Tarefas locais e captura rápida | Astra | Opus | integrado |
 | 2.3 | 2 | Cálculo de capacidade do dia | Fable | Fable | integrado |
@@ -54,7 +54,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 3.6 | 3 | Metas de leitura e jogo; "lendo/jogando" no Hoje | — | — | a fazer |
 | 3.7 | 3 | Telas de Metas e Salas | — | — | a fazer |
 | 3.8 | 3 | Release do MVP | — | — | a fazer |
-| 3.9 | 3 | Meta ligada à carteira | — | — | a fazer |
+| 3.9 | 3 | Meta ligada à carteira | Astra | — | em andamento |
 | 3.10 | 3 | Docs da fase 3 e do MVP | — | — | a fazer |
 | V-1 | V1 | Meu Pluggy opcional | — | — | a fazer |
 | V-2 | V1 | Blocos de tempo numa agenda própria | — | — | a fazer |
