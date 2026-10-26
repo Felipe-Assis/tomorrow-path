@@ -14,6 +14,7 @@ _MIGRATIONS = [
     (3, _PENDING / "settings.sql"),
     (4, _PENDING / "rooms.sql"),
     (5, _PENDING / "tasks.sql"),
+    (6, _PENDING / "habits.sql"),
 ]
 
 

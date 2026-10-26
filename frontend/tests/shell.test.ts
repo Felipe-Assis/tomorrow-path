@@ -29,11 +29,12 @@ test("rotas do MVP seguem a tabela do 03 §7", () => {
   ]);
 });
 
+// /tempo/habitos já é a tela da 2.4, com dados do servidor: testes em habitos.test.ts e e2e.
 for (const pattern of [
   "/hoje", "/hoje/encerrar", "/semana", "/mes/:month",
   "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/:id", "/dinheiro/importar",
   "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
-  "/tempo/agenda", "/tempo/tarefas", "/tempo/habitos",
+  "/tempo/agenda", "/tempo/tarefas",
   "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",
 ]) {
   test(`${pattern} mostra estado vazio sem número fictício (03 §7)`, () => {
