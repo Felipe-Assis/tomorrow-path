@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.db import _MIGRATIONS, get_conn, init_db
+from app.db import get_conn, init_db
 
 SQL_ACCOUNT = (
     "INSERT INTO account(name, kind, currency, custodian, opening_balance_cents, opening_date)"
