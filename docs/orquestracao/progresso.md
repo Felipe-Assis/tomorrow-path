@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**15 de 75 WPs integrados.**
+**16 de 75 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -19,7 +19,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.3 | 1 | Leitor OFX | — | — | bloqueado pela 0.2 |
 | 1.4 | 1 | Perfis CSV/XLSX por banco | — | — | bloqueado pela 0.2 |
 | 1.5 | 1 | Leitor de fatura PDF | — | — | bloqueado pela 0.2 |
-| 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | em revisão |
+| 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | correção em andamento |
 | 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
 | 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | — | — | a fazer |
 | 1.9 | 1 | Ritual do fechamento: estado e tela Mês (fechamento e importação) | — | — | a fazer |
@@ -27,8 +27,8 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
 | 1.12 | 1 | Release 0.1 | — | — | a fazer |
 | 1.13 | 1 | Modelo de investimentos e contrato dos leitores | Fable; correção Astra | Astra | integrado |
-| 1.14 | 1 | Leitor do Relatório Consolidado mensal da B3 | Astra | — | em andamento |
-| 1.15 | 1 | Leitor dos CSVs da OKX (Funding e Trading History) | Astra | — | em andamento |
+| 1.14 | 1 | Leitor do Relatório Consolidado mensal da B3 | Astra | Astra | correção em andamento |
+| 1.15 | 1 | Leitor dos CSVs da OKX (Funding e Trading History) | Astra | Astra | integrado |
 | 1.16 | 1 | Tela Investimentos | — | — | a fazer |
 | 1.17 | 1 | Ajustes, base | — | — | a fazer |
 | 1.18 | 1 | Calendário do mês e camada Vencimentos | — | — | a fazer |
@@ -45,7 +45,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 2.10 | 2 | Céu vivo no Hoje | — | — | a fazer |
 | 2.11 | 2 | Janela de sono manual e Ajustes › Horários | — | — | a fazer |
 | 2.12 | 2 | Docs da fase 2 | — | — | a fazer |
-| 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | em revisão |
+| 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | correção em andamento |
 | 3.2 | 3 | Ritmo e "cabe / não cabe" | — | — | a fazer |
 | 3.3 | 3 | Salas: portas | Astra | Opus | integrado |
 | 3.4 | 3 | Contrato de sala v1 congelado | Fable | Astra | integrado |
@@ -81,5 +81,5 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | X-12 | Depois | Bot de mensagem para captura | — | — | a fazer |
 | X-13 | Depois | Uma conta ou ativo dividido entre metas | — | — | a fazer |
 | X-14 | Depois | CoinGecko para moeda fora da OKX | — | — | a fazer |
-| S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | — | em andamento |
+| S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | — | em andamento (repo Gaming Room, sem push) |
 | S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | — | — | a fazer |
