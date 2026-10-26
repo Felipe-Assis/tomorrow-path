@@ -22,3 +22,6 @@ Pendências abertas:
 - D-1, médios da revisão: pílula "Neste celular" contradiz o erro sem conexão; título e botão do envio
   fixos em "PDF da fatura" mesmo para extrato CSV/OFX; orçamento de texto P5 estourado nos drafts;
   nenhum draft leva à tela de envio. Resolver antes da 1.11 (designer) e no WP de docs da fase 1.
+- MASTER invariante 6 diz 'Automático' para o tema; o 03 §7 e o GC §8 dizem Noite só por escolha explícita, e foi isso que a 0.3 seguiu. Corrigir o MASTER no WP de docs (0.5).
+- 0.4 revisão APROVADA com 2 médios para resolver na integração: (M1) os blobs são LF; o README e o esperado não devem afirmar CRLF, e os leitores aceitam os dois; (M2) a aba Renda Fixa tem 17 colunas e o formato real tem 19 (2 sem nome): registrar nos Limites do README.
+- 2.3 APROVADA (0 alto, 0 médio). Baixos para a 2.5 e a 2.11: evento com fim antes do início é descartado em silêncio; estimativa negativa aceita; acordar = deitar vira 24 h; filtrar cancelados/recusados é dever de quem chama. O mypy não roda em tests/ (3 avisos de tipo em tests/test_capacity.py).
