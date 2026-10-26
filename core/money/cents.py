@@ -1,0 +1,40 @@
+"""Centavos inteiros e câmbio explícito (ADR-03).
+
+Dinheiro nunca passa por float. A faixa é a dos inteiros exatos do JavaScript, porque a API
+entrega os centavos ao cliente como número.
+"""
+
+from datetime import date
+from decimal import ROUND_HALF_EVEN, Decimal
+
+JS_SAFE_MAX = 2**53 - 1
+RATE_PLACES = Decimal("0.000000001")
+
+
+def ensure_cents(value: object) -> int:
+    """Aceita só `int` (nem bool, nem float, nem texto) dentro da faixa exata do JavaScript."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError("Dinheiro só em centavos inteiros.")
+    if not -JS_SAFE_MAX <= value <= JS_SAFE_MAX:
+        raise ValueError("Valor fora da faixa inteira exata.")
+    return value
+
+
+def infer_exchange_rate(
+    *, amount_cents: int, original_minor_units: int, original_scale: int
+) -> Decimal:
+    """Cotação efetiva inferida por divisão: BRL do documento sobre o valor na moeda original.
+
+    STEAMGAMES: 109,15 / 19,99 ≈ 5,460230115 (03 §4.1 "Moeda e IOF"). Quem chama marca a
+    cotação como `inferida`; a informada no documento, quando existe, é preferida.
+    """
+    if original_minor_units == 0:
+        raise ValueError("Valor original zero não tem cotação.")
+    brl = Decimal(abs(ensure_cents(amount_cents))) / Decimal(100)
+    original = Decimal(abs(original_minor_units)) / (Decimal(10) ** original_scale)
+    return (brl / original).quantize(RATE_PLACES, rounding=ROUND_HALF_EVEN)
+
+
+def competence_month(posted_on: date) -> str:
+    """Mês civil `YYYY-MM` do lançamento (conta e carteira; o cartão usa o mês da fatura)."""
+    return f"{posted_on.year:04d}-{posted_on.month:02d}"
