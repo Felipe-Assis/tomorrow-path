@@ -11,6 +11,7 @@ import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import { goalKeys, lastEvent, useAreas, useGoals, useHistories, usePaces, useWeekFit } from "./api";
 import Capacity, { type CapacityItem } from "./Capacity";
+import DocTitle from "./DocTitle";
 import GoalForm from "./GoalForm";
 import GoalRow from "./GoalRow";
 import { GoalIcon, areaIcon } from "./icons";
@@ -60,11 +61,12 @@ export default function Metas() {
   const reserveId = settings.data?.reserve_goal_id ?? null;
 
   if (goals.isPending) {
-    return <><PageHeader kicker="Metas" title="Metas" /><p className="muted" role="status">Carregando as metas…</p></>;
+    return <><DocTitle text="Metas" /><PageHeader kicker="Metas" title="Metas" /><p className="muted" role="status">Carregando as metas…</p></>;
   }
   if (goals.isError && !goals.data) {
     return (
       <>
+        <DocTitle text="Metas" />
         <PageHeader kicker="Metas" title="Metas" />
         <ErrorState title="Não foi possível carregar as metas" onRetry={() => void goals.refetch()}>
           Nada foi perdido. Tente de novo em alguns segundos.
@@ -76,6 +78,7 @@ export default function Metas() {
   if (!all.length) {
     return (
       <>
+        <DocTitle text="Nenhuma meta ainda." />
         <PageHeader kicker="Metas" title="Nenhuma meta ainda." />
         <EmptyState art="03-metas-sem-meta" title="Comece por uma meta" action={{ label: "Criar uma meta", onClick: () => setFormOpen(true) }}>
           Uma meta mostra o percurso até a data e se cabe no seu tempo e no seu dinheiro.
@@ -199,6 +202,7 @@ export default function Metas() {
 
   return (
     <>
+      <DocTitle text={headline} />
       <PageHeader
         long
         kicker={<span><b>Metas</b> · <span className="tabular-nums">{active.length}</span> {active.length === 1 ? "ativa" : "ativas"}</span>}
@@ -264,7 +268,7 @@ export default function Metas() {
         </section>
       )}
       {!narrow && nextStep}
-      <div className="areas" id="metas-por-area" tabIndex={-1}>
+      <div className="areas" id="metas-por-area">
         {groups.map(({ area, goals: list }) => {
           const slug = areaSlug(area.name);
           return (

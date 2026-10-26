@@ -6,6 +6,7 @@ import { postJson, putJson, request } from "../../api/client";
 import type { components } from "../../api/types";
 import Button from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
+import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
 import Lists from "./Lists";
 import { nowLine, roomsHeadline, roomsSubtitle, yearNumbers, type RoomView } from "./model";
@@ -78,6 +79,7 @@ export default function Salas() {
 
   return (
     <>
+      <DocTitle text={loading ? "Salas" : roomsHeadline(views)} />
       <PageHeader
         long
         kicker={<>

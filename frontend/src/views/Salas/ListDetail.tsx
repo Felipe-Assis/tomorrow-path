@@ -5,14 +5,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, del, patchJson, postJson, request } from "../../api/client";
 import { Icon } from "../../app/Icons";
-import Button, { ButtonLink } from "../../components/Button";
+import Button from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
+import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
 import { listCount } from "../Metas/model";
 import Sheet, { closeSheet } from "../Metas/Sheet";
-import { BADGE, DOMAINS, STATES, itemState, listKeys, type ListDetail as Detail, type ListItem } from "./Lists";
+import { BADGE, DOMAINS, STATES, itemState, listKeys, type ListDetail as Detail, type FiniteList, type ListItem } from "./Lists";
 import "../Metas/Kit.css";
 import "./Salas.css";
 
@@ -22,7 +23,10 @@ export default function ListDetail() {
   const id = Number(useParams().id);
   const valid = Number.isSafeInteger(id) && id > 0;
   const client = useQueryClient();
-  const list = useQuery({ queryKey: listKeys.detail(id), queryFn: () => request<Detail>(`/api/lists/${id}`), enabled: valid, retry: false });
+  // A existência vem do índice: lista inexistente vira estado vazio, sem um 404 no console.
+  const lists = useQuery({ queryKey: listKeys.all, queryFn: () => request<FiniteList[]>("/api/lists") });
+  const exists = valid && !!lists.data?.some((item) => item.id === id);
+  const list = useQuery({ queryKey: listKeys.detail(id), queryFn: () => request<Detail>(`/api/lists/${id}`), enabled: exists, retry: false });
   const [title, setTitle] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [removing, setRemoving] = useState<ListItem | null>(null);
@@ -45,18 +49,29 @@ export default function ListDetail() {
     onSuccess: () => refresh(),
   });
 
-  if (!valid || (list.isError && list.error instanceof ApiError && list.error.status === 404)) {
+  if (!valid || (lists.data && !exists) || (list.isError && list.error instanceof ApiError && list.error.status === 404)) {
     return (
       <>
+        <DocTitle text="Esta lista não existe." />
         <PageHeader kicker={<Link to="/salas">Salas</Link>} title="Esta lista não existe." />
-        <ErrorState title="Não há lista neste endereço" action={<ButtonLink to="/salas">Ver as listas</ButtonLink>}>Ela pode ter sido apagada, ou o endereço está incompleto.</ErrorState>
+        <EmptyState art="03-metas-sem-meta" title="Nenhuma lista neste endereço" action={{ label: "Ver as listas", to: "/salas" }}>Ela pode ter sido apagada, ou o endereço está incompleto.</EmptyState>
       </>
     );
   }
-  if (list.isPending) return <><PageHeader kicker={<Link to="/salas">Salas</Link>} title="Lista" /><p className="muted" role="status">Carregando a lista…</p></>;
+  if (lists.isError) {
+    return (
+      <>
+        <DocTitle text="Lista" />
+        <PageHeader kicker={<Link to="/salas">Salas</Link>} title="Lista" />
+        <ErrorState title="Não foi possível carregar a lista" onRetry={() => void lists.refetch()}>Nada foi perdido. Tente de novo em alguns segundos.</ErrorState>
+      </>
+    );
+  }
+  if (lists.isPending || list.isPending) return <><DocTitle text="Lista" /><PageHeader kicker={<Link to="/salas">Salas</Link>} title="Lista" /><p className="muted" role="status">Carregando a lista…</p></>;
   if (list.isError || !list.data) {
     return (
       <>
+        <DocTitle text="Lista" />
         <PageHeader kicker={<Link to="/salas">Salas</Link>} title="Lista" />
         <ErrorState title="Não foi possível carregar a lista" onRetry={() => void list.refetch()}>Nada foi perdido. Tente de novo em alguns segundos.</ErrorState>
       </>
@@ -74,6 +89,7 @@ export default function ListDetail() {
   };
   return (
     <>
+      <DocTitle text={headline} />
       <PageHeader long kicker={<span><Link to="/salas">Salas</Link> · {domain.label}</span>} title={headline}
         sub={<><span>{data.title}</span> · <span className="nowrap tabular-nums">{listCount(data.progress, data.domain)}</span></>} />
       {data.description && <p className="muted">{data.description}</p>}

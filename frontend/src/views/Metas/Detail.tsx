@@ -8,9 +8,11 @@ import type { components } from "../../api/types";
 import { useSettings } from "../../api/settings";
 import { Icon } from "../../app/Icons";
 import Button, { ButtonLink } from "../../components/Button";
+import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import { goalKeys, lastEvent, useAreas, useGoal, useGoals, useHistory, useWeekFit } from "./api";
+import DocTitle from "./DocTitle";
 import GoalForm, { parseNumber } from "./GoalForm";
 import { GoalIcon } from "./icons";
 import { goalRoom, moneyPill, timePill } from "./pills";
@@ -28,17 +30,21 @@ type Summary = components["schemas"]["CachedSummary"];
 
 export default function Detail() {
   const id = Number(useParams().id);
-  if (!Number.isSafeInteger(id) || id < 1) return <Missing />;
+  const goals = useGoals();
+  // A existência vem da lista: meta inexistente vira estado vazio, sem um 404 no console.
+  if (!Number.isSafeInteger(id) || id < 1 || (goals.data && !goals.data.some((goal) => goal.id === id))) return <Missing />;
+  if (goals.isPending) return <><DocTitle text="Meta" /><PageHeader kicker={<Link to="/metas">Metas</Link>} title="Meta" /><p className="muted" role="status">Carregando a meta…</p></>;
   return <GoalDetailView key={id} id={id} />;
 }
 
 function Missing() {
   return (
     <>
+      <DocTitle text="Esta meta não existe." />
       <PageHeader kicker={<Link to="/metas">Metas</Link>} title="Esta meta não existe." />
-      <ErrorState title="Não há meta neste endereço" action={<ButtonLink to="/metas">Ver as metas</ButtonLink>}>
+      <EmptyState art="03-metas-sem-meta" title="Nenhuma meta neste endereço" action={{ label: "Ver as metas", to: "/metas" }}>
         Ela pode ter sido apagada, ou o endereço está incompleto.
-      </ErrorState>
+      </EmptyState>
     </>
   );
 }
@@ -75,11 +81,12 @@ function GoalDetailView({ id }: { id: number }) {
     onSettled: () => client.invalidateQueries({ queryKey: goalKeys.all }),
   });
 
-  if (goal.isPending) return <><PageHeader kicker={<Link to="/metas">Metas</Link>} title="Meta" /><p className="muted" role="status">Carregando a meta…</p></>;
+  if (goal.isPending) return <><DocTitle text="Meta" /><PageHeader kicker={<Link to="/metas">Metas</Link>} title="Meta" /><p className="muted" role="status">Carregando a meta…</p></>;
   if (goal.isError && goal.error instanceof ApiError && goal.error.status === 404) return <Missing />;
   if (goal.isError || !goal.data) {
     return (
       <>
+        <DocTitle text="Meta" />
         <PageHeader kicker={<Link to="/metas">Metas</Link>} title="Meta" />
         <ErrorState title="Não foi possível carregar a meta" onRetry={() => void goal.refetch()}>Nada foi perdido. Tente de novo em alguns segundos.</ErrorState>
       </>
@@ -181,6 +188,7 @@ function GoalDetailView({ id }: { id: number }) {
 
   return (
     <>
+      <DocTitle text={title} />
       <PageHeader
         long
         kicker={<span><Link to="/metas">Metas</Link> · {area?.name ?? "Sem área"} · {data.title}</span>}
