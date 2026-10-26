@@ -19,6 +19,7 @@ async function graves(page: Page) {
 for (const tema of ["light", "dark"] as const) {
   test(`toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (${tema})`, async ({ page }, info) => {
     test.setTimeout(120_000);
+    await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } }));
     // Noite só por escolha explícita: aqui a escolha lembrada (tp.theme) já está gravada.
     if (tema === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
     for (const rota of ROTAS) {

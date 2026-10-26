@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "react-router-dom";
+import Button from "../Button";
+import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
+import "./QuickCapture.css";
+
+export function plannedDate(when: "Hoje" | "Amanhã" | "Sem data", now = new Date()): string | null {
+  if (when === "Sem data") return null;
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = (name: string) => parts.find((item) => item.type === name)!.value;
+  const day = new Date(`${part("year")}-${part("month")}-${part("day")}T12:00:00Z`);
+  if (when === "Amanhã") day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+export default function QuickCapture() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const [opened, setOpened] = useState(false);
+  const [title, setTitle] = useState("");
+  const [when, setWhen] = useState<"Hoje" | "Amanhã" | "Sem data">("Hoje");
+  const [estimate, setEstimate] = useState<number | null>(null);
+  const [notice, setNotice] = useState("");
+  const [attempt, setAttempt] = useState<Parameters<typeof createTask>[0] | null>(null);
+  const queryClient = useQueryClient();
+  const { pathname } = useLocation();
+  const mutation = useMutation({ mutationFn: createTask, retry: false });
+
+  function open() {
+    if (document.querySelector("dialog[open]")) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : trigger.current;
+    setNotice("");
+    const box = trigger.current?.getBoundingClientRect();
+    if (box) {
+      dialog.current?.style.setProperty("--capture-top", `${box.bottom}px`);
+      dialog.current?.style.setProperty("--capture-right", `${Math.max(0, innerWidth - box.right)}px`);
+    }
+    dialog.current?.showModal();
+    setOpened(true);
+    input.current?.focus();
+  }
+
+  function restoreFocus() {
+    setOpened(false);
+    const target = opener.current;
+    if (target?.isConnected && target !== document.body) target.focus();
+    else trigger.current?.focus();
+  }
+
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      const target = event.target;
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
+          event.key.toLowerCase() !== "n" || document.documentElement.dataset.keys === "off" ||
+          (target instanceof HTMLElement && (target.isContentEditable || !!target.closest("input, textarea, select, [role=textbox]")))) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      open();
+    }
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+
+  useEffect(() => { dialog.current?.close(); }, [pathname]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (mutation.isPending || !title.trim()) return;
+    // Uma resposta perdida repete exatamente a captura anterior, inclusive ao reabrir a folha.
+    const payload = attempt ?? { client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate };
+    setAttempt(payload);
+    try {
+      await mutation.mutateAsync(payload);
+      await refreshTasks(queryClient);
+      setTitle(""); setWhen("Hoje"); setEstimate(null); setAttempt(null);
+      setNotice("Tarefa guardada.");
+      dialog.current?.close();
+      mutation.reset();
+    } catch { /* O rascunho fica na folha para repetir a mesma captura. */ }
+  }
+
+  return (
+    <div className="quick-capture">
+      <div className="quick-capture__bar">
+        <span role="status">{notice}</span>
+        <Button ref={trigger} aria-keyshortcuts="N" aria-expanded={opened} aria-controls="quick-capture" onClick={open}>
+          <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Anotar
+        </Button>
+      </div>
+      <dialog id="quick-capture" ref={dialog} className="quick-capture__dialog" aria-labelledby="capture-title" onClose={restoreFocus}
+        onCancel={(event) => { if (mutation.isPending) event.preventDefault(); }}>
+        <form onSubmit={save} className="quick-capture__form">
+          <h2 id="capture-title">Anotar tarefa</h2>
+          <fieldset className="quick-capture__fields" disabled={attempt !== null}>
+            <label className="quick-capture__field">Tarefa
+              <input ref={input} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={500} required autoComplete="off" />
+            </label>
+            <fieldset className="quick-capture__choice"><legend>Para quando</legend>
+              <div className="quick-capture__options">
+                {(["Hoje", "Amanhã", "Sem data"] as const).map((value) => <Button key={value} aria-pressed={when === value} onClick={() => setWhen(value)}>{value}</Button>)}
+              </div>
+            </fieldset>
+            <fieldset className="quick-capture__choice"><legend>Quanto tempo</legend>
+              <div className="quick-capture__options quick-capture__options--four">
+                {([{ value: 15, label: "15 min" }, { value: 30, label: "30 min" }, { value: 60, label: "1 h" }, { value: null, label: "Não sei" }]).map(({ value, label }) =>
+                  <Button key={label} aria-pressed={estimate === value} onClick={() => setEstimate(value)}>{label}</Button>)}
+              </div>
+            </fieldset>
+          </fieldset>
+          {mutation.isError && <p role="alert">Não foi possível confirmar se a tarefa foi guardada. Tente guardar de novo.</p>}
+          <div className="quick-capture__actions">
+            <Button type="submit" variant="primary" disabled={mutation.isPending || !title.trim()}>{mutation.isPending ? "Guardando tarefa…" : "Guardar tarefa"}</Button>
+            <Button onClick={() => dialog.current?.close()} disabled={mutation.isPending}>Fechar sem guardar</Button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+  );
+}

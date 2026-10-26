@@ -40,3 +40,7 @@ export function request<T>(path: string): Promise<T> {
 export function postJson<T>(path: string, body?: unknown): Promise<T> {
   return send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
+
+export function patchJson<T>(path: string, body: unknown): Promise<T> {
+  return send(path, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}

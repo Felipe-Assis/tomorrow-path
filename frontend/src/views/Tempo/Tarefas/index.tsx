@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import Button from "../../../components/Button";
+import PageHeader from "../../../components/PageHeader";
+import EmptyState from "../../../components/EmptyState";
+import ErrorState from "../../../components/ErrorState";
+import { ApiError } from "../../../api/client";
+import { listTasks, patchTask, refreshTasks, tasksKey, type Task, type TaskPatch } from "./api";
+import "./Tarefas.css";
+
+const states = { aberta: "Aberta", feita: "Feita", largada: "Largada" } as const;
+const formatDate = (date: string) => date.split("-").reverse().join("/");
+
+function TaskEditor({ task, onClose, onSave }: { task: Task; onClose: () => void; onSave: (body: TaskPatch) => Promise<void> }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    const text = (name: string) => String(form.get(name) ?? "").trim();
+    const minutes = (name: string) => text(name) === "" ? null : Number(text(name));
+    setBusy(true); setError("");
+    try {
+      await onSave({ expected_revision: task.revision, title: text("title"), planned_on: text("planned_on") || null,
+        due_on: text("due_on") || null, estimate_min: minutes("estimate_min"), actual_min: minutes("actual_min") });
+      dialog.current?.close();
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.status === 409 ? failure.message : "Não foi possível salvar a tarefa. Tente de novo.");
+    } finally { setBusy(false); }
+  }
+
+  return <dialog ref={dialog} className="tasks__dialog" aria-labelledby="edit-title" onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+    <form onSubmit={save} className="tasks__editor">
+      <h2 id="edit-title">Editar tarefa</h2>
+      <label className="tasks__field">Tarefa<input name="title" defaultValue={task.title} required maxLength={500} disabled={busy} /></label>
+      <label className="tasks__field">Planejada para<input type="date" name="planned_on" defaultValue={task.planned_on ?? ""} disabled={busy} /></label>
+      <label className="tasks__field">Vencimento<input type="date" name="due_on" defaultValue={task.due_on ?? ""} disabled={busy} /></label>
+      <label className="tasks__field">Estimativa (min)<input type="number" name="estimate_min" min="1" max="9007199254740991" step="1" defaultValue={task.estimate_min ?? ""} disabled={busy} /></label>
+      <label className="tasks__field">Tempo realizado (min) · autorrelato<input type="number" name="actual_min" min="0" max="9007199254740991" step="1" defaultValue={task.actual_min ?? ""} disabled={busy} /></label>
+      {error && <p role="alert">{error}</p>}
+      <Button type="submit" variant="primary" disabled={busy}>{busy ? "Salvando tarefa…" : "Salvar tarefa"}</Button>
+      <Button disabled={busy} onClick={() => dialog.current?.close()}>Fechar sem guardar</Button>
+    </form>
+  </dialog>;
+}
+
+export default function TasksView() {
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Task | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [undo, setUndo] = useState<{ before: Task; after: Task } | null>(null);
+  const [focusAfterSave, setFocusAfterSave] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const filters = new URLSearchParams();
+  for (const key of ["state", "planned_on", "due_on", "unscheduled", "offset"]) {
+    const value = params.get(key);
+    if (value) filters.set(key, value);
+  }
+  const queryString = filters.toString();
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: [...tasksKey, queryString], queryFn: () => listTasks(queryString), retry: false });
+
+  useEffect(() => {
+    if (busy || focusAfterSave === null) return;
+    const target = focusAfterSave === "undo" ? undoButton.current : document.getElementById(focusAfterSave);
+    (target ?? document.querySelector<HTMLSelectElement>(".tasks__filters select"))?.focus();
+    setFocusAfterSave(null);
+  }, [busy, focusAfterSave]);
+
+  function filter(name: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value); else next.delete(name);
+    if (name !== "offset") next.delete("offset");
+    if (name === "planned_on") next.delete("unscheduled");
+    setParams(next);
+  }
+
+  async function changeState(task: Task, state: Task["state"]) {
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      const updated = await patchTask(task.id, { expected_revision: task.revision, state });
+      setUndo({ before: task, after: updated });
+      await refreshTasks(client);
+      setFocusAfterSave(params.get("state") && params.get("state") !== state ? "undo" : `task-${task.id}`);
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível salvar a tarefa. Tente de novo.");
+    } finally { setBusy(false); }
+  }
+
+  async function undoState() {
+    if (!undo || busy) return;
+    setBusy(true); setError("");
+    try {
+      await patchTask(undo.after.id, { expected_revision: undo.after.revision, state: undo.before.state });
+      await refreshTasks(client);
+      setUndo(null);
+      setFocusAfterSave(`task-${undo.after.id}`);
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível desfazer. Tente de novo.");
+    } finally { setBusy(false); }
+  }
+
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z" || event.shiftKey || event.repeat || !undo || busy || document.querySelector("dialog[open]")) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select"))) return;
+      event.preventDefault(); void undoState();
+    }
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  });
+
+  return <>
+    <PageHeader kicker="Tempo" title="Tarefas" />
+    <section className="tasks" aria-label="Lista de tarefas">
+      <div className="tasks__filters">
+        <div className="tasks__field"><label htmlFor="task-state">Estado</label><select id="task-state" value={params.get("state") ?? ""} onChange={(event) => filter("state", event.target.value)}>
+          <option value="">Todas</option>{Object.entries(states).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></div>
+        <label className="tasks__field">Planejada para<input type="date" value={params.get("planned_on") ?? ""} onChange={(event) => filter("planned_on", event.target.value)} /></label>
+        <label className="tasks__field">Vencimento<input type="date" value={params.get("due_on") ?? ""} onChange={(event) => filter("due_on", event.target.value)} /></label>
+        <Button onClick={() => setParams({})}>Limpar filtros</Button>
+      </div>
+      {query.isPending && <p role="status">Carregando tarefas…</p>}
+      {query.isError && <ErrorState title={query.data ? "Os dados podem estar desatualizados" : "Não foi possível carregar as tarefas"} onRetry={() => void query.refetch()}>Tente de novo para atualizar as tarefas.</ErrorState>}
+      {error && <p role="alert">{error}</p>}
+      {undo && <div className="tasks__notice"><span role="status">Tarefa {states[undo.after.state].toLowerCase()}.</span><Button ref={undoButton} disabled={busy} onClick={() => void undoState()}>Desfazer</Button></div>}
+      {query.data?.items.length === 0 && <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa ainda">As tarefas anotadas no PC ou no celular aparecem aqui.</EmptyState>}
+      {query.data && query.data.items.length > 0 && <ul className="tasks__list">
+        {query.data.items.map((task) => <li key={task.id} className="tasks__item" id={`task-${task.id}`} tabIndex={-1}>
+          <div className="tasks__summary"><h2>{task.title}</h2><span className="tasks__state"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d={task.state === "feita" ? "m7 12 3 3 7-7" : task.state === "largada" ? "M9 8v8M15 8v8" : "M12 7v5l3 2"} /></svg>{states[task.state]}</span></div>
+          <dl className="tasks__facts">
+            <div><dt>Planejada para</dt><dd>{task.planned_on ? formatDate(task.planned_on) : "Sem data"}</dd></div>
+            <div><dt>Vencimento</dt><dd>{task.due_on ? formatDate(task.due_on) : "Sem data"}</dd></div>
+            <div><dt>Quanto tempo</dt><dd>{task.estimate_min === null ? "Não sei" : `${task.estimate_min} min`}</dd></div>
+            {task.actual_min !== null && <div><dt>Tempo realizado · autorrelato</dt><dd>{task.actual_min} min</dd></div>}
+          </dl>
+          <div className="tasks__actions">
+            <Button disabled={busy} onClick={(event) => { opener.current = event.currentTarget; setEditing(task); }}>Editar tarefa</Button>
+            {task.state === "aberta" ? <>
+              <Button disabled={busy} onClick={() => void changeState(task, "feita")}>Marcar como feita</Button>
+              <Button disabled={busy} onClick={() => void changeState(task, "largada")}>Largar tarefa</Button>
+            </> : <Button disabled={busy} onClick={() => void changeState(task, "aberta")}>Reabrir tarefa</Button>}
+          </div>
+        </li>)}
+      </ul>}
+      {query.data && query.data.total > query.data.limit && <nav className="tasks__pagination" aria-label="Páginas de tarefas">
+        <Button disabled={query.data.offset === 0} onClick={() => filter("offset", String(Math.max(0, query.data!.offset - query.data!.limit)))}>Página anterior</Button>
+        <Button disabled={query.data.offset + query.data.limit >= query.data.total} onClick={() => filter("offset", String(query.data!.offset + query.data!.limit))}>Próxima página</Button>
+      </nav>}
+    </section>
+    {editing && <TaskEditor key={editing.id} task={editing} onClose={() => {
+      setEditing(null);
+      if (opener.current?.isConnected) opener.current.focus();
+      else document.querySelector<HTMLSelectElement>(".tasks__filters select")?.focus();
+    }} onSave={async (body) => { await patchTask(editing.id, body); await refreshTasks(client); }} />}
+  </>;
+}

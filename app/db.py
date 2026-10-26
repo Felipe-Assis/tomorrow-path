@@ -31,7 +31,10 @@ def write_tx(con: sqlite3.Connection) -> Iterator[None]:
 def init_db(path: Path, *, migrations: Sequence[tuple[int, str]] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if migrations is None:
-        migrations = [(1, _FOUNDATION.read_text(encoding="utf-8"))]
+        migrations = [
+            (1, _FOUNDATION.read_text(encoding="utf-8")),
+            (2, _FOUNDATION.with_name("tasks.sql").read_text(encoding="utf-8")),
+        ]
     with closing(get_conn(path)) as con:
         current = int(con.execute("PRAGMA user_version").fetchone()[0])
         for version, sql in migrations:
