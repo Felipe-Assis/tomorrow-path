@@ -45,6 +45,151 @@ def bill(client, **changes):
     )
 
 
+@pytest.fixture(autouse=True)
+def calendar_clock(monkeypatch):
+    from app.services.rituals import calendar
+
+    monkeypatch.setattr(calendar, "today", lambda: date(2026, 10, 26))
+
+
+@pytest.mark.parametrize("refund", [10000, 5000], ids=["full", "partial"])
+@pytest.mark.parametrize("later", [False, True], ids=["same", "later"])
+def test_fixed_refund_preserves_variable_spending_and_history(client, monkeypatch, refund, later):
+    from app.services.rituals import calendar
+
+    monkeypatch.setattr(calendar, "today", lambda: date(2026, 9, 1))
+    fixed = bill(client, amount_cents=10000)
+    monkeypatch.setattr(calendar, "today", lambda: date(2026, 10, 26))
+    account = post(client, "/api/money/accounts", CORRENTE)["id"]
+    revision = 1
+    for month in ("2026-09", "2026-10"):
+        purchase = entry(client, account, -10000, day=f"{month}-10")
+        assert (
+            client.put(
+                f"{BILLS}/{fixed['id']}/links/{month}",
+                headers=HEADERS,
+                json={"transaction_id": purchase["id"], "expected_revision": revision},
+            ).status_code
+            == 200
+        )
+        revision += 1
+        refund_day = f"{month}-{'11' if later else '10'}"
+        returned = entry(client, account, refund, day=refund_day, kind="estorno")
+        patch(
+            client,
+            f"/api/money/transactions/{returned['id']}",
+            {
+                "expected_revision": returned["revision"],
+                "reversal_of_id": purchase["id"],
+            },
+        )
+        entry(client, account, -10000, day=refund_day)
+    assert (
+        client.delete(
+            f"{BILLS}/{fixed['id']}?expected_revision={revision}",
+            headers=HEADERS,
+        ).status_code
+        == 204
+    )
+    data = client.get(URL).json()
+    day = data["days"][10 if later else 9]
+    assert day["variable_cents"] == 10000
+    assert day["fixed_cents"] == (0 if later else 10000) - refund
+    assert day["spent_cents"] == day["variable_cents"] + day["fixed_cents"]
+    assert day["heat"] == 1
+    assert data["heat_cuts_cents"] == [10000] * 4
+    assert next(e for e in day["entries"] if e["kind"] == "estorno")["fixed_bill_id"] == fixed["id"]
+
+
+def test_fixed_bills_start_in_creation_month(client):
+    bill(client)
+    for month in ("2026-09", "2025-01"):
+        data = client.get(f"/api/rituals/months/{month}/calendar").json()
+        assert data["dues"] == []
+        assert data["fixed_bills"] == []
+        assert data["cycles"] == []
+        assert all(not day["entries"] for day in data["days"])
+    assert len(client.get(URL).json()["dues"]) == 1
+
+
+def test_deactivation_preserves_occurrences_and_allows_past_link_correction(client, monkeypatch):
+    from app.services.rituals import calendar
+
+    monkeypatch.setattr(calendar, "today", lambda: date(2026, 9, 1))
+    fixed = bill(client, day_of_month=30)
+    monkeypatch.setattr(calendar, "today", lambda: date(2026, 10, 26))
+    account = post(client, "/api/money/accounts", CORRENTE)["id"]
+    payment = entry(client, account, -320000, day="2026-09-10")
+    url = f"{BILLS}/{fixed['id']}/links/2026-09"
+    assert (
+        client.put(
+            url,
+            headers=HEADERS,
+            json={
+                "transaction_id": payment["id"],
+                "expected_revision": 1,
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        client.delete(f"{BILLS}/{fixed['id']}?expected_revision=2", headers=HEADERS).status_code
+        == 204
+    )
+    past = client.get("/api/rituals/months/2026-09/calendar").json()
+    assert len(past["dues"]) == 1
+    assert past["fixed_bills"][0]["active"] is False
+    assert past["fixed_bills"][0]["revision"] == 3
+    assert (
+        client.put(
+            url,
+            headers=HEADERS,
+            json={
+                "transaction_id": None,
+                "expected_revision": 2,
+            },
+        ).status_code
+        == 409
+    )
+    response = client.put(
+        url,
+        headers=HEADERS,
+        json={
+            "transaction_id": None,
+            "expected_revision": 3,
+        },
+    )
+    assert response.status_code == 200
+    past = client.get("/api/rituals/months/2026-09/calendar").json()
+    assert past["days"][9]["variable_cents"] == 320000
+    assert past["dues"][0]["transaction_id"] is None
+    assert (
+        client.put(
+            url,
+            headers=HEADERS,
+            json={
+                "transaction_id": payment["id"],
+                "expected_revision": 4,
+            },
+        ).status_code
+        == 200
+    )
+    assert client.get(URL).json()["dues"] == []
+    assert client.get("/api/rituals/months/2026-11/calendar").json()["dues"] == []
+    for month in ("2026-08", "2026-11"):
+        assert (
+            client.put(
+                f"{BILLS}/{fixed['id']}/links/{month}",
+                headers=HEADERS,
+                json={
+                    "transaction_id": None,
+                    "expected_revision": 5,
+                },
+            ).status_code
+            == 422
+        )
+
+
 def test_calendar_grid_invoice_cycles_and_read_only(client, db_path):
     card = post(client, "/api/money/accounts", CARTAO)
     post(
@@ -288,7 +433,8 @@ def test_dd_daily_totals_september_payment_and_pending_do_not_heat(client, db_pa
     assert data["dues"][0]["date"] == "2026-10-01"
 
 
-def test_unlink_also_respects_invoice_competence_closed_month(client, db_path):
+@pytest.mark.parametrize("inactive", [False, True], ids=["active", "inactive"])
+def test_unlink_also_respects_invoice_competence_closed_month(client, db_path, inactive):
     account = post(client, "/api/money/accounts", CARTAO)["id"]
     transaction = post(
         client,
@@ -318,12 +464,22 @@ def test_unlink_also_respects_invoice_competence_closed_month(client, db_path):
         ).status_code
         == 200
     )
+    if inactive:
+        assert (
+            client.delete(
+                f"{BILLS}/{fixed['id']}?expected_revision=2",
+                headers=HEADERS,
+            ).status_code
+            == 204
+        )
     with closing(get_conn(db_path)) as con, con:
         con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY,state TEXT)")
         con.execute("INSERT INTO month_close VALUES('2026-11','fechado')")
     assert (
         client.put(
-            url, headers=HEADERS, json={"transaction_id": None, "expected_revision": 2}
+            url,
+            headers=HEADERS,
+            json={"transaction_id": None, "expected_revision": 3 if inactive else 2},
         ).status_code
         == 409
     )

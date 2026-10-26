@@ -69,6 +69,108 @@ function calendarFixture() {
   };
 }
 
+for (const [today, verb] of [["2026-10-23", "fecha em 24/10"], ["2026-10-24", "fecha hoje, no fim do dia"], ["2026-10-26", "fechou em 24/10"]]) {
+  test(`fechamento usa a data atual ${today}`, async ({ page }) => {
+    const data = { ...calendarFixture(), today, pending_count: 0 };
+    await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: data }));
+    await page.goto("/mes/2026-10");
+    const card = page.getByRole("region", { name: "Fatura do cartão" });
+    await expect(card).toContainText(verb);
+    await page.getByRole("table", { name: "Calendário de outubro de 2026" }).getByRole("button", { name: /^sábado, 24 de outubro/ }).click();
+    const detail = page.getByRole("region", { name: "Detalhe do dia" });
+    await expect(detail).toContainText(verb);
+    if (today > "2026-10-24") {
+      await expect(card).not.toContainText("até agora");
+      await expect(detail).not.toContainText("até agora");
+    }
+  });
+}
+
+test("revisar os lançamentos é a ação principal", async ({ page }) => {
+  await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: calendarFixture() }));
+  await page.goto("/mes/2026-10");
+  const card = page.getByRole("region", { name: "Fatura do cartão" });
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Faltam 4 lançamentos de outubro para revisar.");
+  const review = card.getByRole("link", { name: "Revisar os 4 lançamentos" });
+  await expect(review).toHaveClass(/button--primary/);
+  await expect(card.getByRole("button", { name: "Adicionar conta fixa" })).not.toHaveClass(/button--primary/);
+  await review.click();
+  await expect(page).toHaveURL(/\/dinheiro\/lancamentos$/);
+});
+
+test("gastos e vencimentos têm nomes acessíveis sem valor repetido", async ({ page }, info) => {
+  const data = calendarFixture();
+  data.days[9] = { ...data.days[9], spent_cents: 343450, variable_cents: 23450 };
+  await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: data }));
+  await page.goto("/mes/2026-10#vencimentos");
+  const grid = page.getByRole("table", { name: "Calendário de outubro de 2026" });
+  await expect(grid.getByRole("button", { name: /^sábado, 3 de outubro/ })).toHaveAccessibleName("sábado, 3 de outubro, saídas R$ 504,73");
+  const day = grid.getByRole("button", { name: /^sábado, 10 de outubro/ });
+  await expect(day).toHaveAccessibleName("sábado, 10 de outubro, saídas R$ 3.434,50, vencimento Aluguel e condomínio R$ 3.200,00");
+  await expect(day.locator(".calendar__value--due use")).toHaveAttribute("href", "#i-cal-vencimento");
+  if (info.project.name === "desktop") await expect(day.locator(".calendar__value--due svg")).toBeVisible();
+});
+
+test("ícones distinguem fechamento, conta fixa e vencimento da fatura", async ({ page }) => {
+  await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: calendarFixture() }));
+  await page.goto("/mes/2026-10");
+  const grid = page.getByRole("table", { name: "Calendário de outubro de 2026" });
+  for (const [day, symbol] of [[24, "i-cal-fatura-fecha"], [30, "i-cal-vencimento"], [1, "i-dinheiro"]]) {
+    const mark = grid.locator("button").nth(Number(day) - 1).locator(".calendar__marks use");
+    await expect(mark).toHaveAttribute("href", `#${symbol}`);
+    await expect(page.locator(`symbol#${symbol}`)).toHaveCount(1);
+  }
+  const legend = page.getByRole("list", { name: "Símbolos do calendário" });
+  await expect(legend).toContainText("Fechamento da fatura");
+  await expect(legend).toContainText("Conta fixa");
+  await expect(legend).toContainText("Vencimento da fatura");
+});
+
+test("escala agrupa cortes iguais", async ({ page }) => {
+  await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: { ...calendarFixture(), heat_cuts_cents: [12990, 35600, 78000, 78000] } }));
+  await page.goto("/mes/2026-10");
+  await expect(page.locator(".calendar__scale li").filter({ hasText: "até R$ 780" })).toHaveCount(1);
+});
+
+test("vencimentos mostram o estado por escrito", async ({ page }) => {
+  await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: calendarFixture() }));
+  await page.goto("/mes/2026-10");
+  const toggle = page.getByRole("button", { name: "Vencimentos", exact: true });
+  await expect(page.locator(".calendar__controls").getByText("Desligado", { exact: true })).toBeVisible();
+  await toggle.click();
+  await expect(page.locator(".calendar__controls").getByText("Ligado", { exact: true })).toBeVisible();
+});
+
+test("conta desativada permite corrigir somente o pagamento histórico", async ({ page }) => {
+  const data = calendarFixture();
+  data.fixed_bills[0].active = false;
+  await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: data }));
+  let saved: unknown;
+  await page.route("**/api/money/fixed-bills/1/links/2026-10", async (route) => {
+    saved = route.request().postDataJSON();
+    await route.fulfill({ json: data.fixed_bills[0] });
+  });
+  await page.goto("/mes/2026-10#vencimentos");
+  await page.getByRole("button", { name: "Editar Aluguel e condomínio" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Desativar conta" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Salvar conta", exact: true })).toHaveCount(0);
+  await expect(dialog.getByLabel("Nome da conta")).toBeDisabled();
+  await dialog.getByRole("button", { name: "Salvar vínculo do pagamento" }).click();
+  await expect(dialog).toBeHidden();
+  expect(saved).toEqual({ expected_revision: 1, transaction_id: null });
+});
+
+test("mês anterior ao cadastro permite mostrar o estado vazio", async ({ page }) => {
+  const data = { ...calendarFixture(), cycles: [], dues: [], fixed_bills: [], pending_count: 0, total_spent_cents: 0, heat_cuts_cents: [],
+    days: calendarFixture().days.map(day => ({ ...day, spent_cents: 0, variable_cents: 0, fixed_cents: 0, heat: 0 })) };
+  await page.route("**/api/rituals/months/2026-10/calendar", (route) => route.fulfill({ json: data }));
+  await page.goto("/mes/2026-10#vencimentos");
+  await expect(page.getByRole("heading", { name: "Nenhum lançamento em outubro" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Vencimentos do mês" })).toContainText("Nenhum vencimento neste mês.");
+  await expect(page.getByRole("table", { name: "Calendário de outubro de 2026" })).not.toContainText("Conta fixa");
+});
+
 test("conta fixa pode ser cadastrada, editada e desativada na folha", async ({ page }, info) => {
   const billName = `Luz sintética ${info.project.name}`;
   await page.goto("/mes/2026-10#vencimentos");

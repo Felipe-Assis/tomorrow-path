@@ -1948,6 +1948,13 @@ export interface components {
             active: boolean;
             /** Revision */
             revision: number;
+            /**
+             * Created On
+             * Format: date
+             */
+            created_on: string;
+            /** Deactivated On */
+            deactivated_on: string | null;
         };
         /** FixedBillPatch */
         FixedBillPatch: {

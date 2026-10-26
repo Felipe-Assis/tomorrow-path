@@ -4,7 +4,7 @@
 .calendar__toolbar, .calendar__controls { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .calendar__toolbar h2::first-letter { text-transform: uppercase; }
 .calendar__toolbar .button { min-width: 44px; flex: none; }
-.calendar__controls { font-size: var(--step--1); }
+.calendar__controls { font-size: var(--step--1); justify-content: flex-end; }
 .calendar__hint { color: var(--fg-muted); font-size: var(--step--1); }
 .calendar__switch { display: inline-block; width: 28px; height: 16px; border: var(--line-strong) solid var(--border-strong); border-radius: var(--radius-full); }
 [aria-pressed="true"] > .calendar__switch { background: var(--accent); border-color: var(--accent); }
@@ -21,11 +21,16 @@
 .calendar__number { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; background: var(--surface); border-radius: var(--radius-full); font-variant-numeric: tabular-nums; }
 .calendar__value, .calendar__marks { background: var(--surface); border-radius: var(--radius-sm); padding: var(--space-1); font-size: var(--step--1); max-width: 100%; overflow-wrap: anywhere; }
 .calendar__value { font-variant-numeric: tabular-nums; white-space: nowrap; padding-inline: 0; }
-.calendar__value--due { border: var(--line-width) solid var(--fg); }
+.calendar__value--due { border: var(--line-width) solid var(--fg); display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.calendar__value--due .icon { width: 16px; height: 16px; flex: none; }
 .calendar__marks { display: inline-flex; gap: var(--space-1); align-items: center; }
 .calendar__marks:empty { display: none; }
 .calendar__marks { flex-wrap: wrap; }
-.calendar__marks > span { overflow-wrap: normal; }
+.calendar__mark { display: inline-flex; align-items: center; gap: var(--space-1); }
+.calendar__mark > span { overflow-wrap: normal; }
+.calendar__legend { display: flex; flex-wrap: wrap; gap: var(--space-3); list-style: none; padding: 0; margin: 0; font-size: var(--step--1); }
+.calendar__legend li { display: flex; align-items: center; gap: var(--space-1); }
+.calendar__legend .icon { width: 16px; height: 16px; flex: none; }
 .calendar [data-heat="1"] { background: var(--heat-aurora-1); border-color: var(--heat-aurora-edge); }
 .calendar [data-heat="2"] { background: var(--heat-aurora-2); border-color: var(--heat-aurora-edge); }
 .calendar [data-heat="3"] { background: var(--heat-aurora-3); }
@@ -58,7 +63,7 @@
 .calendar__table td, .calendar__table th { text-align: left; padding: var(--space-2) var(--space-1); overflow-wrap: anywhere; border-bottom: var(--line-width) solid var(--border); }
 @container calendar-grid (max-width: 559px) {
   .calendar__day { min-height: 64px; padding: var(--space-1); align-items: center; }
-  .calendar__value, .calendar__marks > span { display: none; }
+  .calendar__value, .calendar__mark > span { display: none; }
   .calendar__marks { padding: 0; }
   .calendar__marks .icon { width: 12px; height: 12px; }
 }

@@ -13681,6 +13681,23 @@
           "revision": {
             "type": "integer",
             "title": "Revision"
+          },
+          "created_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Created On"
+          },
+          "deactivated_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deactivated On"
           }
         },
         "additionalProperties": false,
@@ -13691,7 +13708,9 @@
           "amount_cents",
           "id",
           "active",
-          "revision"
+          "revision",
+          "created_on",
+          "deactivated_on"
         ],
         "title": "FixedBillOut"
       },

@@ -35,6 +35,7 @@ export default function BillDialog({ bill, data, onClose }: { bill?: Bill; data:
   }, []);
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (bill && !bill.active) return;
     const cents = centsFromText(amount);
     if (!name.trim() || !/^\d+$/.test(day) || Number(day) < 1 || Number(day) > 31 || cents === null) {
       setError("Escreva o nome, um dia de 1 a 31 e o valor, como 286,40.");
@@ -47,11 +48,11 @@ export default function BillDialog({ bill, data, onClose }: { bill?: Bill; data:
   return <dialog ref={dialog} className="sheet-dialog" aria-labelledby="bill-title" onClose={onClose} onCancel={(event) => { if (mutation.isPending) event.preventDefault(); }}>
     <form className="sheet" onSubmit={submit} noValidate>
       <h2 id="bill-title" className="sheet__title" ref={title} tabIndex={-1}>{bill ? "Editar conta fixa" : "Adicionar conta fixa"}</h2>
-      <label className="field">Nome da conta<input className="field__control" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required /></label>
-      <label className="field">Dia do vencimento<input className="field__control" inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} required /></label>
+      <label className="field">Nome da conta<input className="field__control" disabled={bill?.active === false} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required /></label>
+      <label className="field">Dia do vencimento<input className="field__control" disabled={bill?.active === false} inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} required /></label>
       <p className="field__hint">Se o mês for mais curto, vence no último dia.</p>
-      <label className="field">Valor previsto (R$)<input className="field__control" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
-      <p className="field__hint">Repete todo mês. O pagamento só aparece ao vincular uma saída revisada.</p>
+      <label className="field">Valor previsto (R$)<input className="field__control" disabled={bill?.active === false} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+      <p className="field__hint">{bill?.active === false ? "Conta desativada. Você pode corrigir o pagamento deste mês." : "Repete todo mês. O pagamento só aparece ao vincular uma saída revisada."}</p>
       {bill && <>
         <label className="field">Pagamento de {data.month}<select className="field__control" value={transaction} onChange={(e) => setTransaction(e.target.value)}>
           <option value="">Sem pagamento vinculado</option>
@@ -61,11 +62,11 @@ export default function BillDialog({ bill, data, onClose }: { bill?: Bill; data:
       </>}
       {(error || mutation.isError) && <p role="alert">{error || (mutation.error instanceof ApiError ? mutation.error.message : "Não foi possível salvar. Tente de novo.")}</p>}
       <div className="sheet__actions">
-        <Button type="submit" variant="primary" disabled={mutation.isPending}>Salvar conta</Button>
-        {bill && <Button disabled={mutation.isPending} onClick={() => mutation.mutate(() => del(`/api/money/fixed-bills/${bill.id}?expected_revision=${bill.revision}`))}>Desativar conta</Button>}
+        {bill?.active !== false && <Button type="submit" variant="primary" disabled={mutation.isPending}>Salvar conta</Button>}
+        {bill?.active && <Button disabled={mutation.isPending} onClick={() => mutation.mutate(() => del(`/api/money/fixed-bills/${bill.id}?expected_revision=${bill.revision}`))}>Desativar conta</Button>}
         <Button disabled={mutation.isPending} variant="ghost" onClick={() => dialog.current?.close()}>Cancelar</Button>
       </div>
-      {bill && <p className="field__hint">Desativar tira as próximas ocorrências. Os pagamentos vinculados ficam no histórico.</p>}
+      {bill?.active && <p className="field__hint">Desativar tira as próximas ocorrências. Os pagamentos vinculados ficam no histórico.</p>}
     </form>
   </dialog>;
 }

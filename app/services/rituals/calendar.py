@@ -48,6 +48,8 @@ class FixedBillOut(FixedBillIn):
     id: int
     active: bool
     revision: int
+    created_on: date
+    deactivated_on: date | None
 
 
 class BillLinkIn(Strict):
@@ -132,9 +134,15 @@ def list_bills(con: sqlite3.Connection) -> list[FixedBillOut]:
     ]
 
 
-def get_bill(con: sqlite3.Connection, bill_id: int, revision: int | None = None) -> FixedBillOut:
+def get_bill(
+    con: sqlite3.Connection,
+    bill_id: int,
+    revision: int | None = None,
+    *,
+    include_inactive: bool = False,
+) -> FixedBillOut:
     row = fetch_one(con, "SELECT * FROM fixed_bill WHERE id=?", bill_id)
-    if row is None or not row["active"]:
+    if row is None or (not row["active"] and not include_inactive):
         raise api_error(404, "not_found", "Conta fixa não encontrada.")
     if revision is not None and row["revision"] != revision:
         raise api_error(
@@ -149,8 +157,9 @@ def create_bill(con: sqlite3.Connection, body: FixedBillIn) -> FixedBillOut:
     if body.category_id is not None:
         active_category_or_422(con, body.category_id, "despesa")
     cursor = con.execute(
-        "INSERT INTO fixed_bill(name,day_of_month,amount_cents,category_id) VALUES(?,?,?,?)",
-        (body.name, body.day_of_month, body.amount_cents, body.category_id),
+        "INSERT INTO fixed_bill(name,day_of_month,amount_cents,category_id,created_on)"
+        " VALUES(?,?,?,?,?)",
+        (body.name, body.day_of_month, body.amount_cents, body.category_id, today().isoformat()),
     )
     assert cursor.lastrowid is not None
     return get_bill(con, cursor.lastrowid)
@@ -182,12 +191,35 @@ def update_bill(con: sqlite3.Connection, bill_id: int, body: FixedBillPatch) -> 
 
 def deactivate_bill(con: sqlite3.Connection, bill_id: int, revision: int) -> None:
     get_bill(con, bill_id, revision)
-    con.execute("UPDATE fixed_bill SET active=0,revision=revision+1 WHERE id=?", (bill_id,))
+    con.execute(
+        "UPDATE fixed_bill SET active=0,deactivated_on=?,revision=revision+1 WHERE id=?",
+        (today().isoformat(), bill_id),
+    )
+
+
+def bill_occurs(con: sqlite3.Connection, bill: FixedBillOut, month: str) -> bool:
+    if month < bill.created_on.isoformat()[:7]:
+        return False
+    if bill.deactivated_on is None or month_date(month, bill.day_of_month) <= bill.deactivated_on:
+        return True
+    # Um pagamento antecipado continua acessível mesmo depois da desativação.
+    return (
+        fetch_one(
+            con,
+            "SELECT 1 FROM fixed_bill_link WHERE fixed_bill_id=? AND month=?"
+            " AND transaction_id IS NOT NULL",
+            bill.id,
+            month,
+        )
+        is not None
+    )
 
 
 def link_bill(con: sqlite3.Connection, bill_id: int, month: str, body: BillLinkIn) -> FixedBillOut:
     check_month(month)
-    get_bill(con, bill_id, body.expected_revision)
+    bill = get_bill(con, bill_id, body.expected_revision, include_inactive=True)
+    if not bill_occurs(con, bill, month):
+        raise api_error(422, "bill_month", "A conta fixa não tem vencimento neste mês.")
     open_months(con, {month})
     previous = fetch_one(
         con,
@@ -229,7 +261,7 @@ def link_bill(con: sqlite3.Connection, bill_id: int, month: str, body: BillLinkI
         (bill_id, month, body.transaction_id),
     )
     con.execute("UPDATE fixed_bill SET revision=revision+1 WHERE id=?", (bill_id,))
-    return get_bill(con, bill_id)
+    return get_bill(con, bill_id, include_inactive=True)
 
 
 def invoice_dates(con: sqlite3.Connection, account: sqlite3.Row, month: str) -> tuple[date, date]:
@@ -258,7 +290,8 @@ def month_calendar(con: sqlite3.Connection, month: str) -> CalendarOut:
     rows = list(
         con.execute(
             "SELECT t.*,l.fixed_bill_id FROM [transaction] t JOIN account a ON a.id=t.account_id"
-            " LEFT JOIN fixed_bill_link l ON l.transaction_id=t.id WHERE t.voided_at IS NULL"
+            " LEFT JOIN fixed_bill_link l ON l.transaction_id=CASE WHEN t.kind='estorno'"
+            " THEN t.reversal_of_id ELSE t.id END WHERE t.voided_at IS NULL"
             " AND a.currency='BRL' AND t.kind<>'transferencia' AND t.posted_on BETWEEN ? AND ?"
             " ORDER BY t.posted_on,t.id",
             (history_start.isoformat(), min(last, now).isoformat()),
@@ -268,7 +301,7 @@ def month_calendar(con: sqlite3.Connection, month: str) -> CalendarOut:
     pending_count = 0
     for row in rows:
         reviewed = row["review_state"] == "revisado"
-        fixed = row["fixed_bill_id"] if reviewed and row["kind"] == "despesa" else None
+        fixed = row["fixed_bill_id"] if reviewed and row["kind"] in ("despesa", "estorno") else None
         spent = -row["amount_cents"] if row["kind"] in ("despesa", "estorno") else 0
         if row["posted_on"] < first.isoformat():
             if reviewed and fixed is None:
@@ -312,7 +345,11 @@ def month_calendar(con: sqlite3.Connection, month: str) -> CalendarOut:
         day.heat = (
             0 if day.variable_cents <= 0 else 1 + sum(day.variable_cents > cut for cut in cuts)
         )
-    bills = list_bills(con)
+    bills = [
+        bill
+        for row in con.execute("SELECT * FROM fixed_bill ORDER BY day_of_month,id")
+        if bill_occurs(con, bill := FixedBillOut.model_validate(dict(row)), month)
+    ]
     dues = []
     for bill in bills:
         linked = fetch_one(

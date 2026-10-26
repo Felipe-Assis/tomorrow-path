@@ -14,6 +14,8 @@ const SYMBOLS = [
   "<symbol id=\"i-lua\" viewBox=\"0 0 24 24\"><path d=\"M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z\"/></symbol>",
   "<symbol id=\"i-erro\" viewBox=\"0 0 24 24\"><path d=\"M12 4 2.8 19.5h18.4z\"/><path d=\"M12 10v4.5M12 17v.1\"/></symbol>",
   "<symbol id=\"i-importar\" viewBox=\"0 0 24 24\"><path d=\"M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3\"/></symbol>",
+  "<symbol id=\"i-cal-vencimento\" viewBox=\"0 0 24 24\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5\"/><circle cx=\"16\" cy=\"16\" r=\"6\"/><path d=\"M16 13v3l2 1\"/></symbol>",
+  "<symbol id=\"i-cal-fatura-fecha\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"5\" width=\"15\" height=\"14\" rx=\"2\"/><path d=\"M2 10h15M6 15h4M22 3v18\"/></symbol>",
 ].join("");
 
 export type IconName =
@@ -27,7 +29,9 @@ export type IconName =
   | "i-ajustes"
   | "i-lua"
   | "i-erro"
-  | "i-importar";
+  | "i-importar"
+  | "i-cal-vencimento"
+  | "i-cal-fatura-fecha";
 
 /** Folha de símbolos, uma vez por página, no topo da casca. O HTML injetado é só a constante
  *  acima, escrita neste arquivo; nenhum dado de fora entra aqui. */
