@@ -209,7 +209,7 @@ F-42 fica desligada e o resto continua.
   "kind": "calendar#calendarList",
   "nextSyncToken": "CPj…",
   "items": [
-    { "id": "felipe@gmail.com", "summary": "Felipe", "primary": true,
+    { "id": "alex@example.com", "summary": "Alex", "primary": true,
       "accessRole": "owner", "timeZone": "America/Sao_Paulo", "selected": true },
     { "id": "pt.brazilian#holiday@group.v.calendar.google.com", "summary": "Feriados no Brasil",
       "accessRole": "reader", "timeZone": "America/Sao_Paulo", "selected": true },
@@ -245,7 +245,7 @@ Resposta resumida:
 ```json
 {
   "kind": "calendar#events",
-  "summary": "Felipe",
+  "summary": "Alex",
   "timeZone": "America/Sao_Paulo",
   "accessRole": "owner",
   "nextSyncToken": "CKD…",
@@ -802,7 +802,7 @@ Chaves de medida da v1 (lista fechada; chave nova exige combinar dos dois lados)
   "app_version": "02dbf2c",
   "generated_at": "2026-10-24T11:58:03Z",
   "timezone": "America/Sao_Paulo",
-  "reader": { "id": 1, "name": "Felipe" },
+  "reader": { "id": 1, "name": "Alex" },
   "now": [
     {
       "id": "812",
