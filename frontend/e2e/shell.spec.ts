@@ -34,6 +34,8 @@ for (const tema of ["light", "dark"] as const) {
   test(`toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (${tema})`, async ({ page }, info) => {
     test.setTimeout(120_000);
     await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } }));
+    // Metas e listas leem o banco do e2e, que outros testes enchem (a reserva da 3.9): aqui, vazio.
+    for (const lista of ["**/api/goals", "**/api/goals/areas", "**/api/lists"]) await page.route(lista, (route) => route.fulfill({ json: [] }));
     // Noite só por escolha explícita: aqui a escolha lembrada (tp.theme) já está gravada.
     if (tema === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
     for (const rota of ROTAS) {
