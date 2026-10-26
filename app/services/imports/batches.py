@@ -1,0 +1,791 @@
+"""Lotes de importação: prévia, decisão por linha, aplicação única e desfazer (F-11, F-19).
+
+Fontes: 03-arquitetura §4.1 (`import_batch`, `import_row`, "Deduplicação", "Desfazer"), §9
+(crash antes/depois do commit) e ADR-05. O leitor roda fora de qualquer transação SQL; a
+aplicação e o undo são uma transação curta cada (03 §2). Logs só com IDs, códigos e contagens.
+"""
+
+import hashlib
+import json
+import logging
+import sqlite3
+from collections.abc import Sequence
+from contextlib import closing
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from app.db import get_conn, write_tx
+from app.errors import api_error
+from app.models.imports import (
+    BatchOut,
+    BatchPreview,
+    BatchState,
+    CandidateOut,
+    Effect,
+    RowOut,
+    UndoPreviewOut,
+    UserDecision,
+)
+from app.services.imports.readers import READERS, ParsedDocument, ReaderError
+from app.services.money import fetch_one, now_iso
+from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, decide
+from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
+from core.money.cents import competence_month
+from core.money.types import ReviewState, Source, TransactionKind
+
+logger = logging.getLogger(__name__)
+PENDING = (Decision.revisar, Decision.conflito)
+# Até o leitor rodar, o lote ainda não sabe o namespace nem a versão do parser.
+PARSER_PENDING = "pendente"
+
+
+@dataclass(frozen=True)
+class PreviewCreated:
+    batch_id: int
+    reused: bool
+
+
+# Leitura
+
+
+def get_batch(con: sqlite3.Connection, batch_id: int) -> BatchOut:
+    row = fetch_one(con, BATCH_SQL + " WHERE b.id = ?", batch_id)
+    if row is None:
+        raise api_error(404, "not_found", "Lote de importação não encontrado.")
+    return to_batch_out(row)
+
+
+def list_batches(con: sqlite3.Connection) -> list[BatchOut]:
+    return [to_batch_out(row) for row in con.execute(BATCH_SQL + " ORDER BY b.id DESC")]
+
+
+def list_rows(con: sqlite3.Connection, batch_id: int, *, limit: int, offset: int) -> BatchPreview:
+    batch = get_batch(con, batch_id)
+    rows = con.execute(
+        "SELECT * FROM import_row WHERE batch_id = ? ORDER BY row_number LIMIT ? OFFSET ?",
+        (batch_id, limit, offset),
+    )
+    return BatchPreview(
+        batch=batch,
+        rows=[to_row_out(row) for row in rows],
+        total=batch.row_count,
+        limit=limit,
+        offset=offset,
+    )
+
+
+BATCH_SQL = (
+    "SELECT b.*,"
+    " (SELECT COUNT(*) FROM import_row r WHERE r.batch_id = b.id"
+    "   AND r.decision IN ('revisar', 'conflito')) AS pending_count,"
+    " (SELECT COALESCE(SUM(amount_cents), 0) FROM import_row r WHERE r.batch_id = b.id)"
+    "   AS sum_cents"
+    " FROM import_batch b"
+)
+
+
+def to_batch_out(row: sqlite3.Row) -> BatchOut:
+    data = dict(row)
+    data["can_undo"] = data["state"] == BatchState.committed
+    return BatchOut.model_validate(data)
+
+
+def to_row_out(row: sqlite3.Row) -> RowOut:
+    data = dict(row)
+    data["candidates"] = [CandidateOut(**item) for item in json.loads(data.pop("candidates_json"))]
+    return RowOut.model_validate(data)
+
+
+# Prévia
+
+
+def create_preview(
+    con: sqlite3.Connection,
+    *,
+    account_id: int,
+    fmt: Source,
+    display_name: str,
+    content: bytes,
+    profile_id: int | None = None,
+) -> PreviewCreated:
+    if fmt not in READERS:
+        raise api_error(400, "format_unsupported", "Este formato ainda não tem leitor.")
+    account = fetch_one(
+        con, "SELECT 1 FROM account WHERE id = ? AND archived_at IS NULL", account_id
+    )
+    if account is None:
+        raise api_error(422, "account_unknown", "Conta não encontrada.")
+    digest = hashlib.sha256(content).hexdigest()
+    # Mesmo hash e conta em lote ativo: reapresentar, nunca reaplicar (ADR-05). Lote desfeito
+    # ou descartado não conta, para a reimportação explícita.
+    active = fetch_one(
+        con,
+        "SELECT id FROM import_batch WHERE account_id = ? AND file_sha256 = ?"
+        " AND state IN ('preview', 'committed') ORDER BY id DESC LIMIT 1",
+        account_id,
+        digest,
+    )
+    if active is not None:
+        return PreviewCreated(int(active["id"]), reused=True)
+    cursor = con.execute(
+        "INSERT INTO import_batch(account_id, profile_id, file_sha256, display_name, format,"
+        " parser_version, namespace, state) VALUES (?, ?, ?, ?, ?, ?, ?, 'preview')",
+        (account_id, profile_id, digest, display_name, fmt, PARSER_PENDING, str(fmt)),
+    )
+    assert cursor.lastrowid is not None
+    con.execute(
+        "INSERT INTO import_upload(batch_id, content, size_bytes) VALUES (?, ?, ?)",
+        (cursor.lastrowid, content, len(content)),
+    )
+    logger.info("Prévia criada.", extra={"batch_id": cursor.lastrowid, "size_bytes": len(content)})
+    return PreviewCreated(cursor.lastrowid, reused=False)
+
+
+def set_job(con: sqlite3.Connection, batch_id: int, job_id: int) -> None:
+    con.execute("UPDATE import_batch SET job_id = ? WHERE id = ?", (job_id, batch_id))
+
+
+def mark_failed(con: sqlite3.Connection, batch_id: int, code: str) -> None:
+    with write_tx(con):
+        con.execute(
+            "UPDATE import_batch SET state = 'failed', error_code = ?, updated_at = ?,"
+            " revision = revision + 1 WHERE id = ? AND state = 'preview'",
+            (code, now_iso(), batch_id),
+        )
+        con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
+
+
+def parse_batch(path: Path, batch_id: int) -> int:
+    """Trabalho do job de parsing: lê o upload, decide cada linha e grava a prévia."""
+    with closing(get_conn(path)) as con:
+        batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
+        if batch is None or batch["state"] != BatchState.preview:
+            return batch_id
+        upload = fetch_one(con, "SELECT content FROM import_upload WHERE batch_id = ?", batch_id)
+        if upload is None:
+            mark_failed(con, batch_id, "upload_missing")
+            return batch_id
+        reader = READERS[Source(batch["format"])]
+        try:
+            document = reader(bytes(upload["content"]))
+        except ReaderError as exc:
+            logger.warning(
+                "Leitura do arquivo falhou.", extra={"batch_id": batch_id, "error_code": exc.code}
+            )
+            mark_failed(con, batch_id, exc.code)
+            return batch_id
+        except Exception as exc:
+            logger.error(
+                "Leitor falhou de forma inesperada.",
+                extra={"batch_id": batch_id, "exception_type": type(exc).__name__},
+            )
+            mark_failed(con, batch_id, "reader_failed")
+            return batch_id
+        with write_tx(con):
+            write_preview(con, batch, document)
+        logger.info("Prévia pronta.", extra={"batch_id": batch_id, "row_count": len(document.rows)})
+    return batch_id
+
+
+def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedDocument) -> None:
+    batch_id, account_id = int(batch["id"]), int(batch["account_id"])
+    con.execute("DELETE FROM import_row WHERE batch_id = ?", (batch_id,))
+    con.execute(
+        "UPDATE import_batch SET namespace = ?, parser_version = ?, period_key = ?,"
+        " competence_month = ?, row_count = ?, updated_at = ? WHERE id = ?",
+        (
+            document.namespace,
+            document.parser_version,
+            document.period_key,
+            document.competence_month,
+            len(document.rows),
+            now_iso(),
+            batch_id,
+        ),
+    )
+    # Lote de mês inteiro: o anterior será substituído, então seus lançamentos não são candidatos.
+    replaced = replaced_transaction_ids(con, batch_id, account_id, document)
+    consumed: set[int] = set()
+    for number, row in enumerate(document.rows, start=1):
+        existing = find_candidates(con, account_id, row, document.namespace, exclude=replaced)
+        verdict = decide(
+            row,
+            account_id=account_id,
+            namespace=document.namespace,
+            existing=existing,
+            consumed=consumed,
+        )
+        effect: Effect | None = None
+        if verdict.decision in (Decision.nova, Decision.distinta):
+            effect = Effect.criar
+        elif verdict.linked_id is not None:
+            consumed.add(verdict.linked_id)
+            target = next(item for item in existing if item.id == verdict.linked_id)
+            effect = link_effect(row, target.fitid)
+        con.execute(
+            "INSERT INTO import_row(batch_id, row_number, posted_on, amount_cents, kind,"
+            " description_original, description_normalized, fitid, original_currency,"
+            " original_minor_units, original_scale, exchange_rate_decimal, installment_number,"
+            " installment_total, content_key, candidates_json, decision, effect, transaction_id)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                batch_id,
+                number,
+                row.posted_on.isoformat(),
+                row.amount_cents,
+                row.kind,
+                row.description_original,
+                row.description_normalized,
+                row.fitid,
+                row.original_currency,
+                row.original_minor_units,
+                row.original_scale,
+                row.exchange_rate_decimal,
+                row.installment_number,
+                row.installment_total,
+                content_key(account_id=account_id, row=row),
+                json.dumps(
+                    [
+                        {"transaction_id": c.transaction_id, "match": c.match}
+                        for c in verdict.candidates
+                    ]
+                ),
+                verdict.decision,
+                effect,
+                verdict.linked_id,
+            ),
+        )
+
+
+def link_effect(row: NormalizedRow, target_fitid: str | None) -> Effect:
+    """Ligar preenche o FITID do lançamento que não tinha; isso é uma alteração com snapshot."""
+    if row.fitid is not None and target_fitid is None:
+        return Effect.alterar
+    return Effect.vincular
+
+
+def replaced_transaction_ids(
+    con: sqlite3.Connection, batch_id: int, account_id: int, document: ParsedDocument
+) -> frozenset[int]:
+    if document.period_key is None:
+        return frozenset()
+    rows = con.execute(
+        "SELECT r.transaction_id FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+        " WHERE b.account_id = ? AND b.namespace = ? AND b.period_key = ? AND b.id <> ?"
+        " AND b.state = 'committed' AND r.transaction_id IS NOT NULL",
+        (account_id, document.namespace, document.period_key, batch_id),
+    )
+    return frozenset(int(row[0]) for row in rows)
+
+
+def find_candidates(
+    con: sqlite3.Connection,
+    account_id: int,
+    row: NormalizedRow,
+    namespace: str,
+    *,
+    exclude: frozenset[int],
+) -> list[Existing]:
+    key = content_key(account_id=account_id, row=row)
+    rows = con.execute(
+        "SELECT id, posted_on, amount_cents, description_normalized, content_key, fitid,"
+        " external_namespace FROM [transaction] WHERE account_id = ? AND voided_at IS NULL AND ("
+        " (fitid IS NOT NULL AND fitid = ? AND external_namespace = ?) OR content_key = ?"
+        " OR (amount_cents = ? AND description_normalized = ? AND posted_on BETWEEN ? AND ?))"
+        " ORDER BY id",
+        (
+            account_id,
+            row.fitid,
+            namespace,
+            key,
+            row.amount_cents,
+            row.description_normalized,
+            (row.posted_on - DATE_TOLERANCE).isoformat(),
+            (row.posted_on + DATE_TOLERANCE).isoformat(),
+        ),
+    )
+    return [
+        Existing(
+            id=int(item["id"]),
+            posted_on=date.fromisoformat(item["posted_on"]),
+            amount_cents=int(item["amount_cents"]),
+            description_normalized=str(item["description_normalized"]),
+            content_key=str(item["content_key"]),
+            fitid=item["fitid"],
+            external_namespace=item["external_namespace"],
+        )
+        for item in rows
+        if int(item["id"]) not in exclude
+    ]
+
+
+# Decisão do usuário
+
+
+def require_batch(con: sqlite3.Connection, batch_id: int, expected_revision: int) -> sqlite3.Row:
+    batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
+    if batch is None:
+        raise api_error(404, "not_found", "Lote de importação não encontrado.")
+    if batch["revision"] != expected_revision:
+        raise api_error(409, "revision_conflict", "A prévia mudou desde a última leitura.")
+    return batch
+
+
+def decide_row(
+    con: sqlite3.Connection,
+    batch_id: int,
+    row_number: int,
+    *,
+    decision: UserDecision | str,
+    expected_revision: int,
+    transaction_id: int | None = None,
+) -> RowOut:
+    batch = require_batch(con, batch_id, expected_revision)
+    if batch["state"] != BatchState.preview:
+        raise api_error(409, "batch_state", "Só uma prévia aceita decisões.")
+    row = fetch_one(
+        con, "SELECT * FROM import_row WHERE batch_id = ? AND row_number = ?", batch_id, row_number
+    )
+    if row is None:
+        raise api_error(404, "not_found", "Linha não encontrada.")
+    choice = UserDecision(decision)
+    candidates = [int(item["transaction_id"]) for item in json.loads(row["candidates_json"])]
+    if choice is UserDecision.duplicata:
+        if transaction_id is None:
+            if len(candidates) != 1:
+                raise api_error(422, "candidate_required", "Escolha qual lançamento é o mesmo.")
+            transaction_id = candidates[0]
+        if transaction_id not in candidates:
+            raise api_error(422, "candidate_unknown", "O lançamento não é candidato desta linha.")
+        taken = fetch_one(
+            con,
+            "SELECT 1 FROM import_row WHERE batch_id = ? AND row_number <> ?"
+            " AND transaction_id = ?",
+            batch_id,
+            row_number,
+            transaction_id,
+        )
+        if taken is not None:
+            raise api_error(
+                409, "candidate_taken", "Outra linha deste lote já usa esse lançamento."
+            )
+        target = fetch_one(
+            con,
+            "SELECT fitid FROM [transaction] WHERE id = ? AND voided_at IS NULL",
+            transaction_id,
+        )
+        if target is None:
+            raise api_error(409, "preview_stale", "O lançamento mudou; gere a prévia de novo.")
+        effect = Effect.vincular
+        if row["fitid"] is not None and target["fitid"] is None:
+            effect = Effect.alterar
+        values: tuple[object, ...] = (Decision.duplicata, effect, transaction_id)
+    else:
+        values = (Decision.distinta, Effect.criar, None)
+    con.execute(
+        "UPDATE import_row SET decision = ?, effect = ?, transaction_id = ?, decided_by = 'usuario'"
+        " WHERE batch_id = ? AND row_number = ?",
+        (*values, batch_id, row_number),
+    )
+    con.execute(
+        "UPDATE import_batch SET revision = revision + 1, updated_at = ? WHERE id = ?",
+        (now_iso(), batch_id),
+    )
+    updated = fetch_one(
+        con, "SELECT * FROM import_row WHERE batch_id = ? AND row_number = ?", batch_id, row_number
+    )
+    assert updated is not None
+    return to_row_out(updated)
+
+
+# Aplicação
+
+
+def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: int) -> BatchOut:
+    batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
+    if batch is None:
+        raise api_error(404, "not_found", "Lote de importação não encontrado.")
+    if batch["state"] == BatchState.committed:
+        # Mesmo commit não se reaplica (ADR-05): devolver o lote como está.
+        return get_batch(con, batch_id)
+    if batch["state"] != BatchState.preview:
+        raise api_error(409, "batch_state", "Este lote não é uma prévia.")
+    if batch["revision"] != expected_revision:
+        raise api_error(409, "revision_conflict", "A prévia mudou desde a última leitura.")
+    if batch["parser_version"] == PARSER_PENDING:
+        raise api_error(409, "preview_not_ready", "A leitura do arquivo ainda não terminou.")
+    pending = con.execute(
+        "SELECT COUNT(*) FROM import_row WHERE batch_id = ?"
+        " AND decision IN ('revisar', 'conflito')",
+        (batch_id,),
+    ).fetchone()[0]
+    if pending:
+        raise api_error(
+            409, "rows_pending", f"{plural(pending, 'linha aguarda', 'linhas aguardam')} decisão."
+        )
+    if batch["period_key"] is not None:
+        previous = fetch_one(
+            con,
+            "SELECT * FROM import_batch WHERE account_id = ? AND namespace = ? AND period_key = ?"
+            " AND state = 'committed' AND id <> ?",
+            batch["account_id"],
+            batch["namespace"],
+            batch["period_key"],
+            batch_id,
+        )
+        if previous is not None:
+            undo_committed(con, previous)
+    now = now_iso()
+    counts = dict.fromkeys(Effect, 0)
+    for row in con.execute(
+        "SELECT * FROM import_row WHERE batch_id = ? ORDER BY row_number", (batch_id,)
+    ).fetchall():
+        counts[apply_row(con, batch, row, now)] += 1
+    con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
+    con.execute(
+        "UPDATE import_batch SET state = 'committed', committed_at = ?, updated_at = ?,"
+        " created_count = ?, linked_count = ?, changed_count = ?, ignored_count = ?,"
+        " revision = revision + 1 WHERE id = ?",
+        (
+            now,
+            now,
+            counts[Effect.criar],
+            counts[Effect.vincular],
+            counts[Effect.alterar],
+            counts[Effect.ignorar],
+            batch_id,
+        ),
+    )
+    logger.info(
+        "Lote aplicado.",
+        extra={"batch_id": batch_id, **{f"{k}_count": v for k, v in counts.items()}},
+    )
+    return get_batch(con, batch_id)
+
+
+def apply_row(con: sqlite3.Connection, batch: sqlite3.Row, row: sqlite3.Row, now: str) -> Effect:
+    effect = Effect(row["effect"]) if row["effect"] is not None else Effect.ignorar
+    number = int(row["row_number"])
+    if effect is Effect.criar:
+        transaction_id = insert_transaction(con, batch, row, now)
+        con.execute(
+            "UPDATE import_row SET transaction_id = ?, after_revision = 1 WHERE batch_id = ?"
+            " AND row_number = ?",
+            (transaction_id, batch["id"], number),
+        )
+        return effect
+    if effect is Effect.ignorar:
+        return effect
+    target = fetch_one(
+        con, "SELECT * FROM [transaction] WHERE id = ? AND voided_at IS NULL", row["transaction_id"]
+    )
+    if target is None:
+        raise api_error(409, "preview_stale", "Um lançamento mudou; gere a prévia de novo.")
+    if effect is Effect.alterar:
+        if target["fitid"] is not None:
+            raise api_error(409, "preview_stale", "Um lançamento mudou; gere a prévia de novo.")
+        before = {"fitid": target["fitid"], "external_namespace": target["external_namespace"]}
+        try:
+            con.execute(
+                "UPDATE [transaction] SET fitid = ?, external_namespace = ?, updated_at = ?,"
+                " revision = revision + 1 WHERE id = ?",
+                (row["fitid"], batch["namespace"], now, target["id"]),
+            )
+        except sqlite3.IntegrityError:
+            raise api_error(
+                409, "preview_stale", "Um lançamento mudou; gere a prévia de novo."
+            ) from None
+        con.execute(
+            "UPDATE import_row SET before_json = ?, after_revision = ? WHERE batch_id = ?"
+            " AND row_number = ?",
+            (json.dumps(before), int(target["revision"]) + 1, batch["id"], number),
+        )
+    return effect
+
+
+def insert_transaction(
+    con: sqlite3.Connection, batch: sqlite3.Row, row: sqlite3.Row, now: str
+) -> int:
+    kind = row["kind"] or (
+        TransactionKind.despesa if int(row["amount_cents"]) < 0 else TransactionKind.receita
+    )
+    normalized = NormalizedRow(
+        posted_on=date.fromisoformat(row["posted_on"]),
+        amount_cents=int(row["amount_cents"]),
+        description_original=row["description_original"],
+        description_normalized=row["description_normalized"],
+        original_currency=row["original_currency"],
+        original_minor_units=row["original_minor_units"],
+        original_scale=row["original_scale"],
+        exchange_rate_decimal=row["exchange_rate_decimal"],
+    )
+    rate = effective_exchange_rate(normalized)
+    # "Distinta" sobre conflito de FITID: o lançamento nasce sem FITID, porque o FITID ativo já
+    # pertence a outro conteúdo; a linha guarda o FITID como proveniência.
+    fitid = row["fitid"]
+    if fitid is not None and any(
+        item["match"] == MatchKind.fitid for item in json.loads(row["candidates_json"])
+    ):
+        fitid = None
+    competence = batch["competence_month"] or competence_month(normalized.posted_on)
+    try:
+        cursor = con.execute(
+            "INSERT INTO [transaction](account_id, posted_on, competence_month, amount_cents,"
+            " kind, description_original, description_normalized, review_state, source,"
+            " external_namespace, fitid, content_key, original_currency, original_minor_units,"
+            " original_scale, exchange_rate_decimal, exchange_rate_source, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                batch["account_id"],
+                row["posted_on"],
+                competence,
+                row["amount_cents"],
+                kind,
+                row["description_original"],
+                row["description_normalized"],
+                ReviewState.pendente,
+                batch["format"],
+                batch["namespace"],
+                fitid,
+                row["content_key"],
+                row["original_currency"],
+                row["original_minor_units"],
+                row["original_scale"],
+                rate[0] if rate else None,
+                rate[1] if rate else None,
+                now,
+                now,
+            ),
+        )
+    except sqlite3.IntegrityError:
+        raise api_error(
+            409, "preview_stale", "Um lançamento mudou; gere a prévia de novo."
+        ) from None
+    assert cursor.lastrowid is not None
+    return cursor.lastrowid
+
+
+# Desfazer
+
+
+@dataclass
+class UndoPlan:
+    void_ids: list[int] = field(default_factory=list)
+    keep_shared: int = 0
+    restore_rows: list[tuple[int, int, int]] = field(default_factory=list)  # (row, tx, revision)
+    edited: int = 0
+    dependent: int = 0
+    closed_months: list[str] = field(default_factory=list)
+
+    @property
+    def can_undo(self) -> bool:
+        return not (self.edited or self.dependent or self.closed_months)
+
+
+def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
+    plan = UndoPlan()
+    batch_id = int(batch["id"])
+    rows = con.execute(
+        "SELECT * FROM import_row WHERE batch_id = ? AND transaction_id IS NOT NULL"
+        " AND effect IN ('criar', 'vincular', 'alterar') ORDER BY row_number",
+        (batch_id,),
+    ).fetchall()
+    months: set[str] = set()
+    for row in rows:
+        target = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", row["transaction_id"])
+        if target is None or target["voided_at"] is not None:
+            continue
+        effect = Effect(row["effect"])
+        if effect is Effect.alterar:
+            if target["revision"] == row["after_revision"]:
+                plan.restore_rows.append(
+                    (int(row["row_number"]), int(target["id"]), int(row["after_revision"]))
+                )
+            else:
+                plan.edited += 1
+            continue
+        creator = fetch_one(
+            con,
+            "SELECT after_revision FROM import_row WHERE transaction_id = ? AND effect = 'criar'",
+            target["id"],
+        )
+        other_batch = fetch_one(
+            con,
+            "SELECT 1 FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+            " WHERE r.transaction_id = ? AND b.id <> ? AND b.state = 'committed'",
+            target["id"],
+            batch_id,
+        )
+        if creator is None or other_batch is not None:
+            # Lançamento manual ou observado por outro lote ativo: permanece (ADR-05).
+            plan.keep_shared += 1
+            continue
+        if target["revision"] != creator["after_revision"]:
+            plan.edited += 1
+            continue
+        plan.void_ids.append(int(target["id"]))
+        months.add(str(target["competence_month"]))
+    if plan.void_ids:
+        marks = ",".join("?" * len(plan.void_ids))
+        dependents = con.execute(
+            f"SELECT COUNT(*) FROM transfer WHERE out_transaction_id IN ({marks})"
+            f" OR in_transaction_id IN ({marks})",
+            (*plan.void_ids, *plan.void_ids),
+        ).fetchone()[0]
+        dependents += con.execute(
+            f"SELECT COUNT(*) FROM [transaction] WHERE voided_at IS NULL"
+            f" AND id NOT IN ({marks}) AND (reversal_of_id IN ({marks}) OR iof_of_id IN ({marks}))",
+            (*plan.void_ids, *plan.void_ids, *plan.void_ids),
+        ).fetchone()[0]
+        plan.dependent = int(dependents)
+        plan.closed_months = closed_months(con, months)
+    return plan
+
+
+def closed_months(con: sqlite3.Connection, months: set[str]) -> list[str]:
+    """`month_close` nasce no WP do fechamento (F-17); até lá nenhum mês está fechado."""
+    if not months:
+        return []
+    table = fetch_one(
+        con, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'month_close'"
+    )
+    if table is None:
+        return []
+    marks = ",".join("?" * len(months))
+    rows = con.execute(
+        f"SELECT month FROM month_close WHERE state = 'fechado' AND month IN ({marks})"
+        " ORDER BY month",
+        tuple(sorted(months)),
+    )
+    return [str(row[0]) for row in rows]
+
+
+def to_undo_preview(batch_id: int, plan: UndoPlan) -> UndoPreviewOut:
+    return UndoPreviewOut(
+        batch_id=batch_id,
+        can_undo=plan.can_undo,
+        void_count=len(plan.void_ids),
+        keep_shared_count=plan.keep_shared,
+        restore_count=len(plan.restore_rows),
+        edited_count=plan.edited,
+        dependent_count=plan.dependent,
+        closed_months=plan.closed_months,
+    )
+
+
+def undo_preview(con: sqlite3.Connection, batch_id: int) -> UndoPreviewOut:
+    batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
+    if batch is None:
+        raise api_error(404, "not_found", "Lote de importação não encontrado.")
+    if batch["state"] != BatchState.committed:
+        raise api_error(409, "batch_state", "Só um lote aplicado pode ser desfeito.")
+    return to_undo_preview(batch_id, undo_plan(con, batch))
+
+
+def undo_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: int) -> BatchOut:
+    batch = require_batch(con, batch_id, expected_revision)
+    if batch["state"] != BatchState.committed:
+        raise api_error(409, "batch_state", "Só um lote aplicado pode ser desfeito.")
+    undo_committed(con, batch)
+    return get_batch(con, batch_id)
+
+
+def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
+    batch_id = int(batch["id"])
+    plan = undo_plan(con, batch)
+    if not plan.can_undo:
+        raise api_error(409, "undo_dependency", undo_dependency_message(plan))
+    now = now_iso()
+    for transaction_id in plan.void_ids:
+        con.execute(
+            "UPDATE [transaction] SET voided_at = ?, updated_at = ?, revision = revision + 1"
+            " WHERE id = ?",
+            (now, now, transaction_id),
+        )
+    for row_number, transaction_id, revision in plan.restore_rows:
+        row = fetch_one(
+            con,
+            "SELECT before_json FROM import_row WHERE batch_id = ? AND row_number = ?",
+            batch_id,
+            row_number,
+        )
+        assert row is not None
+        before = json.loads(row["before_json"])
+        con.execute(
+            "UPDATE [transaction] SET fitid = ?, external_namespace = ?, updated_at = ?,"
+            " revision = revision + 1 WHERE id = ? AND revision = ?",
+            (before["fitid"], before["external_namespace"], now, transaction_id, revision),
+        )
+    con.execute(
+        "UPDATE import_batch SET state = 'undone', undo_at = ?, updated_at = ?,"
+        " revision = revision + 1 WHERE id = ?",
+        (now, now, batch_id),
+    )
+    logger.info(
+        "Lote desfeito.",
+        extra={
+            "batch_id": batch_id,
+            "void_count": len(plan.void_ids),
+            "restore_count": len(plan.restore_rows),
+            "keep_shared_count": plan.keep_shared,
+        },
+    )
+
+
+def plural(count: int, singular: str, many: str) -> str:
+    return f"{count} {singular if count == 1 else many}"
+
+
+def undo_dependency_message(plan: UndoPlan) -> str:
+    reasons = []
+    if plan.edited:
+        reasons.append(
+            plural(plan.edited, "lançamento editado depois", "lançamentos editados depois")
+        )
+    if plan.dependent:
+        reasons.append(plural(plan.dependent, "vínculo dependente", "vínculos dependentes"))
+    if plan.closed_months:
+        reasons.append(
+            plural(len(plan.closed_months), "mês fechado", "meses fechados")
+            + " ("
+            + ", ".join(plan.closed_months)
+            + ")"
+        )
+    return (
+        "Não dá para desfazer este lote: "
+        + "; ".join(reasons)
+        + ". Reabra o mês ou desfaça o que depende dele antes de repetir."
+    )
+
+
+# Descarte
+
+
+def discard_preview(con: sqlite3.Connection, batch_id: int) -> None:
+    batch = fetch_one(con, "SELECT state FROM import_batch WHERE id = ?", batch_id)
+    if batch is None:
+        raise api_error(404, "not_found", "Lote de importação não encontrado.")
+    if batch["state"] not in (BatchState.preview, BatchState.failed):
+        raise api_error(409, "batch_state", "Só uma prévia pode ser descartada.")
+    con.execute("DELETE FROM import_row WHERE batch_id = ?", (batch_id,))
+    con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
+    con.execute("DELETE FROM import_batch WHERE id = ?", (batch_id,))
+    logger.info("Prévia descartada.", extra={"batch_id": batch_id})
+
+
+__all__: Sequence[str] = (
+    "PreviewCreated",
+    "apply_row",
+    "commit_batch",
+    "create_preview",
+    "decide_row",
+    "discard_preview",
+    "get_batch",
+    "list_batches",
+    "list_rows",
+    "parse_batch",
+    "set_job",
+    "undo_batch",
+    "undo_preview",
+)

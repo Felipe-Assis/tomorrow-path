@@ -1,0 +1,143 @@
+"""Contratos HTTP da importação (03 §4.1 `import_batch`/`import_row`, §6 `/imports` e `/jobs`).
+
+Dinheiro em centavos inteiros; nenhum campo traz o conteúdo bruto do arquivo. A prévia expõe a
+linha normalizada, os candidatos e a decisão; o lote expõe estado, contagens e revisão.
+"""
+
+from datetime import date
+from enum import StrEnum
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
+from core.imports.dedup import Decision, MatchKind
+from core.money.types import Source, TransactionKind
+
+
+class BatchState(StrEnum):
+    preview = "preview"
+    committed = "committed"
+    undone = "undone"
+    failed = "failed"
+
+
+class Effect(StrEnum):
+    criar = "criar"
+    vincular = "vincular"
+    alterar = "alterar"
+    ignorar = "ignorar"
+
+
+class UserDecision(StrEnum):
+    duplicata = "duplicata"
+    distinta = "distinta"
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CandidateOut(BaseModel):
+    transaction_id: int
+    match: MatchKind
+
+
+class RowOut(BaseModel):
+    row_number: int
+    posted_on: date
+    amount_cents: int
+    kind: TransactionKind | None
+    description_original: str
+    description_normalized: str
+    fitid: str | None
+    original_currency: str | None
+    original_minor_units: int | None
+    original_scale: int | None
+    exchange_rate_decimal: str | None
+    installment_number: int | None
+    installment_total: int | None
+    candidates: list[CandidateOut]
+    decision: Decision
+    decided_by: str
+    effect: Effect | None
+    transaction_id: int | None
+    error_code: str | None
+
+
+class BatchOut(BaseModel):
+    id: int
+    account_id: int
+    profile_id: int | None
+    display_name: str
+    format: Source
+    parser_version: str
+    namespace: str
+    period_key: str | None
+    competence_month: str | None
+    state: BatchState
+    job_id: int | None
+    error_code: str | None
+    row_count: int
+    created_count: int
+    linked_count: int
+    changed_count: int
+    ignored_count: int
+    pending_count: int
+    sum_cents: int
+    can_undo: bool
+    created_at: str
+    committed_at: str | None
+    undo_at: str | None
+    revision: int
+
+
+class BatchPreview(BaseModel):
+    batch: BatchOut
+    rows: list[RowOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class PreviewAccepted(BaseModel):
+    """`POST /imports/preview`: 202 com o job de parsing; `reused` quando o arquivo já estava."""
+
+    batch_id: int
+    job_id: int | None
+    reused: bool
+
+
+class RowDecisionIn(Strict):
+    expected_revision: StrictInt
+    decision: UserDecision
+    transaction_id: StrictInt | None = None
+
+
+class CommitIn(Strict):
+    expected_revision: StrictInt
+
+
+class UndoIn(Strict):
+    expected_revision: StrictInt
+
+
+class UndoPreviewOut(BaseModel):
+    """Simulação do undo (03 §4.1 "Desfazer"): só contagens seguras, sem valor nem descrição."""
+
+    batch_id: int
+    can_undo: bool
+    void_count: int
+    keep_shared_count: int
+    restore_count: int
+    edited_count: int
+    dependent_count: int
+    closed_months: list[Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]]
+
+
+class JobOut(BaseModel):
+    id: int
+    kind: str
+    status: str
+    stage: str | None
+    result_id: int | None
+    error_code: str | None
