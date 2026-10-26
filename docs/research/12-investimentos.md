@@ -486,6 +486,9 @@ na OKX usa **staking**. **Não existe dinheiro para o Japão**: a meta era dado 
 pela "Reserva de emergência" (§4.2).
 Esta seção substitui o que conflitar com as seções 1 a 6. Mesma legenda: (V), (V\*), (I), (NV).
 Nenhum dado real do dono aparece aqui; não abri os extratos (isso é a parte E2, em `15-extratos-do-dono.md`).
+**Revisto em 26/10/2026** (iteração 6, parte E4) com a estrutura dos dois PDFs da DriveWealth que o dono baixou
+(`15-…` §10) e as decisões 28 a 31 de `06-decisoes-pendentes.md`: REITs entram, UCITS e fundos internacionais
+não, a B3 vale para os CDBs e o Tiingo foi aceito.
 
 ### 8.0 Resumo
 
@@ -494,7 +497,11 @@ Nenhum dado real do dono aparece aqui; não abri os extratos (isso é a parte E2
 - **O Inter não exporta planilha das ações americanas:** o extrato mensal sai em arquivo (PDF, I) por
   e-mail, pedido no app, e o app só filtra os últimos 12 meses [U3][U4] (V\*). Não há API para o cliente (I).
 - **Dividendo americano chega em duas linhas:** o dividendo bruto e, separado, o imposto retido
-  (30% para residente no Brasil) [U5][U6]. O app guarda as duas e não calcula imposto.
+  (30% para residente no Brasil) [U5][U6]. O app guarda as duas e não calcula imposto. No extrato mensal os
+  códigos são **`DIV`** e **`DIVNRA`** (não `DIVTAX`, que é o nome na API) (V, `15-…` §10.2).
+- **O extrato mensal da DriveWealth serve de fonte da posição americana** (V, `15-…` §10): seção Holdings com
+  quantidade, preço e valor de mercado no fim do mês. Mas o custo das posições vindas da Apex vem 0,00 e os
+  **REITs** (decisão 29) não são marcados como tal.
 - **Cotação americana gratuita precisa de chave:** o Stooq passou a bloquear scripts; **Tiingo** (fechamento
   diário, 1.000 pedidos por dia, uso pessoal) é a minha escolha; Alpha Vantage fica de reserva [Q1]–[Q5].
 - **Dólar:** PTAX de fechamento do Banco Central (sai por volta das 13h10), sem chave [Q6].
@@ -528,7 +535,8 @@ O cabeçalho do extrato mais recente confirma.
 
 | O quê | Como | Formato | Marca |
 |---|---|---|---|
-| Extrato mensal ("Resumo da conta"): saldo, movimentações e posição por ativo | Super App › Investir › Investimentos EUA › Ações, ETFs e REITs › engrenagem › Resumo da conta › período; chega por e-mail | (I) PDF | V\* [U3] |
+| Extrato mensal ("Resumo da conta"): saldo, movimentações e posição por ativo | Super App › Investir › Investimentos EUA › Ações, ETFs e REITs › engrenagem › Resumo da conta › período; chega por e-mail | PDF da DriveWealth ("Account Statement"), 11 páginas, em inglês, com texto selecionável | V\* [U3]; formato V (`15-…` §10.2) |
+| Relatório auxiliar de IR (anual) | Pelo Inter | PDF em pt-BR, um bloco por ativo com custo de aquisição em US$ e situação em 31/12 em R$ | V (`15-…` §10.3) |
 | Disponibilidade | Extrato do mês fica pronto até o dia 10 do mês seguinte | — | V\* [U3] |
 | Histórico antigo | O app não filtra períodos anteriores a 12 meses; links antigos da Apex pararam de funcionar | — | V\* [U4] (reclamação de cliente) |
 | Mês da migração (jul/2025) | Dois extratos: um da Apex (até a troca) e um da DriveWealth (depois) | — | V [U1] |
@@ -544,6 +552,8 @@ O cabeçalho do extrato mais recente confirma.
 |---|---|---|
 | Dividendo | Lançamento `DIV` na conta em dólar, com valor por ação; texto do tipo "BPY dividend, $0.3043/share" | V [U5] (API da DriveWealth; (I) o extrato do Inter deve seguir) |
 | Imposto retido | Lançamento **separado** `DIVTAX`, logo depois do `DIV`, com a alíquota ("BPY tax, 15% withheld" no exemplo de um residente do Reino Unido) | V [U5] |
+| No extrato do dono | `DIV` e **`DIVNRA`** no mesmo dia e para o mesmo ativo; o código na descrição traz símbolo e valor por ação (`DIVNRA:<SÍMBOLO>(<valor>/sh):NRA`) e o percentual retido; valor negativo entre parênteses | V (`15-…` §10.2) |
+| Provento de REIT | Não houve no mês lido. (I) Deve vir como `DIV`; a parte que o informe fiscal americano reclassifica como devolução de capital não volta ao extrato, e o app não corrige (não faz imposto) | I / NV |
 | Alíquota para o Brasil | 30%, a padrão para não residente; o W-8BEN do brasileiro não pede benefício de tratado | V\* [U6] |
 | Câmbio de ida | O real sai da conta corrente do Inter e o dólar entra na conta de investimentos. A taxa efetiva (spread e IOF dentro) é o real debitado ÷ dólar creditado | I |
 | IOF | Fontes de 2025 divergem (1,1% ou 3,5%) | V\* [U8] (conflito). O app não precisa saber: lê os dois valores |
@@ -551,13 +561,23 @@ O cabeçalho do extrato mais recente confirma.
 
 **O que eu faria** (I)
 
-- **MVP:** posição à mão, por ativo: código (VOO, AAPL) e quantidade, revisada uma vez por mês quando o
+- **MVP:** posição à mão, por ativo: código e quantidade, revisada uma vez por mês quando o
   extrato chega. O valor sai da quantidade × fechamento × PTAX. O "guardado" é o **real que saiu** da conta
   corrente nas remessas, que o leitor do extrato do Inter já vê.
 - **V1:** dividendos e imposto retido digitados a partir do extrato mensal (são poucos por mês), ou colados
   de uma tabela.
 - **Depois:** leitor do PDF mensal, só com um extrato real anonimizado na mão e só se digitar cansar.
   Ler PDF de corretora quebra a cada mudança de layout.
+
+**Revisão de 26/10/2026** (E4, depois de ver a estrutura do extrato, `15-…` §10): o leitor do PDF mensal sobe
+para a **V1**. A parte útil é pequena (Holdings: uma tabela de 9 colunas; Activity: 8 colunas com o código
+`DIV`/`DIVNRA`), o texto sai limpo com o `pdfplumber` e a fixture sintética já existe. O MVP continua à mão.
+Duas regras que o extrato impõe:
+
+- **Custo:** ignorar `Unit Cost` e `Total Cost` quando vierem 0,00 (12 de 16 linhas, posições vindas da Apex).
+  O guardado vem das remessas em reais; o custo da migração, do relatório anual, digitado uma vez.
+- **REIT:** etiqueta do ativo definida pelo dono na primeira importação; o extrato põe REIT junto das ações e o
+  relatório de IR os lista como "Ações".
 
 ### 8.3 Cotações americanas e câmbio
 
@@ -597,8 +617,8 @@ Os arquivos reais e suas colunas estão em `15-extratos-do-dono.md` (E2); a API 
 | CDBs | aba "Posição - Renda Fixa" do consolidado, **Valor Atualizado CURVA** (o MTM vem vazio); uma linha por lote | Movimentação da B3 (APLICAÇÃO, RESGATE ANTECIPADO/); aplicação e resgate também no extrato do banco | nenhuma | mensal | valor, vencimento, taxa contratada como texto |
 | Cripto na OKX | API só de leitura (`account/balance`, `asset/balances`); antes da API, o extrato mensal digitado à mão | Funding History (depósitos e saques em BRL) e Trading History (compras, vendas, conversões em BRL); depois, API | OKX pública (pares em BRL ou USDT) | diária | valor em R$; "em reais, +2%: o ativo subiu 3%, o dólar caiu 1%" |
 | Staking e Earn na OKX | só a API (`staking-defi/orders-active`): fica **fora** do saldo de trading e o CSV não mostra o saldo aplicado | Funding History: "Deposit yield" (quase todas as linhas) agregado por dia e moeda; "Stake" e "Redeem staking" são movimento interno | a mesma da moeda | diária | rendimento do mês em R$ |
-| Ações e ETFs nos EUA (custódia DriveWealth) | à mão (código e quantidade), conferida no extrato mensal do Inter | extrato mensal; remessas no extrato da conta do Inter | Tiingo + PTAX | cotação diária; posição mensal | valor em US$ e em R$; a mesma frase da cripto, com o dólar |
-| Dólar parado na conta americana | extrato mensal | extrato mensal | PTAX | mensal | valor em R$ |
+| Ações, ETFs e REITs nos EUA (custódia DriveWealth) | MVP à mão (código e quantidade); V1 pela seção **Holdings** do extrato mensal (`Market Value` no fim do mês) | Activity do extrato: `DIV` e `DIVNRA`; compra e venda (códigos ainda não vistos); remessas no extrato da conta do Inter | `Market Price` do extrato para o fim do mês; Tiingo + PTAX para o dia | cotação diária; posição mensal | valor em US$ e em R$; a mesma frase da cripto, com o dólar; REIT separado de ação na alocação |
+| Dólar parado na conta americana | extrato mensal, linha "Bank Sweep" em MoneyMarket funds | Sweep Activity (movimento interno, ignorar) | PTAX | mensal | valor em R$ |
 
 - **Valor de CDB e Tesouro na B3:** resolvido (V, `15-…` §2.1). O consolidado traz o valor atualizado
   (CURVA no CDB; Valor Atualizado no Tesouro, junto do Valor Aplicado). Não é preciso o app do banco.
@@ -625,6 +645,9 @@ Os arquivos reais e suas colunas estão em `15-extratos-do-dono.md` (E2); a API 
 | `position` (de novo) | ganha `venue` (trading, funding, Earn na OKX) e `situação?` (livre, emprestada, em staking); origem `api` passa a existir | somar sem contar duas vezes (`14-…` §5.2, `15-…` §6.3) |
 | `investment_movement.kind` (de novo) | ganha **`evento`** (desdobro, grupamento, subscrição) e **`aplicação interna`** (Stake, Redeem); rendimento da OKX agregado por dia | muda quantidade ou lugar sem mudar o guardado (`15-…` §6.3) |
 | `price.source` | aceita `b3-consolidado` | o consolidado já traz o fechamento do mês |
+| `asset.kind` | ganha **`REIT`** | decisão 29; nenhum arquivo marca REIT, e a alocação separa REIT de ação (`15-…` §10.5) |
+| `price.source` (de novo) | aceita `drivewealth-extrato` | o extrato mensal traz o `Market Price` do fim do mês |
+| `investment_movement` (de novo) | `imposto retido` liga-se ao provento do mesmo dia e ativo; chave de dedup do extrato americano = (data, tipo, símbolo, valor) | o extrato não tem ID por linha (`15-…` §10.5) |
 
 **Regras de conversão** (I):
 
@@ -642,9 +665,9 @@ Os arquivos reais e suas colunas estão em `15-extratos-do-dono.md` (E2); a API 
 | Fase | O quê |
 |---|---|
 | **MVP** | Três contas de investimento com saldo à mão e data: **B3** (ações, Tesouro, CDBs), **OKX** (com staking) e **Inter EUA** (em dólar). Valor em reais com PTAX. Aplicação, resgate e remessa ao exterior viram transferência, não gasto. Patrimônio por classe no fechamento do mês. Meta ligada a investimento, com o exemplo "Reserva de emergência" (§4.2) |
-| **V1** | Leitor do Relatório Consolidado mensal da B3 primeiro, depois Movimentação e Negociação (mapeamento de `15-…` §6.2); OKX pelos CSVs na carga inicial e pela API só de leitura no dia a dia (`14-…` §5.1); posição americana à mão por ativo (código e quantidade) com Tiingo + PTAX; dividendos e imposto retido digitados do extrato mensal; cotações uma vez por dia, quando o app abre |
-| **Depois** | Leitor do PDF mensal do Inter/DriveWealth (com amostra anonimizada); percentual ponderado pelo tempo no detalhe; ETFs UCITS e fundos internacionais, se o dono tiver |
-| **Fora** | Pluggy para investimentos (a B3 cobre as classes do dono); cotação ao vivo; imposto |
+| **V1** | Leitor do Relatório Consolidado mensal da B3 primeiro, depois Movimentação e Negociação (mapeamento de `15-…` §6.2); OKX pelos CSVs na carga inicial e pela API só de leitura no dia a dia (`14-…` §5.1); leitor do extrato mensal da DriveWealth (Holdings, `DIV`, `DIVNRA`; `15-…` §10.5), com os 12 meses que o app ainda oferece; custo inicial do relatório anual, digitado uma vez; Tiingo + PTAX para o valor do dia; cotações uma vez por dia, quando o app abre |
+| **Depois** | Percentual ponderado pelo tempo no detalhe |
+| **Fora** | Pluggy para investimentos (a B3 cobre as classes do dono); cotação ao vivo; imposto; ETFs UCITS e fundos internacionais (o dono não tem, decisão 29) |
 
 ### 8.7 Riscos novos
 
@@ -659,12 +682,15 @@ Os arquivos reais e suas colunas estão em `15-extratos-do-dono.md` (E2); a API 
 
 ### 8.8 Perguntas para o dono
 
-1. O cabeçalho do extrato mais recente das ações americanas confirma a **DriveWealth**? (Pela FAQ do Inter,
-   a troca foi em 15/07/2025 [U1]; o nome "APEX" vem da conta antiga.)
-2. Comprou ETF UCITS ou fundo internacional pelo Inter, ou só ações e ETFs listados nos EUA?
-3. O valor CURVA dos CDBs no consolidado da B3 bate com o do app do banco? (Os emissores já aparecem no
-   arquivo, `15-…` §2.1; falta só essa conferência num mês real.)
-4. Aceita criar uma chave gratuita no Tiingo (só cotação, sem dado seu)?
+Respondidas em 26/10/2026: 1 (sim, DriveWealth: decisão 28 e o rodapé do extrato, `15-…` §10.2), 2 (só ações,
+ETFs e REITs listados nos EUA: decisão 29), 3 (não conferido; a B3 vale: decisão 30) e 4 (sim: decisão 31).
+Novas:
+
+5. Pode baixar pelo app os extratos mensais de out/2025 a ago/2026 (o app só oferece 12 meses) e guardá-los na
+   mesma pasta?
+6. Tem no e-mail os extratos da Apex até jul/2025? São a única fonte do custo original das posições migradas;
+   sem eles, o custo inicial é o do relatório de IR.
+7. Houve algum mês com compra, venda ou remessa? Um extrato desses fecha a tabela de códigos do leitor.
 
 ### 8.9 Fontes desta seção
 

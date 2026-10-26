@@ -1,0 +1,87 @@
+# ADR-11 — Investimentos: conta por custodiante, ativo com moeda e posição datada
+
+O app acompanha a carteira. Não recomenda, não calcula imposto e não mostra cotação ao vivo.
+Cada número tem origem e data. Valor sem dado é nulo, nunca zero.
+
+**Registro:** 26/10/2026. **Status:** proposta para a diretriz do brief (iteração 7); a implementação valida.
+**Requisitos:** F-50, F-51, F-52 (MVP 1); F-60, F-61, F-62 (V1). **Complementa:** ADR-03 (centavos, câmbio e IOF),
+ADR-04 (pagamento e transferência não são gasto), ADR-05 (importação reversível).
+
+## Contexto
+
+O dono tem ações, ETFs, Tesouro e CDBs na B3, cripto com staking na OKX e ações, ETFs e REITs nos EUA pelo
+Inter (custódia DriveWealth, em dólar). As fontes são arquivos mensais (B3, DriveWealth), CSVs (OKX) e, na V1,
+APIs diárias (OKX, Tiingo, PTAX). O brief diz que o app só acompanha: mostra quanto tem, onde está e quanto
+guardou. Pesquisas: `docs/research/12-investimentos.md` §4, §8.5 e §8.6; `14-okx-api.md` §5.2;
+`15-extratos-do-dono.md` §6 e §10.5. Decisões 22 a 31 de `docs/plan/06-decisoes-pendentes.md`.
+
+## Decisão
+
+1. **Conta por custodiante.** `account.kind` ganha `investimento`. A conta tem `currency` (BRL ou USD) e
+   `custodian?` (B3, OKX, DriveWealth) ao lado da instituição. Exemplo: "Inter EUA", USD, DriveWealth. A troca
+   de custodiante (Apex → DriveWealth) não cria conta nova nem movimento de dinheiro.
+2. **Ativo com moeda e mercado.** `asset`: `kind` (ação, FII, ETF, REIT, Tesouro, renda fixa, cripto, moeda,
+   outro, e `futuro` e `direito` só para recusar com aviso), `market` (B3, EUA, OKX, nenhum), moeda de cotação
+   (BRL, USD, USDT), `price_source` (b3-consolidado, drivewealth-extrato, okx, tiingo, bcb, nenhuma),
+   `price_asset_id?` (BETH vale como ETH, OKSOL como SOL). Renda fixa e Tesouro não têm cotação: o valor vem do
+   arquivo. A taxa contratada ("100% do CDI") é texto descritivo, nunca rentabilidade medida.
+3. **Posição é foto datada e append-only.** `position` com PK `(account_id, asset_id, as_of, venue)`,
+   quantidade?, valor na moeda do ativo?, valor em centavos de real?, `fx_rate?`, `fx_source?`, origem (arquivo,
+   à mão, API, calculada), qualidade (medida, estimada, desconhecida), `venue` (trading, funding, Earn; vazio
+   fora da OKX) e `situação?` (livre, emprestada, em staking). Posição informada vence a calculada. A atual é a
+   mais recente de cada par conta-ativo, somando os `venue`. Ação emprestada soma à posição.
+4. **Movimentação com tipos fechados.** `investment_movement.kind`: entrada de dinheiro, retirada, compra,
+   venda, conversão, rendimento ou provento, imposto retido, taxa, vencimento, câmbio, evento (desdobro,
+   grupamento, subscrição), aplicação interna (Stake, Redeem). Só `entrada de dinheiro` e `retirada` mexem no
+   guardado. `imposto retido` liga-se ao provento do mesmo dia e ativo; a tela mostra o líquido. Rendimento de
+   staking é agregado por dia e moeda antes da prévia.
+5. **Guardado em reais é o real que saiu de verdade.** Para a OKX, depósito menos saque em BRL. Para os EUA, o
+   real debitado na conta corrente na remessa (taxa efetiva, com spread e IOF). Para a B3, compras menos vendas e
+   resgates pelo valor do arquivo, porque a B3 não vê o dinheiro sair do banco. Nunca dólar × PTAX como
+   guardado.
+6. **Valor de hoje em reais** = quantidade × cotação na moeda do ativo × câmbio do último dia útil (PTAX de
+   venda para USD; USDT-BRL da OKX para cripto em USDT, porque USDT não é dólar). Todo valor convertido guarda
+   `fx_rate`, `fx_source` e a data. Sem câmbio do dia, usa o último e marca "estimado".
+7. **Aplicação, resgate e remessa são transferência** entre a conta corrente e a conta de investimento
+   (tabela `transfer`, ADR-04). Nunca gasto, nunca receita. O leitor de extrato propõe; a revisão confirma.
+8. **Cotação uma por dia, de fechamento**, em `price` com PK `(asset_id, date, source)`, texto decimal. O
+   consolidado da B3 e o extrato da DriveWealth preenchem os fins de mês sem chamar API.
+9. **Patrimônio mês a mês mora no fechamento.** `month_close.snapshot_json` guarda o valor por conta de
+   investimento, por classe e por moeda, mais o câmbio do dia. O mês fechado não muda quando o dólar muda.
+10. **Deduplicação.** OKX: `id` do CSV e `billId` da API são fontes distintas; na emenda, o CSV vale até a sua
+    data final e a API depois. B3 e DriveWealth não têm ID por linha: chave composta versionada por arquivo e
+    lote; reimportar o mesmo mês substitui o lote, não soma (ADR-05).
+11. **Dados pessoais dos arquivos** (Conta e Número de Contrato da B3, UID da OKX, conta e nome do titular da
+    DriveWealth) são descartados na leitura. Nunca entram em banco, log, nome de arquivo guardado ou captura.
+12. **Dinheiro em centavos inteiros; quantidade, cotação e câmbio em texto decimal** calculados com `Decimal`
+    (ADR-03). Nunca float.
+
+## Consequências
+
+- Uma tabela a menos: "aporte" é soma de movimentações; a linha de patrimônio sai do fechamento.
+- A tela Investimentos consegue dizer, em cada número, de onde veio e de quando é.
+- O MVP funciona só com arquivos e saldo à mão (EUA com saldo informado e data). A V1 acrescenta API e cotação
+  diária sem mudar o modelo: só `origem = api` e novas fontes em `price_source`.
+- Staking fora do saldo de trading deixa de ser risco: `venue` soma os três lugares e a conferência com a
+  avaliação da própria OKX avisa se a diferença passar de 2%.
+- O app não calcula IR, DARF, ganho de capital nem come-cotas. O imposto retido aparece porque vem no extrato.
+
+## Alternativas descartadas
+
+- **Uma conta por ativo.** Multiplica contas e não ajuda a transferência, que é entre custodiantes.
+- **Tabela de aportes e tabela de patrimônio mensal.** Duplicam dados que já existem em movimentações e no
+  snapshot do fechamento.
+- **Cotação ao vivo e previsão de patrimônio.** Fora do escopo do brief ("Fora do escopo") e do tom do produto.
+- **Pluggy para investimentos.** As classes do dono estão na B3, na OKX e na DriveWealth; o Pluggy fica só
+  para contas e cartões (F-40).
+- **PTAX para cripto em USDT.** Diferença de cerca de 0,5% vista em 23/10/2026 (`12-investimentos.md` §2).
+
+## Referências
+
+- [Brief: F-50 a F-52, F-60 a F-62, Fontes de dados, Fora do escopo](../plan/01-product-brief.md).
+- [R10 investimentos §3.5, §4, §8.4, §8.5](../research/12-investimentos.md); [OKX §5](../research/14-okx-api.md);
+  [extratos do dono §2.1, §3, §4, §6, §10.5](../research/15-extratos-do-dono.md).
+- [Arquitetura §4.1 e §5.6](../plan/03-arquitetura.md); [dados do dia, Investimentos (D6)](../design/dados-do-dia.md).
+- Draft aprovado: `docs/design/drafts/investimentos.html` (crítica `critica-d6-v5.md`).
+
+[Índice](README.md)

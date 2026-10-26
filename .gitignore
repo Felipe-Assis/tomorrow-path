@@ -28,7 +28,8 @@ premium-audit.json
 
 # Estado local de ferramentas de design e de agentes
 .superdesign/
-.superpowers/
+.superpowers/*
+!.superpowers/sdd/
 
 # Python e Node (para quando houver código)
 __pycache__/

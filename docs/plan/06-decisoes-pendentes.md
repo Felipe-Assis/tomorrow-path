@@ -61,6 +61,26 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | Extratos | o **Relatório Consolidado mensal da B3** (desde 2019) dá a linha de patrimônio; o Funding History da OKX é quase todo rendimento de staking; relatórios de IR e PDFs são redundantes | `docs/research/15-extratos-do-dono.md` |
 | Revisão agendada | Agendador do Windows com gatilho diário às 08:00, "executar assim que possível após um início agendado perdido" e gatilho no logon; o app mostra "Preparar agora" se estiver atrasada; Max x20 cobre `claude -p` | `docs/plan/07-mcp-e-automacao.md` §3.4 e §3.7 |
 
+## Respostas de 2026-10-26
+
+| # | Assunto | Decisão |
+|---|---|---|
+| 28 | Extratos dos EUA | o Inter fornece extratos da **DriveWealth** (em `C:/Users/Felipe/Documents/Extratos/Extratos DriveWealth`) |
+| 29 | Ativos nos EUA | ações, ETFs e **REITs** listados nos EUA (nada de UCITS ou fundo internacional) |
+| 30 | CDB na B3 × app do banco | não conferido; o dono considera parecido o suficiente: a B3 vale como fonte |
+| 31 | Tiingo | sim; chave criada pelo dono no `.env` (`TIINGO_API_KEY`) e testada em 26/10 com cotação pública (resposta 200, preços diários com dividendos e desdobramentos) |
+| 32 | Revisão do mês | só no **dia 1** (coincide com o vencimento da fatura) |
+| 33 | Horário de referência | 08:00 no domingo e no dia 1 |
+| 34 | PC | **desktop** (sem ajustes de bateria) |
+| 35 | Plano B por créditos de API | só se o login der problema. O Console mostra só tokens e custo, sem conteúdo; a organização é criada no próprio cadastro, com o e-mail do dono. Não testado: exige login dele |
+| 36 | Treino com dados | o dono acredita que está desligado (conferir em claude.ai › Configurações › Privacidade) |
+| 37 | Lançamentos mascarados para a IA | aceitos. Rastro só local, que o dono aceita; nada aparece no claude.ai. **Testado em 26/10**: `claude -p` com a assinatura, `--no-session-persistence` e `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1` respondeu sem gravar sessão (precisa de stdin fechado no Agendador: `< NUL`) |
+| 38 | BitLocker | desligado; o dono **não vai ligar** (desktop em casa). O app não depende disso |
+| 39 | Registro das consultas do MCP | arquivo local próprio |
+| 40 | Fatura do Nubank | **fecha dia 24 e vence dia 1**. O calendário segue do dia 1 ao fim do mês, com o ciclo da fatura (25 a 24) marcado; o fechamento do mês é puxado pelo dia 24 |
+| 41 | Contas fixas no calendário | camada **opcional** "Vencimentos"; por padrão ficam fora da intensidade, como marcos |
+| 42 | Semana em tela grande | abre nas janelas, com as faixas a um toque |
+
 ## Ainda em aberto, menores
 
 Perguntas com contexto nos próprios documentos: banco de ideias

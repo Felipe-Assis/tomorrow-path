@@ -10,8 +10,9 @@
 - **Armadilhas:** ação emprestada só aparece na aba de empréstimos; o mês no nome do consolidado pode estar
   errado; 99% das 24 mil linhas do Funding History são rendimento de hora em hora; `Order id` da OKX perde
   dígitos se lido como número; UTC-3 no CSV e UTC no extrato.
-- **Faltam:** ações e ETFs americanos (APEX/Inter), Caixinhas, posição de staking em arquivo estruturado e
-  negociações da OKX antes de out/2023.
+- **Faltam:** Caixinhas, posição de staking em arquivo estruturado e negociações da OKX antes de out/2023.
+- **EUA (§10):** o extrato mensal da DriveWealth dá posição e dividendos em dólar; o imposto retido vem como
+  `DIVNRA`; o custo das posições vindas da Apex aparece 0,00 e os REITs não são marcados.
 
 ## Como ler este documento
 
@@ -40,6 +41,8 @@
 | OKX › Trading History | 1 csv | csv | nome diz 23/10/2023; dados de 27/10/2023 a 08/10/2026 | **útil** |
 | OKX › Account Statement (set/2026) | 1 pdf, 2 páginas | pdf | foto de 01/10/2026 00:00 UTC | conferência |
 | OKX › Relatório para IR 2024 e 2025 | 2 pdf, 2 páginas cada | pdf | posição em 31/12 | não serve |
+| DriveWealth › extrato mensal (set/2026) | 1 pdf, 11 páginas | pdf | 01 a 30/09/2026 | **útil** (§10) |
+| DriveWealth › relatório auxiliar de IR 2025 | 1 pdf, 5 páginas | pdf | dez/2024 e dez/2025 | uso único (§10) |
 
 ---
 
@@ -311,8 +314,8 @@ são erro (V, contagem na tabela acima). Importar o ano inteiro de novo deve tro
 
 Proposta (I): **uma conta por custodiante**, não por ativo. "Inter Investimentos (B3)" para tudo na Inter DTVM,
 "CDB Inter" para Banco Inter, "CDB BB", "Nu Invest" (encerrada, só histórico), "OKX". Instituição vem da
-coluna `Instituição` normalizada. As ações e ETFs americanos ganham uma conta "Inter Global (APEX)" à parte
-(E3), em dólar.
+coluna `Instituição` normalizada. As ações e ETFs americanos ganham uma conta "Inter EUA" à parte
+(E3), em dólar, com custódia na DriveWealth (§10.5).
 
 ### 6.2 Por arquivo
 
@@ -358,7 +361,7 @@ coluna `Instituição` normalizada. As ações e ETFs americanos ganham uma cont
 
 | Lacuna | Efeito | Saída proposta |
 |---|---|---|
-| **Ações e ETFs americanos (APEX, via Inter)** | Não estão na B3 nem nesta pasta; o patrimônio fica menor que o real | E3 (extrato do Inter/APEX); até lá, saldo à mão em dólar com PTAX |
+| **Ações, ETFs e REITs americanos (DriveWealth, via Inter)** | Não estão na B3 | Extrato mensal da DriveWealth (§10); faltam os outros meses e as remessas em reais (§10.6) |
 | Caixinhas do Nubank e contas remuneradas | Fora da B3 (`12-investimentos.md` §1.3) | Extrato da conta + saldo à mão |
 | Posição em staking em arquivo estruturado | O CSV não dá o saldo aplicado | API da OKX (E1) ou extrato mensal |
 | Negociações da OKX antes de out/2023 | Custo de compra incompleto | Baixar de novo desde 2021, em partes; ou a API `bills-history-archive` (E1) |
@@ -383,7 +386,9 @@ armadilhas, não o conteúdo.
 | `b3-negociacao.sintetico.xlsx` | lote padrão e fracionário (código com "F"); um contrato futuro |
 | `b3-relatorio-consolidado-mensal.sintetico.xlsx` | seis abas; linha vazia + "Total" no rodapé; ação só emprestada; CDB com MTM vazio e CURVA preenchida; Tesouro com Valor Aplicado; Quantidade de Proventos como texto ("1.000" e "12,5") |
 
-Não fiz fixture dos PDFs: a recomendação é não lê-los.
+| `drivewealth-extrato-mensal.sintetico.txt` | texto extraído do PDF mensal da DriveWealth (§10.7) |
+
+Não fiz fixture dos PDFs da B3 e da OKX: a recomendação é não lê-los. O da DriveWealth é a exceção (§10).
 
 ---
 
@@ -414,3 +419,160 @@ Riscos:
 | 24 mil linhas de rendimento na fila de revisão | Agregar por dia e moeda antes da prévia |
 | Fuso UTC × UTC-3 empurrar um lançamento para o mês errado | Guardar o horário com fuso; data civil em America/Sao_Paulo |
 | Conta, contrato, UID chegarem a log ou captura | Descartar as colunas na leitura; log só com contagens |
+
+---
+
+## 10. DriveWealth (conta internacional do Inter)
+
+Acrescentado em **26/10/2026** (iteração 6, parte E4). Pasta `Extratos/Extratos DriveWealth`, dois PDFs.
+Lidos só em memória, com scripts que trocavam dígitos e palavras desconhecidas por marcadores e contavam
+linhas. Nada foi copiado; os scripts ficaram fora do repositório e foram apagados. Mesma legenda: (V), (I), (NV).
+Nenhum símbolo, nome de empresa, quantidade, preço ou valor da carteira real aparece aqui.
+
+### 10.0 Resumo
+
+- **O extrato mensal confirma a DriveWealth** como custodiante e executora; o Inter aparece como corretora
+  apresentadora ("Inter Co Securities LLC"). Moeda única: USD. (V)
+- **Serve para a posição:** a seção Holdings traz, por ativo, quantidade, preço e valor de mercado no fim do
+  mês. É a foto mensal da carteira americana, como o consolidado da B3 é para a brasileira.
+- **O imposto retido vem como `DIVNRA`, não `DIVTAX`:** cada dividendo gera duas linhas no mesmo dia, `DIV`
+  (bruto) e `DIVNRA` (retenção de não residente, com o percentual na descrição). (V)
+- **O custo de compra não veio da Apex:** em 12 das 16 linhas de posição, custo unitário e custo total vêm
+  0,00 e o ganho é igual ao valor de mercado. (V, contagem) O custo só aparece no relatório anual de IR.
+- **REITs não são marcados:** ficam na seção Equity, junto das ações, e no relatório de IR entram como
+  "Ações". O app precisa de uma etiqueta à mão (decisão 29).
+- **Faltam:** os outros meses, as remessas em reais (extrato da conta corrente do Inter) e um mês com compra,
+  venda, depósito e taxa, para conhecer esses códigos.
+
+### 10.1 Inventário
+
+| Arquivo (IDs trocados) | O que é | Formato | Período | Veredito |
+|---|---|---|---|---|
+| `<id>_2025_file.pdf` | "Relatório Auxiliar de Imposto de Renda" do Inter, ano-calendário 2025 | PDF de 5 páginas, A4 retrato, impresso pelo Chromium; texto em pt-BR | situação em dez/2024 e dez/2025, mais os totais do ano | **uso único**: custo inicial |
+| `Stmt_ITER_001_<conta>_Sep2026.pdf` | "Account Statement" mensal da DriveWealth | PDF de 11 páginas, carta paisagem, gerado pelo SQL Server Reporting Services; texto em inglês | 01 a 30/09/2026 | **útil**: posição e proventos do mês |
+
+Os dois têm camada de texto e não precisam de OCR. (V) O nome do mensal traz o número da conta e o do anual um
+identificador numérico: o leitor não copia o nome do arquivo para log.
+
+### 10.2 Extrato mensal (Account Statement)
+
+Toda página repete o cabeçalho (corretora, endereço, e-mail de atendimento, **número da conta** e **nome do
+titular**) e o rodapé legal ("Clearing and execution services provided by DriveWealth, LLC…", "Page N of M"). (V)
+
+| Páginas | Seção | Conteúdo (V) |
+|---|---|---|
+| 1 | **Account Summary** | Linhas `Beginning Account Value`, `Deposits`, `Dividend & Interest`, `Withdrawals`, `Other Activity`, `Net Change in Portfolio Value`, `Ending Account Value`; colunas `This Period` e `This Year` |
+| 1 | **Asset Allocation Summary** | Linhas `Cash & Cash Equivalents`, `Equities`, `Options`, `Fixed Income`, `Mutual Funds`, `Other Assets`; colunas do período anterior e deste |
+| 2 a 6 | Disclosures | Texto legal. Diz que o extrato sai todo mês com movimento e, sem movimento, pelo menos uma vez por trimestre, e que a atividade vem em ordem de data |
+| 7 | **Balances** › Balance Summary | `Cash Balance`, `Margin Balance`, `Short Balance`, com `Trade Date Balance` e `Settlement Date Balance`; tabela por moeda (`Currency`, saldos, `Exchange Rate`, `USD Equivalent`) vazia, só com "Totals" |
+| 8 | **Holdings** › Equity | `Description`, `Symbol`, `Quantity`, `Unit Cost`, `Total Cost`, `Market Price`, `Market Value`, `Gain/ (Loss)`, `A/C Type`. 15 linhas |
+| 8 | **Holdings** › MoneyMarket funds | Mesmas colunas; 1 linha, o "Bank Sweep" (o dólar parado, depositado em bancos parceiros) |
+| 8 | **Activity** | `Trade Date`, `Settle Date`, `Currency`, `Activity Type`, `Symbol / Description`, `Quantity`, `Price`, `Amount`. 6 linhas |
+| 9 | **Sweep Activity** | Mesmas colunas; 3 linhas |
+| 9 | Current Month Aggregate Interest Accrued | `Start Date`, `End Date`, `Average Rate`, `Accrued Interest Amounts`: só cabeçalho |
+| 9 | Bank Balance Allocation | `Bank Name`, `Currency`, `Amount`: em que banco está o sweep |
+| 9 | Fully Paid Securities Lending Interest Supplemental Report | `Loan Date`, `Symbol`, `Cusip`, `Quantity`, `Accrued Interest`, `Collateral`: só cabeçalho (não há aluguel de ações) |
+| 9 a 11 | Avisos | Mudança regulatória (ações coletivas), novo banco no sweep, "Important Information", "End of Statement" |
+
+**Tipos de evento vistos em set/2026 (V):**
+
+| `Activity Type` | Seção | Linhas | Descrição | Sinal do `Amount` |
+|---|---|---|---|---|
+| `DIV` | Activity | 3 | nome do ativo + código `DIV:<SÍMBOLO>(<valor>/sh):TAXCD:A` | positivo |
+| `DIVNRA` | Activity | 3 | nome do ativo + código `DIVNRA:<SÍMBOLO>(<valor>/sh):NRA` + `withholding @NN.NN%` | negativo, entre parênteses |
+| `BUY` | Sweep Activity | 3 | o Bank Sweep, com o texto "Debit Sweep Program" | negativo, entre parênteses |
+
+- Nas linhas de dividendo, `Quantity` vem 0 e `Price` é o valor por ação. Data de negócio igual à de
+  liquidação nas 9 linhas. (V)
+- Cada `DIV` tem o seu `DIVNRA` no mesmo dia e para o mesmo ativo. (V) A alíquota esperada é 30%
+  (`12-investimentos.md` §8.2) (I).
+- Neste mês não houve compra ou venda de ações, depósito, saque, taxa nem provento de REIT: os códigos desses
+  eventos não estão na amostra (NV). Na API da DriveWealth o imposto separado se chama `DIVTAX` [U5]; no
+  extrato, `DIVNRA` (V).
+
+**Classes de ativo em Holdings** (contagem V; classe pelo código, I): 10 ações (2 delas ADRs de empresas
+estrangeiras), 2 REITs, 3 ETFs (um deles de commodities) e 1 linha de sweep. Nenhuma linha diz "REIT"; a
+palavra só aparece nos avisos legais. Só 2 descrições dizem "ETF". `A/C Type` é sempre `M`. Nada em opções,
+renda fixa, fundos mútuos ou "Other Assets".
+
+### 10.3 Relatório Auxiliar de IR (anual)
+
+| Bloco | Conteúdo (V) |
+|---|---|
+| Cabeçalho | título, ano, nome do titular e um número |
+| Rendimentos isentos e não tributáveis | Tipo 99 – Outros: variação cambial positiva de conta não remunerada; CNPJ e nome da fonte pagadora "N/A" |
+| Bens e direitos › Saldo em conta | Grupo 06, Código 01 (depósito em conta corrente), País 249 – Estados Unidos; situação em dez/24 e dez/25 em R$; saldo em US$; **número da conta DriveWealth** |
+| Bens e direitos › Ações | Grupo 03 (Participações societárias), Código 01 (Ações). Um bloco por ativo: `Cód.`, `Empresa`, `Qtde`, `Custo de aquisição` (US$), `Ptax de` (compra), `Situação em` dez/24 e dez/25 (R$); depois `Aplicação financeira › Rendimento ou Perda`, `Lucros e dividendos › Valor recebido`, `Imposto pago no exterior`, `Imposto pago no Brasil`. 12 blocos; os 2 REITs estão aqui |
+| Bens e direitos › ETFs | Grupo 07 (Fundos), Código 99 (Outros fundos), mesmo bloco. 3 blocos |
+| Avisos | o código do ativo pode mudar; o relatório pode não refletir migração de custódia, cancelamentos e eventos societários; ações transferidas por cancelamento têm como custo o **valor de mercado** na data, não o custo original |
+
+- **É o único arquivo com custo das posições vindas da Apex** (V: o mensal traz 0,00). O aviso diz que, nas
+  transferidas, esse custo pode ser o valor de mercado na migração. (I) Serve como "guardado desde a
+  migração", não como custo histórico.
+- Valores em R$ no formato brasileiro e em US$ no americano, no mesmo arquivo (V, pela forma dos números).
+  Datas como `dez/25`.
+
+### 10.4 Como ler o PDF
+
+| Item | Recomendação |
+|---|---|
+| Biblioteca | `pdfplumber`, `page.extract_text()`, linha a linha. `find_tables()` acha só parte das tabelas do mensal e nenhuma no anual: não confiar nela (V) |
+| Seções | localizar pelos títulos em maiúsculas (`HOLDINGS`, `ACTIVITY`, `SWEEP ACTIVITY`, `BALANCES`) e pelas linhas de cabeçalho de coluna, que são fixas; pular cabeçalho e rodapé repetidos em cada página |
+| Linha de posição | ler **da direita para a esquerda**: os 8 últimos campos são `Symbol`, 6 números e `A/C Type`; o que sobra à esquerda é a descrição, que tem espaços |
+| Linha de atividade | começa com duas datas, moeda e tipo; os 3 últimos campos são quantidade, preço e valor; o símbolo sai do código `TIPO:SÍMBOLO(...)` da descrição, mais confiável que o texto livre |
+| Números | milhar com vírgula, ponto decimal; negativo **entre parênteses**; `$` só no resumo; quantidade com até 8 casas (frações de ação) |
+| Datas | `mm/dd/aaaa`, padrão americano (09/03 é 3 de setembro) |
+| Quebra de linha | a descrição longa do sweep continua na linha seguinte; juntar à anterior a linha sem números |
+| Símbolos | há símbolo com ponto (classe de ação) e ADR de 5 letras; (I) o Tiingo usa hífen no lugar do ponto |
+| Dados pessoais | conta e nome em toda página: descartar na leitura, nunca em log nem no nome do arquivo guardado |
+| Fragilidade | layout de relatório (SSRS) que pode mudar sem aviso; o leitor confere títulos e cabeçalhos e falha com mensagem clara se mudarem |
+
+### 10.5 Mapeamento para o modelo de dados (`12-investimentos.md` §4 e §8.5)
+
+| Origem | Entidade | Regra |
+|---|---|---|
+| Conta | `account` | "Inter EUA", `currency = USD`, `custodian = DriveWealth`, instituição Inter |
+| Holdings › Equity | `position` | `as_of` = último dia do período; quantidade; valor em US$ = `Market Value`; origem `arquivo`; qualidade `medida`; em R$ = valor × PTAX de venda do `as_of`, marcado estimado |
+| Holdings › `Market Price` | `price` | fonte nova `drivewealth-extrato`, data do fim do período; preenche fins de mês sem chamar o Tiingo |
+| Holdings › `Unit Cost`, `Total Cost` | — | **ignorar** quando 0,00; o custo vem do relatório anual ou das remessas em reais |
+| Holdings › MoneyMarket funds (Bank Sweep) | `position` | ativo do tipo moeda (USD), `situação = livre`: o "dólar parado" |
+| Activity › `DIV` | `investment_movement` | kind `rendimento ou provento`, valor em US$, ativo pelo símbolo do código; chave de dedup = (data, tipo, símbolo, valor) |
+| Activity › `DIVNRA` | `investment_movement` | kind `imposto retido`, ligado ao `DIV` do mesmo dia e símbolo; a tela mostra o líquido |
+| Sweep Activity › `BUY` (e a saída correspondente, NV) | — | ignorar: o dólar vai para o sweep dentro da mesma conta |
+| Account Summary | `month_close.snapshot_json` | `Ending Account Value` confere a soma das posições; `Deposits` e `Withdrawals` em US$ conferem as remessas |
+| Asset Allocation Summary | — | ignorar: o app calcula a alocação pela própria classificação |
+| Relatório anual › `Custo de aquisição` | `investment_movement` (uma vez) | kind `entrada de dinheiro` "saldo inicial" por ativo, na data da migração, em US$ com o PTAX do relatório; `brl_quality = estimado` |
+| Relatório anual › resto | — | não serve (imposto) |
+
+**O que muda no modelo** (I): `asset.kind` ganha **`REIT`**, porque nenhum arquivo diz qual ativo é REIT e a
+alocação separa REIT de ação (decisão 29); `price.source` aceita `drivewealth-extrato`.
+
+### 10.6 O que falta para acompanhar o progresso
+
+| Lacuna | Efeito | Saída proposta |
+|---|---|---|
+| Só um mês (set/2026) | Sem linha mensal | Baixar pelo app os últimos 12 meses (out/2025 a set/2026); antes disso, só o que estiver no e-mail |
+| Guardado em reais | O extrato tem depósitos em US$, não o real que saiu | Remessas no extrato da conta corrente do Inter (taxa efetiva, `12-…` §8.5 regra 1) |
+| Custo das posições vindas da Apex | 12 de 16 linhas com custo 0,00 | Relatório anual (custo na migração) ou os extratos da Apex até jul/2025, se o dono tiver |
+| REIT × ação × ETF | O extrato não distingue | Etiqueta à mão por ativo, uma vez; ETF pela descrição quando houver |
+| Códigos de compra, venda, depósito, saque e taxa | Leitor incompleto | Um extrato de mês com compra ou remessa; até lá, linha de tipo desconhecido vai para a prévia, sem importar |
+| Provento de REIT | (I) Pode vir como `DIV` e ser reclassificado em parte como devolução de capital no informe fiscal americano | Tratar como provento; não corrigir depois (o app não faz imposto) |
+| Juros do sweep e aluguel de ações | Tabelas vazias neste mês | Ler se aparecerem, como `rendimento ou provento` |
+
+### 10.7 Fixture sintética
+
+`docs/research/fixtures-extratos/drivewealth-extrato-mensal.sintetico.txt`: o **texto como o pdfplumber
+extrai** as seções úteis (resumo, posição, atividade, sweep), com símbolos, nomes, conta e valores
+**inventados**. Inclui: cabeçalho repetido com conta fictícia; descrição do sweep quebrada em duas linhas;
+custo 0,00 com ganho igual ao valor; símbolo com ponto; quantidade com 8 casas; par `DIV` + `DIVNRA`; negativo
+entre parênteses; milhar com vírgula; data `mm/dd/aaaa`. Não há fixture do relatório anual: é de uso único e
+pode ser digitado.
+
+### 10.8 Recomendação
+
+1. **Posição americana pelo extrato mensal**, não à mão, assim que houver os 12 meses: o leitor de Holdings
+   é pequeno (uma tabela de 9 colunas, lida pela direita) e dá a linha mensal em dólar sem cotação.
+2. **Dividendo e imposto por `DIV` + `DIVNRA`**, com o código da descrição como chave.
+3. **Custo inicial pelo relatório anual**, digitado uma vez e marcado como estimado.
+4. **REIT como etiqueta do ativo**, definida pelo dono na primeira importação.
+5. Antes de escrever o leitor: um segundo extrato, com compra e remessa, para fechar a tabela de códigos.

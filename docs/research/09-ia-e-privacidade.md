@@ -19,6 +19,27 @@
 - **Segurança local: BitLocker no disco, segredos no cofre do Windows, backup criptografado.**
   SQLCipher fica fora do MVP.
 
+## Respostas de 26/10
+
+Worker M3, iteração 6, fontes lidas em 2026-10-26. Responde às decisões 35 a 39 de
+`docs/plan/06-decisoes-pendentes.md`. O detalhe do Claude Code e do Console está em
+`docs/plan/07-mcp-e-automacao.md`, seção "Respostas de 26/10" (R1 a R5).
+
+| # | Pergunta do dono | Resposta curta |
+|---|---|---|
+| 35 | O plano B por API gera histórico visível para a outra pessoa da conta? | O Console é uma conta à parte do claude.ai e mostra só tokens e dólares por modelo, chave e workspace, sem o texto das chamadas (V [A8][A9]). Quem entrar no Console com o mesmo e-mail vê esses números (I). Para dados financeiros, usar uma organização criada com um e-mail só do dono |
+| 36 | O treino está desligado? | Conferir em claude.ai/settings/data-privacy-controls (V [A6][A7]). Desligado: 30 dias na Anthropic. Ligado: até 5 anos. A outra pessoa pode mudar esse ajuste, porque a conta é a mesma (I) |
+| 37 | Lançamentos mascarados, "desde que não fique histórico" | Não fica histórico **visível**: nenhuma tela do claude.ai ou do Console mostra o texto enviado (V/I, 07 R1 e R2). Fica retenção na Anthropic: até 30 dias pela API, 2 anos se a conversa for sinalizada (V [A3][A2]). Caminho recomendado: D (API) numa organização do Console própria, com o registro `ai_request` (3.5) |
+| 39 | Registro das consultas do MCP | Arquivo local próprio do servidor MCP, sem conteúdo, um por mês (07 R5). O banco continua só leitura no MCP. A tabela `ai_request` fica só para as chamadas que o próprio app fizer |
+
+Correção desta revisão: a página de retenção da API agora diz que o conteúdo "is not retained by
+default", exceto nos modelos Fable e Mythos, que exigem 30 dias (V [A2]); a Central de Privacidade
+(atualizada em 01/07/2026) continua com "within 30 days" (V [A3]). As duas não batem. O documento
+segue assumindo **até 30 dias**, que é a leitura mais cautelosa (I).
+
+Lembrete honesto: os Termos de Consumidor proíbem compartilhar o login e deixar a conta disponível a
+outra pessoa (V [A10]). Cada pessoa com a própria conta resolve a parte de "quem vê" de uma vez.
+
 ## Como ler este documento
 
 - **(V)** verificado: li na fonte citada em 24/10/2026. **(I)** inferido: dedução minha ou
@@ -141,7 +162,8 @@ Ollama descarrega depois de 5 minutos parado (V [O2]), liberando a GPU para jogo
 | Schema fica em cache 24 h | "the JSON schema itself is temporarily cached for up to 24 hours"; não pôr dado protegido em nomes, `enum`, `const` ou `pattern` (V [A2][A4]) | Nomes de categoria podem; **nomes de comerciante ou pessoa nunca vão no schema** |
 | Cache de prompt | Leitura custa 0,05× no Sonnet 5.5 e no Opus 5.5 e 0,1× nos demais; escrita 1,25× (5 min) ou 2× (1 h) (V [A1]); o conteúdo não é guardado, só a representação em memória durante o TTL (V [A2]) | Instruções e lista de categorias no início do prompt. No volume do dono, a economia é de centavos (I) |
 | PDF | Até 32 MB e 600 páginas; **sem senha ou criptografia**; cada página vira texto + imagem; "1,500–3,000 tokens per page" só de texto (V [A5]) | Mandar o PDF inteiro manda nome, endereço e número do cartão. Ver G4 |
-| Retenção | API: entradas e saídas apagadas "within 30 days"; conversa sinalizada por violação de política: até 2 anos (V [A3]). Dados retidos "never used for model training without your express permission" (V [A2]) | Assumir 30 dias fora da máquina para tudo o que for enviado |
+| Retenção | API: entradas e saídas apagadas "within 30 days"; conversa sinalizada por violação de política: até 2 anos (V [A3]). Dados retidos "never used for model training without your express permission" (V [A2]). Em 26/10, a página da API passou a dizer "not retained by default", exceto Fable e Mythos (V [A2]) | Assumir até 30 dias fora da máquina para tudo o que for enviado |
+| Console | Mostra uso (tokens) e custo (dólares) por modelo, chave e workspace, sem divisão por usuário e sem o conteúdo; papéis Developer, Billing e Admin veem (V [A9]). É conta separada do claude.ai (V [A8]) | A outra pessoa da conta não vê o texto; vê números se entrar na mesma organização |
 | Retenção zero (ZDR) | É um acordo com a Anthropic (V [A2][A3]) | Para uma pessoa física, tratar como indisponível (I) |
 
 **Custo estimado no volume do dono (I).** Premissas: 40 lançamentos sem regra por mês; prompt fixo
@@ -296,10 +318,12 @@ Tela "O que saiu deste PC": lista por mês, com o texto enviado. Os logs de apli
 de 03 §8: nada de valor, descrição ou título.
 
 O MCP não passa pelo TomorrowPath depois que a ferramenta responde; o registro dele é do lado do
-Claude. Proposta (I): o servidor MCP grava em `ai_request` qual ferramenta foi chamada e quantos
-itens devolveu, sem o conteúdo. Isso exige uma conexão de escrita só para essa tabela, o que
-contraria o "modo leitura" de 04 §5.3; alternativa sem conflito: log em arquivo próprio do MCP
-(stderr redirecionado). **Decisão para o dono.**
+Claude. **Decidido em 26/10 (39): arquivo local próprio.** O servidor MCP grava uma linha por
+chamada em `%LOCALAPPDATA%\TomorrowPath\logs\mcp-AAAA-MM.jsonl` (ferramenta, período pedido, quantos
+itens, tamanho, resultado, origem, hash), sem o conteúdo, e o banco continua só leitura (04 §5.3).
+Não usa stderr: no stdio o cliente pode ignorá-lo (V [M1]). Se o arquivo não puder ser gravado, a
+ferramenta recusa a chamada. A tela "O que saiu deste PC" lê este arquivo e `ai_request`. Detalhe em
+`07-mcp-e-automacao.md`, Respostas de 26/10, R5.
 
 ### 3.6 Retenção
 
@@ -311,6 +335,9 @@ contraria o "modo leitura" de 04 §5.3; alternativa sem conflito: log em arquivo
 | Anthropic, Batch | 29 dias | (V [A2]) |
 | Anthropic, conta pessoal com treino permitido | 5 anos | (V [A6]) |
 | Anthropic, conta pessoal sem treino | 30 dias | (V [A6]) |
+| Anthropic, conteúdo sinalizado (API ou conta pessoal) | até 2 anos; pontuações de classificação até 7 anos | (V [A3][A7]) |
+| PC, Claude Code | transcrição em `~/.claude/projects/` por 30 dias; `history.jsonl` sem prazo; texto puro | (V [A11]); como desligar em 07, R1 |
+| PC, registro do MCP | 12 meses, sem conteúdo | (I, proposta de 07 R5) |
 | Ollama local | Nada além do que o app gravar (I); não conferi se o Ollama guarda histórico de prompts da API em disco (NV) | — |
 
 ---
@@ -424,12 +451,12 @@ Entram no produto a partir do MVP, mesmo sem IA, porque moldam o código que a I
 
 ### 5.3 Perguntas para o dono
 
-1. Que conta do Claude você usaria com o MCP (pessoal Pro/Max ou API comercial)? Na pessoal, o
-   uso para treino está desligado?
-2. O BitLocker está ligado no C:? (`manage-bde -status C:` como administrador.)
-3. Aceita que lançamentos mascarados saiam do PC por até 30 dias, se a IA local não for boa o
-   bastante? Ou a regra é "nada financeiro sai, nunca"?
-4. MCP: prefere registro das chamadas no banco (exige exceção ao modo leitura) ou em arquivo próprio?
+Respondidas em 26/10: Max x20 com a conta compartilhada; treino que o dono acredita desligado (36);
+BitLocker desligado hoje, recomendado ligar (38); lançamentos mascarados aceitos sem histórico visível
+(37, ver "Respostas de 26/10"); registro do MCP em arquivo próprio (39).
+
+1. A outra pessoa pode ter a própria conta do Claude?
+2. Há um e-mail só seu para a organização do Console que receberia os lançamentos mascarados?
 
 ---
 
@@ -447,6 +474,18 @@ Todas acessadas em **24/10/2026**.
 | A4 | [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) | Modelos suportados; garantia por decodificação restrita e exceções; limitações de schema; não pôr dado protegido no schema |
 | A5 | [PDF support](https://platform.claude.com/docs/en/build-with-claude/pdf-support) | 32 MB, 600 páginas, sem senha; página como texto + imagem; 1.500–3.000 tokens de texto por página |
 | A6 | [Updates to our consumer terms](https://www.anthropic.com/news/updates-to-our-consumer-terms) | Vale para Free, Pro e Max (inclui Claude Code nessas contas); escolha do usuário; 5 anos se permitir treino, 30 dias se não; API e termos comerciais fora |
+
+Acrescentadas pela M3 em **26/10/2026**. A2 e A3 foram relidas nesse dia (A3 diz "Last updated: July
+1, 2026").
+
+| Ref. | Fonte | O que foi verificado |
+|---|---|---|
+| A7 | [How long do you store my data?](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data) (atualizado em 01/07/2026) | Consumidor: apagado em até 30 dias; treino ligado até 5 anos; sinalizado 2 anos e pontuações 7 anos; feedback 5 anos |
+| A8 | [Log in to your Console account](https://support.claude.com/en/articles/13371040-log-in-to-your-console-account) (atualizado em 18/08/2026) | Console e claude.ai são contas separadas, com o mesmo e-mail possível |
+| A9 | [Cost and usage reporting in the Claude Console](https://support.claude.com/en/articles/9534590-cost-and-usage-reporting-in-the-claude-console) | Uso em tokens e custo em dólares por modelo, chave e workspace; sem divisão por usuário; papéis Developer, Billing e Admin. Não fala de conteúdo |
+| A10 | [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) | Proíbe compartilhar o login e deixar a conta disponível a outra pessoa |
+| A11 | [Explore the .claude directory](https://code.claude.com/docs/en/claude-directory.md) | Arquivos locais do Claude Code, prazos, texto puro, `claude purge` |
+| M1 | [MCP, Transports (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) | stdout só com mensagens MCP; stderr livre e possivelmente ignorado |
 
 ### LLM local
 

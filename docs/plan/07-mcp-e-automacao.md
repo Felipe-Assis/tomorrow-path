@@ -11,6 +11,11 @@ deve rodar **assim que o PC ligar** depois de um horário perdido. Mudou: seçã
 perdido, Agendador x app), 3.7 (o que o Max x20 cobre), 4 (os créditos de API do Max no plano B),
 7, 8 (domingo e o novo exemplo do mês) e 9. A meta "Viagem ao Japão" saiu dos exemplos.
 
+**Atualização M3, iteração 6 (2026-10-26).** O dono respondeu (34 a 39 em `06-decisoes-pendentes.md`):
+o PC é desktop, a conta do Claude é usada também por outra pessoa, e o registro do MCP fica em
+arquivo local. Mudou: a nova seção "Respostas de 26/10", 3.4 (sem ajustes de bateria), 3.7 (plano B),
+4, 6, 8.3 e 9.
+
 ## Resumo
 
 - **O app não usa o MCP; ele oferece o MCP.** Quem usa é o Claude, que consulta o TomorrowPath.
@@ -27,8 +32,115 @@ perdido, Agendador x app), 3.7 (o que o Max x20 cobre), 4 (os créditos de API d
 - **Tarefas na nuvem da Anthropic não alcançam o PC** nem servidores MCP locais (V).
 - **Privacidade:** sai só o que as ferramentas devolvem; 30 dias com o treino desligado, 5 anos com
   ele ligado (V).
+- **Conta compartilhada (26/10):** o `claude -p` agendado não aparece na lista de conversas nem em
+  claude.ai/code; a outra pessoa vê só o medidor de uso subir (V/I). Para lançamentos mascarados, a
+  saída mais segura é uma organização do Console com e-mail só do dono (R3 abaixo).
 - **Fases:** V1 = F-44 sob demanda; logo depois, revisão agendada (F-46, proposta); escrita só de
   propostas, depois.
+
+---
+
+## Respostas de 26/10
+
+Worker M3, iteração 6. O dono divide a conta do Claude com outra pessoa e não quer que ela veja
+dados financeiros. Fontes lidas em **2026-10-26** (códigos na seção 9). **(V)** verificado; **(I)**
+inferido; **(NV)** não verificado.
+
+**Um aviso antes.** Os Termos de Consumidor dizem: "You may not share your Account login
+information ... You also may not make your Account available to anyone else" (V, [C25]). As medidas
+abaixo escondem os dados financeiros, mas a solução sem remendo é cada pessoa ter a própria conta.
+
+### R1. O `claude -p` deixa algo visível na conta?
+
+| Onde a outra pessoa poderia ver | O `-p` agendado aparece? | Base |
+|---|---|---|
+| Lista de conversas do claude.ai | Não. Sessões do Claude Code ficam no PC; Desktop, claude.ai/code e VS Code têm listas próprias | (V, [C18]); que não vira conversa do claude.ai é (I) |
+| claude.ai/code e o app do Claude no celular | Não. Sessão local só entra nessa lista quando conecta ao Remote Control (V, [C19][C20]). A conexão automática vale para sessões **interativas** (V, [C19]); e com `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` o Remote Control fica indisponível (V, [C19]) | idem |
+| Galeria de artefatos (claude.ai/code/artifacts) | Não, a menos que o Claude publique um. Exige login do claude.ai; desliga com `enableArtifact: false` (V, [C21]). Com `--tools ""` a ferramenta não entra na sessão (I) | idem |
+| claude.ai › Configurações › Uso | **Sim**: o consumo da cota sobe, sem conteúdo (I, [C10]) | — |
+| O disco do PC (mesmo usuário do Windows) | Sem `--no-session-persistence`, a transcrição inteira fica em `~/.claude/projects/<pasta>/<sessão>.jsonl`, texto puro, 30 dias (V, [C17]) | — |
+
+**Onde o Claude Code guarda as coisas** (V, [C17]): `projects/` (transcrição completa, inclusive o
+que as ferramentas devolveram, e `tool-results/`), `history.jsonl` (o que foi digitado; **não tem
+prazo**, fica até alguém apagar), `file-history/`, `paste-cache/`, `debug/`. Tudo em texto puro;
+a única proteção é a permissão de arquivo do Windows. O prazo padrão é 30 dias (`cleanupPeriodDays`,
+mínimo 1).
+
+**Como não deixar rastro**
+
+| Onde | O que fazer | Base |
+|---|---|---|
+| Revisão agendada | já tem `--no-session-persistence`; o script também define `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1` e `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` | (V, [C6][C17][C19]) |
+| Pasta `CLAUDE_CONFIG_DIR` do agendamento | `settings.json` com `"disableRemoteControl": true`, `"enableArtifact": false`, `"cleanupPeriodDays": 1` | (V, [C17][C19][C21]) |
+| Pergunta sob demanda (F-44, sessão interativa) | abrir com `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1` (vale em qualquer modo), ou rodar `claude purge <pasta> --dry-run` e depois `claude purge <pasta>`; nunca usar `/remote-control` nessa conversa | (V, [C17][C18]) |
+| Remote Control automático | conferir em `/config` › "Enable Remote Control for all sessions". Neste PC, `~/.claude/settings.json` não define `remoteControlAtStartup` (V, leitura local); o padrão sem ajuste não está documentado (NV). Recomendo `false` | (V, [C19]) |
+| Limpar o que já existe | `claude purge --all` apaga transcrições, memória e `history.jsonl` de todos os projetos; não toca no scratchpad da pasta temporária | (V, [C17]) |
+
+### R2. Plano B por créditos de API: o que o Console mostra e quem vê
+
+| Ponto | Fato |
+|---|---|
+| Conta | Console e claude.ai "are separate accounts, though you can use the same email address for both"; entra por Google ou link por e-mail (V, [C22]) |
+| Uso | tokens por modelo, data, chave de API e workspace (V, [C23]) |
+| Custo | dólares por modelo e mês, por workspace; "not possible to break down usage or cost by individual users" (V, [C23]) |
+| Conteúdo das chamadas | a página de uso e custo não mostra prompt nem resposta (V, [C23]); o playground "doesn't store your prompts or conversations on Anthropic's servers" (V, [C24]). Não achei página de logs com o conteúdo das chamadas à API (NV: verificado pela ausência nas páginas lidas) |
+| Quem vê uso e custo | papéis Developer, Billing e Admin; o papel User só usa o playground (V, [C23][C27]). Admin da organização vê todos os workspaces (V, [C26]) |
+| Retenção de entradas e saídas | a Central de Privacidade (atualizada em 01/07/2026): "within 30 days of receipt or generation"; sinalizado por violação: até 2 anos (V, [C29]). A página de retenção da API diz que o conteúdo "is not retained by default", exceto nos modelos Fable e Mythos, que exigem 30 dias (V, [C28]). As duas fontes não batem; **assumir até 30 dias** (I) |
+| Treino | "Retained data is never used for model training without your express permission" (V, [C28]) |
+| Retenção zero | é acordo por organização, pelo time de vendas; o uso dentro do Console não entra (V, [C28]). Para uma pessoa física, tratar como indisponível (I) |
+| Créditos do Max | vincular em claude.ai › Configurações › Faturamento; "Sign in to the Claude Console with the same email you use on claude.ai"; uma organização só; "Everyone with an API key in the linked organization can use the balance" (V, [C16]) |
+
+**Quem consegue entrar** (I): quem tiver acesso ao e-mail ou à conta Google do login do Console. Se
+o Console usar o mesmo e-mail que a outra pessoa já usa para entrar no claude.ai, ela consegue
+entrar também e ver uso e custo (não o conteúdo).
+
+### R3. "Sem histórico": o que isso quer dizer de verdade
+
+| Caminho | Na Anthropic | Visível para quem entra na conta | No PC |
+|---|---|---|---|
+| Assinatura, `claude -p`, treino desligado | 30 dias (V, [C7]); sinalizado: 2 anos (V, [C30]) | só o medidor de uso (I) | nada, com as opções de R1 |
+| Assinatura, treino ligado | até 5 anos (V, [C7][C30]) | idem | idem |
+| API pela organização do Console | até 30 dias (assumido, R2); sinalizado: 2 anos; sem treino (V, [C28][C29]) | números de uso e custo, sem conteúdo (V, [C23]) | o que o app gravar (`ai_request`, 09 §3.5) |
+
+"Sem histórico visível" é realista: nenhuma tela da conta mostra o texto que saiu (V/I acima).
+"Sem histórico nenhum" não é: a Anthropic guarda o conteúdo por até 30 dias (ou mais, se sinalizado),
+em lugar que nenhum usuário da conta abre (I).
+
+**O que eu faria, em ordem:**
+
+1. **Lançamentos mascarados (09, caminho D):** organização do Console própria, criada com um e-mail
+   que só o dono usa, workspace "TomorrowPath", chave só desse workspace no cofre do Windows e limite
+   de gasto mensal (disponível fora do Default Workspace, V, [C26]). Não está claro se os créditos do
+   Max chegam a uma organização com outro e-mail (V do texto, I da regra, [C16]); se não chegarem, o
+   custo é de centavos por mês (09 §2.2).
+2. **Revisão agendada:** pode continuar no `-p` com a assinatura, porque leva só fichas agregadas, com
+   as opções de R1 e o treino desligado. Conferir em claude.ai/settings/data-privacy-controls (V,
+   [C7]); a decisão 36 diz que o dono acredita que está desligado.
+3. **Melhor de tudo:** a outra pessoa ter a própria conta. Some a regra dos termos e o medidor de uso
+   deixa de ser compartilhado.
+4. **Windows:** se a outra pessoa usa este PC, que use outro usuário do Windows; no mesmo usuário ela
+   lê `~/.claude` e o banco do app, e o BitLocker não ajuda (I).
+
+### R4. Desktop: ajustes de bateria fora
+
+Saíram `-AllowStartIfOnBatteries` e `-DontStopIfGoingOnBatteries` do comando (3.4.2), a linha da
+bateria em 3.4.1 e 8.3, e a pergunta "o PC é notebook?". O `WakeToRun` continua desligado: a revisão
+roda uns 10 minutos depois de ligar ou acordar, sem acordar o PC (3.4.1).
+
+### R5. Registro das chamadas do MCP em arquivo local
+
+O servidor MCP grava uma linha por chamada; o banco continua aberto só para leitura.
+
+| Item | Proposta (I) |
+|---|---|
+| Arquivo | `%LOCALAPPDATA%\TomorrowPath\logs\mcp-AAAA-MM.jsonl`, um por mês, só acrescenta |
+| Nunca no stdout | no stdio, o servidor "MUST NOT write anything to its `stdout` that is not a valid MCP message"; o stderr é livre, mas o cliente pode ignorá-lo (V, [M1]). Por isso arquivo próprio, não stderr redirecionado |
+| Campos | `ts`, `ferramenta`, `argumentos` (só período e limites, como `{"mes":"2026-10"}`), `itens` devolvidos, `bytes`, `ms`, `resultado` (`ok`, `erro`, `vazio`), `origem` (`agendada` quando o script define `TOMORROWPATH_ORIGEM=agendada`, senão `sob_demanda`), `sha256` da resposta |
+| Nunca entra | o conteúdo devolvido: valores, descrições, títulos, nomes |
+| Se não conseguir gravar | a ferramenta devolve erro e não manda os dados: registro de saída que falha não pode virar saída sem registro |
+| Prazo | 12 meses; o app apaga os arquivos mais antigos ao abrir |
+| Na tela | "O que saiu deste PC" (09 §3.5) junta este arquivo e a tabela `ai_request` |
+| Testes | linha gravada por chamada; nada além de JSON-RPC no stdout; pasta sem permissão de escrita recusa a chamada; nenhum valor ou descrição no arquivo |
 
 ---
 
@@ -164,7 +276,9 @@ configuração de desenvolvimento do Claude Code (I).
 **O que o script faz antes e depois** (I):
 
 1. Para se `ANTHROPIC_API_KEY` estiver definida: ela tem precedência sobre o login e, no `-p`, "the
-   key is always used when present" (V, [C8]); cobraria pela API (V, [C10]).
+   key is always used when present" (V, [C8]); cobraria pela API (V, [C10]). Define, só para o
+   processo filho, `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` e
+   `TOMORROWPATH_ORIGEM=agendada` (Respostas de 26/10, R1 e R5).
 2. Pega a trava (3.4) e pergunta ao `core/` o que está pendente. Se nada, sai em menos de um segundo,
    sem rede e sem Claude.
 3. Para cada revisão pendente, uma por vez: roda o comando com prazo de 5 minutos.
@@ -215,7 +329,6 @@ Decisão do dono (27 em `06-decisoes-pendentes.md`): a revisão não pode depend
 | **Iniciar assim que possível** (`StartWhenAvailable`) | "the Task Scheduler can start the task at any time after its scheduled time has passed". Padrão: desligado. Tarefa atrasada entra na fila e começa "after a delay. The default delay is 10 minutes". Vale "only to time-based tasks with an end boundary or time-based tasks that are set to repeat infinitely" | (V, [W3]) |
 | Uma instância por vez (`MultipleInstances`) | `IgnoreNew`: "Does not start a new instance if an existing instance of the task is running" | (V, [W4][W6]) |
 | Acordar o PC (`WakeToRun`) | "Task Scheduler wakes the computer before it runs the task"; a tela pode ficar apagada | (V, [W6][W8]) |
-| Bateria (`DisallowStartIfOnBatteries`) | "The default setting for this element is True": no XML padrão, a tarefa não começa na bateria | (V, [W7]) |
 | Prazo (`ExecutionTimeLimit`) | sem ajuste, o limite é "three days" | (V, [W6]) |
 | Gatilhos no PowerShell | `New-ScheduledTaskTrigger` tem Once, Daily, Weekly, AtStartup e AtLogOn; **não tem mensal** | (V, [W5]) |
 | Gatilho mensal | só pelo `schtasks /create /sc monthly /d 1` (dia 1 é o padrão) ou por XML | (V, [W1]) |
@@ -230,12 +343,12 @@ O que eu deduzo desses fatos (I):
   dia perdido; tanto faz: `IgnoreNew` impede duas ao mesmo tempo e o script não gera a mesma revisão
   duas vezes (3.4.2).
 - **PC dormindo (suspensão) às 08:00:** igual ao desligado: roda uns 10 minutos depois de acordar. Não
-  recomendo `WakeToRun`: acordar um notebook na mochila para uma revisão não vale; e há relatos de
-  que PCs com Modern Standby ignoram o temporizador de despertar (fórum Microsoft Q&A, não documentação
-  oficial, [W9]). Quem quiser conferir no próprio PC usa `powercfg /waketimers`.
-- **Na bateria:** com o padrão, a execução de recuperação pode não começar se o notebook estiver na
-  bateria. Ligar `AllowStartIfOnBatteries` e `DontStopIfGoingOnBatteries`: a revisão é leve (só rede e
-  um processo pequeno).
+  recomendo `WakeToRun`: acordar o desktop sozinho num domingo para uma revisão de 3 minutos não vale,
+  e a recuperação já cobre o caso; há também relatos de que PCs com Modern Standby ignoram o
+  temporizador de despertar (fórum Microsoft Q&A, não documentação oficial, [W9]). Quem quiser
+  conferir no próprio PC usa `powercfg /waketimers`.
+- **Bateria:** não se aplica. O PC é desktop (decisão 34), então os ajustes de bateria ficam no
+  padrão (I).
 - **PC ligou, mas o dono não entrou na conta:** com "somente quando o usuário estiver conectado", a
   tarefa não tem onde rodar. Por isso entra um segundo gatilho, no logon.
 
@@ -290,7 +403,6 @@ $diario = New-ScheduledTaskTrigger -Daily -At 08:00
 $logon  = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $logon.Delay = "PT3M"   # espera de 3 minutos depois do logon (I: propriedade do objeto, não parâmetro)
 $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
-  -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
   -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
 $quem = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskPath "\TomorrowPath\" -TaskName "Revisoes" `
@@ -302,7 +414,6 @@ Register-ScheduledTask -TaskPath "\TomorrowPath\" -TaskName "Revisoes" `
 | `-LogonType Interactive` | equivale a "somente quando o usuário estiver conectado": o login do Claude está no perfil do dono (V, [C8]) e nada de senha guardada no Agendador (I) |
 | `-StartWhenAvailable` | a recuperação depois do horário perdido (V, [W3]) |
 | `-MultipleInstances IgnoreNew` | os dois gatilhos nunca rodam juntos (V, [W4]) |
-| `-AllowStartIfOnBatteries`, `-DontStopIfGoingOnBatteries` | notebook na bateria não perde a recuperação (V, [W6][W7]) |
 | `-ExecutionTimeLimit 15 min` | duas revisões de até 5 minutos cabem; nada fica preso 3 dias (V, [W6]) |
 | sem `-WakeToRun` | ver 3.4.1 |
 | `-WindowStyle Hidden` | a janela do PowerShell pode piscar por um instante ao começar (I) |
@@ -422,12 +533,17 @@ linha de comando (V, [C5]), o que já é o que queremos. Custo: sai dos US$ 200 
 treino, 30 dias; V, [C7]). Custo extra: um segredo para guardar, e os créditos acabam se o dono usar
 a mesma organização do Console para outras coisas (I).
 
+**Com a conta compartilhada (26/10):** o Console mostra só números de uso e custo, sem o texto das
+chamadas, mas quem entra com o mesmo e-mail vê esses números (Respostas de 26/10, R2). Se o plano B
+for usado para lançamentos mascarados, a organização deve ser criada com um e-mail só do dono, mesmo
+que isso custe os créditos do Max (R3).
+
 ## 4. Alternativas e quando escolher cada uma
 
 | Alternativa | Como funciona | Custo | Privacidade | Quando |
 |---|---|---|---|---|
 | **Assinatura, Agendador + `claude -p`** (recomendada) | seção 3 | já pago | termos de consumidor: 30 dias ou 5 anos (V, [C7]) | primeira escolha |
-| **Chave de API paga pelos créditos do Max** (plano B, 3.7) | `claude --bare -p` com `ANTHROPIC_API_KEY` do cofre, mesmo MCP e schema; ou o script chama a API direto com a ficha, sem Claude Code (V, [C5]) | sai dos US$ 200 mensais de créditos do Max x20 (V, [C16]); menos de US$ 1 por mês (I) | termos comerciais: sem treino, 30 dias (V, [C7]; 09 [A2][A3]) | se o login falhar com frequência, se o `--bare` virar padrão, se a cota da sessão atrapalhar ou se o dono preferir os termos comerciais. Chave no keyring (04 §0.2) |
+| **Chave de API paga pelos créditos do Max** (plano B, 3.7) | `claude --bare -p` com `ANTHROPIC_API_KEY` do cofre, mesmo MCP e schema; ou o script chama a API direto com a ficha, sem Claude Code (V, [C5]) | sai dos US$ 200 mensais de créditos do Max x20 (V, [C16]); menos de US$ 1 por mês (I) | termos comerciais: sem treino, até 30 dias (V, [C7][C28][C29]); o Console mostra uso e custo, não o conteúdo (V, [C23]) | se o login falhar com frequência, se o `--bare` virar padrão, se a cota da sessão atrapalhar ou se o dono preferir os termos comerciais. Chave no keyring (04 §0.2) |
 | Tarefa local do Claude Desktop | seção 3.5 | já pago | igual à primeira, mais a transcrição guardada | se o dono não quiser script |
 | Tarefa na nuvem | seção 3.6 | já pago | — | não serve |
 | Managed Agents agendado | API, beta | por token | termos comerciais | não serve: grande demais para isso |
@@ -498,7 +614,9 @@ Vale toda a tabela de 04 §5.5. Acrescento:
 | A pergunta do dono e a resposta do Claude | sim | Anthropic, termos de consumidor: 30 dias com o uso para treino desligado; 5 anos se ligado (V, [C7]). Ajuste em claude.ai › Configurações › Privacidade |
 | O que cada ferramenta devolveu (fichas, lançamentos) | sim, faz parte da conversa (V, [C7]: "all user prompts and model outputs"; I para resultados de ferramenta) | idem |
 | O banco inteiro, arquivos importados, PDFs, segredos | não | o servidor só devolve o que a ferramenta calcula (04 §5.5) |
-| Transcrição local | fica no PC em texto puro em `~/.claude/projects/` por 30 dias (V, [C7]) | na execução agendada, desligada com `--no-session-persistence` |
+| Transcrição local | fica no PC em texto puro em `~/.claude/projects/` por 30 dias; `history.jsonl` guarda o que foi digitado sem prazo (V, [C7][C17]) | na execução agendada, desligada com `--no-session-persistence` e `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`; na sob demanda, ver Respostas de 26/10, R1 |
+| Lista de sessões em claude.ai/code | só sessões ligadas ao Remote Control ou na nuvem (V, [C19][C20]) | Remote Control desligado nas conversas com dados do TomorrowPath |
+| Registro das chamadas do MCP | fica no PC, sem conteúdo (Respostas de 26/10, R5) | — |
 | Métricas de uso do Claude Code | sim, sem código, prompts nem caminhos (V, [C7]) | desligar com `DISABLE_TELEMETRY=1` ou `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` |
 | `/feedback` e "posso ver a transcrição?" da pesquisa de satisfação | só se o dono aceitar; `/feedback` guarda 5 anos, a pesquisa até 6 meses (V, [C7]) | não usar nessas conversas; o script agendado define `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` |
 
@@ -620,7 +738,6 @@ própria ficha do mês antes de mostrar.
 | Situação | O que acontece |
 |---|---|
 | PC desligado ou dormindo às 08:00 | roda uns 10 minutos depois de ligar ou acordar, ou 3 minutos depois do logon (3.4) |
-| PC na bateria | roda igual (`AllowStartIfOnBatteries`) |
 | Sem internet ao ligar | arquivo de erro, uma tentativa contada; tenta de novo no próximo gatilho, com pelo menos 1 hora de intervalo |
 | Login vencido | arquivo de erro → na Semana: "A revisão de domingo não foi preparada: o Claude pediu para entrar na conta de novo." Depois do `/login`, o dono toca "Preparar agora" |
 | Limite de uso do Max atingido | mesmo caminho, com "o limite de uso do Claude acabou por agora; a revisão tenta de novo mais tarde" |
@@ -657,18 +774,38 @@ Todas acessadas em **2026-10-25**. Documentação do Claude Code em `code.claude
 | W4 | [TaskSettings.MultipleInstances](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-multipleinstances) (atualizado em 2020-12-11) | `IGNORE_NEW` não inicia nova instância se uma estiver rodando |
 | W5 | [New-ScheduledTaskTrigger](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtasktrigger) (atualizado em 2025-05-14) | gatilhos Once, Daily, Weekly, AtStartup, AtLogOn; sem gatilho mensal |
 | W6 | [New-ScheduledTaskSettingsSet](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtasksettingsset) (atualizado em 2025-05-14) | `-StartWhenAvailable`, `-WakeToRun`, `-MultipleInstances`, `-AllowStartIfOnBatteries`, `-DontStopIfGoingOnBatteries`, `-ExecutionTimeLimit` (padrão de 3 dias) |
-| W7 | [DisallowStartIfOnBatteries](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-disallowstartifonbatteries-settingstype-element) (atualizado em 2020-12-11) | padrão verdadeiro: sem ajuste, não começa na bateria |
+| W7 | [DisallowStartIfOnBatteries](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-disallowstartifonbatteries-settingstype-element) (atualizado em 2020-12-11) | padrão verdadeiro: sem ajuste, não começa na bateria. Sem uso desde 26/10 (PC desktop) |
 | W8 | [WakeToRun](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-waketorun-settingstype-element) (atualizado em 2020-12-11) | acorda o PC; a tela pode ficar apagada |
 | W9 | [Regarding waking up from sleep on a Modern Standby PC](https://learn.microsoft.com/en-us/answers/questions/1660115/regarding-waking-up-from-sleep-on-a-modern-standby) (Microsoft Q&A, fórum) | relatos de que o temporizador de despertar não funciona em Modern Standby. **Fórum, não documentação**; lido pelo resumo da busca |
 | S1 | skill `claude-api` (cache de 2026-10-06) | preços do Sonnet 5.5; Managed Agents com agendamento e worker local |
 
+**Fontes da M3, todas acessadas em 2026-10-26.** C7 foi relida nesse dia (retenção de 30 dias ou 5
+anos, transcrição local, telemetria e pesquisa).
+
+| Código | Fonte | O que foi usado |
+|---|---|---|
+| C17 | [Explore the .claude directory](https://code.claude.com/docs/en/claude-directory.md), seção Application data | o que fica em `~/.claude` e por quanto tempo; `cleanupPeriodDays` (padrão 30, mínimo 1); `history.jsonl` sem prazo; texto puro; `CLAUDE_CODE_SKIP_PROMPT_HISTORY`; `claude purge` |
+| C18 | [Manage sessions](https://code.claude.com/docs/en/sessions.md) | listas de sessão separadas por Desktop, claude.ai/code e VS Code; onde ficam as transcrições; sessões do `-p` fora do seletor; `--no-session-persistence` |
+| C19 | [Remote Control](https://code.claude.com/docs/en/remote-control.md) | só liga com comando ou com conexão automática para sessões interativas; transcrição guardada nos servidores enquanto conectado; `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` deixa indisponível; `disableRemoteControl` |
+| C20 | [Desktop application](https://code.claude.com/docs/en/desktop.md), "Control which sessions appear on your other devices" | sessão local aparece em claude.ai/code e nos apps só depois de conectar ao Remote Control |
+| C21 | [Share session output as artifacts](https://code.claude.com/docs/en/artifacts.md) | artefato privado da conta até ser compartilhado; exige login do claude.ai; `enableArtifact: false` |
+| C22 | [Log in to your Console account](https://support.claude.com/en/articles/13371040-log-in-to-your-console-account) (atualizado em 18/08/2026) | Console e claude.ai são contas separadas, podem usar o mesmo e-mail; Google ou link por e-mail |
+| C23 | [Cost and usage reporting in the Claude Console](https://support.claude.com/en/articles/9534590-cost-and-usage-reporting-in-the-claude-console) ("Updated this week") | o que as páginas de uso e custo mostram; sem divisão por usuário; papéis que veem |
+| C24 | [How do I use the playground?](https://support.claude.com/en/articles/8606378-how-do-i-use-the-playground) ("Updated this week") | o playground não guarda prompts nos servidores; o Workbench antigo guardava |
+| C25 | [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) | proibição de compartilhar login e de deixar a conta disponível a outra pessoa |
+| C26 | [Workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces.md) | admin da organização vê todos os workspaces; limite de gasto por workspace, fora do Default |
+| C27 | [Claude Console roles and permissions](https://support.claude.com/en/articles/10186004-claude-console-roles-and-permissions) (atualizado em 18/08/2026) | o que cada papel vê |
+| C28 | [API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) | sem treino; conteúdo "not retained by default" exceto Fable/Mythos (30 dias); Console fora da retenção zero; sinalizado até 2 anos |
+| C29 | [How long do you store my organization's data?](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (atualizado em 01/07/2026) | API: "within 30 days"; sinalizado 2 anos; pontuações 7 anos; feedback 5 anos |
+| C30 | [How long do you store my data?](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data) (atualizado em 01/07/2026) | consumidor: apagado em até 30 dias; treino ligado até 5 anos; sinalizado 2 anos |
+| M1 | [MCP, Transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) (versão 2025-11-25) | no stdio, nada além de mensagem MCP no stdout; stderr livre e possivelmente ignorado pelo cliente |
+
 ### Perguntas para o dono
 
-Respondidas em 2026-10-25: plano Max x20; rodar assim que o PC ligar depois do horário perdido.
+Respondidas em 2026-10-25 (Max x20; rodar assim que o PC ligar) e em 2026-10-26 (dia 1; 08:00; PC
+desktop; plano B só se o login der problema; registro do MCP em arquivo local).
 
-1. A revisão do mês no **dia 1** (recomendado, 3.4.2) serve, ou você quer um rascunho por fatura
-   importada também?
-2. 08:00 é um bom horário de referência para domingo e para o dia 1?
-3. O PC é notebook? (Só confirma os ajustes de bateria; eles já estão no comando.)
-4. Quer deixar o plano B pronto desde já (vincular o Console aos créditos do Max e criar a chave só
-   para o TomorrowPath), ou só se o login der problema?
+1. A outra pessoa pode ter a própria conta do Claude? Se sim, metade de R1 a R3 deixa de ser
+   necessária.
+2. Você tem um e-mail que só você usa para criar a organização do Console (R3)?
+3. Em `/config`, "Enable Remote Control for all sessions" está ligado? Recomendo desligar.

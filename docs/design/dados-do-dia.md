@@ -29,7 +29,7 @@ chave só de leitura. A tabela de Investimentos da D4 foi trocada pela da D6, no
 | Assunto | Fato |
 |---|---|
 | Cidade | **Rio de Janeiro** (céu vivo e clima). Nascer e pôr do sol de 24/10 calculados para o Rio (lat −22,91, lon −43,17) pelo `ceu.js`. São Paulo fica só como opção do seletor de cidade em Ajustes |
-| Bancos | **Nubank** (conta e cartão; a fatura do exemplo é do Nubank: fecha 28/10, vence 05/11), **Inter** (conta e cartão), **Banco do Brasil** (conta). Nenhuma menção ao Itaú |
+| Bancos | **Nubank** (conta e cartão; a fatura do exemplo é do Nubank: fecha dia 24 e vence dia 1, então em 24/10 fecha hoje e vence 01/11), **Inter** (conta e cartão), **Banco do Brasil** (conta). Nenhuma menção ao Itaú |
 | Cripto | **OKX** (corretora): saldos, staking e lançamentos novos pela **chave só de leitura**, uma busca por dia (hoje às 08:38); histórico antigo pelo CSV em Mês › Importação (D6) |
 | Meu Pluggy (Ajustes) | Banco do Brasil sem atualizar desde 20/10 (erro); Nubank atualizado hoje às 06:10, consentimento vence em 12/11; Inter atualizado hoje às 06:12; 3 de 5 conexões |
 | IPVA | no RJ o IPVA vence entre janeiro e março, então **não aparece em outubro**. No lugar: tarefa **"Pagar a conta de luz"** (Dinheiro, 20 min, vence 30/10, R$ 286,40), paga às 10:02 no Encerramento |
@@ -59,7 +59,7 @@ importação tem um só estado em todas as telas da mesma hora.
 | Pendências levadas no Encerramento | Responder orçamento do eletricista → amanhã; Separar livros para doar → outro dia |
 | Domingo 25/10 | **sem compromisso na agenda**; 1 tarefa (orçamento do eletricista, 25 min); revisão da semana sugerida. A Semana diz "domingo sem agenda", não "domingo livre" |
 | Conta de luz | R$ 286,40, vence 30/10; paga em 24/10 às 10:02. Nas telas das 08:40 aparece **a pagar**; no Encerramento, como paga |
-| Fatura do cartão (Nubank) | fecha 28/10, vence 05/11; atual R$ 4.312,80 (R$ 1.180,00 de parcelas antigas) |
+| Fatura do cartão (Nubank) | **fecha hoje (24/10), vence 01/11**, ciclo de 25/09 a 24/10; atual R$ 4.312,80 (R$ 1.180,00 de parcelas antigas) |
 | Outubro | **Importado, 4 para revisar** (o mesmo em Mês, Ano, Volta e Hoje). O botão da ação é "Revisar os 4 lançamentos" em todas as telas |
 | Setembro | **Fechado** |
 | Gastos de 24/10 | conserto do carro R$ 780,00 (Casa e manutenção) e almoço R$ 129,00 (Restaurantes): saídas do dia R$ 909,00 |
@@ -79,7 +79,7 @@ importação tem um só estado em todas as telas da mesma hora.
 | Semana às 08:40 de sábado | 13 feitos e saídas de R$ 842,23 **até agora** (os 15 feitos e R$ 1.751,23 são o fim do sábado) |
 | Captura no celular | tarefa sendo digitada "Comprar lâmpada da varanda" (Casa, hoje, 30 min); fila guardada no celular: "Leitura antes de dormir marcada como feita · ontem, 23:10" e "Tarefa 'Ligar para a oficina', para hoje · hoje, 08:12" |
 | Encerramento | "Separar livros para doar" vai para sábado 31/10; linha do dia sugerida "Carro no conserto até terça. O jogo valeu."; revisão da semana leva 15 min |
-| Volta | 3 tarefas que ficaram: Marcar dentista, Revisar a proposta, Ligar para a tia (abertas em 20, 22 e 23/10, de 10 min a 1 h); período sem abrir de 18 a 23/10; clima do Rio às 08:40, céu limpo, 24°; "Fatura do Nubank" fecha 28/10, vence 05/11, R$ 4.312,80 |
+| Volta | 3 tarefas que ficaram: Marcar dentista, Revisar a proposta, Ligar para a tia (abertas em 20, 22 e 23/10, de 10 min a 1 h); período sem abrir de 18 a 23/10; clima do Rio às 08:40, céu limpo, 24°; "Fatura do Nubank" fecha hoje, vence 01/11, R$ 4.312,80 (o número do bloco "Enquanto o app ficou fechado" diz "hoje", sem contagem) |
 | Reading Room | última consulta hoje às 08:12; "Ensaio sobre a Cegueira" terminado em 18/10 (gatilho da Prateleira) |
 | Acontecimentos de 2026 | última parcela do sofá 05/03; notebook novo (meta de R$ 10.000) concluída em 28/03; Salvador de 10 a 15/07; Final Fantasy VI zerado em agosto |
 | Ano | média de sobra **R$ 2.110** (era R$ 2.473 antes dos impostos do RJ); novembro com parcelas futuras de R$ 1.470; dezembro com 13º previsto; sofá em 12 parcelas, total R$ 4.920,00; reserva em 14 meses, R$ 715 por mês; Salvador em Lazer › Viagem; FF VI em 23 sessões; violão 5 de 12 músicas antes da pausa. Meses e totais na seção do fim |
@@ -92,7 +92,7 @@ importação tem um só estado em todas as telas da mesma hora.
 | Horas da semana por classe | Trabalho 16 h 45, Família 1 h 30, Casa 3 h 10, Saúde 2 h 15, Pessoal 1 h 40, Dinheiro 20 min (total 25 h 40) |
 | Sono de 24/10 | acordou às 07:30 (registro de um toque às 07:32), dentro da janela; 5 de 6 dias na semana; noite de 7 h; dormir dentro da janela em 4 de 6 noites |
 | Força dos hábitos (4 semanas) | Caminhada 20 de 28 dias; Leitura 16 de 28; caminhada 21 feitos em 30 dias, 6 sem registro |
-| Fatura atual, composição | compras do mês R$ 3.132,80 + parcelas antigas R$ 1.180,00; 4 dias para fechar |
+| Fatura atual, composição | compras do mês R$ 3.132,80 + parcelas antigas R$ 1.180,00; fecha hoje e vence em 8 dias |
 | Meta de livros hoje | esperado 19,5 (não 20), faltam 5 em 68 dias; 6.672 páginas no ano; Grande Sertão começou em 11/10, 30 páginas por dia, faltam 228 páginas |
 | Gaming Room | última sessão de Silksong ontem, 20:40–22:10 |
 | Domingo 25/10 (exemplo da revisão agendada) | a revisão das 08:00 conta 17 feitos na semana (os 15 até sábado mais os 2 do domingo); rascunho pronto às 08:03 |
@@ -240,3 +240,17 @@ aqui; a estrutura (tipos, fontes, frequência) segue `docs/research/12-investime
 | **Meta do Japão (substituída)** | a meta "Viagem ao Japão" **não existe** (dado de exemplo mal entendido). No lugar: **"Reserva de emergência: 6 meses de custo de vida"**, R$ 38.400 de R$ 60.000, no Tesouro Selic e num CDB do Inter, R$ 1.400 por mês; a tela de Investimentos mostra o valor de hoje com rendimento (R$ 39.180). Todos os valores são fictícios. Aplicado em todas as telas na D6; o "Japonês para a viagem" de Salas virou "Curso de japonês" |
 | Carteira de exemplo (tipos) | ações e ETFs no Brasil (B3), Tesouro Direto, CDB do Inter, cripto na OKX com staking, ações e ETFs americanos pela **conta internacional do Inter** (custódia DriveWealth desde 15/07/2025; o dono conhece como APEX), em dólar com PTAX. Valores fictícios |
 | Revisão do mês (exemplo de 1/11) | saídas de 25 a 31/10 de R$ 621,40; outubro fecha com R$ 11.400,75 de saídas (com o fim do mês) |
+| **Fatura do Nubank (dados reais do ciclo, iteração 6)** | **fecha dia 24 e vence dia 1**. No sábado 24/10 a fatura **fecha hoje** (valor de exemplo R$ 4.312,80); vence em 01/11. Substitui "fecha 28/10, vence 05/11" em todas as telas |
+
+### Fatura e vencimentos no calendário (D7, iteração 6)
+
+Decisões 40 e 41 de `docs/plan/06-decisoes-pendentes.md`. Valores fictícios.
+
+| Assunto | Fato |
+|---|---|
+| Ciclos da fatura do Nubank | fatura de outubro: compras de 25/09 a 24/10, fecha hoje, vence 01/11 (domingo). Fatura de novembro: de 25/10 a 24/11, vence 01/12. Compras até o fim do dia 24 ainda entram na de outubro |
+| Fatura de setembro | R$ 3.964,10, fechou em 24/09 e venceu em **01/10**, paga por transferência (não conta de novo nas saídas). Antes ficava em 05/10; o dia 5 perdeu a marca |
+| Calendário do mês | do dia 1 ao 31 (sem dias de setembro e novembro na grade). Filete liso sob os dias 1 a 24 (fatura de outubro) e tracejado sob 25 a 31 (fatura de novembro); marca "Fatura fecha" no dia 24 |
+| Camada "Vencimentos" | desligada por padrão: contas fixas e faturas só como marcas, fora da escala e sem valor de gasto no dia 10. Ligada: valor no dia e a lista 01/10 fatura de setembro R$ 3.964,10 · 10/10 aluguel e condomínio R$ 3.200,00 (R$ 2.450,00 + R$ 750,00) · 30/10 conta de luz R$ 286,40, a pagar · 01/11 fatura de outubro R$ 4.312,80 até agora. `mes-calendario.html#vencimentos` abre com a camada ligada (link "Fatura vence" da Semana) |
+| Semana às 08:40 | "Logo ali": fatura fecha hoje, vence 01/11; na "Semana que vem" a marca de vencimento fica no domingo 01 |
+| Fechamento | "Fecha hoje · vence 01/11"; ao fechar outubro, "Outubro fechado até 24/10. A fatura fecha no fim do dia." |

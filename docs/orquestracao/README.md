@@ -199,7 +199,7 @@ descrever estrutura; telas com valores fictícios. Galeria na versão 7.
 
 ## Números da orquestração
 
-- Uma Run do Orca (`run_142811f253da`), **87 dispatches** ao longo de cinco iterações.
+- Uma Run do Orca (`run_142811f253da`), **90 dispatches** ao longo de seis iterações.
 - Pico de **10 workers** simultâneos. Agentes: Claude Opus 5.5, Claude Fable 5.1 e Codex
   `gpt-6-astra` (imagens, ícones, telas e auditoria de código).
 - Terminais reaproveitados quando o worker tinha contexto útil (B2b → B2b-2; C1b → C2-kit;

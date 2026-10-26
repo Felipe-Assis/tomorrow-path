@@ -1,6 +1,6 @@
 # Decisões de arquitetura do TomorrowPath
 
-Este índice reúne dez decisões para orientar a implementação do MVP e o adiamento da PWA.
+Este índice reúne onze decisões para orientar a implementação do MVP e da V1.
 O nome do produto é TomorrowPath; diretórios e identificadores técnicos permanecem `tomorrow-path`.
 O [brief de produto](../plan/01-product-brief.md) define escopo e fases; a [arquitetura](../plan/03-arquitetura.md) detalha entidades, cálculos, API e testes.
 Os ADRs são registros de ideação, não evidência de código implementado.
@@ -20,5 +20,6 @@ Registro: **24/10/2026**. O nome TomorrowPath e o cabeçalho `X-TomorrowPath: 1`
 | [08 — Tokens room-ui v1](08-tokens-room-ui.md) | Nomes semânticos comuns, aparência própria | F-01 | Diretriz da integração |
 | [09 — Força dos hábitos](09-habitos-sem-streak.md) | Recorrência do Loop com pausa e sem streak | F-23 | Diretriz do brief; frequência flexível proposta |
 | [10 — PWA adiada](10-pwa-tailscale-v1.md) | **Substituída:** celular no MVP por decisão do dono (F-02 a F-05) | F-41 → F-02..F-05 | Substituída em 2026-10-24 |
+| [11 — Investimentos e moeda do ativo](11-investimentos-e-moeda-do-ativo.md) | Conta por custodiante; ativo com moeda e mercado; posição datada e append-only; guardado é o real que saiu | F-50–F-52, F-60–F-62 | Proposta da iteração 7 (26/10/2026); a implementação valida |
 
 Ao substituir uma decisão, acrescentar outro ADR com ligação ao anterior. Não apagar o motivo nem transformar proposta não validada em comportamento existente.
