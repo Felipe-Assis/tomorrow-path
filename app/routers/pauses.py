@@ -6,7 +6,7 @@ from typing import Annotated, Self
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
-from app.routers.time_habits import Db, PauseOut, connect
+from app.routers.time_habits import Db, PauseOut
 from app.services.time import pauses
 
 router = APIRouter(prefix="/api/pauses", tags=["tempo"])
@@ -39,15 +39,13 @@ class PauseUpdate(BaseModel):
 
 
 @router.post("", status_code=201)
-def create_pause(body: PauseCreate, db: Db) -> PauseOut:
-    with connect(db) as con:
-        return PauseOut.model_validate(pauses.create_pause(con, body.model_dump()))
+def create_pause(body: PauseCreate, con: Db) -> PauseOut:
+    return PauseOut.model_validate(pauses.create_pause(con, body.model_dump()))
 
 
 @router.patch("/{pause_id}")
-def update_pause(pause_id: int, body: PauseUpdate, db: Db) -> PauseOut:
+def update_pause(pause_id: int, body: PauseUpdate, con: Db) -> PauseOut:
     changes = body.model_dump(include=body.model_fields_set - {"expected_revision"})
-    with connect(db) as con:
-        return PauseOut.model_validate(
-            pauses.update_pause(con, pause_id, body.expected_revision, changes)
-        )
+    return PauseOut.model_validate(
+        pauses.update_pause(con, pause_id, body.expected_revision, changes)
+    )
