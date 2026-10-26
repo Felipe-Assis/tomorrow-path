@@ -10,6 +10,7 @@ dependencies = [
     "pydantic-settings>=2.15,<3",
     "httpx>=0.28,<0.29",
     "keyring>=25.7,<26",
+    "tzdata>=2025.2",
 ]
 
 [dependency-groups]
