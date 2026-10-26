@@ -10,12 +10,11 @@ _PENDING = Path(__file__).parent / "migrations" / "pending"
 _MIGRATIONS = [
     (1, _PENDING / "foundation.sql"),
     (2, _PENDING / "money.sql"),
-    # Números provisórios, renumerados pelo orquestrador na ordem do merge. Settings e rooms
-    # ficam por último porque o teste de upgrade das salas aplica as anteriores como base.
-    (3, _PENDING / "investments.sql"),
-    (4, _PENDING / "tasks.sql"),
-    (5, _PENDING / "settings.sql"),
-    (6, _PENDING / "rooms.sql"),
+    # Numeradas pelo orquestrador na ordem do merge.
+    (3, _PENDING / "settings.sql"),
+    (4, _PENDING / "rooms.sql"),
+    (5, _PENDING / "tasks.sql"),
+    (6, _PENDING / "investments.sql"),
 ]
 
 
