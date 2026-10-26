@@ -8,9 +8,12 @@ docs/plan/01-product-brief.md Apêndice, docs/research/11-sono-e-smart-band.md �
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from core.time.capacity import AllDayEvent, DayWindow, Event, day_capacity
 
 SP = ZoneInfo("America/Sao_Paulo")
+UTC = ZoneInfo("UTC")
 DIA = date(2026, 10, 24)
 JANELA = DayWindow(wake=time(8, 0), bed=time(18, 0))
 
@@ -107,7 +110,11 @@ def test_evento_sem_fim_nao_inventa_minutos_e_marca_cobertura_incompleta():
 
 def test_evento_sem_fim_fora_da_janela_nao_afeta_a_cobertura():
     result = day_capacity(
-        day=DIA, window=JANELA, margin_pct=30, events=[Event(sp(DIA, 20), None)], task_estimates_min=[]
+        day=DIA,
+        window=JANELA,
+        margin_pct=30,
+        events=[Event(sp(DIA, 20), None)],
+        task_estimates_min=[],
     )
     assert result.cobertura_completa is True
     assert result.eventos_sem_fim == 0
@@ -162,3 +169,107 @@ def test_dia_inteiro_de_outro_dia_nao_bloqueia():
     # Fim exclusivo: 23/10 a 24/10 termina antes de o dia 24 começar.
     evento = AllDayEvent(start_date=date(2026, 10, 23), end_date=DIA)
     assert livre([evento, AllDayEvent(date(2026, 10, 25), date(2026, 10, 26))]) == 600
+
+
+@pytest.mark.parametrize(
+    ("margem", "capacidade"),
+    [(20, 324), (30, 283), (40, 243)],  # floor(405 × 0,8), floor(405 × 0,7), floor(405 × 0,6)
+)
+def test_margem_de_20_30_ou_40_arredonda_para_baixo(margem, capacidade):
+    result = day_capacity(
+        day=DIA,
+        window=JANELA,
+        margin_pct=margem,
+        events=agenda_do_apendice(),
+        task_estimates_min=[],
+    )
+    assert result.capacidade_min == capacidade
+    assert result.margem_pct == margem
+
+
+def test_day_override_substitui_a_margem_do_dia():
+    result = day_capacity(
+        day=DIA,
+        window=JANELA,
+        margin_pct=30,
+        events=agenda_do_apendice(),
+        task_estimates_min=[20, 25, 40],
+        day_override=40,
+    )
+    assert result.margem_pct == 40
+    assert result.capacidade_min == 243
+    assert result.saldo_min == 243 - 85
+
+
+def test_sem_day_override_vale_a_margem_dos_ajustes():
+    result = day_capacity(
+        day=DIA,
+        window=JANELA,
+        margin_pct=20,
+        events=[],
+        task_estimates_min=[],
+        day_override=None,
+    )
+    assert result.margem_pct == 20
+
+
+@pytest.mark.parametrize("margem", [0, 10, 25, 50, 100, -30])
+def test_margem_fora_de_20_30_40_e_recusada(margem):
+    with pytest.raises(ValueError):
+        day_capacity(day=DIA, window=JANELA, margin_pct=margem, events=[], task_estimates_min=[])
+
+
+@pytest.mark.parametrize("override", [0, 35, 100])
+def test_day_override_fora_de_20_30_40_e_recusado(override):
+    with pytest.raises(ValueError):
+        day_capacity(
+            day=DIA,
+            window=JANELA,
+            margin_pct=30,
+            events=[],
+            task_estimates_min=[],
+            day_override=override,
+        )
+
+
+# Decisão 12: a linha do dia vai das 5h à 1h; `bed` pode passar da meia-noite (R11 §3.3).
+MADRUGADA = DayWindow(wake=time(7, 0), bed=time(1, 0))
+AMANHA = date(2026, 10, 25)
+
+
+def test_deitar_depois_da_meia_noite_estende_a_janela_ate_o_dia_seguinte():
+    assert livre([], window=MADRUGADA) == 18 * 60
+
+
+def test_evento_de_madrugada_dentro_da_janela_conta():
+    assert livre([Event(sp(AMANHA, 0, 15), sp(AMANHA, 0, 45))], window=MADRUGADA) == 18 * 60 - 30
+
+
+def test_evento_que_atravessa_a_meia_noite_e_recortado_no_deitar():
+    assert livre([Event(sp(DIA, 23), sp(AMANHA, 2))], window=MADRUGADA) == 18 * 60 - 120
+
+
+def test_dia_inteiro_do_dia_seguinte_ocupa_so_a_madrugada():
+    evento = AllDayEvent(start_date=AMANHA, end_date=date(2026, 10, 26))
+    assert livre([evento], window=MADRUGADA) == 18 * 60 - 60
+
+
+def test_evento_em_utc_e_lido_no_fuso_de_sao_paulo():
+    # 12:00Z é 09:00 no Rio: 60 min dentro da janela 08:00–18:00.
+    evento = Event(
+        datetime(2026, 10, 24, 12, 0, tzinfo=UTC), datetime(2026, 10, 24, 13, 0, tzinfo=UTC)
+    )
+    assert livre([evento]) == 600 - 60
+
+
+def test_evento_em_utc_que_cai_fora_da_janela_local_e_ignorado():
+    # 21:30Z de 23/10 é 18:30 de 23/10 no Rio: fora do dia 24.
+    evento = Event(
+        datetime(2026, 10, 23, 21, 30, tzinfo=UTC), datetime(2026, 10, 23, 23, 0, tzinfo=UTC)
+    )
+    assert livre([evento]) == 600
+
+
+def test_evento_sem_fuso_e_recusado():
+    with pytest.raises(ValueError):
+        livre([Event(datetime(2026, 10, 24, 9, 0), datetime(2026, 10, 24, 10, 0))])
