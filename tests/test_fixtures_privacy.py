@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.scan_secrets import decode_text
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -32,7 +34,7 @@ def luhn(digits: str) -> bool:
 def inspect_fixture_text(text: str) -> list[tuple[int, str]]:
     findings = []
     for line, content in enumerate(text.splitlines(), 1):
-        for match in re.finditer(r"(?<!\d)(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})(?!\d)", content):
+        for match in re.finditer(r"(?<!\d)\d{3}[.\s]?\d{3}[.\s]?\d{3}[-.\s]?\d{2}(?!\d)", content):
             if valid_cpf(re.sub(r"\D", "", match[0])):
                 findings.append((line, "cpf"))
         for match in re.finditer(r"(?<![\d-])\d(?:[ -]?\d){12,18}(?![ -]?\d)", content):
@@ -40,8 +42,10 @@ def inspect_fixture_text(text: str) -> list[tuple[int, str]]:
                 findings.append((line, "cartao"))
         for match in re.finditer(r"[\w.+-]+@([\w.-]+\.[A-Za-z]{2,})", content):
             domain = match[1].lower()
-            if domain not in ("example.com", "example.org", "example.net") and not domain.endswith(
-                (".test", ".example", ".invalid")
+            if (
+                domain not in ("example.com", "example.org", "example.net")
+                and not domain.startswith("exemplo.")
+                and not domain.endswith((".test", ".example", ".invalid"))
             ):
                 findings.append((line, "email"))
     return findings
@@ -62,7 +66,13 @@ def inspect_fixture_folder(folder: Path) -> list[tuple[str, int, str]]:
             ".qfx",
         ):
             continue
-        content = path.read_text(encoding="utf-8-sig")
+        try:
+            content = decode_text(path.read_bytes())
+        except UnicodeDecodeError:
+            content = None
+        if content is None:
+            findings.append((path.as_posix(), 0, "nao_lido"))
+            continue
         findings.extend(
             (path.as_posix(), line, rule) for line, rule in inspect_fixture_text(content)
         )

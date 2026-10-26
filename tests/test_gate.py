@@ -50,3 +50,18 @@ def test_gate_stops_at_first_failure_and_preserves_exit_code(tmp_path):
     assert "FALHOU (código 7)" in result.stdout
     assert "não rodou" in result.stdout
     assert "Falhou em 'varredura de segredos'." in result.stdout
+
+
+def test_frontend_lint_fails_on_warnings(tmp_path):
+    import shutil
+
+    probe = tmp_path / "lint-warning.js"
+    probe.write_text("debugger;\n", encoding="utf-8")
+    result = subprocess.run(
+        [shutil.which("npm.cmd") or "npm", "run", "lint", "--", str(probe)],
+        cwd=ROOT / "frontend",
+        capture_output=True,
+        text=True,
+    )
+    assert "no-debugger" in result.stdout + result.stderr
+    assert result.returncode != 0
