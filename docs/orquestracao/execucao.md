@@ -57,3 +57,5 @@ Pendências abertas:
 - 3.9 integrada após corrigir o alto (troca de ativo mantinha guardado antigo) com regressões; sem segunda revisão. A 3.9 não teve crítica de design (controle mínimo); levar o seletor ao crítico da 3.7.
 - 2.11 integrada após corrigir os médios de código e o alto de design (Horários com grupos de dias), com testes; sem segunda revisão. Baixos B1-B5 no relatório. O bloco de sono no Hoje fica para a 2.5.
 - e2e desktop falhou uma vez após integrar a 2.11 e passou ao repetir (109/109; celular 105/105): mesma instabilidade sob carga registrada antes.
+- S-1 e S-2 integrados no main do Gaming Room (7a52660) e do Reading Room (89703c2), a pedido do dono, sem push; testes do hub verdes (24 e 28). Os ambientes locais receberam tzdata e jsonschema.
+- Decisão do dono (26/10/2026): telas podem ser feitas pelo Claude (Opus). Para não parar enquanto faltam os extratos, o portão de fase das telas foi relaxado: 1.10 (sem leitores bancários; importação de investimentos já funciona), 2.5 (Hoje sem a Agenda do Google, que entra com a 2.1) e 3.7 começam agora; o aprendizado de uso real vem quando os dados chegarem.

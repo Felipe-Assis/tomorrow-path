@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**28 de 76 WPs integrados.**
+**30 de 76 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -82,5 +82,5 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | X-12 | Depois | Bot de mensagem para captura | — | — | a fazer |
 | X-13 | Depois | Uma conta ou ativo dividido entre metas | — | — | a fazer |
 | X-14 | Depois | CoinGecko para moeda fora da OKX | — | — | a fazer |
-| S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | Astra | pronto no branch local do Gaming Room, aguardando o dono |
-| S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | Astra | Astra | pronto no branch local do Reading Room, aguardando o dono |
+| S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | Astra | integrado (no main do repo irmão, sem push) |
+| S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | Astra | Astra | integrado (no main do repo irmão, sem push) |
