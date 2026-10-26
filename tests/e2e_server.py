@@ -10,6 +10,7 @@ import uvicorn
 
 from app.main import create_app
 from app.routers.rooms import get_probe_client
+from app.routers.rooms_summary import get_summary_client
 from app.settings import ROOT, Settings
 from tests.memory_keyring import MemoryKeyring
 
@@ -34,6 +35,7 @@ def main() -> None:
                 yield client
 
         app.dependency_overrides[get_probe_client] = fake_probe_client
+        app.dependency_overrides[get_summary_client] = fake_probe_client
         uvicorn.run(app, host="127.0.0.1", port=port, access_log=False)
     finally:
         if directory.exists():

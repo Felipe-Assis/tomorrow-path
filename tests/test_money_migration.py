@@ -3,7 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from app.db import get_conn, init_db
+from app.db import _MIGRATIONS, get_conn, init_db
 
 SQL_ACCOUNT = (
     "INSERT INTO account(name, kind, currency, custodian, opening_balance_cents, opening_date)"
@@ -28,7 +28,7 @@ def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "money.db"
     init_db(path)
     with closing(get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {
             "account",

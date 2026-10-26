@@ -7,7 +7,13 @@ from pathlib import Path
 
 _PENDING = Path(__file__).parent / "migrations" / "pending"
 # Número provisório para a migração de dinheiro (WP 1.1); o orquestrador renumera no merge.
-_MIGRATIONS = [(1, _PENDING / "foundation.sql"), (2, _PENDING / "money.sql")]
+_MIGRATIONS = [
+    (1, _PENDING / "foundation.sql"),
+    (2, _PENDING / "money.sql"),
+    # WP 3.5: números provisórios, renumerados pelo orquestrador no merge.
+    (3, _PENDING / "settings.sql"),
+    (4, _PENDING / "rooms.sql"),
+]
 
 
 def get_conn(path: Path) -> sqlite3.Connection:
