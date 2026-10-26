@@ -14756,9 +14756,21 @@
               "closed",
               "incompatible",
               "error",
+              "reader_not_found",
               "unknown"
             ],
             "title": "State"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "message": {
             "anyOf": [
@@ -14838,6 +14850,7 @@
           "reader_id",
           "year",
           "state",
+          "title",
           "message",
           "last_consultation",
           "fetched_at",
@@ -16797,6 +16810,11 @@
             },
             "type": "array",
             "title": "Missing"
+          },
+          "calendar_coverage": {
+            "type": "boolean",
+            "title": "Calendar Coverage",
+            "default": false
           }
         },
         "type": "object",
@@ -21929,6 +21947,7 @@
         "properties": {
           "reader_id": {
             "type": "integer",
+            "maximum": 9007199254740991.0,
             "minimum": 1.0,
             "title": "Reader Id"
           }

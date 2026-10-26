@@ -10,12 +10,16 @@ from app.db import write_tx
 from core.integrations.rooms import RoomState, RoomSummary, fetch_summary
 from core.integrations.rooms_probe import Room
 
+FUSO = ZoneInfo("America/Sao_Paulo")
+
 
 class CachedSummary(BaseModel):
     room: Room
     reader_id: int | None
     year: int
     state: RoomState
+    # O título vai em negrito na tela e o texto vem depois (04 §3.6); o erro 5xx não tem título.
+    title: str | None
     message: str | None
     last_consultation: str | None
     fetched_at: datetime | None
@@ -23,6 +27,23 @@ class CachedSummary(BaseModel):
     error_code: str | None
     stale: bool
     payload: RoomSummary | None
+
+
+def relative_moment(when: datetime, now: datetime) -> str:
+    """Data em São Paulo como pede a voz: hoje/ontem com hora, dd/mm no ano, dd/mm/aaaa fora."""
+    local, today = when.astimezone(FUSO), now.astimezone(FUSO).date()
+    days = (today - local.date()).days
+    if days in (0, 1):
+        return f"{'hoje' if days == 0 else 'ontem'} às {local:%H:%M}"
+    return f"{local:%d/%m}" if local.year == today.year else f"{local:%d/%m/%Y}"
+
+
+def consultation(when: datetime, now: datetime) -> str:
+    """Rodapé do 04 §3.6: "última consulta às 11:58" hoje, "ontem às 22:10", "em 20/10"."""
+    moment = relative_moment(when, now)
+    if moment.startswith("hoje "):
+        return f"última consulta {moment.removeprefix('hoje ')}"
+    return f"última consulta {'' if moment.startswith('ontem') else 'em '}{moment}"
 
 
 def selected_reader(con: sqlite3.Connection) -> int:
@@ -53,41 +74,42 @@ def cached_summary(
             state = "closed"
         elif error == "room_error":
             state = "error"
+        elif error == "reader_not_found":
+            state = "reader_not_found"
         else:
             state = "incompatible"
-    date = (
-        fetched_at.astimezone(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")
-        if fetched_at
-        else None
-    )
+    moment = relative_moment(fetched_at, now) if fetched_at else None
     name = "Reading Room" if room == "reading" else "Gaming Room"
     activity = "lendo" if room == "reading" else "jogando"
+    title = None
     message = None
     if state == "closed":
-        message = f"Sala fechada · O {name} não está rodando. "
-        message += (
-            f"Estes dados são da última consulta, {date}."
-            if date
+        title = "Sala fechada"
+        message = f"O {name} não está rodando. " + (
+            f"Estes dados são da última consulta, {moment}."
+            if moment
             else f"Quando ele abrir, o que você está {activity} aparece aqui."
         )
     elif state == "incompatible":
+        title = "Sala com versão incompatível"
         message = (
-            f"Sala com versão incompatível · O {name} respondeu num formato que o TomorrowPath "
-            "não conhece. Atualize os dois apps."
+            f"O {name} respondeu num formato que o TomorrowPath não conhece. Atualize os dois apps."
         )
-        if date:
-            message += f" Mostrando a última leitura, de {date}."
+    elif state == "reader_not_found":
+        title = "Leitor não encontrado"
+        message = "O Reading Room não tem o leitor escolhido. Volte ao leitor principal."
     elif state == "error":
         message = f"O {name} respondeu com erro."
-        if date:
-            message += f" Mostrando a última leitura, de {date}."
+    if moment and state in ("incompatible", "reader_not_found", "error"):
+        message = f"{message} Mostrando a última leitura, de {moment}."
     return CachedSummary(
         room=room,
         reader_id=reader_id,
         year=year,
         state=state,
+        title=title,
         message=message,
-        last_consultation=f"última consulta em {date}" if date else None,
+        last_consultation=consultation(fetched_at, now) if fetched_at else None,
         fetched_at=fetched_at,
         last_attempt_at=datetime.fromisoformat(row["last_attempt_at"]) if row else None,
         error_code=error,

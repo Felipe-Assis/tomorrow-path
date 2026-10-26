@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.db import get_conn
 from app.errors import api_error
 from app.services.rooms import CachedSummary, cached_summary, refresh_summary, select_reader
+from core.goals.model import MAX_INTEGER
 from core.integrations.rooms import TIMEOUT
 from core.integrations.rooms_probe import Room
 
@@ -50,7 +51,7 @@ Year = Annotated[int, Depends(requested_year)]
 
 
 class ReaderSelection(BaseModel):
-    reader_id: Annotated[int, Field(strict=True, ge=1)]
+    reader_id: Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
 
 
 @router.get("/{room}/summary", response_model=CachedSummary, response_model_exclude_unset=True)

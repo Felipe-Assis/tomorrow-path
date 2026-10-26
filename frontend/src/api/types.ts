@@ -1873,7 +1873,9 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "open" | "closed" | "incompatible" | "error" | "unknown";
+            state: "open" | "closed" | "incompatible" | "error" | "reader_not_found" | "unknown";
+            /** Title */
+            title: string | null;
             /** Message */
             message: string | null;
             /** Last Consultation */
@@ -2507,6 +2509,11 @@ export interface components {
             };
             /** Missing */
             missing: string[];
+            /**
+             * Calendar Coverage
+             * @default false
+             */
+            calendar_coverage: boolean;
         };
         /** GoalHistory */
         GoalHistory: {

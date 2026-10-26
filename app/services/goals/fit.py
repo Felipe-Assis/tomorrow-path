@@ -11,6 +11,7 @@ from app.errors import api_error
 from app.services.goals import store
 from app.services.money.installments import list_installments
 from app.services.settings import get_settings
+from app.services.time import sleep
 from core.goals.fit import (
     CategoryCost,
     FitStatus,
@@ -46,6 +47,14 @@ class GoalFit(BaseModel):
     months: list[MonthFit]
     missing_categories: dict[str, list[int | None]]
     missing: list[str]
+    # A capacidade vem só das janelas de Ajustes › Horários enquanto a agenda do Google não entra.
+    calendar_coverage: bool = False
+
+
+def day_capacity_minutes(con: sqlite3.Connection, day: date) -> int | None:
+    """Livre do dia já com a margem, como no Hoje; None quando não há janela configurada."""
+    capacity = sleep.today_snapshot(con, day).capacity
+    return None if capacity is None else capacity.capacidade_min
 
 
 def progress_at(con: sqlite3.Connection, goal: Goal, as_of: date) -> Decimal | None:
@@ -229,7 +238,10 @@ def evaluate(
                 last,
                 [GoalEffort(item.id, effort(item, first, last, pauses[item.id])) for item in goals],
                 tasks,
-                [None],
+                [
+                    day_capacity_minutes(con, date.fromordinal(day))
+                    for day in range(first.toordinal(), last.toordinal() + 1)
+                ],
             )
         )
         cursor = last.toordinal() + 1
