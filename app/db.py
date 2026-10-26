@@ -42,6 +42,9 @@ def init_db(path: Path, *, migrations: Sequence[tuple[int, str]] | None = None) 
             if current:
                 with closing(sqlite3.connect(path.with_suffix(f".bak-v{current}"))) as backup:
                     con.backup(backup)
+            # A reconstrução de tabela não pode disparar ON DELETE CASCADE nos filhos.
+            # Desligar antes do BEGIN; foreign_key_check valida o resultado antes do commit.
+            con.execute("PRAGMA foreign_keys=OFF")
             try:
                 con.executescript(f"BEGIN IMMEDIATE;\n{sql}\nPRAGMA user_version={version};")
                 if con.execute("PRAGMA foreign_key_check").fetchone() is not None:
@@ -53,3 +56,5 @@ def init_db(path: Path, *, migrations: Sequence[tuple[int, str]] | None = None) 
             except BaseException:
                 con.rollback()
                 raise
+            finally:
+                con.execute("PRAGMA foreign_keys=ON")
