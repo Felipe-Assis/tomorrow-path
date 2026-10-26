@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from io import BytesIO
+from struct import pack_into, unpack_from
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
@@ -77,6 +78,29 @@ def test_preview_does_not_write_and_same_month_replaces_batch(con):
     )
 
 
+@pytest.mark.parametrize("missing", ["xl/worksheets/sheet1.xml", "xl/worksheets/"])
+def test_missing_declared_worksheets_preserves_previous_batch(con, missing):
+    from app.services.imports.b3 import commit_import
+    from app.services.imports.readers import ReaderError
+
+    commit_import(con, account_id=1, document=preview())
+    before = "\n".join(con.iterdump())
+    changed = BytesIO()
+    with ZipFile(BytesIO(fixture_bytes())) as source, ZipFile(changed, "w") as target:
+        for item in source.infolist():
+            if not item.filename.startswith(missing):
+                target.writestr(item, source.read(item.filename))
+
+    with pytest.raises(ReaderError, match="^b3_file_invalid$"):
+        commit_import(con, account_id=1, document=preview(changed.getvalue()))
+
+    assert "\n".join(con.iterdump()) == before
+    assert tuple(con.execute("SELECT count(*), sum(value_cents) FROM position").fetchone()) == (
+        5,
+        499150,
+    )
+
+
 def test_commit_blocks_missing_or_divergent_month_until_confirmed(con):
     from app.services.imports.b3 import commit_import
 
@@ -117,6 +141,36 @@ def test_corrupt_and_unknown_layout_errors_do_not_echo_payload(caplog):
             preview(data)
         assert error.value.code in {"b3_file_invalid", "b3_header_unsupported"}
         assert "CONTA-FICTICIA-PRIVADA" not in str(error.value) + caplog.text
+
+
+@pytest.mark.parametrize("malformation", ["encrypted", "unsupported_compression"])
+def test_zip_decoding_errors_are_safe_reader_errors(malformation, caplog):
+    from app.services.imports.readers import ReaderError
+
+    data = bytearray(fixture_bytes())
+    # Altera os campos nos cabeçalhos locais e centrais, sem simular o zipfile.
+    for signature, flags_offset, compression_offset in (
+        (b"PK\x03\x04", 6, 8),
+        (b"PK\x01\x02", 8, 10),
+    ):
+        position = data.find(signature)
+        while position != -1:
+            if malformation == "encrypted":
+                flags = unpack_from("<H", data, position + flags_offset)[0]
+                pack_into("<H", data, position + flags_offset, flags | 1)
+            else:
+                pack_into("<H", data, position + compression_offset, 99)
+            position = data.find(signature, position + len(signature))
+
+    caplog.set_level("DEBUG")
+    with pytest.raises(ReaderError) as error:
+        preview(bytes(data), filename="NOME-FICTICIO-PRIVADO-2026-setembro.xlsx")
+    assert error.value.code == "b3_file_invalid"
+    assert error.value.detail is None
+    assert str(error.value) == "b3_file_invalid"
+    assert error.value.__suppress_context__
+    assert "xl/" not in caplog.text
+    assert "NOME-FICTICIO-PRIVADO" not in caplog.text
 
 
 def test_numeric_xml_preserves_cents_beyond_float_precision():

@@ -29,20 +29,28 @@ _MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 
 
+def _read_zip_member(source: ZipFile, name: str) -> bytes:
+    try:
+        return source.read(name)
+    except (RuntimeError, NotImplementedError):
+        # zipfile usa essas exceções para criptografia e compressão não suportadas.
+        raise B3Error("b3_file_invalid") from None
+
+
 def _read_sheets(content: bytes) -> dict[str, list[list[object]]]:
     # openpyxl converte células numéricas em float. Preserve o literal XML antes
     # dessa conversão: até 90071992547409.91 deve chegar como centavos exatos.
     buffered = BytesIO()
     numbers: dict[str, dict[str, Decimal]] = {}
     with ZipFile(BytesIO(content)) as source, ZipFile(buffered, "w") as target:
-        workbook_xml = ET.fromstring(source.read("xl/workbook.xml"))
+        workbook_xml = ET.fromstring(_read_zip_member(source, "xl/workbook.xml"))
         if workbook_xml.tag != _MAIN + "workbook":
             raise B3Error("b3_file_invalid")
         sheet_elements = workbook_xml.findall(f"{_MAIN}sheets/{_MAIN}sheet")
         # Os relatórios antigos sem posição podem conter só workbook.xml (R15 §2.1).
         if not sheet_elements:
             return {}
-        relationships = ET.fromstring(source.read("xl/_rels/workbook.xml.rels"))
+        relationships = ET.fromstring(_read_zip_member(source, "xl/_rels/workbook.xml.rels"))
         paths = {
             item.attrib["Id"]: posixpath.normpath(
                 posixpath.join("xl", item.attrib["Target"])
@@ -52,8 +60,10 @@ def _read_sheets(content: bytes) -> dict[str, list[list[object]]]:
         sheet_paths = {
             item.attrib["name"]: paths[item.attrib[_REL + "id"]] for item in sheet_elements
         }
+        if not set(sheet_paths.values()).issubset(source.namelist()):
+            raise B3Error("b3_file_invalid")
         for item in source.infolist():
-            data = source.read(item.filename)
+            data = _read_zip_member(source, item.filename)
             if item.filename in sheet_paths.values():
                 root = ET.fromstring(data)
                 numeric_cells = numbers[item.filename] = {}
@@ -69,6 +79,10 @@ def _read_sheets(content: bytes) -> dict[str, list[list[object]]]:
     buffered.seek(0)
     workbook = load_workbook(buffered, read_only=True, data_only=True, keep_links=False)
     try:
+        if sorted(sheet.title for sheet in workbook) != sorted(
+            item.attrib["name"] for item in sheet_elements
+        ):
+            raise B3Error("b3_file_invalid")
         tables: dict[str, list[list[object]]] = {}
         for sheet in workbook:
             numeric_cells = numbers[sheet_paths[sheet.title]]
