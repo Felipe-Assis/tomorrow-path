@@ -1,0 +1,78 @@
+Account Statement Inter Co Securities LLC
+100 Rua Exemplo Suite 0
+September 01 2026 To September 30 2026 Cidade Exemplo FL 00000
+suporte@exemplo.invalid
+Account EXEMPLO0000-000 Account Name: FULANO DE TAL EXEMPLO
+Account Summary This Period This Year
+Beginning Account Value $10,250.40 8,120.00
+Deposits $0.00 $1,500.00
+Dividend & Interest $12.30 $96.75
+Withdrawals $0.00 $0.00
+Other Activity ($3.69) ($29.03)
+Net Change in Portfolio Value $310.15 $832.44
+Ending Account Value $10,569.16 $10,569.16
+Asset Allocation Summary Value Prior Period Value This Period
+Cash & Cash Equivalents $40.10 $48.71
+Equities $10,210.30 $10,520.45
+Options $0.00 $0.00
+Fixed Income $0.00 $0.00
+Mutual Funds $0.00 $0.00
+Other Assets $0.00 $0.00
+Page 1 of 11
+Clearing and execution services provided by DriveWealth, LLC member FINRA and SIPC. DriveWealth, LLC is a wholly owned subsidiary of DriveWealth Holdings, Inc.
+Account Statement Inter Co Securities LLC
+100 Rua Exemplo Suite 0
+September 01 2026 To September 30 2026 Cidade Exemplo FL 00000
+suporte@exemplo.invalid
+Account EXEMPLO0000-000 Account Name: FULANO DE TAL EXEMPLO
+BALANCES
+Balance Summary
+Type Trade Date Balance Settlement Date Balance
+Cash Balance 0.00
+Margin Balance 0.00 0.00
+Short Balance 0.00 0.00
+Currency Trade Date Balance Exchange Rate USD Equivalent Settlement Date Balance Exchange Rate USD Equivalent
+Totals
+Page 7 of 11
+Account Statement Inter Co Securities LLC
+100 Rua Exemplo Suite 0
+September 01 2026 To September 30 2026 Cidade Exemplo FL 00000
+suporte@exemplo.invalid
+Account EXEMPLO0000-000 Account Name: FULANO DE TAL EXEMPLO
+HOLDINGS
+Equity
+Description Symbol Quantity Unit Cost Total Cost Market Price Market Value Gain/ (Loss) A/C Type
+EXEMPLO ALFA INC COM XAAA 3.25000 0.00 0.00 210.40 683.80 683.80 M
+EXEMPLO BETA HOLDINGS INC CLASS B XBBB.B 1.50000 0.00 0.00 480.10 720.15 720.15 M
+EXEMPLO GAMA CO LTD SPONSORED ADR XCCCY 12.00000 0.00 0.00 18.20 218.40 218.40 M
+EXEMPLO IMOVEIS REIT INC COM XRIT 1025.12345678 2.10 2,152.76 2.35 2,409.04 256.28 M
+EXEMPLO INDICE S&P500 ETF XETF 4.10000 512.00 2,099.20 545.30 2,235.73 136.53 M
+EXEMPLO DELTA CORP COM XDDD 20.00000 0.00 0.00 40.00 800.00 800.00 M
+MoneyMarket funds
+Description Symbol Quantity Unit Cost Total Cost Market Price Market Value Gain/ (Loss) A/C Type
+DW Bank Sweep (FDIC INSURED DEPOSIT NOT COVERED XSWP 48.71 1.00 48.71 1.00 48.71 0.00 M
+BY SIPC)
+ACTIVITY
+Trade Date Settle Date Currency Activity Type Symbol / Description Quantity Price Amount
+09/03/2026 09/03/2026 USD DIV XDDD EXEMPLO DELTA CORP COM Cash Div DIV:XDDD(0.1500/sh):TAXCD:A 0 0.15 3.00
+09/03/2026 09/03/2026 USD DIVNRA XDDD EXEMPLO DELTA CORP COM Cash Div DIVNRA:XDDD(0.1500/sh):NRA withholding @30.00% 0 0.15 (0.90)
+09/26/2026 09/26/2026 USD DIV XETF EXEMPLO INDICE S&P500 ETF Cash Div DIV:XETF(2.2700/sh):TAXCD:A 0 2.27 9.30
+09/26/2026 09/26/2026 USD DIVNRA XETF EXEMPLO INDICE S&P500 ETF Cash Div DIVNRA:XETF(2.2700/sh):NRA withholding @30.00% 0 2.27 (2.79)
+Page 8 of 11
+Account Statement Inter Co Securities LLC
+100 Rua Exemplo Suite 0
+September 01 2026 To September 30 2026 Cidade Exemplo FL 00000
+suporte@exemplo.invalid
+Account EXEMPLO0000-000 Account Name: FULANO DE TAL EXEMPLO
+SWEEP ACTIVITY
+Trade Date Settle Date Currency Activity Type Symbol / Description Quantity Price Amount
+09/03/2026 09/03/2026 USD BUY XSWP Sweep DW Bank Sweep (FDIC INSURED DEPOSIT NOT COVERED BY SIPC) Sweep Debit Sweep Program 2.10 1.00 (2.10)
+09/26/2026 09/26/2026 USD BUY XSWP Sweep DW Bank Sweep (FDIC INSURED DEPOSIT NOT COVERED BY SIPC) Sweep Debit Sweep Program 6.51 1.00 (6.51)
+CURRENT MONTH AGGREGATE INTEREST ACCRUED
+Start Date End Date Average Rate Accrued Interest Amounts
+BANK BALANCE ALLOCATION
+Bank Name Currency Amount
+Banco Exemplo NA USD $48.71
+Fully Paid Securities Lending Interest Supplemental Report
+Loan Date Symbol Cusip Quantity Accrued Interest Collateral
+Page 9 of 11

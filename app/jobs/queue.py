@@ -1,6 +1,8 @@
 # Origem: gaming-room@07eab5c, app/jobs/queue.py, 2026-10-26;
 # um worker, polling e erros sanitizados.
+import logging
 import queue
+import sqlite3
 import threading
 from collections.abc import Callable
 from contextlib import closing
@@ -8,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.db import get_conn, write_tx
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -71,25 +75,40 @@ class JobQueue:
                 if item is None:
                     return
                 job_id, work = item
-                with closing(get_conn(self.path)) as con, con:
-                    changed = con.execute(
-                        "UPDATE job SET status='running' WHERE id=? AND status='queued'", (job_id,)
-                    ).rowcount
-                if not changed:
-                    continue
                 try:
-                    result = work(JobRun(job_id, self.path))
-                except Exception:
                     with closing(get_conn(self.path)) as con, con:
-                        con.execute(
-                            "UPDATE job SET status='failed', error_code='job_failed' WHERE id=?",
+                        changed = con.execute(
+                            "UPDATE job SET status='running' WHERE id=? AND status='queued'",
                             (job_id,),
-                        )
-                else:
+                        ).rowcount
+                    if not changed:
+                        continue
+                    result = work(JobRun(job_id, self.path))
                     with closing(get_conn(self.path)) as con, con:
                         con.execute(
                             "UPDATE job SET status='succeeded', result_id=? WHERE id=?",
                             (result, job_id),
+                        )
+                except Exception as exc:
+                    logger.error(
+                        "Falha ao executar job.",
+                        extra={"job_id": job_id, "exception_type": type(exc).__name__},
+                    )
+                    try:
+                        with closing(get_conn(self.path)) as con, con:
+                            con.execute(
+                                "UPDATE job SET status='failed', error_code='job_failed' "
+                                "WHERE id=? AND status IN ('queued','running')",
+                                (job_id,),
+                            )
+                    except sqlite3.Error as persist_error:
+                        # O reinício marca o job como interrupted se o banco não aceitar o estado.
+                        logger.error(
+                            "Não foi possível registrar a falha do job.",
+                            extra={
+                                "job_id": job_id,
+                                "exception_type": type(persist_error).__name__,
+                            },
                         )
             finally:
                 self.pending.task_done()

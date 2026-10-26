@@ -1,5 +1,7 @@
 # Origem: gaming-room@07eab5c, app/security.py, 2026-10-26; hosts com porta, cabeçalho e CSP locais.
+import logging
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -7,6 +9,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.errors import error_response
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+logger = logging.getLogger(__name__)
 CSP = "; ".join(
     [
         "default-src 'self'",
@@ -83,8 +86,16 @@ class LocalOnlyMiddleware:
         else:
             try:
                 await self.app(scope, receive, secure_send)
-            except Exception:
+            except Exception as exc:
                 # Não relançar: o traceback do uvicorn poderia conter o payload ou um segredo.
+                operation_id = uuid4().hex
+                exception_type = type(exc).__name__
+                logger.error(
+                    "Falha inesperada na requisição: tipo=%s operação=%s.",
+                    exception_type,
+                    operation_id,
+                    extra={"exception_type": exception_type, "operation_id": operation_id},
+                )
                 if not started:
                     await error_response(
                         500, "internal_error", "Não foi possível concluir a operação."

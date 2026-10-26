@@ -1,0 +1,52 @@
+{
+  "arquivo": "b3-movimentacao.sintetico.xlsx",
+  "moeda": "BRL",
+  "abas": {
+    "Movimentação": {
+      "linhas_dados": 8,
+      "colunas": 8
+    }
+  },
+  "contagem_por_tipo": {
+    "Transferência - Liquidação": 1,
+    "Empréstimo": 1,
+    "Rendimento": 1,
+    "Juros Sobre Capital Próprio": 1,
+    "RESGATE ANTECIPADO/": 1,
+    "APLICAÇÃO": 1,
+    "Cobrança de Taxa Semestral": 1,
+    "Compra": 1
+  },
+  "valor_operacao_por_tipo_centavos": {
+    "Transferência - Liquidação": null,
+    "Empréstimo": null,
+    "Rendimento": 160,
+    "Juros Sobre Capital Próprio": 306,
+    "RESGATE ANTECIPADO/": 15000,
+    "APLICAÇÃO": 30000,
+    "Cobrança de Taxa Semestral": 90,
+    "Compra": 16000
+  },
+  "soma_valores_informados_centavos": 61556,
+  "proventos_centavos": 466,
+  "linhas_sem_valor": [
+    2,
+    3
+  ],
+  "linhas_emprestimo_ou_liquidacao": [
+    2,
+    3
+  ],
+  "datas": {
+    "formato": "dd/mm/aaaa",
+    "tipo_celula": "texto"
+  },
+  "armadilhas": [
+    "Hífen representa ausência, não zero.",
+    "O JCP usa o valor informado 306, não quantidade vezes preço (360).",
+    "Empréstimo não é compra; liquidação não duplica Negociação do mesmo ano.",
+    "Os valores brutos são positivos; o sentido está em Entrada/Saída."
+  ],
+  "origem": "docs/research/fixtures-extratos/b3-movimentacao.sintetico.xlsx",
+  "data_copia": "2026-10-26"
+}
