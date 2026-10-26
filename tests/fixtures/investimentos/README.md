@@ -5,7 +5,8 @@ Data da cópia: 2026-10-26. WP 0.4, plano `docs/plan/05-plano-de-implementacao.m
 
 São seis cópias integrais. Nenhum valor ou identificador foi trocado nesta cópia: todos os valores,
 quantidades, códigos, IDs, nomes e contas já eram inventados na origem. Não foram abertos arquivos reais,
-o banco do app, o cofre ou o arquivo de ambiente local. Os XLSX mantêm seus bytes; os CSV mantêm BOM e CRLF.
+o banco do app, o cofre ou o arquivo de ambiente local. Os XLSX mantêm seus bytes; os CSV mantêm BOM.
+Os blobs de texto no Git usam LF; o checkout pode convertê-los para CRLF. Os leitores devem aceitar LF e CRLF.
 
 | Pasta | Amostra | Referência do resultado |
 |---|---|---|
@@ -25,6 +26,9 @@ futuros, valores sem sinal e moedas diferentes. Não somar quantidades entre moe
 
 ## Limites das amostras
 
+- A aba `Posição - Renda Fixa` tem 17 colunas na amostra. O formato real documentado em
+  `docs/research/15-extratos-do-dono.md` §2.1 tem 19: as mesmas 17 nomeadas e duas sem nome.
+  O leitor deve tolerar essas duas colunas adicionais sem nome.
 - O consolidado tem uma ação apenas em Empréstimos, mas não tem o mesmo código nas duas abas.
   O teste de soma para um código presente nas duas ficará com o leitor; não inventamos novas linhas aqui.
 - O funding tem dois rendimentos em moedas distintas, não vários rendimentos da mesma moeda no mesmo dia.

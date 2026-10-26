@@ -7,7 +7,7 @@
     "linha_cabecalho": 2,
     "fuso": "UTC-3",
     "encoding": "utf-8-sig",
-    "quebra_linha": "CRLF"
+    "quebras_linha_aceitas": ["LF", "CRLF"]
   },
   "contagem_por_tipo": {
     "Deposit yield": 2,
