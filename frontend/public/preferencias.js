@@ -5,6 +5,9 @@
   var root = document.documentElement;
   try {
     if (localStorage.getItem("tp.theme") === "dark") root.setAttribute("data-theme", "dark");
+    var nav = localStorage.getItem("tp.nav");
+    if (["full", "rail", "hidden"].includes(nav)) root.setAttribute("data-nav", nav);
+    if (localStorage.getItem("tp.navSide") === "right") root.setAttribute("data-nav-side", "right");
     if (localStorage.getItem("tp.keys") === "off") root.setAttribute("data-keys", "off");
   } catch {
     // Sem armazenamento vale o padrão do index.html.

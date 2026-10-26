@@ -16,8 +16,9 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from app.errors import api_error
 from app.services.imports.readers import ReaderError
-from app.services.investments import BatchResult, apply_batch
+from app.services.investments import BatchResult, apply_batch, checked_write
 from app.services.investments.positions import investment_account_or_422
+from app.services.settings import record_read
 from core.imports.b3_consolidado import (
     PRIVATE_COLUMNS,
     B3Error,
@@ -145,9 +146,13 @@ def commit_import(
         raise api_error(
             422, "b3_account_required", "Escolha uma conta de investimento da B3 em reais."
         )
-    return apply_batch(
-        con,
-        account_id=account_id,
-        batch_key=f"{document.namespace}:{document.period_key}",
-        rows=document.rows,
-    )
+    with checked_write(con):
+        result = apply_batch(
+            con,
+            account_id=account_id,
+            batch_key=f"{document.namespace}:{document.period_key}",
+            rows=document.rows,
+            manage_transaction=False,
+        )
+        record_read(con, "b3", "arquivo")
+    return result

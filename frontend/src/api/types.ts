@@ -368,24 +368,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Settings */
-        get: operations["get_settings_api_settings_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Settings */
-        patch: operations["update_settings_api_settings_patch"];
-        trace?: never;
-    };
     "/api/rituals/months/{month}/calendar": {
         parameters: {
             query?: never;
@@ -454,6 +436,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_api_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Settings */
+        patch: operations["update_settings_api_settings_patch"];
         trace?: never;
     };
     "/api/money/transfer-suggestions": {
@@ -986,6 +986,23 @@ export interface paths {
         put?: never;
         /** Progress */
         post: operations["progress_api_goals__goal_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal_id}/fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goal Fit */
+        get: operations["goal_fit_api_goals__goal_id__fit_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1788,6 +1805,15 @@ export interface components {
             /** Expected Revision */
             expected_revision: number;
         };
+        /** ContributionProjection */
+        ContributionProjection: {
+            /** Installments */
+            installments: number;
+            /** Completion Month */
+            completion_month: string | null;
+            /** Last Contribution Cents */
+            last_contribution_cents: number;
+        };
         /**
          * Currency
          * @enum {string}
@@ -2138,6 +2164,43 @@ export interface components {
             links: components["schemas"]["Link"][];
             current_progress: components["schemas"]["Progress"] | null;
         };
+        /** GoalFit */
+        GoalFit: {
+            /** Goal Id */
+            goal_id: number;
+            /**
+             * Goal State
+             * @enum {string}
+             */
+            goal_state: "ativa" | "pausada" | "concluida" | "desisti";
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "cabe" | "nao_cabe" | "dados_insuficientes";
+            pace: components["schemas"]["PaceResult"];
+            projection: components["schemas"]["ContributionProjection"] | null;
+            /** Weeks */
+            weeks: components["schemas"]["WeekFit"][];
+            /** Months */
+            months: components["schemas"]["MonthFit"][];
+            /** Missing Categories */
+            missing_categories: {
+                [key: string]: (number | null)[];
+            };
+            /** Missing */
+            missing: string[];
+        };
         /** GoalHistory */
         GoalHistory: {
             /** Events */
@@ -2348,6 +2411,24 @@ export interface components {
              * @enum {string}
              */
             source: "realizado" | "previsao";
+        };
+        /** IntegrationState */
+        IntegrationState: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "desligada" | "ok" | "atrasada" | "precisa_entrar" | "erro";
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Last Error Code */
+            last_error_code: string | null;
+            /** Detail */
+            detail: string | null;
+            /** Position As Of */
+            position_as_of?: string | null;
         };
         /** InvoiceCycle */
         InvoiceCycle: {
@@ -2864,14 +2945,29 @@ export interface components {
             /** Expenses */
             expenses: components["schemas"]["ExpenseForecast"][];
         };
-        /** MoneySettingsOut */
-        MoneySettingsOut: {
-            /** Reading Reader Id */
-            reading_reader_id: number;
-            /** Revision */
-            revision: number;
-            /** Money Forecasts */
-            money_forecasts: components["schemas"]["MoneyForecast"][];
+        /** MonthFit */
+        MonthFit: {
+            /** Month */
+            month: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "cabe" | "nao_cabe" | "dados_insuficientes";
+            /** Contribution Cents */
+            contribution_cents: number | null;
+            /** Expenses Cents */
+            expenses_cents: number | null;
+            /** Available Cents */
+            available_cents: number | null;
+            /** Remaining Cents */
+            remaining_cents: number | null;
+            /** Missing Cents */
+            missing_cents: number | null;
+            /** Covered By Category */
+            covered_by_category: boolean;
+            /** Missing */
+            missing: string[];
         };
         /** MovementIn */
         MovementIn: {
@@ -3006,6 +3102,31 @@ export interface components {
             done: number;
             /** Target */
             target: number;
+        };
+        /** PaceResult */
+        PaceResult: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_ritmo" | "atras_do_ritmo" | "a_frente" | "sem_ritmo" | "dados_insuficientes" | "pausada" | "concluida" | "desisti";
+            /** Current */
+            current: string | null;
+            /** Expected */
+            expected?: string | null;
+            /** Lower */
+            lower?: string | null;
+            /** Upper */
+            upper?: string | null;
+            /** Difference */
+            difference?: string | null;
+            /**
+             * Recalculation Required
+             * @default false
+             */
+            recalculation_required: boolean;
+            /** Required Daily Pace */
+            required_daily_pace?: string | null;
         };
         /** PauseCreate */
         PauseCreate: {
@@ -3532,12 +3653,52 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Reading Reader Id */
+            reading_reader_id: number;
+            /** Revision */
+            revision: number;
+            /** Money Forecasts */
+            money_forecasts: components["schemas"]["MoneyForecast"][];
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "light" | "dark";
+            /** Keyboard Shortcuts */
+            keyboard_shortcuts: boolean;
+            /**
+             * Sidebar State
+             * @enum {string}
+             */
+            sidebar_state: "full" | "rail" | "hidden";
+            /**
+             * Sidebar Side
+             * @enum {string}
+             */
+            sidebar_side: "left" | "right";
+            /** Reserve Target Cents */
+            reserve_target_cents: number | null;
+            /** Integrations */
+            integrations: components["schemas"]["IntegrationState"][];
+        };
         /** SettingsPatch */
         SettingsPatch: {
             /** Expected Revision */
             expected_revision: number;
             /** Money Forecasts */
-            money_forecasts: components["schemas"]["MoneyForecast"][];
+            money_forecasts?: components["schemas"]["MoneyForecast"][] | null;
+            /** Theme */
+            theme?: ("light" | "dark") | null;
+            /** Keyboard Shortcuts */
+            keyboard_shortcuts?: boolean | null;
+            /** Sidebar State */
+            sidebar_state?: ("full" | "rail" | "hidden") | null;
+            /** Sidebar Side */
+            sidebar_side?: ("left" | "right") | null;
+            /** Reserve Target Cents */
+            reserve_target_cents?: number | null;
         };
         /**
          * Situation
@@ -3942,6 +4103,34 @@ export interface components {
          * @enum {string}
          */
         Venue: "" | "trading" | "funding" | "earn";
+        /** WeekFit */
+        WeekFit: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "cabe" | "nao_cabe" | "dados_insuficientes";
+            /** Demand Minutes */
+            demand_minutes: number | null;
+            /** Available Minutes */
+            available_minutes: number | null;
+            /** Missing Minutes */
+            missing_minutes: number | null;
+            /** Remaining Minutes */
+            remaining_minutes: number | null;
+            /** Missing */
+            missing: string[];
+        };
     };
     responses: never;
     parameters: never;
@@ -6642,194 +6831,6 @@ export interface operations {
             };
         };
     };
-    get_settings_api_settings_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MoneySettingsOut"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    update_settings_api_settings_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettingsPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MoneySettingsOut"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
     get_calendar_api_rituals_months__month__calendar_get: {
         parameters: {
             query?: never;
@@ -7327,6 +7328,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FixedBillOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_settings_api_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_settings_api_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
             /** @description Bad Request */
@@ -11168,6 +11357,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Progress"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    goal_fit_api_goals__goal_id__fit_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                covered_by_category?: boolean;
+            };
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalFit"];
                 };
             };
             /** @description Bad Request */

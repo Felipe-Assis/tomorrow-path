@@ -12,6 +12,7 @@ from app.errors import api_error
 from app.models.investments import ManualPositionIn, PositionOut
 from app.services.investments.assets import active_asset_or_422
 from app.services.money import fetch_one
+from app.services.settings import record_read
 from core.imports.investment_rows import AssetRef, PositionRow
 
 COLUMNS = (
@@ -74,7 +75,7 @@ def _get(con: sqlite3.Connection, key: tuple[object, ...]) -> PositionOut:
 
 def put_manual(con: sqlite3.Connection, body: ManualPositionIn) -> PositionOut:
     investment_account_or_422(con, body.account_id)
-    active_asset_or_422(con, body.asset_id)
+    asset = active_asset_or_422(con, body.asset_id)
     key = (body.account_id, body.asset_id, body.as_of.isoformat(), body.venue, body.situation)
     con.execute(
         _UPSERT,
@@ -92,6 +93,8 @@ def put_manual(con: sqlite3.Connection, body: ManualPositionIn) -> PositionOut:
             None,
         ),
     )
+    if asset["market"] == "eua":
+        record_read(con, "inter", "manual")
     return _get(con, key)
 
 

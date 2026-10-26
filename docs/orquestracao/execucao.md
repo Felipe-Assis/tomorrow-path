@@ -49,3 +49,4 @@ Pendências abertas:
 - Incidente: na 1.8, um traceback do pytest no Windows mostrou as variáveis de ambiente da sessão, incluindo ACCESS_TOKEN (variável do Windows, não o .env). Nenhum arquivo do repo ou relatório ficou com o valor (conferido); a saída ficou no terminal do worker e no histórico da sessão do Codex. Recomendado ao dono trocar esse token. Regra nova no GC.
 - S-1 pronto no branch local `wp/S-1-hub-summary` do Gaming Room (commits ee56359 e 4c2038d), revisado e corrigido. Não foi integrado ao main do Gaming Room nem enviado: fica para o dono decidir o merge naquele repositório.
 - S-2 pronto no branch local `wp/S-2-hub-summary` do Reading Room (commits ca63399 e 46dd714), revisado e corrigido. Não integrado nem enviado: o merge fica com o dono.
+- 1.17 integrada após corrigir o alto de design (estado vazio sem ação) e os médios de código e design, com testes; sem segunda revisão (economia). Baixos B1-B7 no relatório.

@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.queue import JobQueue
-from app.routers import goals, lists, pauses, time_habits
+from app.routers import goals, goals_fit, lists, pauses, time_habits
 from app.routers.backups import router as backups_router
 from app.routers.exports import router as exports_router
 from app.routers.health import router
@@ -24,6 +24,7 @@ from app.routers.money_transfers import router as money_transfers_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
+from app.routers.settings import router as settings_router
 from app.routers.time_tasks import router as tasks_router
 from app.security import LocalOnlyMiddleware
 from app.settings import Settings
@@ -65,12 +66,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(money_invoices_router)
     app.include_router(money_limits_router)
     app.include_router(calendar_router)
+    app.include_router(settings_router)
     app.include_router(money_transfers_router)
     app.include_router(money_rules_router)
     app.include_router(investments_router)
     app.include_router(time_habits.router)
     app.include_router(pauses.router)
     app.include_router(goals.router)
+    app.include_router(goals_fit.router)
     app.include_router(lists.router)
     app.include_router(imports_router)
     app.include_router(jobs_router)

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Path, Query, Response
 
 from app.db import write_tx
 from app.models.money import Month
-from app.models.money_limits import LimitIn, LimitOut, LimitsOut, MoneySettingsOut, SettingsPatch
+from app.models.money_limits import LimitIn, LimitOut, LimitsOut
 from app.routers.money_core import Db
 from app.services.money import limits
 from core.money.cents import JS_SAFE_MAX
@@ -34,15 +34,3 @@ def delete_limit(
 ) -> None:
     with write_tx(con):
         limits.delete_limit(con, month, category_id, expected_revision)
-
-
-@router.get("/settings")
-def get_settings(con: Db, response: Response) -> MoneySettingsOut:
-    response.headers["Cache-Control"] = "no-store"
-    return limits.get_settings(con)
-
-
-@router.patch("/settings")
-def update_settings(body: SettingsPatch, con: Db) -> MoneySettingsOut:
-    with write_tx(con):
-        return limits.update_settings(con, body)
