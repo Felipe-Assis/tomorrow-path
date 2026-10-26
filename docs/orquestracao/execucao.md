@@ -45,3 +45,4 @@ Pendências abertas:
 - Várias worktrees rodando e2e ao mesmo tempo esgotam portas efêmeras do Windows (net::ERR_NO_BUFFER_SPACE). Não é falha de código: repetir depois de alguns minutos; o gate do main é a referência.
 - 1.15: depósito/saque de cripto muda a posição mas não conta no guardado (ADR-11), com aviso 'entrada sem valor em reais'; CSVs sobrepostos deduplicados por ID de origem (tabela auxiliar).
 - 1.7 integrada após correção dos médios com testes de regressão, sem segunda revisão (política de economia). Limitação: prioridade 0 em conflito exige ajuste manual da regra anterior.
+- 1.14 e 1.6 integradas após correção dos achados com testes de regressão, sem segunda revisão (política de economia). 1.14: reimportação incompleta é recusada (b3_file_invalid). 1.6 B1 (estorno) fica de follow-up.
