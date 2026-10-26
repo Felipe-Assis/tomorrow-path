@@ -1,0 +1,71 @@
+{
+  "descricao": "Capa num item: fora da v1 (exige proxy de arquivo no hub). Fica para uma v2, se fizer falta.",
+  "fonte": "04 §3.2 (decisões), §6 item 7; aceite do WP 3.4",
+  "produtor": "rejeitado",
+  "hub": "aceito",
+  "payload": {
+    "schema_version": 1,
+    "room": "reading",
+    "app_version": "02dbf2c",
+    "generated_at": "2026-10-24T11:58:03Z",
+    "timezone": "America/Sao_Paulo",
+    "reader": {
+      "id": 1,
+      "name": "Alex"
+    },
+    "now": [
+      {
+        "id": "812",
+        "kind": "book",
+        "title": "Grande Sertão: Veredas",
+        "path": "/book/812",
+        "state": "in_progress",
+        "last_activity_at": "2026-10-23T23:41:00Z",
+        "measures": [
+          {
+            "key": "progress",
+            "value": 0.62,
+            "unit": "fraction",
+            "quality": "measured",
+            "source": "kindle"
+          }
+        ],
+        "cover_url": "/covers/812.jpg"
+      }
+    ],
+    "now_total": 1,
+    "year": {
+      "year": 2026,
+      "measures": [
+        {
+          "key": "books_finished",
+          "value": 19,
+          "unit": "count",
+          "quality": "measured",
+          "source": "finished_at"
+        },
+        {
+          "key": "books_finished_undated",
+          "value": 2,
+          "unit": "count",
+          "quality": "measured",
+          "note": "Concluídos sem data; não entram no ano."
+        },
+        {
+          "key": "pages_read",
+          "value": 6120,
+          "unit": "pages",
+          "quality": "estimated",
+          "source": "page_count"
+        },
+        {
+          "key": "reading_minutes",
+          "value": null,
+          "unit": "minutes",
+          "quality": "unknown",
+          "note": "A sala não cronometra leitura."
+        }
+      ]
+    }
+  }
+}
