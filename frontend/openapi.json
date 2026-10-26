@@ -8531,6 +8531,584 @@
         }
       }
     },
+    "/api/time/sleep": {
+      "get": {
+        "tags": [
+          "sono"
+        ],
+        "summary": "List Sleep",
+        "operationId": "list_sleep_api_time_sleep_get",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SleepOut"
+                  },
+                  "title": "Response List Sleep Api Time Sleep Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/time/sleep/{wake_date}": {
+      "put": {
+        "tags": [
+          "sono"
+        ],
+        "summary": "Put Sleep",
+        "operationId": "put_sleep_api_time_sleep__wake_date__put",
+        "parameters": [
+          {
+            "name": "wake_date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Wake Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SleepIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SleepOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sono"
+        ],
+        "summary": "Delete Sleep",
+        "operationId": "delete_sleep_api_time_sleep__wake_date__delete",
+        "parameters": [
+          {
+            "name": "wake_date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Wake Date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/rituals/today": {
+      "get": {
+        "tags": [
+          "sono"
+        ],
+        "summary": "Get Today",
+        "operationId": "get_today_api_rituals_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/time/sleep/{wake_date}/margin": {
+      "put": {
+        "tags": [
+          "sono"
+        ],
+        "summary": "Choose Margin",
+        "operationId": "choose_margin_api_time_sleep__wake_date__margin_put",
+        "parameters": [
+          {
+            "name": "wake_date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Wake Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarginChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/pauses": {
       "post": {
         "tags": [
@@ -14321,6 +14899,54 @@
         ],
         "title": "CandidateOut"
       },
+      "CapacityOut": {
+        "properties": {
+          "livre_min": {
+            "type": "integer",
+            "title": "Livre Min"
+          },
+          "capacidade_min": {
+            "type": "integer",
+            "title": "Capacidade Min"
+          },
+          "planejado_min": {
+            "type": "integer",
+            "title": "Planejado Min"
+          },
+          "saldo_min": {
+            "type": "integer",
+            "title": "Saldo Min"
+          },
+          "margem_pct": {
+            "type": "integer",
+            "title": "Margem Pct"
+          },
+          "cobertura_completa": {
+            "type": "boolean",
+            "title": "Cobertura Completa"
+          },
+          "eventos_sem_fim": {
+            "type": "integer",
+            "title": "Eventos Sem Fim"
+          },
+          "tarefas_sem_estimativa": {
+            "type": "integer",
+            "title": "Tarefas Sem Estimativa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "livre_min",
+          "capacidade_min",
+          "planejado_min",
+          "saldo_min",
+          "margem_pct",
+          "cobertura_completa",
+          "eventos_sem_fim",
+          "tarefas_sem_estimativa"
+        ],
+        "title": "CapacityOut"
+      },
       "CategoryCoverage": {
         "properties": {
           "month": {
@@ -18600,6 +19226,20 @@
         ],
         "title": "ManualPositionIn"
       },
+      "MarginChoice": {
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "title": "Accept"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "accept"
+        ],
+        "title": "MarginChoice"
+      },
       "Market": {
         "type": "string",
         "enum": [
@@ -21645,6 +22285,64 @@
             "type": "array",
             "title": "Money Forecasts"
           },
+          "sleep_enabled": {
+            "type": "boolean",
+            "title": "Sleep Enabled"
+          },
+          "sleep_window": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SleepWindow"
+            },
+            "propertyNames": {
+              "enum": [
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ]
+            },
+            "type": "object",
+            "title": "Sleep Window"
+          },
+          "day_window": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SleepWindow"
+            },
+            "propertyNames": {
+              "enum": [
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ]
+            },
+            "type": "object",
+            "title": "Day Window"
+          },
+          "short_night_min": {
+            "type": "integer",
+            "title": "Short Night Min"
+          },
+          "margin_pct": {
+            "type": "integer",
+            "enum": [
+              20,
+              30,
+              40
+            ],
+            "title": "Margin Pct"
+          },
+          "sky_city": {
+            "type": "string",
+            "const": "Rio de Janeiro, RJ",
+            "title": "Sky City"
+          },
           "theme": {
             "type": "string",
             "enum": [
@@ -21700,6 +22398,12 @@
           "reading_reader_id",
           "revision",
           "money_forecasts",
+          "sleep_enabled",
+          "sleep_window",
+          "day_window",
+          "short_night_min",
+          "margin_pct",
+          "sky_city",
           "theme",
           "keyboard_shortcuts",
           "sidebar_state",
@@ -21799,6 +22503,108 @@
               }
             ],
             "title": "Reserve Target Cents"
+          },
+          "sleep_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleep Enabled"
+          },
+          "sleep_window": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/SleepWindow"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "0",
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "6"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleep Window"
+          },
+          "day_window": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/SleepWindow"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "0",
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "6"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Window"
+          },
+          "short_night_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1439.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Night Min"
+          },
+          "margin_pct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  20,
+                  30,
+                  40
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Pct"
+          },
+          "sky_city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "Rio de Janeiro, RJ"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sky City"
           }
         },
         "additionalProperties": false,
@@ -21817,6 +22623,118 @@
           "staking"
         ],
         "title": "Situation"
+      },
+      "SleepIn": {
+        "properties": {
+          "bed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Bed At"
+          },
+          "wake_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Wake At"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "confirmado"
+            ],
+            "title": "Source",
+            "default": "manual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bed_at",
+          "wake_at"
+        ],
+        "title": "SleepIn"
+      },
+      "SleepOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "wake_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Wake Date"
+          },
+          "bed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Bed At"
+          },
+          "wake_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Wake At"
+          },
+          "asleep_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asleep Min"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "confirmado",
+              "gadgetbridge",
+              "garmin",
+              "google_health"
+            ],
+            "title": "Source"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "wake_date",
+          "bed_at",
+          "wake_at",
+          "asleep_min",
+          "source",
+          "recorded_at"
+        ],
+        "title": "SleepOut"
+      },
+      "SleepWindow": {
+        "properties": {
+          "wake": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Wake"
+          },
+          "bed": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Bed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "wake",
+          "bed"
+        ],
+        "title": "SleepWindow"
       },
       "Source": {
         "type": "string",
@@ -22356,6 +23274,79 @@
           "expected_revision"
         ],
         "title": "TaskPatch"
+      },
+      "TodayOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SleepWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sleep_enabled": {
+            "type": "boolean",
+            "title": "Sleep Enabled"
+          },
+          "night": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SleepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "margin_pct": {
+            "type": "integer",
+            "enum": [
+              20,
+              30,
+              40
+            ],
+            "title": "Margin Pct"
+          },
+          "margin_offer": {
+            "type": "boolean",
+            "title": "Margin Offer"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapacityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calendar_coverage": {
+            "type": "boolean",
+            "title": "Calendar Coverage",
+            "description": "Agenda ainda não integrada ao resumo.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "window",
+          "sleep_enabled",
+          "night",
+          "margin_pct",
+          "margin_offer",
+          "capacity"
+        ],
+        "title": "TodayOut"
       },
       "Totals": {
         "properties": {

@@ -71,7 +71,13 @@ def _inputs(
 
 def habit_view(con: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, Any]:
     records, pause_rows, pauses, segments = _inputs(con, row)
-    result = habit_strength(segments=segments, records=records, pauses=pauses, today=today)
+    result = habit_strength(
+        segments=segments,
+        records=records,
+        pauses=pauses,
+        today=today,
+        unknown_without_record=row["auto_rule"] is not None,
+    )
 
     def paused(day: date) -> bool:
         return any(p.start <= day and (p.end is None or day < p.end) for p in pauses)
@@ -247,7 +253,7 @@ def put_record(
             " origin) VALUES (?, ?, ?, ?, ?, ?, 'pc')"
             " ON CONFLICT(habit_id, local_date) DO UPDATE SET result = excluded.result,"
             " value = excluded.value, actual_min = excluded.actual_min,"
-            " recorded_at = excluded.recorded_at",
+            " recorded_at = excluded.recorded_at, origin = 'pc'",
             (
                 habit_id,
                 day.isoformat(),

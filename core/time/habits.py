@@ -78,6 +78,7 @@ def habit_strength(
     pauses: Sequence[Pause],
     today: date,
     initial: float = 0.0,
+    unknown_without_record: bool = False,
 ) -> HabitStrength:
     """Força consolidada até `today` (dia aberto).
 
@@ -118,7 +119,7 @@ def habit_strength(
             m = multiplier(1, 1)
             day = segment.start
             while day < stop:
-                if paused(day):
+                if paused(day) or (unknown_without_record and day not in records):
                     pass
                 elif positive(day):
                     strength = m * strength + (1 - m)
@@ -138,8 +139,11 @@ def habit_strength(
                 if len(period) == segment.d and day < today:
                     done = sum(1 for item in period if positive(item))
                     x = min(1.0, done / segment.n)
-                    strength = m_period * strength + (1 - m_period) * x
-                    missed = 0 if done >= segment.n else missed + 1
+                    # Sem sono registrado, um período incompleto não pode virar falta.
+                    known = not unknown_without_record or all(item in records for item in period)
+                    if known or done >= segment.n:
+                        strength = m_period * strength + (1 - m_period) * x
+                        missed = 0 if done >= segment.n else missed + 1
                     period = []
             day += UM_DIA
 

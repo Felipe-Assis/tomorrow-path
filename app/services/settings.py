@@ -23,6 +23,8 @@ def record_read(
 def get_settings(con: sqlite3.Connection) -> SettingsOut:
     row = dict(con.execute("SELECT * FROM settings WHERE id=1").fetchone())
     row["money_forecasts"] = json.loads(row.pop("money_forecasts_json"))
+    for field in ("sleep_window", "day_window"):
+        row[field] = json.loads(row[field])
     integrations = []
     for state in con.execute("SELECT * FROM integration_state ORDER BY name"):
         item = IntegrationState(**dict(state))
@@ -62,6 +64,9 @@ def update_settings(con: sqlite3.Connection, body: SettingsPatch) -> SettingsOut
                     422, "forecast_overlap", "Preveja a despesa na categoria mãe ou nas filhas."
                 )
     changes = body.model_dump(exclude_unset=True, exclude={"expected_revision"})
+    for field in ("sleep_window", "day_window"):
+        if field in changes:
+            changes[field] = json.dumps(changes[field])
     if "money_forecasts" in changes:
         changes["money_forecasts_json"] = json.dumps(
             changes.pop("money_forecasts"), ensure_ascii=False

@@ -1,6 +1,8 @@
 import type { Settings } from "../src/api/settings";
 
 export const settings: Settings = {
+  sleep_enabled: false, sleep_window: {}, day_window: {}, short_night_min: 360,
+  margin_pct: 30, sky_city: "Rio de Janeiro, RJ",
   reading_reader_id: 1, revision: 1, money_forecasts: [], theme: "light",
   keyboard_shortcuts: true, sidebar_state: "full", sidebar_side: "left", reserve_target_cents: null,
   integrations: ["b3", "inter", "google", "okx", "quotes", "band", "mcp"].map(name => ({
