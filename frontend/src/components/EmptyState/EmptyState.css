@@ -1,0 +1,15 @@
+/* Origem: design-system/tomorrow-path/ui-kit.css, seção "Estados de tela", 26/10/2026. */
+.empty-state {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+}
+/* Ilustração de assets/brand/ilustracoes/, entre 160 e 240 px; o símbolo da marca não entra aqui. */
+.empty-state__art {
+  width: 200px;
+  height: auto;
+}

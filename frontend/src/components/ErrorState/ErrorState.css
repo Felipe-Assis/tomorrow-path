@@ -1,0 +1,19 @@
+/* Origem: design-system/tomorrow-path/ui-kit.css, seção "Estados de tela", 26/10/2026. */
+.error-state {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+  border-left: var(--line-strong) solid var(--danger);
+}
+.error-state__title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.error-state__title .icon {
+  color: var(--danger);
+}

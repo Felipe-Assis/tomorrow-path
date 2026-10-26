@@ -1,0 +1,337 @@
+/* Origem: design-system/tomorrow-path/ui-kit.css, 26/10/2026: "Casca do app" (barra lateral, trilho
+   de 720 a 1023 px, faixa de áreas), "Celular: navegação inferior" e ".page" (MASTER §5.1 e §5.2).
+   Adaptações: sem os estados escolhidos da barra (trilho, oculta, lado direito), que dependem de
+   Ajustes › Aparência (1.17); sem as molduras --static do kit; barra inferior com três períodos
+   até o Ano chegar (V-3). */
+.icon-sprite {
+  position: absolute;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  width: 100%; /* na grade da casca, a margem automática encolheria a página até o conteúdo (F1c) */
+  min-width: 0;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--gutter) calc(var(--space-7) + var(--bottom-nav-height) + var(--safe-bottom));
+}
+@media (min-width: 1800px) {
+  .page {
+    max-width: 1560px;
+  }
+}
+@media (max-width: 719px) {
+  .page {
+    gap: var(--space-4);
+    padding-top: var(--space-4);
+  }
+}
+
+
+/* --- Casca do app: barra lateral (desktop) e faixa de áreas (celular) ----------------------- */
+/* Uma casca para todas as telas. Desktop: .app-nav à esquerda. Até 719 px: .area-strip no topo e
+   .bottom-nav no pé; a barra lateral some. Tela que não existe: <a role="link" aria-disabled>. */
+.skip-link {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-2);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+/* Largura da coluna da barra, lida também pelo aviso (.toast) para não cair em cima dela. */
+:root {
+  --nav-col: var(--nav-width);
+  --nav-start: var(--nav-col);
+}
+:root[data-nav-side="right"] {
+  --nav-start: 0px;
+}
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--nav-col) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.app-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-3);
+  border-right: var(--line-width) solid var(--border);
+  background: var(--bg);
+}
+.app-nav__brand {
+  display: block;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  color: var(--fg);
+}
+.app-nav__brand svg {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+.app-nav__brand .app-nav__symbol {
+  display: none;
+}
+.app-nav__title {
+  margin: var(--space-4) 0 var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.app-nav__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Os períodos (Hoje a Ano) não têm título na tela (02-voz-e-tom §6.3): a lista leva
+   aria-label="Períodos" e só o espaço do título que saiu. */
+.app-nav__brand + .app-nav__list {
+  margin-top: var(--space-4);
+}
+.app-nav__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.app-nav__link .icon {
+  color: var(--fg-muted);
+}
+.app-nav__link:hover {
+  background: var(--surface-3);
+}
+.app-nav__link[aria-current="page"] {
+  background: var(--accent-wash);
+  box-shadow: inset var(--line-strong) 0 0 var(--accent);
+  font-weight: var(--weight-semibold);
+}
+.app-nav__link[aria-current="page"] .icon {
+  color: var(--accent);
+}
+/* Tema: <button aria-pressed>; ligado = Noite. O texto não muda, o estado vem do aria-pressed. */
+.app-nav__theme[aria-pressed="true"] {
+  background: var(--accent-wash);
+  font-weight: var(--weight-semibold);
+}
+.app-nav__theme[aria-pressed="true"] .icon {
+  color: var(--accent);
+}
+.app-nav__foot {
+  display: grid;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--line-width) solid var(--border);
+}
+/* Faixa de áreas: só no celular, presa no topo, com o desenho da barra inferior. */
+.area-strip {
+  display: none;
+}
+.area-strip__list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.area-strip__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  padding: 0 var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  text-decoration: none;
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 transparent;
+}
+/* Com Ajustes no fim (K4: no celular não há barra lateral), cinco itens: ícone sobre o nome, para
+   "Dinheiro" caber a 375 px. */
+.area-strip__list:has(> li:nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.area-strip__list:has(> li:nth-child(5)) .area-strip__link {
+  flex-direction: column;
+  gap: 2px;
+  padding-block: var(--space-1);
+  line-height: 1.1;
+}
+.area-strip__link[aria-current="page"] {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+}
+.area-strip__link[aria-current="page"] .icon {
+  color: var(--accent);
+}
+.app-nav__link[aria-disabled="true"],
+.area-strip__link[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+.app-nav__link[aria-disabled="true"]:hover {
+  background: none;
+}
+/* Trilho de 720 a 1023 px (decisão de direção §10.1): a mesma .app-nav com 84 px, símbolo no
+   lugar do logo, ícone em cima e rótulo embaixo. Os títulos "Rituais" e "Áreas" somem só da vista
+   (as listas continuam rotuladas por eles); um espaço separa os dois grupos. */
+@media (min-width: 720px) and (max-width: 1023px) {
+  :root {
+    --nav-col: var(--nav-rail-width);
+  }
+  .app-nav {
+    padding: var(--space-3) var(--space-1);
+  }
+  .app-nav__brand {
+    padding: var(--space-1) 0 var(--space-2);
+  }
+  .app-nav__brand .app-nav__logo {
+    display: none;
+  }
+  .app-nav__brand .app-nav__symbol {
+    display: block;
+    height: 32px;
+    margin: 0 auto;
+  }
+  .app-nav__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .app-nav__list + .app-nav__title + .app-nav__list {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--line-width) solid var(--border);
+  }
+  .app-nav__brand + .app-nav__title + .app-nav__list,
+  .app-nav__brand + .app-nav__list {
+    margin-top: var(--space-2);
+  }
+  .app-nav__link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--space-1) 2px;
+    font-size: var(--step--1);
+    line-height: var(--leading-tight);
+    text-align: center;
+  }
+  .app-nav__link .icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 719px) {
+  .app-shell {
+    display: block;
+  }
+  .app-nav {
+    display: none;
+  }
+  .area-strip {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    background: var(--bg);
+    border-bottom: var(--line-width) solid var(--border);
+  }
+}
+.app-nav__kbd {
+  margin-left: auto;
+  color: var(--fg-muted);
+}
+@media (min-width: 720px) and (max-width: 1023px) {
+  .app-nav__kbd {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  :root {
+    --nav-col: 0px;
+    --nav-start: 0px;
+  }
+}
+
+/* --- Celular: navegação inferior ---------------------------------------------------------- */
+/* Navegação inferior com os períodos (três até o Ano chegar). Só aparece até 719 px; no desktop a
+   navegação é a barra lateral (.app-nav). Ícone + nome sempre; o período atual leva aria-current. */
+.bottom-nav {
+  display: none;
+}
+.bottom-nav__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bottom-nav__link {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: var(--bottom-nav-height);
+  padding: var(--space-1) 0;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  text-decoration: none;
+  box-shadow: inset 0 var(--line-strong) 0 transparent;
+}
+.bottom-nav__link .icon {
+  width: 24px;
+  height: 24px;
+}
+.bottom-nav__link[aria-current="page"] {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 var(--line-strong) 0 var(--accent);
+}
+.bottom-nav__link[aria-current="page"] .icon {
+  color: var(--accent);
+}
+@media (max-width: 719px) {
+  .bottom-nav {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    padding-bottom: var(--safe-bottom);
+    background: var(--surface);
+    border-top: var(--line-width) solid var(--border);
+  }
+}

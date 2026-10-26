@@ -1,0 +1,75 @@
+/* Origem: design-system/tomorrow-path/ui-kit.css, seção "Narrativa da tela" (manchete), 26/10/2026. */
+.headline:where(:not(h1)) {
+  display: grid;
+  gap: var(--space-2);
+}
+.headline__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  max-width: none;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.headline__kicker b {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+}
+/* Ação curta opcional na ponta do rótulo (o "Anotar" do Hoje no celular). */
+.headline__action {
+  margin-left: auto;
+}
+.headline__short {
+  display: none;
+}
+.headline__title {
+  max-width: 18ch;
+  font-family: var(--font-display);
+  font-size: var(--step-6);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+/* Frase (mais de ~5 palavras): um passo menor, linha mais longa. */
+.headline__title--long {
+  max-width: 22ch;
+  font-size: var(--step-5);
+}
+/* No máximo um trecho em Aurora por manchete (invariante 19). */
+.headline__title em {
+  font-style: normal;
+  color: var(--aurora-text);
+}
+.headline__sub {
+  color: var(--fg-muted);
+  font-size: var(--step-1);
+}
+.headline__sub b {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+@media (max-width: 1023px) {
+  .headline__title {
+    font-size: var(--step-5);
+  }
+  .headline__title--long {
+    font-size: var(--step-4);
+  }
+}
+@media (max-width: 719px) {
+  .headline__long {
+    display: none;
+  }
+  .headline__short {
+    display: inline;
+  }
+  .headline__title--long {
+    font-size: var(--step-3);
+  }
+  .headline__sub {
+    font-size: var(--step-0);
+  }
+}
+
