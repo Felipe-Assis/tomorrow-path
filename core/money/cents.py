@@ -4,11 +4,13 @@ Dinheiro nunca passa por float. A faixa é a dos inteiros exatos do JavaScript, 
 entrega os centavos ao cliente como número.
 """
 
+import re
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 
 JS_SAFE_MAX = 2**53 - 1
 RATE_PLACES = Decimal("0.000000001")
+_PLAIN_DECIMAL = re.compile(r"[0-9]+(\.[0-9]+)?")
 
 
 def ensure_cents(value: object) -> int:
@@ -17,6 +19,16 @@ def ensure_cents(value: object) -> int:
         raise TypeError("Dinheiro só em centavos inteiros.")
     if not -JS_SAFE_MAX <= value <= JS_SAFE_MAX:
         raise ValueError("Valor fora da faixa inteira exata.")
+    return value
+
+
+def exchange_rate_text(value: str) -> str:
+    """Cotação como texto decimal simples e positivo: dígitos e um ponto, sem expoente ou `_`.
+
+    `Decimal()` sozinho aceitaria `NaN`, `Infinity`, negativo, `5e0` e `5_46`.
+    """
+    if not _PLAIN_DECIMAL.fullmatch(value) or Decimal(value) <= 0:
+        raise ValueError("Cotação precisa ser texto decimal positivo com ponto.")
     return value
 
 

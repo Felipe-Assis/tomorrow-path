@@ -10,9 +10,8 @@ import hashlib
 import re
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
 
-from core.money.cents import ensure_cents, infer_exchange_rate
+from core.money.cents import ensure_cents, exchange_rate_text, infer_exchange_rate
 from core.money.types import ExchangeRateSource, TransactionKind
 
 CONTENT_KEY_VERSION = 1
@@ -48,10 +47,9 @@ class NormalizedRow:
         if self.original_scale is not None and not 0 <= self.original_scale <= 8:
             raise ValueError("Escala da moeda original entre 0 e 8.")
         if self.exchange_rate_decimal is not None:
-            try:
-                Decimal(self.exchange_rate_decimal)
-            except InvalidOperation:
-                raise ValueError("Cotação precisa ser texto decimal com ponto.") from None
+            if self.original_currency is None:
+                raise ValueError("Cotação só acompanha valor em moeda original.")
+            exchange_rate_text(self.exchange_rate_decimal)
         if (self.installment_number is None) != (self.installment_total is None):
             raise ValueError("Parcela exige número e total.")
         if self.installment_number is not None and self.installment_total is not None:
