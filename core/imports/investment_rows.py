@@ -35,10 +35,10 @@ from core.investments.valuation import FX_FOR_CURRENCY, FxQuote
 from core.money.cents import ensure_cents
 
 REFUSED_KINDS = frozenset({AssetKind.futuro, AssetKind.direito})
-_POSITIVE = frozenset(
+POSITIVE_KINDS = frozenset(
     {MovementKind.entrada_de_dinheiro, MovementKind.compra, MovementKind.rendimento}
 )
-_NEGATIVE = frozenset(
+NEGATIVE_KINDS = frozenset(
     {
         MovementKind.retirada,
         MovementKind.venda,
@@ -133,9 +133,9 @@ class MovementRow:
             raise ValueError("Valor em reais exige a qualidade (medido ou estimado), e vice-versa.")
         if self.amount_cents is not None:
             ensure_cents(self.amount_cents)
-            if self.kind in _POSITIVE and self.amount_cents < 0:
+            if self.kind in POSITIVE_KINDS and self.amount_cents < 0:
                 raise ValueError("Esse tipo de movimentação entra no investimento: valor positivo.")
-            if self.kind in _NEGATIVE and self.amount_cents > 0:
+            if self.kind in NEGATIVE_KINDS and self.amount_cents > 0:
                 raise ValueError("Esse tipo de movimentação sai do investimento: valor negativo.")
         if self.fee_cents is not None:
             ensure_cents(self.fee_cents)
