@@ -1,5 +1,6 @@
 # Origem: gaming-room@07eab5c, tests/e2e_server.py, 2026-10-26;
 # banco descartável e cofre em memória.
+import json
 import os
 import shutil
 from pathlib import Path
@@ -11,6 +12,7 @@ import uvicorn
 from app.main import create_app
 from app.routers.rooms import get_probe_client
 from app.routers.rooms_summary import get_summary_client
+from app.routers.weather import get_weather_client
 from app.settings import ROOT, Settings
 from tests.memory_keyring import MemoryKeyring
 
@@ -36,6 +38,17 @@ def main() -> None:
 
         app.dependency_overrides[get_probe_client] = fake_probe_client
         app.dependency_overrides[get_summary_client] = fake_probe_client
+
+        async def fake_weather_client():
+            payload = json.loads(
+                (ROOT / "tests/fixtures/weather/open_meteo.json").read_text(encoding="utf-8")
+            )
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+            ) as client:
+                yield client
+
+        app.dependency_overrides[get_weather_client] = fake_weather_client
         uvicorn.run(app, host="127.0.0.1", port=port, access_log=False)
     finally:
         if directory.exists():

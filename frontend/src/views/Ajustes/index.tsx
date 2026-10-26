@@ -12,10 +12,11 @@ import "./Ajustes.css";
 export default function Ajustes() {
   const query = useSettings();
   const settings = query.data;
-  const failed = settings?.integrations.find(item => ["erro", "atrasada", "precisa_entrar"].includes(item.status));
-  const hasRead = settings?.integrations.some(item => item.last_success_at);
+  const sources = settings?.integrations.filter(item => item.name !== "weather");
+  const failed = sources?.find(item => ["erro", "atrasada", "precisa_entrar"].includes(item.status));
+  const hasRead = sources?.some(item => item.last_success_at);
   const title = failed ? `${integrationName(failed.name)} ${failed.last_success_at ? `não atualiza desde ${date(failed.last_success_at)}` : "ainda não foi lida"}.` : hasRead ? "Suas fontes estão reunidas aqui." : "Nenhum arquivo importado.";
-  const updated = settings?.integrations.filter(item => item.status === "ok" && item.last_success_at)
+  const updated = sources?.filter(item => item.status === "ok" && item.last_success_at)
     .map(item => `${integrationName(item.name)}: leitura concluída em ${date(item.last_success_at!)}.`).join(" · ");
   const subtitle = failed ? updated || "Importe um arquivo atualizado em Importação." : !hasRead ? "Importe um arquivo da B3, do Inter ou da OKX em Importação." : undefined;
   useEffect(() => { document.title = `${settings ? title : "Ajustes"} · TomorrowPath`; }, [settings, title]);

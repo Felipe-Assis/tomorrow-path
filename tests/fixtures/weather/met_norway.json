@@ -1,0 +1,8 @@
+{
+  "properties": {
+    "timeseries": [
+      {"time": "2026-10-26T11:00:00Z", "data": {"instant": {"details": {"air_temperature": 24, "cloud_area_fraction": 10}}, "next_1_hours": {"summary": {"symbol_code": "clearsky_day"}, "details": {"precipitation_amount": 0}}}},
+      {"time": "2026-10-27T01:00:00Z", "data": {"instant": {"details": {"air_temperature": 22, "cloud_area_fraction": 100}}, "next_1_hours": {"summary": {"symbol_code": "rain"}, "details": {"precipitation_amount": 0.5}}}}
+    ]
+  }
+}

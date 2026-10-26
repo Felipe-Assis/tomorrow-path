@@ -1,0 +1,6 @@
+.clima__attribution a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
