@@ -13,7 +13,9 @@ def git(repo, *args):
 
 
 @pytest.fixture
-def repo(tmp_path):
+def repo(tmp_path, monkeypatch):
+    # Cada repositório sintético tem sua base; não herda o remoto do checkout verificado.
+    monkeypatch.setenv("TOMORROW_PATH_SCAN_BASE", "main")
     git(tmp_path, "init", "-b", "main")
     git(tmp_path, "config", "user.name", "Teste")
     git(tmp_path, "config", "user.email", "teste@example.com")
