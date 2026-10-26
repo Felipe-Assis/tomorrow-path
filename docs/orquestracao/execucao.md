@@ -40,3 +40,4 @@ Pendências abertas:
 - 2.2: o texto visível usa 'Deixada de lado'/'Deixar de lado' (voz); o valor do estado na API segue o 03.
 - 3.5 APROVADA. Para a 3.7: M1 datas como 'hoje/ontem às' (04 §3.6); baixos: título grudado no texto, reader_not_found mostrado como versão incompatível, reader_id enorme dá 500, exceção fora do httpx consome a tentativa.
 - 2.2 APROVADA na segunda revisão. Para a 2.5: M3 (faixa do Anotar acima do h1), B9 'Tarefa guardada.' continua anunciado depois de trocar de página, B10 alerta 4xx antigo depois do Esc, B11 Esc guarda o rascunho mas o botão descarta.
+- 2.4 integrada. Decisões da correção: trocar para diário começa hoje; início no passado = 422 before_today; manchete 'Hoje teve Caminhada.' (sem flexão de gênero); M5 é guarda no cliente. Baixos B1-B11 no relatório da 2.4 (levar para a 2.12).
