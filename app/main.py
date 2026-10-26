@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.queue import JobQueue
-from app.routers import goals, goals_fit, lists, pauses, time_habits, time_sleep
+from app.routers import goals, goals_fit, goals_portfolio, lists, pauses, time_habits, time_sleep
 from app.routers.backups import router as backups_router
 from app.routers.exports import router as exports_router
 from app.routers.health import router
@@ -79,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(pauses.router)
     app.include_router(goals.router)
     app.include_router(goals_fit.router)
+    app.include_router(goals_portfolio.router)
     app.include_router(lists.router)
     app.include_router(imports_router)
     app.include_router(jobs_router)

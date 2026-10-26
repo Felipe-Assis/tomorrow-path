@@ -23,7 +23,7 @@ Number = Annotated[
 ]
 Unit = Literal["item", "livro", "jogo", "filme", "pagina", "minuto", "BRL"]
 GoalState = Literal["ativa", "pausada", "concluida", "desisti"]
-ProgressSource = Literal["manual", "lista", "sala"]
+ProgressSource = Literal["manual", "lista", "sala", "carteira"]
 
 
 class Model(BaseModel):
@@ -69,6 +69,8 @@ class GoalCreate(Model):
 
     @model_validator(mode="after")
     def validate_plan(self) -> Self:
+        if self.progress_source == "carteira" and self.unit != "BRL":
+            raise ValueError("A carteira mede centavos de real.")
         if self.target <= 0 or self.initial_value > self.target:
             raise ValueError("Alvo inválido.")
         if self.due_date is not None and self.due_date < self.start_date:
@@ -152,15 +154,30 @@ class Milestone(MilestoneCreate):
 
 class LinkCreate(Model):
     milestone_id: Identifier | None = None
-    kind: Literal["tarefa", "habito", "lista", "item_lista"]
+    kind: Literal["tarefa", "habito", "lista", "item_lista", "investimento"]
     task_id: Identifier | None = None
     habit_id: Identifier | None = None
     list_id: Identifier | None = None
     list_item_id: Identifier | None = None
+    account_id: Identifier | None = None
+    asset_id: Identifier | None = None
     role: Literal["apoio", "progresso"] = "apoio"
 
     @model_validator(mode="after")
     def one_destination(self) -> Self:
+        if self.kind == "investimento":
+            if (
+                self.account_id is None
+                or self.asset_id is None
+                or any(
+                    v is not None
+                    for v in (self.task_id, self.habit_id, self.list_id, self.list_item_id)
+                )
+            ):
+                raise ValueError("Informe o par conta e ativo.")
+            return self
+        if self.account_id is not None or self.asset_id is not None:
+            raise ValueError("Conta e ativo exigem vínculo de investimento.")
         fields = {
             "tarefa": self.task_id,
             "habito": self.habit_id,

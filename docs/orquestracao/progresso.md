@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**26 de 76 WPs integrados.**
+**27 de 76 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -44,7 +44,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 2.8 | 2 | Release 0.2 | — | — | a fazer |
 | 2.9 | 2 | Clima pelo backend (Open-Meteo, reserva MET Norway) | Astra | Astra | integrado |
 | 2.10 | 2 | Céu vivo no Hoje | — | — | a fazer |
-| 2.11 | 2 | Janela de sono manual e Ajustes › Horários | Astra | — | em andamento |
+| 2.11 | 2 | Janela de sono manual e Ajustes › Horários | Astra | Astra (código) + Opus (design) | em revisão |
 | 2.12 | 2 | Docs da fase 2 | — | — | a fazer |
 | 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | integrado |
 | 3.2 | 3 | Ritmo e "cabe / não cabe" | Astra | Astra | integrado |
@@ -54,7 +54,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 3.6 | 3 | Metas de leitura e jogo; "lendo/jogando" no Hoje | — | — | a fazer |
 | 3.7 | 3 | Telas de Metas e Salas | — | — | a fazer |
 | 3.8 | 3 | Release do MVP | — | — | a fazer |
-| 3.9 | 3 | Meta ligada à carteira | Astra | — | em andamento |
+| 3.9 | 3 | Meta ligada à carteira | Astra | Astra | integrado |
 | 3.10 | 3 | Docs da fase 3 e do MVP | — | — | a fazer |
 | V-1 | V1 | Meu Pluggy opcional | — | — | a fazer |
 | V-2 | V1 | Blocos de tempo numa agenda própria | — | — | a fazer |

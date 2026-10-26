@@ -44,6 +44,14 @@
 .investments__table td { white-space: nowrap; }
 .investments__dialog .sheet { display: grid; gap: var(--space-4); }
 .investments__dialog .sheet h2 { overflow-wrap: anywhere; }
+.investments__selection, .investments__selection fieldset { display: grid; gap: var(--space-3); min-width: 0; }
+.investments__selection fieldset { border: var(--line-width) solid var(--border); padding: var(--space-3); }
+.investments__choice { display: flex; align-items: center; gap: var(--space-3); cursor: pointer; }
+.investments__choice input { flex: 0 0 var(--target-min); width: var(--target-min); height: var(--target-min); accent-color: var(--accent); cursor: pointer; }
+.investments__choice:has(input:disabled) { color: var(--fg-muted); cursor: default; }
+.investments__choice:hover { background: var(--surface-2); }
+.investments__choice input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.investments__selection-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (min-width: 1024px) {
   .investments__support { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .investments__allocation { grid-row: span 2; }
