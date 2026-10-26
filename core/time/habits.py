@@ -12,8 +12,9 @@ agrupados de D em D a partir do início do segmento; ao fechar o período,
 `x = min(1, repetições/N)` e `S = m^D × S + (1 − m^D) × x`. O período aberto não mexe na força.
 
 Pausa congela: o dia pausado não conta, não consome dia do período e não é falta. Mudar a
-frequência abre um segmento novo, e o período que a troca cortou fica fora da conta, para não
-punir nem premiar um período incompleto. A força é derivada dos registros, nunca gravada.
+frequência abre um segmento novo; o serviço o começa no início do período aberto, e um período
+que ainda assim fique cortado (troca para diário) fica fora da conta, para não punir nem premiar
+um período incompleto. A força é derivada dos registros, nunca gravada.
 """
 
 from __future__ import annotations
@@ -84,7 +85,8 @@ def habit_strength(
     anteriores. `initial` é a força antes do primeiro dia: 0 para hábito novo; os percentuais do
     apêndice (72%, 58%) entram só como condição inicial de exemplo (03 §5.2).
     `missed_in_row` conta as oportunidades vencidas seguidas sem marca (dias encerrados, ou
-    períodos abaixo do alvo); dia ou período pausado não conta nem interrompe a contagem.
+    períodos abaixo do alvo) do segmento atual; dia ou período pausado não conta nem interrompe a
+    contagem.
     """
     if not segments:
         raise ValueError("O hábito precisa de ao menos um segmento de frequência.")
@@ -108,6 +110,9 @@ def habit_strength(
         stop = segments[index + 1].start if index + 1 < len(segments) else today + UM_DIA
         stop = min(stop, today + UM_DIA)
         has_today = stop > today
+        # O aviso fala da frequência atual ("duas semanas abaixo de 3 vezes"): faltas de outra
+        # frequência não entram na conta.
+        missed = 0
 
         if segment.d == 1:
             m = multiplier(1, 1)

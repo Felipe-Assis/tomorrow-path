@@ -241,6 +241,25 @@ def test_periodo_cortado_pela_troca_de_frequencia_nao_entra():
     assert result.missed_in_row == 0
 
 
+def test_aviso_nao_atravessa_a_troca_de_frequencia():
+    # Revisão 2.4 M2: as oportunidades vencidas são da frequência atual (03 §5.2). Nove dias
+    # diários sem marca não viram "duas semanas abaixo de 3 vezes" no 1º dia do segmento semanal.
+    result = habit_strength(
+        segments=[Segment(start=dia(-9), n=1, d=1), Segment(start=HOJE, n=3, d=7)],
+        records={},
+        pauses=[],
+        today=HOJE,
+    )
+    assert result.missed_in_row == 0
+    mesmo_d = habit_strength(
+        segments=[Segment(start=dia(-14), n=3, d=7), Segment(start=HOJE, n=4, d=7)],
+        records={},
+        pauses=[],
+        today=HOJE,
+    )
+    assert mesmo_d.missed_in_row == 0
+
+
 def test_marcar_de_novo_o_mesmo_dia_nao_muda_nada():
     # Uma contribuição por dia: o registro é um mapa por data.
     uma = habit_strength(
