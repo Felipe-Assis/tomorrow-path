@@ -1,0 +1,159 @@
+from contextlib import closing
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+from app.db import get_conn, write_tx
+from app.errors import api_error
+
+MAX_INTEGER = 9007199254740991
+TaskState = Literal["aberta", "feita", "largada"]
+Minutes = Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
+Estimate = Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
+Title = Annotated[str, Field(strict=True, min_length=1, max_length=500)]
+
+
+def civil_date(value: object) -> object:
+    if not isinstance(value, str) or len(value) != 10:
+        raise ValueError("Use uma data civil.")
+    if date.fromisoformat(value).isoformat() != value:
+        raise ValueError("Use uma data civil.")
+    return value
+
+
+CivilDate = Annotated[date, BeforeValidator(civil_date)]
+
+
+class TaskCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    client_id: UUID = Field(default_factory=uuid4)
+    title: Title
+    planned_on: CivilDate | None = None
+    due_on: CivilDate | None = None
+    estimate_min: Estimate | None = None
+    actual_min: Minutes | None = None
+
+
+class TaskPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    expected_revision: Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
+    title: Title | None = None
+    planned_on: CivilDate | None = None
+    due_on: CivilDate | None = None
+    state: TaskState | None = None
+    estimate_min: Estimate | None = None
+    actual_min: Minutes | None = None
+
+    @model_validator(mode="after")
+    def required_fields_not_null(self) -> "TaskPatch":
+        for field in ("title", "state"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError("Campo obrigatório.")
+        return self
+
+
+class Task(BaseModel):
+    id: int
+    client_id: UUID
+    title: str
+    planned_on: date | None
+    due_on: date | None
+    state: TaskState
+    estimate_min: int | None
+    actual_min: int | None
+    done_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+    revision: int
+
+
+class TaskPage(BaseModel):
+    items: list[Task]
+    total: int
+    limit: int
+    offset: int
+
+
+def create_task(path: Path, body: TaskCreate) -> tuple[Task, bool]:
+    with closing(get_conn(path)) as con, write_tx(con):
+        # O mesmo id da fila não cria nem sobrescreve uma tarefa já editada no PC.
+        existing = con.execute(
+            "SELECT * FROM task WHERE client_id=?", (str(body.client_id),)
+        ).fetchone()
+        if existing is not None:
+            return Task.model_validate(dict(existing)), False
+        now = datetime.now(UTC).isoformat()
+        fields = body.model_dump(mode="json")
+        cursor = con.execute(
+            "INSERT INTO task (client_id,title,planned_on,due_on,estimate_min,actual_min,"
+            "created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            (
+                fields["client_id"],
+                fields["title"],
+                fields["planned_on"],
+                fields["due_on"],
+                fields["estimate_min"],
+                fields["actual_min"],
+                now,
+                now,
+            ),
+        )
+        row = con.execute("SELECT * FROM task WHERE id=?", (cursor.lastrowid,)).fetchone()
+        return Task.model_validate(dict(row)), True
+
+
+def patch_task(path: Path, task_id: int, body: TaskPatch) -> Task:
+    with closing(get_conn(path)) as con, write_tx(con):
+        row = con.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            raise api_error(404, "task_not_found", "Tarefa não encontrada.")
+        if row["revision"] != body.expected_revision:
+            raise api_error(409, "revision_conflict", "A tarefa mudou. Atualize antes de salvar.")
+        fields = body.model_dump(mode="json", exclude_unset=True, exclude={"expected_revision"})
+        if not fields:
+            return Task.model_validate(dict(row))
+        now = datetime.now(UTC).isoformat()
+        if "state" in fields and fields["state"] != row["state"]:
+            fields["done_at"] = now if fields["state"] == "feita" else None
+        fields.update(updated_at=now, revision=row["revision"] + 1)
+        assignments = ",".join(f"{name}=?" for name in fields)
+        con.execute(f"UPDATE task SET {assignments} WHERE id=?", (*fields.values(), task_id))
+        row = con.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
+        return Task.model_validate(dict(row))
+
+
+def list_tasks(
+    path: Path,
+    *,
+    planned_on: date | None,
+    due_on: date | None,
+    state: TaskState | None,
+    unscheduled: bool,
+    limit: int,
+    offset: int,
+) -> TaskPage:
+    clauses: list[str] = []
+    values: list[str | int] = []
+    for name, value in (("planned_on", planned_on), ("due_on", due_on), ("state", state)):
+        if value is not None:
+            clauses.append(f"{name}=?")
+            values.append(value.isoformat() if isinstance(value, date) else value)
+    if unscheduled:
+        clauses.append("planned_on IS NULL")
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    with closing(get_conn(path)) as con:
+        con.execute("BEGIN")
+        total = con.execute(f"SELECT COUNT(*) FROM task{where}", values).fetchone()[0]
+        rows = con.execute(
+            f"SELECT * FROM task{where} ORDER BY id DESC LIMIT ? OFFSET ?",
+            (*values, limit, offset),
+        ).fetchall()
+    return TaskPage(
+        items=[Task.model_validate(dict(row)) for row in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )

@@ -1,9 +1,10 @@
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
-from app.db import _MIGRATIONS, get_conn, init_db
+from app.db import get_conn, init_db
 
 SQL_ACCOUNT = (
     "INSERT INTO account(name, kind, currency, custodian, opening_balance_cents, opening_date)"
@@ -26,9 +27,13 @@ def table_names(con):
 
 def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "money.db"
-    init_db(path)
+    migrations = [
+        (1, Path("app/migrations/pending/foundation.sql").read_text(encoding="utf-8")),
+        (2, Path("app/migrations/pending/money.sql").read_text(encoding="utf-8")),
+    ]
+    init_db(path, migrations=migrations)
     with closing(get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {
             "account",
@@ -40,7 +45,7 @@ def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
             "installment",
         } <= table_names(con)
     # Rodar de novo não reaplica nada.
-    init_db(path)
+    init_db(path, migrations=migrations)
 
 
 def test_initial_categories_are_seeded_in_portuguese(con):

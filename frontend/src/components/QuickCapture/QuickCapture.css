@@ -1,0 +1,29 @@
+.quick-capture__bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.quick-capture__bar > button { margin-inline-start: auto; }
+.quick-capture__dialog {
+  color: var(--fg); background: var(--surface); border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-lg);
+  width: min(480px, calc(100% - var(--gutter) * 2)); max-height: var(--sheet-max-height);
+}
+.quick-capture__dialog::backdrop { background: color-mix(in srgb, var(--fg) 35%, transparent); }
+.quick-capture__form, .quick-capture__fields { display: grid; gap: var(--space-4); }
+.quick-capture__form h2 { margin: 0; font: var(--weight-regular) var(--step-2)/var(--leading-display) var(--font-display); }
+.quick-capture__fields, .quick-capture__choice { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.quick-capture__choice legend { margin-block-end: var(--space-2); }
+.quick-capture__field { display: grid; gap: var(--space-2); }
+.quick-capture__field input {
+  width: 100%; min-width: 0; min-height: var(--target-min); padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--fg); font: inherit;
+}
+.quick-capture__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.quick-capture__options--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.quick-capture__options .button { min-width: 0; padding-inline: var(--space-1); }
+.quick-capture__options [aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-text); }
+.quick-capture__actions { display: grid; gap: var(--space-2); }
+@media (min-width: 1024px) {
+  .quick-capture__dialog { margin: 0; inset: calc(var(--capture-top, 0px) + var(--space-2)) var(--capture-right, var(--gutter)) auto auto; width: 440px; }
+}
+@media (max-width: 719px) {
+  .quick-capture__dialog { margin: 0; inset: auto 0 0; width: 100%; max-width: 100%; max-height: var(--sheet-max-height); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; padding: var(--space-4) var(--gutter) calc(var(--space-4) + var(--safe-bottom)); }
+}
