@@ -1,6 +1,6 @@
 """Contratos de metas e listas finitas (F-30, F-33; arquitetura §4.3)."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -190,6 +190,10 @@ class ProgressCreate(Model):
     def valid_observation(self) -> Self:
         if self.observed_at.tzinfo is None:
             raise ValueError("Informe o fuso da observação.")
+        try:
+            self.observed_at.astimezone(UTC)
+        except OverflowError:
+            raise ValueError("Data da observação fora do intervalo permitido.") from None
         if (self.value is None) != (self.quality == "unknown"):
             raise ValueError("Desconhecido exige valor nulo.")
         if (

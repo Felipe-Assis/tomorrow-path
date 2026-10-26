@@ -173,7 +173,9 @@ def list_goals(
 def goal_detail(con: sqlite3.Connection, identifier: int) -> m.GoalDetail:
     current = row(con, "goal", identifier)
     observation = con.execute(
-        "SELECT * FROM goal_progress WHERE goal_id=? AND source=? "
+        "SELECT * FROM goal_progress AS observation WHERE goal_id=? AND source=? "
+        "AND NOT EXISTS (SELECT 1 FROM goal_progress AS correction "
+        "WHERE correction.supersedes_id=observation.id) "
         "ORDER BY observed_at DESC,id DESC LIMIT 1",
         (identifier, current["progress_source"]),
     ).fetchone()
@@ -320,6 +322,8 @@ def create_progress(
         plan = row(con, "goal", goal_id)
         if body.source != "manual":
             raise api_error(422, "manual_only", "Registre observações manuais nesta rota.")
+        if body.source_key.startswith(("list:", "item:")):
+            raise api_error(422, "reserved_source_key", "Identificação reservada para listas.")
         if body.unit != plan["unit"]:
             raise api_error(422, "unit_mismatch", "A unidade deve ser a mesma da meta.")
         fields = measure_fields(body.model_dump(mode="json"), body.unit)
@@ -405,9 +409,24 @@ def snapshot_link(con: sqlite3.Connection, link: m.Link) -> None:
         item = row(con, "list_item", link.list_item_id)
         value = int(item["state"] == "concluido")
         source_key = f"item:{link.list_item_id}:revision:{item['revision']}:link:{link.id}"
+    existing = con.execute(
+        "SELECT * FROM goal_progress WHERE goal_id=? AND source_key=?",
+        (link.goal_id, source_key),
+    ).fetchone()
+    if existing is not None:
+        # Repetir um snapshot mantém sua data; a identidade não pode ocultar outros dados.
+        if (
+            existing["source"] != "lista"
+            or existing["value"] != str(value)
+            or existing["unit"] != plan["unit"]
+            or existing["quality"] != "measured"
+            or existing["supersedes_id"] is not None
+        ):
+            raise api_error(409, "source_conflict", "A fonte já foi registrada com outros dados.")
+        return
     con.execute(
         "INSERT INTO goal_progress(goal_id,observed_at,value,unit,source,quality,source_key) "
-        "VALUES (?,?,?,?, 'lista','measured',?) ON CONFLICT(goal_id,source_key) DO NOTHING",
+        "VALUES (?,?,?,?, 'lista','measured',?)",
         (link.goal_id, now(), str(value), plan["unit"], source_key),
     )
 

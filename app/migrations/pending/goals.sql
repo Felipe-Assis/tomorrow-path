@@ -50,6 +50,23 @@ CREATE TABLE milestone (
     revision INTEGER NOT NULL DEFAULT 1,
     UNIQUE(id, goal_id)
 );
+-- A unidade pertence à meta; CHECK não pode consultar a tabela pai.
+CREATE TRIGGER milestone_target_insert BEFORE INSERT ON milestone
+WHEN NEW.target IS NOT NULL AND typeof(NEW.target) != (
+    SELECT CASE WHEN unit='BRL' THEN 'integer' ELSE 'text' END FROM goal WHERE id=NEW.goal_id
+)
+BEGIN SELECT RAISE(ABORT, 'invalid_milestone_target'); END;
+CREATE TRIGGER milestone_target_update BEFORE UPDATE OF target,goal_id ON milestone
+WHEN NEW.target IS NOT NULL AND typeof(NEW.target) != (
+    SELECT CASE WHEN unit='BRL' THEN 'integer' ELSE 'text' END FROM goal WHERE id=NEW.goal_id
+)
+BEGIN SELECT RAISE(ABORT, 'invalid_milestone_target'); END;
+CREATE TRIGGER goal_milestone_unit_update BEFORE UPDATE OF unit ON goal
+WHEN EXISTS (
+    SELECT 1 FROM milestone WHERE goal_id=NEW.id AND target IS NOT NULL
+    AND typeof(target) != CASE WHEN NEW.unit='BRL' THEN 'integer' ELSE 'text' END
+)
+BEGIN SELECT RAISE(ABORT, 'invalid_milestone_target'); END;
 CREATE TABLE finite_list (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 500),

@@ -9,7 +9,9 @@ from fastapi.testclient import TestClient
 
 from app.db import _MIGRATIONS, get_conn, init_db
 from app.main import create_app
+from app.services.goals.store import snapshot_link
 from app.settings import Settings
+from core.goals.model import Link
 
 
 @pytest.fixture
@@ -466,3 +468,155 @@ def test_recreated_item_gets_new_source_and_preserves_past_observations(client):
     history = client.get(f"/api/goals/{item['id']}/history").json()["observations"]
     assert [Decimal(observation["value"]) for observation in history] == [1, 0]
     assert first["id"] != second["id"]
+
+
+@pytest.mark.parametrize("kind", ["lista", "item_lista"])
+def test_manual_source_key_cannot_hide_list_snapshot(client, kind):
+    item = goal(client, unit="filme", target="10", progress_source="lista")
+    listing = post(client, "/lists", title="Clássicos", domain="filme")
+    if kind == "lista":
+        destination = {"list_id": listing["id"]}
+        prefix = f"list:{listing['id']}"
+    else:
+        entry = post(client, f"/lists/{listing['id']}/items", title="Filme")
+        destination = {"list_item_id": entry["id"]}
+        prefix = f"item:{entry['id']}"
+    link = post(client, f"/goals/{item['id']}/links", kind=kind, role="progresso", **destination)
+    response = client.post(
+        f"/api/goals/{item['id']}/progress",
+        json={
+            "value": "9",
+            "unit": "filme",
+            "source_key": f"{prefix}:revision:2:link:{link['id']}",
+            "observed_at": "2026-10-26T12:00:00Z",
+        },
+    )
+    if kind == "lista":
+        post(client, f"/lists/{listing['id']}/items", title="Filme", state="concluido")
+    else:
+        assert (
+            client.patch(
+                f"/api/lists/{listing['id']}/items/{entry['id']}",
+                json={"expected_revision": 1, "state": "concluido"},
+            ).status_code
+            == 200
+        )
+    current = client.get(f"/api/goals/{item['id']}").json()["current_progress"]
+    assert current["value"] == "1"
+    assert response.status_code == 422
+    assert len(client.get(f"/api/goals/{item['id']}/history").json()["observations"]) == 2
+
+
+@pytest.mark.parametrize("source,value", [("manual", "9"), ("lista", "9")])
+def test_snapshot_conflict_rolls_back_list_change(client, source, value):
+    item = goal(client, unit="filme", target="10", progress_source="lista")
+    listing = post(client, "/lists", title="Clássicos", domain="filme")
+    link = post(
+        client, f"/goals/{item['id']}/links", kind="lista", list_id=listing["id"], role="progresso"
+    )
+    with closing(get_conn(client.app.state.settings.app_db_path)) as con:
+        con.execute(
+            "INSERT INTO goal_progress(goal_id,observed_at,value,unit,source,quality,source_key) "
+            "VALUES (?, '2026-10-26T12:00:00+00:00', ?, 'filme', ?, 'measured', ?)",
+            (item["id"], value, source, f"list:{listing['id']}:revision:2:link:{link['id']}"),
+        )
+        con.commit()
+    response = client.post(
+        f"/api/lists/{listing['id']}/items", json={"title": "Filme", "state": "concluido"}
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "source_conflict"
+    detail = client.get(f"/api/lists/{listing['id']}").json()
+    assert detail["items"] == []
+    assert detail["revision"] == 1
+
+
+def test_repeated_list_snapshot_preserves_original_observation(client):
+    item = goal(client, unit="filme", target="10", progress_source="lista")
+    listing = post(client, "/lists", title="Clássicos", domain="filme")
+    link = post(
+        client, f"/goals/{item['id']}/links", kind="lista", list_id=listing["id"], role="progresso"
+    )
+    route = f"/api/goals/{item['id']}/history"
+    before = client.get(route).json()
+    with closing(get_conn(client.app.state.settings.app_db_path)) as con:
+        snapshot_link(con, Link.model_validate(link))
+        con.commit()
+    assert client.get(route).json() == before
+
+
+def test_corrections_with_earlier_dates_replace_current_observation(client):
+    item = goal(client)
+    route = f"/goals/{item['id']}"
+    previous = None
+    observations = []
+    for key, value, day in (
+        ("old", "19", 25),
+        ("corrected", "18", 24),
+        ("corrected-again", "17", 23),
+    ):
+        current = post(
+            client,
+            route + "/progress",
+            value=value,
+            unit="livro",
+            source_key=key,
+            observed_at=f"2026-10-{day}T12:00:00Z",
+            supersedes_id=previous,
+        )
+        observations.append(current)
+        assert client.get("/api" + route).json()["current_progress"] == current
+        previous = current["id"]
+    assert client.get("/api" + route + "/history").json()["observations"] == observations
+
+
+@pytest.mark.parametrize("observed_at", ["0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"])
+def test_unrepresentable_utc_observation_returns_validation_error(client, observed_at, caplog):
+    item = goal(client)
+    response = client.post(
+        f"/api/goals/{item['id']}/progress",
+        json={"value": "1", "unit": "livro", "source_key": "edge", "observed_at": observed_at},
+    )
+    assert response.status_code == 422
+    assert set(response.json()) == {"code", "message"}
+    assert observed_at not in response.text + caplog.text
+    assert client.get(f"/api/goals/{item['id']}/history").json()["observations"] == []
+
+
+@pytest.mark.parametrize("unit,invalid", [("BRL", 0.5), ("BRL", "100"), ("livro", 100)])
+@pytest.mark.parametrize("operation", ["insert", "update"])
+def test_milestone_measure_storage_matches_goal_unit(client, unit, invalid, operation):
+    item = goal(client, unit=unit, target="10000")
+    step = post(client, f"/goals/{item['id']}/milestones", title="Etapa", target="100")
+    with closing(get_conn(client.app.state.settings.app_db_path)) as con:
+        assert con.execute(
+            "SELECT typeof(target) FROM milestone WHERE id=?", (step["id"],)
+        ).fetchone()[0] == ("integer" if unit == "BRL" else "text")
+        with pytest.raises(sqlite3.IntegrityError):
+            if operation == "insert":
+                con.execute(
+                    "INSERT INTO milestone(goal_id,title,target) VALUES (?, 'Etapa', ?)",
+                    (item["id"], invalid),
+                )
+            else:
+                con.execute("UPDATE milestone SET target=? WHERE id=?", (invalid, step["id"]))
+
+
+@pytest.mark.parametrize("operation", ["change_goal", "change_unit"])
+def test_milestone_storage_guard_survives_parent_changes(client, operation):
+    item = goal(client, unit="livro", target="10000")
+    other = goal(client, unit="BRL", target="10000")
+    step = post(client, f"/goals/{item['id']}/milestones", title="Etapa", target="100")
+    with closing(get_conn(client.app.state.settings.app_db_path)) as con:
+        with pytest.raises(sqlite3.IntegrityError):
+            if operation == "change_goal":
+                con.execute("UPDATE milestone SET goal_id=? WHERE id=?", (other["id"], step["id"]))
+            else:
+                con.execute(
+                    "UPDATE goal SET unit='BRL',target=10000,initial_value=0,tolerance=0 "
+                    "WHERE id=?",
+                    (item["id"],),
+                )
+        con.rollback()
+        con.execute("UPDATE milestone SET target=NULL WHERE id=?", (step["id"],))
+        con.execute("UPDATE milestone SET goal_id=? WHERE id=?", (other["id"], step["id"]))
