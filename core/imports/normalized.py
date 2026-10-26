@@ -35,6 +35,15 @@ class NormalizedRow:
 
     def __post_init__(self) -> None:
         ensure_cents(self.amount_cents)
+        if self.kind is not None and (
+            (self.kind == TransactionKind.despesa and self.amount_cents >= 0)
+            or (
+                self.kind in (TransactionKind.receita, TransactionKind.estorno)
+                and self.amount_cents <= 0
+            )
+            or (self.kind == TransactionKind.transferencia and self.amount_cents == 0)
+        ):
+            raise ValueError("Sinal incompatível com o tipo de lançamento.")
         if not self.description_original.strip():
             raise ValueError("Linha sem descrição.")
         foreign = (self.original_currency, self.original_minor_units, self.original_scale)

@@ -31,7 +31,8 @@ from app.models.imports import (
 )
 from app.models.money import sign_matches
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError
-from app.services.money import fetch_one, now_iso
+from app.services.money import fetch_one, installments, now_iso, transfers
+from app.services.money.invoices import open_months
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
 from core.money.cents import competence_month
@@ -524,6 +525,7 @@ def apply_row(con: sqlite3.Connection, batch: sqlite3.Row, row: sqlite3.Row, now
     number = int(row["row_number"])
     if effect is Effect.criar:
         transaction_id = insert_transaction(con, batch, row, now)
+        attach_money_links(con, batch, row, transaction_id)
         con.execute(
             "UPDATE import_row SET transaction_id = ?, after_revision = 1 WHERE batch_id = ?"
             " AND row_number = ?",
@@ -633,6 +635,33 @@ def raise_import_integrity_error(exc: sqlite3.IntegrityError) -> NoReturn:
     raise exc
 
 
+def attach_money_links(
+    con: sqlite3.Connection, batch: sqlite3.Row, row: sqlite3.Row, transaction_id: int
+) -> None:
+    """WP 1.6: mantém o contrato do leitor e os efeitos iniciais na revisão de criação."""
+    account = fetch_one(con, "SELECT kind FROM account WHERE id = ?", batch["account_id"])
+    assert account is not None
+    target = fetch_one(
+        con, "SELECT competence_month FROM [transaction] WHERE id = ?", transaction_id
+    )
+    assert target is not None
+    open_months(con, {target["competence_month"]})
+    if account["kind"] == "cartao":
+        con.execute(
+            "UPDATE [transaction] SET invoice_id = (SELECT id FROM invoice WHERE account_id = ?"
+            " AND competence_month = [transaction].competence_month) WHERE id = ?",
+            (batch["account_id"], transaction_id),
+        )
+        installments.imported_purchase(con, row, transaction_id)
+    if transfers.recognized_reason(row["description_normalized"]) is not None:
+        con.execute(
+            "UPDATE [transaction] SET kind = 'transferencia', review_state ="
+            " 'pendente' WHERE id = ?"
+            " AND installment_id IS NULL AND iof_of_id IS NULL",
+            (transaction_id,),
+        )
+
+
 # Desfazer
 
 
@@ -718,7 +747,16 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
             f" AND id NOT IN ({marks}) AND (reversal_of_id IN ({marks}) OR iof_of_id IN ({marks}))",
             (*plan.void_ids, *plan.void_ids, *plan.void_ids),
         ).fetchone()[0]
-        plan.dependent = int(dependents)
+        installment_dependents, installment_months = installments.undo_dependencies(
+            con, plan.void_ids
+        )
+        closed_statements = con.execute(
+            "SELECT COUNT(*) FROM [transaction] t JOIN invoice i ON i.id = t.invoice_id"
+            f" WHERE t.id IN ({marks}) AND i.statement_status = 'fechada'",
+            tuple(plan.void_ids),
+        ).fetchone()[0]
+        plan.dependent = int(dependents) + installment_dependents + int(closed_statements)
+        months.update(installment_months)
         plan.closed_months = closed_months(con, months)
     return plan
 
@@ -783,6 +821,7 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
             " WHERE id = ?",
             (now, now, transaction_id),
         )
+        installments.cancel_voided_purchase(con, transaction_id)
     for row_number, transaction_id, revision in plan.restore_rows:
         row = fetch_one(
             con,

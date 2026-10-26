@@ -9,6 +9,7 @@ uma tenha sido observada. Lançamentos pendentes vão para totais provisórios s
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from core.money.cents import ensure_cents
 from core.money.types import ReviewState, TransactionKind
 
 
@@ -45,9 +46,9 @@ def month_totals(entries: Iterable[FlowEntry]) -> MonthTotals:
         else:
             saidas_pendentes -= entry.amount_cents
     return MonthTotals(
-        entradas_cents=entradas,
-        saidas_cents=saidas,
-        fluxo_cents=entradas - saidas,
-        entradas_pendentes_cents=entradas_pendentes,
-        saidas_pendentes_cents=saidas_pendentes,
+        entradas_cents=ensure_cents(entradas),
+        saidas_cents=ensure_cents(saidas),
+        fluxo_cents=ensure_cents(entradas - saidas),
+        entradas_pendentes_cents=ensure_cents(entradas_pendentes),
+        saidas_pendentes_cents=ensure_cents(saidas_pendentes),
     )

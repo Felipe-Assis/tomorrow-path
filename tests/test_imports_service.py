@@ -16,7 +16,7 @@ from app.db import get_conn, init_db, write_tx
 from app.services.imports import batches
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError
 from core.imports.normalized import NormalizedRow, content_key, normalize_description
-from core.money.types import Source, TransactionKind
+from core.money.types import Source
 
 OFX = Source.ofx
 CSV = Source.csv
@@ -648,8 +648,6 @@ def test_creator_undo_after_restoration_preserves_only_real_edits(path, edit_at)
     "amount, kind, month, code",
     [
         (0, None, None, "amount_zero"),
-        (-500, TransactionKind.estorno, None, "kind_sign_invalid"),
-        (500, TransactionKind.despesa, None, "kind_sign_invalid"),
         (-500, None, "2026-13", "competence_invalid"),
     ],
 )

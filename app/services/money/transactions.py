@@ -18,6 +18,7 @@ from app.models.money import (
     TransactionPatch,
 )
 from app.services.money import fetch_one, now_iso, require_revision
+from app.services.money.invoices import open_months
 from core.imports.normalized import (
     NormalizedRow,
     content_key,
@@ -46,10 +47,18 @@ def get_transaction(con: sqlite3.Connection, transaction_id: int) -> Transaction
     return to_out(row)
 
 
-def active_category_or_422(con: sqlite3.Connection, category_id: int) -> None:
-    row = fetch_one(con, "SELECT 1 FROM category WHERE id = ? AND archived_at IS NULL", category_id)
+def active_category_or_422(
+    con: sqlite3.Connection, category_id: int, kind: str | None = None
+) -> None:
+    row = fetch_one(
+        con, "SELECT type FROM category WHERE id = ? AND archived_at IS NULL", category_id
+    )
     if row is None:
         raise api_error(422, "category_unknown", "Categoria não encontrada ou arquivada.")
+    if kind is not None and (
+        kind == "transferencia" or row["type"] != ("receita" if kind == "receita" else "despesa")
+    ):
+        raise api_error(422, "category_type", "Categoria incompatível com o lançamento.")
 
 
 def resolve_competence(con: sqlite3.Connection, body: TransactionIn, account_kind: str) -> str:
@@ -79,11 +88,22 @@ def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> Transact
     if account is None:
         raise api_error(422, "account_unknown", "Conta não encontrada.")
     if body.category_id is not None:
-        active_category_or_422(con, body.category_id)
+        active_category_or_422(con, body.category_id, body.kind)
     if body.installment_id is not None:
-        installment = fetch_one(con, "SELECT 1 FROM installment WHERE id = ?", body.installment_id)
+        installment = fetch_one(
+            con,
+            "SELECT p.account_id, p.cancelled_at, i.state, i.expected_month"
+            " FROM installment i JOIN installment_purchase p"
+            " ON p.id = i.purchase_id WHERE i.id = ?",
+            body.installment_id,
+        )
         if installment is None:
             raise api_error(422, "installment_unknown", "Parcela não encontrada.")
+        if installment["cancelled_at"] is not None or installment["state"] == "cancelada":
+            raise api_error(422, "installment_cancelled", "A parcela foi cancelada.")
+        open_months(con, {installment["expected_month"]})
+        if installment["account_id"] != body.account_id or body.kind != TransactionKind.despesa:
+            raise api_error(422, "installment_account", "Parcela incompatível com o lançamento.")
         taken = fetch_one(
             con,
             "SELECT 1 FROM [transaction] WHERE installment_id = ? AND voided_at IS NULL",
@@ -92,6 +112,7 @@ def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> Transact
         if taken is not None:
             raise api_error(409, "installment_taken", "A parcela já tem lançamento.")
     competence = resolve_competence(con, body, str(account["kind"]))
+    open_months(con, {competence})
     row = NormalizedRow(
         posted_on=body.posted_on,
         amount_cents=body.amount_cents,
@@ -144,6 +165,12 @@ def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> Transact
         ),
     )
     assert cursor.lastrowid is not None
+    if body.installment_id is not None:
+        con.execute(
+            "UPDATE installment SET state = 'lancada', quality = 'informado',"
+            " expected_month = ?, expected_amount_cents = ? WHERE id = ?",
+            (competence, -body.amount_cents, body.installment_id),
+        )
     return TransactionCreated(
         transaction=get_transaction(con, cursor.lastrowid), possible_duplicate_ids=duplicates
     )
@@ -198,27 +225,56 @@ def update_transaction(
     con: sqlite3.Connection, transaction_id: int, body: TransactionPatch
 ) -> TransactionOut:
     current = require_revision(con, "transaction", transaction_id, body.expected_revision)
+    open_months(con, {current["competence_month"]})
+    if current["voided_at"] is not None:
+        raise api_error(409, "transaction_voided", "O lançamento foi anulado.")
+    if (
+        current["kind"] == TransactionKind.transferencia
+        and body.review_state == ReviewState.revisado
+    ):
+        if not fetch_one(
+            con,
+            "SELECT 1 FROM transfer WHERE state = 'confirmada' AND"
+            " (out_transaction_id = ? OR in_transaction_id = ?)",
+            transaction_id,
+            transaction_id,
+        ):
+            raise api_error(
+                422, "transfer_unconfirmed", "Confirme a transferência antes de revisar a ponta."
+            )
     changes: dict[str, object] = {}
     if body.review_state is not None:
         changes["review_state"] = body.review_state
     if "category_id" in body.model_fields_set:
         if body.category_id is not None:
-            active_category_or_422(con, body.category_id)
+            active_category_or_422(con, body.category_id, current["kind"])
         changes["category_id"] = body.category_id
         changes["category_source"] = CategorySource.manual if body.category_id else None
     if body.reversal_of_id is not None:
         if current["kind"] != TransactionKind.estorno:
             raise api_error(422, "reversal_kind", "Só um estorno se liga à compra original.")
-        linked_target(con, current, body.reversal_of_id)
+        target = linked_target(con, current, body.reversal_of_id)
+        if target["kind"] != TransactionKind.despesa:
+            raise api_error(422, "reversal_kind", "O estorno só se liga a uma compra.")
         changes["reversal_of_id"] = body.reversal_of_id
+        changes["category_id"] = target["category_id"]
+        changes["category_source"] = target["category_source"]
     if body.iof_of_id is not None:
         if current["kind"] != TransactionKind.despesa:
             raise api_error(422, "iof_kind", "Só uma despesa pode ser o IOF de uma compra.")
         purchase = linked_target(con, current, body.iof_of_id)
+        open_months(con, {purchase["competence_month"]})
         if purchase["kind"] != TransactionKind.despesa:
             raise api_error(422, "iof_kind", "O IOF só se liga a uma compra.")
         if purchase["iof_mode"] == IofMode.included:
             raise api_error(422, "iof_mode_conflict", "A compra já inclui o IOF no valor em reais.")
+        if fetch_one(
+            con,
+            "SELECT 1 FROM [transaction] WHERE iof_of_id = ? AND id <> ? AND voided_at IS NULL",
+            body.iof_of_id,
+            transaction_id,
+        ):
+            raise api_error(409, "iof_taken", "A compra já tem uma linha de IOF.")
         changes["iof_of_id"] = body.iof_of_id
         con.execute(
             "UPDATE [transaction] SET iof_cents = ?, iof_mode = ?, updated_at = ?,"

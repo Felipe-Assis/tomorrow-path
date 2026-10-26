@@ -24,7 +24,7 @@ def list_categories(con: sqlite3.Connection) -> list[CategoryOut]:
 
 def check_parent(con: sqlite3.Connection, parent_id: int, child_type: str) -> None:
     parent = fetch_one(con, "SELECT * FROM category WHERE id = ?", parent_id)
-    if parent is None:
+    if parent is None or parent["archived_at"] is not None:
         raise api_error(422, "category_unknown", "Categoria mãe não encontrada.")
     if parent["parent_id"] is not None:
         raise api_error(422, "category_depth", "Categorias têm no máximo dois níveis.")
@@ -63,6 +63,12 @@ def update_category(con: sqlite3.Connection, category_id: int, body: CategoryPat
         changes["parent_id"] = body.parent_id
     if body.archived is not None:
         changes["archived_at"] = now_iso() if body.archived else None
+        if body.archived:
+            con.execute(
+                "UPDATE category SET archived_at = ?, updated_at = ?, revision = revision + 1"
+                " WHERE parent_id = ? AND archived_at IS NULL",
+                (changes["archived_at"], changes["archived_at"], category_id),
+            )
     changes["updated_at"] = now_iso()
     changes["revision"] = current["revision"] + 1
     assignments = ", ".join(f"{column} = ?" for column in changes)
