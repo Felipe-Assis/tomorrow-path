@@ -6,6 +6,7 @@ Os leitores reais chegam nas WPs 1.3 a 1.5: aqui um leitor falso lê linhas
 
 import logging
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -15,7 +16,7 @@ from app.db import get_conn, init_db, write_tx
 from app.services.imports import batches
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError
 from core.imports.normalized import NormalizedRow, content_key, normalize_description
-from core.money.types import Source
+from core.money.types import Source, TransactionKind
 
 OFX = Source.ofx
 CSV = Source.csv
@@ -353,7 +354,10 @@ def test_undo_does_not_void_a_manual_transaction_the_batch_only_linked(path):
             (content_key(account_id=1, row=parse_lines(PADARIA, "x").rows[0]),),
         )
     batch_id = preview(path, PADARIA, fmt=CSV, name="a.csv")
-    assert rows(path, batch_id)[0]["decision"] == "duplicata"
+    assert rows(path, batch_id)[0]["decision"] == "revisar"
+    assert error(lambda: commit(path, batch_id))[:2] == (409, "rows_pending")
+    with closing(get_conn(path)) as con, write_tx(con):
+        batches.decide_row(con, batch_id, 1, decision="duplicata", expected_revision=1)
     commit(path, batch_id)
     undo(path, batch_id)
     assert len(active(path)) == 1
@@ -554,3 +558,126 @@ def test_unknown_account_is_refused(path):
             )
         )
     assert (status, code) == (422, "account_unknown")
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("second_fitid", ["F2", None])
+def test_fitid_and_content_matches_never_consume_one_transaction_twice(path, reverse, second_fitid):
+    first = b"2026-10-10;-500;CAFE;F1\n"
+    second = f"2026-10-10;-500;CAFE{';' + second_fitid if second_fitid else ''}\n".encode()
+    commit(path, preview(path, first))
+    batch_id = preview(path, first + second if reverse else second + first)
+    decisions = {r["fitid"]: (r["decision"], r["transaction_id"]) for r in rows(path, batch_id)}
+    assert decisions == {"F1": ("duplicata", 1), second_fitid: ("revisar", None)}
+    assert error(lambda: commit(path, batch_id))[:2] == (409, "rows_pending")
+    with closing(get_conn(path)) as con, write_tx(con):
+        batches.decide_row(
+            con, batch_id, 2 if reverse else 1, decision="distinta", expected_revision=1
+        )
+    commit(path, batch_id)
+    assert len(active(path)) == 2
+    assert {r[10] for r in active(path)} == {"F1", second_fitid}
+
+
+def test_commit_check_violation_is_validation_not_stale_preview(path):
+    batch_id = preview(path, OUTUBRO)
+    with closing(get_conn(path)) as con, con:
+        con.execute(
+            "UPDATE import_row SET amount_cents=0 WHERE batch_id=? AND row_number=2", (batch_id,)
+        )
+    assert error(lambda: commit(path, batch_id))[:2] == (422, "row_invalid")
+    assert active(path) == []
+
+
+@pytest.mark.parametrize("alter", [False, True])
+def test_commit_fitid_collision_is_stale_preview_and_rolls_back(path, alter):
+    if alter:
+        commit(path, preview(path, PADARIA, fmt=CSV))
+    batch_id = preview(path, b"2026-10-21;-4599;PADARIA DO BAIRRO;F9\n")
+    commit(path, preview(path, b"2026-10-01;-500;CAFE;F9\n"))
+    before = active(path)
+    assert error(lambda: commit(path, batch_id))[:2] == (409, "preview_stale")
+    assert active(path) == before
+
+
+@pytest.mark.parametrize("second_amount, decision", [(-500, "revisar"), (-600, "conflito")])
+def test_repeated_fitid_is_reviewable_and_distinct_keeps_both_rows(path, second_amount, decision):
+    batch_id = preview(
+        path, f"2026-10-10;-500;CAFE;F1\n2026-10-10;{second_amount};CAFE;F1\n".encode()
+    )
+    first, second = rows(path, batch_id)
+    assert first["decision"] == "nova"
+    assert second["decision"] == decision
+    assert second["error_code"] == "fitid_repeated"
+    assert error(lambda: commit(path, batch_id))[:2] == (409, "rows_pending")
+    with closing(get_conn(path)) as con, write_tx(con):
+        batches.decide_row(con, batch_id, 2, decision="distinta", expected_revision=1)
+    commit(path, batch_id)
+    assert [r[10] for r in active(path)] == ["F1", None]
+    assert [r[4] for r in active(path)] == [-500, second_amount]
+
+
+@pytest.mark.parametrize("edit_at", [None, "before", "after"])
+def test_creator_undo_after_restoration_preserves_only_real_edits(path, edit_at):
+    creator = preview(path, PADARIA, fmt=CSV)
+    commit(path, creator)
+    if edit_at == "before":
+        with closing(get_conn(path)) as con, con:
+            con.execute("UPDATE [transaction] SET review_state='revisado', revision=revision+1")
+    # Duas alterações desfeitas também precisam formar uma sequência sem edições intermediárias.
+    for fitid in ("F9", "F10"):
+        dependent = preview(path, f"2026-10-21;-4599;PADARIA DO BAIRRO;{fitid}\n".encode())
+        commit(path, dependent)
+        undo(path, dependent)
+    if edit_at == "after":
+        with closing(get_conn(path)) as con, con:
+            con.execute("UPDATE [transaction] SET review_state='revisado', revision=revision+1")
+    with closing(get_conn(path)) as con:
+        plan = batches.undo_preview(con, creator)
+    assert plan.can_undo is (edit_at is None)
+    if edit_at:
+        assert plan.edited_count == 1
+        assert error(lambda: undo(path, creator))[:2] == (409, "undo_dependency")
+        assert len(active(path)) == 1
+    else:
+        undo(path, creator)
+        assert active(path) == []
+
+
+@pytest.mark.parametrize(
+    "amount, kind, month, code",
+    [
+        (0, None, None, "amount_zero"),
+        (-500, TransactionKind.estorno, None, "kind_sign_invalid"),
+        (500, TransactionKind.despesa, None, "kind_sign_invalid"),
+        (-500, None, "2026-13", "competence_invalid"),
+    ],
+)
+def test_invalid_row_is_flagged_in_preview_and_cannot_be_approved(
+    path, monkeypatch, amount, kind, month, code
+):
+    valid = parse_lines(PADARIA, "x").rows[0]
+    document = ParsedDocument(
+        rows=[replace(valid, amount_cents=amount, kind=kind), valid],
+        namespace="csv:077",
+        parser_version="fake-1",
+        competence_month=month,
+    )
+    monkeypatch.setitem(READERS, CSV, lambda data: document)
+    batch_id = preview(path, b"invalid-row", fmt=CSV)
+    invalid = rows(path, batch_id)[0]
+    assert (invalid["decision"], invalid["effect"], invalid["error_code"]) == (
+        "revisar",
+        None,
+        code,
+    )
+    if month is None:
+        assert rows(path, batch_id)[1]["error_code"] is None
+    with closing(get_conn(path)) as con:
+        shown = batches.list_rows(con, batch_id, limit=10, offset=0)
+        assert shown.rows[0].error_code == code
+        assert error(
+            lambda: batches.decide_row(con, batch_id, 1, decision="distinta", expected_revision=1)
+        )[:2] == (422, "row_invalid")
+    assert error(lambda: commit(path, batch_id))[:2] == (409, "rows_pending")
+    assert active(path) == []

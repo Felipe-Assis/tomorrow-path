@@ -8,12 +8,14 @@ aplicação e o undo são uma transação curta cada (03 §2). Logs só com IDs,
 import hashlib
 import json
 import logging
+import re
 import sqlite3
 from collections.abc import Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import NoReturn
 
 from app.db import get_conn, write_tx
 from app.errors import api_error
@@ -27,9 +29,10 @@ from app.models.imports import (
     UndoPreviewOut,
     UserDecision,
 )
+from app.models.money import sign_matches
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError
 from app.services.money import fetch_one, now_iso
-from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, decide
+from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
 from core.money.cents import competence_month
 from core.money.types import ReviewState, Source, TransactionKind
@@ -190,6 +193,10 @@ def parse_batch(path: Path, batch_id: int) -> int:
 
 def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedDocument) -> None:
     batch_id, account_id = int(batch["id"]), int(batch["account_id"])
+    invalid_month = (
+        document.competence_month is not None
+        and re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", document.competence_month) is None
+    )
     con.execute("DELETE FROM import_row WHERE batch_id = ?", (batch_id,))
     con.execute(
         "UPDATE import_batch SET namespace = ?, parser_version = ?, period_key = ?,"
@@ -198,7 +205,7 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             document.namespace,
             document.parser_version,
             document.period_key,
-            document.competence_month,
+            None if invalid_month else document.competence_month,
             len(document.rows),
             now_iso(),
             batch_id,
@@ -206,16 +213,55 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
     )
     # Lote de mês inteiro: o anterior será substituído, então seus lançamentos não são candidatos.
     replaced = replaced_transaction_ids(con, batch_id, account_id, document)
+    candidates_by_row = [
+        find_candidates(con, account_id, row, document.namespace, exclude=replaced)
+        for row in document.rows
+    ]
+    # Reserve o FITID de todo o arquivo antes da etapa por conteúdo, inclusive quando a
+    # linha sem FITID aparece primeiro. A ordem do arquivo não pode decidir qual compra fica.
+    reserved = {
+        item.id
+        for row, candidates in zip(document.rows, candidates_by_row, strict=True)
+        for item in candidates
+        if row.fitid is not None
+        and item.fitid == row.fitid
+        and item.external_namespace == document.namespace
+    }
     consumed: set[int] = set()
+    seen_fitids: dict[str, str] = {}
     for number, row in enumerate(document.rows, start=1):
-        existing = find_candidates(con, account_id, row, document.namespace, exclude=replaced)
+        key = content_key(account_id=account_id, row=row)
+        existing = candidates_by_row[number - 1]
+        own_fitid = {
+            item.id
+            for item in existing
+            if row.fitid is not None
+            and item.fitid == row.fitid
+            and item.external_namespace == document.namespace
+        }
         verdict = decide(
             row,
             account_id=account_id,
             namespace=document.namespace,
             existing=existing,
-            consumed=consumed,
+            consumed=consumed | (reserved - own_fitid),
         )
+        error_code = None
+        if invalid_month:
+            error_code = "competence_invalid"
+        elif row.amount_cents == 0:
+            error_code = "amount_zero"
+        elif row.kind is not None and not sign_matches(row.kind, row.amount_cents):
+            error_code = "kind_sign_invalid"
+        if error_code is not None:
+            verdict = Verdict(Decision.revisar, verdict.candidates)
+        elif row.fitid is not None:
+            if row.fitid in seen_fitids:
+                error_code = "fitid_repeated"
+                decision = Decision.revisar if seen_fitids[row.fitid] == key else Decision.conflito
+                verdict = Verdict(decision, verdict.candidates)
+            else:
+                seen_fitids[row.fitid] = key
         effect: Effect | None = None
         if verdict.decision in (Decision.nova, Decision.distinta):
             effect = Effect.criar
@@ -227,8 +273,8 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             "INSERT INTO import_row(batch_id, row_number, posted_on, amount_cents, kind,"
             " description_original, description_normalized, fitid, original_currency,"
             " original_minor_units, original_scale, exchange_rate_decimal, installment_number,"
-            " installment_total, content_key, candidates_json, decision, effect, transaction_id)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " installment_total, content_key, candidates_json, decision, effect, transaction_id,"
+            " error_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 batch_id,
                 number,
@@ -254,6 +300,7 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
                 verdict.decision,
                 effect,
                 verdict.linked_id,
+                error_code,
             ),
         )
 
@@ -290,7 +337,8 @@ def find_candidates(
     key = content_key(account_id=account_id, row=row)
     rows = con.execute(
         "SELECT id, posted_on, amount_cents, description_normalized, content_key, fitid,"
-        " external_namespace FROM [transaction] WHERE account_id = ? AND voided_at IS NULL AND ("
+        " external_namespace, source FROM [transaction]"
+        " WHERE account_id = ? AND voided_at IS NULL AND ("
         " (fitid IS NOT NULL AND fitid = ? AND external_namespace = ?) OR content_key = ?"
         " OR (amount_cents = ? AND description_normalized = ? AND posted_on BETWEEN ? AND ?))"
         " ORDER BY id",
@@ -312,6 +360,7 @@ def find_candidates(
             amount_cents=int(item["amount_cents"]),
             description_normalized=str(item["description_normalized"]),
             content_key=str(item["content_key"]),
+            source=Source(item["source"]),
             fitid=item["fitid"],
             external_namespace=item["external_namespace"],
         )
@@ -349,6 +398,8 @@ def decide_row(
     )
     if row is None:
         raise api_error(404, "not_found", "Linha não encontrada.")
+    if row["error_code"] is not None and row["error_code"] != "fitid_repeated":
+        raise api_error(422, "row_invalid", "A linha contém dados inválidos; corrija o arquivo.")
     choice = UserDecision(decision)
     candidates = [int(item["transaction_id"]) for item in json.loads(row["candidates_json"])]
     if choice is UserDecision.duplicata:
@@ -378,7 +429,11 @@ def decide_row(
         if target is None:
             raise api_error(409, "preview_stale", "O lançamento mudou; gere a prévia de novo.")
         effect = Effect.vincular
-        if row["fitid"] is not None and target["fitid"] is None:
+        if (
+            row["fitid"] is not None
+            and target["fitid"] is None
+            and row["error_code"] != "fitid_repeated"
+        ):
             effect = Effect.alterar
         values: tuple[object, ...] = (Decision.duplicata, effect, transaction_id)
     else:
@@ -492,10 +547,8 @@ def apply_row(con: sqlite3.Connection, batch: sqlite3.Row, row: sqlite3.Row, now
                 " revision = revision + 1 WHERE id = ?",
                 (row["fitid"], batch["namespace"], now, target["id"]),
             )
-        except sqlite3.IntegrityError:
-            raise api_error(
-                409, "preview_stale", "Um lançamento mudou; gere a prévia de novo."
-            ) from None
+        except sqlite3.IntegrityError as exc:
+            raise_import_integrity_error(exc)
         con.execute(
             "UPDATE import_row SET before_json = ?, after_revision = ? WHERE batch_id = ?"
             " AND row_number = ?",
@@ -524,8 +577,9 @@ def insert_transaction(
     # "Distinta" sobre conflito de FITID: o lançamento nasce sem FITID, porque o FITID ativo já
     # pertence a outro conteúdo; a linha guarda o FITID como proveniência.
     fitid = row["fitid"]
-    if fitid is not None and any(
-        item["match"] == MatchKind.fitid for item in json.loads(row["candidates_json"])
+    if fitid is not None and (
+        row["error_code"] == "fitid_repeated"
+        or any(item["match"] == MatchKind.fitid for item in json.loads(row["candidates_json"]))
     ):
         fitid = None
     competence = batch["competence_month"] or competence_month(normalized.posted_on)
@@ -558,12 +612,25 @@ def insert_transaction(
                 now,
             ),
         )
-    except sqlite3.IntegrityError:
+    except sqlite3.IntegrityError as exc:
+        raise_import_integrity_error(exc)
+    assert cursor.lastrowid is not None
+    return cursor.lastrowid
+
+
+def raise_import_integrity_error(exc: sqlite3.IntegrityError) -> NoReturn:
+    if exc.sqlite_errorname == "SQLITE_CONSTRAINT_UNIQUE" and str(exc) == (
+        "UNIQUE constraint failed: transaction.account_id, transaction.external_namespace,"
+        " transaction.fitid"
+    ):
         raise api_error(
             409, "preview_stale", "Um lançamento mudou; gere a prévia de novo."
         ) from None
-    assert cursor.lastrowid is not None
-    return cursor.lastrowid
+    if exc.sqlite_errorname == "SQLITE_CONSTRAINT_CHECK":
+        raise api_error(
+            422, "row_invalid", "A linha contém dados inválidos; corrija o arquivo."
+        ) from None
+    raise exc
 
 
 # Desfazer
@@ -621,7 +688,20 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
             # Lançamento manual ou observado por outro lote ativo: permanece (ADR-05).
             plan.keep_shared += 1
             continue
-        if target["revision"] != creator["after_revision"]:
+        expected_revision = int(creator["after_revision"])
+        restored = con.execute(
+            "SELECT r.after_revision FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+            " WHERE r.transaction_id = ? AND r.effect = 'alterar' AND b.state = 'undone'"
+            " ORDER BY r.after_revision",
+            (target["id"],),
+        )
+        # Cada alteração e sua restauração avançam duas revisões. Uma lacuna indica edição
+        # externa: não podemos atribuí-la ao undo nem apagar o trabalho do usuário.
+        for restoration in restored:
+            if restoration["after_revision"] != expected_revision + 1:
+                break
+            expected_revision += 2
+        if target["revision"] != expected_revision:
             plan.edited += 1
             continue
         plan.void_ids.append(int(target["id"]))

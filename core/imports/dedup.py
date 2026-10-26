@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from enum import StrEnum
 
 from core.imports.normalized import NormalizedRow, content_key
+from core.money.types import Source
 
 DATE_TOLERANCE = timedelta(days=3)
 
@@ -44,6 +45,7 @@ class Existing:
     amount_cents: int
     description_normalized: str
     content_key: str
+    source: Source
     fitid: str | None = None
     external_namespace: str | None = None
 
@@ -81,6 +83,8 @@ def decide(
             by_id: tuple[Candidate, ...] = (Candidate(match.id, MatchKind.fitid),)
             if match.content_key != key:
                 return Verdict(Decision.conflito, by_id)
+            if match.id in consumed or match.source is Source.manual:
+                return Verdict(Decision.revisar, by_id)
             return Verdict(Decision.duplicata, by_id, linked_id=match.id)
 
     exact = sorted((item for item in existing if item.content_key == key), key=lambda i: i.id)
@@ -101,7 +105,18 @@ def decide(
     )
     if not candidates:
         return Verdict(Decision.nova, ())
-    free = [item for item in exact if item.id not in consumed]
+    free = [
+        item
+        for item in exact
+        if item.id not in consumed
+        and item.source is not Source.manual
+        and not (
+            row.fitid is not None
+            and item.fitid is not None
+            and item.fitid != row.fitid
+            and item.external_namespace == namespace
+        )
+    ]
     if free:
         return Verdict(Decision.duplicata, candidates, linked_id=free[0].id)
     return Verdict(Decision.revisar, candidates)

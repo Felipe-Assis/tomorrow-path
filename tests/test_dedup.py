@@ -6,6 +6,7 @@ import pytest
 
 from core.imports.dedup import Candidate, Decision, Existing, MatchKind, decide
 from core.imports.normalized import NormalizedRow, content_key, normalize_description
+from core.money.types import Source
 
 ACCOUNT = 1
 NS = "ofx:077"
@@ -31,6 +32,7 @@ def existing(identifier, source_row, fitid=None, namespace=None):
         amount_cents=source_row.amount_cents,
         description_normalized=source_row.description_normalized,
         content_key=content_key(account_id=ACCOUNT, row=source_row),
+        source=Source.ofx,
         fitid=fitid,
         external_namespace=namespace,
     )
@@ -166,3 +168,28 @@ def test_exact_match_wins_over_approximate_candidates():
     assert verdict.decision is Decision.duplicata
     assert verdict.linked_id == 3
     assert verdict.candidates == (Candidate(3, MatchKind.conteudo), Candidate(4, MatchKind.data))
+
+
+def test_fitid_match_already_consumed_requires_review():
+    base = row(fitid="F1")
+    verdict = decide(
+        base,
+        account_id=ACCOUNT,
+        namespace=NS,
+        existing=[existing(7, base, fitid="F1", namespace=NS)],
+        consumed={7},
+    )
+    assert verdict.decision is Decision.revisar
+    assert verdict.linked_id is None
+
+
+def test_different_fitid_in_same_namespace_requires_review():
+    verdict = decide(
+        row(fitid="F2"),
+        account_id=ACCOUNT,
+        namespace=NS,
+        existing=[existing(7, row(), fitid="F1", namespace=NS)],
+        consumed=set(),
+    )
+    assert verdict.decision is Decision.revisar
+    assert verdict.linked_id is None
