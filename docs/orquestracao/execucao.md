@@ -50,3 +50,5 @@ Pendências abertas:
 - S-1 pronto no branch local `wp/S-1-hub-summary` do Gaming Room (commits ee56359 e 4c2038d), revisado e corrigido. Não foi integrado ao main do Gaming Room nem enviado: fica para o dono decidir o merge naquele repositório.
 - S-2 pronto no branch local `wp/S-2-hub-summary` do Reading Room (commits ca63399 e 46dd714), revisado e corrigido. Não integrado nem enviado: o merge fica com o dono.
 - 1.17 integrada após corrigir o alto de design (estado vazio sem ação) e os médios de código e design, com testes; sem segunda revisão (economia). Baixos B1-B7 no relatório.
+- Follow-up 1.13: o summary de investimentos devolve guardado=0 quando a conta não tem movimentos (só posição); a 1.16 corrige só no overview da tela. Alinhar o summary depois.
+- 1.18 integrada após corrigir os altos de design (fatura já fechada; contas fixas antes do cadastro) e os médios, com testes; sem segunda revisão. Médio 7 e baixos no relatório; revisão de lançamentos depende da 1.10.
