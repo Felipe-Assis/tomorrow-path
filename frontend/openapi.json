@@ -8885,10 +8885,133 @@
         }
       }
     },
+    "/api/time/sleep/{wake_date}/margin": {
+      "put": {
+        "tags": [
+          "sono"
+        ],
+        "summary": "Choose Margin",
+        "operationId": "choose_margin_api_time_sleep__wake_date__margin_put",
+        "parameters": [
+          {
+            "name": "wake_date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Wake Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarginChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/rituals/today": {
       "get": {
         "tags": [
-          "sono"
+          "hoje"
         ],
         "summary": "Get Today",
         "operationId": "get_today_api_rituals_today_get",
@@ -8898,7 +9021,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TodayOut"
+                  "$ref": "#/components/schemas/TodayView"
                 }
               }
             }
@@ -8986,22 +9109,349 @@
         }
       }
     },
-    "/api/time/sleep/{wake_date}/margin": {
-      "put": {
+    "/api/rituals/today/visit": {
+      "post": {
         "tags": [
-          "sono"
+          "hoje"
         ],
-        "summary": "Choose Margin",
-        "operationId": "choose_margin_api_time_sleep__wake_date__margin_put",
+        "summary": "Visit",
+        "operationId": "visit_api_rituals_today_visit_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rituals/today/tasks": {
+      "post": {
+        "tags": [
+          "hoje"
+        ],
+        "summary": "Change Tasks",
+        "operationId": "change_tasks_api_rituals_today_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TodayTask"
+                  },
+                  "type": "array",
+                  "title": "Response Change Tasks Api Rituals Today Tasks Post"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rituals/days/{day}/close": {
+      "get": {
+        "tags": [
+          "hoje"
+        ],
+        "summary": "Get Close",
+        "operationId": "get_close_api_rituals_days__day__close_get",
         "parameters": [
           {
-            "name": "wake_date",
+            "name": "day",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "date",
-              "title": "Wake Date"
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "hoje"
+        ],
+        "summary": "Put Close",
+        "operationId": "put_close_api_rituals_days__day__close_put",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
             }
           }
         ],
@@ -9010,7 +9460,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MarginChoice"
+                "$ref": "#/components/schemas/CloseIn"
               }
             }
           }
@@ -9021,7 +9471,130 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TodayOut"
+                  "$ref": "#/components/schemas/CloseOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/rituals/days/{day}/reopen": {
+      "post": {
+        "tags": [
+          "hoje"
+        ],
+        "summary": "Reopen",
+        "operationId": "reopen_api_rituals_days__day__reopen_post",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenOut"
                 }
               }
             }
@@ -13742,6 +14315,44 @@
         ],
         "title": "AccountSummary"
       },
+      "AgendaEvent": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "transparent": {
+            "type": "boolean",
+            "title": "Transparent",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "start",
+          "end"
+        ],
+        "title": "AgendaEvent",
+        "description": "Evento com hora vindo da agenda; a 2.1 entrega os do Google já sem cancelados e recusados."
+      },
       "ApiError": {
         "properties": {
           "code": {
@@ -15382,6 +15993,134 @@
         ],
         "title": "CategoryType"
       },
+      "CloseIn": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Expected Revision"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/Decision-Input"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Decisions",
+            "default": []
+          },
+          "diary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diary"
+          },
+          "close": {
+            "type": "boolean",
+            "title": "Close",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revision"
+        ],
+        "title": "CloseIn"
+      },
+      "CloseOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "aberto",
+              "rascunho",
+              "encerrado"
+            ],
+            "title": "State"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/app__services__rituals__day_close__Decision"
+            },
+            "type": "array",
+            "title": "Decisions"
+          },
+          "diary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diary"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "open_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            },
+            "type": "array",
+            "title": "Open Tasks"
+          },
+          "done_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            },
+            "type": "array",
+            "title": "Done Tasks"
+          },
+          "moved": {
+            "items": {
+              "$ref": "#/components/schemas/Moved"
+            },
+            "type": "array",
+            "title": "Moved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "state",
+          "decisions",
+          "diary",
+          "closed_at",
+          "revision",
+          "open_tasks",
+          "done_tasks",
+          "moved"
+        ],
+        "title": "CloseOut"
+      },
       "CommitIn": {
         "properties": {
           "expected_revision": {
@@ -15686,14 +16425,48 @@
         ],
         "title": "DayOut"
       },
-      "Decision": {
-        "type": "string",
-        "enum": [
-          "nova",
-          "duplicata",
-          "distinta",
-          "conflito",
-          "revisar"
+      "Decision-Input": {
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Task Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "amanha",
+              "outro",
+              "largar"
+            ],
+            "title": "Action"
+          },
+          "planned_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task_id",
+          "expected_revision",
+          "action"
         ],
         "title": "Decision"
       },
@@ -20001,6 +20774,47 @@
         ],
         "title": "MonthFit"
       },
+      "Moved": {
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "title": "Task Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "amanha",
+              "outro",
+              "largar"
+            ],
+            "title": "Action"
+          },
+          "planned_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "title",
+          "action",
+          "planned_on"
+        ],
+        "title": "Moved"
+      },
       "MovementIn": {
         "properties": {
           "account_id": {
@@ -21983,6 +22797,50 @@
         ],
         "title": "RecordIn"
       },
+      "ReopenIn": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revision"
+        ],
+        "title": "ReopenIn"
+      },
+      "ReopenOut": {
+        "properties": {
+          "close": {
+            "$ref": "#/components/schemas/CloseOut"
+          },
+          "restored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restored"
+          },
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "close",
+          "restored",
+          "kept"
+        ],
+        "title": "ReopenOut"
+      },
       "ReviewState": {
         "type": "string",
         "enum": [
@@ -22280,7 +23138,7 @@
             "title": "Candidates"
           },
           "decision": {
-            "$ref": "#/components/schemas/Decision"
+            "$ref": "#/components/schemas/core__imports__dedup__Decision"
           },
           "decided_by": {
             "type": "string",
@@ -23607,6 +24465,75 @@
         ],
         "title": "Task"
       },
+      "TaskChange": {
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Task Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "aberta",
+                  "largada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "planned_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task_id",
+          "expected_revision"
+        ],
+        "title": "TaskChange"
+      },
+      "TaskChanges": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TaskChange"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Changes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "TaskChanges"
+      },
       "TaskCreate": {
         "properties": {
           "client_id": {
@@ -23830,6 +24757,52 @@
         ],
         "title": "TaskPatch"
       },
+      "TodayInvoice": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "account_name": {
+            "type": "string",
+            "title": "Account Name"
+          },
+          "closes_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Closes On"
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Due On"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          },
+          "payment_status": {
+            "type": "string",
+            "enum": [
+              "desconhecido",
+              "em_aberto",
+              "parcial",
+              "paga"
+            ],
+            "title": "Payment Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "account_name",
+          "closes_on",
+          "due_on",
+          "total_cents",
+          "payment_status"
+        ],
+        "title": "TodayInvoice"
+      },
       "TodayOut": {
         "properties": {
           "date": {
@@ -23902,6 +24875,253 @@
           "capacity"
         ],
         "title": "TodayOut"
+      },
+      "TodayTask": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "area_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Id"
+          },
+          "area_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Name"
+          },
+          "planned_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned On"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "aberta",
+              "feita",
+              "largada"
+            ],
+            "title": "State"
+          },
+          "estimate_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Min"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "area_id",
+          "area_name",
+          "planned_on",
+          "due_on",
+          "state",
+          "estimate_min",
+          "done_at",
+          "revision"
+        ],
+        "title": "TodayTask"
+      },
+      "TodayView": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SleepWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sleep_enabled": {
+            "type": "boolean",
+            "title": "Sleep Enabled"
+          },
+          "night": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SleepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "margin_pct": {
+            "type": "integer",
+            "enum": [
+              20,
+              30,
+              40
+            ],
+            "title": "Margin Pct"
+          },
+          "margin_offer": {
+            "type": "boolean",
+            "title": "Margin Offer"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapacityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calendar_coverage": {
+            "type": "boolean",
+            "title": "Calendar Coverage",
+            "description": "Agenda ainda não integrada ao resumo.",
+            "default": false
+          },
+          "calendar_connected": {
+            "type": "boolean",
+            "title": "Calendar Connected"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AgendaEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "carried": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            },
+            "type": "array",
+            "title": "Carried"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/TodayInvoice"
+            },
+            "type": "array",
+            "title": "Invoices"
+          },
+          "previous_open_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Open On"
+          },
+          "close_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rascunho",
+                  "encerrado"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "window",
+          "sleep_enabled",
+          "night",
+          "margin_pct",
+          "margin_offer",
+          "capacity",
+          "calendar_connected",
+          "events",
+          "tasks",
+          "carried",
+          "invoices",
+          "previous_open_on",
+          "close_state"
+        ],
+        "title": "TodayView"
       },
       "Totals": {
         "properties": {
@@ -24861,6 +26081,27 @@
         ],
         "title": "Venue"
       },
+      "VisitOut": {
+        "properties": {
+          "previous_open_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Open On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "previous_open_on"
+        ],
+        "title": "VisitOut"
+      },
       "WeatherOut": {
         "properties": {
           "enabled": {
@@ -25128,6 +26369,62 @@
           "missing"
         ],
         "title": "WeekFit"
+      },
+      "app__services__rituals__day_close__Decision": {
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Task Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "amanha",
+              "outro",
+              "largar"
+            ],
+            "title": "Action"
+          },
+          "planned_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task_id",
+          "expected_revision",
+          "action"
+        ],
+        "title": "Decision"
+      },
+      "core__imports__dedup__Decision": {
+        "type": "string",
+        "enum": [
+          "nova",
+          "duplicata",
+          "distinta",
+          "conflito",
+          "revisar"
+        ],
+        "title": "Decision"
       }
     }
   }

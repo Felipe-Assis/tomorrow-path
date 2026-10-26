@@ -973,6 +973,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/time/sleep/{wake_date}/margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose Margin */
+        put: operations["choose_margin_api_time_sleep__wake_date__margin_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals/today": {
         parameters: {
             query?: never;
@@ -990,7 +1007,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/time/sleep/{wake_date}/margin": {
+    "/api/rituals/today/visit": {
         parameters: {
             query?: never;
             header?: never;
@@ -998,9 +1015,61 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Choose Margin */
-        put: operations["choose_margin_api_time_sleep__wake_date__margin_put"];
+        put?: never;
+        /** Visit */
+        post: operations["visit_api_rituals_today_visit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/today/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Tasks */
+        post: operations["change_tasks_api_rituals_today_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/days/{day}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Close */
+        get: operations["get_close_api_rituals_days__day__close_get"];
+        /** Put Close */
+        put: operations["put_close_api_rituals_days__day__close_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/days/{day}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen */
+        post: operations["reopen_api_rituals_days__day__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1591,6 +1660,26 @@ export interface components {
             positions_as_of: string | null;
             quality: components["schemas"]["PositionQuality"] | null;
         };
+        /**
+         * AgendaEvent
+         * @description Evento com hora vindo da agenda; a 2.1 entrega os do Google já sem cancelados e recusados.
+         */
+        AgendaEvent: {
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** End */
+            end: string | null;
+            /**
+             * Transparent
+             * @default false
+             */
+            transparent: boolean;
+        };
         /** ApiError */
         ApiError: {
             /** Code */
@@ -2089,6 +2178,50 @@ export interface components {
          * @enum {string}
          */
         CategoryType: "receita" | "despesa";
+        /** CloseIn */
+        CloseIn: {
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Decisions
+             * @default []
+             */
+            decisions: components["schemas"]["Decision-Input"][];
+            /** Diary */
+            diary?: string | null;
+            /**
+             * Close
+             * @default false
+             */
+            close: boolean;
+        };
+        /** CloseOut */
+        CloseOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "aberto" | "rascunho" | "encerrado";
+            /** Decisions */
+            decisions: components["schemas"]["app__services__rituals__day_close__Decision"][];
+            /** Diary */
+            diary: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** Revision */
+            revision: number;
+            /** Open Tasks */
+            open_tasks: components["schemas"]["TodayTask"][];
+            /** Done Tasks */
+            done_tasks: components["schemas"]["TodayTask"][];
+            /** Moved */
+            moved: components["schemas"]["Moved"][];
+        };
         /** CommitIn */
         CommitIn: {
             /** Expected Revision */
@@ -2167,11 +2300,20 @@ export interface components {
             /** Paused */
             paused: boolean;
         };
-        /**
-         * Decision
-         * @enum {string}
-         */
-        Decision: "nova" | "duplicata" | "distinta" | "conflito" | "revisar";
+        /** Decision */
+        "Decision-Input": {
+            /** Task Id */
+            task_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "amanha" | "outro" | "largar";
+            /** Planned On */
+            planned_on?: string | null;
+        };
         /**
          * Effect
          * @enum {string}
@@ -3392,6 +3534,20 @@ export interface components {
             /** Missing */
             missing: string[];
         };
+        /** Moved */
+        Moved: {
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "amanha" | "outro" | "largar";
+            /** Planned On */
+            planned_on: string | null;
+        };
         /** MovementIn */
         MovementIn: {
             /** Account Id */
@@ -3955,6 +4111,19 @@ export interface components {
             /** Actual Min */
             actual_min?: number | null;
         };
+        /** ReopenIn */
+        ReopenIn: {
+            /** Expected Revision */
+            expected_revision: number;
+        };
+        /** ReopenOut */
+        ReopenOut: {
+            close: components["schemas"]["CloseOut"];
+            /** Restored */
+            restored: string[];
+            /** Kept */
+            kept: string[];
+        };
         /**
          * ReviewState
          * @enum {string}
@@ -4050,7 +4219,7 @@ export interface components {
             installment_total: number | null;
             /** Candidates */
             candidates: components["schemas"]["CandidateOut"][];
-            decision: components["schemas"]["Decision"];
+            decision: components["schemas"]["core__imports__dedup__Decision"];
             /** Decided By */
             decided_by: string;
             effect: components["schemas"]["Effect"] | null;
@@ -4463,6 +4632,22 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** TaskChange */
+        TaskChange: {
+            /** Task Id */
+            task_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** State */
+            state?: ("aberta" | "largada") | null;
+            /** Planned On */
+            planned_on?: string | null;
+        };
+        /** TaskChanges */
+        TaskChanges: {
+            /** Changes */
+            changes: components["schemas"]["TaskChange"][];
+        };
         /** TaskCreate */
         TaskCreate: {
             /**
@@ -4513,6 +4698,30 @@ export interface components {
             /** Actual Min */
             actual_min?: number | null;
         };
+        /** TodayInvoice */
+        TodayInvoice: {
+            /** Id */
+            id: number;
+            /** Account Name */
+            account_name: string;
+            /**
+             * Closes On
+             * Format: date
+             */
+            closes_on: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Total Cents */
+            total_cents: number;
+            /**
+             * Payment Status
+             * @enum {string}
+             */
+            payment_status: "desconhecido" | "em_aberto" | "parcial" | "paga";
+        };
         /** TodayOut */
         TodayOut: {
             /**
@@ -4538,6 +4747,72 @@ export interface components {
              * @default false
              */
             calendar_coverage: boolean;
+        };
+        /** TodayTask */
+        TodayTask: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Area Id */
+            area_id: number | null;
+            /** Area Name */
+            area_name: string | null;
+            /** Planned On */
+            planned_on: string | null;
+            /** Due On */
+            due_on: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "aberta" | "feita" | "largada";
+            /** Estimate Min */
+            estimate_min: number | null;
+            /** Done At */
+            done_at: string | null;
+            /** Revision */
+            revision: number;
+        };
+        /** TodayView */
+        TodayView: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            window: components["schemas"]["SleepWindow"] | null;
+            /** Sleep Enabled */
+            sleep_enabled: boolean;
+            night: components["schemas"]["SleepOut"] | null;
+            /**
+             * Margin Pct
+             * @enum {integer}
+             */
+            margin_pct: 20 | 30 | 40;
+            /** Margin Offer */
+            margin_offer: boolean;
+            capacity: components["schemas"]["CapacityOut"] | null;
+            /**
+             * Calendar Coverage
+             * @description Agenda ainda não integrada ao resumo.
+             * @default false
+             */
+            calendar_coverage: boolean;
+            /** Calendar Connected */
+            calendar_connected: boolean;
+            /** Events */
+            events: components["schemas"]["AgendaEvent"][];
+            /** Tasks */
+            tasks: components["schemas"]["TodayTask"][];
+            /** Carried */
+            carried: components["schemas"]["TodayTask"][];
+            /** Invoices */
+            invoices: components["schemas"]["TodayInvoice"][];
+            /** Previous Open On */
+            previous_open_on: string | null;
+            /** Close State */
+            close_state: ("rascunho" | "encerrado") | null;
         };
         /** Totals */
         Totals: {
@@ -4792,6 +5067,11 @@ export interface components {
          * @enum {string}
          */
         Venue: "" | "trading" | "funding" | "earn";
+        /** VisitOut */
+        VisitOut: {
+            /** Previous Open On */
+            previous_open_on: string | null;
+        };
         /** WeatherOut */
         WeatherOut: {
             /** Enabled */
@@ -4872,6 +5152,25 @@ export interface components {
             /** Missing */
             missing: string[];
         };
+        /** Decision */
+        app__services__rituals__day_close__Decision: {
+            /** Task Id */
+            task_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "amanha" | "outro" | "largar";
+            /** Planned On */
+            planned_on?: string | null;
+        };
+        /**
+         * Decision
+         * @enum {string}
+         */
+        core__imports__dedup__Decision: "nova" | "duplicata" | "distinta" | "conflito" | "revisar";
     };
     responses: never;
     parameters: never;
@@ -11918,14 +12217,20 @@ export interface operations {
             };
         };
     };
-    get_today_api_rituals_today_get: {
+    choose_margin_api_time_sleep__wake_date__margin_put: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                wake_date: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarginChoice"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -12010,18 +12315,200 @@ export interface operations {
             };
         };
     };
-    choose_margin_api_time_sleep__wake_date__margin_put: {
+    get_today_api_rituals_today_get: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                wake_date: string;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayView"];
+                };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    visit_api_rituals_today_visit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    change_tasks_api_rituals_today_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MarginChoice"];
+                "application/json": components["schemas"]["TaskChanges"];
             };
         };
         responses: {
@@ -12031,7 +12518,297 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TodayOut"];
+                    "application/json": components["schemas"]["TodayTask"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_close_api_rituals_days__day__close_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_close_api_rituals_days__day__close_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    reopen_api_rituals_days__day__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReopenOut"];
                 };
             };
             /** @description Bad Request */

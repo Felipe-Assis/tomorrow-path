@@ -42,6 +42,8 @@ for (const tema of ["light", "dark"] as const) {
         await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
         await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
       } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum arquivo importado.");
+      // Hoje e Encerramento (2.5) mostram o dia sem tarefas, não o estado vazio genérico.
+      else if (rota.startsWith("/hoje")) await expect(page.locator(".next-step"), rota).toBeVisible();
       else await expect(page.locator(".empty-state"), rota).toBeVisible();
       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);

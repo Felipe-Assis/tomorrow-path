@@ -1,0 +1,71 @@
+// Peças do Hoje usadas também pela volta: o "+ Anotar", a largura, os estados e o pé da agenda.
+import { useEffect, useState } from "react";
+import Button from "../../components/Button";
+import Glyph from "./Glyph";
+import { hm, type TodayView } from "./model";
+import type { LineBlock } from "./parts";
+
+/** O "+ Anotar" mora na linha da data (M3 da 2.2) e abre a mesma captura da casca. */
+export function AnotarButton() {
+  return (
+    <Button className="headline__action" aria-keyshortcuts="N" aria-haspopup="dialog" aria-controls="quick-capture"
+      onClick={() => document.dispatchEvent(new CustomEvent("tp:anotar"))}>
+      <Glyph name="mais" />Anotar
+    </Button>
+  );
+}
+
+export function useNarrow(): boolean {
+  const query = "(max-width: 719px)";
+  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = () => setNarrow(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, []);
+  return narrow;
+}
+
+export function Loading({ label }: { label: string }) {
+  return (
+    <div className="skeleton" role="status" aria-label={label}>
+      <span className="skeleton__line" /><span className="skeleton__line" /><span className="skeleton__line" />
+    </div>
+  );
+}
+
+export function StaleNote({ when, onRetry }: { when: Date; onRetry: () => void }) {
+  return (
+    <p className="hoje-stale" role="status">
+      Não foi possível atualizar. Os números são das {hm(when)}.
+      <Button variant="ghost" onClick={onRetry}>Atualizar agora</Button>
+    </p>
+  );
+}
+
+export function eventBlocks(view: TodayView): LineBlock[] {
+  return view.events.map((event, index) => ({ key: `e${index}`, title: event.title, start: new Date(event.start), end: event.end ? new Date(event.end) : null }));
+}
+
+export function AgendaFoot({ view }: { view: TodayView }) {
+  if (!view.calendar_connected) {
+    return <p className="hoje-agenda-off">Sem agenda conectada, o dia conta só a janela e as tarefas.</p>;
+  }
+  return (
+    <details className="table-view">
+      <summary>Agenda em lista</summary>
+      {view.events.length ? (
+        <ul>{view.events.map((event, index) => <li key={index}><time>{hm(event.start)}{event.end ? `–${hm(event.end)}` : ""}</time>{event.title}</li>)}</ul>
+      ) : <p>Nenhum compromisso na agenda hoje.</p>}
+    </details>
+  );
+}
+
+export function lineLabel(view: TodayView, now: Date): string {
+  const parts = [`Linha do dia, das 05:00 à 01:00. Agora ${hm(now)}.`];
+  if (view.window) parts.push(`Janela das ${view.window.wake} às ${view.window.bed}.`);
+  parts.push(view.events.length ? `${view.events.length} compromissos, listados em Agenda em lista.` : "Nenhum compromisso na linha.");
+  return parts.join(" ");
+}
+

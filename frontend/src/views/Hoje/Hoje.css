@@ -1,0 +1,748 @@
+/* Hoje, Encerramento e volta (WP 2.5). Blocos do kit que ainda não viraram componente, copiados de
+   design-system/tomorrow-path/ui-kit.css em 26/10/2026 sem mudança de valor: .support, .ghost-link,
+   .table-view, .cat-chip, .weather-chip, .stage__tag, .status-pill--done, .segmented e o aviso
+   (.toast, aqui .hoje-toast). A linha do dia segue a do céu vivo (.live-sky__day), mas sobre o
+   chão neutro: o céu e a tinta calculada (--sky-ink) chegam com a 2.10. */
+
+/* --- Kit: apoio, link fantasma, recolhido ------------------------------------------------ */
+.support {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5) var(--space-6);
+}
+.support h2 {
+  font-size: var(--step-1);
+}
+.support__block {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+.ghost-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  width: fit-content;
+  color: var(--accent-text);
+  font-size: var(--step-0);
+}
+.table-view > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: fit-content;
+  min-height: var(--target-min);
+  color: var(--accent-text);
+  font-size: var(--step--1);
+  list-style: none;
+  cursor: pointer;
+}
+.table-view > summary::-webkit-details-marker {
+  display: none;
+}
+.table-view > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  margin: 0 0.3em 0 0.1em;
+  border-right: var(--line-strong) solid currentColor;
+  border-bottom: var(--line-strong) solid currentColor;
+  transform: rotate(-45deg);
+}
+.table-view[open] > summary::before {
+  transform: rotate(45deg);
+}
+.stage__foot details[open] {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.stage__foot details ul {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stage__foot details time {
+  margin-right: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.stage__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+/* --- Kit: chip de classe, selo do clima, pílula de feito, segmentado ---------------------- */
+.cat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2) 2px var(--space-1);
+  border: var(--line-width) solid var(--cat);
+  border-left-width: var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--cat-wash);
+  color: var(--fg);
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+.cat-chip:not([data-cat]) {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+.cat-chip .icon {
+  width: 16px;
+  height: 16px;
+}
+.weather-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  color: var(--fg);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.weather-chip .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.status-pill--done {
+  --pill-color: var(--status-done);
+}
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-1);
+  gap: var(--space-1);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.segmented__option {
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.segmented__option[aria-pressed="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+/* --- Linha do dia: das 05:00 à 01:00 (decisão 12), no chão do palco ----------------------- */
+.day-line {
+  --h0: 5;
+  --hours: 20;
+  --track-x: var(--space-4);
+  --block-h: 52px;
+  --ink: var(--fg);
+}
+.day-line__frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 360px;
+  padding: 0;
+  background: var(--surface);
+}
+/* Janela do céu reservada para a 2.10: bloco vazio na cor neutra do kit, sem imagem fixa. */
+.day-line__sky {
+  min-height: 0;
+  background: var(--surface-2);
+}
+.day-line__ground {
+  padding: var(--space-6) var(--track-x) var(--space-6);
+  border-top: var(--line-width) solid var(--border);
+}
+.day-line__track {
+  position: relative;
+  height: var(--block-h);
+}
+.day-line__out {
+  position: absolute;
+  bottom: 0;
+  height: var(--block-h);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--ink) 14%, transparent) 5px 6px);
+}
+.day-line__out--start {
+  left: 0;
+  width: calc((var(--win-start) - var(--h0)) / var(--hours) * 100%);
+}
+.day-line__out--end {
+  right: 0;
+  width: calc((var(--h0) + var(--hours) - var(--win-end)) / var(--hours) * 100%);
+}
+.day-line__past {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc((var(--at) - var(--h0)) / var(--hours) * 100%);
+  height: var(--block-h);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.day-line__block {
+  position: absolute;
+  bottom: 0;
+  left: calc((var(--s) - var(--h0)) / var(--hours) * 100%);
+  width: calc(var(--d) / var(--hours) * 100%);
+  min-width: var(--space-1);
+  height: var(--block-h);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  border: var(--line-width) solid var(--horizon-busy-edge);
+  border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--horizon-busy);
+  color: var(--fg);
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  container-type: inline-size;
+}
+.day-line__block span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day-line__block .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+@container (max-width: 48px) {
+  .day-line__block span {
+    display: none;
+  }
+}
+.day-line__block--out {
+  border-style: dashed;
+}
+/* Nome de fora (F3a do kit): a partir de 1024 px, o bloco estreito leva o nome numa faixa logo
+   acima; o nome inteiro está em "Agenda em lista". */
+@media (min-width: 1024px) {
+  .day-line {
+    --label-h: 22px;
+  }
+  .day-line__track {
+    margin-top: var(--label-h);
+  }
+  .day-line__block {
+    overflow: visible;
+  }
+  @container (max-width: 159px) {
+    .day-line__block span {
+      display: block;
+      position: absolute;
+      left: calc(-1 * var(--line-width));
+      bottom: calc(100% + 3px);
+      max-width: 14em;
+      color: var(--fg);
+      font-weight: var(--weight-medium);
+    }
+  }
+}
+.day-line__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-bottom: var(--line-strong) solid var(--horizon-line);
+}
+.day-line__end {
+  position: absolute;
+  top: 100%;
+  left: calc((var(--t) - var(--h0)) / var(--hours) * 100%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: var(--space-1);
+  color: var(--fg);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.day-line__end--bed {
+  flex-direction: row-reverse;
+  transform: translateX(-100%);
+}
+.day-line__end .icon {
+  width: 1em;
+  height: 1em;
+}
+.day-line__now {
+  position: absolute;
+  left: calc((var(--at) - var(--h0)) / var(--hours) * 100%);
+  bottom: calc(-1 * var(--line-strong));
+  height: calc(var(--block-h) + var(--label-h, 0px) + var(--space-3));
+  border-left: var(--line-strong) solid var(--horizon-now);
+}
+.day-line__now .stage__tag {
+  position: absolute;
+  bottom: 100%;
+  left: var(--space-1);
+  border: var(--line-width) solid var(--border);
+  color: var(--aurora-text);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+/* Depois das 19 h o rótulo do "agora" vira para a esquerda e não sai da moldura. */
+.day-line__now--late .stage__tag {
+  left: auto;
+  right: var(--space-1);
+}
+.day-line__scale {
+  position: relative;
+  height: var(--space-4);
+  margin: calc(-1 * var(--space-2)) var(--track-x) 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+.day-line__scale li {
+  position: absolute;
+  top: 0;
+  left: calc((var(--t) - var(--h0)) / var(--hours) * 100%);
+  transform: translateX(-50%);
+}
+.day-line__scale li:first-child {
+  transform: none;
+}
+.day-line__scale li:last-child {
+  transform: translateX(-100%);
+}
+.hoje-agenda-off {
+  color: var(--fg-muted);
+}
+@media (min-width: 1800px) {
+  .day-line__frame {
+    height: 420px;
+  }
+}
+@media (max-width: 1399px) {
+  .day-line__frame {
+    height: 320px;
+  }
+  .day-line__end span {
+    display: none;
+  }
+  .day-line__end .icon {
+    display: block;
+  }
+}
+@media (max-width: 719px) {
+  .day-line {
+    --track-x: var(--space-3);
+    --block-h: 36px;
+  }
+  .day-line__frame {
+    height: 260px;
+    margin-inline: calc(-1 * var(--gutter));
+    border-inline-width: 0;
+    border-radius: 0;
+  }
+  .day-line__block {
+    padding: var(--space-1);
+  }
+  .day-line__block span {
+    display: none;
+  }
+  .day-line__scale {
+    margin-inline: var(--track-x);
+  }
+  .day-line__scale li:not(.day-line__mark) {
+    display: none;
+  }
+}
+
+/* --- Apoio do Hoje ---------------------------------------------------------------------- */
+.hoje-muted {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.hoje-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+}
+.hoje-support {
+  grid-template-columns: 5fr 4fr 4fr;
+}
+.hoje-support__col {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  min-width: 0;
+}
+@media (max-width: 1399px) {
+  .hoje-support {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 719px) {
+  .hoje-support {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+}
+.hoje-tasks,
+.hoje-habits,
+.hoje-tomorrow {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hoje-habits {
+  gap: var(--space-2);
+}
+.hoje-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: var(--line-width) solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hoje-task__box {
+  display: grid;
+  place-items: center;
+  grid-row: 1 / span 2;
+  width: 22px;
+  height: 22px;
+  border: var(--line-strong) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+}
+.hoje-task[aria-pressed="true"] .hoje-task__box {
+  border-color: var(--accent);
+}
+.hoje-task__box .icon {
+  width: 18px;
+  height: 18px;
+}
+.hoje-task[aria-pressed="true"] .hoje-task__title {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.hoje-task__meta {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hoje-task .cat-chip {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+}
+.hoje-task__error {
+  color: var(--fg);
+  font-size: var(--step--1);
+}
+.hoje-habit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--border-strong);
+  border-left-width: var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hoje-habit[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.hoje-habit:disabled {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: default;
+}
+.hoje-habit__name {
+  font-weight: var(--weight-medium);
+}
+.hoje-habit__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+.hoje-habit[aria-pressed="true"] .hoje-habit__state {
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+.hoje-habit__state .icon {
+  width: 1em;
+  height: 1em;
+}
+.hoje-bar {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+.hoje-bar__track {
+  height: var(--space-2);
+  overflow: hidden;
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+}
+.hoje-bar__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+/* Passou do livre: hachura além da cor, para não depender só dela. */
+.hoje-bar__track--over .hoje-bar__fill {
+  background: repeating-linear-gradient(135deg, var(--fg) 0 4px, var(--accent) 4px 8px);
+}
+.hoje-bar__text {
+  font-size: var(--step--1);
+}
+.hoje-bar .table-view p {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.hoje-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.hoje-row__name {
+  display: grid;
+  gap: 2px;
+}
+.hoje-row__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.hoje-row__sub .icon {
+  width: 16px;
+  height: 16px;
+}
+.hoje-row__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.hoje-offer {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius);
+}
+.hoje-offer__title {
+  font-size: var(--step-1);
+}
+.hoje-offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* --- Volta ------------------------------------------------------------------------------ */
+.hoje-volta-open {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.hoje-volta-list,
+.hoje-decisions {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: var(--line-width) solid var(--border);
+  list-style: none;
+}
+.hoje-volta-item,
+.hoje-decision {
+  display: grid;
+  gap: var(--space-2);
+}
+.hoje-volta-item__head,
+.hoje-decision__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.hoje-volta-item__title,
+.hoje-decision__title {
+  font-weight: var(--weight-medium);
+}
+.hoje-volta-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.hoje-decision__head .hoje-muted {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.hoje-decision__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.hoje-decision__when .field__control {
+  width: auto;
+}
+
+/* --- Encerramento: decisões à esquerda (2/3), hábitos e amanhã à direita (narrativa §4.3) --- */
+.hoje-close {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+}
+.hoje-close__aside {
+  display: grid;
+  gap: var(--space-5);
+}
+.hoje-close .support__block h2 {
+  font-size: var(--step-1);
+}
+.hoje-diary {
+  grid-column: 1 / -1;
+}
+.hoje-diary summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: var(--target-min);
+  color: var(--accent-text);
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+.hoje-tomorrow li {
+  padding: var(--space-1) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+@media (max-width: 1023px) {
+  .hoje-close {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 719px) {
+  .hoje-decision__choice {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .hoje-decision__choice .segmented__option {
+    padding-inline: var(--space-1);
+  }
+}
+
+/* --- Kit: aviso com desfazer ------------------------------------------------------------ */
+/* A região existe desde o começo para o leitor de tela anunciar o aviso; ela não ocupa espaço. */
+.hoje-toast-region {
+  position: absolute;
+}
+.hoje-toast {
+  position: fixed;
+  z-index: 40;
+  left: calc(var(--nav-start, 0px) + var(--gutter));
+  bottom: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: min(520px, calc(100vw - var(--nav-col, 0px) - 2 * var(--gutter)));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: var(--shadow-lg);
+}
+.hoje-toast__undo {
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--bg);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Exceção registrada da invariante 9: sobre --fg o anel em --accent não contrasta; o anel é --bg. */
+.hoje-toast__undo:focus-visible {
+  outline-color: var(--bg);
+}
+@media (max-width: 719px) {
+  .hoje-toast {
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: calc(var(--bottom-nav-height) + var(--space-3) + var(--safe-bottom));
+    max-width: none;
+  }
+}

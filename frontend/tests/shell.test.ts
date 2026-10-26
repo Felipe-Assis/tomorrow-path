@@ -31,9 +31,9 @@ test("rotas do MVP seguem a tabela do 03 §7", () => {
   ]);
 });
 
-// Hábitos e calendário têm dados do servidor; os testes de interação ficam no e2e.
+// Hábitos, calendário, Hoje e Encerramento (2.5) têm dados do servidor; os testes ficam no e2e.
 for (const pattern of [
-  "/hoje", "/hoje/encerrar", "/semana",
+  "/semana",
   "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/:id", "/dinheiro/importar",
   "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
   "/tempo/agenda", "/tempo/tarefas",

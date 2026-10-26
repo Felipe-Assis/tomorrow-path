@@ -1,0 +1,259 @@
+// Hoje, Encerramento e volta (WP 2.5) com os dados fictícios de dados-do-dia.md (24/10/2026).
+// A agenda do Google chega na 2.1: a agenda simulada do apêndice entra por page.route.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page, Route } from "@playwright/test";
+import { test, expect } from "./fixtures";
+
+const AT = (hm: string) => `2026-10-24T${hm}:00-03:00`;
+const task = (id: number, title: string, estimate_min: number | null, extra: Record<string, unknown> = {}) => ({
+  id, title, estimate_min, area_id: null, area_name: null, planned_on: "2026-10-24", due_on: null,
+  state: "aberta", done_at: null, revision: 1, ...extra,
+});
+const APPENDIX = {
+  date: "2026-10-24", window: { wake: "08:00", bed: "18:00" }, sleep_enabled: false, night: null,
+  margin_pct: 30, margin_offer: false, calendar_coverage: true, calendar_connected: true,
+  capacity: { livre_min: 405, capacidade_min: 283, planejado_min: 85, saldo_min: 198, margem_pct: 30, cobertura_completa: true, eventos_sem_fim: 0, tarefas_sem_estimativa: 0 },
+  events: [
+    { title: "Caminhada", start: AT("09:00"), end: AT("09:45"), transparent: false },
+    { title: "Almoço com a família", start: AT("11:00"), end: AT("12:00"), transparent: false },
+    { title: "Conserto do carro", start: AT("15:00"), end: AT("16:30"), transparent: false },
+    { title: "Jogo do campeonato (TV)", start: AT("20:00"), end: AT("22:00"), transparent: false },
+  ],
+  tasks: [
+    task(1, "Pagar a conta de luz", 20, { due_on: "2026-10-30", area_id: 1, area_name: "Dinheiro" }),
+    task(2, "Responder orçamento do eletricista", 25, { area_id: 2, area_name: "Casa" }),
+    task(3, "Separar livros para doar", 40, { area_id: 3, area_name: "Pessoal" }),
+  ],
+  carried: [] as ReturnType<typeof task>[],
+  invoices: [{ id: 1, account_name: "Nubank", closes_on: "2026-10-24", due_on: "2026-11-01", total_cents: 431280, payment_status: "desconhecido" }],
+  previous_open_on: "2026-10-23", close_state: null as string | null,
+};
+const HABITS = {
+  date: "2026-10-24",
+  habits: [
+    { id: 1, name: "Caminhada", archived: false, paused: false, strength: 0.72, days: [{ date: "2026-10-24", result: null, paused: false }] },
+    { id: 2, name: "Leitura antes de dormir", archived: false, paused: false, strength: 0.58, days: [{ date: "2026-10-24", result: null, paused: false }] },
+    { id: 3, name: "Violão 3× por semana", archived: false, paused: true, strength: 0.4, days: [{ date: "2026-10-24", result: null, paused: true }] },
+  ],
+};
+const weather = (hm: string, temperature: number, isDay: boolean) => ({
+  enabled: true, city: "Rio de Janeiro", provider: "open_meteo", attribution: "Open-Meteo", fetched_at: AT(hm), stale: false,
+  data: { at: AT(hm), temperature_c: temperature, cloud_cover: 0, precipitation_mm: 0, is_day: isDay, sky: "limpo" },
+  integration: { name: "weather", status: "ok" },
+});
+
+async function mockDay(page: Page, today: typeof APPENDIX, time: string) {
+  await page.clock.setFixedTime(new Date(AT(time)));
+  await page.route("**/api/rituals/today", (route) => route.fulfill({ json: today }));
+  await page.route("**/api/rituals/today/visit", (route) => route.fulfill({ json: { previous_open_on: today.previous_open_on } }));
+  await page.route("**/api/time/habits", (route) => route.fulfill({ json: HABITS }));
+  await page.route("**/api/weather?*", (route) => route.fulfill({ json: weather("22:00", 22, false) }));
+  await page.route("**/api/weather", (route) => route.fulfill({ json: weather("08:00", 24, true) }));
+  await page.route("**/api/weather/refresh", (route) => route.fulfill({ json: weather("08:00", 24, true) }));
+}
+
+async function audit(page: Page, label: string, mobile: boolean) {
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.filter((item) => ["serious", "critical"].includes(item.impact ?? "")).map((item) => item.id), `${label} ${theme}`).toEqual([]);
+    await page.screenshot({ path: `../tmp/2.5-${label}-${mobile ? "390" : "1440"}-${theme}.png`, fullPage: true });
+  }
+  const width = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  expect(width[0], `${label}: rolagem horizontal`).toBeLessThanOrEqual(width[1]);
+  if (!mobile) return;
+  const small = await page.locator("main").evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary")]
+      .filter((element) => element.checkVisibility() && element.getClientRects().length > 0)
+      .map((element) => ({ text: element.textContent?.trim(), box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.width < 44 || box.height < 44).map(({ text }) => text));
+  expect(small, `${label}: alvo menor que 44 × 44`).toEqual([]);
+}
+
+test("Hoje com a agenda simulada: manchete, próximo passo, linha do dia e fatura", async ({ page }, info) => {
+  const mobile = info.project.name === "celular";
+  await mockDay(page, APPENDIX, "08:40");
+  await page.goto("/hoje");
+  const main = page.locator("main");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hoje sobram 3 h 18.");
+  await expect(main.locator(".headline__sub")).toHaveText("Livre 4 h 43 · Planejado 1 h 25");
+  await expect(main.locator(".headline__kicker")).toContainText("08:40");
+  await expect(main.locator(".weather-chip")).toContainText(mobile ? "24°" : "Céu limpo · 24°");
+  const next = page.getByRole("heading", { level: 2, name: "Caminhada às 09:00, em 20 min" });
+  await expect(next).toBeVisible();
+  await expect(main.locator(".next-step__meta").first()).toHaveText("Depois ficam 1 h 15 livres para pagar a conta de luz e responder orçamento do eletricista.");
+  // A linha do dia vai das 05:00 à 01:00 (decisão 12), com texto equivalente.
+  await expect(main.locator(".day-line__scale li").first()).toHaveText("05");
+  await expect(main.locator(".day-line__scale li").last()).toHaveText("01");
+  await expect(main.getByRole("img", { name: /Linha do dia, das 05:00 à 01:00\. Agora 08:40\./ })).toBeVisible();
+  // O céu fica reservado para a 2.10: bloco vazio, sem imagem.
+  await expect(main.locator("[data-sky-slot]")).toBeEmpty();
+  await expect(main.locator("[data-sky-slot] img, .day-line img")).toHaveCount(0);
+  await expect(main.getByText("Planejado 1 h 25 de 4 h 43 livres.")).toBeVisible();
+  await expect(main.getByText("fecha hoje · vence 01/11")).toBeVisible();
+  await expect(main.getByText("R$ 4.312,80")).toBeVisible();
+  const order = await main.evaluate((root) => {
+    const top = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().top;
+    return { headline: top("h1"), step: top(".next-step"), line: top(".day-line") };
+  });
+  // No celular, o próximo passo vem logo depois da manchete (decisão 15); no desktop, depois do palco.
+  if (mobile) expect(order.step).toBeLessThan(order.line);
+  else expect(order.line).toBeLessThan(order.step);
+  await main.getByText("Agenda em lista").click();
+  await expect(main.getByText("Jogo do campeonato (TV)", { exact: false }).last()).toBeVisible();
+  await audit(page, "hoje", mobile);
+});
+
+test("Hoje sem agenda conectada funciona só com as tarefas", async ({ page, request }, info) => {
+  const today = (await (await request.get("/api/rituals/today")).json()).date as string;
+  const title = `Hoje sem agenda ${info.project.name} ${Date.now()}`;
+  const created = await request.post("/api/time/tasks", { headers: { "X-TomorrowPath": "1" }, data: { title, planned_on: today, estimate_min: 30 } });
+  expect(created.status()).toBe(201);
+  await page.goto("/hoje");
+  const main = page.locator("main");
+  await expect(main.getByText("Sem agenda conectada, o dia conta só a janela e as tarefas.")).toBeVisible();
+  const row = main.getByRole("button", { name: new RegExp(title) });
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+  await row.click();
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toBeFocused();
+  await expect(page.locator(".hoje-toast")).toHaveText(`${title} marcada como feita.`);
+  await row.click();
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+});
+
+test("o Anotar mora na linha da data e a confirmação não segue para outra página", async ({ page }, info) => {
+  await page.goto("/hoje");
+  const kicker = page.locator("main .headline__kicker");
+  const trigger = page.getByRole("button", { name: "Anotar", exact: true });
+  await expect(trigger).toHaveCount(1);
+  await expect(kicker.getByRole("button", { name: "Anotar", exact: true })).toBeVisible();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await dialog.getByLabel("Tarefa", { exact: true }).fill(`Anúncio ${info.project.name}`);
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  const announce = page.locator(".quick-capture__bar [role=status]");
+  await expect(announce).toHaveText("Tarefa guardada.");
+  await page.getByRole("link", { name: "Salas", exact: true }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/salas$/);
+  await expect(announce).toHaveText("");
+  await page.getByRole("link", { name: "Hoje", exact: true }).filter({ visible: true }).first().click();
+  await expect(trigger).toBeVisible();
+  // Esc e "Fechar sem guardar" descartam o rascunho do mesmo jeito (B10, B11).
+  await page.keyboard.press("n");
+  await dialog.getByLabel("Tarefa", { exact: true }).fill("Rascunho que some");
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(dialog.getByLabel("Tarefa", { exact: true })).toHaveValue("");
+  await page.keyboard.press("Escape");
+});
+
+test("a volta usa a frase de dias anteriores, sem lista vermelha, e desfaz pelo aviso", async ({ page }, info) => {
+  const mobile = info.project.name === "celular";
+  const carried = [
+    task(7, "Marcar dentista", 15, { planned_on: "2026-10-19", area_id: 4, area_name: "Saúde" }),
+    task(8, "Revisar a proposta", 60, { planned_on: "2026-10-20", area_id: 5, area_name: "Trabalho" }),
+    task(9, "Ligar para a tia", 10, { planned_on: "2026-10-21", area_id: 6, area_name: "Família" }),
+  ];
+  let state = { ...APPENDIX, carried, previous_open_on: "2026-10-18" };
+  const bodies: unknown[] = [];
+  await mockDay(page, state, "08:40");
+  await page.route("**/api/rituals/today", (route) => route.fulfill({ json: state }));
+  await page.route("**/api/rituals/today/tasks", async (route: Route) => {
+    const { changes } = route.request().postDataJSON() as { changes: { task_id: number; expected_revision: number; state?: string }[] };
+    bodies.push(changes);
+    const updated = changes.map((change) => ({ ...carried.find((item) => item.id === change.task_id)!, state: change.state ?? "aberta", revision: change.expected_revision + 1 }));
+    state = { ...state, carried: updated.filter((item) => item.state === "aberta") };
+    await route.fulfill({ json: updated });
+  });
+  await page.goto("/hoje");
+  const main = page.locator("main");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ficaram 3 tarefas de dias anteriores. Nada se perdeu.");
+  await expect(main.locator(".headline__sub")).toHaveText("Marcar dentista · Revisar a proposta · Ligar para a tia");
+  await expect(main.locator(".headline__kicker")).toContainText("última abertura em 18/10");
+  await expect(main).not.toContainText("modo");
+  // Nunca lista vermelha (Princípio 4): nada na cor de erro nem pílula de atenção.
+  const danger = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--danger").trim());
+  const reds = await main.evaluate((root, value) => [...root.querySelectorAll<HTMLElement>("*")].filter((element) => {
+    const style = getComputedStyle(element);
+    const probe = document.createElement("i"); probe.style.color = value; document.body.append(probe);
+    const red = getComputedStyle(probe).color; probe.remove();
+    return [style.color, style.borderLeftColor, style.backgroundColor].includes(red);
+  }).length, danger);
+  expect(reds).toBe(0);
+  await expect(main.locator(".status-pill--attention")).toHaveCount(0);
+  await audit(page, "volta", mobile);
+  await main.getByRole("button", { name: "Começar só com hoje" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Pronto, o dia começa só com hoje." })).toBeFocused();
+  expect(bodies[0]).toEqual(carried.map((item) => ({ task_id: item.id, expected_revision: 1, state: "largada" })));
+  const toast = page.locator(".hoje-toast");
+  await expect(toast).toContainText("3 tarefas deixadas de lado, com a data. O dia começa só com hoje.");
+  await toast.getByRole("button", { name: "Desfazer" }).click();
+  expect(bodies[1]).toEqual(carried.map((item) => ({ task_id: item.id, expected_revision: 2, state: "aberta" })));
+  await expect(toast).toContainText("As 3 tarefas voltaram.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ficaram 3 tarefas de dias anteriores. Nada se perdeu.");
+});
+
+test("encerramento aplica amanhã, outro dia e deixar de lado de uma vez e reabre avisando", async ({ page }, info) => {
+  const mobile = info.project.name === "celular";
+  const open = [APPENDIX.tasks[1], { ...APPENDIX.tasks[2] }, task(4, "Trocar a lâmpada", 15)];
+  const done = [{ ...APPENDIX.tasks[0], state: "feita", done_at: "2026-10-24T13:02:00Z" }];
+  let close = { date: "2026-10-24", state: "aberto", decisions: [], diary: null, closed_at: null as string | null, revision: 0, open_tasks: open, done_tasks: done, moved: [] as unknown[] };
+  const puts: Record<string, unknown>[] = [];
+  const weatherAt: string[] = [];
+  await mockDay(page, APPENDIX, "22:10");
+  await page.route("**/api/weather?*", (route) => { weatherAt.push(new URL(route.request().url()).searchParams.get("at")!); return route.fulfill({ json: weather("22:00", 22, false) }); });
+  await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 1, limit: 1, offset: 0 } }));
+  await page.route("**/api/rituals/days/2026-10-24/close", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      puts.push(body);
+      if (body.close) {
+        close = { ...close, state: "encerrado", closed_at: "2026-10-25T01:10:00Z", revision: 1, open_tasks: [], moved: [
+          { task_id: 2, title: "Responder orçamento do eletricista", action: "amanha", planned_on: "2026-10-25" },
+          { task_id: 3, title: "Separar livros para doar", action: "outro", planned_on: "2026-10-31" },
+          { task_id: 4, title: "Trocar a lâmpada", action: "largar", planned_on: "2026-10-24" },
+        ] };
+      }
+    }
+    await route.fulfill({ json: close });
+  });
+  await page.route("**/api/rituals/days/2026-10-24/reopen", async (route) => {
+    close = { ...close, state: "rascunho", closed_at: null, revision: 2, open_tasks: open.slice(1), moved: [] };
+    await route.fulfill({ json: { close, restored: ["Separar livros para doar", "Trocar a lâmpada"], kept: ["Responder orçamento do eletricista"] } });
+  });
+  await page.goto("/hoje/encerrar");
+  const main = page.locator("main");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ficaram 3 tarefas.");
+  await expect(main.locator(".headline__kicker")).toContainText("Encerramento do dia");
+  // Leitura das 22:00, com ícone de noite (decisão 13).
+  await expect(main.locator(".weather-chip")).toContainText("22°");
+  await expect(main.locator(".weather-chip")).toContainText("leitura das 22:00");
+  expect(weatherAt).toContain("2026-10-24T22:00:00-03:00");
+  await expect(main.getByText("Pagar a conta de luz foi marcada como feita às 10:02.")).toBeVisible();
+  await main.getByRole("group", { name: "Destino de “Separar livros para doar”" }).getByRole("button", { name: "Outro dia" }).click();
+  await main.getByLabel("Em que dia").fill("2026-10-31");
+  await main.getByRole("group", { name: "Destino de “Trocar a lâmpada”" }).getByRole("button", { name: "Deixar de lado" }).click();
+  await audit(page, "encerramento", mobile);
+  await main.getByRole("button", { name: "Encerrar o dia" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dia encerrado às 22:10.");
+  const closing = puts.filter((body) => body.close);
+  expect(closing).toHaveLength(1);
+  expect(closing[0].decisions).toEqual([
+    { task_id: 2, expected_revision: 1, action: "amanha", planned_on: null },
+    { task_id: 3, expected_revision: 1, action: "outro", planned_on: "2026-10-31" },
+    { task_id: 4, expected_revision: 1, action: "largar", planned_on: null },
+  ]);
+  await expect(page.getByRole("heading", { level: 2, name: "Dia encerrado" })).toBeFocused();
+  await expect(main.getByText("Responder orçamento do eletricista vai para amanhã.", { exact: false })).toBeVisible();
+  await expect(page.locator(".hoje-toast")).toContainText("Dia encerrado. 1 tarefa para amanhã, 1 para 31/10, 1 de lado.");
+  await audit(page, "encerrado", mobile);
+  await main.getByRole("button", { name: "Desfazer: encerrar o dia" }).click();
+  // Reabrir não desfaz tarefa sem avisar (03 §6): diz o que voltou e o que ficou.
+  await expect(page.locator(".hoje-toast")).toContainText("Dia reaberto. As 2 tarefas voltaram para hoje. Responder orçamento do eletricista mudou depois do encerramento e ficou como está.");
+  await expect(main.getByRole("button", { name: "Encerrar o dia" })).toBeFocused();
+});
