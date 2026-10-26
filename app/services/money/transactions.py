@@ -3,6 +3,8 @@
 Regras aqui são de ligação, não de cálculo: competência pela fatura no cartão e pelo mês de
 lançamento nas demais contas; estorno só liga a lançamento da mesma conta; IOF separado é outra
 transação vinculada à compra, e a compra guarda o valor só como referência (`iof_mode=separate`).
+Transferência não nasce aqui: as pontas vêm do fluxo de transferências (WP 1.6), porque é a
+transferência confirmada, e não o `kind`, que tira as pontas do fluxo do mês (ADR-04).
 """
 
 import sqlite3
@@ -23,7 +25,14 @@ from core.imports.normalized import (
     normalize_description,
 )
 from core.money.cents import competence_month
-from core.money.types import CategorySource, IofMode, ReviewState, Source, TransactionKind
+from core.money.types import (
+    AccountKind,
+    CategorySource,
+    IofMode,
+    ReviewState,
+    Source,
+    TransactionKind,
+)
 
 
 def to_out(row: sqlite3.Row) -> TransactionOut:
@@ -43,9 +52,16 @@ def active_category_or_422(con: sqlite3.Connection, category_id: int) -> None:
         raise api_error(422, "category_unknown", "Categoria não encontrada ou arquivada.")
 
 
-def resolve_competence(con: sqlite3.Connection, body: TransactionIn) -> str:
+def resolve_competence(con: sqlite3.Connection, body: TransactionIn, account_kind: str) -> str:
     if body.invoice_id is None:
-        return body.competence_month or competence_month(body.posted_on)
+        posted = competence_month(body.posted_on)
+        if body.competence_month is None:
+            return posted
+        if account_kind != AccountKind.cartao and body.competence_month != posted:
+            raise api_error(
+                422, "competence_month", "Fora do cartão, a competência é o mês do lançamento."
+            )
+        return body.competence_month
     invoice = fetch_one(con, "SELECT * FROM invoice WHERE id = ?", body.invoice_id)
     if invoice is None:
         raise api_error(422, "invoice_unknown", "Fatura não encontrada.")
@@ -55,7 +71,11 @@ def resolve_competence(con: sqlite3.Connection, body: TransactionIn) -> str:
 
 
 def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> TransactionCreated:
-    account = fetch_one(con, "SELECT 1 FROM account WHERE id = ?", body.account_id)
+    if body.kind is TransactionKind.transferencia:
+        raise api_error(
+            422, "transfer_manual", "Transferência é criada pelo fluxo de transferências."
+        )
+    account = fetch_one(con, "SELECT kind FROM account WHERE id = ?", body.account_id)
     if account is None:
         raise api_error(422, "account_unknown", "Conta não encontrada.")
     if body.category_id is not None:
@@ -64,7 +84,14 @@ def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> Transact
         installment = fetch_one(con, "SELECT 1 FROM installment WHERE id = ?", body.installment_id)
         if installment is None:
             raise api_error(422, "installment_unknown", "Parcela não encontrada.")
-    competence = resolve_competence(con, body)
+        taken = fetch_one(
+            con,
+            "SELECT 1 FROM [transaction] WHERE installment_id = ? AND voided_at IS NULL",
+            body.installment_id,
+        )
+        if taken is not None:
+            raise api_error(409, "installment_taken", "A parcela já tem lançamento.")
+    competence = resolve_competence(con, body, str(account["kind"]))
     row = NormalizedRow(
         posted_on=body.posted_on,
         amount_cents=body.amount_cents,
@@ -185,7 +212,13 @@ def update_transaction(
         linked_target(con, current, body.reversal_of_id)
         changes["reversal_of_id"] = body.reversal_of_id
     if body.iof_of_id is not None:
+        if current["kind"] != TransactionKind.despesa:
+            raise api_error(422, "iof_kind", "Só uma despesa pode ser o IOF de uma compra.")
         purchase = linked_target(con, current, body.iof_of_id)
+        if purchase["kind"] != TransactionKind.despesa:
+            raise api_error(422, "iof_kind", "O IOF só se liga a uma compra.")
+        if purchase["iof_mode"] == IofMode.included:
+            raise api_error(422, "iof_mode_conflict", "A compra já inclui o IOF no valor em reais.")
         changes["iof_of_id"] = body.iof_of_id
         con.execute(
             "UPDATE [transaction] SET iof_cents = ?, iof_mode = ?, updated_at = ?,"
