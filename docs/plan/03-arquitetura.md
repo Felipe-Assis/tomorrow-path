@@ -164,6 +164,10 @@ Na prévia, chave de conteúdo igual em documento distinto vem ligada por padrã
 
 ### 4.3 Metas, listas e salas
 
+Nas medidas de metas e de progresso, `BRL` significa centavos inteiros. As colunas de medida
+não têm afinidade no SQLite: um `CHECK` por unidade exige armazenamento inteiro para BRL e texto
+decimal exato para as demais unidades. Custos e aportes em centavos usam colunas `INTEGER`.
+
 | Entidade / F-xx | Campos principais e chaves | Regras |
 |---|---|---|
 | `life_area` — F-30 | `id`, nome, posição, arquivada | Lista simples de áreas, sem tipos definidos pelo usuário. |
