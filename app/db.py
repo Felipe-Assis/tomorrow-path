@@ -10,9 +10,10 @@ _PENDING = Path(__file__).parent / "migrations" / "pending"
 _MIGRATIONS = [
     (1, _PENDING / "foundation.sql"),
     (2, _PENDING / "money.sql"),
-    # WP 3.5: números provisórios, renumerados pelo orquestrador no merge.
+    # Numeradas pelo orquestrador na ordem do merge.
     (3, _PENDING / "settings.sql"),
     (4, _PENDING / "rooms.sql"),
+    (5, _PENDING / "tasks.sql"),
 ]
 
 

@@ -1,5 +1,6 @@
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
@@ -26,7 +27,11 @@ def table_names(con):
 
 def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "money.db"
-    init_db(path)
+    migrations = [
+        (1, Path("app/migrations/pending/foundation.sql").read_text(encoding="utf-8")),
+        (2, Path("app/migrations/pending/money.sql").read_text(encoding="utf-8")),
+    ]
+    init_db(path, migrations=migrations)
     with closing(get_conn(path)) as con:
         assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -40,7 +45,7 @@ def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
             "installment",
         } <= table_names(con)
     # Rodar de novo não reaplica nada.
-    init_db(path)
+    init_db(path, migrations=migrations)
 
 
 def test_no_investment_tables_yet(con):
