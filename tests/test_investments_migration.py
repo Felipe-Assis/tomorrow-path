@@ -3,9 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from app.db import get_conn
-from tests.investments_db import init_investments_db
-from tests.money_db import init_money_db
+from app.db import _MIGRATIONS, get_conn, init_db
 
 SQL_ACCOUNT = (
     "INSERT INTO account(name, kind, currency, custodian, opening_balance_cents, opening_date)"
@@ -31,7 +29,7 @@ NO_FX = (None, None, None)
 @pytest.fixture
 def con(tmp_path):
     path = tmp_path / "inv.db"
-    init_investments_db(path)
+    init_db(path)
     with closing(get_conn(path)) as connection:
         connection.execute(SQL_ACCOUNT, ("B3", "investimento", "BRL", "B3", 0, "2026-01-01"))
         connection.execute(SQL_ASSET, ("ABCD4", "acao", "b3", "ABCD4", "BRL", "b3-consolidado"))
@@ -45,14 +43,13 @@ def table_names(con):
 
 def test_migration_upgrades_from_money_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "inv.db"
-    init_money_db(path)
-    init_investments_db(path)
+    init_db(path)
     with closing(get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {"asset", "position", "investment_movement", "price"} <= table_names(con)
     # Rodar de novo não reaplica nada.
-    init_investments_db(path)
+    init_db(path)
 
 
 def test_currency_assets_for_fx_are_seeded(con):

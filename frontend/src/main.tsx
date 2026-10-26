@@ -1,12 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+// Ordem do MASTER §2: tokens → fontes → base; cada componente traz o próprio CSS.
+import "./styles/tokens.css";
+import "./styles/fonts.css";
+import "./styles/base.css";
+import App from "./app/App";
+import { applyTheme, readTheme } from "./app/theme";
 
-const client = new QueryClient();
+applyTheme(readTheme());
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={client}>
-      <main><h1>TomorrowPath</h1></main>
-    </QueryClientProvider>
+    <App />
   </StrictMode>,
 );

@@ -36,7 +36,8 @@ CREATE INDEX category_parent ON category(parent_id);
 CREATE TABLE invoice (
     id INTEGER PRIMARY KEY,
     account_id INTEGER NOT NULL REFERENCES account(id),
-    competence_month TEXT NOT NULL CHECK (competence_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'),
+    competence_month TEXT NOT NULL CHECK (competence_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+        AND substr(competence_month, 6) BETWEEN '01' AND '12'),
     closes_on TEXT NOT NULL,
     due_on TEXT NOT NULL,
     informed_total_cents INTEGER
@@ -61,7 +62,8 @@ CREATE TABLE installment_purchase (
     total_count INTEGER NOT NULL CHECK (total_count >= 1),
     total_cents INTEGER CHECK (total_cents IS NULL OR typeof(total_cents) = 'integer'),
     quality TEXT NOT NULL CHECK (quality IN ('informado', 'estimado')),
-    first_month TEXT CHECK (first_month IS NULL OR first_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'),
+    first_month TEXT CHECK (first_month IS NULL OR first_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+        AND substr(first_month, 6) BETWEEN '01' AND '12'),
     cancelled_at TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -72,20 +74,34 @@ CREATE TABLE installment (
     id INTEGER PRIMARY KEY,
     purchase_id INTEGER NOT NULL REFERENCES installment_purchase(id),
     number INTEGER NOT NULL CHECK (number >= 1),
-    expected_month TEXT NOT NULL CHECK (expected_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'),
+    expected_month TEXT NOT NULL CHECK (expected_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+        AND substr(expected_month, 6) BETWEEN '01' AND '12'),
     expected_amount_cents INTEGER NOT NULL CHECK (typeof(expected_amount_cents) = 'integer'),
     quality TEXT NOT NULL CHECK (quality IN ('informado', 'estimado')),
     state TEXT NOT NULL CHECK (state IN ('prevista', 'lancada', 'cancelada')),
     UNIQUE (purchase_id, number)
 );
 CREATE INDEX installment_month ON installment(expected_month, state);
+-- 1 <= number <= total_count: o limite superior cruza tabelas, por isso é trigger e não CHECK.
+CREATE TRIGGER installment_number_within_total BEFORE INSERT ON installment
+    WHEN NEW.number > (SELECT total_count FROM installment_purchase WHERE id = NEW.purchase_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Parcela fora do total da compra.');
+END;
+CREATE TRIGGER installment_number_within_total_update BEFORE UPDATE OF number, purchase_id
+    ON installment
+    WHEN NEW.number > (SELECT total_count FROM installment_purchase WHERE id = NEW.purchase_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Parcela fora do total da compra.');
+END;
 
 -- "transaction" é palavra reservada: sempre entre colchetes ou aspas no SQL.
 CREATE TABLE [transaction] (
     id INTEGER PRIMARY KEY,
     account_id INTEGER NOT NULL REFERENCES account(id),
     posted_on TEXT NOT NULL,
-    competence_month TEXT NOT NULL CHECK (competence_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'),
+    competence_month TEXT NOT NULL CHECK (competence_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+        AND substr(competence_month, 6) BETWEEN '01' AND '12'),
     amount_cents INTEGER NOT NULL CHECK (typeof(amount_cents) = 'integer'),
     kind TEXT NOT NULL CHECK (kind IN ('receita', 'despesa', 'estorno', 'transferencia')),
     description_original TEXT NOT NULL,
@@ -124,7 +140,9 @@ CREATE TABLE [transaction] (
     CHECK (reversal_of_id IS NULL OR reversal_of_id <> id),
     CHECK (iof_of_id IS NULL OR iof_of_id <> id),
     CHECK ((original_currency IS NULL) = (original_minor_units IS NULL)),
-    CHECK ((original_minor_units IS NULL) = (original_scale IS NULL))
+    CHECK ((original_minor_units IS NULL) = (original_scale IS NULL)),
+    -- NULL é distinto no índice único: FITID sem namespace nunca seria deduplicado.
+    CHECK (fitid IS NULL OR external_namespace IS NOT NULL)
 );
 -- FITID ativo é único por conta e namespace do arquivo (ADR-05); conteúdo é só índice de candidatos.
 CREATE UNIQUE INDEX transaction_fitid_active
@@ -159,6 +177,20 @@ CREATE TABLE transfer (
         OR out_transaction_id <> in_transaction_id)
 );
 CREATE INDEX transfer_invoice ON transfer(invoice_id);
+-- Uma transação é ponta de no máximo uma transferência, em qualquer dos lados.
+CREATE TRIGGER transfer_leg_once BEFORE INSERT ON transfer
+    WHEN EXISTS (SELECT 1 FROM transfer
+        WHERE in_transaction_id = NEW.out_transaction_id OR out_transaction_id = NEW.in_transaction_id)
+BEGIN
+    SELECT RAISE(ABORT, 'A transação já é ponta de outra transferência.');
+END;
+CREATE TRIGGER transfer_leg_once_update BEFORE UPDATE OF out_transaction_id, in_transaction_id
+    ON transfer
+    WHEN EXISTS (SELECT 1 FROM transfer WHERE id <> NEW.id
+        AND (in_transaction_id = NEW.out_transaction_id OR out_transaction_id = NEW.in_transaction_id))
+BEGIN
+    SELECT RAISE(ABORT, 'A transação já é ponta de outra transferência.');
+END;
 
 -- Conjunto inicial em pt-BR (01 F-10): categorias do apêndice do brief, mais "Taxas › IOF"
 -- (R01 §3.2) e duas de receita. O dono renomeia ou arquiva pela API.

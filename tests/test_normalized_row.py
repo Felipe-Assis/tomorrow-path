@@ -121,3 +121,20 @@ def test_effective_exchange_rate_prefers_the_informed_one():
         description_normalized="IOF COMPRA INTERNACIONAL",
     )
     assert effective_exchange_rate(domestic) is None
+
+
+@pytest.mark.parametrize("rate", ["NaN", "Infinity", "-5", "0", "5e0", "5_46", "5,46"])
+def test_row_refuses_rate_that_is_not_a_positive_finite_plain_decimal(rate):
+    with pytest.raises(ValueError):
+        dataclasses.replace(steam(), exchange_rate_decimal=rate)
+
+
+def test_row_refuses_rate_without_original_currency():
+    with pytest.raises(ValueError):
+        NormalizedRow(
+            posted_on=date(2026, 10, 20),
+            amount_cents=-437,
+            description_original="IOF COMPRA INTERNACIONAL",
+            description_normalized="IOF COMPRA INTERNACIONAL",
+            exchange_rate_decimal="5.46",
+        )

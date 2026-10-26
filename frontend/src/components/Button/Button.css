@@ -1,0 +1,56 @@
+/* Origem: design-system/tomorrow-path/ui-kit.css, seção "Botão", 26/10/2026; mesma estrutura do
+   Button do Gaming Room (gaming-room@07eab5c, frontend/src/components/Button). */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  font-size: var(--step-0);
+  line-height: var(--leading-tight);
+  text-decoration: none; /* <a class="button"> não herda o sublinhado do link (F1a, F1c, F1d) */
+  cursor: pointer;
+}
+/* Número ou trecho em <span> sem classe junto do texto ("Revisar as <span>3</span>"): o span entra no
+   mesmo texto, para o gap do flex não virar um espaço duplo. :where() deixa qualquer classe vencer. */
+:where(.button > span:not([class])) {
+  display: contents;
+}
+.button--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.button--primary:hover {
+  background: var(--accent-strong);
+}
+.button--secondary {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.button--secondary:hover,
+.button--ghost:hover {
+  background: var(--surface-3);
+}
+.button--ghost {
+  color: var(--accent-text);
+}
+.button[aria-pressed="true"] {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+.button--danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}

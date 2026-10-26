@@ -5,12 +5,11 @@ Dinheiro é `StrictInt` em centavos: float, texto e bool são recusados na valid
 """
 
 from datetime import date
-from decimal import Decimal, InvalidOperation
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
-from core.money.cents import JS_SAFE_MAX
+from core.money.cents import JS_SAFE_MAX, exchange_rate_text
 from core.money.types import (
     AccountKind,
     CategorySource,
@@ -31,6 +30,13 @@ Day = Annotated[int, Field(ge=1, le=31)]
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+def not_null(value: object) -> object:
+    """Nos `Patch`, campo omitido é "não mexer"; `null` explícito só vale em coluna anulável."""
+    if value is None:
+        raise ValueError("Este campo não aceita nulo.")
+    return value
 
 
 class AccountIn(Strict):
@@ -57,6 +63,10 @@ class AccountPatch(Strict):
     closing_day: Day | None = None
     due_day: Day | None = None
     archived: bool | None = None
+
+    _required = field_validator(
+        "name", "kind", "currency", "opening_balance_cents", "opening_date", mode="before"
+    )(not_null)
 
 
 class AccountOut(BaseModel):
@@ -88,6 +98,8 @@ class CategoryPatch(Strict):
     parent_id: StrictInt | None = None
     archived: bool | None = None
 
+    _required = field_validator("name", mode="before")(not_null)
+
 
 class CategoryOut(BaseModel):
     id: int
@@ -99,13 +111,7 @@ class CategoryOut(BaseModel):
 
 
 def decimal_text(value: str | None) -> str | None:
-    if value is None:
-        return None
-    try:
-        Decimal(value)
-    except InvalidOperation:
-        raise ValueError("Cotação precisa ser texto decimal com ponto.") from None
-    return value
+    return None if value is None else exchange_rate_text(value)
 
 
 def sign_matches(kind: TransactionKind, amount_cents: int) -> bool:
@@ -142,6 +148,8 @@ class TransactionIn(Strict):
         foreign = (self.original_currency, self.original_minor_units, self.original_scale)
         if any(part is None for part in foreign) != all(part is None for part in foreign):
             raise ValueError("Moeda original exige código, valor e escala.")
+        if self.exchange_rate_decimal is not None and self.original_currency is None:
+            raise ValueError("Cotação só acompanha valor em moeda original.")
         if (self.iof_cents is None) != (self.iof_mode is None):
             raise ValueError("IOF exige valor e modo.")
         return self
@@ -153,6 +161,8 @@ class TransactionPatch(Strict):
     category_id: StrictInt | None = None
     reversal_of_id: StrictInt | None = None
     iof_of_id: StrictInt | None = None
+
+    _required = field_validator("review_state", mode="before")(not_null)
 
 
 class TransactionOut(BaseModel):

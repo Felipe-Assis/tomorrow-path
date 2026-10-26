@@ -7,7 +7,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize(("switch", "steps"), [(None, 11), ("-SemE2E", 10), ("-SoDocs", 2)])
+@pytest.mark.parametrize(("switch", "steps"), [(None, 12), ("-SemE2E", 10), ("-SoDocs", 2)])
 def test_gate_runs_selected_steps_and_prints_summary(tmp_path, switch, steps):
     result = run_gate(tmp_path, switch=switch)
     assert result.returncode == 0, result.stdout + result.stderr

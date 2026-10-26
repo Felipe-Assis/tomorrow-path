@@ -1,4 +1,4 @@
-﻿# Origem: gaming-room@07eab5c, scripts/check.ps1, 2026-10-26; gate de 11 etapas e resumo fixo.
+﻿# Origem: gaming-room@07eab5c, scripts/check.ps1, 2026-10-26; gate de 12 etapas (a 12 entrou na 0.3) e resumo fixo.
 param([switch]$SemE2E, [switch]$SoDocs)
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +25,8 @@ $steps = @(
     @{ Name = 'oxlint'; Dir = $frontendDir; Command = { npm run lint } },
     @{ Name = 'build'; Dir = $frontendDir; Command = { npm run build } },
     @{ Name = 'vitest'; Dir = $frontendDir; Command = { npm test } },
-    @{ Name = 'e2e desktop'; Dir = $frontendDir; Command = { npx --no-install playwright test --project=desktop } }
+    @{ Name = 'e2e desktop'; Dir = $frontendDir; Command = { npx --no-install playwright test --project=desktop } },
+    @{ Name = 'e2e celular'; Dir = $frontendDir; Command = { npx --no-install playwright test --project=celular } }
 )
 if ($SoDocs) { $steps = @($steps[0..1]) }
 elseif ($SemE2E) { $steps = @($steps[0..9]) }

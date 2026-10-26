@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import get_conn
+from app.db import get_conn, init_db
 from app.main import create_app
 from app.services.investments import apply_batch
 from app.settings import Settings
@@ -23,7 +23,6 @@ from core.investments.types import (
     Venue,
 )
 from core.investments.valuation import FxQuote
-from tests.investments_db import init_investments_db
 
 HEADERS = {"X-TomorrowPath": "1"}
 B3 = {
@@ -74,7 +73,7 @@ USDT_ASSET_ID = 2
 @pytest.fixture
 def db_path(tmp_path):
     path = tmp_path / "inv.db"
-    init_investments_db(path)
+    init_db(path)
     return path
 
 

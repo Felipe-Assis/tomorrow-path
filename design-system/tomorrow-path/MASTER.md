@@ -128,10 +128,12 @@ conceitos próprios. Estilos globais em ordem: `tokens.css` →
    palavra, a pílula leva o objeto: "Mês fechado", "Fatura fechada", "Sala fechada". Não existe
    pílula vermelha.
 6. **Temas redefinem os mesmos tokens.** Dia em `:root`; Noite em `[data-theme="dark"]`. Nunca
-   crie um token que só existe num tema. Ajustes › Aparência oferece Dia (`data-theme="light"`),
-   Noite (`"dark"`) e **Automático**, que é o padrão: sem `data-theme`, a Noite entra por
-   `@media (prefers-color-scheme: dark)` com uma cópia exata dos blocos `[data-theme="dark"]`
-   (K4, como nas salas). Num sistema claro o TomorrowPath continua abrindo de dia. A escolha fica
+   crie um token que só existe num tema. **Dia é o padrão e a Noite só entra por escolha
+   explícita** (`03` §7; `global-constraints.md` §8). Ajustes › Aparência oferece Dia (`data-theme="light"`)
+   e Noite (`"dark"`). O app sempre marca o `<html>` com um dos dois valores, então o tema escuro do
+   sistema não troca nada. O bloco `@media (prefers-color-scheme: dark)` do `tokens.css` (cópia
+   exata dos blocos `[data-theme="dark"]`, como nas salas) só vale sem `data-theme`: é o
+   "Automático" do kit estático (`ui-kit.js`), que não faz parte do app. A escolha fica
    em `tp.theme` e é aplicada no `<head>` antes do CSS; `?theme=dark|light` vale só para captura.
    O botão "Noite" da barra troca entre as duas escolhas a partir do que está na tela; quem cuida
    dele, do grupo de Ajustes e dos links entre telas é o `ui-kit.js` (`[data-theme-toggle]`,

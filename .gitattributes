@@ -1,0 +1,5 @@
+# Cópias comparadas byte a byte com o design system: o checkout no Windows não pode trocar o fim de linha.
+design-system/tomorrow-path/tokens.css text eol=lf
+design-system/tomorrow-path/fonts/*.txt text eol=lf
+frontend/src/styles/tokens.css text eol=lf
+frontend/public/fonts/*.txt text eol=lf

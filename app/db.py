@@ -6,16 +6,19 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 _PENDING = Path(__file__).parent / "migrations" / "pending"
-# Números provisórios: o orquestrador renumera na ordem do merge (05 §7).
-_MIGRATIONS = (
+# Número provisório para a migração de dinheiro (WP 1.1); o orquestrador renumera no merge.
+_MIGRATIONS = [
     (1, _PENDING / "foundation.sql"),
     (2, _PENDING / "money.sql"),
+    # WP 1.13 e 3.5: números provisórios, renumerados pelo orquestrador no merge.
     (3, _PENDING / "investments.sql"),
-)
+    (4, _PENDING / "settings.sql"),
+    (5, _PENDING / "rooms.sql"),
+]
 
 
 def get_conn(path: Path) -> sqlite3.Connection:
-    con = sqlite3.connect(path)
+    con = sqlite3.connect(path, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA busy_timeout=5000")
     con.execute("PRAGMA journal_mode=WAL")

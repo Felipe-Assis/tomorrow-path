@@ -3,8 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from app.db import get_conn
-from tests.money_db import init_money_db
+from app.db import _MIGRATIONS, get_conn, init_db
 
 SQL_ACCOUNT = (
     "INSERT INTO account(name, kind, currency, custodian, opening_balance_cents, opening_date)"
@@ -15,7 +14,7 @@ SQL_ACCOUNT = (
 @pytest.fixture
 def con(tmp_path):
     path = tmp_path / "money.db"
-    init_money_db(path)
+    init_db(path)
     with closing(get_conn(path)) as connection:
         yield connection
 
@@ -27,9 +26,9 @@ def table_names(con):
 
 def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "money.db"
-    init_money_db(path)
+    init_db(path)
     with closing(get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {
             "account",
@@ -41,11 +40,7 @@ def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
             "installment",
         } <= table_names(con)
     # Rodar de novo não reaplica nada.
-    init_money_db(path)
-
-
-def test_no_investment_tables_yet(con):
-    assert not {"asset", "position", "price", "investment_movement"} & table_names(con)
+    init_db(path)
 
 
 def test_initial_categories_are_seeded_in_portuguese(con):
@@ -138,6 +133,9 @@ def test_fitid_is_unique_per_account_and_namespace_only_while_active(con):
     con.execute(insert, (1, "ofx:banco", "F2", None))
     con.execute(insert, (1, None, None, None))
     con.execute(insert, (1, None, None, None))
+    # FITID sem namespace nunca seria único (NULL é distinto no índice): o banco recusa.
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(insert, (1, None, "F3", None))
 
 
 def test_invoice_is_unique_per_account_and_competence_month(con):
@@ -168,6 +166,11 @@ def test_installment_is_unique_per_purchase_and_number(con):
         con.execute(insert, (2,))
     with pytest.raises(sqlite3.IntegrityError):
         con.execute(insert, (0,))
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(insert, (4,))
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("UPDATE installment SET number = 7 WHERE number = 3")
+    con.execute(insert, (1,))
 
 
 def test_transfer_needs_distinct_accounts_positive_amount_and_one_leg(con):
@@ -187,9 +190,22 @@ def test_transfer_needs_distinct_accounts_positive_amount_and_one_leg(con):
     for bad in [(1, 1, 431280, 1, None), (1, 2, -431280, 1, None), (1, 2, 431280, None, None)]:
         with pytest.raises(sqlite3.IntegrityError):
             con.execute(insert, bad)
-    # Uma transação participa de no máximo uma transferência.
+    # Uma transação participa de no máximo uma transferência, em qualquer das pontas.
     with pytest.raises(sqlite3.IntegrityError):
         con.execute(insert, (1, 2, 431280, 1, None))
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(insert, (2, 1, 431280, None, 1))
+    con.execute(
+        "INSERT INTO [transaction](account_id, posted_on, competence_month, amount_cents, kind,"
+        " description_original, description_normalized, review_state, source, content_key)"
+        " VALUES (2, '2026-11-01', '2026-11', 431280, 'transferencia', 'PAGAMENTO RECEBIDO',"
+        " 'PAGAMENTO RECEBIDO', 'revisado', 'manual', 'k2')"
+    )
+    con.execute(insert, (2, 1, 431280, None, 2))
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("UPDATE transfer SET out_transaction_id = 2 WHERE in_transaction_id = 2")
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("UPDATE transfer SET in_transaction_id = 1 WHERE out_transaction_id IS NULL")
 
 
 def test_referenced_records_cannot_be_deleted(con):
@@ -203,3 +219,37 @@ def test_referenced_records_cannot_be_deleted(con):
         con.execute("DELETE FROM account WHERE id = 1")
     with pytest.raises(sqlite3.IntegrityError):
         con.execute("INSERT INTO category(name, type, parent_id) VALUES ('Órfã', 'despesa', 999)")
+
+
+@pytest.mark.parametrize("month", ["2026-13", "2026-00", "2026-1", "202610"])
+def test_month_columns_refuse_months_outside_01_to_12(con, month):
+    con.execute(SQL_ACCOUNT, ("Nubank", "cartao", "BRL", None, 0, "2026-01-01"))
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(
+            "INSERT INTO [transaction](account_id, posted_on, competence_month, amount_cents, kind,"
+            " description_original, description_normalized, review_state, source, content_key)"
+            " VALUES (1, '2026-10-24', ?, -100, 'despesa', 'x', 'X', 'pendente', 'manual', 'k')",
+            (month,),
+        )
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(
+            "INSERT INTO invoice(account_id, competence_month, closes_on, due_on, statement_status)"
+            " VALUES (1, ?, '2026-10-24', '2026-11-01', 'aberta')",
+            (month,),
+        )
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(
+            "INSERT INTO installment_purchase(account_id, description, total_count, quality,"
+            " first_month) VALUES (1, 'AMAZON', 3, 'informado', ?)",
+            (month,),
+        )
+    con.execute(
+        "INSERT INTO installment_purchase(account_id, description, total_count, quality)"
+        " VALUES (1, 'AMAZON', 3, 'informado')"
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(
+            "INSERT INTO installment(purchase_id, number, expected_month, expected_amount_cents,"
+            " quality, state) VALUES (1, 1, ?, 15790, 'informado', 'prevista')",
+            (month,),
+        )
