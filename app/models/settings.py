@@ -2,10 +2,11 @@
 
 from typing import Literal, Self
 
-from pydantic import BaseModel, StrictBool, model_validator
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from app.models.money import Strict
 from app.models.money_limits import MoneyForecast, MoneySettingsOut, NonnegativeCents, Revision
+from app.models.sleep import Margin, SleepWindow, Weekday
 
 
 class SettingsPatch(Strict):
@@ -16,9 +17,18 @@ class SettingsPatch(Strict):
     sidebar_state: Literal["full", "rail", "hidden"] | None = None
     sidebar_side: Literal["left", "right"] | None = None
     reserve_target_cents: NonnegativeCents | None = None
+    sleep_enabled: StrictBool | None = None
+    sleep_window: dict[Weekday, SleepWindow] | None = None
+    day_window: dict[Weekday, SleepWindow] | None = None
+    short_night_min: int | None = Field(default=None, ge=1, le=1439, strict=True)
+    margin_pct: Margin | None = None
+    sky_city: Literal["Rio de Janeiro, RJ"] | None = None
 
     @model_validator(mode="after")
     def validate_changes(self) -> Self:
+        for window in (self.sleep_window, self.day_window):
+            if window and len(window) != 7:
+                raise ValueError("Preencha os sete dias da semana.")
         for name in self.model_fields_set - {"reserve_target_cents"}:
             if getattr(self, name) is None:
                 raise ValueError("Escolha um valor para o ajuste.")
@@ -39,6 +49,12 @@ class IntegrationState(BaseModel):
 
 
 class SettingsOut(MoneySettingsOut):
+    sleep_enabled: bool
+    sleep_window: dict[Weekday, SleepWindow]
+    day_window: dict[Weekday, SleepWindow]
+    short_night_min: int
+    margin_pct: Margin
+    sky_city: Literal["Rio de Janeiro, RJ"]
     theme: Literal["light", "dark"]
     keyboard_shortcuts: bool
     sidebar_state: Literal["full", "rail", "hidden"]

@@ -24,6 +24,7 @@ _MIGRATIONS = [
     (15, _PENDING / "calendar_dues.sql"),
     (16, _PENDING / "weather.sql"),
     (17, _PENDING / "goal_investments.sql"),
+    (18, _PENDING / "sleep.sql"),
 ]
 
 
