@@ -61,3 +61,4 @@ Pendências abertas:
 - Decisão do dono (26/10/2026): telas podem ser feitas pelo Claude (Opus). Para não parar enquanto faltam os extratos, o portão de fase das telas foi relaxado: 1.10 (sem leitores bancários; importação de investimentos já funciona), 2.5 (Hoje sem a Agenda do Google, que entra com a 2.1) e 3.7 começam agora; o aprendizado de uso real vem quando os dados chegarem.
 - 3.7: os e2e de metas/salas gravam capturas em ../tmp com caminho fixo (fora do outputDir). Corrigir na rodada de correção da 3.7 ou na 3.10.
 - 1.10 integrada após corrigir 2 altos e 4 médios de código e 5 médios de design, com regressões; sem segunda revisão. Baixos no relatório (faixa de valores fora do formulário de regra, barra de limite sem cor da categoria, navegação interna como lista de links).
+- 2.5 integrada após corrigir os médios de código e de design com regressões; sem segunda revisão. Hoje sem a Agenda do Google (2.1) e com o céu reservado para a 2.10.
