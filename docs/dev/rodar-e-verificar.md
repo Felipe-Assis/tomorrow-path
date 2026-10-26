@@ -73,7 +73,7 @@ $env:TOMORROW_PATH_E2E_PORT='8793'
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
 
-O script roda as 12 etapas abaixo, na ordem, e **para na primeira que falhar**, com o código de
+O script roda as 12 etapas abaixo, na ordem, e **para na primeira etapa que falhar**, com o código de
 saída dela. No fim imprime o bloco de resumo (HEAD, branch, árvore limpa, uma linha por etapa).
 É esse bloco que vai para o relatório, sem edição.
 

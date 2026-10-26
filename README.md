@@ -8,7 +8,7 @@
 App pessoal de planejamento de vida: junta dinheiro, tempo, metas e as salas (Reading Room e
 Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 
-**Estado: fase 0 (fundação).** Estão prontos a API local, o banco, a proteção de origem, o gate,
+**Estado: fase 0 (fundação).** Estão prontos: a API local, o banco, a proteção de origem, o gate,
 o design system e a casca da interface (navegação, tema Dia e Noite, estados vazios). As telas e as
 funcionalidades abaixo continuam no plano.
 
