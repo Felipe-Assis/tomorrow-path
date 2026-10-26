@@ -46,6 +46,11 @@ export function postJson<T>(path: string, body?: unknown): Promise<T> {
   return send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
+/** Upload por corpo bruto (decisão da 1.2): o arquivo vai como está, os parâmetros na query. */
+export function postFile<T>(path: string, file: Blob): Promise<T> {
+  return send(path, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+}
+
 export function putJson<T>(path: string, body?: unknown): Promise<T> {
   return send(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }

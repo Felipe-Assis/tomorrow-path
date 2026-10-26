@@ -16,6 +16,17 @@ const SYMBOLS = [
   "<symbol id=\"i-importar\" viewBox=\"0 0 24 24\"><path d=\"M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3\"/></symbol>",
   "<symbol id=\"i-cal-vencimento\" viewBox=\"0 0 24 24\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5\"/><circle cx=\"16\" cy=\"16\" r=\"6\"/><path d=\"M16 13v3l2 1\"/></symbol>",
   "<symbol id=\"i-cal-fatura-fecha\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"5\" width=\"15\" height=\"14\" rx=\"2\"/><path d=\"M2 10h15M6 15h4M22 3v18\"/></symbol>",
+  "<symbol id=\"i-entrada\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 8v8M8 12h8\"/></symbol>",
+  "<symbol id=\"i-saida\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 12h8\"/></symbol>",
+  "<symbol id=\"i-parcela\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M9 6v12M15 6v12\"/></symbol>",
+  "<symbol id=\"i-estorno\" viewBox=\"0 0 24 24\"><path d=\"m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-4\"/></symbol>",
+  "<symbol id=\"i-cambio\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 9h8l-3-3M16 15H8l3 3\"/></symbol>",
+  "<symbol id=\"i-atencao\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5v5.5M12 16.4v.1\"/></symbol>",
+  "<symbol id=\"i-revisado\" viewBox=\"0 0 24 24\"><path d=\"M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6\"/></symbol>",
+  "<symbol id=\"i-importado\" viewBox=\"0 0 24 24\"><path d=\"M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4\"/></symbol>",
+  "<symbol id=\"i-arquivo\" viewBox=\"0 0 24 24\"><path d=\"M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3.5V8h4.5\"/></symbol>",
+  "<symbol id=\"i-banco\" viewBox=\"0 0 24 24\"><path d=\"M3 9.5 12 4l9 5.5M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7M3 20.5h18\"/></symbol>",
+  "<symbol id=\"i-chevron\" viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/></symbol>",
 ].join("");
 
 export type IconName =
@@ -31,7 +42,18 @@ export type IconName =
   | "i-erro"
   | "i-importar"
   | "i-cal-vencimento"
-  | "i-cal-fatura-fecha";
+  | "i-cal-fatura-fecha"
+  | "i-entrada"
+  | "i-saida"
+  | "i-parcela"
+  | "i-estorno"
+  | "i-cambio"
+  | "i-atencao"
+  | "i-revisado"
+  | "i-importado"
+  | "i-arquivo"
+  | "i-banco"
+  | "i-chevron";
 
 /** Folha de símbolos, uma vez por página, no topo da casca. O HTML injetado é só a constante
  *  acima, escrita neste arquivo; nenhum dado de fora entra aqui. */
