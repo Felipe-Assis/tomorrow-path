@@ -31,6 +31,7 @@ class TaskCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     client_id: UUID = Field(default_factory=uuid4)
     title: Title
+    area_id: Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)] | None = None
     planned_on: CivilDate | None = None
     due_on: CivilDate | None = None
     estimate_min: Estimate | None = None
@@ -41,6 +42,7 @@ class TaskPatch(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     expected_revision: Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
     title: Title | None = None
+    area_id: Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)] | None = None
     planned_on: CivilDate | None = None
     due_on: CivilDate | None = None
     state: TaskState | None = None
@@ -59,6 +61,7 @@ class Task(BaseModel):
     id: int
     client_id: UUID
     title: str
+    area_id: int | None
     planned_on: date | None
     due_on: date | None
     state: TaskState
@@ -87,9 +90,15 @@ def create_task(path: Path, body: TaskCreate) -> tuple[Task, bool]:
             return Task.model_validate(dict(existing)), False
         now = datetime.now(UTC).isoformat()
         fields = body.model_dump(mode="json")
+        if (
+            body.area_id is not None
+            and con.execute("SELECT 1 FROM life_area WHERE id=?", (body.area_id,)).fetchone()
+            is None
+        ):
+            raise api_error(404, "area_not_found", "Área não encontrada.")
         cursor = con.execute(
             "INSERT INTO task (client_id,title,planned_on,due_on,estimate_min,actual_min,"
-            "created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            "created_at,updated_at,area_id) VALUES (?,?,?,?,?,?,?,?,?)",
             (
                 fields["client_id"],
                 fields["title"],
@@ -99,6 +108,7 @@ def create_task(path: Path, body: TaskCreate) -> tuple[Task, bool]:
                 fields["actual_min"],
                 now,
                 now,
+                fields["area_id"],
             ),
         )
         row = con.execute("SELECT * FROM task WHERE id=?", (cursor.lastrowid,)).fetchone()
@@ -113,6 +123,12 @@ def patch_task(path: Path, task_id: int, body: TaskPatch) -> Task:
         if row["revision"] != body.expected_revision:
             raise api_error(409, "revision_conflict", "A tarefa mudou. Atualize antes de salvar.")
         fields = body.model_dump(mode="json", exclude_unset=True, exclude={"expected_revision"})
+        if (
+            body.area_id is not None
+            and con.execute("SELECT 1 FROM life_area WHERE id=?", (body.area_id,)).fetchone()
+            is None
+        ):
+            raise api_error(404, "area_not_found", "Área não encontrada.")
         if not fields:
             return Task.model_validate(dict(row))
         now = datetime.now(UTC).isoformat()
