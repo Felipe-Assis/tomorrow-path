@@ -6,6 +6,7 @@ import Button, { ButtonLink } from "../components/Button";
 import EmptyState, { type EmptyArt, type EmptyStateAction } from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
+import Salas from "../views/Salas";
 import { currentMonth, monthLabel, parseMonth } from "./month";
 import { applyKeys, readKeysOn } from "./theme";
 import "./routes.css";
@@ -183,7 +184,7 @@ export default function AppRoutes() {
         <Route
           key={item.path}
           path={item.path}
-          element={<PlaceholderView item={item}>{item.path === "/ajustes" && <KeysSetting />}</PlaceholderView>}
+          element={item.path === "/salas" ? <Salas /> : <PlaceholderView item={item}>{item.path === "/ajustes" && <KeysSetting />}</PlaceholderView>}
         />
       ))}
       <Route path="*" element={<NotFound />} />

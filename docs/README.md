@@ -33,6 +33,12 @@ e a galeria de telas (link no `README.md` da raiz).
 | [10-ceu-vivo.md](research/10-ceu-vivo.md) | Sol calculado localmente, escala de cor do céu, APIs gratuitas de clima (Open-Meteo recomendada) |
 | [11-sono-e-smart-band.md](research/11-sono-e-smart-band.md) | Metas de sono com evidência; 14 integrações de pulseira; recomendação |
 
+## Desenvolvimento
+
+| Arquivo | O que tem |
+|---|---|
+| [dev/rodar-e-verificar.md](dev/rodar-e-verificar.md) | Como instalar, rodar, passar o gate (`check.ps1`), portas, variáveis e onde ficam os relatórios |
+
 ## Plano
 
 | Arquivo | O que tem |
