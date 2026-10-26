@@ -23,6 +23,8 @@ EXPORT_TABLES = (
     "category",
     "category_rule",
     "finite_list",
+    "fixed_bill",
+    "fixed_bill_link",
     "goal",
     "goal_link",
     "goal_progress",

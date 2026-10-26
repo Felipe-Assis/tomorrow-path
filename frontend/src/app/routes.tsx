@@ -8,7 +8,8 @@ import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
 import Habitos from "../views/Tempo/Habitos";
 import Salas from "../views/Salas";
-import { currentMonth, monthLabel, parseMonth } from "./month";
+import Calendario from "../views/Mes/Calendario";
+import { currentMonth, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
 import { applyKeys, readKeysOn } from "./theme";
 import "./routes.css";
@@ -148,17 +149,10 @@ function KeysSetting() {
 }
 
 function MonthView() {
-  const month = parseMonth(useParams().month);
-  if (!month) return <NotFound />;
-  const { name, full } = monthLabel(month);
-  return (
-    <>
-      <PageHeader kicker="Mês" title={full.charAt(0).toUpperCase() + full.slice(1)} />
-      <EmptyState art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${name}`} action={IMPORTAR}>
-        Importe o extrato ou a fatura do mês para começar o fechamento.
-      </EmptyState>
-    </>
-  );
+  const value = useParams().month;
+  const month = parseMonth(value);
+  if (!month || month.year < 2 || month.year > 9998) return <NotFound />;
+  return <Calendario key={value} month={value!} />;
 }
 
 function NotFound() {

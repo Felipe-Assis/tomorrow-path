@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApiError, del, patchJson, postJson, putJson } from "../../../api/client";
+import type { components } from "../../../api/types";
+import Button from "../../../components/Button";
+import { centsFromText, money, shortDate } from "./format";
+
+type Calendar = components["schemas"]["CalendarOut"];
+type Bill = components["schemas"]["FixedBillOut"];
+
+export default function BillDialog({ bill, data, onClose }: { bill?: Bill; data: Calendar; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<Element | null>(document.activeElement);
+  const cache = useQueryClient();
+  const [name, setName] = useState(bill?.name ?? "");
+  const [day, setDay] = useState(String(bill?.day_of_month ?? 1));
+  const [amount, setAmount] = useState(bill ? `${Math.trunc(bill.amount_cents / 100)},${String(bill.amount_cents % 100).padStart(2, "0")}` : "");
+  const linked = data.dues.find((due) => due.fixed_bill_id === bill?.id)?.transaction_id;
+  const [transaction, setTransaction] = useState(linked ? String(linked) : "");
+  const [error, setError] = useState("");
+  const mutation = useMutation({
+    mutationFn: (action: () => Promise<unknown>) => action(),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ["calendar"] }); dialog.current?.close(); },
+  });
+  useEffect(() => {
+    dialog.current?.showModal();
+    title.current?.focus();
+    return () => {
+      // A atualização pode remover o botão Editar; restaura só depois do commit do DOM.
+      const back = opener.current;
+      if (back instanceof HTMLElement && back !== document.body && back.isConnected) back.focus();
+      else document.getElementById("add-fixed-bill")?.focus();
+    };
+  }, []);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const cents = centsFromText(amount);
+    if (!name.trim() || !/^\d+$/.test(day) || Number(day) < 1 || Number(day) > 31 || cents === null) {
+      setError("Escreva o nome, um dia de 1 a 31 e o valor, como 286,40.");
+      return;
+    }
+    const body = { name: name.trim(), day_of_month: Number(day), amount_cents: cents };
+    mutation.mutate(() => bill ? patchJson(`/api/money/fixed-bills/${bill.id}`, { ...body, expected_revision: bill.revision }) : postJson("/api/money/fixed-bills", body));
+  }
+  const entries = data.days.flatMap((day) => (day.entries ?? []).filter((item) => item.reviewed && item.kind === "despesa" && (!item.fixed_bill_id || item.fixed_bill_id === bill?.id)).map((item) => ({ ...item, date: day.date })));
+  return <dialog ref={dialog} className="sheet-dialog" aria-labelledby="bill-title" onClose={onClose} onCancel={(event) => { if (mutation.isPending) event.preventDefault(); }}>
+    <form className="sheet" onSubmit={submit} noValidate>
+      <h2 id="bill-title" className="sheet__title" ref={title} tabIndex={-1}>{bill ? "Editar conta fixa" : "Adicionar conta fixa"}</h2>
+      <label className="field">Nome da conta<input className="field__control" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required /></label>
+      <label className="field">Dia do vencimento<input className="field__control" inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} required /></label>
+      <p className="field__hint">Se o mês for mais curto, vence no último dia.</p>
+      <label className="field">Valor previsto (R$)<input className="field__control" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+      <p className="field__hint">Repete todo mês. O pagamento só aparece ao vincular uma saída revisada.</p>
+      {bill && <>
+        <label className="field">Pagamento de {data.month}<select className="field__control" value={transaction} onChange={(e) => setTransaction(e.target.value)}>
+          <option value="">Sem pagamento vinculado</option>
+          {entries.map((entry) => <option key={entry.id} value={entry.id}>{shortDate(entry.date)} · {entry.description} · {money(-entry.amount_cents)}</option>)}
+        </select></label>
+        <Button disabled={mutation.isPending} onClick={() => mutation.mutate(() => putJson(`/api/money/fixed-bills/${bill.id}/links/${data.month}`, { expected_revision: bill.revision, transaction_id: transaction ? Number(transaction) : null }))}>Salvar vínculo do pagamento</Button>
+      </>}
+      {(error || mutation.isError) && <p role="alert">{error || (mutation.error instanceof ApiError ? mutation.error.message : "Não foi possível salvar. Tente de novo.")}</p>}
+      <div className="sheet__actions">
+        <Button type="submit" variant="primary" disabled={mutation.isPending}>Salvar conta</Button>
+        {bill && <Button disabled={mutation.isPending} onClick={() => mutation.mutate(() => del(`/api/money/fixed-bills/${bill.id}?expected_revision=${bill.revision}`))}>Desativar conta</Button>}
+        <Button disabled={mutation.isPending} variant="ghost" onClick={() => dialog.current?.close()}>Cancelar</Button>
+      </div>
+      {bill && <p className="field__hint">Desativar tira as próximas ocorrências. Os pagamentos vinculados ficam no histórico.</p>}
+    </form>
+  </dialog>;
+}

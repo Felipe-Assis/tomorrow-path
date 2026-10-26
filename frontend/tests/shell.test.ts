@@ -29,9 +29,9 @@ test("rotas do MVP seguem a tabela do 03 §7", () => {
   ]);
 });
 
-// /tempo/habitos já é a tela da 2.4, com dados do servidor: testes em habitos.test.ts e e2e.
+// Hábitos e calendário têm dados do servidor; os testes de interação ficam no e2e.
 for (const pattern of [
-  "/hoje", "/hoje/encerrar", "/semana", "/mes/:month",
+  "/hoje", "/hoje/encerrar", "/semana",
   "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/:id", "/dinheiro/importar",
   "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
   "/tempo/agenda", "/tempo/tarefas",
@@ -54,6 +54,14 @@ for (const pattern of [
     expect(texto(html)).not.toMatch(proibidos);
   });
 }
+
+test("calendário espera dados do servidor sem inventar valores", () => {
+  const html = render("/mes/2026-10");
+  expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+  expect(html).toContain('<p role="status">Carregando o calendário…</p>');
+  expect(conteudo(html).replaceAll("2026", "")).not.toMatch(/\d/);
+  expect(texto(html)).not.toMatch(proibidos);
+});
 
 test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", () => {
   const html = render("/hoje");
