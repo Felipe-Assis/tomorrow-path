@@ -99,7 +99,7 @@ for (const theme of ["Dia", "Noite"]) {
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: `../tmp/ajustes-${info.project.name}-${theme}.png` });
+    await page.screenshot({ path: info.outputPath(`ajustes-${theme}.png`) });
     expect(await page.locator("main").innerText()).not.toMatch(/pede aten??o|com erro|\bfolga\b|\bmodo\b/i);
     if (info.project.name !== "celular") return;
     const small = await page.locator("main a, main button, main input, main select").evaluateAll(elements => elements.filter(el => {

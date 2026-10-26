@@ -1,101 +1,417 @@
-/* Origem: ui-kit.css (.room-door) e docs/design/drafts/salas.html (.doors, .door).
-   WP 3.3: só as portas; resumos, capas e listas entram nos WPs seguintes. */
-.salas {
-  display: grid;
-  gap: var(--space-4);
-  justify-items: start;
-}
+/* Salas (WP 3.7). Adaptado do CSS local do draft salas.html e do bloco "Porta de sala" do
+   ui-kit.css (26/10/2026): as duas portas em arco com a capa grande, os números do ano e as listas
+   em fileiras de capas. A cor da sala fica só na borda do arco e no ponto (invariante 4). */
 
-.salas__doors {
+/* --- Porta de sala (kit) --------------------------------------------------------------------- */
+.room-door {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
-  width: 100%;
-}
-
-.salas__door {
-  display: grid;
-  gap: var(--space-5);
-  justify-items: center;
-  padding: var(--space-6) var(--space-5) var(--space-4);
+  gap: var(--space-3);
   border: var(--line-strong) solid var(--room);
   border-radius: var(--radius-door);
   background: var(--surface);
   color: var(--fg);
-  text-align: center;
-  min-width: 0;
 }
-
-.salas__door--closed {
-  border-style: dashed;
-  background: var(--surface-2);
-}
-
-.salas__head,
-.salas__state {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: center;
-}
-
-.salas__name {
+.room-door__name {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  font-size: var(--step-2);
+  text-align: center;
 }
-
-.salas__dot {
-  width: var(--space-2);
-  height: var(--space-2);
-  flex: none;
+.room-door__dot {
+  width: 10px;
+  height: 10px;
   border-radius: var(--radius-full);
   background: var(--room);
 }
-
-.salas__kind,
-.salas__checked,
-.salas__notice {
+.room-door__kind {
+  display: block;
+  text-align: center;
+  font-size: var(--step--1);
   color: var(--fg-muted);
+}
+
+/* --- As duas portas: a capa é a cor da tela (N1 3.10) ---------------------------------------- */
+.doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+.door {
+  grid-template-rows: auto auto 1fr auto;
+  align-content: start;
+  padding: var(--space-6) var(--space-5) var(--space-4);
+  justify-items: center;
+  text-align: center;
+  min-width: 0;
+}
+.door__head {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+}
+.door .room-door__name {
+  font-size: var(--step-2);
+  font-weight: var(--weight-medium);
+}
+.door__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: none;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.door__now {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  width: 100%;
+}
+.door__now-text {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  width: min(100%, 320px);
+  min-width: 0;
+}
+.door__now-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.door__title {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.door__bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.door__bar i {
+  display: block;
+  height: 100%;
+  background: var(--fg);
+}
+.door__measure,
+.door__empty {
   font-size: var(--step--1);
 }
-
-.salas__checked {
-  font-variant-numeric: tabular-nums;
+.door__notice {
+  max-width: 36ch;
+  font-size: var(--step--1);
+  color: var(--fg);
 }
-
-.salas__status {
+.door__cover {
+  --cover-w: 140px;
+}
+.door__year {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  width: 100%;
+  padding-top: var(--space-2);
+  border-top: var(--line-width) solid var(--border);
+}
+.door__year div {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+}
+.door__year dt {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.door__year dd {
+  margin: 0;
+}
+.door__num {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  line-height: var(--leading-display);
+}
+.door__year dd small {
+  display: block;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.door__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.door__go .icon {
+  margin: 0 var(--space-1);
+}
+.door__pc {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  min-height: var(--target-min);
   font-size: var(--step--1);
+  color: var(--fg-muted);
 }
-
-.salas__status--open .icon {
-  color: var(--status-progress);
+/* Sala fechada: forma diferente (tracejado), fundo quieto, último dado com data, nunca zero. */
+.door--closed {
+  border-style: dashed;
+  background: var(--surface-2);
 }
-
-.salas__status--closed .icon {
-  color: var(--status-neutral);
-}
-
 .salas__notice:empty {
   display: none;
 }
 
+/* --- Listas: fileiras de capas, não linhas de texto (N1 3.10) -------------------------------- */
+.lists-area {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line-width) solid var(--fg);
+}
+.section-head h2 {
+  font-size: var(--step-1);
+}
+.lists-head .button .icon {
+  margin-right: var(--space-1);
+}
+.lists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-6);
+}
+.list {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+.list__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.list__title {
+  font-size: var(--step-1);
+}
+.list__title a,
+.list__more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+}
+.list__title a {
+  color: var(--fg);
+}
+.list__count {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.list__more {
+  font-size: var(--step--1);
+}
+.row {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.row li {
+  flex: 0 0 72px;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  scroll-snap-align: start;
+}
+.mini-cover {
+  position: relative;
+  display: grid;
+  align-content: start;
+  width: 72px;
+  height: 100px;
+  padding: var(--space-1);
+  border-radius: 3px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+}
+.mini-cover > .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--fg-muted);
+}
+.mini-cover--concluido {
+  background: var(--surface-3);
+}
+.mini-cover--desisti {
+  background: repeating-linear-gradient(135deg, var(--surface-3) 0 3px, var(--surface-2) 3px 8px);
+}
+.mini-cover__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.mini-cover__badge .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--status-neutral);
+}
+.mini-cover--concluido .mini-cover__badge .icon {
+  color: var(--status-done);
+}
+.mini-cover--em_andamento .mini-cover__badge .icon {
+  color: var(--status-progress);
+}
+.row__state {
+  font-size: var(--step--1);
+  line-height: 1.2;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.row__state b {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+
+/* --- Página da lista ------------------------------------------------------------------------- */
+.list-page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.list-items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(9rem, auto) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.list-item .mini-cover {
+  width: 48px;
+  height: 66px;
+}
+.list-item__text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.list-item__text .muted {
+  font-size: var(--step--1);
+}
+.list-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  max-width: var(--measure);
+}
+.list-add .field {
+  flex: 1 1 14rem;
+}
+
+/* --- Responsivo (N1 §4.3) --------------------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .door {
+    padding: var(--space-5) var(--space-3) var(--space-4);
+  }
+  .door__cover {
+    --cover-w: 120px;
+  }
+}
 @media (max-width: 719px) {
-  .salas__doors {
+  .doors {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
-
-  .salas__door {
-    padding: var(--space-6) var(--space-3) var(--space-3);
+  .door {
+    grid-template-rows: auto;
+    padding: var(--space-5) var(--space-3) var(--space-3);
   }
-
-  .salas__link {
+  .door__now {
+    grid-template-columns: 104px minmax(0, 1fr);
+    justify-items: start;
+    text-align: left;
+    align-items: center;
+  }
+  .door__now-text {
+    justify-items: start;
+  }
+  .door__cover {
+    --cover-w: 104px;
+  }
+  .door__year {
+    justify-content: space-between;
+  }
+  .door__year div {
+    justify-items: start;
+  }
+  .door__actions,
+  .door__actions .button {
     width: 100%;
+  }
+  .door__actions .button {
     justify-content: center;
+  }
+  .lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .list-item__state,
+  .list-item .button {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1800px) {
+  .door__cover {
+    --cover-w: 180px;
+  }
+  .door {
+    padding: var(--space-7) var(--space-6) var(--space-5);
   }
 }

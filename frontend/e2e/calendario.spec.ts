@@ -41,7 +41,7 @@ test("calendário mantém ciclo, vencimentos e detalhe acessíveis", async ({ pa
         .map((el) => el.textContent));
       expect(small).toEqual([]);
     }
-    await page.screenshot({ path: `../tmp/calendar-${info.project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`calendar-${theme}.png`), fullPage: true });
   }
 });
 

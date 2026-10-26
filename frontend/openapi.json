@@ -15367,9 +15367,21 @@
               "closed",
               "incompatible",
               "error",
+              "reader_not_found",
               "unknown"
             ],
             "title": "State"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "message": {
             "anyOf": [
@@ -15449,6 +15461,7 @@
           "reader_id",
           "year",
           "state",
+          "title",
           "message",
           "last_consultation",
           "fetched_at",
@@ -17570,6 +17583,11 @@
             },
             "type": "array",
             "title": "Missing"
+          },
+          "calendar_coverage": {
+            "type": "boolean",
+            "title": "Calendar Coverage",
+            "default": false
           }
         },
         "type": "object",
@@ -22743,6 +22761,7 @@
         "properties": {
           "reader_id": {
             "type": "integer",
+            "maximum": 9007199254740991.0,
             "minimum": 1.0,
             "title": "Reader Id"
           }
@@ -26355,6 +26374,34 @@
             },
             "type": "array",
             "title": "Missing"
+          },
+          "goal_task_minutes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Goal Task Minutes"
+          },
+          "goal_effort_minutes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Goal Effort Minutes"
           }
         },
         "type": "object",
@@ -26366,7 +26413,9 @@
           "available_minutes",
           "missing_minutes",
           "remaining_minutes",
-          "missing"
+          "missing",
+          "goal_task_minutes",
+          "goal_effort_minutes"
         ],
         "title": "WeekFit"
       },

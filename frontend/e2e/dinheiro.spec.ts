@@ -500,7 +500,7 @@ for (const theme of ["light", "dark"] as const) {
           expect(box!.height).toBeGreaterThanOrEqual(44);
         }
       }
-      await page.screenshot({ path: `../tmp/dinheiro-${screen}-${info.project.name}-${theme}.png`, fullPage: true });
+      await page.screenshot({ path: info.outputPath(`dinheiro-${screen}-${theme}.png`), fullPage: true });
     });
   }
 }

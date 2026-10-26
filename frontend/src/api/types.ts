@@ -1962,7 +1962,9 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "open" | "closed" | "incompatible" | "error" | "unknown";
+            state: "open" | "closed" | "incompatible" | "error" | "reader_not_found" | "unknown";
+            /** Title */
+            title: string | null;
             /** Message */
             message: string | null;
             /** Last Consultation */
@@ -2649,6 +2651,11 @@ export interface components {
             };
             /** Missing */
             missing: string[];
+            /**
+             * Calendar Coverage
+             * @default false
+             */
+            calendar_coverage: boolean;
         };
         /** GoalHistory */
         GoalHistory: {
@@ -5151,6 +5158,14 @@ export interface components {
             remaining_minutes: number | null;
             /** Missing */
             missing: string[];
+            /** Goal Task Minutes */
+            goal_task_minutes: {
+                [key: string]: number | null;
+            };
+            /** Goal Effort Minutes */
+            goal_effort_minutes: {
+                [key: string]: number | null;
+            };
         };
         /** Decision */
         app__services__rituals__day_close__Decision: {

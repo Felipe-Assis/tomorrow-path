@@ -53,7 +53,7 @@ for (const theme of ["light", "dark"]) {
     await region.getByRole("button", { name: "Salvar investimentos da reserva" }).click();
     await expect(region.getByRole("status")).toContainText("Investimentos da reserva salvos.");
     expect(saved).toBe(true);
-    await page.screenshot({ path: `../tmp/goal-portfolio-${info.project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`goal-portfolio-${theme}.png`), fullPage: true });
   });
 }
 

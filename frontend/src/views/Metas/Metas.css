@@ -1,0 +1,740 @@
+/* Metas, lista e detalhe (WP 3.7). Adaptado do CSS local dos drafts metas.html e metas-detalhe.html
+   (26/10/2026): barra de horas por semana, linhas por área, mini percurso e o percurso do detalhe.
+   As larguras vêm do dado (--share, --total, --free, --p, --pace). Blocos do kit em Kit.css. */
+
+/* Meta sem capa: o ícone da área da vida num quadrado com a cor dela (invariante 20). */
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--cover-w, 48px);
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  border: var(--line-width) solid var(--cat, var(--border-strong));
+  background: var(--cat-wash, var(--surface-2));
+  color: var(--fg);
+}
+.tile .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* --- Palco: horas por semana ---------------------------------------------------------------- */
+.cap {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+.cap__labels {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: var(--line-strong);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cap__label {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+  --cover-w: 44px;
+}
+.cap__name {
+  min-width: 0;
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.cap__name b {
+  display: block;
+  font-size: var(--step-1);
+  font-family: var(--font-display);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+.cap__name .icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 2px;
+}
+.cap__track {
+  position: relative;
+}
+.cap .class-bar {
+  height: 56px;
+}
+/* O que sobra das horas livres fica sem cor: só o contorno da faixa. */
+.cap__rest {
+  flex: var(--share) 1 0;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 var(--line-width) var(--border);
+}
+/* O que passa das horas livres (invariante 21): hachura da superfície e contorno de 2 px em --fg. */
+.cap__over {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--free) / var(--total) * 100%);
+  right: 0;
+  height: 56px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface) 6px 10px);
+  box-shadow: inset 0 0 0 var(--line-strong) var(--fg);
+}
+.cap__line {
+  pointer-events: none;
+  position: absolute;
+  bottom: -10px;
+  left: calc(var(--free) / var(--total) * 100%);
+  height: calc(56px + 20px);
+  border-left: var(--line-strong) solid var(--fg);
+}
+.cap__axis {
+  position: relative;
+  height: 40px;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+.cap__tick {
+  position: absolute;
+  top: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.cap__tick .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--fg);
+}
+.cap__tick--zero {
+  left: 0;
+}
+.cap__tick--free {
+  left: calc(var(--free) / var(--total) * 100%);
+  transform: translateX(-50%);
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+}
+.cap__tick--end {
+  transform: translateX(-100%);
+}
+.cap__tick--over {
+  right: 0;
+  color: var(--fg);
+}
+.cap-money b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.cap-note {
+  flex-basis: 100%;
+}
+.cap-table[open] {
+  flex: 1 1 100%;
+}
+.goals-stage,
+.goals-stage .stage__foot,
+.cap-table {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* --- Apoio: metas por área ------------------------------------------------------------------ */
+.areas {
+  display: grid;
+  gap: var(--space-5);
+}
+.areas:focus {
+  outline: none;
+}
+.area__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line-strong) solid var(--cat, var(--fg));
+}
+.area__head h2 {
+  font-size: var(--step-1);
+}
+.area__count {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.goal-list {
+  display: grid;
+  gap: 0 var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-list > li {
+  container-type: inline-size;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.goal-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--img-w, 48px) minmax(0, 1fr);
+  grid-template-areas: "img name" "img status" "img prog";
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) 0;
+  --cover-w: var(--img-w, 48px);
+}
+.goal-row > .room-cover,
+.goal-row > .tile {
+  grid-area: img;
+  align-self: start;
+}
+.goal-row__name {
+  grid-area: name;
+  min-width: 0;
+}
+.goal-row__name h3 {
+  font-size: var(--step-1);
+}
+.goal-row__name h3 a {
+  color: var(--fg);
+  text-decoration-color: var(--border-strong);
+}
+/* A linha inteira é o alvo do link (44 px no celular, invariante 16). */
+.goal-row__name h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.goal-row__when {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+/* O link de Investimentos fica por cima do alvo da linha. */
+.goal-row__extra {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+.goal-row__prog {
+  grid-area: prog;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.goal-row__count {
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+.goal-row > .status-pill {
+  grid-area: status;
+  justify-self: start;
+  white-space: normal;
+  max-width: 100%;
+}
+.goal-row--paused .goal-row__name,
+.goal-row--paused .goal-row__prog {
+  color: var(--fg-muted);
+}
+/* Mini percurso: feito cheio, à frente tracejado, "aqui" como ponto e o ritmo como risco. */
+.mini {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 14px;
+}
+.mini::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0 auto;
+  border-top: var(--line-strong) dashed var(--path-ahead);
+}
+.mini__done {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: calc(var(--p) * 100%);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--path-done);
+}
+.mini__here {
+  position: absolute;
+  top: 1px;
+  left: calc(var(--p) * 100% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: var(--line-strong) solid var(--path-done);
+}
+.mini__pace {
+  position: absolute;
+  top: -2px;
+  left: calc(var(--pace) * 100%);
+  height: 18px;
+  border-left: var(--line-strong) dotted var(--path-pace);
+}
+.mini__end {
+  position: absolute;
+  right: -2px;
+  top: 2px;
+  width: 16px;
+  height: 8px;
+  border-radius: 16px 16px 0 0;
+  background: var(--horizon-sun);
+}
+.goal-row--paused .mini__done {
+  background: var(--path-ahead);
+}
+@container (min-width: 640px) {
+  .goal-row {
+    grid-template-columns: var(--img-w, 48px) minmax(0, 1fr) minmax(0, 1.4fr) 15em;
+    grid-template-areas: "img name prog status";
+    gap: var(--space-4);
+  }
+  .goal-row > .status-pill {
+    justify-self: end;
+  }
+}
+.areas__new .button .icon {
+  margin-right: var(--space-1);
+}
+.done-list summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.done-list ul {
+  display: grid;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.done-list li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+.done-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+
+/* --- Folha da meta -------------------------------------------------------------------------- */
+.goal-sheet__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+.goal-sheet__cost {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* --- Movimento: o gesto do protagonista, a barra crescendo uma vez -------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .cap__bar {
+    animation: cap-grow var(--motion-slow) var(--ease-out) 200ms both;
+    transform-origin: left center;
+  }
+}
+@keyframes cap-grow {
+  from {
+    transform: scaleX(0.6);
+    opacity: 0;
+  }
+}
+
+/* --- Responsivo (N1 §4.3) ------------------------------------------------------------------- */
+@media (min-width: 1800px) {
+  .goal-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --img-w: 64px;
+  }
+}
+@media (min-width: 720px) and (max-width: 1399px) {
+  .goal-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1023px) {
+  .cap__label {
+    flex-direction: column;
+    align-items: start;
+    gap: var(--space-1);
+  }
+}
+@media (max-width: 719px) {
+  /* Coluna estreita demais para o nome: as etiquetas viram uma lista acima da faixa. */
+  .cap__labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+  .cap__label {
+    flex-direction: row;
+    align-items: center;
+    --cover-w: 32px;
+  }
+  .cap__axis {
+    height: 56px;
+  }
+  .cap__tick--over {
+    top: calc(var(--space-2) + 1.5em);
+  }
+  .cap__name b {
+    font-size: var(--step-0);
+  }
+  .cap .class-bar,
+  .cap__over {
+    height: 44px;
+  }
+  .cap__line {
+    height: calc(44px + 20px);
+  }
+  .cap__tick--free {
+    transform: translateX(calc(-100% - var(--space-1)));
+  }
+  .cap-table {
+    order: 1;
+  }
+  .cap-money {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+
+/* --- Detalhe: o percurso até o horizonte (draft metas-detalhe.html) ------------------------- */
+.path {
+  position: relative;
+  height: 360px;
+  padding: 0;
+  background: var(--surface-2);
+}
+.path__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.path__hill--far {
+  fill: var(--colina-longe);
+}
+.path__hill--mid {
+  fill: var(--colina-meio);
+}
+.path__hill--near {
+  fill: var(--colina-perto);
+}
+.path__sun {
+  fill: var(--aurora-soft);
+}
+.path__done,
+.path__ahead {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.path__done {
+  stroke: var(--path-done);
+  stroke-width: 8;
+}
+.path__ahead {
+  stroke: var(--path-ahead);
+  stroke-width: 4;
+  stroke-dasharray: 10 8;
+}
+.path__tag,
+.path__here {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+}
+.path__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  transform: translate(-10%, calc(-100% - var(--space-2)));
+}
+.path__tag small {
+  color: var(--fg-muted);
+  font-size: inherit;
+}
+.path__tag--below {
+  transform: translate(-50%, var(--space-3));
+}
+.path__tag--end {
+  transform: translate(-60%, calc(-100% - var(--space-5)));
+}
+.path__here {
+  transform: translate(-50%, -50%);
+}
+.path__dot {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 4px solid var(--path-done);
+}
+.path__tag--here {
+  left: 100%;
+  top: 0;
+  font-weight: var(--weight-semibold);
+  transform: translate(var(--space-2), -20%);
+}
+.path__stone {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--aurora-soft);
+  box-shadow: 0 0 0 var(--line-width) var(--fg);
+}
+.path__stone--ahead {
+  background: var(--surface);
+}
+.path-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.path-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.path-key__done,
+.path-key__ahead {
+  width: 24px;
+  border-top: 4px solid var(--fg);
+}
+.path-key__ahead {
+  border-top: 2px dashed var(--fg);
+}
+.path-key__stone {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--aurora-soft);
+  box-shadow: 0 0 0 var(--line-width) var(--fg);
+}
+.path-table[open] {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+/* --- Detalhe: apoio ------------------------------------------------------------------------- */
+.apoio {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+.apoio__item h2 {
+  margin-bottom: var(--space-2);
+  font-size: var(--step-1);
+}
+.reading-now__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  --cover-w: 48px;
+}
+.room-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--room);
+}
+.asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0 0 var(--space-3);
+}
+.asks dt {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.asks dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-variant-numeric: tabular-nums;
+}
+.asks dd small {
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.fits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.more-calc {
+  margin-top: var(--space-2);
+  font-size: var(--step--1);
+}
+.more-calc p {
+  margin-top: var(--space-2);
+}
+.rows {
+  display: grid;
+  margin: 0 0 var(--space-2);
+}
+.rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.rows dt {
+  color: var(--fg-muted);
+}
+.rows dd {
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: right;
+}
+.rows dd a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+.marks ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.marks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  border-bottom: var(--line-width) solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.marks .icon {
+  color: var(--fg-muted);
+}
+.goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--line-width) solid var(--border);
+}
+.goal-more summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.goal-more ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-more .button .icon {
+  margin-right: var(--space-1);
+}
+.goal-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 0;
+}
+@media (min-width: 1800px) {
+  .apoio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 719px) {
+  /* A trilha do rótulo ("Metas ›") é alvo de toque: 44 px nos dois sentidos (invariante 16). */
+  .headline__kicker a {
+    justify-content: center;
+    min-width: var(--target-min);
+  }
+  .path {
+    height: 260px;
+    margin-inline: calc(-1 * var(--gutter));
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .path__tag--below small,
+  .path__tag:not(.path__tag--here):not(.path__tag--end) small {
+    display: none;
+  }
+  .path__tag--end {
+    left: auto;
+    right: var(--space-2);
+    transform: translateY(calc(-100% - var(--space-3)));
+  }
+  .path__tag--here {
+    left: auto;
+    right: var(--space-2);
+    transform: translateY(-20%);
+  }
+  .path__tag--here small {
+    display: none;
+  }
+  .path__here--start .path__tag--here {
+    left: 100%;
+    right: auto;
+    transform: translate(var(--space-2), -20%);
+  }
+  .path-key,
+  .marks {
+    display: none;
+  }
+  .apoio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

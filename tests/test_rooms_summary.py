@@ -279,9 +279,9 @@ def test_failure_preserves_last_valid_snapshot_and_timestamps(api, failure, stat
     assert result["fetched_at"] == first["fetched_at"]
     assert result["last_attempt_at"] != first["last_attempt_at"]
     assert result["stale"] is True
-    assert "última consulta em" in result["last_consultation"]
+    assert result["last_consultation"] == "última consulta às 09:30"
     if failure == "version":
-        assert "Sala com versão incompatível" in result["message"]
+        assert result["title"] == "Sala com versão incompatível"
     assert "payload-sintetico-confidencial" not in str(result) + caplog.text
     unknown = next(m for m in result["payload"]["year"]["measures"] if m["quality"] == "unknown")
     assert unknown["value"] is None
@@ -296,9 +296,9 @@ def test_closed_without_cache_has_no_numbers(api):
     response[0] = fail
     result = refresh(client).json()
     assert result["payload"] is None and result["fetched_at"] is None
+    assert result["title"] == "Sala fechada"
     assert result["message"] == (
-        "Sala fechada · O Reading Room não está rodando. Quando ele abrir, "
-        "o que você está lendo aparece aqui."
+        "O Reading Room não está rodando. Quando ele abrir, o que você está lendo aparece aqui."
     )
 
 
@@ -364,3 +364,94 @@ def test_validation_and_mutation_guard_prevent_requests(api):
             == 422
         )
     assert calls == []
+
+
+# Follow-ups da revisão da 3.5 (M1, B1 a B4), corrigidos na 3.7.
+
+
+def test_dates_are_relative_in_sao_paulo(api):
+    client, _, clock, _, response = api
+    refresh(client)  # 26/10 às 09:30 em São Paulo
+    opened = client.get("/api/rooms/reading/summary?year=2026").json()
+    assert opened["last_consultation"] == "última consulta às 09:30"
+    assert opened["title"] is None and opened["message"] is None
+
+    def closed(request):
+        raise httpx.ConnectError("teste", request=request)
+
+    response[0] = closed
+    clock[0] += timedelta(days=1)
+    result = refresh(client).json()
+    assert result["title"] == "Sala fechada"
+    assert result["message"] == (
+        "O Reading Room não está rodando. Estes dados são da última consulta, ontem às 09:30."
+    )
+    assert result["last_consultation"] == "última consulta ontem às 09:30"
+    response[0] = lambda request: httpx.Response(500)
+    clock[0] += timedelta(days=4)
+    result = refresh(client).json()
+    assert result["title"] is None
+    assert result["message"] == (
+        "O Reading Room respondeu com erro. Mostrando a última leitura, de 26/10."
+    )
+    assert result["last_consultation"] == "última consulta em 26/10"
+
+
+def test_relative_moment_ranges():
+    from app.services.rooms import relative_moment
+
+    now = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)  # 09:00 em São Paulo
+    assert relative_moment(datetime(2026, 1, 1, 3, 30, tzinfo=UTC), now) == "hoje às 00:30"
+    assert relative_moment(datetime(2026, 1, 1, 2, 30, tzinfo=UTC), now) == "ontem às 23:30"
+    assert relative_moment(datetime(2025, 12, 30, 12, 0, tzinfo=UTC), now) == "30/12/2025"
+    later = datetime(2026, 10, 26, 12, 0, tzinfo=UTC)
+    assert relative_moment(datetime(2026, 3, 2, 12, 0, tzinfo=UTC), later) == "02/03"
+
+
+def test_closed_and_incompatible_titles_are_separate(api):
+    client, _, _, _, response = api
+    response[0] = lambda request: httpx.Response(200, json={"schema_version": 2})
+    result = refresh(client).json()
+    assert result["state"] == "incompatible"
+    assert result["title"] == "Sala com versão incompatível"
+    assert result["message"] == (
+        "O Reading Room respondeu num formato que o TomorrowPath não conhece. "
+        "Atualize os dois apps."
+    )
+
+
+def test_unknown_reader_has_its_own_state(api):
+    client, _, _, _, response = api
+    response[0] = lambda request: httpx.Response(404, json={"code": "reader_not_found"})
+    result = refresh(client).json()
+    assert result["state"] == "reader_not_found"
+    assert result["title"] == "Leitor não encontrado"
+    assert "leitor escolhido" in result["message"]
+    response[0] = lambda request: httpx.Response(404, json={"code": "outro"})
+    assert refresh(client, force=True).json()["state"] == "incompatible"
+    response[0] = lambda request: httpx.Response(404, text="x" * 5000)
+    assert refresh(client, force=True).json()["state"] == "incompatible"
+
+
+def test_huge_reader_id_is_validation_error(api):
+    client, _, _, calls, _ = api
+    for reader_id in [9007199254740992, 9223372036854775808]:
+        result = client.put(
+            "/api/rooms/reading/reader", json={"reader_id": reader_id}, headers=HEADERS
+        )
+        assert result.status_code == 422
+    assert calls == []
+
+
+def test_unexpected_transport_error_closes_without_leaking(api, caplog):
+    client, _, _, _, response = api
+
+    def boom(request):
+        raise RuntimeError("payload-sintetico-confidencial")
+
+    response[0] = boom
+    result = refresh(client)
+    assert result.status_code == 200
+    assert result.json()["state"] == "closed"
+    assert result.json()["error_code"] == "room_unavailable"
+    assert "payload-sintetico-confidencial" not in result.text + caplog.text

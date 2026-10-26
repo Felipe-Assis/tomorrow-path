@@ -47,15 +47,16 @@ export default function PortfolioGoal({ settings, settingsError, today }: { sett
   const opener = useRef<HTMLButtonElement>(null);
   const data = query.data;
   const percent = data?.guardado_cents != null ? Math.max(0, Math.min(100, data.guardado_cents / data.target_cents * 100)) : null;
-  return <section aria-labelledby="reserve-title">
+  // Crítica de design da 3.7: os números vêm antes das ações (manchete → dado → ação, N1 P8) e as
+  // ações ficam numa linha só; o ritmo usa a pílula com ícone (MASTER invariante 5).
+  return <section aria-labelledby="reserve-title" className="investments__reserve">
     <h2 id="reserve-title">Reserva de emergência</h2>
-    {goalId ? <ButtonLink to={`/metas/${goalId}`}>Ver a meta</ButtonLink> : <>
+    {!goalId && <>
       <p>{settings?.reserve_target_cents == null ? "Valor alvo ainda não definido." : `Valor alvo ${money(settings.reserve_target_cents)}.`}</p>
       <p>Ainda não está ligada aos investimentos.</p>
       <ButtonLink to="/ajustes#reserva-title">Ajustar o valor alvo</ButtonLink>
     </>}
     {(settingsError || query.isError) && <p role="alert">Não foi possível atualizar a reserva. {data ? "Mostrando a última leitura." : "Tente atualizar de novo."}</p>}
-    {goalId && <Button disabled={query.isFetching || editing} onClick={() => void query.refetch()}>Atualizar reserva</Button>}
     {goalId && query.isFetching && <p role="status">Carregando a reserva…</p>}
     {data && <>
       {data.guardado_cents === null ? <p>O guardado ainda está sem dado.</p> : <>
@@ -65,14 +66,20 @@ export default function PortfolioGoal({ settings, settingsError, today }: { sett
       {data.pairs.length ? <>
         <p>{data.vale_hoje_cents === null ? "O valor de hoje está sem dado." : `Hoje vale ${money(data.vale_hoje_cents)}.`} A meta conta o que você guardou.</p>
         <p className="investments__source">{data.options.filter(option => data.pairs.some(pair => key(pair) === key(option))).map(option => `${option.asset_name} · ${option.account_name}`).join("; ")}</p>
-        {data.month_saved_cents !== null && <p>{money(data.month_saved_cents)} guardados neste mês{data.month_status === "no_ritmo" ? " · No ritmo" : ""}.</p>}
+        {data.month_saved_cents !== null && <p className="investments__month">{money(data.month_saved_cents)} guardados neste mês
+          {data.month_status === "no_ritmo" && <span className="status-pill status-pill--progress"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" /></svg>No ritmo</span>}
+        </p>}
       </> : <p>Ainda não está ligada aos investimentos.</p>}
       {data.stale && <p>Sem atualização. Falta dado de um investimento ligado à reserva.</p>}
       {data.observed_at && <p className="investments__source">Última observação de {day(data.observed_at, today)}{data.quality === "estimated" ? " · estimado" : ""}.</p>}
       {data.has_crypto && <p>A parte em cripto vale mais ou menos conforme o preço.</p>}
-      <Button ref={opener} aria-expanded={editing} aria-disabled={editing} onClick={() => { if (!editing) { setSaved(false); setEditing(true); } }}>Escolher os investimentos da reserva</Button>
-      {editing && <Selection data={data} close={didSave => { setEditing(false); setSaved(!!didSave); opener.current?.focus(); }} />}
-      <p role="status">{saved ? "Investimentos da reserva salvos." : ""}</p>
     </>}
+    {goalId && <div className="investments__reserve-actions">
+      <ButtonLink to={`/metas/${goalId}`}>Ver a meta</ButtonLink>
+      {data && <Button ref={opener} aria-expanded={editing} aria-disabled={editing} onClick={() => { if (!editing) { setSaved(false); setEditing(true); } }}>Escolher os investimentos da reserva</Button>}
+      <Button variant="ghost" disabled={query.isFetching || editing} onClick={() => void query.refetch()}>Atualizar reserva</Button>
+    </div>}
+    {data && editing && <Selection data={data} close={didSave => { setEditing(false); setSaved(!!didSave); opener.current?.focus(); }} />}
+    {data && <p role="status">{saved ? "Investimentos da reserva salvos." : ""}</p>}
   </section>;
 }

@@ -41,6 +41,8 @@ class WeekFit(BaseModel):
     missing_minutes: int | None
     remaining_minutes: int | None
     missing: list[str]
+    goal_task_minutes: dict[int, int | None]
+    goal_effort_minutes: dict[int, int | None]
 
 
 def week_fit(
@@ -81,6 +83,15 @@ def week_fit(
         remaining_minutes=balance,
         missing_minutes=None if balance is None else max(0, -balance),
         missing=missing,
+        goal_effort_minutes={item.goal_id: item.minutes for item in goals},
+        goal_task_minutes={
+            item.goal_id: (
+                None
+                if any(t.minutes is None for t in tasks if t.goal_id == item.goal_id)
+                else sum(t.minutes or 0 for t in tasks if t.goal_id == item.goal_id)
+            )
+            for item in goals
+        },
     )
 
 

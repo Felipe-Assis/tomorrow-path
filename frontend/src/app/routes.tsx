@@ -15,6 +15,9 @@ import Ajustes from "../views/Ajustes";
 import Investimentos from "../views/Investimentos";
 import Hoje from "../views/Hoje";
 import Encerramento from "../views/Hoje/Encerramento";
+import Metas from "../views/Metas";
+import MetaDetalhe from "../views/Metas/Detail";
+import Lista from "../views/Salas/ListDetail";
 import Contas from "../views/Dinheiro/Contas";
 import Lancamentos from "../views/Dinheiro/Lancamentos";
 import Categorias from "../views/Dinheiro/Categorias";
@@ -94,7 +97,7 @@ const placeholders: Placeholder[] = [
     empty: "Nenhuma área da vida ainda", text: "As áreas da vida agrupam metas, hábitos e listas.",
   },
   {
-    path: "/listas/:id", kicker: "Metas", title: "Lista", art: "03-metas-sem-meta",
+    path: "/listas/:id", kicker: "Salas", title: "Lista", art: "03-metas-sem-meta",
     empty: "Esta lista não existe", text: "Nenhuma lista foi criada ainda.", action: { label: "Ver as metas", to: "/metas" },
   },
   {
@@ -106,6 +109,9 @@ const placeholders: Placeholder[] = [
     empty: "Nenhuma integração conectada", text: "Google Agenda, salas e horários do dia são ajustados aqui.",
   },
 ];
+
+/** Rotas que já têm tela própria e não usam o estado vazio da lista acima. */
+const screens = new Set(["/metas", "/metas/:id", "/listas/:id"]);
 
 /** Na ordem do 03 §7; o /ano/:year fica reservado para a V1, sem tela vazia navegável. */
 export const mvpPaths = [
@@ -164,7 +170,10 @@ export default function AppRoutes() {
       <Route path="/hoje/encerrar" element={<Encerramento />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
-      {placeholders.map((item) => (
+      <Route path="/metas" element={<Metas />} />
+      <Route path="/metas/:id" element={<MetaDetalhe />} />
+      <Route path="/listas/:id" element={<Lista />} />
+      {placeholders.filter((item) => !screens.has(item.path)).map((item) => (
         <Route
           key={item.path}
           path={item.path}

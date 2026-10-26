@@ -44,7 +44,7 @@ test("subtela marca o pai e tela de área marca a área (MASTER §5.1)", () => {
   expect(atual("/dinheiro/importar/x")).toEqual(["Mês"]);
   expect(atual("/tempo/habitos")).toEqual(["Tempo"]);
   expect(atual("/metas/3")).toEqual(["Metas"]);
-  expect(atual("/listas/2")).toEqual(["Metas"]);
+  expect(atual("/listas/2")).toEqual(["Salas"]);
   expect(atual("/salas")).toEqual(["Salas"]);
   expect(atual("/ajustes")).toEqual(["Ajustes"]);
   expect(atual("/hojex")).toEqual([]);

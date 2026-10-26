@@ -16,7 +16,7 @@ from core.integrations.rooms_probe import ROOMS, Room
 
 MAX_RESPONSE_BYTES = 64 * 1024
 TIMEOUT = httpx.Timeout(1.5, connect=0.5)
-RoomState = Literal["open", "closed", "incompatible", "error", "unknown"]
+RoomState = Literal["open", "closed", "incompatible", "error", "reader_not_found", "unknown"]
 logger = logging.getLogger(__name__)
 UtcText = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$")]
 
@@ -121,6 +121,21 @@ class FetchResult:
     error_code: str | None = None
 
 
+async def error_code(response: httpx.Response) -> str | None:
+    """Lê só o `code` de um erro pequeno do Reading Room (04 §3.1, `reader_not_found`)."""
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        body.extend(chunk)
+        if len(body) > 1024:
+            return None
+    try:
+        raw = json.loads(body.decode("utf-8"))
+    except ValueError:
+        return None
+    code = raw.get("code") if isinstance(raw, dict) else None
+    return code if isinstance(code, str) else None
+
+
 async def fetch_summary(
     client: httpx.AsyncClient,
     room: Room,
@@ -148,6 +163,12 @@ async def fetch_summary(
             try:
                 if response.status_code >= 500:
                     return FetchResult("error", error_code="room_error")
+                if (
+                    response.status_code == 404
+                    and room == "reading"
+                    and await error_code(response) == "reader_not_found"
+                ):
+                    return FetchResult("reader_not_found", error_code="reader_not_found")
                 if response.status_code != 200:
                     return FetchResult("incompatible", error_code="invalid_status")
                 content_type = (
@@ -165,6 +186,10 @@ async def fetch_summary(
             finally:
                 await response.aclose()
     except (httpx.HTTPError, TimeoutError):
+        return FetchResult("closed", error_code="room_unavailable")
+    except Exception:
+        # Falha fora do httpx também registra a tentativa como sala fechada, sem a mensagem.
+        logger.warning("room_fetch_failed room=%s", room)
         return FetchResult("closed", error_code="room_unavailable")
     try:
         raw = json.loads(body.decode("utf-8"))

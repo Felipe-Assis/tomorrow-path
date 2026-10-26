@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import Button from "../Button";
-import { ApiError } from "../../api/client";
+import { ApiError, request } from "../../api/client";
+import type { components } from "../../api/types";
 import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
 import "./QuickCapture.css";
+
+type Area = components["schemas"]["Area"];
 
 export function plannedDate(when: "Hoje" | "Amanhã" | "Sem data", now = new Date()): string | null {
   if (when === "Sem data") return null;
@@ -28,11 +31,14 @@ export default function QuickCapture() {
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState<"Hoje" | "Amanhã" | "Sem data">("Hoje");
   const [estimate, setEstimate] = useState<number | null>(null);
+  // Área da vida da tarefa (task.area_id da 3.1), opcional; a lista vem das áreas de Metas.
+  const [area, setArea] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState<Parameters<typeof createTask>[0] | null>(null);
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const mutation = useMutation({ mutationFn: createTask, retry: false });
+  const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), enabled: opened });
 
   // No Hoje o "+ Anotar" fica na linha da data (M3 da 2.2) e chama esta folha por "tp:anotar".
   const anchor = () => trigger.current ?? document.querySelector<HTMLElement>("[aria-controls=quick-capture]");
@@ -84,7 +90,7 @@ export default function QuickCapture() {
   const inline = pathname === "/hoje";
 
   function discard() {
-    setTitle(""); setWhen("Hoje"); setEstimate(null); setAttempt(null);
+    setTitle(""); setWhen("Hoje"); setEstimate(null); setArea(""); setAttempt(null);
     mutation.reset();
     dialog.current?.close();
   }
@@ -93,12 +99,12 @@ export default function QuickCapture() {
     event.preventDefault();
     if (mutation.isPending || !title.trim()) return;
     // Uma resposta perdida repete exatamente a captura anterior, inclusive ao reabrir a folha.
-    const payload = attempt ?? { client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate };
+    const payload = attempt ?? { client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate, area_id: area ? Number(area) : null };
     setAttempt(payload);
     try {
       await mutation.mutateAsync(payload);
       await refreshTasks(queryClient);
-      setTitle(""); setWhen("Hoje"); setEstimate(null); setAttempt(null);
+      setTitle(""); setWhen("Hoje"); setEstimate(null); setArea(""); setAttempt(null);
       setNotice("Tarefa guardada.");
       dialog.current?.close();
       mutation.reset();
@@ -129,6 +135,12 @@ export default function QuickCapture() {
                 {(["Hoje", "Amanhã", "Sem data"] as const).map((value) => <Button key={value} aria-pressed={when === value} onClick={() => setWhen(value)}>{value}</Button>)}
               </div>
             </fieldset>
+            <label className="quick-capture__field">Área da vida
+              <select value={area} onChange={(event) => setArea(event.target.value)}>
+                <option value="">Sem área</option>
+                {(areas.data ?? []).filter((item) => !item.archived).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
             <fieldset className="quick-capture__choice"><legend>Quanto tempo</legend>
               <div className="quick-capture__options quick-capture__options--four">
                 {([{ value: 15, label: "15 min" }, { value: 30, label: "30 min" }, { value: 60, label: "1 h" }, { value: null, label: "Não sei" }]).map(({ value, label }) =>

@@ -1,0 +1,496 @@
+/* Blocos do kit que as telas de Metas e Salas usam e que ainda não viraram componente no frontend,
+   copiados de design-system/tomorrow-path/ui-kit.css em 26/10/2026 sem mudança de valor (como fez
+   Habitos.css): palco, próximo passo, campo, pílula, aviso, folha, tabela equivalente, capa, faixa
+   de classes e notas. O que é de cada tela fica em Metas.css e Salas.css. */
+
+/* --- palco e próximo passo (MASTER §5.2) --------------------------------------------- */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+.stage__frame {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-left: var(--space-1) solid var(--fg);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.next-step__body {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: var(--measure);
+}
+.next-step__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+.next-step__meta {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.next-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* --- campo, pílula, aviso em linha e esqueleto -------------------------------------- */
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.field__label {
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+}
+.field__hint {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.field__control {
+  min-height: var(--target-min);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+.field__control[aria-invalid="true"] {
+  border-color: var(--danger);
+  border-width: var(--line-strong);
+}
+.field__error {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  font-size: var(--step--1);
+  color: var(--fg);
+}
+.field__error .icon {
+  color: var(--danger);
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: calc(var(--space-1) / 2) var(--space-2) calc(var(--space-1) / 2) var(--space-1);
+  border-radius: var(--radius-sm);
+  border-left: var(--line-strong) solid var(--pill-color, var(--status-neutral));
+  background: color-mix(in srgb, var(--pill-color, var(--status-neutral)) 10%, transparent);
+  color: var(--fg);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.status-pill .icon {
+  color: var(--pill-color, var(--status-neutral));
+}
+.status-pill--neutral {
+  --pill-color: var(--status-neutral);
+}
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  max-width: var(--measure);
+  padding: var(--space-3);
+  border-left: 4px solid var(--status-neutral);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--step--1);
+}
+.notice > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--status-neutral);
+}
+.notice--attention {
+  border-left-color: var(--status-attention);
+}
+.notice--attention > .icon {
+  color: var(--status-attention);
+}
+.skeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+.skeleton__line {
+  height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+.skeleton__line:nth-child(2) {
+  width: 70%;
+}
+.skeleton__line:nth-child(3) {
+  width: 45%;
+}
+
+/* --- Kit: folha (MASTER §5.3; invariante 16: sobe de baixo no celular) -------------------- */
+.sheet {
+  display: grid;
+  gap: var(--space-3);
+  max-height: var(--sheet-max-height);
+  overflow-y: auto;
+  padding: var(--space-2) var(--gutter) calc(var(--space-4) + var(--safe-bottom));
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.sheet__handle {
+  justify-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.sheet__actions {
+  display: grid;
+  gap: var(--space-2);
+}
+.sheet__actions .button {
+  width: 100%;
+}
+dialog.sheet-dialog {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+}
+dialog.sheet-dialog::backdrop {
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+}
+.sheet__title {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+.sheet__title:focus {
+  outline: none;
+}
+@media (min-width: 720px) {
+  dialog.sheet-dialog {
+    inset: 0;
+    width: min(440px, calc(100% - 2 * var(--gutter)));
+    margin: auto;
+  }
+  dialog.sheet-dialog .sheet {
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+  dialog.sheet-dialog .sheet__handle {
+    display: none;
+  }
+  dialog.sheet-dialog .sheet__actions {
+    grid-auto-flow: column;
+    justify-content: start;
+  }
+  dialog.sheet-dialog .sheet__actions .button {
+    width: auto;
+  }
+}
+@media (max-width: 719px) {
+  .next-step {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+  .next-step__actions {
+    display: grid;
+    width: 100%;
+  }
+  .next-step__actions .button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @media (max-width: 719px) {
+    dialog.sheet-dialog[open] .sheet {
+      animation: goal-sheet-up var(--motion-slow) var(--ease-out);
+    }
+  }
+}
+@keyframes goal-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* --- Pílula: variantes de status (MASTER invariante 5) ---------------------------------- */
+.status-pill--progress {
+  --pill-color: var(--status-progress);
+}
+.status-pill--attention {
+  --pill-color: var(--status-attention);
+}
+.status-pill--done {
+  --pill-color: var(--status-done);
+}
+
+/* --- Pé do palco ---------------------------------------------------------------------- */
+.stage__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+/* Recolhido aberto no pé ocupa a linha inteira; listas de texto do palco ("Agenda em lista",
+   "Céu de hoje") sem marcador, hora tabular (K4: vinha igual nas três telas do Hoje). */
+.stage__foot details[open] {
+  flex-basis: 100%;
+  /* Sem isto a tabela larga aberta empurra a página a 390 px (revisão 10); a .table-scroll rola. */
+  min-width: 0;
+}
+.stage__foot details ul {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stage__foot details time {
+  margin-right: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.stage__foot details p {
+  margin-top: var(--space-1);
+}
+/* O total do destaque cruzado tem linha própria no pé: aparecer não empurra o resto (H1c). */
+
+/* --- Capa de item de sala (invariante 15) --------------------------------------------- */
+.room-cover {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--cover-w, 48px);
+  aspect-ratio: var(--cover-ratio, 2 / 3);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--room-plate);
+  /* Na Noite a placa quase some no cartão (1,96:1): o contorno de fora desenha a capa nos dois temas. */
+  box-shadow: 0 0 0 var(--line-width) var(--border-strong);
+}
+.room-cover--sm {
+  --cover-w: 32px;
+}
+.room-cover--lg {
+  --cover-w: 64px;
+}
+.room-cover--xl {
+  --cover-w: 120px;
+}
+.room-cover__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.room-cover--plate::after {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--room-on-plate);
+}
+.room-cover--sm.room-cover--plate::after {
+  width: var(--space-1);
+  height: var(--space-1);
+}
+
+/* --- Faixa de classes (invariante 22) ------------------------------------------------- */
+.class-bar {
+  display: flex;
+  gap: var(--line-strong);
+  min-width: 0;
+  height: var(--space-6);
+}
+.class-bar__seg {
+  flex: var(--share) 1 0;
+  min-width: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--cat-pastel);
+  box-shadow: inset 0 3px 0 var(--cat);
+  font: inherit;
+  cursor: default;
+}
+.class-bar__seg[data-dim="on"] {
+  box-shadow: inset 0 3px 0 var(--cat), inset 0 0 0 var(--line-strong) var(--fg);
+}
+
+/* --- Recolhido e tabela equivalente (invariante 13) ----------------------------------- */
+.table-view > summary,
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: fit-content;
+  min-height: var(--target-min);
+  color: var(--accent-text);
+  font-size: var(--step--1);
+  list-style: none;
+  cursor: pointer;
+}
+.table-view > summary::-webkit-details-marker,
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.table-view:not(.fold) > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  margin: 0 0.3em 0 0.1em;
+  border-right: var(--line-strong) solid currentColor;
+  border-bottom: var(--line-strong) solid currentColor;
+  transform: rotate(-45deg);
+}
+.table-view[open]:not(.fold) > summary::before {
+  transform: rotate(45deg);
+}
+.fold__chevron {
+  width: 16px;
+  height: 16px;
+}
+.fold[open] > summary .fold__chevron {
+  transform: rotate(90deg);
+}
+.table-view table {
+  margin-top: var(--space-2);
+}
+.footnote {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.small {
+  font-size: var(--step--1);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.link-target {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+}
+/* Link no rótulo da manchete ("Metas ›") com alvo cheio no celular. */
+@media (max-width: 719px) {
+  .headline__kicker a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}
+.table-scroll {
+  overflow-x: auto;
+}
+/* Tabela equivalente (invariante 13) dentro do "Ver em tabela": uma só aparência em todas as
+   telas (antes .tv local em Semana, Metas e Calendário). */
+.table-view table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--fg);
+  font-size: var(--step--1);
+}
+.table-view th,
+.table-view td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--line-width) solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.table-view th[scope="col"] {
+  color: var(--fg-muted);
+  font-weight: var(--weight-medium);
+}
+.table-view .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* --- Folha de detalhe ---------------------------------------------------------------- */
+.sheet__ctx {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.sheet__nums {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: var(--line-width) solid var(--border);
+  border-bottom: var(--line-width) solid var(--border);
+}
+.sheet__nums dt {
+  color: var(--fg-muted);
+}
+.sheet__nums dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+.sheet__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+.sheet__list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sheet__list time {
+  margin-right: var(--space-1);
+  color: var(--fg-muted);
+  font-weight: var(--weight-semibold);
+}

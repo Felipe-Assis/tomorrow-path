@@ -125,3 +125,16 @@ def test_later_surplus_cannot_cover_earlier_shortfall():
     assert first.missing_cents == 40000
     assert later.remaining_cents == 60000
     assert fit_status([first.status, later.status]) == "nao_cabe"
+
+
+def test_week_exposes_linked_task_floor():
+    from core.goals.fit import GoalEffort, TaskEffort, week_fit
+
+    result = week_fit(
+        date(2026, 11, 2),
+        date(2026, 11, 8),
+        [GoalEffort(1, 600), GoalEffort(2, 100), GoalEffort(3, 60)],
+        [TaskEffort(1, 400, 1), TaskEffort(2, 200, 1), TaskEffort(3, None, 2)],
+        [588],
+    )
+    assert result.model_dump()["goal_task_minutes"] == {1: 600, 2: None, 3: 0}
