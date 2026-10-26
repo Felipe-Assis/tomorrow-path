@@ -25,7 +25,7 @@ test("vazio oferece acesso à importação de B3, Inter e OKX", async ({ page })
     await expect(link).toHaveAttribute("href", "/dinheiro/importar");
     await link.click();
     await expect(page).toHaveURL(/\/dinheiro\/importar$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Importar");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Relatórios da B3 e arquivos da OKX entram por aqui.");
     await page.goto("/ajustes");
   }
 });

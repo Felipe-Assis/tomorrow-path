@@ -87,6 +87,8 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 |---|---|---|
 | 43 | Horas de leitura no resumo do Reading Room (S-2) | `reading_minutes` vai como `unknown` com valor `null`, como manda o contrato congelado (`04` §3). A linha S-2 do plano pedia `estimated` e foi corrigida: o app não inventa estimativa |
 | 44 | Contas fixas (camada Vencimentos, WP 1.18) | conta fixa é **recorrente**: nome, dia do mês, valor esperado e categoria opcional, cadastrada uma vez; cada mês pode ligar a conta à saída real, que então sai do calor sem sair do total |
+| 45 | Meta sem prazo (WP 3.7) | sem prazo e sem ritmo, a meta não mostra "atrás" nem "adiantada"; com ritmo semanal (ex.: horas por semana), o estado compara só com a semana atual ("esta semana: 2 de 4 h"), nunca com um prazo inexistente |
+| 46 | Manchete de Salas (WP 3.7) | aceita temporariamente com o título inteiro do livro/jogo; encurtar quando houver uso real |
 
 ## Ainda em aberto, menores
 

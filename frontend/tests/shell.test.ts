@@ -31,11 +31,11 @@ test("rotas do MVP seguem a tabela do 03 §7", () => {
   ]);
 });
 
-// Hábitos, calendário, Hoje e Encerramento (2.5) têm dados do servidor; os testes ficam no e2e.
+// Hábitos, calendário, Hoje, Encerramento e Dinheiro têm dados do servidor e testes no e2e.
+// A fatura ainda é só o estado vazio.
 for (const pattern of [
   "/semana",
-  "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/:id", "/dinheiro/importar",
-  "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
+  "/dinheiro/faturas/:id",
   "/tempo/agenda", "/tempo/tarefas",
   "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",
 ].filter(path => path !== "/ajustes")) {

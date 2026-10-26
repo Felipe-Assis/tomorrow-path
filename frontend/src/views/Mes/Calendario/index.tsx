@@ -80,7 +80,7 @@ export default function Calendario({ month }: { month: string }) {
   const nextStep = <section className="calendar__next" aria-label="Fatura do cartão">
     <h2>{pending ? `${pending === 1 ? "Falta 1 lançamento" : `Faltam ${pending} lançamentos`} de ${label.name} para revisar.` : cycle ? invoiceSentence : "Nenhum lançamento para revisar."}</h2>
     {cycle && <>{pending > 0 && <p className="tabular-nums">{invoiceSentence}</p>}<p>Vence {shortDate(cycle.due_on)}{cycle.amount_cents === null && ` · ${invoiceAmount}`}</p></>}
-    {pending > 0 && <ButtonLink to="/dinheiro/lancamentos" variant="primary">{pending === 1 ? "Revisar o lançamento" : `Revisar os ${pending} lançamentos`}</ButtonLink>}
+    {pending > 0 && <ButtonLink to={`/dinheiro/lancamentos?mes=${month}&estado=revisar`} variant="primary">{pending === 1 ? "Revisar o lançamento" : `Revisar os ${pending} lançamentos`}</ButtonLink>}
     <Button id="add-fixed-bill" onClick={() => setEditor({})}>Adicionar conta fixa</Button>
   </section>;
   function marks(item: Day): Mark[] {
@@ -99,7 +99,7 @@ export default function Calendario({ month }: { month: string }) {
     {day.pending_cents !== 0 && <p>Para revisar {money(day.pending_cents)}</p>}
     {cycle && day.date === cycle.closes_on && <div className="calendar__invoice"><h3>Fatura do {cycle.name}</h3><p>{closingText} · vence {dayLabel(cycle.due_on).split(",")[0]} {shortDate(cycle.due_on)}</p><p>{invoiceAmount}</p></div>}
     {day.entries?.length ? <ul>{day.entries.map((entry) => <li key={entry.id}><span>{entry.description}{!entry.reviewed && " · Para revisar"}{entry.fixed_bill_id && " · Conta fixa"}</span><span className="tabular-nums">{money(entry.amount_cents)}</span></li>)}</ul> : <p>Nenhum lançamento neste dia.</p>}
-    <ButtonLink to="/dinheiro/lancamentos">Ver lançamentos</ButtonLink>
+    <ButtonLink to={`/dinheiro/lancamentos?mes=${month}`}>Ver lançamentos</ButtonLink>
   </section>;
   return <>
     <PageHeader kicker={`Mês · ${label.full}`} title={pageTitle} long sub={data ? `Saídas revisadas ${money(data.total_spent_cents)} · ${data.pending_count} para revisar` : undefined} />

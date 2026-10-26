@@ -1,0 +1,145 @@
+// Regras de texto e de URL das telas de Dinheiro (03 §7; voz §4 e §6). Sem I/O: tudo testado em
+// tests/dinheiro.test.ts com os números fictícios de dados-do-dia.md.
+import type { components } from "../../api/types";
+import { parseMonth } from "../../app/month";
+
+type S = components["schemas"];
+export type Account = S["AccountOut"];
+export type Category = S["CategoryOut"];
+export type Transaction = S["TransactionOut"];
+export type Rule = S["RuleOut"];
+export type RuleDraft = S["RuleIn"];
+export type Limit = S["LimitOut"];
+export type Limits = S["LimitsOut"];
+export type Kind = S["TransactionKind"];
+
+/** R$ com centavos e o menos U+2212 (voz §4); BigInt para não perder centavo em valor grande. */
+export function money(cents: number | bigint): string {
+  const whole = BigInt(cents);
+  const abs = whole < 0n ? -whole : whole;
+  return `${whole < 0n ? "−" : ""}R$ ${(abs / 100n).toLocaleString("pt-BR")},${String(abs % 100n).padStart(2, "0")}`;
+}
+
+/** Sinal colado ao R$ em lista mista. Transferência fica sem sinal: não é entrada nem saída. */
+export function signedMoney(cents: number, kind: Kind): string {
+  if (kind === "transferencia") return money(Math.abs(cents));
+  return cents < 0 ? money(cents) : `+${money(cents)}`;
+}
+
+/** "1.600", "1.600,00" ou "600,5" → centavos; qualquer outra forma é recusada, nunca adivinhada. */
+export function centsInput(value: string): number | null {
+  const text = value.trim();
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(text)) return null;
+  const [whole, decimal = ""] = text.replaceAll(".", "").split(",");
+  const cents = BigInt(whole) * 100n + BigInt(decimal.padEnd(2, "0"));
+  return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
+}
+
+export const shortDate = (value: string) => `${value.slice(8, 10)}/${value.slice(5, 7)}`;
+
+/** Mês anterior ou seguinte em "AAAA-MM" (a URL guarda o mês, 03 §7). */
+export function shiftMonth(month: string, offset: number): string {
+  const { year, month: number } = parseMonth(month)!;
+  const serial = year * 12 + number - 1 + offset;
+  return `${String(Math.floor(serial / 12)).padStart(4, "0")}-${String(serial % 12 + 1).padStart(2, "0")}`;
+}
+
+export type ReviewFilter = "todos" | "revisar" | "revisados";
+export interface LedgerFilters { month: string; state: ReviewFilter; accountId: number | null; categoryId: number | null }
+
+const positiveId = (value: string | null) => (value && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null);
+
+/** Mês, situação, conta e categoria vêm da URL (03 §7); o que não vale volta ao padrão. */
+export function ledgerFilters(search: URLSearchParams, current: string): LedgerFilters {
+  const month = search.get("mes") ?? "";
+  const state = search.get("estado");
+  return {
+    month: parseMonth(month) ? month : current,
+    state: state === "revisar" || state === "revisados" ? state : "todos",
+    accountId: positiveId(search.get("conta")),
+    categoryId: positiveId(search.get("categoria")),
+  };
+}
+
+export function ledgerSearch(filters: LedgerFilters): string {
+  const params = new URLSearchParams({ mes: filters.month });
+  if (filters.state !== "todos") params.set("estado", filters.state);
+  if (filters.accountId) params.set("conta", String(filters.accountId));
+  if (filters.categoryId) params.set("categoria", String(filters.categoryId));
+  return params.toString();
+}
+
+export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+export const reach = (count: number) => `${plural(count, "lançamento", "lançamentos")} para revisar ${count === 1 ? "entra" : "entram"} nesta regra.`;
+
+export function transactionsHeadline({ pending, total, monthName }: { pending: number; total: number; monthName: string }): string {
+  if (pending === 1) return `Falta 1 lançamento de ${monthName} para revisar.`;
+  if (pending > 1) return `Faltam ${pending} lançamentos de ${monthName} para revisar.`;
+  if (total === 0) return `Nenhum lançamento em ${monthName}.`;
+  return total === 1 ? `O lançamento de ${monthName} está revisado.` : `Os ${total} lançamentos de ${monthName} estão revisados.`;
+}
+
+const joinNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${names.at(-1)}` : names[0]);
+
+/** Manchete diz o nome da categoria que passou (voz §6.2, regra 5), nunca "1 limite". */
+export function limitsHeadline(items: Limit[], names: Map<number, string>, monthName: string): string {
+  if (!items.length) return `Nenhum limite em ${monthName}.`;
+  const over = items.filter((item) => item.exceeded_cents > 0);
+  if (!over.length) {
+    const projected = items.find((item) => BigInt(item.spent_cents) + BigInt(item.pending_cents) > BigInt(item.limit_cents));
+    if (projected) return `${names.get(projected.category_id) ?? "Uma categoria"} pode passar do limite em ${monthName}.`;
+    return `Nenhuma categoria passou do limite em ${monthName}.`;
+  }
+  const label = joinNames(over.map((item) => names.get(item.category_id) ?? "Uma categoria"));
+  return over.length === 1 ? `${label} passou do limite em ${money(over[0].exceeded_cents)}.` : `${label} passaram do limite.`;
+}
+
+export function limitLine(item: Limit): string {
+  const projected = BigInt(item.spent_cents) + BigInt(item.pending_cents) - BigInt(item.limit_cents);
+  if (item.pending_cents > 0 && projected > 0n) return `Com o que falta revisar, passa ${money(projected)}`;
+  if (item.exceeded_cents > 0) return `Passou ${money(item.exceeded_cents)}`;
+  return item.remaining_cents > 0 ? `Restam ${money(item.remaining_cents)}` : "No limite";
+}
+
+type RuleShape = Pick<RuleDraft, "description" | "match_mode" | "category_id" | "account_id" | "min_amount_cents" | "max_amount_cents">;
+
+/** A regra lida como frase (voz §3: "Sempre que a descrição tiver…"). */
+export function ruleSentence(rule: RuleShape, categoryName: string, accountName: string | null): string {
+  const start = rule.match_mode === "exact" ? `Quando a descrição for “${rule.description}”` : `Sempre que a descrição tiver “${rule.description}”`;
+  const parts = [start];
+  if (accountName) parts.push(`no ${accountName}`);
+  const min = rule.min_amount_cents ?? null, max = rule.max_amount_cents ?? null;
+  if (min !== null && max !== null) parts.push(`de ${money(min)} a ${money(max)}`);
+  else if (min !== null) parts.push(`a partir de ${money(min)}`);
+  else if (max !== null) parts.push(`até ${money(max)}`);
+  return `${parts.join(", ")}, usar ${categoryName}.`;
+}
+
+const collator = new Intl.Collator("pt-BR");
+export interface CategoryNode { category: Category; children: Category[] }
+
+/** Dois níveis no máximo (03 §4.1): filhas logo abaixo da mãe; arquivadas ficam à parte. */
+export function categoryTree(items: Category[]): { active: CategoryNode[]; archived: Category[] } {
+  const active = items.filter((item) => !item.archived_at);
+  const byName = (a: Category, b: Category) => collator.compare(a.name, b.name);
+  const ids = new Set(active.map((item) => item.id));
+  return {
+    active: active.filter((item) => item.parent_id === null || !ids.has(item.parent_id)).sort(byName)
+      .map((category) => ({ category, children: active.filter((item) => item.parent_id === category.id).sort(byName) })),
+    archived: items.filter((item) => item.archived_at).sort(byName),
+  };
+}
+
+export function importHeadline(counts: { positions: number; movements: number; prices: number }, source: "b3" | "okx"): string {
+  const where = source === "b3" ? "no relatório" : "no arquivo da OKX";
+  const parts = [
+    counts.positions ? plural(counts.positions, "posição", "posições") : "",
+    counts.movements ? plural(counts.movements, "movimento", "movimentos") : "",
+  ].filter(Boolean);
+  if (!parts.length) return source === "b3" ? "Nenhuma posição no relatório." : "Nenhum movimento no arquivo da OKX.";
+  // Concordância: só posições pede o feminino; misto ou só movimentos fica no masculino.
+  const total = counts.positions + counts.movements;
+  const read = counts.movements ? (total === 1 ? "lido" : "lidos") : total === 1 ? "lida" : "lidas";
+  return `${parts.join(" e ")} ${read} ${where}.`;
+}

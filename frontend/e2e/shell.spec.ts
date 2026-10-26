@@ -54,6 +54,13 @@ for (const tema of ["light", "dark"] as const) {
       } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum arquivo importado.");
       // Hoje e Encerramento (2.5) mostram o dia sem tarefas, não o estado vazio genérico.
       else if (rota.startsWith("/hoje")) await expect(page.locator(".next-step"), rota).toBeVisible();
+      // Telas de Dinheiro da 1.10 leem o banco do e2e, que outros testes já podem ter preenchido (contas,
+      // e as categorias padrão da migração): vale o estado vazio ou a tela com dados, nunca o carregando.
+      else if (["/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites"].includes(rota)) {
+        await expect(page.locator(".empty-state, .money > .next-step, .money > .stage").first(), rota).toBeVisible();
+      }
+      // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
       else await expect(page.locator(".empty-state"), rota).toBeVisible();
       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
@@ -201,8 +208,9 @@ test("atalho com o foco num controle que fica na tela não move o foco (MASTER �
 
 test("Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1)", async ({ page }, info) => {
   await page.goto("/dinheiro/importar");
-  await expect(page.getByRole("heading", { level: 1, name: "Importar" })).toBeVisible();
-  const atuais = page.locator('[aria-current="page"]:visible');
+  await expect(page.getByRole("heading", { level: 1, name: "Relatórios da B3 e arquivos da OKX entram por aqui." })).toBeVisible();
+  // A navegação interna de Dinheiro (1.10) marca a própria tela; aqui contam só as da casca.
+  const atuais = page.locator('[aria-current="page"]:visible:not(.money-nav__link)');
   await expect(atuais).toHaveText(info.project.name === "celular" ? ["Mês"] : ["Mês3"]);
   if (info.project.name === "celular") await expect(page.locator(".bottom-nav [aria-current=page]")).toHaveText("Mês");
 });
