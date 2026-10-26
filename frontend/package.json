@@ -1,0 +1,30 @@
+{
+  "name": "tomorrow-path-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "x-origin": "gaming-room@07eab5c, frontend/package.json, 2026-10-26; somente fundação e axe no Playwright",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "gen:api": "openapi-typescript openapi.json -o src/api/types.ts",
+    "check:api": "node scripts/check-api.mjs"
+  },
+  "dependencies": {"react": "^19.2.8", "react-dom": "^19.2.8", "@tanstack/react-query": "^5.104.2"},
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.1",
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "openapi-typescript": "^7.13.0",
+    "oxlint": "^1.75.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.0",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {"openapi-typescript": {"typescript": "$typescript"}}
+}
