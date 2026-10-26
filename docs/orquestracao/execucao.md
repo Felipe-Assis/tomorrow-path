@@ -39,3 +39,4 @@ Pendências abertas:
 - A tabela `settings` (03 §4.4, singleton com `revision`) nasce na 3.5, em `settings.sql` própria, só com `reading_reader_id`; fuso, janelas, margem e previsões entram com 2.11, 1.17 e 1.8, sem recriar a tabela.
 - 2.2: o texto visível usa 'Deixada de lado'/'Deixar de lado' (voz); o valor do estado na API segue o 03.
 - 3.5 APROVADA. Para a 3.7: M1 datas como 'hoje/ontem às' (04 §3.6); baixos: título grudado no texto, reader_not_found mostrado como versão incompatível, reader_id enorme dá 500, exceção fora do httpx consome a tentativa.
+- 2.2 APROVADA na segunda revisão. Para a 2.5: M3 (faixa do Anotar acima do h1), B9 'Tarefa guardada.' continua anunciado depois de trocar de página, B10 alerta 4xx antigo depois do Esc, B11 Esc guarda o rascunho mas o botão descarta.
