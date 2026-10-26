@@ -65,8 +65,14 @@ for (const preference of [
     let hold = false;
     let release!: () => void;
     let started!: () => void;
+    let refreshWeather!: () => void;
     const pending = new Promise<void>(resolve => { started = resolve; });
     const barrier = new Promise<void>(resolve => { release = resolve; });
+    const weatherBarrier = new Promise<void>(resolve => { refreshWeather = resolve; });
+    await page.route("**/api/weather/refresh", async route => {
+      await weatherBarrier;
+      await route.continue();
+    });
     await page.route("**/api/settings", async route => {
       if (route.request().method() === "PATCH") {
         const { expected_revision, ...changes } = route.request().postDataJSON();
@@ -82,7 +88,8 @@ for (const preference of [
     await page.goto("/ajustes");
     await expect(page.getByLabel("Valor alvo em reais")).toBeVisible();
     hold = true;
-    await page.getByRole("button", { name: "Atualizar ajustes" }).click();
+    // O clima dispara o GET retido; clicar em Atualizar ajustes disputaria com esse GET.
+    refreshWeather();
     await pending;
     const group = preference.group ? page.getByRole("group", { name: preference.group, exact: true }) : page;
     const control = group.getByRole("button", { name: preference.control, exact: preference.group !== null });
