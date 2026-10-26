@@ -33,3 +33,5 @@ Pendências abertas:
 - 0.4 revisão APROVADA com 2 médios para resolver na integração: (M1) os blobs são LF; o README e o esperado não devem afirmar CRLF, e os leitores aceitam os dois; (M2) a aba Renda Fixa tem 17 colunas e o formato real tem 19 (2 sem nome): registrar nos Limites do README.
 - 2.3 APROVADA (0 alto, 0 médio). Baixos para a 2.5 e a 2.11: evento com fim antes do início é descartado em silêncio; estimativa negativa aceita; acordar = deitar vira 24 h; filtrar cancelados/recusados é dever de quem chama. O mypy não roda em tests/ (3 avisos de tipo em tests/test_capacity.py).
 - 0.3: o botão para ocultar/mover a barra lateral ficou para a 1.17 (Ajustes), como o implementador documentou.
+- 2.2 entrega tarefas sem área/classe; a 3.1 acrescenta `task.area_id` (cor da classe) e o seletor quando a tabela de áreas existir.
+- 0.3 APROVADA na segunda revisão. Baixo para a 1.17: com localStorage bloqueado, o botão de atalhos em Ajustes mostra 'ligado' com os atalhos desligados.
