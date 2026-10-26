@@ -53,3 +53,4 @@ Pendências abertas:
 - Follow-up 1.13: o summary de investimentos devolve guardado=0 quando a conta não tem movimentos (só posição); a 1.16 corrige só no overview da tela. Alinhar o summary depois.
 - 1.18 integrada após corrigir os altos de design (fatura já fechada; contas fixas antes do cadastro) e os médios, com testes; sem segunda revisão. Médio 7 e baixos no relatório; revisão de lançamentos depende da 1.10.
 - 2.9 integrada; o médio (aba com clima desligado não retoma o timer quando outro aparelho religa) foi rebaixado a follow-up pelo coordenador: uso pessoal, resolve ao recarregar. Levar para a 2.10.
+- Lacuna achada na revisão da 1.16: os leitores da B3 e da OKX não tinham rota HTTP. Criado o WP 1.20 (rotas de importação de investimentos) no plano; a tela de envio continua sendo a da 1.10.
