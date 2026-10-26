@@ -47,7 +47,7 @@ def test_exemplo_do_apendice_sobra_198_min():
     assert result.cobertura_completa is True
 
 
-def livre(events: list[Event], window: DayWindow = JANELA, day: date = DIA) -> int:
+def livre(events: list[Event | AllDayEvent], window: DayWindow = JANELA, day: date = DIA) -> int:
     return day_capacity(
         day=day, window=window, margin_pct=30, events=events, task_estimates_min=[]
     ).livre_min
