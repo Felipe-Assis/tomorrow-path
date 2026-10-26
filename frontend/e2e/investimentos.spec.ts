@@ -39,7 +39,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
-    await page.screenshot({ path: `../tmp/investimentos-${info.project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`investimentos-${theme}.png`), fullPage: true });
     const open = page.getByRole("button", { name: "Informar saldo", exact: true });
     await open.click();
     await expect(page.getByRole("dialog")).toBeVisible();

@@ -184,7 +184,7 @@ for (const theme of ["light", "dark"]) {
       );
       expect(small).toEqual([]);
     }
-    await page.screenshot({ path: `../tmp/2.2-capture-${info.project.name}-${theme}.png` });
+    await page.screenshot({ path: info.outputPath(`2.2-capture-${theme}.png`) });
   });
 }
 

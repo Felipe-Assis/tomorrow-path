@@ -127,7 +127,7 @@ test("registro manual cria, corrige, apaga e desfaz sem perder foco", async ({ p
   await expect(section.getByLabel("Acordou às")).toHaveValue("07:45");
   await expect(section.getByRole("button", { name: "Salvar noite", exact: true })).toBeFocused();
   expect((await new AxeBuilder({ page }).analyze()).violations.filter(v => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
-  await section.screenshot({ path: `../tmp/horarios-${test.info().project.name}.png` });
+  await section.screenshot({ path: test.info().outputPath("horarios.png") });
 });
 
 
