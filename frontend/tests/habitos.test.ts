@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import type { Habit } from "../src/views/Tempo/Habitos/model";
 import {
+  civilToday,
   dayState,
   frequencyText,
   headline,
@@ -128,4 +129,10 @@ test("PUT, PATCH e DELETE do cliente mandam o cabeçalho local", async () => {
   expect(calls.map(([, init]) => init.method)).toEqual(["PUT", "PATCH", "DELETE"]);
   for (const [, init] of calls) expect(new Headers(init.headers).get("X-TomorrowPath")).toBe("1");
   vi.unstubAllGlobals();
+});
+
+test("data civil de hoje no fuso de São Paulo, como o servidor (03 §5.2)", () => {
+  // Revisão 2.4 M5: a janela aberta na virada do dia precisa perceber que a lista é de ontem.
+  expect(civilToday(new Date("2026-10-25T02:50:00Z"))).toBe("2026-10-24");
+  expect(civilToday(new Date("2026-10-25T03:10:00Z"))).toBe("2026-10-25");
 });

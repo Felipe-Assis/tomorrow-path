@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, patchJson, postJson, putJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
-import type { Habit, HabitList } from "./model";
+import { civilToday, type Habit, type HabitList } from "./model";
 
 export type HabitCreate = components["schemas"]["HabitCreate"];
 export type HabitUpdate = components["schemas"]["HabitUpdate"];
@@ -55,6 +55,19 @@ export function useSaveHabit() {
       id === undefined ? postJson<Habit>("/api/time/habits", body) : patchJson<Habit>(`/api/time/habits/${id}`, body),
     onSuccess: replace,
   });
+}
+
+/**
+ * A lista pode ser de ontem quando a janela ficou aberta na virada do dia (revisão 2.4 M5). Antes
+ * de uma ação de hoje, devolve `true` e busca o dia novo em vez de marcar ou pausar ontem.
+ */
+export function useStaleDay(today: string) {
+  const client = useQueryClient();
+  return () => {
+    if (civilToday() === today) return false;
+    void client.invalidateQueries({ queryKey: KEY });
+    return true;
+  };
 }
 
 /** Pausar abre uma pausa sem fim; retomar põe o fim hoje (fim exclusivo, 03 §4.2). */

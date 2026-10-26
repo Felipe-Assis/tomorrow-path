@@ -45,6 +45,12 @@ export function markedToday(habit: Habit): boolean {
   return result === "feito" || result === "minimo";
 }
 
+/** Data civil de hoje em São Paulo, a mesma regra do `get_today` do servidor (03 §5.2). */
+export function civilToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(now);
+}
+
 /** Manchete (02 §6.2): a contagem é a resposta da tela de hábitos. */
 export function headline(habits: Habit[]): string {
   const active = habits.filter((habit) => !habit.paused);

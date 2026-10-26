@@ -7,7 +7,7 @@ import Button from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
 import ErrorState from "../../../components/ErrorState";
 import PageHeader from "../../../components/PageHeader";
-import { useHabits, useMark, usePause, type Mark } from "./api";
+import { useHabits, useMark, usePause, useStaleDay, type Mark } from "./api";
 import HabitDialog from "./HabitDialog";
 import {
   DAY_STATE_TEXT,
@@ -92,6 +92,7 @@ function DayStrip({ habit, today, onToggle }: { habit: Habit; today: string; onT
 function HabitRow({ habit, today, onEdit }: { habit: Habit; today: string; onEdit: (habit: Habit) => void }) {
   const mark = useMark();
   const pause = usePause();
+  const stale = useStaleDay(today);
   const [failed, setFailed] = useState<null | (() => void)>(null);
   const current = habit.days[habit.days.length - 1].result;
   const notice = missedNotice(habit);
@@ -103,6 +104,14 @@ function HabitRow({ habit, today, onEdit }: { habit: Habit; today: string; onEdi
       mark.mutate({ habit, date, mark: next }, { onError: () => setFailed(() => run) });
     };
     run();
+  }
+
+  function markToday(next: Mark) {
+    if (!stale()) toggle(today, next);
+  }
+
+  function togglePause() {
+    if (!stale()) pause.mutate({ habit, today });
   }
 
   const meta = [habit.trigger, frequencyText(habit.frequency_n, habit.frequency_days)]
@@ -153,20 +162,20 @@ function HabitRow({ habit, today, onEdit }: { habit: Habit; today: string; onEdi
       )}
       <div className="habit-row__actions">
         {habit.paused ? (
-          <Button aria-label={`Retomar ${habit.name}`} onClick={() => pause.mutate({ habit, today })} disabled={pause.isPending}>
+          <Button aria-label={`Retomar ${habit.name}`} onClick={togglePause} disabled={pause.isPending}>
             Retomar
           </Button>
         ) : (
           <>
-            <Button className="habit-mark" aria-label={`Feito hoje, ${habit.name}`} aria-pressed={current === "feito"} onClick={() => toggle(today, current === "feito" ? null : "feito")}>
+            <Button className="habit-mark" aria-label={`Feito hoje, ${habit.name}`} aria-pressed={current === "feito"} onClick={() => markToday(current === "feito" ? null : "feito")}>
               <Glyph name="concluido" />Feito hoje
             </Button>
             {habit.minimum && (
-              <Button className="habit-mark" aria-label={`Versão mínima, ${habit.name}`} aria-pressed={current === "minimo"} onClick={() => toggle(today, current === "minimo" ? null : "minimo")}>
+              <Button className="habit-mark" aria-label={`Versão mínima, ${habit.name}`} aria-pressed={current === "minimo"} onClick={() => markToday(current === "minimo" ? null : "minimo")}>
                 Versão mínima
               </Button>
             )}
-            <Button variant="ghost" aria-label={`Pausar ${habit.name}`} onClick={() => pause.mutate({ habit, today })} disabled={pause.isPending}>
+            <Button variant="ghost" aria-label={`Pausar ${habit.name}`} onClick={togglePause} disabled={pause.isPending}>
               Pausar
             </Button>
           </>

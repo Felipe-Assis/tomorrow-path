@@ -31,6 +31,8 @@ function cenario(): Habit[] {
 
 async function simular(page: Page, habits: Habit[], falhar = false) {
   const marcas: string[] = [];
+  // A tela confere a data civil do navegador antes de marcar hoje (revisão 2.4 M5).
+  await page.clock.setFixedTime(new Date(`${HOJE}T12:00:00-03:00`));
   await page.route("**/api/time/habits", (route) => route.fulfill({ json: { date: HOJE, habits } }));
   await page.route("**/api/time/habits/*/records/*", async (route: Route) => {
     const [, id, , date] = new URL(route.request().url()).pathname.split("/").slice(3);
@@ -138,4 +140,28 @@ test("Esc fecha a folha e devolve o foco a quem abriu", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(editar).toBeFocused();
+});
+
+test("virada do dia com a janela aberta: Feito hoje não marca ontem", async ({ page }) => {
+  // Revisão 2.4 M5: lista buscada às 23:50; às 00:10 o clique busca o dia novo antes de marcar.
+  const habits = cenario();
+  const marcas = await simular(page, habits);
+  const AMANHA = "2026-10-25";
+  let dia = HOJE;
+  await page.route("**/api/time/habits", (route) => route.fulfill({ json: { date: dia, habits } }));
+  await page.clock.setFixedTime(new Date(`${HOJE}T23:50:00-03:00`));
+  await page.goto("/tempo/habitos");
+  const feito = page.getByRole("button", { name: "Feito hoje, Caminhada" });
+  await expect(feito).toBeVisible();
+  await page.clock.setFixedTime(new Date(`${AMANHA}T00:10:00-03:00`));
+  dia = AMANHA;
+  for (const habit of habits) {
+    habit.days = [...habit.days.slice(1), { date: AMANHA, result: null, paused: habit.paused as boolean }];
+  }
+  await feito.click();
+  await expect(page.getByRole("heading", { level: 2, name: "Hábitos de hoje, 25/10" })).toBeAttached();
+  expect(marcas).toEqual([]);
+  await feito.click();
+  await expect(feito).toHaveAttribute("aria-pressed", "true");
+  expect(marcas).toEqual([`PUT 1 ${AMANHA}`]);
 });
