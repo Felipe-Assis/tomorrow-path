@@ -1,0 +1,69 @@
+# Origem: gaming-room@07eab5c, app/main.py, 2026-10-26;
+# factory sem domínio dos jogos e I/O no lifespan.
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+
+from app.db import init_db
+from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
+from app.jobs.queue import JobQueue
+from app.routers.health import router
+from app.security import LocalOnlyMiddleware
+from app.settings import Settings
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    config = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        init_db(config.app_db_path)
+        jobs = JobQueue(config.app_db_path)
+        app.state.jobs = jobs
+        jobs.start()
+        try:
+            yield
+        finally:
+            jobs.stop()
+
+    app = FastAPI(
+        title="TomorrowPath",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+        responses=ERROR_RESPONSES,
+    )
+    app.state.settings = config
+    install_error_handlers(app)
+    app.add_middleware(LocalOnlyMiddleware, port=config.port)
+    app.include_router(router)
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path == "api" or path.startswith("api/"):
+            raise api_error(404, "not_found", "Recurso não encontrado.")
+        # Validar antes de resolver: um UNC pode abrir SMB no Windows.
+        if (
+            path.startswith("/")
+            or "\\" in path
+            or ":" in path
+            or "\0" in path
+            or ".." in path.split("/")
+        ):
+            raise api_error(400, "invalid_path", "Caminho inválido.")
+        root = config.frontend_dist_path.resolve()
+        target = (root / path).resolve()
+        if not target.is_relative_to(root):
+            raise api_error(400, "invalid_path", "Caminho inválido.")
+        if target.is_file():
+            return FileResponse(target)
+        index = root / "index.html"
+        if not index.is_file():
+            raise api_error(404, "frontend_missing", "A interface ainda não foi compilada.")
+        return FileResponse(index)
+
+    return app
