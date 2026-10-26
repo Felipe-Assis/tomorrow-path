@@ -33,7 +33,7 @@ def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
     ]
     init_db(path, migrations=migrations)
     with closing(get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {
             "account",
