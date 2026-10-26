@@ -257,3 +257,17 @@ def test_unreadable_fixture_is_reported(tmp_path):
     path = tmp_path / "broken.csv"
     path.write_bytes(b"\xff\xfe\x00")
     assert inspect_fixture_folder(tmp_path) == [(path.as_posix(), 0, "nao_lido")]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Kp9!x#Lm2$Qw7@Rt4%",
+        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r",
+    ],
+)
+def test_quoted_secret_with_symbols_or_dots_fails_without_echo(repo, value):
+    (repo / "config.txt").write_text(f'okx_passphrase = "{value}"\n', encoding="utf-8")
+    result = scan(repo)
+    assert result.returncode == 1
+    assert value not in result.stdout + result.stderr

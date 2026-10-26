@@ -38,18 +38,21 @@ def rules(line: str) -> list[str]:
         return []
     found = [name for name, pattern in PATTERNS.items() if pattern.search(line)]
     if any(
-        secret_literal(next(value for value in match.groups() if value))
+        secret_literal(value, quoted=index < 2)
         for match in ASSIGNMENT.finditer(line)
+        for index, value in enumerate(match.groups())
+        if value
     ):
         found.append("atribuicao")
     return found
 
 
-def secret_literal(value: str) -> bool:
-    if len(value) < 16 or PLACEHOLDER.search(value):
+def secret_literal(value: str, quoted: bool = False) -> bool:
+    if len(value) < 16 or PLACEHOLDER.search(value) or "://" in value:
         return False
-    # Exclui prosa, URLs e referências a código; inclui UUID, hexadecimal e base64.
-    if not re.fullmatch(r"[A-Za-z0-9_+/=-]+", value):
+    # Sem aspas, só o alfabeto de credencial conta (exclui prosa e referências a código);
+    # entre aspas, senha com símbolo e JWT com ponto também são segredo.
+    if not quoted and not re.fullmatch(r"[A-Za-z0-9_+/=-]+", value):
         return False
     if not re.search(r"[A-Za-z]", value) or not re.search(r"[0-9]", value):
         return False
