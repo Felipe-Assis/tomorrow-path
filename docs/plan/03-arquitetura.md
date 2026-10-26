@@ -286,6 +286,18 @@ OpenAPI deriva dos modelos Pydantic e gera `frontend/openapi.json` e `src/api/ty
 
 Cada combinação de métodos na tabela representa operações distintas no mesmo recurso; `{id}` é sempre validado no servidor.
 
+Investimentos (WP 1.20): `POST /investments/imports/b3/preview` e `/confirm`, e
+`POST /investments/imports/okx/preview` e `/confirm` recebem corpo bruto
+`application/octet-stream`, com `account_id` e `filename` na query e o mesmo limite da 1.2.
+O arquivo fica só em memória. A confirmação reenvia os bytes e o `preview_sha256` recebido na
+prévia; o hash vincula conteúdo, fonte, conta e mês. Para B3, `month=YYYY-MM` é obrigatório
+nas duas chamadas e prevalece sobre o nome; a prévia mantém os avisos de divergência das datas
+internas e a confirmação exige `month_confirmed=true`. Alterar arquivo, conta ou mês exige
+nova prévia. A OKX identifica Funding/Trading pelo cabeçalho. Só a confirmação grava e atualiza
+`integration_state`, usando os serviços da 1.14/1.15 e sua deduplicação. A prévia da OKX mostra
+os movimentos do arquivo enviado; a confirmação devolve a contagem do histórico da fonte
+após unir IDs já conhecidos. A tela de envio pertence à 1.10.
+
 | Método e caminho (após `/api`) | Efeito / F-xx |
 |---|---|
 | `GET /health` | Estado mínimo do processo, sem caminhos ou dados pessoais — F-00. |

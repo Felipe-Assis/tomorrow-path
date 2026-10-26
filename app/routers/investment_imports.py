@@ -1,0 +1,167 @@
+"""Upload em memória; a confirmação relê os bytes e confere o contexto da prévia."""
+
+import hashlib
+import sqlite3
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Query, Request
+
+from app.errors import ApiError, api_error
+from app.models.investment_imports import (
+    ImportMovementPreview,
+    InvestmentImportPreview,
+    OkxImportResult,
+)
+from app.routers.imports import RAW_BODY, read_body, safe_display_name
+from app.routers.money_core import Db
+from app.services.imports import b3, okx
+from app.services.imports.readers import ReaderError
+from app.services.investments import BatchResult
+from app.services.investments.positions import investment_account_or_422
+from core.imports.b3_consolidado import ParsedInvestmentDocument
+from core.imports.investment_rows import MovementRow, PositionRow, PriceRow
+from core.imports.okx_csv import OkxReadError, parse_okx
+
+router = APIRouter(
+    prefix="/api/investments/imports",
+    tags=["investment-imports"],
+    responses={413: {"model": ApiError}},
+)
+AccountId = Annotated[int, Query(ge=1)]
+Filename = Annotated[str, Query(min_length=1, max_length=255)]
+Month = Annotated[str, Query(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
+PreviewHash = Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")]
+
+
+def check_account(con: sqlite3.Connection, account_id: int, source: Literal["b3", "okx"]) -> None:
+    account = investment_account_or_422(con, account_id)
+    if source == "b3" and (account["custodian"] != "B3" or account["currency"] != "BRL"):
+        raise api_error(
+            422, "b3_account_required", "Escolha uma conta de investimento da B3 em reais."
+        )
+    if source == "okx" and account["custodian"] != "OKX":
+        raise api_error(422, "okx_account_required", "Escolha uma conta de investimento da OKX.")
+
+
+def preview_hash(content: bytes, source: str, account_id: int, month: str = "") -> str:
+    # O mês e a conta também precisam ser os que a pessoa conferiu na prévia.
+    context = f"investment-import-v1\0{source}\0{account_id}\0{month}\0".encode()
+    return hashlib.sha256(context + content).hexdigest()
+
+
+def check_hash(expected: str, actual: str) -> None:
+    if expected != actual:
+        raise api_error(
+            409,
+            "investment_preview_changed",
+            "O arquivo ou os dados mudaram. Confira uma nova prévia.",
+        )
+
+
+def read_b3(content: bytes, month: str, *, confirmed: bool = False) -> ParsedInvestmentDocument:
+    try:
+        date.fromisoformat(month + "-01")
+    except ValueError:
+        raise api_error(
+            422, "b3_month_invalid", "Informe um mês válido para o relatório."
+        ) from None
+    try:
+        # O mês informado prevalece sobre o nome original; o leitor ainda confere as datas internas.
+        return b3.preview_import(
+            content,
+            filename=f"{month}.xlsx",
+            confirmed_month=month if confirmed else None,
+        )
+    except ReaderError as error:
+        raise api_error(400, error.code, "Não foi possível ler o relatório da B3.") from None
+
+
+@router.post("/b3/preview", openapi_extra=RAW_BODY)
+async def preview_b3(
+    request: Request, con: Db, account_id: AccountId, filename: Filename, month: Month
+) -> InvestmentImportPreview:
+    safe_display_name(filename)
+    content = await read_body(request, request.app.state.settings.import_max_bytes)
+    check_account(con, account_id, "b3")
+    document = read_b3(content, month)
+    return InvestmentImportPreview(
+        source="b3",
+        month=month,
+        preview_sha256=preview_hash(content, "b3", account_id, month),
+        parser_version=document.parser_version,
+        warnings=document.warnings,
+        requires_confirmation=True,
+        positions=tuple(row for row in document.rows if isinstance(row, PositionRow)),
+        movements=tuple(
+            ImportMovementPreview.model_validate(row)
+            for row in document.rows
+            if isinstance(row, MovementRow)
+        ),
+        prices=tuple(row for row in document.rows if isinstance(row, PriceRow)),
+    )
+
+
+@router.post("/b3/confirm", openapi_extra=RAW_BODY)
+async def confirm_b3(
+    request: Request,
+    con: Db,
+    account_id: AccountId,
+    filename: Filename,
+    month: Month,
+    preview_sha256: PreviewHash,
+    month_confirmed: bool = False,
+) -> BatchResult:
+    safe_display_name(filename)
+    content = await read_body(request, request.app.state.settings.import_max_bytes)
+    check_hash(preview_sha256, preview_hash(content, "b3", account_id, month))
+    if not month_confirmed:
+        raise api_error(
+            409, "b3_month_confirmation_required", "Confirme o mês do relatório antes de importar."
+        )
+    document = read_b3(content, month, confirmed=True)
+    return b3.commit_import(con, account_id=account_id, document=document)
+
+
+@router.post("/okx/preview", openapi_extra=RAW_BODY)
+async def preview_okx(
+    request: Request, con: Db, account_id: AccountId, filename: Filename
+) -> InvestmentImportPreview:
+    safe_display_name(filename)
+    content = await read_body(request, request.app.state.settings.import_max_bytes)
+    check_account(con, account_id, "okx")
+    try:
+        document = parse_okx(content)
+    except OkxReadError as error:
+        raise api_error(400, error.code, "Não foi possível ler o arquivo da OKX.") from None
+    return InvestmentImportPreview(
+        source=document.source,
+        preview_sha256=preview_hash(content, "okx", account_id),
+        parser_version=document.parser_version,
+        warnings=document.warnings,
+        movements=tuple(ImportMovementPreview.model_validate(row) for row in document.rows),
+    )
+
+
+@router.post("/okx/confirm", openapi_extra=RAW_BODY)
+async def confirm_okx(
+    request: Request,
+    con: Db,
+    account_id: AccountId,
+    filename: Filename,
+    preview_sha256: PreviewHash,
+) -> OkxImportResult:
+    safe_display_name(filename)
+    content = await read_body(request, request.app.state.settings.import_max_bytes)
+    check_hash(preview_sha256, preview_hash(content, "okx", account_id))
+    try:
+        document = okx.import_okx(con, account_id=account_id, content=content)
+    except OkxReadError as error:
+        if error.code == "okx_id_conflict":
+            raise api_error(
+                409, error.code, "O arquivo contém um registro diferente do já importado."
+            ) from None
+        raise api_error(400, error.code, "Não foi possível ler o arquivo da OKX.") from None
+    return OkxImportResult(
+        source=document.source, movements=len(document.rows), warnings=document.warnings
+    )
