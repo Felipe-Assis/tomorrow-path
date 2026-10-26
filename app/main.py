@@ -13,6 +13,8 @@ from app.routers import pauses, time_habits
 from app.routers.health import router
 from app.routers.money_core import router as money_core_router
 from app.routers.rooms import router as rooms_router
+from app.routers.rooms_summary import router as rooms_summary_router
+from app.routers.time_tasks import router as tasks_router
 from app.security import LocalOnlyMiddleware
 from app.settings import Settings
 
@@ -44,7 +46,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.add_middleware(LocalOnlyMiddleware, port=config.port)
     app.include_router(router)
+    app.include_router(tasks_router)
     app.include_router(rooms_router)
+    app.include_router(rooms_summary_router)
     app.include_router(money_core_router)
     app.include_router(time_habits.router)
     app.include_router(pauses.router)

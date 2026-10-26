@@ -9,6 +9,7 @@ import PageHeader from "../components/PageHeader";
 import Habitos from "../views/Tempo/Habitos";
 import Salas from "../views/Salas";
 import { currentMonth, monthLabel, parseMonth } from "./month";
+import TasksView from "../views/Tempo/Tarefas";
 import { applyKeys, readKeysOn } from "./theme";
 import "./routes.css";
 
@@ -186,7 +187,7 @@ export default function AppRoutes() {
         <Route
           key={item.path}
           path={item.path}
-          element={item.path === "/salas" ? <Salas /> : <PlaceholderView item={item}>{item.path === "/ajustes" && <KeysSetting />}</PlaceholderView>}
+          element={item.path === "/tempo/tarefas" ? <TasksView /> : item.path === "/salas" ? <Salas /> : <PlaceholderView item={item}>{item.path === "/ajustes" && <KeysSetting />}</PlaceholderView>}
         />
       ))}
       <Route path="*" element={<NotFound />} />

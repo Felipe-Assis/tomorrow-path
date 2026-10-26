@@ -132,6 +132,7 @@ Política decidida pelo dono em 26/10/2026 (`docs/orquestracao/briefs/it7-consol
 | Mecânico | Haiku 5.5 low | — | renomear, changelog, formatação; nunca um WP |
 
 **Nota de execução (26/10/2026):** pelo Orca, o Fable 5.1 roda com effort `high`. Com `xhigh` o Claude Code abre uma pergunta de confirmação na primeira tela e o despacho não recebe a tarefa. Onde a tabela diz "Fable xhigh", leia "Fable high".
+**Economia (decisão do dono, 26/10/2026):** depois do planejamento, o Fable sai da execução. Implementação e revisão vão para o Codex `gpt-6-astra` (revisor numa sessão separada do implementador); o Claude fica com o julgamento visual de telas (Opus) e com a documentação (Sonnet escreve, Haiku revisa). Achado baixo vira pendência em `docs/orquestracao/execucao.md`; só alto e médio voltam para correção.
 
 **Política de modelo × effort por situação**
 
