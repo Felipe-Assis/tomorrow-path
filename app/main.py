@@ -10,12 +10,15 @@ from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.queue import JobQueue
 from app.routers import goals, lists, pauses, time_habits
+from app.routers.backups import router as backups_router
+from app.routers.exports import router as exports_router
 from app.routers.health import router
 from app.routers.imports import router as imports_router
 from app.routers.investments import router as investments_router
 from app.routers.jobs import router as jobs_router
 from app.routers.money_core import router as money_core_router
 from app.routers.money_invoices import router as money_invoices_router
+from app.routers.money_limits import router as money_limits_router
 from app.routers.money_rules import router as money_rules_router
 from app.routers.money_transfers import router as money_transfers_router
 from app.routers.rooms import router as rooms_router
@@ -52,11 +55,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.add_middleware(LocalOnlyMiddleware, port=config.port)
     app.include_router(router)
+    app.include_router(backups_router)
+    app.include_router(exports_router)
     app.include_router(tasks_router)
     app.include_router(rooms_router)
     app.include_router(rooms_summary_router)
     app.include_router(money_core_router)
     app.include_router(money_invoices_router)
+    app.include_router(money_limits_router)
     app.include_router(money_transfers_router)
     app.include_router(money_rules_router)
     app.include_router(investments_router)

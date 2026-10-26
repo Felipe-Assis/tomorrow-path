@@ -19,6 +19,7 @@ _MIGRATIONS = [
     (10, _PENDING / "okx_imports.sql"),
     (11, _PENDING / "goals.sql"),
     (12, _PENDING / "money_links.sql"),
+    (13, _PENDING / "money_limits.sql"),
 ]
 
 

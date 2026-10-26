@@ -1,0 +1,127 @@
+"""F-19: entidades e relações, com snapshot consistente e fórmulas inertes."""
+
+import csv
+import io
+import json
+import sqlite3
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+from app.errors import api_error
+
+# Lista explícita: novas tabelas precisam ser avaliadas antes de sair do banco.
+EXPORT_TABLES = (
+    "account",
+    "asset",
+    "category",
+    "category_rule",
+    "finite_list",
+    "goal",
+    "goal_link",
+    "goal_progress",
+    "goal_state_event",
+    "habit",
+    "habit_record",
+    "import_batch",
+    "import_row",
+    "installment",
+    "installment_purchase",
+    "investment_movement",
+    "invoice",
+    "job",
+    "life_area",
+    "list_item",
+    "milestone",
+    "monthly_limit",
+    "okx_import_record",
+    "pause",
+    "position",
+    "price",
+    "room_summary_cache",
+    "settings",
+    "task",
+    "transaction",
+    "transfer",
+)
+
+
+def spreadsheet_value(value: object) -> object:
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "'")):
+        return "'" + value
+    return value
+
+
+def export_data(con: sqlite3.Connection, fmt: str) -> bytes:
+    # BEGIN mantém todas as entidades e o manifesto na mesma versão, sem escrever domínio.
+    con.execute("BEGIN")
+    try:
+        tables = {}
+        rows_by_table = {}
+        for table in EXPORT_TABLES:
+            columns = list(con.execute(f'PRAGMA table_info("{table}")'))
+            names = [column["name"] for column in columns]
+            rows = list(con.execute(f'SELECT * FROM "{table}"'))
+            rows_by_table[table] = (names, rows)
+            tables[table] = {
+                "columns": {column["name"]: column["type"] for column in columns},
+                "primary_key": [
+                    column["name"]
+                    for column in sorted(columns, key=lambda c: c["pk"])
+                    if column["pk"]
+                ],
+                "foreign_keys": [
+                    dict(row) for row in con.execute(f'PRAGMA foreign_key_list("{table}")')
+                ],
+                "row_count": len(rows),
+            }
+        manifest = {
+            "export_version": 1,
+            "schema_version": con.execute("PRAGMA user_version").fetchone()[0],
+            "units": {"money": "integer cents", "decimal": "decimal text", "date": "ISO 8601"},
+            "strings": "Formula-like text and leading apostrophes are prefixed with an apostrophe.",
+            "csv_null": "empty field",
+            "xlsx_integers": "Integers with more than 15 digits are stored as decimal text.",
+            "excluded": ["import_upload", "Windows credential vault"],
+            "tables": tables,
+        }
+    finally:
+        con.rollback()
+    output = io.BytesIO()
+    manifest_json = json.dumps(manifest, ensure_ascii=False, separators=(",", ":"))
+    if fmt == "csv":
+        with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+            archive.writestr("manifest.json", manifest_json.encode("utf-8"))
+            for table, (names, rows) in rows_by_table.items():
+                text = io.StringIO(newline="")
+                writer = csv.writer(text)
+                writer.writerow(names)
+                writer.writerows([spreadsheet_value(value) for value in row] for row in rows)
+                archive.writestr(f"{table}.csv", text.getvalue().encode("utf-8-sig"))
+    else:
+        workbook = Workbook()
+        del workbook["Sheet"]
+        try:
+            sheet = workbook.create_sheet("manifest")
+            sheet.append(["key", "value"])
+            sheet.append(["manifest", xlsx_value(manifest_json)])
+            for table, (names, rows) in rows_by_table.items():
+                values = [[xlsx_value(value) for value in row] for row in rows]
+                sheet = workbook.create_sheet(table)
+                sheet.append(names)
+                for values_row in values:
+                    sheet.append(values_row)
+            workbook.save(output)
+        finally:
+            workbook.close()
+    return output.getvalue()
+
+
+def xlsx_value(value: object) -> object:
+    value = spreadsheet_value(value)
+    if isinstance(value, str) and (len(value) > 32767 or ILLEGAL_CHARACTERS_RE.search(value)):
+        raise api_error(422, "xlsx_text_limit", "Há texto incompatível com XLSX. Exporte em CSV.")
+    if isinstance(value, int) and abs(value) > 999999999999999:
+        return str(value)
+    return value
