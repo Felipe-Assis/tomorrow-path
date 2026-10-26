@@ -11,7 +11,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from core.imports.dedup import Decision, MatchKind
-from core.money.types import Source, TransactionKind
+from core.money.types import CategorySource, Source, TransactionKind
 
 
 class BatchState(StrEnum):
@@ -43,6 +43,9 @@ class CandidateOut(BaseModel):
 
 
 class RowOut(BaseModel):
+    category_id: int | None = None
+    category_source: CategorySource | None = None
+    category_rule_id: int | None = None
     row_number: int
     posted_on: date
     amount_cents: int

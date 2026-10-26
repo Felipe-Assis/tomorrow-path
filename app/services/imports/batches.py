@@ -32,6 +32,7 @@ from app.models.imports import (
 from app.models.money import sign_matches
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError
 from app.services.money import fetch_one, installments, now_iso, transfers
+from app.services.money import rules as category_rules
 from app.services.money.invoices import open_months
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
@@ -305,6 +306,8 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             ),
         )
 
+    category_rules.categorize_preview(con, batch_id)
+
 
 def link_effect(row: NormalizedRow, target_fitid: str | None) -> Effect:
     """Ligar preenche o FITID do lançamento que não tinha; isso é uma alteração com snapshot."""
@@ -448,6 +451,8 @@ def decide_row(
         "UPDATE import_batch SET revision = revision + 1, updated_at = ? WHERE id = ?",
         (now_iso(), batch_id),
     )
+    # O PATCH devolve só esta linha; as demais mantêm a prévia já vista pelo usuário.
+    category_rules.categorize_preview(con, batch_id, row_number=row_number)
     updated = fetch_one(
         con, "SELECT * FROM import_row WHERE batch_id = ? AND row_number = ?", batch_id, row_number
     )
@@ -617,6 +622,7 @@ def insert_transaction(
     except sqlite3.IntegrityError as exc:
         raise_import_integrity_error(exc)
     assert cursor.lastrowid is not None
+    category_rules.apply_import_category(con, batch, row, cursor.lastrowid)
     return cursor.lastrowid
 
 

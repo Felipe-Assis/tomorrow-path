@@ -1,0 +1,85 @@
+# Progresso da execução
+
+Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
+
+**15 de 75 WPs integrados.**
+
+Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
+
+| WP | Fase | O quê | Implementou | Revisou | Estado |
+|---|---|---|---|---|---|
+| 0.1 | 0 | Esqueleto copiado do Gaming Room e gate | Astra | Opus + Fable (segurança) | integrado |
+| 0.2 | 0 | Fixtures bancárias anonimizadas | — | — | bloqueado: faltam os extratos e faturas dos bancos (T-1) |
+| 0.3 | 0 | Design system no código e shell responsivo | Opus | Astra + Fable (design) | integrado |
+| 0.4 | 0 | Fixtures de investimentos | Astra | Opus | integrado |
+| D-1 | 0 | Drafts que faltam e conferência dos existentes | Opus | Fable (design) | integrado |
+| 0.5 | 0 | Docs da fase 0 | Sonnet | Haiku (linguagem) | integrado |
+| 1.1 | 1 | Modelo de dados de dinheiro | Fable | Fable | integrado |
+| 1.2 | 1 | Importação, deduplicação e desfazer | Fable; correção Astra | Fable; Astra | integrado |
+| 1.3 | 1 | Leitor OFX | — | — | bloqueado pela 0.2 |
+| 1.4 | 1 | Perfis CSV/XLSX por banco | — | — | bloqueado pela 0.2 |
+| 1.5 | 1 | Leitor de fatura PDF | — | — | bloqueado pela 0.2 |
+| 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | em revisão |
+| 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
+| 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | — | — | a fazer |
+| 1.9 | 1 | Ritual do fechamento: estado e tela Mês (fechamento e importação) | — | — | a fazer |
+| 1.10 | 1 | Telas de Dinheiro | — | — | a fazer |
+| 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
+| 1.12 | 1 | Release 0.1 | — | — | a fazer |
+| 1.13 | 1 | Modelo de investimentos e contrato dos leitores | Fable; correção Astra | Astra | integrado |
+| 1.14 | 1 | Leitor do Relatório Consolidado mensal da B3 | Astra | — | em andamento |
+| 1.15 | 1 | Leitor dos CSVs da OKX (Funding e Trading History) | Astra | — | em andamento |
+| 1.16 | 1 | Tela Investimentos | — | — | a fazer |
+| 1.17 | 1 | Ajustes, base | — | — | a fazer |
+| 1.18 | 1 | Calendário do mês e camada Vencimentos | — | — | a fazer |
+| 1.19 | 1 | Docs da fase 1 | — | — | a fazer |
+| 2.1 | 2 | Google Calendar só leitura | — | — | a fazer |
+| 2.2 | 2 | Tarefas locais e captura rápida | Astra | Opus | integrado |
+| 2.3 | 2 | Cálculo de capacidade do dia | Fable | Fable | integrado |
+| 2.4 | 2 | Hábitos com força e pausa | Opus | Fable | integrado |
+| 2.5 | 2 | Hoje: plano, encerramento e volta | — | — | a fazer |
+| 2.6 | 2 | Fila offline e PWA completa | — | — | a fazer |
+| 2.7 | 2 | Semana: revisão guiada | — | — | a fazer |
+| 2.8 | 2 | Release 0.2 | — | — | a fazer |
+| 2.9 | 2 | Clima pelo backend (Open-Meteo, reserva MET Norway) | — | — | a fazer |
+| 2.10 | 2 | Céu vivo no Hoje | — | — | a fazer |
+| 2.11 | 2 | Janela de sono manual e Ajustes › Horários | — | — | a fazer |
+| 2.12 | 2 | Docs da fase 2 | — | — | a fazer |
+| 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | em revisão |
+| 3.2 | 3 | Ritmo e "cabe / não cabe" | — | — | a fazer |
+| 3.3 | 3 | Salas: portas | Astra | Opus | integrado |
+| 3.4 | 3 | Contrato de sala v1 congelado | Fable | Astra | integrado |
+| 3.5 | 3 | Cliente do resumo no hub | Astra | Opus | integrado |
+| 3.6 | 3 | Metas de leitura e jogo; "lendo/jogando" no Hoje | — | — | a fazer |
+| 3.7 | 3 | Telas de Metas e Salas | — | — | a fazer |
+| 3.8 | 3 | Release do MVP | — | — | a fazer |
+| 3.9 | 3 | Meta ligada à carteira | — | — | a fazer |
+| 3.10 | 3 | Docs da fase 3 e do MVP | — | — | a fazer |
+| V-1 | V1 | Meu Pluggy opcional | — | — | a fazer |
+| V-2 | V1 | Blocos de tempo numa agenda própria | — | — | a fazer |
+| V-3 | V1 | Ano: almanaque com Meses, Dias, Dinheiro e Prateleira | — | — | a fazer |
+| V-4 | V1 | Servidor MCP somente leitura | — | — | a fazer |
+| V-5 | V1 | Alertas pontuais no fechamento | — | — | a fazer |
+| V-6 | V1 | Revisão agendada pelo Claude | — | — | a fazer |
+| V-7 | V1 | OKX por API só leitura | — | — | a fazer |
+| V-8 | V1 | Extrato mensal da DriveWealth | — | — | a fazer |
+| V-9 | V1 | Cotações dos EUA pelo Tiingo e câmbio pela PTAX | — | — | a fazer |
+| V-10 | V1 | Sono da Xiaomi Smart Band 8 pelo Gadgetbridge | — | — | a fazer |
+| V-11 | V1 | Docs da V1 | — | — | a fazer |
+| V-12 | V1 | Release 1.0 | — | — | a fazer |
+| X-1 | Depois | Movimentação e Negociação da B3 | — | — | a fazer |
+| X-2 | Depois | "No CDI, seria R$ X", inflação e percentual ponderado pelo tempo | — | — | a fazer |
+| X-3 | Depois | Passos e frequência cardíaca de repouso | — | — | a fazer |
+| X-4 | Depois | Ferramentas MCP de proposta | — | — | a fazer |
+| X-5 | Depois | Rascunho por fatura importada | — | — | a fazer |
+| X-6 | Depois | Importar Google Tasks | — | — | a fazer |
+| X-7 | Depois | LLM local para sugerir categoria do que sobrou | — | — | a fazer |
+| X-8 | Depois | Importar CSV do Letterboxd, IMDb ou Trakt | — | — | a fazer |
+| X-9 | Depois | Last.fm | — | — | a fazer |
+| X-10 | Depois | Registro de humor de 1 toque | — | — | a fazer |
+| X-11 | Depois | Widget do Windows | — | — | a fazer |
+| X-12 | Depois | Bot de mensagem para captura | — | — | a fazer |
+| X-13 | Depois | Uma conta ou ativo dividido entre metas | — | — | a fazer |
+| X-14 | Depois | CoinGecko para moeda fora da OKX | — | — | a fazer |
+| S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | — | em andamento |
+| S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | — | — | a fazer |

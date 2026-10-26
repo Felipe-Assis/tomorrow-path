@@ -16,6 +16,7 @@ from app.routers.investments import router as investments_router
 from app.routers.jobs import router as jobs_router
 from app.routers.money_core import router as money_core_router
 from app.routers.money_invoices import router as money_invoices_router
+from app.routers.money_rules import router as money_rules_router
 from app.routers.money_transfers import router as money_transfers_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(money_core_router)
     app.include_router(money_invoices_router)
     app.include_router(money_transfers_router)
+    app.include_router(money_rules_router)
     app.include_router(investments_router)
     app.include_router(time_habits.router)
     app.include_router(pauses.router)

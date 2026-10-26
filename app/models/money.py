@@ -9,6 +9,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
+from app.models.money_rules import RuleIn
 from core.money.cents import JS_SAFE_MAX, exchange_rate_text
 from core.money.types import (
     AccountKind,
@@ -174,6 +175,7 @@ class TransactionPatch(Strict):
 
 
 class TransactionOut(BaseModel):
+    rule_suggestion: RuleIn | None = None
     id: int
     account_id: int
     posted_on: date
