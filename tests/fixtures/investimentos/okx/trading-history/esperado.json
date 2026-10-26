@@ -1,0 +1,60 @@
+{
+  "arquivo": "okx-trading-history.sintetico.csv",
+  "moeda_valores": "BRL",
+  "estrutura": {
+    "linhas_dados": 4,
+    "colunas": 22,
+    "linha_cabecalho": 2,
+    "fuso": "UTC-3",
+    "encoding": "utf-8-sig",
+    "quebra_linha": "CRLF"
+  },
+  "contagem_por_tipo": {
+    "Spot": 4
+  },
+  "contagem_por_action": {
+    "Buy": 2,
+    "": 2
+  },
+  "ordens": [
+    {
+      "order_id": "9000000000000000002",
+      "digitos": 19,
+      "linhas": 2,
+      "fee_brl_centavos": -60,
+      "balance_change_brl_centavos": -60,
+      "balance_change_por_moeda": {
+        "BTC": "0.000999",
+        "BRL": "-600"
+      },
+      "fee_por_moeda": {
+        "BTC": "-0.000001",
+        "BRL": "0"
+      }
+    },
+    {
+      "order_id": "900000000000000004",
+      "digitos": 18,
+      "linhas": 2,
+      "fee_brl_centavos": 0,
+      "balance_change_brl_centavos": 0,
+      "balance_change_por_moeda": {
+        "ETH": "0.05",
+        "BRL": "-1000"
+      },
+      "fee_por_moeda": {
+        "ETH": "0",
+        "BRL": "0"
+      }
+    }
+  ],
+  "fee_brl_total_centavos": -60,
+  "armadilhas": [
+    "IDs de ordem e linha são texto; não converter para float.",
+    "Quatro pernas representam duas ordens, não quatro compras.",
+    "CONVERT não tem Action; obter direção pelo sinal de Balance Change.",
+    "A taxa negativa está na moeda recebida; preservar sua unidade."
+  ],
+  "origem": "docs/research/fixtures-extratos/okx-trading-history.sintetico.csv",
+  "data_copia": "2026-10-26"
+}

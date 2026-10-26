@@ -1,0 +1,114 @@
+{
+  "arquivo": "drivewealth-extrato-mensal.sintetico.txt",
+  "moeda": "USD",
+  "estrutura": {
+    "paginas_representadas": [
+      1,
+      7,
+      8,
+      9
+    ],
+    "paginas_declaradas": 11,
+    "cabecalhos_repetidos": 4,
+    "linhas_holdings_equity": 6,
+    "linhas_holdings_sweep": 1,
+    "linhas_activity": 4,
+    "linhas_sweep_activity": 2
+  },
+  "contagem_por_tipo": {
+    "DIV": 2,
+    "DIVNRA": 2,
+    "BUY_sweep": 2
+  },
+  "posicoes": [
+    {
+      "simbolo": "XAAA",
+      "quantidade": "3.25000",
+      "valor_centavos": 68380,
+      "custo_informado_centavos": 0,
+      "custo_conhecido": false
+    },
+    {
+      "simbolo": "XBBB.B",
+      "quantidade": "1.50000",
+      "valor_centavos": 72015,
+      "custo_informado_centavos": 0,
+      "custo_conhecido": false
+    },
+    {
+      "simbolo": "XCCCY",
+      "quantidade": "12.00000",
+      "valor_centavos": 21840,
+      "custo_informado_centavos": 0,
+      "custo_conhecido": false
+    },
+    {
+      "simbolo": "XRIT",
+      "quantidade": "1025.12345678",
+      "valor_centavos": 240904,
+      "custo_informado_centavos": 215276,
+      "custo_conhecido": true
+    },
+    {
+      "simbolo": "XETF",
+      "quantidade": "4.10000",
+      "valor_centavos": 223573,
+      "custo_informado_centavos": 209920,
+      "custo_conhecido": true
+    },
+    {
+      "simbolo": "XDDD",
+      "quantidade": "20.00000",
+      "valor_centavos": 80000,
+      "custo_informado_centavos": 0,
+      "custo_conhecido": false
+    },
+    {
+      "simbolo": "XSWP",
+      "quantidade": "48.71",
+      "valor_centavos": 4871,
+      "custo_informado_centavos": 4871,
+      "custo_conhecido": true
+    }
+  ],
+  "dividendos": [
+    {
+      "data": "2026-09-03",
+      "simbolo": "XDDD",
+      "bruto_centavos": 300,
+      "imposto_centavos": -90,
+      "liquido_centavos": 210
+    },
+    {
+      "data": "2026-09-26",
+      "simbolo": "XETF",
+      "bruto_centavos": 930,
+      "imposto_centavos": -279,
+      "liquido_centavos": 651
+    }
+  ],
+  "somas_centavos": {
+    "equity": 706712,
+    "sweep": 4871,
+    "posicoes": 711583,
+    "DIV": 1230,
+    "DIVNRA": -369,
+    "dividendos_liquidos": 861,
+    "BUY_sweep": -861,
+    "ending_account_value": 1056916,
+    "diferenca_resumo_menos_posicoes": 345333
+  },
+  "resumo_confere_com_posicoes": false,
+  "armadilhas": [
+    "A fonte sintética não fecha: preservar a divergência entre resumo e posições.",
+    "Custo zero de posição transferida significa custo desconhecido, não lucro integral.",
+    "DIVNRA negativo entre parênteses é imposto ligado a DIV do mesmo dia e símbolo.",
+    "BUY em Sweep Activity é movimento interno, não compra de ação nem novo gasto.",
+    "A descrição do sweep continua em BY SIPC) na linha seguinte.",
+    "Preservar símbolo com ponto, oito casas na quantidade e milhar com vírgula.",
+    "A data usa mm/dd/aaaa; descartar conta e titular dos quatro cabeçalhos.",
+    "XRIT está em Equity; sua classificação como REIT depende de etiqueta manual."
+  ],
+  "origem": "docs/research/fixtures-extratos/drivewealth-extrato-mensal.sintetico.txt",
+  "data_copia": "2026-10-26"
+}

@@ -1,0 +1,61 @@
+{
+  "arquivo": "okx-funding-history.sintetico.csv",
+  "moeda_valores": "BRL",
+  "estrutura": {
+    "linhas_dados": 12,
+    "colunas": 8,
+    "linha_cabecalho": 2,
+    "fuso": "UTC-3",
+    "encoding": "utf-8-sig",
+    "quebra_linha": "CRLF"
+  },
+  "contagem_por_tipo": {
+    "Deposit yield": 2,
+    "To unified trading account": 2,
+    "Stake": 1,
+    "Redeem staking": 1,
+    "Liquid Staking subscription": 1,
+    "Convert": 2,
+    "Deposit": 1,
+    "Withdrawal": 1,
+    "Received": 1
+  },
+  "amount_brl_por_tipo_centavos": {
+    "Deposit yield": 21,
+    "To unified trading account": -50021,
+    "Stake": -120000,
+    "Redeem staking": 410000,
+    "Liquid Staking subscription": -164000,
+    "Convert": 0,
+    "Deposit": 50000,
+    "Withdrawal": -10000,
+    "Received": 0
+  },
+  "amount_brl_ausente_por_tipo": {
+    "Deposit yield": 1
+  },
+  "depositos_menos_saques_brl_centavos": 40000,
+  "rendimentos_por_dia_moeda": [
+    {
+      "data": "2026-09-30",
+      "moeda": "ETH",
+      "quantidade": "0.000012345678901234",
+      "valor_brl_centavos": 21
+    },
+    {
+      "data": "2026-09-30",
+      "moeda": "XYZ",
+      "quantidade": "0.42",
+      "valor_brl_centavos": null
+    }
+  ],
+  "armadilhas": [
+    "Preservar BOM inicial, os dois BOM internos da linha 1 e o BOM do cabeçalho.",
+    "O rendimento ETH e a transferência interna são um par; não anular rendimento.",
+    "Amount-BRL vazio é desconhecido; Received com zero é zero conhecido.",
+    "Não somar quantidades de moedas diferentes.",
+    "As três linhas de staking não alteram o guardado; o CSV não informa a posição em staking."
+  ],
+  "origem": "docs/research/fixtures-extratos/okx-funding-history.sintetico.csv",
+  "data_copia": "2026-10-26"
+}
