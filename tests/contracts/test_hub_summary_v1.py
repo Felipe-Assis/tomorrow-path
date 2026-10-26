@@ -212,7 +212,7 @@ def test_exemplos_nunca_inventam_zero() -> None:
 def test_reader_segue_a_sala_nos_exemplos() -> None:
     """04 §3.2: `reader` obrigatório no Reading Room e `null` no Gaming Room."""
     ex = exemplos()
-    assert ex["reading"]["reader"] == {"id": 1, "name": "Felipe"}
+    assert ex["reading"]["reader"] == {"id": 1, "name": "Alex"}
     assert ex["gaming"]["reader"] is None
 
 
