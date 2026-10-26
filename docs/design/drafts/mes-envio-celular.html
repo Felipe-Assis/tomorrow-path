@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Enviar PDF da fatura · TomorrowPath</title><link href="../../../assets/brand/favicon.svg" rel="icon"/><script>
+  /* Antes do CSS, para não piscar. Tema: sem escolha, segue o sistema; ?theme=dark|light e a escolha lembrada (tp.theme) mandam. Barra lateral
+     (completa, trilho, oculta), lado e atalho de uma tecla: a escolha lembrada; ?nav= e ?side=
+     servem só para captura e não são guardados. */
+  (function () {
+    var r = document.documentElement, q = new URLSearchParams(location.search);
+    var th = q.get("theme");
+    if (th !== "dark" && th !== "light") { try { th = localStorage.getItem("tp.theme"); } catch (e) { th = null; } }
+    if (th === "dark" || th === "light") r.setAttribute("data-theme", th);
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var nav = q.get("nav") || get("tp.nav"), side = q.get("side") || get("tp.navSide");
+    if (nav === "full" || nav === "rail" || nav === "hidden") r.setAttribute("data-nav", nav);
+    if (side === "right") r.setAttribute("data-nav-side", "right");
+    if (get("tp.keys") === "off") r.setAttribute("data-keys", "off");
+  })();
+</script><link href="../../../design-system/tomorrow-path/tokens.css" rel="stylesheet"/><link href="../../../design-system/tomorrow-path/fonts.css" rel="stylesheet"/><link href="../../../design-system/tomorrow-path/ui-kit.css" rel="stylesheet"/><style>
+  /* Envio de arquivo pelo celular (D-1). Casca, manchete, próximo passo, estado vazio, estado de erro,
+     pílula, fatos, dobra e aviso vêm do ui-kit.css. Aqui fica só o que é desta tela: a linha do arquivo,
+     a barra de envio e a grade do apoio. Tela de ação, como a Captura (narrativa §3.11): o título é a ação. */
+  html { scrollbar-gutter: stable; }
+  .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .demo { color: var(--fg-muted); font-size: var(--step--1); }
+  [hidden] { display: none !important; }
+
+  /* O próximo passo empilhado é o protagonista: o arquivo e a ação moram no mesmo cartão (MASTER §5.2,
+     regra 3). Ele já vem logo depois da manchete no DOM, então a decisão 15 vale sem o kit mover nada. */
+  .send { gap: var(--space-4); }
+  @media (max-width: 719px) { .send .error-state .button { width: 100%; } }
+  .send .empty-state, .send .error-state { padding: 0; border: 0; background: none; border-radius: 0; }
+  .send .error-state { padding-left: var(--space-3); border-left: var(--line-strong) solid var(--danger); }
+  .send .empty-state__art { width: 160px; }
+  .file-picker { position: relative; }
+  .file-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .file-picker:focus-within { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+
+  .file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); padding-bottom: var(--space-3); border-bottom: var(--line-width) solid var(--border); }
+  .file > .icon { width: 28px; height: 28px; color: var(--fg-muted); grid-row: 1 / span 2; }
+  .file__name { font-weight: var(--weight-medium); overflow-wrap: anywhere; min-width: 0; }
+  .file__meta { grid-column: 2; font-size: var(--step--1); color: var(--fg-muted); }
+  .file .status-pill { grid-column: 3; grid-row: 1 / span 2; }
+  @media (max-width: 479px) { .file .status-pill { grid-column: 2; grid-row: auto; justify-self: start; } }
+
+  .send-bar { display: grid; gap: var(--space-1); font-size: var(--step--1); }
+  .send-bar__track { height: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: inset 0 0 0 var(--line-width) var(--border-strong); overflow: hidden; }
+  .send-bar__fill { display: block; height: 100%; width: var(--sent, 0%); background: var(--accent); }
+
+  .send .field { max-width: 22rem; }
+
+  /* Cartão e apoio: empilhados no celular; a partir de 1024 px, o apoio fica ao lado do cartão. */
+  .send-layout { display: grid; gap: var(--space-5); align-items: start; }
+  .send-col { display: grid; gap: var(--space-5); align-content: start; min-width: 0; }
+  .send-aside { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+  .send-aside h2 { margin: 0; font-size: var(--step-1); }
+  .ghost-link { display: inline-flex; align-items: center; min-height: var(--target-min); width: fit-content; color: var(--accent-text); }
+  summary { min-height: var(--target-min); align-content: center; }
+  @media (min-width: 1024px) { .send-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+  .draft-states ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+  .draft-states a { display: inline-flex; align-items: center; min-height: var(--target-min); color: var(--accent-text); }
+</style>
+
+</head><body><svg aria-hidden="true" focusable="false" height="0" style="position:absolute" width="0">
+<defs>
+<symbol id="tp-simbolo" viewbox="0 0 128 128"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-linejoin="round" stroke-width="12"></path><path d="M20 104h88" stroke-linecap="round" stroke-width="10"></path><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"></path><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"></path></g></symbol>
+<symbol id="logo-horizontal" viewbox="3 4 634.8 117"><g fill="none" stroke="currentColor"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-linejoin="round" stroke-width="12"></path><path d="M20 104h88" stroke-linecap="round" stroke-width="10"></path><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"></path><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"></path></g><path d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z" fill="currentColor" transform="translate(137.5 109) scale(0.03731)"></path></symbol>
+<symbol id="logo-vertical" viewbox="0 4 355 179"><g fill="none" stroke="currentColor" transform="translate(113.5 0) scale(1)"><path d="M32 104V54a32 32 0 0 1 64 0v50" stroke-linejoin="round" stroke-width="12"></path><path d="M20 104h88" stroke-linecap="round" stroke-width="10"></path><path d="M36 78C50 72 70 76 92 86V104H36Z M58 104C57 94 50 86 48 76H52C56 87 68 96 82 104Z" fill="currentColor" fill-rule="evenodd" stroke="none"></path><path d="M66 78a11 11 0 0 1 22 0z" fill="currentColor" stroke="none"></path></g><path d="M572.9 -1317.7H799V-88.1L959.6 -37.2V0H412.3V-37.2L572.9 -88.1ZM1222.4 -1278.8H144.1L251.7 -1302.1L83.6 -968.2L39.3 -977.3L87.8 -1441.2H109.7L265.2 -1351.3L167.5 -1370H1199.1L1108.8 -1351.3L1264.3 -1441.2H1286.2L1334.7 -977.3L1290.4 -968.2L1122.3 -1302.1Z M1713.3 -51.3Q1787.1 -51.3 1841.4 -91.7Q1895.6 -132.1 1925.2 -216.6Q1954.8 -301.1 1954.8 -432.9Q1954.8 -573.1 1925.7 -668.2Q1896.7 -763.3 1841.8 -812Q1787 -860.7 1708.7 -860.7Q1635 -860.7 1580.7 -820.3Q1526.5 -779.9 1496.8 -695.4Q1467.2 -610.9 1467.2 -479.1Q1467.2 -339.7 1496.2 -244.1Q1525.2 -148.6 1580.4 -99.9Q1635.5 -51.3 1713.3 -51.3ZM1706 22Q1571.2 22 1467.5 -37.8Q1363.8 -97.6 1305.4 -203.9Q1246.9 -310.2 1246.9 -448.5Q1246.9 -590.2 1308.4 -699.8Q1369.9 -809.4 1475.8 -871.7Q1581.8 -934 1716 -934Q1852.5 -934 1955.7 -874.2Q2058.9 -814.5 2117 -708.6Q2175.1 -602.7 2175.1 -463.5Q2175.1 -321.9 2113.3 -212.2Q2051.5 -102.5 1945.4 -40.3Q1839.3 22 1706 22Z M2642.2 -741.8V-76.5L2771.1 -34.7V0H2300.6V-34.7L2439.7 -78V-721.3Q2422.1 -739.9 2391.2 -759.2Q2360.2 -778.5 2298.9 -806.5V-832.5L2598.4 -936.9H2617.7ZM3207.4 -663.2V-76.5L3335.9 -34.7V0H2875.7V-34.7L3005 -76.5V-617.7Q3005 -670.8 2984.5 -705.3Q2964.1 -739.9 2925.4 -757Q2886.8 -774.1 2831.9 -774.1Q2768.7 -774.1 2710.2 -753.2Q2651.7 -732.4 2620.2 -701.2L2591.9 -735.1Q2652.1 -794.3 2700.5 -832.8Q2748.9 -871.4 2791.7 -893.3Q2834.5 -915.2 2876.6 -924.3Q2918.7 -933.3 2966 -933.3Q3051.3 -933.3 3104.5 -899.1Q3157.7 -864.9 3182.5 -804.2Q3207.4 -743.4 3207.4 -663.2ZM3772.7 -631.7V-78L3913.1 -34.7V0H3441.2V-34.7L3570.3 -76.5V-617.7Q3570.3 -671.3 3549.9 -705.6Q3529.4 -739.9 3490.8 -757Q3452.1 -774.1 3397.3 -774.1Q3334 -774.1 3275.5 -753.2Q3217 -732.4 3185.5 -701.2L3157.3 -735.1Q3217.5 -794.3 3265.8 -832.8Q3314.2 -871.4 3357 -893.3Q3399.8 -915.2 3441.9 -924.3Q3484.1 -933.3 3531.3 -933.3Q3657.9 -933.3 3715.3 -856.9Q3772.7 -780.5 3772.7 -631.7Z M4477.3 -51.3Q4551.1 -51.3 4605.4 -91.7Q4659.6 -132.1 4689.2 -216.6Q4718.8 -301.1 4718.8 -432.9Q4718.8 -573.1 4689.7 -668.2Q4660.7 -763.3 4605.8 -812Q4551 -860.7 4472.7 -860.7Q4399 -860.7 4344.7 -820.3Q4290.5 -779.9 4260.8 -695.4Q4231.2 -610.9 4231.2 -479.1Q4231.2 -339.7 4260.2 -244.1Q4289.2 -148.6 4344.4 -99.9Q4399.5 -51.3 4477.3 -51.3ZM4470 22Q4335.2 22 4231.5 -37.8Q4127.8 -97.6 4069.4 -203.9Q4010.9 -310.2 4010.9 -448.5Q4010.9 -590.2 4072.4 -699.8Q4133.9 -809.4 4239.8 -871.7Q4345.8 -934 4480 -934Q4616.5 -934 4719.7 -874.2Q4822.9 -814.5 4881 -708.6Q4939.1 -602.7 4939.1 -463.5Q4939.1 -321.9 4877.3 -212.2Q4815.5 -102.5 4709.4 -40.3Q4603.3 22 4470 22Z M5704.4 -927.7Q5757 -927.7 5782.5 -900Q5807.9 -872.3 5807.9 -828.3Q5807.9 -773.5 5773.2 -741.1Q5738.5 -708.7 5685.6 -708.7Q5657.6 -708.7 5633.8 -716.4Q5609.9 -724.2 5585.2 -731.7Q5560.4 -739.2 5529.3 -739.2Q5504.3 -739.2 5478.4 -732Q5452.4 -724.7 5427.7 -711.4Q5403 -698 5381.2 -679L5366.2 -720.7Q5430.2 -780.8 5480.5 -820.6Q5530.7 -860.4 5570.8 -884Q5610.8 -907.5 5643.5 -917.6Q5676.1 -927.7 5704.4 -927.7ZM5406.2 -744.5V-79.1L5556.6 -34.7V0H5064.6V-34.7L5203.7 -78V-721.3Q5190 -735.7 5170.7 -748.2Q5151.4 -760.7 5124.8 -775.1Q5098.3 -789.4 5063 -806.5V-832.5L5376.9 -936.9H5396.2Z M6520.4 -927.7Q6573 -927.7 6598.5 -900Q6623.9 -872.3 6623.9 -828.3Q6623.9 -773.5 6589.2 -741.1Q6554.5 -708.7 6501.6 -708.7Q6473.6 -708.7 6449.8 -716.4Q6425.9 -724.2 6401.2 -731.7Q6376.4 -739.2 6345.3 -739.2Q6320.3 -739.2 6294.4 -732Q6268.4 -724.7 6243.7 -711.4Q6219 -698 6197.2 -679L6182.2 -720.7Q6246.2 -780.8 6296.5 -820.6Q6346.7 -860.4 6386.8 -884Q6426.8 -907.5 6459.5 -917.6Q6492.1 -927.7 6520.4 -927.7ZM6222.2 -744.5V-79.1L6372.6 -34.7V0H5880.6V-34.7L6019.7 -78V-721.3Q6006 -735.7 5986.7 -748.2Q5967.4 -760.7 5940.8 -775.1Q5914.3 -789.4 5879 -806.5V-832.5L6192.9 -936.9H6212.2Z M7150.3 -51.3Q7224.1 -51.3 7278.4 -91.7Q7332.6 -132.1 7362.2 -216.6Q7391.8 -301.1 7391.8 -432.9Q7391.8 -573.1 7362.7 -668.2Q7333.7 -763.3 7278.8 -812Q7224 -860.7 7145.7 -860.7Q7072 -860.7 7017.7 -820.3Q6963.5 -779.9 6933.8 -695.4Q6904.2 -610.9 6904.2 -479.1Q6904.2 -339.7 6933.2 -244.1Q6962.2 -148.6 7017.4 -99.9Q7072.5 -51.3 7150.3 -51.3ZM7143 22Q7008.2 22 6904.5 -37.8Q6800.8 -97.6 6742.4 -203.9Q6683.9 -310.2 6683.9 -448.5Q6683.9 -590.2 6745.4 -699.8Q6806.9 -809.4 6912.8 -871.7Q7018.8 -934 7153 -934Q7289.5 -934 7392.7 -874.2Q7495.9 -814.5 7554 -708.6Q7612.1 -602.7 7612.1 -463.5Q7612.1 -321.9 7550.3 -212.2Q7488.5 -102.5 7382.4 -40.3Q7276.3 22 7143 22Z M8955.7 -837.9 8826.8 -871.8V-912H9155.6V-871.8L9045.4 -837.6L8782.7 17.6H8697.9L8380.5 -712.3L8431.9 -721.5L8132.1 17.6H8047.4L7771.1 -827.2L7649.1 -872.3V-912H8111.7V-871.8L7983.1 -832.9L8184 -192.2L8138.7 -176.5L8426.9 -930.7H8506.9L8821.5 -196.1L8775.1 -176.3Z M10073.8 -982.7Q10073.8 -1077.5 10034.5 -1143.7Q9995.2 -1209.9 9906.1 -1244.3Q9817 -1278.8 9665.9 -1278.8H9394.3L9402.7 -1370H9792.3Q9975.5 -1370 10087.9 -1319.8Q10200.2 -1269.6 10252 -1184.1Q10303.7 -1098.7 10303.7 -993.1Q10303.7 -885.1 10250.4 -794.4Q10197 -703.7 10084.2 -649.5Q9971.5 -595.3 9792.3 -595.3H9402.7L9394.3 -686.5H9764.3Q9853.5 -686.5 9923.4 -720.2Q9993.3 -753.9 10033.5 -819.9Q10073.8 -885.9 10073.8 -982.7ZM9556.5 -1370V-87.6L9716.5 -37.2V0H9170.5V-37.2L9330.4 -87.6V-1282.7L9170.5 -1332.7V-1370Z M10932.9 -582.1 10943.7 -516.7Q10830.9 -487 10760 -457.7Q10689.1 -428.4 10650.5 -397.8Q10611.8 -367.2 10597.1 -332.9Q10582.3 -298.5 10582.3 -257.3Q10582.3 -184.7 10621.6 -148.3Q10660.8 -111.9 10718.7 -111.9Q10763.7 -111.9 10799.4 -133.2Q10835.1 -154.4 10856.1 -191.4Q10877.1 -228.3 10877.1 -275.5V-674.3Q10877.1 -751.3 10837.4 -795.1Q10797.7 -838.8 10711.2 -838.8Q10675.5 -838.8 10635.9 -831.1Q10596.2 -823.3 10564.7 -808.3L10611.8 -858.8Q10607.5 -818.5 10601.2 -784.4Q10594.8 -750.2 10586.5 -725.5Q10578.3 -700.8 10566.5 -687.4Q10551.2 -669.9 10524.8 -660.3Q10498.3 -650.7 10470.1 -650.7Q10433.2 -650.7 10412.5 -665.9Q10391.8 -681.1 10391.8 -707.6Q10391.8 -744.9 10427.6 -783.8Q10463.4 -822.7 10522.4 -855.7Q10581.3 -888.7 10653 -909Q10724.7 -929.2 10796.9 -929.2Q10900.4 -929.2 10962.6 -898.2Q11024.7 -867.2 11052.2 -809.7Q11079.7 -752.2 11079.7 -672.4V-181.2Q11079.7 -151.5 11088.5 -132.4Q11097.3 -113.3 11114.2 -103.9Q11131 -94.5 11154.9 -94.5Q11179.9 -94.5 11207 -103.3Q11234.1 -112 11261.4 -129.1V-83.5Q11206.8 -25.9 11153.4 -2.5Q11100.1 20.9 11048.7 20.9Q10991 20.9 10953.8 -3.4Q10916.6 -27.7 10898.7 -73.7Q10880.9 -119.7 10879.5 -183.5L10886.3 -187.8Q10870.5 -123.9 10833.6 -76.8Q10796.7 -29.7 10745.3 -4Q10693.9 21.8 10633.5 21.8Q10521.9 21.8 10451 -38.3Q10380 -98.4 10380 -212.1Q10380 -270.8 10402.4 -318.1Q10424.8 -365.3 10484.1 -407.5Q10543.4 -449.7 10652.2 -491.9Q10760.9 -534.1 10932.9 -582.1Z M11617.9 -257.4Q11617.9 -191.5 11659.7 -157.9Q11701.5 -124.2 11777.1 -124.2Q11815.7 -124.2 11860.1 -131.7Q11904.5 -139.3 11959.1 -155.5V-110.5Q11886.1 -60.2 11833 -31.7Q11780 -3.2 11738.2 8.5Q11696.4 20.1 11655.7 20.1Q11585.8 20.1 11531.7 -6.2Q11477.6 -32.5 11446.6 -86.9Q11415.7 -141.4 11415.7 -225V-763.9L11293.7 -849.7V-872.2Q11313.3 -885.7 11338.6 -902.7Q11363.9 -919.7 11393.3 -939.5Q11422.7 -959.3 11454.6 -981Q11486.5 -1002.7 11519.7 -1025.1Q11552.9 -1047.5 11585.5 -1069.9H11617.9V-882.2ZM11540.3 -802.1V-912H11928.3L11911.1 -802.1Z M12606.4 -34.7 12743.3 -76.5V-602.7Q12743.3 -657.9 12722.3 -695.8Q12701.3 -733.8 12659.5 -753.3Q12617.6 -772.9 12554.6 -772.9Q12482.5 -772.9 12419.8 -749.3Q12357 -725.8 12323.1 -693.5L12293.2 -723.6Q12356.6 -786.1 12408.1 -827Q12459.5 -867.9 12504.7 -891.1Q12549.9 -914.3 12594.9 -923.8Q12639.8 -933.3 12690.1 -933.3Q12821.1 -933.3 12883.5 -855Q12945.8 -776.7 12945.8 -610.3V-78L13086.1 -34.7V0H12606.4ZM12482.9 0H12001.3V-34.7L12140.4 -78V-1227.2Q12126.9 -1241.4 12105.2 -1256.9Q12083.5 -1272.4 12053.3 -1289.7Q12023 -1306.9 11984 -1325.7V-1350.9L12332.5 -1442.7H12351.2L12342.9 -1144V-77.8L12482.9 -34.7Z" fill="currentColor" transform="translate(11 169) scale(0.02537)"></path></symbol>
+<symbol id="i-hoje" viewbox="0 0 24 24"><path d="M3 19h18M7 15a5 5 0 0 1 10 0M12 3v2M4 6l1 1M20 6l-1 1"></path></symbol>
+<symbol id="i-semana" viewbox="0 0 24 24"><path d="M2 19V9a2 2 0 0 1 4 0v10M10 19V9a2 2 0 0 1 4 0v10M18 19V9a2 2 0 0 1 4 0v10M2 19h20"></path></symbol>
+<symbol id="i-mes" viewbox="0 0 24 24"><rect height="16" rx="2" width="16" x="4" y="5"></rect><path d="M8 3v4M16 3v4M4 11h16M8 16h4"></path></symbol>
+<symbol id="i-ano" viewbox="0 0 24 24"><rect height="18" rx="2" width="15" x="5" y="3"></rect><path d="M9 3v18M13 8h3M13 12h3"></path></symbol>
+<symbol id="i-dinheiro" viewbox="0 0 24 24"><rect height="18" rx="2" width="16" x="4" y="3"></rect><path d="M8 8h8M8 12h8M8 16h4"></path></symbol>
+<symbol id="i-tempo" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></symbol>
+<symbol id="i-metas" viewbox="0 0 24 24"><path d="M3 21c5-1 9-3 13-8M16 13V3h5l-1.5 2.5L21 8h-5"></path></symbol>
+<symbol id="i-salas" viewbox="0 0 24 24"><path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18"></path></symbol>
+<symbol id="i-importar" viewbox="0 0 24 24"><path d="M4 9V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2h-6M14 3v6h6M2 16h9l-3-3M11 16l-3 3"></path></symbol>
+<symbol id="i-entrada" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 8v8M8 12h8"></path></symbol>
+<symbol id="i-saida" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M8 12h8"></path></symbol>
+<symbol id="i-parcela" viewbox="0 0 24 24"><rect height="12" rx="2" width="18" x="3" y="6"></rect><path d="M9 6v12M15 6v12"></path></symbol>
+<symbol id="i-estorno" viewbox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-4"></path></symbol>
+<symbol id="i-cambio" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8 9h8l-3-3M16 15H8l3 3"></path></symbol>
+<symbol id="i-andamento" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"></path></symbol>
+<symbol id="i-concluido" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="m8 12.5 2.8 2.8L16 9.5"></path></symbol>
+<symbol id="i-atencao" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5v5.5M12 16.4v.1"></path></symbol>
+<symbol id="i-pausa" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M9 8v8M15 8v8"></path></symbol>
+<symbol id="i-arquivo" viewbox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"></path><path d="M14 3.5V8h4.5"></path></symbol>
+<symbol id="i-importado" viewbox="0 0 24 24"><path d="M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"></path></symbol>
+<symbol id="i-revisado" viewbox="0 0 24 24"><path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6"></path></symbol>
+<symbol id="i-fechado" viewbox="0 0 24 24"><rect height="16" rx="2" width="16" x="4" y="5"></rect><path d="M8 3v4M16 3v4m-8 9 3 3 5-6"></path></symbol>
+<symbol id="i-erro" viewbox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"></path><path d="M12 10v4.5M12 17v.1"></path></symbol>
+<symbol id="i-sol" viewbox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path></symbol>
+<symbol id="i-circulo" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle></symbol>
+<symbol id="i-pc-off" viewbox="0 0 24 24"><path d="M3 7v9a2 2 0 0 0 2 2h12M8 3h11a2 2 0 0 1 2 2v9M12 18v3M8 21h8M2 2l20 20"></path></symbol>
+<symbol id="i-ajustes" viewbox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></symbol>
+<symbol id="i-lua" viewbox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"></path></symbol>
+<!-- Categorias, classes e camadas do calendário: cópia de assets/icons/ (fonte). -->
+<symbol id="i-cat-moradia" viewbox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7"></path></symbol>
+<symbol id="i-cat-mercado" viewbox="0 0 24 24"><path d="m3 10 3 11h12l3-11ZM7 10l3-7M17 10l-3-7M9 14v3M15 14v3"></path></symbol>
+<symbol id="i-cat-restaurantes" viewbox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18"></path></symbol>
+<symbol id="i-cat-transporte" viewbox="0 0 24 24"><rect height="16" rx="3" width="14" x="5" y="3"></rect><path d="M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2"></path></symbol>
+<symbol id="i-cat-assinaturas" viewbox="0 0 24 24"><rect height="14" rx="2" width="15" x="3" y="7"></rect><path d="M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4"></path></symbol>
+<symbol id="i-cat-lazer" viewbox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3M15 12v.01M15 16v3"></path></symbol>
+<symbol id="i-cat-saude" viewbox="0 0 24 24"><rect height="14" rx="2" width="18" x="3" y="7"></rect><path d="M8 7V3h8v4M12 11v6M9 14h6"></path></symbol>
+<symbol id="i-cat-casa-manutencao" viewbox="0 0 24 24"><path d="M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z"></path></symbol>
+<symbol id="i-cat-educacao" viewbox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8"></path></symbol>
+<symbol id="i-cat-presentes" viewbox="0 0 24 24"><rect height="5" rx="1" width="18" x="3" y="8"></rect><path d="M5 13v8h14v-8M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5s2-5 4-5c3-1 4 5-4 5Z"></path></symbol>
+<symbol id="i-classe-trabalho" viewbox="0 0 24 24"><rect height="14" rx="2" width="18" x="3" y="7"></rect><path d="M8 7V3h8v4M3 12c5 4 13 4 18 0M12 13v3"></path></symbol>
+<symbol id="i-classe-casa" viewbox="0 0 24 24"><path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"></path></symbol>
+<symbol id="i-classe-pessoal" viewbox="0 0 24 24"><circle cx="12" cy="7" r="4"></circle><path d="M4 21v-2a8 6 0 0 1 16 0v2"></path></symbol>
+<symbol id="i-classe-saude" viewbox="0 0 24 24"><path d="M12 21 4 13C-2 6 7-1 12 6c5-7 14 0 8 7Z"></path></symbol>
+<symbol id="i-classe-estudo" viewbox="0 0 24 24"><path d="m3 21 1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20ZM13 6l5 5M4 15l5 5"></path></symbol>
+<symbol id="i-classe-dinheiro" viewbox="0 0 24 24"><path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7M21 14h-6v3h6"></path></symbol>
+<symbol id="i-classe-hobbies" viewbox="0 0 24 24"><path d="M13 13 21 3c-5 0-9 3-11 7ZM13 13c1 6-5 8-10 8 2-2 0-5 3-7 2-1 3-1 4 0"></path></symbol>
+<symbol id="i-classe-familia" viewbox="0 0 24 24"><circle cx="8" cy="7" r="3"></circle><circle cx="18" cy="9" r="2"></circle><path d="M2 21v-3a6 6 0 0 1 12 0v3M17 15a5 5 0 0 1 5 5v1"></path></symbol>
+<symbol id="i-cal-gasto" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></symbol>
+<symbol id="i-cal-evento" viewbox="0 0 24 24"><rect height="16" rx="2" width="18" x="3" y="5"></rect><path d="M7 3v4M17 3v4M3 10h18"></path><rect height="3" rx="1" width="8" x="8" y="14"></rect></symbol>
+<symbol id="i-cal-feito" viewbox="0 0 24 24"><path d="m4 12 5 5L20 6"></path></symbol>
+<symbol id="i-cal-habito" viewbox="0 0 24 24"><path d="M3 10a9 9 0 0 1 18 0M4 16v4M12 16v4M20 16v4"></path></symbol>
+<symbol id="i-cal-vencimento" viewbox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M7 7h5"></path><circle cx="16" cy="16" r="6"></circle><path d="M16 13v3l2 1"></path></symbol>
+<symbol id="i-cal-fatura-fecha" viewbox="0 0 24 24"><rect height="14" rx="2" width="15" x="2" y="5"></rect><path d="M2 10h15M6 15h4M22 3v18"></path></symbol>
+<symbol id="i-cal-salario-entrada" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8M12 8v8"></path></symbol>
+<symbol id="i-barra-lateral" viewbox="0 0 24 24"><rect height="16" rx="2" width="18" x="3" y="4"></rect><path d="M9 4v16M16 10l-2 2 2 2"></path></symbol><symbol id="i-celular" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></symbol>
+<symbol id="i-sobre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+<symbol id="i-chevron" viewbox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></symbol></defs>
+</svg><a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-shell"><button aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts="[" class="nav-reveal" data-nav-reveal="" type="button"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-barra-lateral"></use></svg>Menu</button>
+<nav aria-label="Navegação principal" class="app-nav" id="app-nav">
+<a aria-label="TomorrowPath" class="app-nav__brand" href="hoje.html"><svg aria-hidden="true" class="app-nav__logo" focusable="false" viewbox="3 4 634.8 117"><use href="#logo-horizontal"></use></svg><svg aria-hidden="true" class="app-nav__symbol" focusable="false" viewbox="0 0 128 128"><use href="#tp-simbolo"></use></svg></a>
+<ul class="app-nav__list" aria-label="Períodos">
+<li><a class="app-nav__link" href="hoje.html" aria-keyshortcuts="1"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-hoje"></use></svg>Hoje<kbd class="app-nav__kbd" aria-hidden="true">1</kbd></a></li>
+<li><a class="app-nav__link" href="semana.html" aria-keyshortcuts="2"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-semana"></use></svg>Semana<kbd class="app-nav__kbd" aria-hidden="true">2</kbd></a></li>
+<li><a aria-current="page" class="app-nav__link" href="mes-calendario.html" aria-keyshortcuts="3"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-mes"></use></svg>Mês<kbd class="app-nav__kbd" aria-hidden="true">3</kbd></a></li>
+<li><a class="app-nav__link" href="ano.html" aria-keyshortcuts="4"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-ano"></use></svg>Ano<kbd class="app-nav__kbd" aria-hidden="true">4</kbd></a></li>
+</ul>
+<p class="app-nav__title" id="nav-areas">Áreas</p>
+<ul aria-labelledby="nav-areas" class="app-nav__list">
+<li><a class="app-nav__link" href="investimentos.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-dinheiro"></use></svg>Dinheiro</a></li>
+<li><a aria-disabled="true" class="app-nav__link" role="link"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-tempo"></use></svg>Tempo</a></li>
+<li><a class="app-nav__link" href="metas.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-metas"></use></svg>Metas</a></li>
+<li><a class="app-nav__link" href="salas.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-salas"></use></svg>Salas</a></li>
+</ul>
+<div class="app-nav__foot">
+<button aria-controls="app-nav" aria-expanded="true" aria-keyshortcuts="[" class="app-nav__link app-nav__collapse" data-nav-toggle="" type="button"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-barra-lateral"></use></svg><span data-nav-toggle-text="">Recolher</span><kbd aria-hidden="true" class="app-nav__kbd">[</kbd></button>
+<a class="app-nav__link" href="ajustes.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-ajustes"></use></svg>Ajustes</a>
+<button aria-pressed="false" class="app-nav__link app-nav__theme" id="theme-toggle" data-theme-toggle type="button"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-lua"></use></svg>Noite</button>
+</div>
+</nav>
+<nav aria-label="Áreas e ajustes" class="area-strip">
+<ul class="area-strip__list">
+<li><a class="area-strip__link" href="investimentos.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-dinheiro"></use></svg>Dinheiro</a></li>
+<li><a aria-disabled="true" class="area-strip__link" role="link"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-tempo"></use></svg>Tempo</a></li>
+<li><a class="area-strip__link" href="metas.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-metas"></use></svg>Metas</a></li>
+<li><a class="area-strip__link" href="salas.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-salas"></use></svg>Salas</a></li>
+<li><a class="area-strip__link" href="ajustes.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ajustes"/></svg>Ajustes</a></li>
+</ul>
+</nav>
+<main class="page" id="conteudo" data-estado="escolher">
+<!-- Rascunho D-1, 26/10/2026: envio de arquivo pelo celular (01 F-03, F-04; voz, vocabulário fixado:
+     "Enviar PDF da fatura"). Mesmo sábado 24/10 do dados-do-dia.md: o PDF sai do celular às 08:30 e a prévia
+     fica pronta às 08:31, que é a hora e o lote de mes-importacao.html. Estados por
+     ?estado=escolher|pronto|enviando|chegou|sem-conexao|recusado. Sem conexão com o PC o arquivo não fica
+     no celular: a fila offline é só de tarefa e hábito (01 F-05). -->
+<header class="headline">
+  <p class="headline__kicker"><span><b>Mês</b> · outubro de 2026 · <span class="tabular-nums" id="hora">08:30</span></span></p>
+  <h1 class="headline__title" id="titulo" tabindex="-1">Enviar PDF da fatura</h1>
+  <p class="headline__sub" id="sub"><span class="nowrap">Fatura do Nubank</span> · <span class="nowrap">fecha hoje</span> · <span class="nowrap">vence 01/11</span></p>
+</header>
+
+<div class="send-layout">
+<section class="next-step next-step--stacked send" aria-labelledby="envio-titulo" id="envio">
+  <h2 class="visually-hidden" id="envio-titulo">Arquivo para enviar</h2>
+
+  <!-- escolher: estado vazio com a ilustração do assunto (invariante 18) -->
+  <div class="empty-state" data-show="escolher">
+    <img class="empty-state__art" src="../../../assets/brand/ilustracoes/02-dinheiro-sem-importacao.png" width="160" height="160" alt="">
+    <p class="next-step__title">Nenhum arquivo escolhido.</p>
+    <p class="next-step__meta">PDF, CSV ou OFX, da fatura ou do extrato.</p>
+    <div class="next-step__actions">
+      <label class="button button--primary file-picker"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arquivo"/></svg>Escolher arquivo<input type="file" accept=".pdf,.csv,.ofx,application/pdf,text/csv" data-file-input></label>
+    </div>
+  </div>
+
+  <!-- o arquivo, a partir do momento em que foi escolhido -->
+  <div class="file" data-show="pronto enviando chegou sem-conexao recusado">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arquivo"/></svg>
+    <span class="file__name" id="file-name">fatura-nubank-outubro-2026.pdf</span>
+    <span class="file__meta" id="file-meta">PDF · 1 página</span>
+    <span class="status-pill status-pill--neutral" data-show="sem-conexao"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-celular"/></svg>Neste celular</span>
+    <span class="status-pill status-pill--progress" data-show="enviando"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-andamento"/></svg>Enviando</span>
+    <span class="status-pill status-pill--done" data-show="chegou"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-concluido"/></svg>Chegou ao PC</span>
+    <span class="status-pill status-pill--attention" data-show="recusado"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-atencao"/></svg>Não enviado</span>
+  </div>
+
+  <!-- pronto: a conta e a ação -->
+  <label class="field" data-show="pronto">
+    <span class="field__label">Conta</span>
+    <select class="field__control" id="conta"><option>Cartão Nubank</option><option>Cartão Inter</option><option>Conta Nubank</option></select>
+  </label>
+  <div class="next-step__body" data-show="pronto">
+    <p class="next-step__title">O PC lê o arquivo e monta a prévia.</p>
+    <p class="next-step__meta">Nada é gravado antes de confirmar.</p>
+  </div>
+  <div class="next-step__actions" data-show="pronto">
+    <button type="button" class="button button--primary" id="enviar"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-importar"/></svg>Enviar PDF da fatura</button>
+    <button type="button" class="button button--ghost" data-pick>Trocar arquivo</button>
+  </div>
+
+  <!-- enviando -->
+  <div class="send-bar" data-show="enviando">
+    <span>Enviando para o PC · <span class="tabular-nums" id="send-pct">0%</span></span>
+    <span class="send-bar__track" aria-hidden="true"><span class="send-bar__fill" id="send-fill"></span></span>
+  </div>
+  <div class="next-step__actions" data-show="enviando">
+    <button type="button" class="button button--ghost" id="cancelar">Cancelar envio</button>
+  </div>
+
+  <!-- chegou: a prévia é a do mesmo lote de mes-importacao.html -->
+  <div class="next-step__body" data-show="chegou">
+    <p class="next-step__title">4 lançamentos lidos e 1 valor para conferir.</p>
+    <p class="next-step__meta">No cartão Nubank. Nada foi gravado.</p>
+  </div>
+  <div class="next-step__actions" data-show="chegou">
+    <a class="button button--primary" href="mes-importacao.html">Conferir a prévia</a>
+    <button type="button" class="button button--ghost" id="outro">Enviar outro arquivo</button>
+  </div>
+
+  <!-- sem conexão: nada fica guardado no celular (F-05) -->
+  <div class="error-state" role="alert" data-show="sem-conexao">
+    <p class="error-state__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pc-off"/></svg>Sem conexão com o PC</p>
+    <p>O arquivo não fica guardado neste celular. Envie de novo quando o PC responder.</p>
+    <button type="button" class="button button--primary" id="tentar">Tentar de novo</button>
+  </div>
+
+  <!-- recusado: formato que o app não lê -->
+  <div class="error-state" role="alert" data-show="recusado">
+    <p class="error-state__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-erro"/></svg>Este arquivo não dá para enviar</p>
+    <p>O TomorrowPath lê PDF, CSV e OFX da fatura ou do extrato. Nada foi enviado.</p>
+    <label class="button button--primary file-picker">Escolher outro arquivo<input type="file" accept=".pdf,.csv,.ofx,application/pdf,text/csv" data-file-input></label>
+  </div>
+
+  <p class="visually-hidden" role="status" id="anuncio"></p>
+</section>
+
+<div class="send-col">
+  <section class="send-aside" aria-labelledby="fatura-titulo">
+    <h2 id="fatura-titulo">Fatura do Nubank</h2>
+    <dl class="facts">
+      <dt>Até agora</dt><dd class="money">R$ 4.312,80</dd>
+      <dt>Compras</dt><dd>de 25/09 a 24/10</dd>
+    </dl>
+    <!-- desatualizado: sem conexão, a fatura é a da última leitura do PC -->
+    <p class="small muted" data-show="sem-conexao">Lido do PC às 08:30. Pode ter mudado.</p>
+    <a class="ghost-link" href="mes-fechamento.html">Ver o fechamento de outubro</a>
+  </section>
+  <section class="send-aside" aria-label="Sobre o envio">
+    <details class="fold draft-states">
+      <summary><svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>Estados deste rascunho</summary>
+      <ul>
+        <li><a href="?estado=escolher">Sem arquivo</a></li>
+        <li><a href="?estado=pronto">Arquivo escolhido</a></li>
+        <li><a href="?estado=enviando">Enviando</a></li>
+        <li><a href="?estado=chegou">Chegou ao PC</a></li>
+        <li><a href="?estado=sem-conexao">Sem conexão</a></li>
+        <li><a href="?estado=recusado">Arquivo recusado</a></li>
+      </ul>
+    </details>
+  </section>
+</div>
+</div>
+<p class="demo">Dados de exemplo · nenhuma conexão com o banco.</p>
+</main>
+</div><nav aria-label="Períodos" class="bottom-nav">
+<ul class="bottom-nav__list">
+<li><a class="bottom-nav__link" href="hoje.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-hoje"></use></svg>Hoje</a></li>
+<li><a class="bottom-nav__link" href="semana.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-semana"></use></svg>Semana</a></li>
+<li><a aria-current="page" class="bottom-nav__link" href="mes-calendario.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-mes"></use></svg>Mês</a></li>
+<li><a class="bottom-nav__link" href="ano.html"><svg aria-hidden="true" class="icon" focusable="false"><use href="#i-ano"></use></svg>Ano</a></li>
+</ul>
+</nav>
+<script src="../../../design-system/tomorrow-path/ui-kit.js"></script>
+<script>
+(function () {
+  var main = document.getElementById('conteudo');
+  var q = new URLSearchParams(location.search);
+  var estados = ['escolher', 'pronto', 'enviando', 'chegou', 'sem-conexao', 'recusado'];
+  var amostra = { nome: 'fatura-nubank-outubro-2026.pdf', meta: 'PDF · 1 página' };
+  var titulo = document.getElementById('titulo'), sub = document.getElementById('sub'), hora = document.getElementById('hora');
+  var nome = document.getElementById('file-name'), meta = document.getElementById('file-meta'), anuncio = document.getElementById('anuncio');
+  var fill = document.getElementById('send-fill'), pct = document.getElementById('send-pct');
+  var subPadrao = sub.innerHTML, timer = null;
+
+  function mostrar(estado, foco) {
+    main.dataset.estado = estado;
+    document.querySelectorAll('[data-show]').forEach(function (el) {
+      el.hidden = el.dataset.show.split(' ').indexOf(estado) < 0;
+    });
+    var chegou = estado === 'chegou';
+    titulo.textContent = chegou ? 'O PDF chegou ao PC.' : 'Enviar PDF da fatura';
+    hora.textContent = chegou ? '08:31' : '08:30';
+    sub.innerHTML = chegou
+      ? '<span class="nowrap">Cartão Nubank</span> · <span class="nowrap">chegou às 08:31</span>'
+      : subPadrao;
+    document.title = (chegou ? 'PDF enviado' : 'Enviar PDF da fatura') + ' · TomorrowPath';
+    if (foco) { var alvo = foco === 'titulo' ? titulo : document.querySelector(foco); if (alvo) alvo.focus(); }
+  }
+
+  function enviar() {
+    clearInterval(timer);
+    var feito = 0;
+    fill.style.setProperty('--sent', '0%'); pct.textContent = '0%';
+    mostrar('enviando', '#cancelar');
+    anuncio.textContent = 'Enviando para o PC.';
+    timer = setInterval(function () {
+      feito = Math.min(100, feito + 20);
+      fill.style.setProperty('--sent', feito + '%'); pct.textContent = feito + '%';
+      if (feito === 100) {
+        clearInterval(timer);
+        mostrar('chegou', 'titulo');
+        anuncio.textContent = 'O PDF chegou ao PC. 4 lançamentos lidos e 1 valor para conferir.';
+      }
+    }, 250);
+  }
+
+  /* Só o nome e a extensão do arquivo escolhido: o rascunho não lê o conteúdo. */
+  document.querySelectorAll('[data-file-input]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      nome.textContent = f.name;
+      meta.textContent = ext.toUpperCase();
+      input.value = '';
+      if (['pdf', 'csv', 'ofx'].indexOf(ext) < 0) { mostrar('recusado'); anuncio.textContent = 'Este arquivo não dá para enviar.'; return; }
+      mostrar('pronto', '#enviar');
+    });
+  });
+  document.querySelectorAll('[data-pick]').forEach(function (b) {
+    b.addEventListener('click', function () { document.querySelector('[data-show~="escolher"] [data-file-input]').click(); });
+  });
+  document.getElementById('enviar').addEventListener('click', enviar);
+  document.getElementById('tentar').addEventListener('click', enviar);
+  document.getElementById('cancelar').addEventListener('click', function () {
+    clearInterval(timer);
+    mostrar('pronto', '#enviar');
+    if (window.tp && tp.toast) tp.toast('Envio cancelado. Nada chegou ao PC.', null, null, 3000);
+  });
+  document.getElementById('outro').addEventListener('click', function () {
+    nome.textContent = amostra.nome; meta.textContent = amostra.meta;
+    mostrar('escolher', 'titulo');
+  });
+
+  var inicial = q.get('estado');
+  if (estados.indexOf(inicial) < 0) inicial = 'escolher';
+  if (inicial === 'recusado') { nome.textContent = 'comprovante.jpg'; meta.textContent = 'JPG'; }
+  if (inicial === 'enviando') { fill.style.setProperty('--sent', '60%'); pct.textContent = '60%'; }
+  mostrar(inicial);
+})();
+</script>
+</body></html>

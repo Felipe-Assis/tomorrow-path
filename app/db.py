@@ -1,0 +1,60 @@
+# Origem: gaming-room@07eab5c, app/db.py, 2026-10-26;
+# só mecanismo, novo schema e checagem de integridade.
+import sqlite3
+from collections.abc import Iterator, Sequence
+from contextlib import closing, contextmanager
+from pathlib import Path
+
+_FOUNDATION = Path(__file__).parent / "migrations" / "pending" / "foundation.sql"
+
+
+def get_conn(path: Path) -> sqlite3.Connection:
+    con = sqlite3.connect(path)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA busy_timeout=5000")
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    return con
+
+
+@contextmanager
+def write_tx(con: sqlite3.Connection) -> Iterator[None]:
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+
+
+def init_db(path: Path, *, migrations: Sequence[tuple[int, str]] | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if migrations is None:
+        migrations = [(1, _FOUNDATION.read_text(encoding="utf-8"))]
+    with closing(get_conn(path)) as con:
+        current = int(con.execute("PRAGMA user_version").fetchone()[0])
+        for version, sql in migrations:
+            if version <= current:
+                continue
+            if version != current + 1:
+                raise ValueError("Migrações precisam ser sequenciais.")
+            if current:
+                with closing(sqlite3.connect(path.with_suffix(f".bak-v{current}"))) as backup:
+                    con.backup(backup)
+            # A reconstrução de tabela não pode disparar ON DELETE CASCADE nos filhos.
+            # Desligar antes do BEGIN; foreign_key_check valida o resultado antes do commit.
+            con.execute("PRAGMA foreign_keys=OFF")
+            try:
+                con.executescript(f"BEGIN IMMEDIATE;\n{sql}\nPRAGMA user_version={version};")
+                if con.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                    raise sqlite3.IntegrityError("Referências inválidas na migração.")
+                if con.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise sqlite3.IntegrityError("Banco inválido após migração.")
+                con.commit()
+                current = version
+            except BaseException:
+                con.rollback()
+                raise
+            finally:
+                con.execute("PRAGMA foreign_keys=ON")

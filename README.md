@@ -8,8 +8,46 @@
 App pessoal de planejamento de vida: junta dinheiro, tempo, metas e as salas (Reading Room e
 Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 
-**Estado: planejamento.** Ainda não há código de produto. Este repositório guarda a pesquisa, as
-decisões, a identidade visual e mockups estáticos com dados de exemplo.
+**Estado: fundação (WP 0.1).** API local, banco, proteção de origem e gate estão implementados.
+A interface mostra somente o título; as funcionalidades abaixo continuam no plano.
+
+## Rodar e verificar
+
+Requisitos: Python 3.12, uv, Node 22 e npm. No PowerShell:
+
+```powershell
+$env:VIRTUAL_ENV=$null
+uv sync --frozen
+Push-Location frontend
+npm ci
+npx playwright install chromium
+npm run build
+Pop-Location
+uv run python run.py
+```
+
+Abra `http://127.0.0.1:8792`. A API responde em `/api/health`, e o mesmo servidor entrega a SPA.
+O banco padrão fica em `%LOCALAPPDATA%/TomorrowPath/app.db`; `TOMORROW_PATH_APP_DB_PATH`
+aceita outro caminho local absoluto. Segredos usam o serviço `tomorrowpath` do keyring do Windows.
+O app não precisa de `.env` e não o lê.
+
+Para desenvolver, `scripts/run_dev.ps1` inicia o backend em 8792 e o Vite em 5175.
+Ctrl+C encerra os processos iniciados pelo script. Porta ocupada é erro, sem encerrar outro app.
+
+```powershell
+$env:TOMORROW_PATH_E2E_PORT='8793'
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
+```
+
+O gate executa as 11 etapas do [contrato de verificação](docs/plan/08-gate-e-verificacao.md).
+`-SemE2E` serve para rodadas intermediárias; `-SoDocs` executa segredos e privacidade.
+Testes usam banco descartável, cofre em memória e bloqueio de rede externa. O e2e usa o build
+da mesma rodada. Para atualizar o contrato: `uv run python scripts/gen_openapi.py` e,
+em `frontend/`, `npm run gen:api`.
+
+A infraestrutura foi adaptada seletivamente de `gaming-room@07eab5c`, em 2026-10-26.
+Os arquivos copiados trazem origem e adaptação no comentário inicial; `package.json` registra
+a origem em `x-origin`. Lockfiles e contrato OpenAPI são gerados das configurações deste projeto.
 
 ## O que é
 
@@ -47,6 +85,6 @@ tecla `[`.
 
 | App | Repositório | Porta |
 |---|---|---|
-| TomorrowPath | `tomorrow-path` | 8792 (planejada) |
+| TomorrowPath | `tomorrow-path` | 8792 |
 | Reading Room | `stacks/librarian/webapp` (privado) | 8788 |
 | Gaming Room | `gaming-room` | 8790 |

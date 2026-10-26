@@ -1,0 +1,78 @@
+{
+  "descricao": "schema_version 2: o hub só aceita {1} e mostra 'sala com versão incompatível'.",
+  "fonte": "04 §3.2, §3.6, §3.7; aceite do WP 3.4",
+  "produtor": "rejeitado",
+  "hub": "rejeitado",
+  "payload": {
+    "schema_version": 2,
+    "room": "gaming",
+    "app_version": "07eab5c",
+    "generated_at": "2026-10-24T11:58:04Z",
+    "timezone": "America/Sao_Paulo",
+    "reader": null,
+    "now": [
+      {
+        "id": "42",
+        "kind": "game",
+        "title": "Hollow Knight: Silksong",
+        "path": "/jogo/42",
+        "state": "in_progress",
+        "last_activity_at": "2026-10-23T22:10:00Z",
+        "platform": "PC",
+        "measures": [
+          {
+            "key": "playtime",
+            "value": 1080,
+            "unit": "minutes",
+            "quality": "measured",
+            "source": "sessions"
+          },
+          {
+            "key": "achievements",
+            "value": 0.41,
+            "unit": "fraction",
+            "quality": "measured",
+            "source": "steam"
+          }
+        ]
+      }
+    ],
+    "now_total": 1,
+    "year": {
+      "year": 2026,
+      "measures": [
+        {
+          "key": "play_minutes",
+          "value": 14220,
+          "unit": "minutes",
+          "quality": "measured",
+          "source": "sessions"
+        },
+        {
+          "key": "sessions",
+          "value": 131,
+          "unit": "count",
+          "quality": "measured"
+        },
+        {
+          "key": "games_played",
+          "value": 17,
+          "unit": "count",
+          "quality": "measured"
+        },
+        {
+          "key": "games_finished",
+          "value": 2,
+          "unit": "count",
+          "quality": "measured"
+        },
+        {
+          "key": "achievements_unlocked",
+          "value": 214,
+          "unit": "count",
+          "quality": "measured"
+        }
+      ]
+    }
+  }
+}
