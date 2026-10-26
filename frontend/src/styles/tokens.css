@@ -1,0 +1,882 @@
+/* Tokens do TomorrowPath: só custom properties (mais `color-scheme`), nenhuma regra de elemento.
+   O porquê de cada valor está em docs/brand/03-identidade-visual.md; o contrato de reuso em
+   design-system/tomorrow-path/MASTER.md.
+
+   Três camadas:
+   1. Primitivos: as tintas da marca, com nome de material. Não mudam com o tema e não entram
+      direto em componente.
+   2. Semânticos: os mesmos nomes do Reading Room e do Gaming Room (--bg, --surface, --fg,
+      --fg-muted, --accent...). Tema padrão "Dia" em :root; o tema "Noite" redefine OS MESMOS
+      tokens em [data-theme="dark"]. Nunca crie um token que só existe em um dos temas.
+   3. Por área e por sala: [data-area] e [data-room] trocam só os identificadores pequenos.
+
+   Tema: sem escolha (sem data-theme), segue o sistema, como nas salas (bloco "Automático" depois do
+   céu vivo, K4). data-theme="light" é o Dia escolhido e data-theme="dark" a Noite escolhida;
+   ?theme=dark|light e a escolha lembrada (tp.theme) chegam pelo <head> de cada tela. Num sistema
+   claro, o TomorrowPath continua abrindo de dia (decisão de direção §5). */
+:root {
+  /* === 1. Primitivos ====================================================================== */
+
+  /* Bruma: o fundo do dia, papel esverdeado bem claro. */
+  --bruma-50: #f4f7f5;
+  --bruma-100: #e8eeea;
+  --bruma-200: #dce4df;
+  --bruma-300: #c9d4ce;
+  /* Pedra: neutros médios para texto secundário e contornos. */
+  --pedra-400: #8a9c95;
+  --pedra-500: #6b7d76;
+  --pedra-600: #53665f;
+  /* Floresta: a tinta. */
+  --floresta-900: #213f38;
+  /* Eucalipto: o acento único de interface. */
+  --eucalipto-700: #2a5649;
+  --eucalipto-600: #35695b;
+  --eucalipto-300: #7dbba6;
+  --eucalipto-200: #9acdbb;
+  /* Noite: superfícies do tema escuro, floresta à noite (não é preto puro). */
+  --noite-950: #111917;
+  --noite-900: #18221f;
+  --noite-850: #1e2a26;
+  --noite-800: #26332f;
+  --noite-700: #2e3c37;
+  --noite-500: #6b7f77;
+  --noite-300: #a7b7b0;
+  --noite-100: #e3ece7;
+  /* Ocre: atenção (meta fora do ritmo, lançamento para revisar). Nunca dinheiro. */
+  --ocre-600: #8c5a0f;
+  --ocre-300: #e2a64c;
+  /* Tijolo: só ação destrutiva (excluir, desfazer importação). Nunca saída de dinheiro. */
+  --tijolo-600: #a63d33;
+  --tijolo-300: #ee8a7e;
+  /* Cores das salas, citadas dos tokens de cada sala (o arquivo da sala manda). */
+  --ouro-reading-room: #c8a45c; /* --accent do Reading Room, tema escuro */
+  --ouro-reading-room-papel: #9a7b32; /* --accent do Reading Room, tema papel */
+  --plasma-gaming-room: #4cc2ff; /* --accent do Gaming Room, tema escuro */
+  --plasma-gaming-room-claro: #0b78c2; /* --accent do Gaming Room, tema claro */
+  /* Dados: quatro tons para gráficos, validados para daltonismo (dataviz) nos dois temas. */
+  --ardosia-600: #2f6daa;
+  --ardosia-400: #4e8ad0;
+  --barro-600: #b8652f;
+  --barro-400: #c7713a;
+  --ameixa-600: #954d90;
+  --ameixa-400: #a964a6;
+  --oliva-600: #6b7f22;
+  --oliva-400: #7f9530;
+
+  /* >>> cor v2: primitivos */
+  /* Aurora: o sol nascente, contraponto quente do verde (decisão de direção §10). Cor de marca,
+     nunca de controle. 400 é a base #E59A5C. */
+  --aurora-50: #fdf3ea;
+  --aurora-100: #f9e2cd;
+  --aurora-200: #f3c8a1;
+  --aurora-300: #ecb17e;
+  --aurora-400: #e59a5c;
+  --aurora-500: #c97d40;
+  --aurora-600: #a8622b;
+  --aurora-700: #874c1f;
+  --aurora-800: #5f3515;
+  /* Categóricas: dez tintas terrosas para categorias de gasto e áreas da vida, na ordem fixa de
+     --cat-1..10 (validada no dataviz, 03 §3.10). A Noite tem tom próprio, não é inversão. */
+  --cat-ardosia-dia: #2f6daa;
+  --cat-ardosia-noite: #2e75ce;
+  --cat-vinho-dia: #8e3255;
+  --cat-vinho-noite: #a94875;
+  --cat-oliva-dia: #6b7f22;
+  --cat-oliva-noite: #949c0b;
+  --cat-rosa-dia: #bf658a;
+  --cat-rosa-noite: #d26ca0;
+  --cat-mostarda-dia: #726203;
+  --cat-mostarda-noite: #9d7600;
+  --cat-ameixa-dia: #954d90;
+  --cat-ameixa-noite: #7c5ba2;
+  --cat-folha-dia: #2e975c;
+  --cat-folha-noite: #33ad69;
+  --cat-lavanda-dia: #8175c9;
+  --cat-lavanda-noite: #8387e8;
+  --cat-castanho-dia: #803e19;
+  --cat-castanho-noite: #a0563a;
+  --cat-petroleo-dia: #218faa;
+  --cat-petroleo-noite: #00a0bc;
+  /* Musgo: o verde do ponto "feito" no calendário. Mais escuro (Dia) ou mais claro (Noite) que o
+     ponto de gasto, para os três pontos se separarem também com daltonismo (03 §3.13). */
+  --musgo-dia: #15632f;
+  --musgo-noite: #2a9b7c;
+  /* <<< cor v2: primitivos */
+
+  /* >>> cor v3: pastel (K3, iteração 3) */
+  /* Pastel: a mesma categoria em versão de preenchimento, para formas grandes (portal, área, faixa
+     de calendário, bloco do horizonte, colina pintada). Não é uma mistura fixa com a superfície:
+     cada tom tem luz e croma próprios para as vizinhas continuarem separadas (03 §3.15). A Noite
+     tem tom próprio, mais escuro que a cor cheia, para o texto claro passar 4,5:1 por cima.
+     F3a (revisão B6 I5): luz quase igual entre os dez (Dia OKLCH L 0,875–0,925, Noite 0,395–0,445,
+     alternando nas duas ordens) e croma baixo (Dia ≤ 0,06, Noite ≤ 0,09); vinho e rosa afastados
+     pelo matiz, porque as cores cheias só diferem na luz. A separação entre vizinhas cai (MASTER §11). */
+  --cat-ardosia-pastel-dia: #b9dafd;
+  --cat-ardosia-pastel-noite: #234776;
+  --cat-vinho-pastel-dia: #ffddda;
+  --cat-vinho-pastel-noite: #7e3d40;
+  --cat-oliva-pastel-dia: #d8e5b9;
+  --cat-oliva-pastel-noite: #4d5207;
+  --cat-rosa-pastel-dia: #f1c7e4;
+  --cat-rosa-pastel-noite: #643157;
+  --cat-mostarda-pastel-dia: #f6e5b9;
+  --cat-mostarda-pastel-noite: #6a4f03;
+  --cat-ameixa-pastel-dia: #e3d6ff;
+  --cat-ameixa-pastel-noite: #583f75;
+  --cat-folha-pastel-dia: #c8f3d5;
+  --cat-folha-pastel-noite: #22623d;
+  --cat-lavanda-pastel-dia: #cfd2fd;
+  --cat-lavanda-pastel-noite: #384176;
+  --cat-castanho-pastel-dia: #ffd4bf;
+  --cat-castanho-pastel-noite: #753a23;
+  --cat-petroleo-pastel-dia: #bff0ff;
+  --cat-petroleo-pastel-noite: #045e6f;
+  /* <<< cor v3: pastel */
+
+  /* === 2. Semânticos: tema "Dia" (padrão) ================================================ */
+  color-scheme: light;
+
+  /* Superfícies */
+  --bg: var(--bruma-100);
+  --surface: #ffffff;
+  --surface-2: var(--bruma-50); /* faixa de tabela, céu do horizonte, campo */
+  --surface-3: var(--bruma-200); /* hover e pressionado sobre superfície */
+  --border: var(--bruma-300); /* divisória decorativa; não identifica controle sozinha */
+  --border-strong: var(--pedra-500); /* contorno de campo, chip e bloco ocupado (3:1) */
+
+  /* Texto */
+  --fg: var(--floresta-900);
+  --fg-muted: var(--pedra-600);
+
+  /* Acento único: links, seleção, foco, botão primário, marcador de "agora". */
+  --accent: var(--eucalipto-600);
+  --accent-strong: var(--eucalipto-700); /* hover */
+  --accent-wash: rgb(53 105 91 / 0.12); /* chip ativo, linha selecionada; nunca texto */
+  --accent-text: var(--eucalipto-600);
+  --on-accent: #ffffff;
+
+  /* Reservadas */
+  --danger: var(--tijolo-600);
+  --on-danger: #ffffff;
+  --status-neutral: var(--pedra-500); /* importado, pausado, sem prazo */
+  --status-progress: var(--accent); /* no ritmo, revisado, em andamento */
+  --status-attention: var(--ocre-600); /* fora do ritmo, precisa revisar */
+  --status-done: var(--fg); /* fechado, concluído */
+
+  /* Salas: identificador pequeno (borda do arco, ponto). No Dia usa o acento claro da sala. */
+  --room-reading: var(--ouro-reading-room-papel);
+  --room-gaming: var(--plasma-gaming-room-claro);
+  --room-plate: var(--floresta-900); /* placa escura medida para a cor original da sala */
+  --room-reading-on-plate: var(--ouro-reading-room);
+  --room-gaming-on-plate: var(--plasma-gaming-room);
+
+  /* Dados (gráficos). Entradas e saídas usam --data-in/--data-out SEMPRE com sinal e rótulo. */
+  --data-1: var(--ardosia-600);
+  --data-2: var(--barro-600);
+  --data-3: var(--ameixa-600);
+  --data-4: var(--oliva-600);
+  --data-in: var(--data-1);
+  --data-out: var(--data-2);
+  --data-grid: var(--border);
+  --data-axis: var(--fg-muted);
+  --data-zero: var(--border-strong);
+
+  /* >>> cor v2: semânticos Dia */
+  /* Aurora (marca): sol, "agora", destaque editorial, ilustração. Nunca controle nem link.
+     --aurora: marca gráfica com 3:1 no fundo; --aurora-soft: preenchimento decorativo (sol,
+     faixa editorial), sem contraste exigido; --aurora-text: texto com 4,5:1. */
+  --aurora: var(--aurora-600);
+  --aurora-soft: var(--aurora-400);
+  --aurora-text: var(--aurora-700);
+  --aurora-wash: color-mix(in srgb, var(--aurora-400) 18%, var(--surface));
+  /* Categóricas: --cat-1..10 em ordem fixa. Sempre com ícone e nome; nunca segunda cor de UI,
+     nunca texto. Chip: fundo -wash, borda na cor, ícone e nome em --fg. */
+  --cat-1: var(--cat-ardosia-dia);
+  --cat-2: var(--cat-vinho-dia);
+  --cat-3: var(--cat-oliva-dia);
+  --cat-4: var(--cat-rosa-dia);
+  --cat-5: var(--cat-mostarda-dia);
+  --cat-6: var(--cat-ameixa-dia);
+  --cat-7: var(--cat-folha-dia);
+  --cat-8: var(--cat-lavanda-dia);
+  --cat-9: var(--cat-castanho-dia);
+  --cat-10: var(--cat-petroleo-dia);
+  --cat-1-wash: color-mix(in srgb, var(--cat-1) 14%, var(--surface));
+  --cat-2-wash: color-mix(in srgb, var(--cat-2) 14%, var(--surface));
+  --cat-3-wash: color-mix(in srgb, var(--cat-3) 14%, var(--surface));
+  --cat-4-wash: color-mix(in srgb, var(--cat-4) 14%, var(--surface));
+  --cat-5-wash: color-mix(in srgb, var(--cat-5) 14%, var(--surface));
+  --cat-6-wash: color-mix(in srgb, var(--cat-6) 14%, var(--surface));
+  --cat-7-wash: color-mix(in srgb, var(--cat-7) 14%, var(--surface));
+  --cat-8-wash: color-mix(in srgb, var(--cat-8) 14%, var(--surface));
+  --cat-9-wash: color-mix(in srgb, var(--cat-9) 14%, var(--surface));
+  --cat-10-wash: color-mix(in srgb, var(--cat-10) 14%, var(--surface));
+  /* Categorias de gasto (apêndice do brief) */
+  --cat-moradia: var(--cat-1);
+  --cat-moradia-wash: var(--cat-1-wash);
+  --cat-mercado: var(--cat-3);
+  --cat-mercado-wash: var(--cat-3-wash);
+  --cat-restaurantes: var(--cat-9);
+  --cat-restaurantes-wash: var(--cat-9-wash);
+  --cat-transporte: var(--cat-10);
+  --cat-transporte-wash: var(--cat-10-wash);
+  --cat-assinaturas: var(--cat-8);
+  --cat-assinaturas-wash: var(--cat-8-wash);
+  --cat-lazer: var(--cat-4);
+  --cat-lazer-wash: var(--cat-4-wash);
+  --cat-saude: var(--cat-7);
+  --cat-saude-wash: var(--cat-7-wash);
+  --cat-casa-manutencao: var(--cat-5);
+  --cat-casa-manutencao-wash: var(--cat-5-wash);
+  --cat-educacao: var(--cat-6);
+  --cat-educacao-wash: var(--cat-6-wash);
+  --cat-presentes: var(--cat-2);
+  --cat-presentes-wash: var(--cat-2-wash);
+  /* Áreas da vida / classes de tarefa (mesma cor quando o sentido é o mesmo: saúde, estudo) */
+  --cat-vida-trabalho: var(--cat-1);
+  --cat-vida-trabalho-wash: var(--cat-1-wash);
+  --cat-vida-familia: var(--cat-2);
+  --cat-vida-familia-wash: var(--cat-2-wash);
+  --cat-vida-hobbies: var(--cat-4);
+  --cat-vida-hobbies-wash: var(--cat-4-wash);
+  --cat-vida-casa: var(--cat-5);
+  --cat-vida-casa-wash: var(--cat-5-wash);
+  --cat-vida-estudo: var(--cat-6);
+  --cat-vida-estudo-wash: var(--cat-6-wash);
+  --cat-vida-saude: var(--cat-7);
+  --cat-vida-saude-wash: var(--cat-7-wash);
+  --cat-vida-pessoal: var(--cat-8);
+  --cat-vida-pessoal-wash: var(--cat-8-wash);
+  --cat-vida-dinheiro: var(--cat-10);
+  --cat-vida-dinheiro-wash: var(--cat-10-wash);
+  /* Intensidade (calendário, mapa de calor): 5 passos, 1 = pouco, 5 = muito, um matiz só, sempre
+     sobre --surface. Verde: quantidade neutra (eventos, feitos). Aurora: gasto do dia. Na Noite
+     a escala vira (mais = mais claro). Dia sem nada fica sem cor, não usa o passo 1.
+     Nunca texto sobre o calor: nenhuma tinta passa 4,5:1 em todos os passos (03 §3.13).
+     A Aurora do Dia é mais clara desde a C3b (passo 5 perto do antigo 4), para um mês de gastos
+     não ficar marrom. */
+  --heat-verde-1: #82c2aa;
+  --heat-verde-2: #68a78f;
+  --heat-verde-3: #4e8d76;
+  --heat-verde-4: #34745e;
+  --heat-verde-5: #185b46;
+  --heat-aurora-1: #eaa76b;
+  --heat-aurora-2: #dc8f4d;
+  --heat-aurora-3: #cb792e;
+  --heat-aurora-4: #b76413;
+  --heat-aurora-5: #a05201;
+  /* Borda de 1 px dos passos 1 e 2 quando a célula não tem número (grade compacta do celular,
+     legenda): dá 3:1 contra a superfície e separa "pouco" de "nada". Mesma regra nos dois temas. */
+  --heat-verde-edge: var(--heat-verde-4);
+  --heat-aurora-edge: var(--heat-aurora-4);
+  /* Pontos das camadas do calendário (modo Tudo no celular), em posição fixa: gasto, agenda,
+     feito. Validados juntos com --pairs all (03 §3.13). Sobre --surface, --surface-2 ou os washes,
+     com a legenda de ícone e nome na tela; o ponto não é controle nem status. */
+  --layer-gasto: var(--heat-aurora-4);
+  --layer-agenda: var(--cat-ardosia-dia);
+  --layer-feito: var(--musgo-dia);
+  --cal-agenda-ink: var(--layer-agenda); /* nome provisório da V1a; use --layer-agenda */
+  /* Céu das estações (Ano): fundo de faixa larga, sempre com o nome da estação escrito. Tinta
+     da estação misturada à superfície; a porcentagem varia para os quatro se separarem e o
+     --fg-muted passar 4,5:1 em todos (03 §3.14). */
+  --sky-verao: color-mix(in srgb, var(--aurora-400) 22%, var(--surface));
+  --sky-outono: color-mix(in srgb, var(--cat-vinho-dia) 16%, var(--surface));
+  --sky-inverno: color-mix(in srgb, var(--cat-ardosia-dia) 12%, var(--surface));
+  --sky-primavera: color-mix(in srgb, var(--cat-folha-dia) 20%, var(--surface));
+  /* <<< cor v2: semânticos Dia */
+  /* >>> cor v3: pastel, semânticos Dia */
+  /* Cor cheia só em marca pequena (ponto, ícone, borda, filete de 2 a 3 px, linha). Forma
+     preenchida usa o pastel, sempre com o filete ou a borda na cor cheia, 2 px de --surface entre
+     vizinhas e texto só em --fg (MASTER, invariante 22). Só sobre --surface ou --surface-2. */
+  --cat-1-pastel: var(--cat-ardosia-pastel-dia);
+  --cat-2-pastel: var(--cat-vinho-pastel-dia);
+  --cat-3-pastel: var(--cat-oliva-pastel-dia);
+  --cat-4-pastel: var(--cat-rosa-pastel-dia);
+  --cat-5-pastel: var(--cat-mostarda-pastel-dia);
+  --cat-6-pastel: var(--cat-ameixa-pastel-dia);
+  --cat-7-pastel: var(--cat-folha-pastel-dia);
+  --cat-8-pastel: var(--cat-lavanda-pastel-dia);
+  --cat-9-pastel: var(--cat-castanho-pastel-dia);
+  --cat-10-pastel: var(--cat-petroleo-pastel-dia);
+  --cat-moradia-pastel: var(--cat-1-pastel);
+  --cat-mercado-pastel: var(--cat-3-pastel);
+  --cat-restaurantes-pastel: var(--cat-9-pastel);
+  --cat-transporte-pastel: var(--cat-10-pastel);
+  --cat-assinaturas-pastel: var(--cat-8-pastel);
+  --cat-lazer-pastel: var(--cat-4-pastel);
+  --cat-saude-pastel: var(--cat-7-pastel);
+  --cat-casa-manutencao-pastel: var(--cat-5-pastel);
+  --cat-educacao-pastel: var(--cat-6-pastel);
+  --cat-presentes-pastel: var(--cat-2-pastel);
+  --cat-vida-trabalho-pastel: var(--cat-1-pastel);
+  --cat-vida-familia-pastel: var(--cat-2-pastel);
+  --cat-vida-hobbies-pastel: var(--cat-4-pastel);
+  --cat-vida-casa-pastel: var(--cat-5-pastel);
+  --cat-vida-estudo-pastel: var(--cat-6-pastel);
+  --cat-vida-saude-pastel: var(--cat-7-pastel);
+  --cat-vida-pessoal-pastel: var(--cat-8-pastel);
+  --cat-vida-dinheiro-pastel: var(--cat-10-pastel);
+  /* <<< cor v3: pastel, semânticos Dia */
+  /* Sombras (tingidas de floresta, baixas: o Dia é claro e quieto) */
+  --shadow-sm: 0 1px 2px rgb(33 63 56 / 0.1);
+  --shadow-md: 0 6px 16px rgb(33 63 56 / 0.1);
+  --shadow-lg: 0 16px 40px rgb(33 63 56 / 0.16);
+
+  /* Tipografia: famílias (arquivos em fonts/, declarados em fonts.css) */
+  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, Consolas, "Cascadia Mono", monospace; /* sem arquivo próprio */
+
+  /* Tipografia: escala 1,25 a partir de 16 px, igual às salas */
+  --step--1: 0.8rem; /* 12,8 px: legenda, pílula, eixo */
+  --step-0: 1rem; /* 16 px: corpo e controles */
+  --step-1: 1.25rem; /* 20 px: h3, valor destacado */
+  --step-2: 1.563rem; /* 25 px: h2 */
+  --step-3: 1.953rem; /* 31 px: título de cartão grande */
+  --step-4: 2.441rem; /* 39 px: h1 */
+  --step-5: 3.052rem; /* 49 px: número grande do almanaque */
+  --step-6: 3.815rem; /* 61 px: o ano na capa do almanaque */
+  --weight-regular: 400;
+  --weight-medium: 500; /* títulos em Newsreader, rótulos em Inter */
+  --weight-semibold: 600; /* valores em dinheiro, botão */
+  --leading-display: 1.1;
+  --leading-tight: 1.25;
+  --leading-body: 1.5;
+  --measure: 68ch; /* linha de texto corrido */
+
+  /* Espaço */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+  --space-7: 64px;
+
+  /* Raio */
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+  --radius-arch: 999px 999px var(--radius-sm) var(--radius-sm); /* janela estreita: semicírculo */
+  --radius-door: 50% 50% var(--radius-sm) var(--radius-sm) / var(--space-7) var(--space-7) var(--radius-sm) var(--radius-sm); /* porta de sala: arco baixo em cartão largo */
+
+  /* Traço */
+  --line-width: 1px;
+  --line-strong: 2px; /* linha de dados, percurso, marcador */
+
+  /* Foco e alvo */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --target-min: 32px; /* mouse; no toque sobe para 44 px (bloco "Celular" abaixo) */
+
+  /* Página e navegação */
+  --gutter: var(--space-5); /* margem lateral da página */
+  --bottom-nav-height: 0px; /* só existe no celular */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Movimento (sempre dentro de prefers-reduced-motion: no-preference) */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms; /* abertura de painel, troca de mês */
+  --motion-shimmer: 1400ms;
+  --motion-reveal: 600ms; /* contagem de abertura, portais enchendo, caminho do Ano (X1) */
+  --motion-stagger: 40ms; /* cascata entre itens irmãos (portais), no máximo 7 itens */
+  --toast-life: 8000ms; /* vida do aviso com desfazer; sem desfazer, 5000 ms (lido pelo JS) */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Estado desabilitado */
+  --opacity-disabled: 0.7;
+
+  /* === 3. Componentes ================================================================== */
+
+  /* Linha do horizonte do dia (Hoje) */
+  --horizon-height: 56px;
+  --horizon-sky: var(--surface-2); /* tempo livre: céu aberto */
+  --horizon-busy: var(--surface-3); /* reunião ou compromisso */
+  --horizon-busy-edge: var(--border-strong); /* borda que dá ao bloco os 3:1 */
+  --horizon-now: var(--aurora); /* linha do "agora" (3:1 no céu) */
+  --horizon-sun: var(--aurora-soft); /* meio sol do "agora": decorativo, a linha carrega a posição */
+  --horizon-line: var(--fg); /* a linha do horizonte em si */
+
+  /* Percurso de meta (Metas) */
+  --path-done: var(--fg);
+  --path-ahead: var(--border-strong);
+  --path-pace: var(--fg-muted);
+  --path-slack: var(--accent-wash);
+
+  /* Barra lateral: completa, trilho ou oculta; lado esquerdo ou direito (:root[data-nav],
+     :root[data-nav-side], MASTER §5.1). */
+  --nav-width: 232px;
+  --nav-rail-width: 84px;
+  --nav-hidden-width: 64px; /* oculta: sobra só a coluna do botão "Menu" */
+
+  /* Folha (sheet): no celular, substitui o modal largo */
+  --sheet-radius: var(--radius-lg);
+  --sheet-max-height: 85vh;
+
+  /* Área ativa: o TomorrowPath não dá cor às próprias áreas; ícone e nome identificam. */
+  --area-mark: var(--fg);
+  /* Categoria ativa: padrão neutro; [data-cat] troca (chip, legenda, marca de dia). */
+  --cat: var(--border-strong);
+  --cat-wash: var(--surface-2);
+  --cat-pastel: var(--surface-2);
+  /* Sala ativa: padrão neutro; [data-room] troca. */
+  --room: var(--border-strong);
+  --room-on-plate: var(--fg);
+}
+
+/* === Tema "Noite": escolha explícita (e, no Automático, o sistema escuro) ================= */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--noite-950);
+  --surface: var(--noite-900);
+  --surface-2: var(--noite-850);
+  --surface-3: var(--noite-800);
+  --border: var(--noite-700);
+  --border-strong: var(--noite-500);
+  --fg: var(--noite-100);
+  --fg-muted: var(--noite-300);
+  --accent: var(--eucalipto-300);
+  --accent-strong: var(--eucalipto-200);
+  --accent-wash: rgb(125 187 166 / 0.14);
+  --accent-text: var(--eucalipto-300);
+  --on-accent: var(--noite-950);
+  --danger: var(--tijolo-300);
+  --on-danger: var(--noite-950);
+  --status-neutral: var(--noite-300);
+  --status-attention: var(--ocre-300);
+  --room-reading: var(--ouro-reading-room);
+  --room-gaming: var(--plasma-gaming-room);
+  --room-plate: var(--noite-950);
+  --data-1: var(--ardosia-400);
+  --data-2: var(--barro-400);
+  --data-3: var(--ameixa-400);
+  --data-4: var(--oliva-400);
+  /* >>> cor v2: semânticos Noite */
+  --aurora: var(--aurora-400);
+  --aurora-soft: var(--aurora-400);
+  --aurora-text: var(--aurora-300);
+  --aurora-wash: color-mix(in srgb, var(--aurora-400) 16%, var(--surface));
+  --cat-1: var(--cat-ardosia-noite);
+  --cat-2: var(--cat-vinho-noite);
+  --cat-3: var(--cat-oliva-noite);
+  --cat-4: var(--cat-rosa-noite);
+  --cat-5: var(--cat-mostarda-noite);
+  --cat-6: var(--cat-ameixa-noite);
+  --cat-7: var(--cat-folha-noite);
+  --cat-8: var(--cat-lavanda-noite);
+  --cat-9: var(--cat-castanho-noite);
+  --cat-10: var(--cat-petroleo-noite);
+  --cat-1-wash: color-mix(in srgb, var(--cat-1) 14%, var(--surface));
+  --cat-2-wash: color-mix(in srgb, var(--cat-2) 14%, var(--surface));
+  --cat-3-wash: color-mix(in srgb, var(--cat-3) 14%, var(--surface));
+  --cat-4-wash: color-mix(in srgb, var(--cat-4) 14%, var(--surface));
+  --cat-5-wash: color-mix(in srgb, var(--cat-5) 14%, var(--surface));
+  --cat-6-wash: color-mix(in srgb, var(--cat-6) 14%, var(--surface));
+  --cat-7-wash: color-mix(in srgb, var(--cat-7) 14%, var(--surface));
+  --cat-8-wash: color-mix(in srgb, var(--cat-8) 14%, var(--surface));
+  --cat-9-wash: color-mix(in srgb, var(--cat-9) 14%, var(--surface));
+  --cat-10-wash: color-mix(in srgb, var(--cat-10) 14%, var(--surface));
+  --heat-verde-1: #21624d;
+  --heat-verde-2: #3b7a63;
+  --heat-verde-3: #53927b;
+  --heat-verde-4: #6bab92;
+  --heat-verde-5: #84c4ab;
+  --heat-aurora-1: #804303;
+  --heat-aurora-2: #9f5b1d;
+  --heat-aurora-3: #bc763c;
+  --heat-aurora-4: #da9258;
+  --heat-aurora-5: #f9ae74;
+  --layer-gasto: var(--heat-aurora-3);
+  --layer-agenda: var(--ardosia-400);
+  --layer-feito: var(--musgo-noite);
+  --sky-verao: color-mix(in srgb, var(--aurora-400) 22%, var(--surface));
+  --sky-outono: color-mix(in srgb, var(--cat-vinho-noite) 24%, var(--surface));
+  --sky-inverno: color-mix(in srgb, var(--cat-ardosia-noite) 24%, var(--surface));
+  --sky-primavera: color-mix(in srgb, var(--cat-folha-noite) 18%, var(--surface));
+  /* <<< cor v2: semânticos Noite */
+  /* >>> cor v3: pastel, semânticos Noite */
+  --cat-1-pastel: var(--cat-ardosia-pastel-noite);
+  --cat-2-pastel: var(--cat-vinho-pastel-noite);
+  --cat-3-pastel: var(--cat-oliva-pastel-noite);
+  --cat-4-pastel: var(--cat-rosa-pastel-noite);
+  --cat-5-pastel: var(--cat-mostarda-pastel-noite);
+  --cat-6-pastel: var(--cat-ameixa-pastel-noite);
+  --cat-7-pastel: var(--cat-folha-pastel-noite);
+  --cat-8-pastel: var(--cat-lavanda-pastel-noite);
+  --cat-9-pastel: var(--cat-castanho-pastel-noite);
+  --cat-10-pastel: var(--cat-petroleo-pastel-noite);
+  /* <<< cor v3: pastel, semânticos Noite */
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 8px 20px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.5);
+}
+
+/* === Céu vivo (Hoje): camada 3, componente .live-sky ====================================== */
+/* Vindo da W1 (docs/research/10-ceu-vivo.md §2; protótipo em docs/design/ceu-vivo/). O céu não
+   muda com o tema da interface: são as mesmas paradas no Dia e na Noite; a Noite só escurece a
+   janela um pouco (--ceu-tema-escurece). O script (ceu.js) lê estes tokens, interpola entre duas
+   paradas vizinhas em OKLab pela altura do sol e escreve as cores calculadas no próprio bloco
+   (--sky-*). Componente nunca usa estes valores direto: só o que o script calculou.
+
+   Cada fase é uma parada na altura do sol:
+   -alto   zênite (topo da janela)       -veu    cor que tinge colinas e caminho; -veu-p é quanto
+   -meio   meio do céu (55% da altura)    -brilho halo em volta do sol; -brilho-p é a força
+   -baixo  céu na linha das colinas
+   Manhã e tarde têm paradas próprias perto do horizonte: a tarde é mais quente e mais rosada. */
+:root {
+  /* Altura do sol (graus) em que cada parada vale cheia. Entre duas, interpola. */
+  --ceu-parada-noite: -14;
+  --ceu-parada-hora-azul: -7;
+  --ceu-parada-aurora: -2; /* e o ocaso, à tarde */
+  --ceu-parada-dourada: 3;
+  --ceu-parada-dia: 14;
+
+  --ceu-noite-alto: #0d1726;
+  --ceu-noite-meio: #15233a;
+  --ceu-noite-baixo: #22354d;
+  --ceu-noite-veu: #08111f;
+  --ceu-noite-veu-p: 0.64;
+  --ceu-noite-brilho: #22354d;
+  --ceu-noite-brilho-p: 0;
+
+  --ceu-hora-azul-alto: #1a2c4f;
+  --ceu-hora-azul-meio: #2e4a78;
+  --ceu-hora-azul-baixo: #5a7aa6;
+  --ceu-hora-azul-veu: #14203a;
+  --ceu-hora-azul-veu-p: 0.46;
+  --ceu-hora-azul-brilho: #7d9cc8;
+  --ceu-hora-azul-brilho-p: 0.15;
+
+  --ceu-aurora-alto: #34507e;
+  --ceu-aurora-meio: #9d93ae;
+  --ceu-aurora-baixo: #f0b08c;
+  --ceu-aurora-veu: #3e3550;
+  --ceu-aurora-veu-p: 0.26;
+  --ceu-aurora-brilho: #f6b58a;
+  --ceu-aurora-brilho-p: 0.55;
+
+  --ceu-dourada-alto: #86aac6;
+  --ceu-dourada-meio: #ecd7b8;
+  --ceu-dourada-baixo: #f5c08e;
+  --ceu-dourada-veu: var(--aurora-400); /* a própria Aurora da marca */
+  --ceu-dourada-veu-p: 0.12;
+  --ceu-dourada-brilho: #fbd6a2;
+  --ceu-dourada-brilho-p: 0.6;
+
+  --ceu-dia-alto: #9cc4dc;
+  --ceu-dia-meio: #cfe3ea;
+  --ceu-dia-baixo: #edf3ef; /* quase a bruma: o dia encosta na marca */
+  --ceu-dia-veu: #ffffff;
+  --ceu-dia-veu-p: 0;
+  --ceu-dia-brilho: #fff6dc;
+  --ceu-dia-brilho-p: 0.35;
+
+  --ceu-dourada-tarde-alto: #8ea6c0;
+  --ceu-dourada-tarde-meio: #f1cfa2;
+  --ceu-dourada-tarde-baixo: #ec9f64;
+  --ceu-dourada-tarde-veu: #d9803f;
+  --ceu-dourada-tarde-veu-p: 0.16;
+  --ceu-dourada-tarde-brilho: #f8c17f;
+  --ceu-dourada-tarde-brilho-p: 0.65;
+
+  --ceu-ocaso-alto: #3e4677;
+  --ceu-ocaso-meio: #b07c98;
+  --ceu-ocaso-baixo: #e98d6a;
+  --ceu-ocaso-veu: #4a2f45;
+  --ceu-ocaso-veu-p: 0.3;
+  --ceu-ocaso-brilho: #f09a72;
+  --ceu-ocaso-brilho-p: 0.55;
+
+  --ceu-hora-azul-tarde-alto: #19254d;
+  --ceu-hora-azul-tarde-meio: #33407a;
+  --ceu-hora-azul-tarde-baixo: #6a6aa2;
+  --ceu-hora-azul-tarde-veu: #151a3a;
+  --ceu-hora-azul-tarde-veu-p: 0.48;
+  --ceu-hora-azul-tarde-brilho: #8a86c0;
+  --ceu-hora-azul-tarde-brilho-p: 0.15;
+
+  /* Paisagem: as tintas da ilustração v2, antes do véu da hora. */
+  --colina-longe: #93ad9f;
+  --colina-meio: #4f8069;
+  --colina-perto: #2c5b4a; /* também o chão onde fica a linha do dia */
+  --caminho: #efe7d3;
+  /* Chão de dia (decisão de direção §11, K4): a colina perto clareia com o sol alto e escurece no
+     crepúsculo e à noite. Entre as duas alturas (graus), mistura em OKLab. Se o chão do momento
+     não der a contraste mínimo à tinta escolhida, o script afasta o chão da tinta até dar (é o
+     piso da linha do dia; pior caso medido em MASTER §5.4). */
+  --colina-perto-dia: #b7cabd;
+  --ceu-chao-claro-de: 2;
+  --ceu-chao-claro-ate: 12;
+  --ceu-chao-contraste-min: 5.7;
+
+  /* Clima: quanto tira de cor (dessatura) e de luz (escurece) do céu e das colinas, em OKLab.
+     Neblina clareia (escurece negativo). */
+  --clima-nublado-dessatura: 0.55;
+  --clima-nublado-escurece: 0.06;
+  --clima-chuva-dessatura: 0.7;
+  --clima-chuva-escurece: 0.18;
+  --clima-neblina-dessatura: 0.45;
+  --clima-neblina-escurece: -0.04;
+  --nevoa: var(--bruma-100);
+
+  /* Tintas candidatas para a linha do dia e as bordas dos blocos: o app escolhe a de maior
+     contraste com o chão do momento e confere 3:1. */
+  --chao-tinta-clara: var(--bruma-50);
+  --chao-tinta-escura: var(--floresta-900);
+
+  /* Astro e tempo fechado (antes valores soltos no protótipo). O sol vai de --ceu-sol-baixo
+     (Aurora, no horizonte) a --ceu-sol-alto (sol alto); a lua e as estrelas são claras fixas. */
+  --ceu-sol-baixo: var(--aurora-400);
+  --ceu-sol-alto: #f8dca6;
+  --ceu-lua: #e9eef0;
+  --ceu-estrela: var(--bruma-50);
+  --ceu-nuvem-clara: #ffffff;
+  --ceu-nuvem-chuva: #5b6670;
+
+  --ceu-tema-escurece: 0;
+  /* Ilustração em <img> (.stage__art): na Noite a peça de papel claro escurece, para não virar a
+     maior área clara da tela (revisão B6, 09-a M3). */
+  --arte-brilho: 1;
+}
+:root[data-theme="dark"] {
+  --ceu-tema-escurece: 0.1;
+  --arte-brilho: 0.6;
+}
+
+/* === Tema "Automático": segue o sistema quando a pessoa não escolheu ======================= */
+/* Cópia exata dos dois blocos :root[data-theme="dark"] acima (interface e céu vivo). Vale só sem
+   data-theme; ao mudar um valor da Noite, mude aqui também (a K4 confere as cópias por script).
+   Uma regra não pode valer para um seletor e para uma media query ao mesmo tempo sem repetir os
+   valores; é a mesma solução das salas. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: var(--noite-950);
+    --surface: var(--noite-900);
+    --surface-2: var(--noite-850);
+    --surface-3: var(--noite-800);
+    --border: var(--noite-700);
+    --border-strong: var(--noite-500);
+    --fg: var(--noite-100);
+    --fg-muted: var(--noite-300);
+    --accent: var(--eucalipto-300);
+    --accent-strong: var(--eucalipto-200);
+    --accent-wash: rgb(125 187 166 / 0.14);
+    --accent-text: var(--eucalipto-300);
+    --on-accent: var(--noite-950);
+    --danger: var(--tijolo-300);
+    --on-danger: var(--noite-950);
+    --status-neutral: var(--noite-300);
+    --status-attention: var(--ocre-300);
+    --room-reading: var(--ouro-reading-room);
+    --room-gaming: var(--plasma-gaming-room);
+    --room-plate: var(--noite-950);
+    --data-1: var(--ardosia-400);
+    --data-2: var(--barro-400);
+    --data-3: var(--ameixa-400);
+    --data-4: var(--oliva-400);
+    /* >>> cor v2: semânticos Noite */
+    --aurora: var(--aurora-400);
+    --aurora-soft: var(--aurora-400);
+    --aurora-text: var(--aurora-300);
+    --aurora-wash: color-mix(in srgb, var(--aurora-400) 16%, var(--surface));
+    --cat-1: var(--cat-ardosia-noite);
+    --cat-2: var(--cat-vinho-noite);
+    --cat-3: var(--cat-oliva-noite);
+    --cat-4: var(--cat-rosa-noite);
+    --cat-5: var(--cat-mostarda-noite);
+    --cat-6: var(--cat-ameixa-noite);
+    --cat-7: var(--cat-folha-noite);
+    --cat-8: var(--cat-lavanda-noite);
+    --cat-9: var(--cat-castanho-noite);
+    --cat-10: var(--cat-petroleo-noite);
+    --cat-1-wash: color-mix(in srgb, var(--cat-1) 14%, var(--surface));
+    --cat-2-wash: color-mix(in srgb, var(--cat-2) 14%, var(--surface));
+    --cat-3-wash: color-mix(in srgb, var(--cat-3) 14%, var(--surface));
+    --cat-4-wash: color-mix(in srgb, var(--cat-4) 14%, var(--surface));
+    --cat-5-wash: color-mix(in srgb, var(--cat-5) 14%, var(--surface));
+    --cat-6-wash: color-mix(in srgb, var(--cat-6) 14%, var(--surface));
+    --cat-7-wash: color-mix(in srgb, var(--cat-7) 14%, var(--surface));
+    --cat-8-wash: color-mix(in srgb, var(--cat-8) 14%, var(--surface));
+    --cat-9-wash: color-mix(in srgb, var(--cat-9) 14%, var(--surface));
+    --cat-10-wash: color-mix(in srgb, var(--cat-10) 14%, var(--surface));
+    --heat-verde-1: #21624d;
+    --heat-verde-2: #3b7a63;
+    --heat-verde-3: #53927b;
+    --heat-verde-4: #6bab92;
+    --heat-verde-5: #84c4ab;
+    --heat-aurora-1: #804303;
+    --heat-aurora-2: #9f5b1d;
+    --heat-aurora-3: #bc763c;
+    --heat-aurora-4: #da9258;
+    --heat-aurora-5: #f9ae74;
+    --layer-gasto: var(--heat-aurora-3);
+    --layer-agenda: var(--ardosia-400);
+    --layer-feito: var(--musgo-noite);
+    --sky-verao: color-mix(in srgb, var(--aurora-400) 22%, var(--surface));
+    --sky-outono: color-mix(in srgb, var(--cat-vinho-noite) 24%, var(--surface));
+    --sky-inverno: color-mix(in srgb, var(--cat-ardosia-noite) 24%, var(--surface));
+    --sky-primavera: color-mix(in srgb, var(--cat-folha-noite) 18%, var(--surface));
+    /* <<< cor v2: semânticos Noite */
+    /* >>> cor v3: pastel, semânticos Noite */
+    --cat-1-pastel: var(--cat-ardosia-pastel-noite);
+    --cat-2-pastel: var(--cat-vinho-pastel-noite);
+    --cat-3-pastel: var(--cat-oliva-pastel-noite);
+    --cat-4-pastel: var(--cat-rosa-pastel-noite);
+    --cat-5-pastel: var(--cat-mostarda-pastel-noite);
+    --cat-6-pastel: var(--cat-ameixa-pastel-noite);
+    --cat-7-pastel: var(--cat-folha-pastel-noite);
+    --cat-8-pastel: var(--cat-lavanda-pastel-noite);
+    --cat-9-pastel: var(--cat-castanho-pastel-noite);
+    --cat-10-pastel: var(--cat-petroleo-pastel-noite);
+    /* <<< cor v3: pastel, semânticos Noite */
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 8px 20px rgb(0 0 0 / 0.35);
+    --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.5);
+    /* céu vivo */
+    --ceu-tema-escurece: 0.1;
+    --arte-brilho: 0.6;
+  }
+}
+
+/* === Celular e toque ======================================================================== */
+/* O celular é parte do MVP (brief de produto, princípio 8 e F-02). Como no modo Sala do Gaming
+   Room, a tela pequena só troca tokens: nenhum componente tem segunda implementação para isso.
+   Toque (pointer: coarse) sobe o alvo para 44 px em qualquer largura, inclusive tablet. */
+@media (pointer: coarse) {
+  :root {
+    --target-min: 44px;
+  }
+}
+
+/* Até 719 px: escala 1,2 em vez de 1,25 (títulos menores, corpo igual), margem de 16 px,
+   navegação inferior com os quatro rituais. 390 px é a largura de referência. */
+@media (max-width: 719px) {
+  :root {
+    --target-min: 44px;
+    --step--1: 0.8125rem; /* 13 px: legenda nunca abaixo disso no celular */
+    --step-1: 1.2rem; /* 19 px */
+    --step-2: 1.44rem; /* 23 px */
+    --step-3: 1.728rem; /* 28 px */
+    --step-4: 2.074rem; /* 33 px */
+    --step-5: 2.488rem; /* 40 px */
+    --step-6: 2.986rem; /* 48 px */
+    --gutter: var(--space-3);
+    --bottom-nav-height: 64px;
+    --horizon-height: 48px;
+  }
+}
+
+/* === 3. Por área e por sala ============================================================== */
+/* Áreas: todas resolvem para a tinta. O atributo existe para o componente não precisar saber
+   de área; se um dia uma área ganhar marca própria, muda aqui e em nenhum outro lugar. */
+[data-area="dinheiro"],
+[data-area="tempo"],
+[data-area="metas"],
+[data-area="salas"] {
+  --area-mark: var(--fg);
+}
+
+/* Salas: a cor da sala só na borda do arco, no ponto ou sobre a placa. Nunca texto. */
+[data-room="reading-room"] {
+  --room: var(--room-reading);
+  --room-on-plate: var(--room-reading-on-plate);
+}
+[data-room="gaming-room"] {
+  --room: var(--room-gaming);
+  --room-on-plate: var(--room-gaming-on-plate);
+}
+
+/* Categorias: [data-cat] dá ao componente a cor e o wash da categoria. Ícone e nome vêm sempre junto. */
+[data-cat="moradia"] {
+  --cat: var(--cat-moradia);
+  --cat-wash: var(--cat-moradia-wash);
+  --cat-pastel: var(--cat-moradia-pastel);
+}
+[data-cat="mercado"] {
+  --cat: var(--cat-mercado);
+  --cat-wash: var(--cat-mercado-wash);
+  --cat-pastel: var(--cat-mercado-pastel);
+}
+[data-cat="restaurantes"] {
+  --cat: var(--cat-restaurantes);
+  --cat-wash: var(--cat-restaurantes-wash);
+  --cat-pastel: var(--cat-restaurantes-pastel);
+}
+[data-cat="transporte"] {
+  --cat: var(--cat-transporte);
+  --cat-wash: var(--cat-transporte-wash);
+  --cat-pastel: var(--cat-transporte-pastel);
+}
+[data-cat="assinaturas"] {
+  --cat: var(--cat-assinaturas);
+  --cat-wash: var(--cat-assinaturas-wash);
+  --cat-pastel: var(--cat-assinaturas-pastel);
+}
+[data-cat="lazer"] {
+  --cat: var(--cat-lazer);
+  --cat-wash: var(--cat-lazer-wash);
+  --cat-pastel: var(--cat-lazer-pastel);
+}
+[data-cat="saude"] {
+  --cat: var(--cat-saude);
+  --cat-wash: var(--cat-saude-wash);
+  --cat-pastel: var(--cat-saude-pastel);
+}
+[data-cat="casa-manutencao"] {
+  --cat: var(--cat-casa-manutencao);
+  --cat-wash: var(--cat-casa-manutencao-wash);
+  --cat-pastel: var(--cat-casa-manutencao-pastel);
+}
+[data-cat="educacao"] {
+  --cat: var(--cat-educacao);
+  --cat-wash: var(--cat-educacao-wash);
+  --cat-pastel: var(--cat-educacao-pastel);
+}
+[data-cat="presentes"] {
+  --cat: var(--cat-presentes);
+  --cat-wash: var(--cat-presentes-wash);
+  --cat-pastel: var(--cat-presentes-pastel);
+}
+[data-cat="vida-trabalho"] {
+  --cat: var(--cat-vida-trabalho);
+  --cat-wash: var(--cat-vida-trabalho-wash);
+  --cat-pastel: var(--cat-vida-trabalho-pastel);
+}
+[data-cat="vida-casa"] {
+  --cat: var(--cat-vida-casa);
+  --cat-wash: var(--cat-vida-casa-wash);
+  --cat-pastel: var(--cat-vida-casa-pastel);
+}
+[data-cat="vida-pessoal"] {
+  --cat: var(--cat-vida-pessoal);
+  --cat-wash: var(--cat-vida-pessoal-wash);
+  --cat-pastel: var(--cat-vida-pessoal-pastel);
+}
+[data-cat="vida-saude"] {
+  --cat: var(--cat-vida-saude);
+  --cat-wash: var(--cat-vida-saude-wash);
+  --cat-pastel: var(--cat-vida-saude-pastel);
+}
+[data-cat="vida-estudo"] {
+  --cat: var(--cat-vida-estudo);
+  --cat-wash: var(--cat-vida-estudo-wash);
+  --cat-pastel: var(--cat-vida-estudo-pastel);
+}
+[data-cat="vida-dinheiro"] {
+  --cat: var(--cat-vida-dinheiro);
+  --cat-wash: var(--cat-vida-dinheiro-wash);
+  --cat-pastel: var(--cat-vida-dinheiro-pastel);
+}
+[data-cat="vida-hobbies"] {
+  --cat: var(--cat-vida-hobbies);
+  --cat-wash: var(--cat-vida-hobbies-wash);
+  --cat-pastel: var(--cat-vida-hobbies-pastel);
+}
+[data-cat="vida-familia"] {
+  --cat: var(--cat-vida-familia);
+  --cat-wash: var(--cat-vida-familia-wash);
+  --cat-pastel: var(--cat-vida-familia-pastel);
+}

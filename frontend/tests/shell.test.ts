@@ -1,0 +1,125 @@
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { expect, test } from "vitest";
+import AppShell from "../src/app/AppShell";
+import AppRoutes, { mvpPaths } from "../src/app/routes";
+import Button, { ButtonLink } from "../src/components/Button";
+import EmptyState from "../src/components/EmptyState";
+import ErrorState from "../src/components/ErrorState";
+import PageHeader from "../src/components/PageHeader";
+
+const render = (path: string) =>
+  renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, h(AppShell, null, h(AppRoutes))));
+const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const conteudo = (html: string) => texto(html.match(/<main[^>]*>([\s\S]*)<\/main>/)![1]);
+const proibidos = /\b(marcos?|modo|rituais?|folga|palco|protagonista|manchete|próximo passo|zona|oops|ops)\b|!/i;
+
+test("rotas do MVP seguem a tabela do 03 §7", () => {
+  expect(mvpPaths).toEqual([
+    "/hoje", "/hoje/encerrar", "/semana", "/mes/:month",
+    "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/:id", "/dinheiro/importar",
+    "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
+    "/tempo/agenda", "/tempo/tarefas", "/tempo/habitos",
+    "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",
+  ]);
+});
+
+for (const pattern of [
+  "/hoje", "/hoje/encerrar", "/semana", "/mes/:month",
+  "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/:id", "/dinheiro/importar",
+  "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
+  "/tempo/agenda", "/tempo/tarefas", "/tempo/habitos",
+  "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",
+]) {
+  test(`${pattern} mostra estado vazio sem número fictício (03 §7)`, () => {
+    const path = pattern.replace(":month", "2026-10").replace(":id", "7");
+    const html = render(path);
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain('class="empty-state"');
+    expect(html).toMatch(/<img class="empty-state__art"[^>]*alt=""/);
+    // O único número que pode aparecer é o ano que veio na própria URL.
+    expect(conteudo(html).replaceAll("2026", "")).not.toMatch(/\d/);
+    expect(texto(html)).not.toMatch(proibidos);
+  });
+}
+
+test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", () => {
+  const html = render("/hoje");
+  expect(html).toContain('<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>');
+  expect(html).toMatch(/<main[^>]*id="conteudo"/);
+  expect(html).toMatch(/<nav class="app-nav"[^>]*aria-label="Navegação principal"/);
+  expect(html).toMatch(/<ul class="app-nav__list" aria-label="Períodos">/);
+  expect(html).toMatch(/<nav class="bottom-nav" aria-label="Períodos">/);
+  expect(html).toMatch(/<nav class="area-strip" aria-label="Áreas e ajustes">/);
+  expect(html).toMatch(/<p class="app-nav__title" id="[^"]+">Áreas<\/p>/);
+  expect(texto(html)).not.toMatch(/rituais?/i);
+  for (const [key, label] of [["1", "Hoje"], ["2", "Semana"], ["3", "Mês"]]) {
+    expect(html).toMatch(new RegExp(`aria-keyshortcuts="${key}"[^>]*>.*?${label}<kbd class="app-nav__kbd" aria-hidden="true">${key}</kbd>`));
+  }
+  expect(html).not.toContain('aria-keyshortcuts="4"');
+  expect(html).toMatch(/<button[^>]*class="app-nav__link app-nav__theme"[^>]*aria-pressed="false"[^>]*>.*?Noite<\/button>/);
+});
+
+test("Ajustes tem o botão que desliga o atalho de uma tecla (MASTER §5.1; WCAG 2.1.4)", () => {
+  const html = render("/ajustes");
+  expect(html).toContain('<button type="button" class="button button--secondary" aria-pressed="true">Atalho de uma tecla<span aria-hidden="true">: ligado</span></button>');
+});
+
+test("aria-current marca o período nas duas navegações e a área só na barra e na faixa", () => {
+  const mes = render("/mes/2026-10");
+  expect(mes.match(/aria-current="page"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Mês/g)).toHaveLength(2);
+  const salas = render("/salas");
+  expect(salas.match(/aria-current="page"/g)).toHaveLength(2);
+  expect(salas.match(/<nav class="bottom-nav"[\s\S]*?<\/nav>/)![0]).not.toContain("aria-current");
+});
+
+test("rota fora do MVP ou mês inválido leva ao aviso de página inexistente", () => {
+  for (const path of ["/ano/2026", "/mes/2026-13", "/qualquer"]) {
+    const html = render(path);
+    expect(html).toContain('class="error-state"');
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain('href="/hoje"');
+  }
+});
+
+test("Button é type=button por padrão e ButtonLink tem a aparência do kit", () => {
+  expect(renderToStaticMarkup(h(Button, null, "Salvar a meta"))).toBe(
+    '<button type="button" class="button button--secondary">Salvar a meta</button>',
+  );
+  expect(renderToStaticMarkup(h(Button, { variant: "primary", type: "submit" }, "Fechar outubro"))).toBe(
+    '<button type="submit" class="button button--primary">Fechar outubro</button>',
+  );
+  expect(renderToStaticMarkup(h(MemoryRouter, null, h(ButtonLink, { to: "/hoje", variant: "ghost" }, "Ver o dia")))).toBe(
+    '<a class="button button--ghost" href="/hoje" data-discover="true">Ver o dia</a>',
+  );
+});
+
+test("PageHeader envolve o único h1 com rótulo e números rotulados", () => {
+  const html = renderToStaticMarkup(h(PageHeader, { kicker: "Mês", title: "Outubro", sub: "Saídas R$ 1,00" }));
+  expect(html).toBe(
+    '<header class="headline"><p class="headline__kicker">Mês</p><h1 class="headline__title">Outubro</h1>' +
+      '<p class="headline__sub tabular-nums">Saídas R$ 1,00</p></header>',
+  );
+});
+
+test("EmptyState tem ilustração decorativa, título, texto e ação primária", () => {
+  const html = renderToStaticMarkup(
+    h(MemoryRouter, null, h(EmptyState, {
+      art: "02-dinheiro-sem-importacao", title: "Nenhum lançamento em outubro",
+      action: { label: "Importar extrato ou fatura", to: "/dinheiro/importar" },
+      children: "Importe o extrato ou a fatura do mês.",
+    })),
+  );
+  expect(html).toContain('<img class="empty-state__art" src="/ilustracoes/02-dinheiro-sem-importacao.png" width="200" height="200" alt=""/>');
+  expect(html).toContain("<h2>Nenhum lançamento em outubro</h2>");
+  expect(html).toContain('<p class="muted">Importe o extrato ou a fatura do mês.</p>');
+  expect(html).toContain('<a class="button button--primary" href="/dinheiro/importar"');
+});
+
+test("ErrorState anuncia o erro com ícone e texto e oferece repetir", () => {
+  const html = renderToStaticMarkup(h(ErrorState, { title: "Não deu para ler esta fatura", onRetry: () => {}, children: "Nada foi gravado." }));
+  expect(html).toMatch(/^<div class="error-state" role="alert"><h2 class="error-state__title"><svg class="icon"[^>]*aria-hidden="true"/);
+  expect(html).toContain("Não deu para ler esta fatura</h2><p>Nada foi gravado.</p>");
+  expect(html).toContain('<button type="button" class="button button--secondary">Tentar de novo</button>');
+});
