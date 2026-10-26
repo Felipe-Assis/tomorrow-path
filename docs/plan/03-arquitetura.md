@@ -148,6 +148,15 @@ Na prévia, chave de conteúdo igual em documento distinto vem ligada por padrã
 
 **Desfazer (F-19).** Prévia lista efeitos e dependências. Em uma transação SQL: anular criações exclusivas do lote, remover seus vínculos de origem e restaurar alterações que ainda tenham a revisão esperada. Uma transação também observada por outro lote permanece; sua proveniência continua válida. Transferências/parcelas criadas no lote só são revertidas se não houver uso posterior. Se houver edição posterior, fatura fechada ou vínculo dependente, devolver `409 undo_dependency` com contagens seguras; permitir reabrir o mês/desfazer lotes dependentes antes de repetir. Não desfazer parcialmente, nem apagar correção manual. O lote e sua trilha ficam com estado desfeito; novas consultas excluem valores anulados. O usuário pode reimportar o arquivo depois. Não é event sourcing de todo o banco: o diário de efeitos existe especificamente para F-19.
 
+**Contas fixas no calendário (WP 1.18, decisão do coordenador em 26/10/2026).**
+`fixed_bill(id, name, day_of_month, amount_cents, category_id?, active, revision)` descreve uma
+conta recorrente. O dia vai de 1 a 31; em mês mais curto, vence no último dia. O valor é previsto,
+em centavos de BRL. `fixed_bill_link(fixed_bill_id, month, transaction_id?)` liga uma ocorrência
+a uma saída revisada do mês, com `transaction_id` único. O vínculo tira essa saída da intensidade
+do calendário, mas conserva o total gasto. Desativar preserva os vínculos já feitos. Faturas vêm
+de `invoice`; pagamentos confirmados continuam transferências, sem nova despesa. Cadastro e
+edição ficam na folha do calendário; os GETs não gravam ocorrências.
+
 ### 4.2 Tempo
 
 | Entidade / F-xx | Campos principais e chaves | Regras |
