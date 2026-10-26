@@ -1,6 +1,6 @@
 // "Nova meta" e "Mudar a meta" numa folha. Área → meta, sem tipo definido pelo usuário (F-30); custo
 // em horas por semana e reais por mês, zero vale e vazio é desconhecido (03 §4.3, F-31).
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, patchJson, postJson } from "../../api/client";
 import { Icon } from "../../app/Icons";
@@ -73,6 +73,7 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
   const client = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(goal, areas));
   const [errors, setErrors] = useState<Errors>({});
+  const errorSummary = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (open) { setDraft(draftFrom(goal, areas)); setErrors({}); save.reset(); }
     // Recomeça só ao abrir; as áreas carregadas depois não apagam o que já foi digitado.
@@ -127,7 +128,10 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
       next.pace = "Com horas por semana e sem prazo, diga quanto avança por semana.";
     }
     setErrors(next);
-    if (Object.values(next).some(Boolean)) return;
+    if (Object.values(next).some(Boolean)) {
+      requestAnimationFrame(() => errorSummary.current?.focus());
+      return;
+    }
     const minutes = weekly === null ? null : Math.round(Number(weekly) * 60);
     let paceValue: string | null = pace ?? null;
     if (minutes !== null && !paceValue && draft.due) {
@@ -161,6 +165,7 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
 
   return (
     <Sheet open={open} title={goal ? "Mudar a meta" : "Nova meta"} onClose={onClose} onSubmit={submit}>
+      {Object.values(errors).some(Boolean) && <p ref={errorSummary} tabIndex={-1} className="notice notice--attention" role="alert">Confira os campos indicados antes de salvar a meta.</p>}
       <div className="field">
         <label className="field__label" htmlFor={`${id}-area`}>Área da vida</label>
         <select id={`${id}-area`} className="field__control" value={draft.area} onChange={set("area")}>

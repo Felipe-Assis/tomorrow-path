@@ -46,7 +46,7 @@ export function yearNumbers(room: RoomView["room"], year: number, measures: Meas
   if (first) result.push({ label: room === "reading" ? `Livros em ${year}` : `Jogos zerados em ${year}`, value: integer.format(Number(first.value)), note: null });
   const time = find(room === "reading" ? "reading_minutes" : "play_minutes");
   if (time) {
-    result.push({ label: room === "reading" ? "Horas de leitura" : "Horas jogadas", value: hours(Math.round(Number(time.value) / 60) * 60), note: note(time.quality) });
+    result.push({ label: room === "reading" ? "Horas de leitura" : "Horas jogadas", value: hours(Number(time.value)), note: note(time.quality) });
   } else if (room === "reading") {
     const pages = find("pages_read");
     if (pages) result.push({ label: "Páginas lidas", value: integer.format(Number(pages.value)), note: note(pages.quality) });
@@ -65,7 +65,7 @@ export function nowLine(room: RoomView["room"], measures: Measure[]): { text: st
   }
   const playtime = value("playtime");
   const achievements = value("achievements");
-  const parts = [playtime !== null ? hours(Math.round(playtime / 60) * 60) : null, achievements !== null ? `${Math.round(achievements * 100)}% das conquistas` : null]
+  const parts = [playtime !== null ? hours(playtime) : null, achievements !== null ? `${Math.round(achievements * 100)}% das conquistas` : null]
     .filter(Boolean);
   return { text: parts.length ? parts.join(" · ") : "em andamento", fraction: achievements };
 }

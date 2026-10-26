@@ -148,3 +148,10 @@ test("ErrorState anuncia o erro com ícone e texto e oferece repetir", () => {
   expect(html).toContain("Não deu para ler esta fatura</h2><p>Nada foi gravado.</p>");
   expect(html).toContain('<button type="button" class="button button--secondary">Tentar de novo</button>');
 });
+
+
+test("lista pertence a Salas na navegação", () => {
+  const html = render("/listas/1");
+  expect(html).toMatch(/aria-current="page"[^>]*href="\/salas"/);
+  expect(html).not.toMatch(/aria-current="page"[^>]*href="\/metas"/);
+});

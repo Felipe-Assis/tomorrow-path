@@ -14,7 +14,8 @@ export function moneyPill(month: GoalFit["months"][number] | undefined) {
   if (month?.status === "nao_cabe") {
     return <span className="status-pill status-pill--attention"><GoalIcon name="atencao" />Dinheiro: não cabe por {money(month.missing_cents ?? 0)}</span>;
   }
-  return <span className="status-pill status-pill--neutral"><GoalIcon name="circulo" />Dinheiro: falta a previsão do mês</span>;
+  const costs = month?.missing.some((item) => item === "goal_money_cost" || item === "other_goal_money_cost");
+  return <span className="status-pill status-pill--neutral"><GoalIcon name="circulo" />{costs ? "Dinheiro: falta o custo das metas" : "Dinheiro: falta a previsão do mês"}</span>;
 }
 
 export function timePill(week: GoalFit["weeks"][number] | undefined) {

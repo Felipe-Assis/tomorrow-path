@@ -2,7 +2,7 @@
 // feito em linha cheia e o que falta tracejado; etapas como pedras; o meio sol só quando há prazo.
 // Rótulos sempre em etiqueta da superfície (MASTER §5.2); o equivalente em texto fica no pé.
 import type { CSSProperties } from "react";
-import { amountText, shortDate, daysBetween, type GoalDetail } from "./model";
+import { amountText, shortDate, daysBetween, milestoneReached, type GoalDetail } from "./model";
 
 export interface PathPoint { at: string; value: number }
 
@@ -45,12 +45,21 @@ export default function Path({ goal, today, current, expected, observations }: P
         <polyline className="path__done" points={line} />
       </svg>
       {stones.map((stone) => {
-        const reached = stone.done_at ? civil(stone.done_at) : null;
-        const left = reached ? x(reached) : stone.due_date ? x(stone.due_date) : x(today);
+        const reached = milestoneReached(stone, current);
+        const date = stone.done_at ? civil(stone.done_at) : null;
+        if (!reached && !stone.due_date) return null;
+        const target = Number(stone.target);
+        const crossing = done.findIndex(point => point.value >= target);
+        const point = done[crossing];
+        const before = done[Math.max(0, crossing - 1)];
+        const interpolated = point && before
+          ? x(before.at) + (x(point.at) - x(before.at)) * (point.value === before.value ? 0 : (target - before.value) / (point.value - before.value))
+          : x(today);
+        const left = date ? x(date) : reached ? interpolated : x(stone.due_date!);
         return (
           <span key={stone.id} className="path__tag path__tag--below" style={pos(left, y(Number(stone.target)))}>
             <i className={`path__stone${reached ? "" : " path__stone--ahead"}`} />
-            {amountText(String(stone.target), goal.unit)}<small>{reached ? shortDate(reached, today) : stone.due_date ? shortDate(stone.due_date, today) : ""}</small>
+            {amountText(String(stone.target), goal.unit)}<small>{date ? shortDate(date, today) : !reached && stone.due_date ? shortDate(stone.due_date, today) : ""}</small>
           </span>
         );
       })}
@@ -58,7 +67,7 @@ export default function Path({ goal, today, current, expected, observations }: P
         {amountText(goal.initial_value, goal.unit)}<small>{shortDate(goal.start_date, today)}</small>
       </span>
       {current !== null && (
-        <span className="path__here" style={pos(here.left, here.top)}>
+        <span className={`path__here${here.left < W / 2 ? " path__here--start" : ""}`} style={pos(here.left, here.top)}>
           <i className="path__dot" />
           <span className="path__tag path__tag--here">
             {amountText(String(current), goal.unit)}, aqui

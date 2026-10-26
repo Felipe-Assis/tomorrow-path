@@ -106,7 +106,7 @@ const placeholders: Placeholder[] = [
     empty: "Nenhuma área da vida ainda", text: "As áreas da vida agrupam metas, hábitos e listas.",
   },
   {
-    path: "/listas/:id", kicker: "Metas", title: "Lista", art: "03-metas-sem-meta",
+    path: "/listas/:id", kicker: "Salas", title: "Lista", art: "03-metas-sem-meta",
     empty: "Esta lista não existe", text: "Nenhuma lista foi criada ainda.", action: { label: "Ver as metas", to: "/metas" },
   },
   {

@@ -56,13 +56,15 @@ export default function Lists() {
             : (
               <div className="lists">
                 {visible.map((list, index) => {
-                  const detail = details[index]?.data;
+                  const query = details[index];
+                  const detail = query?.data;
                   const domain = DOMAINS[list.domain];
                   return (
                     <article key={list.id} className="list" aria-labelledby={`lista-${list.id}`}>
                       <span className="list__kind"><GoalIcon name={domain.icon} />{domain.label}</span>
                       <h3 className="list__title" id={`lista-${list.id}`}><Link to={`/listas/${list.id}`}>{list.title}</Link></h3>
-                      <p className="list__count tabular-nums">{detail ? listCount(detail.progress, list.domain) : "…"}</p>
+                      <p className="list__count tabular-nums">{detail ? listCount(detail.progress, list.domain) : query?.isPending ? "Carregando o progresso…" : "Progresso indisponível"}</p>
+                      {query?.isError && <p role="alert">{detail ? "Não foi possível atualizar. Mostrando a última leitura." : "Não foi possível carregar o progresso."} <Button variant="ghost" disabled={query.isFetching} onClick={() => void query.refetch()}>Tentar de novo</Button></p>}
                       {detail && detail.items.length > 0 && (
                         <ul className="row" aria-label={`Itens da lista ${list.title}`}>
                           {detail.items.slice(0, 5).map((item) => (

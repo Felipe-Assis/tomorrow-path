@@ -25133,6 +25133,34 @@
             },
             "type": "array",
             "title": "Missing"
+          },
+          "goal_task_minutes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Goal Task Minutes"
+          },
+          "goal_effort_minutes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Goal Effort Minutes"
           }
         },
         "type": "object",
@@ -25144,7 +25172,9 @@
           "available_minutes",
           "missing_minutes",
           "remaining_minutes",
-          "missing"
+          "missing",
+          "goal_task_minutes",
+          "goal_effort_minutes"
         ],
         "title": "WeekFit"
       }

@@ -93,6 +93,28 @@ export function weeklyMinutes(goal: Pick<Goal, "effort_minutes" | "period_days" 
   return Math.ceil((goal.effort_minutes * 7) / goal.period_days);
 }
 
+/** Sem prazo, só o avanço observado nesta semana entra na comparação (decisão 45). */
+export function weeklyProgress(goal: GoalLike, today: string, observations: components["schemas"]["GoalHistory"]["observations"] | undefined): string {
+  if (!goal.pace || !goal.period_days) return "Sem prazo nem ritmo.";
+  const target = (Number(goal.pace) * 7) / goal.period_days;
+  const unit = unitWord(goal.unit, target) || (goal.unit === "item" ? "itens" : "");
+  const targetText = `${amountText(String(target), goal.unit)}${unit ? ` ${unit}` : ""}`;
+  const from = weekBounds(today).from;
+  const replaced = new Set((observations ?? []).map(item => item.supersedes_id));
+  const points = (observations ?? []).filter(item => !replaced.has(item.id) && item.source === goal.progress_source && item.value !== null && item.quality !== "unknown" && civilToday(new Date(item.observed_at)) <= today)
+    .sort((a, b) => a.observed_at.localeCompare(b.observed_at));
+  const before = points.filter(item => civilToday(new Date(item.observed_at)) < from).at(-1);
+  const latest = points.filter(item => civilToday(new Date(item.observed_at)) >= from).at(-1);
+  const baseline = before ? Number(before.value) : goal.start_date >= from ? Number(goal.initial_value) : null;
+  if (!latest || baseline === null) return `Nada registrado nesta semana (o alvo é ${targetText}).`;
+  const advanced = Math.max(0, Number(latest.value) - baseline);
+  return `Nesta semana, ${amountText(String(advanced), goal.unit)} de ${targetText}.`;
+}
+
+export function milestoneReached(stone: GoalDetail["milestones"][number], current: number | null): boolean {
+  return !!stone.done_at || (stone.target != null && current !== null && current >= Number(stone.target));
+}
+
 export type Tone = "progress" | "attention" | "neutral" | "done";
 export type StatusIcon = "andamento" | "atencao" | "circulo" | "pausa" | "concluido" | "encerrado";
 
@@ -151,20 +173,29 @@ export interface Adjustment {
 }
 
 /** Tira o que falta da meta que mais pede, se ela continuar com tempo (draft metas.html). */
-export function adjustment(goals: GoalLike[], missing: number): Adjustment | null {
+export function adjustment(goals: GoalLike[], missing: number, taskMinutes: Record<string, number | null> | undefined, effectiveMinutes: Record<string, number | null> | undefined): Adjustment | null {
+  if (missing <= 0 || !taskMinutes || !effectiveMinutes) return null;
   const ranked = goals
     .map((goal) => ({ goal, weekly: weeklyMinutes(goal) }))
     .filter((item): item is { goal: GoalLike; weekly: number } => item.weekly !== null && item.goal.period_days != null)
     .sort((a, b) => b.weekly - a.weekly);
-  const pick = ranked.find((item) => item.weekly - missing >= 60);
+  const pick = ranked.find((item) => {
+    // Semanas com início ou pausa da meta não liberam uma redução de sete dias.
+    if (effectiveMinutes[item.goal.id] !== item.weekly) return false;
+    const floor = taskMinutes[item.goal.id];
+    const effort = Math.floor(((item.weekly - missing) * item.goal.period_days!) / 7);
+    const after = Math.ceil((effort * 7) / item.goal.period_days!);
+    return floor != null && after >= 60 && item.weekly - Math.max(floor, after) >= missing;
+  });
   if (!pick) return null;
-  const to = pick.weekly - missing;
+  const effortMinutes = Math.floor(((pick.weekly - missing) * pick.goal.period_days!) / 7);
+  const to = Math.ceil((effortMinutes * 7) / pick.goal.period_days!);
   const remaining = pick.goal.remaining_minutes;
   return {
     goal: pick.goal, from: pick.weekly, to,
     weeksBefore: remaining ? Math.ceil(remaining / pick.weekly) : null,
     weeksAfter: remaining ? Math.ceil(remaining / to) : null,
-    effortMinutes: Math.round((to * pick.goal.period_days!) / 7),
+    effortMinutes,
   };
 }
 

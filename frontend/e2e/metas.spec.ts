@@ -2,7 +2,7 @@
 // O veredito do tempo depende das horas livres (2.3, 2.11); o fit é simulado com page.route para provar
 // as duas manchetes do V§6 6.4. O último teste usa o servidor descartável, sem simulação.
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import { test as faultTest, type Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { investmentSettings } from "./investimentos-data";
 
@@ -38,7 +38,7 @@ function week(fits: boolean) {
   const demand = fits ? 600 : 720;
   return {
     start: "2026-10-19", end: "2026-10-25", status: fits ? "cabe" : "nao_cabe", demand_minutes: demand, available_minutes: 600,
-    missing_minutes: fits ? 0 : 120, remaining_minutes: 600 - demand, missing: [],
+    missing_minutes: fits ? 0 : 120, remaining_minutes: 600 - demand, missing: [], goal_task_minutes: { 1: 0, 2: 0, 3: 0, 5: 0, 6: 0 }, goal_effort_minutes: { 1: 240, 2: fits ? 240 : 360, 3: 0, 5: 120, 6: 0 },
   };
 }
 const month = { month: "2026-10", status: "cabe", contribution_cents: 9000, expenses_cents: 9870035, available_cents: 112965, remaining_cents: 103965, missing_cents: 0, covered_by_category: false, missing: [] };
@@ -128,7 +128,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByText("Com 4 h para Zerar 5 jogos do backlog de RPG, tudo cabe. A meta leva 15 semanas em vez de 10.")).toBeVisible();
     const money = page.getByRole("region", { name: "Dinheiro" });
     await expect(money).toContainText("R$ 38.400 de R$ 60.000");
-    await expect(money).toContainText("No ritmo");
+    await expect(money).toContainText("Nada registrado nesta semana");
     await expect(money.getByRole("link", { name: "Ver os investimentos" })).toHaveAttribute("href", "/dinheiro/investimentos");
     const hobbies = page.getByRole("region", { name: "Hobbies" });
     await expect(hobbies).toContainText("19 de 24 livros");
@@ -141,7 +141,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByText("Ver em tabela").click();
     await expect(page.getByRole("table")).toContainText("Total");
     await checkScreen(page, info.project.name);
-    await page.screenshot({ path: `../tmp/metas-${info.project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`metas-${theme}.png`), fullPage: true });
   });
 }
 
@@ -176,7 +176,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator(".headline__sub")).toHaveText("19 de 24 livros · até 31/12 · cerca de 4 h por semana");
     await expect(page.getByText("Tempo: não cabe por 2 h")).toBeVisible();
     await expect(page.getByText("Dinheiro: cabe")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Faltam 2 h por semana para todas as metas" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ver em Metas", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ajustar 2 h" })).toHaveCount(0);
     await expect(page.getByText("Grande Sertão: Veredas")).toBeVisible();
     await expect(page.getByText("62%, pelo Reading Room")).toBeVisible();
     await page.getByText("Percurso em tabela").click();
@@ -188,7 +189,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(button).not.toHaveClass(/danger/);
     }
     await checkScreen(page, info.project.name);
-    await page.screenshot({ path: `../tmp/metas-detalhe-${info.project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`metas-detalhe-${theme}.png`), fullPage: true });
     await page.getByRole("button", { name: "Pausar a meta" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Meta pausada." })).toBeVisible();
     await expect(page.getByText("Mais ações")).toBeFocused();
@@ -292,3 +293,116 @@ test("a captura de tarefa escolhe a área da vida (follow-up da 2.2)", async ({ 
   await capture.getByRole("button", { name: "Guardar tarefa" }).click();
   await expect.poll(() => sent?.area_id).toBe(1);
 });
+
+test("revisão: custos desconhecidos não são total zero nem subtotal sem aviso", async ({ page }) => {
+  const state = await mockGoals(page);
+  state.goals.forEach((goal) => Object.assign(goal, { contribution_cents: null }));
+  Object.assign(state.goals[0], { effort_minutes: null });
+  await page.route(/\/api\/goals\/\d+\/fit\?/, route => route.fulfill({ json: {
+    ...fit(1, "2026-10-19", "2026-10-25", false),
+    weeks: [{ ...week(false), status: "dados_insuficientes", demand_minutes: null, missing: ["goal_time_cost"] }],
+    months: [{ ...month, status: "dados_insuficientes", contribution_cents: null, remaining_cents: null, missing: ["goal_money_cost"] }],
+  } }));
+  await page.goto("/metas");
+  await expect(page.locator(".cap-money")).toHaveText("Falta informar o custo mensal de uma ou mais metas.");
+  await expect(page.getByText("Dinheiro: falta o custo das metas")).toBeVisible();
+  await expect(page.locator(".headline__sub")).toContainText("Falta estimar o tempo");
+  await page.getByText("Ver em tabela").click();
+  const total = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Total", exact: true }) });
+  await expect(total).toContainText("sem estimativa");
+  await expect(total).toContainText("não informado");
+  await expect(total).not.toContainText("R$ 0");
+});
+
+test("revisão: o próximo passo do detalhe não ajusta outra meta", async ({ page }) => {
+  const state = await mockGoals(page);
+  await page.goto("/metas/1");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ajustar 2 h" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Ver em Metas", exact: true })).toBeVisible();
+  await expect(page.locator(".next-step")).toHaveCount(0);
+  expect(state.patches).toEqual([]);
+});
+
+test("revisão: formulário inválido foca o resumo de erros", async ({ page }) => {
+  await mockGoals(page);
+  await page.goto("/metas");
+  await page.getByRole("button", { name: "Nova meta", exact: true }).click();
+  await page.getByRole("button", { name: "Criar a meta" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Confira os campos indicados" })).toBeFocused();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("revisão: etapas sem data usam observações e etiquetas ficam no quadro", async ({ page }) => {
+  await mockGoals(page);
+  await page.route("**/api/goals/1", route => route.fulfill({ json: {
+    ...goals()[0], links: [], current_progress: null,
+    milestones: [6, 12, 18, 24].map((target, i) => ({ id: i + 1, goal_id: 1, revision: 1, title: `${target} livros`, target: String(target), position: i, due_date: null, done_at: null })),
+  } }));
+  await page.goto("/metas/1");
+  await expect(page.locator(".path__stone")).toHaveCount(3);
+  await expect(page.locator(".path__stone--ahead")).toHaveCount(0);
+  const positions = await page.locator(".path__tag--below").evaluateAll(tags => tags.map(tag => tag.getBoundingClientRect().left));
+  expect(new Set(positions).size).toBe(3);
+  await page.getByText("Percurso em tabela").click();
+  await expect(page.getByRole("row").filter({ hasText: "Etapa: 6 livros" })).toContainText("alcançada");
+  const frame = (await page.locator(".path").boundingBox())!;
+  for (const tag of await page.locator(".path__tag--here, .path__tag--end").all()) {
+    const box = (await tag.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(frame.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width);
+    expect(box.y).toBeGreaterThanOrEqual(frame.y);
+  }
+});
+
+test("revisão: meta sem prazo compara só o avanço desta semana", async ({ page }) => {
+  const state = await mockGoals(page);
+  Object.assign(state.goals[1], { progress_source: "manual", pace: "4", unit: "item" });
+  await page.route("**/api/goals/2/history", route => route.fulfill({ json: { events: [], observations: [
+    { id: 1, goal_id: 2, observed_at: "2026-10-18T12:00:00Z", value: "1", source: "manual", quality: "measured", unit: "item", source_key: "a", supersedes_id: null },
+    { id: 2, goal_id: 2, observed_at: "2026-10-24T12:00:00Z", value: "3", source: "manual", quality: "measured", unit: "item", source_key: "b", supersedes_id: null },
+  ] } }));
+  await page.route(/\/api\/goals\/2\/fit\?/, route => route.fulfill({ json: { ...fit(2, "2026-10-19", "2026-10-25", false), pace: { ...paces[1], current: "3", status: "atras_do_ritmo", difference: "-99" } } }));
+  await page.goto("/metas");
+  const row = page.locator(".goal-row").filter({ hasText: "Zerar 5 jogos" });
+  await expect(row).toContainText("Nesta semana, 2 de 4 itens.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expect(row).not.toContainText("Atrás");
+  await page.goto("/metas/2");
+  await expect(page.getByRole("heading", { level: 1 })).not.toContainText("atrás");
+  await expect(page.getByText("Nesta semana, 2 de 4 itens.")).toBeVisible();
+});
+
+// Falhas HTTP deliberadas geram console.error do Chromium. Aqui se verifica a rejeição da
+// página separadamente e só se admite a mensagem de recurso correspondente à falha simulada.
+for (const failure of ["conflict", "network"] as const) {
+  faultTest(`revisão: ajuste no detalhe trata ${failure} e impede duplicação`, async ({ page, context, baseURL }) => {
+    const errors: string[] = [];
+    const unexpected: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error" && !/Failed to load resource:.*(409|ERR_FAILED)/.test(message.text())) unexpected.push(message.text());
+    });
+    await context.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
+    await mockGoals(page);
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let requests = 0;
+    await page.route("**/api/goals/2", async route => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      requests++;
+      await pending;
+      return failure === "conflict" ? route.fulfill({ status: 409, json: { code: "revision_conflict", message: "A meta mudou em outra aba." } }) : route.abort("failed");
+    });
+    await page.goto("/metas/2");
+    const button = page.getByRole("button", { name: "Ajustar 2 h" });
+    await button.click();
+    await expect(button).toBeDisabled();
+    release();
+    await expect(page.getByRole("alert")).toContainText("Não foi possível mudar a meta");
+    await expect(button).toBeEnabled();
+    expect(requests).toBe(1);
+    expect(errors).toEqual([]);
+    expect(unexpected).toEqual([]);
+  });
+}

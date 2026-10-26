@@ -22,8 +22,8 @@ export const periods: NavItem[] = [
 export const areas: NavItem[] = [
   { label: "Dinheiro", to: "/dinheiro/contas", icon: "i-dinheiro", match: ["/dinheiro"] },
   { label: "Tempo", to: "/tempo/agenda", icon: "i-tempo", match: ["/tempo"] },
-  { label: "Metas", to: "/metas", icon: "i-metas", match: ["/metas", "/listas"] },
-  { label: "Salas", to: "/salas", icon: "i-salas", match: ["/salas"] },
+  { label: "Metas", to: "/metas", icon: "i-metas", match: ["/metas"] },
+  { label: "Salas", to: "/salas", icon: "i-salas", match: ["/salas", "/listas"] },
 ];
 
 export const settings: NavItem = { label: "Ajustes", to: "/ajustes", icon: "i-ajustes", match: ["/ajustes"] };

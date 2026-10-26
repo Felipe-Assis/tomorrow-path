@@ -4878,6 +4878,14 @@ export interface components {
             remaining_minutes: number | null;
             /** Missing */
             missing: string[];
+            /** Goal Task Minutes */
+            goal_task_minutes: {
+                [key: string]: number | null;
+            };
+            /** Goal Effort Minutes */
+            goal_effort_minutes: {
+                [key: string]: number | null;
+            };
         };
     };
     responses: never;

@@ -15,6 +15,7 @@ import {
   summaryHeadline,
   weekBounds,
   weeklyMinutes,
+  weeklyProgress,
   type GoalLike,
 } from "../src/views/Metas/model";
 
@@ -101,9 +102,9 @@ test("ajuste sugerido tira as horas da meta que mais pede", () => {
   const rpg = goal({ id: 3, title: "Zerar 5 jogos do backlog de RPG", unit: "jogo", effort_minutes: 360, period_days: 7, remaining_minutes: 3600 });
   const livros = goal({ id: 1, effort_minutes: 240, period_days: 7 });
   const japones = goal({ id: 2, title: "Terminar o curso de japonês", effort_minutes: 120, period_days: 7 });
-  const result = adjustment([livros, japones, rpg], 120);
+  const result = adjustment([livros, japones, rpg], 120, { 1: 0, 2: 0, 3: 0 }, { 1: 240, 2: 120, 3: 360 });
   expect(result).toEqual({ goal: rpg, from: 360, to: 240, weeksBefore: 10, weeksAfter: 15, effortMinutes: 240 });
-  expect(adjustment([livros], 600)).toBeNull();
+  expect(adjustment([livros], 600, { 1: 0 }, { 1: 240 })).toBeNull();
 });
 
 test("manchete do detalhe fecha com o estado", () => {
@@ -127,4 +128,32 @@ test("área da vida vira a cor da classe só quando o nome é conhecido", () => 
   expect(areaSlug("Saúde")).toBe("vida-saude");
   expect(areaSlug("Família")).toBe("vida-familia");
   expect(areaSlug("Viagens")).toBeNull();
+});
+
+
+test("ajuste respeita o piso das tarefas e o arredondamento do período", () => {
+  const item = goal({ effort_minutes: 600 });
+  expect(adjustment([item], 12, { 1: 600 }, { 1: 600 })).toBeNull();
+  expect(adjustment([item], 12, { 1: 589 }, { 1: 600 })).toBeNull();
+  expect(adjustment([item], 12, { 1: 588 }, { 1: 600 })?.to).toBe(588);
+  expect(adjustment([item], 0, { 1: 0 }, { 1: 600 })).toBeNull();
+  expect(adjustment([item], 12, { 1: null }, { 1: 600 })).toBeNull();
+  expect(adjustment([item], 12, undefined, { 1: 600 })).toBeNull();
+  const daily = goal({ effort_minutes: 100, period_days: 1 });
+  const result = adjustment([daily], 12, { 1: 0 }, { 1: 700 });
+  expect(result).not.toBeNull();
+  expect(700 - weeklyMinutes({ ...daily, effort_minutes: result!.effortMinutes })!).toBeGreaterThanOrEqual(12);
+});
+
+test("ajuste não promete a redução de sete dias para uma semana parcial", () => {
+  expect(adjustment([goal({ effort_minutes: 600 })], 12, { 1: 0 }, { 1: 86 })).toBeNull();
+});
+
+test("ritmo semanal ignora observações substituídas e não acumula semanas", () => {
+  const item = goal({ due_date: null, pace: "4", unit: "livro" });
+  const point = (id: number, at: string, value: string, supersedes_id: number | null = null) => ({ id, goal_id: 1, observed_at: at, value, supersedes_id, source: "manual" as const, quality: "measured" as const, source_key: String(id), unit: "livro" as const });
+  const observations = [point(1, "2026-10-18T12:00:00Z", "1"), point(2, "2026-10-24T12:00:00Z", "9"), point(3, "2026-10-23T12:00:00Z", "3", 2)];
+  expect(weeklyProgress(item, "2026-10-24", observations)).toBe("Nesta semana, 2 de 4 livros.");
+  expect(weeklyProgress(item, "2026-10-26", observations)).toBe("Nada registrado nesta semana (o alvo é 4 livros).");
+  expect(weeklyProgress({ ...item, pace: null }, "2026-10-24", observations)).toBe("Sem prazo nem ritmo.");
 });

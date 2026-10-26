@@ -20,7 +20,7 @@ import Path from "./Path";
 import Sheet, { closeSheet } from "./Sheet";
 import {
   adjustment, amountText, civilToday, count, daysBetween, detailHeadline, hours, money, shortDate, unitWord,
-  weeklyMinutes, type Goal, type GoalFit,
+  weeklyMinutes, weeklyProgress, milestoneReached, type Goal, type GoalFit,
 } from "./model";
 import "./Kit.css";
 import "./Metas.css";
@@ -100,7 +100,7 @@ function GoalDetailView({ id }: { id: number }) {
   const weeksLeft = data.due_date ? Math.max(0, Math.ceil(daysBetween(today, data.due_date) / 7)) : null;
   const behind = result?.difference != null ? Math.ceil(Math.abs(Number(result.difference))) : 0;
   const behindText = `${data.unit === "BRL" ? money(behind) : behind}${unitWord(data.unit, behind) ? ` ${unitWord(data.unit, behind)}` : ""}`;
-  const status = data.state !== "ativa" ? data.state : result?.status ?? "dados_insuficientes";
+  const status = data.state !== "ativa" ? data.state : !data.due_date ? "sem_ritmo" : result?.status ?? "dados_insuficientes";
   const title = remaining === null
     ? data.state === "ativa" ? "Ainda sem registro de progresso." : detailHeadline({ status, remaining: data.target, unit: data.unit, weeksLeft: null })
     : detailHeadline({ status, remaining: String(remaining), unit: data.unit, weeksLeft, behind: behindText });
@@ -123,7 +123,7 @@ function GoalDetailView({ id }: { id: number }) {
   );
 
   let next: { title: string; meta: ReactNode; actions: ReactNode };
-  const suggestion = weekFit?.status === "nao_cabe" ? adjustment(active, weekFit.missing_minutes ?? 0) : null;
+  const suggestion = weekFit?.status === "nao_cabe" ? adjustment(active, weekFit.missing_minutes ?? 0, weekFit.goal_task_minutes, weekFit.goal_effort_minutes) : null;
   if (data.state === "pausada") {
     next = {
       title: `Pausada${since("pausada") ? ` desde ${since("pausada")}` : ""}`,
@@ -136,7 +136,7 @@ function GoalDetailView({ id }: { id: number }) {
       meta: "Ela fica no histórico e fora da conta das metas ativas.",
       actions: <ButtonLink to="/metas">Ver as metas</ButtonLink>,
     };
-  } else if (weekFit?.status === "nao_cabe") {
+  } else if (weekFit?.status === "nao_cabe" && suggestion?.goal.id === data.id) {
     const gap = hours(weekFit.missing_minutes ?? 0);
     next = {
       title: `Faltam ${gap} por semana para todas as metas`,
@@ -145,9 +145,7 @@ function GoalDetailView({ id }: { id: number }) {
         : "Diminua as horas de uma meta ou pause uma delas.",
       actions: suggestion
         ? <Button variant="primary" disabled={change.isPending} onClick={() => {
-          const target = active.find((item) => item.id === suggestion.goal.id)!;
-          void patchJson<Goal>(`/api/goals/${target.id}`, { expected_revision: target.revision, effort_minutes: suggestion.effortMinutes })
-            .then(() => { void client.invalidateQueries({ queryKey: goalKeys.all }); focusNext(); });
+          change.mutate({ expected_revision: data.revision, effort_minutes: suggestion.effortMinutes }, { onSuccess: focusNext });
         }}>Ajustar {gap}</Button>
         : <ButtonLink to="/metas">Ver as metas</ButtonLink>,
     };
@@ -171,7 +169,7 @@ function GoalDetailView({ id }: { id: number }) {
     };
   }
 
-  const nextStep = (
+  const nextStep = data.state === "ativa" && data.progress_source !== "manual" && weekFit?.status === "nao_cabe" && suggestion?.goal.id !== data.id ? null : (
     <section className="next-step" aria-labelledby="next-titulo">
         <div className="next-step__body">
           <h2 className="next-step__title" id="next-titulo" ref={nextTitle} tabIndex={-1}>{next.title}</h2>
@@ -199,16 +197,18 @@ function GoalDetailView({ id }: { id: number }) {
           {weekly ? <>{" · "}<span className="nowrap">cerca de <b>{hours(weekly)}</b> por semana</span></> : null}
         </>}
       />
+      {!data.due_date && data.state === "ativa" && <p className="status-pill status-pill--neutral"><GoalIcon name="circulo" />{weeklyProgress(data, today, history.data?.observations)}</p>}
       {(goal.isError || pace.isError) && <p className="notice" role="status">Não foi possível atualizar. Mostrando a última leitura.</p>}
       {narrow && nextStep}
+      {weekFit?.status === "nao_cabe" && suggestion?.goal.id !== data.id && <p className="muted">Falta tempo para as metas desta semana. <Link to="/metas">Ver em Metas</Link></p>}
       <section className="stage" aria-labelledby="caminho-titulo">
         <h2 className="visually-hidden" id="caminho-titulo">Percurso da meta</h2>
         <p className="visually-hidden">
           {`${count(current === null ? null : String(current), data.target, data.unit)}`}
-          {result?.expected != null && data.state === "ativa" ? `, esperado hoje ${amountText(String(Math.round(Number(result.expected) * 10) / 10), data.unit)}` : ""}
+          {data.due_date && result?.expected != null && data.state === "ativa" ? `, esperado hoje ${amountText(String(Math.round(Number(result.expected) * 10) / 10), data.unit)}` : ""}
           {data.due_date ? `, até ${shortDate(data.due_date, today)}.` : ", sem prazo."}
         </p>
-        <Path goal={data} today={today} current={current} expected={result?.expected != null ? Number(result.expected) : null} observations={observations} />
+        <Path goal={data} today={today} current={current} expected={data.due_date && result?.expected != null ? Number(result.expected) : null} observations={observations} />
         <div className="stage__foot">
           <ul className="path-key" aria-label="Legenda do percurso">
             <li><i className="path-key__done" />Feito</li>
@@ -225,11 +225,11 @@ function GoalDetailView({ id }: { id: number }) {
                   <tr><th scope="row">Início</th><td className="num">{amountText(data.initial_value, data.unit)}</td><td>{shortDate(data.start_date, today)}</td></tr>
                   {data.milestones.map((stone) => (
                     <tr key={stone.id}><th scope="row">{`Etapa: ${stone.title}`}</th><td className="num">{stone.target == null ? "—" : amountText(String(stone.target), data.unit)}</td>
-                      <td>{stone.done_at ? `feita em ${shortDate(civilToday(new Date(stone.done_at)), today)}` : stone.due_date ? `até ${shortDate(stone.due_date, today)}` : "sem data"}</td></tr>
+                      <td>{stone.done_at ? `feita em ${shortDate(civilToday(new Date(stone.done_at)), today)}` : milestoneReached(stone, current) ? "alcançada, sem data registrada" : stone.due_date ? `até ${shortDate(stone.due_date, today)}` : "sem data"}</td></tr>
                   ))}
                   <tr><th scope="row">Hoje</th>
                     <td className="num">{current === null ? "sem registro" : amountText(String(current), data.unit)}
-                      {result?.expected != null && data.state === "ativa" ? ` (esperado ${amountText(String(Math.round(Number(result.expected) * 10) / 10), data.unit)})` : ""}</td>
+                      {data.due_date && result?.expected != null && data.state === "ativa" ? ` (esperado ${amountText(String(Math.round(Number(result.expected) * 10) / 10), data.unit)})` : ""}</td>
                     <td>{shortDate(today, today)}</td></tr>
                   <tr><th scope="row">Horizonte</th><td className="num">{amountText(data.target, data.unit)}</td><td>{data.due_date ? shortDate(data.due_date, today) : "sem prazo"}</td></tr>
                 </tbody>
@@ -282,9 +282,9 @@ function GoalDetailView({ id }: { id: number }) {
             <ol>
               {data.milestones.map((stone) => (
                 <li key={stone.id}>
-                  <GoalIcon name={stone.done_at ? "concluido" : "circulo"} />
+                  <GoalIcon name={milestoneReached(stone, current) ? "concluido" : "circulo"} />
                   <span>{stone.title}</span>
-                  <span className="muted">{stone.done_at ? shortDate(civilToday(new Date(stone.done_at)), today) : stone.due_date ? `até ${shortDate(stone.due_date, today)}` : ""}</span>
+                  <span className="muted">{stone.done_at ? shortDate(civilToday(new Date(stone.done_at)), today) : milestoneReached(stone, current) ? "Alcançada" : stone.due_date ? `até ${shortDate(stone.due_date, today)}` : ""}</span>
                 </li>
               ))}
             </ol>

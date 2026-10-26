@@ -33,6 +33,25 @@ async function mockRooms(page: Page, summaries: "draft" | "empty" = "empty", the
   });
 }
 
+test("revisão: erro no detalhe da lista permite repetir e conserva o percentual em cache", async ({ page }) => {
+  await mockRooms(page);
+  const list = { id: 71, title: "Filmes de teste", domain: "filme", area_id: null, archived: false, revision: 1 };
+  await page.route("**/api/lists", route => route.fulfill({ json: [list] }));
+  let broken = true;
+  await page.route("**/api/lists/71", route => broken ? route.fulfill({ body: "invalid json" }) : route.fulfill({ json: { ...list, items: [], progress: { completed: 1, total: 4, abandoned: 0, percent: "25" } } }));
+  await page.goto("/salas");
+  const card = page.getByRole("article", { name: "Filmes de teste" });
+  await expect(card.getByRole("alert")).toContainText("Não foi possível carregar o progresso", { timeout: 10000 });
+  broken = false;
+  await card.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(card).toContainText("25%");
+  broken = true;
+  await page.locator('a[href="/metas"]:visible').first().click();
+  await page.locator('a[href="/salas"]:visible').first().click();
+  await expect(card.getByRole("alert")).toContainText("Mostrando a última leitura", { timeout: 10000 });
+  await expect(card).toContainText("25%");
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`salas iguais ao draft, sem botão primário (${theme})`, async ({ page }, info) => {
     await mockRooms(page, "draft", theme);
@@ -53,7 +72,7 @@ for (const theme of ["light", "dark"] as const) {
     // reading_minutes é unknown no contrato: some, nunca vira "0 h".
     await expect(reading).not.toContainText("Horas de leitura");
     await expect(page.locator("main")).not.toContainText(/\b0 livros|\b0 h\b/);
-    await page.screenshot({ path: `../tmp/salas-${info.project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`salas-${theme}.png`), fullPage: true });
   });
 }
 

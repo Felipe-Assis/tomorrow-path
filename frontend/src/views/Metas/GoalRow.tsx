@@ -3,6 +3,8 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { GoalIcon, areaIcon } from "./icons";
+import { useHistory } from "./api";
+import { weeklyProgress } from "./model";
 import { count, hours, money, shortDate, status, weeklyMinutes, type Goal, type GoalFit } from "./model";
 
 export interface GoalRowProps {
@@ -28,11 +30,14 @@ function when(goal: Goal, today: string, room: GoalRowProps["room"]): string {
 }
 
 export default function GoalRow({ goal, slug, today, pace, since, room, reserve }: GoalRowProps) {
+  const weekly = useHistory(goal.id, goal.state === "ativa" && !goal.due_date && !!goal.pace);
   const current = pace?.current ?? null;
   const target = Number(goal.target);
   const done = current === null ? 0 : Math.min(1, Math.max(0, Number(current) / target));
-  const expected = pace?.expected != null ? Math.min(1, Number(pace.expected) / target) : null;
-  const pill = status(pace ?? { status: goal.state === "ativa" ? "dados_insuficientes" : goal.state }, goal.unit, since);
+  const expected = goal.due_date && pace?.expected != null ? Math.min(1, Number(pace.expected) / target) : null;
+  const pill = !goal.due_date && goal.state === "ativa"
+    ? { tone: "neutral", icon: "circulo" as const, text: weeklyProgress(goal, today, weekly.data?.observations) }
+    : status(pace ?? { status: goal.state === "ativa" ? "dados_insuficientes" : goal.state }, goal.unit, since);
   const label = count(current, goal.target, goal.unit);
   const paused = goal.state === "pausada";
   return (

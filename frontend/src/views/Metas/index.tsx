@@ -90,12 +90,12 @@ export default function Metas() {
 
   const week = fit.data?.weeks[0];
   const month = fit.data?.months.find((item) => item.month === today.slice(0, 7)) ?? fit.data?.months[0];
-  const asked = active.reduce((sum, goal) => sum + (weeklyMinutes(goal) ?? 0), 0);
-  const free = week?.available_minutes != null
-    ? week.available_minutes - ((week.demand_minutes ?? asked) - asked)
+  const asked = active.some((goal) => weeklyMinutes(goal) === null) ? null : active.reduce((sum, goal) => sum + weeklyMinutes(goal)!, 0);
+  const free = week?.available_minutes != null && week.demand_minutes != null && asked !== null
+    ? week.available_minutes - (week.demand_minutes - asked)
     : null;
-  const contributions = active.reduce((sum, goal) => sum + (goal.contribution_cents ?? 0), 0);
-  const suggestion = week?.status === "nao_cabe" ? adjustment(active, week.missing_minutes ?? 0) : null;
+  const contributions = active.some((goal) => goal.contribution_cents == null) ? null : active.reduce((sum, goal) => sum + goal.contribution_cents!, 0);
+  const suggestion = week?.status === "nao_cabe" ? adjustment(active, week.missing_minutes ?? 0, week.goal_task_minutes, week.goal_effort_minutes) : null;
   const headline = active.length
     ? summaryHeadline({
       time: week?.status ?? "dados_insuficientes", missingMinutes: week?.missing_minutes ?? null,
@@ -166,13 +166,13 @@ export default function Metas() {
   } else if (month?.status === "nao_cabe") {
     next = {
       title: `Faltam ${money(month.missing_cents ?? 0)} por mês`,
-      meta: `As metas pedem ${money(contributions)} por mês. Diminua o valor de uma delas ou pause uma.`,
+      meta: contributions === null ? "Falta informar o custo mensal de uma ou mais metas." : `As metas pedem ${money(contributions)} por mês. Diminua o valor de uma delas ou pause uma.`,
       actions: <a className="button button--secondary" href="#metas-por-area">Ver as metas</a>,
     };
   } else if (week?.status === "cabe") {
     next = {
       title: month?.status === "cabe" ? "Tudo cabe nesta semana" : "O tempo cabe nesta semana",
-      meta: `As metas pedem ${hours(asked)} de ${hours(free ?? 0)} livres.${month?.status === "cabe" ? "" : " O dinheiro espera a previsão do mês."}`,
+      meta: asked === null || free === null ? "Falta estimar o tempo de uma ou mais metas." : `As metas pedem ${hours(asked)} de ${hours(free)} livres.${month?.status === "cabe" ? "" : " Falta informar o custo das metas ou a previsão do mês."}`,
       actions: <ButtonLink to="/semana">Ver a semana</ButtonLink>,
     };
   } else {
@@ -207,7 +207,7 @@ export default function Metas() {
         long
         kicker={<span><b>Metas</b> · <span className="tabular-nums">{active.length}</span> {active.length === 1 ? "ativa" : "ativas"}</span>}
         title={headline}
-        sub={asked > 0 ? <>
+        sub={asked === null ? "Falta estimar o tempo de uma ou mais metas." : asked > 0 ? <>
           <span className="nowrap">Pedem <b>{hours(asked)}</b> por semana</span>
           {free !== null && <> · <span className="nowrap"><b>{hours(Math.max(free, 0))}</b> livres para metas</span></>}
         </> : undefined}
@@ -222,17 +222,18 @@ export default function Metas() {
               : fit.isError ? <p role="alert">Não foi possível fazer a conta da semana. <Button variant="ghost" onClick={() => void fit.refetch()}>Tentar de novo</Button></p>
                 : items.length ? <>
                   <p className="visually-hidden">
-                    {`As metas pedem ${hours(asked)} por semana: ${items.map((item) => `${item.goal.title} ${hours(item.minutes)}`).join(", ")}.`}
+                    {`${asked === null ? "Tempo informado (parcial)" : `As metas pedem ${hours(asked)} por semana`}: ${items.map((item) => `${item.goal.title} ${hours(item.minutes)}`).join(", ")}.`}
                     {free !== null ? ` Livres para metas, ${hours(Math.max(free, 0))}.` : " As horas livres dependem dos horários do dia."}
                   </p>
+                  {asked === null && <p className="muted">Tempo informado (parcial). Falta estimar uma ou mais metas.</p>}
                   <Capacity items={items} free={free === null ? null : Math.max(free, 0)} />
-                </> : <p className="muted">Nenhuma meta ativa pede horas por semana.</p>}
+                </> : <p className="muted">{asked === null ? "Falta estimar o tempo das metas." : "Nenhuma meta ativa pede horas por semana."}</p>}
           </div>
           <div className="stage__foot">
             {moneyPill(month)}
             <p className="cap-money">
-              Pedem <b>{money(contributions)}</b> por mês.
-              {month?.remaining_cents != null && <> A sobra prevista do mês é <b>{money(month.remaining_cents + contributions)}</b>.</>}
+              {contributions === null ? "Falta informar o custo mensal de uma ou mais metas." : contributions === 0 ? "Nenhuma meta pede dinheiro por mês." : <>Pedem <b>{money(contributions)}</b> por mês.</>}
+              {contributions !== null && month?.remaining_cents != null && <> A sobra prevista do mês é <b>{money(month.remaining_cents + contributions)}</b>.</>}
             </p>
             {week && week.available_minutes !== null && !fit.data?.calendar_coverage && (
               <p className="cap-note">Horas livres pelos horários de Ajustes, sem a agenda do Google.</p>
@@ -257,8 +258,8 @@ export default function Metas() {
                     })}
                     <tr>
                       <th scope="row">Total</th><td />
-                      <td className="num">{hours(asked)}{free !== null ? ` (livres: ${hours(Math.max(free, 0))})` : ""}</td>
-                      <td className="num">{money(contributions)}</td>
+                      <td className="num">{asked === null ? "sem estimativa" : hours(asked)}{free !== null ? ` (livres: ${hours(Math.max(free, 0))})` : ""}</td>
+                      <td className="num">{contributions === null ? "não informado" : money(contributions)}</td>
                     </tr>
                   </tbody>
                 </table>

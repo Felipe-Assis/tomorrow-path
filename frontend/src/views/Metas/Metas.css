@@ -234,6 +234,8 @@
 .goal-row > .status-pill {
   grid-area: status;
   justify-self: start;
+  white-space: normal;
+  max-width: 100%;
 }
 .goal-row--paused .goal-row__name,
 .goal-row--paused .goal-row__prog {
@@ -511,7 +513,7 @@
   display: inline-block;
   width: 12px;
   height: 12px;
-  border-radius: 2px;
+  border-radius: var(--radius-full);
   background: var(--aurora-soft);
   box-shadow: 0 0 0 var(--line-width) var(--fg);
 }
@@ -709,6 +711,24 @@
   .path__tag--below small,
   .path__tag:not(.path__tag--here):not(.path__tag--end) small {
     display: none;
+  }
+  .path__tag--end {
+    left: auto;
+    right: var(--space-2);
+    transform: translateY(calc(-100% - var(--space-3)));
+  }
+  .path__tag--here {
+    left: auto;
+    right: var(--space-2);
+    transform: translateY(-20%);
+  }
+  .path__tag--here small {
+    display: none;
+  }
+  .path__here--start .path__tag--here {
+    left: 100%;
+    right: auto;
+    transform: translate(var(--space-2), -20%);
   }
   .path-key,
   .marks {

@@ -52,3 +52,9 @@ test("linha do item em andamento", () => {
   ])).toEqual({ text: "18 h · 41% das conquistas", fraction: 0.41 });
   expect(nowLine("gaming", [{ key: "playtime", value: 1080, unit: "minutes", quality: "measured" }])).toEqual({ text: "18 h", fraction: null });
 });
+
+
+test("minutos medidos não viram zero horas", () => {
+  expect(nowLine("gaming", [{ key: "playtime", value: 20, unit: "minutes", quality: "measured" }]).text).toBe("20 min");
+  expect(yearNumbers("gaming", 2026, [{ key: "play_minutes", value: 20, unit: "minutes", quality: "measured" }])[0].value).toBe("20 min");
+});

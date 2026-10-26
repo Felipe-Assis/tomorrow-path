@@ -1,10 +1,13 @@
 """Capacidade da semana pelas janelas de Ajustes › Horários, sem a agenda do Google (2.3, 2.11)."""
 
+import json
+import subprocess
 from contextlib import closing
+from pathlib import Path
 
 from app.db import get_conn
 from tests.test_goals import client as goals_client
-from tests.test_goals import goal
+from tests.test_goals import goal, post
 from tests.test_goals_fit_api import evaluate
 
 client = goals_client
@@ -66,3 +69,45 @@ def test_without_windows_week_stays_unknown(client):
     assert week["status"] == "dados_insuficientes"
     assert week["available_minutes"] is None
     assert "calendar_capacity" in week["missing"]
+
+
+def test_screen_adjustment_respects_real_task_floor(client):
+    item = weekly(client, 600)
+    windows(client)
+    task = post(client, "/time/tasks", title="Leitura", planned_on="2026-11-02", estimate_min=600)
+    post(client, f"/goals/{item['id']}/links", kind="tarefa", task_id=task["id"])
+
+    def suggestion():
+        week = evaluate(client, item, **WEEK)["weeks"][0]
+        code = """
+import { readFileSync } from 'node:fs';
+import { adjustment } from './frontend/src/views/Metas/model.ts';
+const {goal, week} = JSON.parse(readFileSync(0, 'utf8'));
+const result = adjustment(
+  [goal], week.missing_minutes, week.goal_task_minutes, week.goal_effort_minutes);
+process.stdout.write(JSON.stringify(result));
+"""
+        result = subprocess.run(
+            ["node", "--experimental-strip-types", "--input-type=module", "-e", code],
+            input=json.dumps({"goal": item, "week": week}),
+            capture_output=True,
+            text=True,
+            cwd=Path(__file__).resolve().parents[1],
+            check=True,
+        )
+        return json.loads(result.stdout)
+
+    assert suggestion() is None
+    response = client.patch(
+        f"/api/time/tasks/{task['id']}",
+        json={"expected_revision": task["revision"], "estimate_min": 500},
+    )
+    assert response.status_code == 200
+    proposed = suggestion()
+    assert proposed["effortMinutes"] == 588
+    response = client.patch(
+        f"/api/goals/{item['id']}",
+        json={"expected_revision": item["revision"], "effort_minutes": proposed["effortMinutes"]},
+    )
+    assert response.status_code == 200
+    assert evaluate(client, item, **WEEK)["weeks"][0]["status"] == "cabe"
