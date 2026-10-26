@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import Button from "../../../components/Button";
+import Button, { ButtonLink } from "../../../components/Button";
 import { useSaveSettings, type Settings } from "../../../api/settings";
 import { ApiError } from "../../../api/client";
 
@@ -42,6 +42,10 @@ export default function Geral({ settings }: { settings: Settings }) {
       {save.isError && !conflict && <p role="alert">Não foi possível salvar o ajuste. Confira os valores e tente de novo.</p>}
     </section>
     <section className="ajustes__section" aria-labelledby="reserva-title"><h2 id="reserva-title">Reserva de emergência</h2>
+      {settings.reserve_goal_id ? <>
+        <p className="muted">O valor alvo está na meta da reserva.</p>
+        <ButtonLink to={`/metas/${settings.reserve_goal_id}`}>Ver a meta</ButtonLink>
+      </> : <>
       <p className="muted">O valor alvo aparece em Investimentos. Deixe vazio se ainda não definiu um valor.</p>
       <form noValidate className="ajustes__form" onSubmit={submit}>
         <label htmlFor="reserve-target">Valor alvo em reais</label>
@@ -51,6 +55,7 @@ export default function Geral({ settings }: { settings: Settings }) {
         <Button type="submit" disabled={save.busy}>Salvar valor alvo</Button>
         <p role="status">{saved ? "Valor alvo salvo." : ""}</p>
       </form>
+      </>}
     </section>
   </>;
 }

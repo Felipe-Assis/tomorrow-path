@@ -22,6 +22,8 @@ def record_read(
 
 def get_settings(con: sqlite3.Connection) -> SettingsOut:
     row = dict(con.execute("SELECT * FROM settings WHERE id=1").fetchone())
+    goal = con.execute("SELECT target FROM goal WHERE id=?", (row["reserve_goal_id"],)).fetchone()
+    row["reserve_target_cents"] = goal["target"] if goal else None
     row["money_forecasts"] = json.loads(row.pop("money_forecasts_json"))
     integrations = []
     for state in con.execute("SELECT * FROM integration_state ORDER BY name"):
@@ -62,6 +64,13 @@ def update_settings(con: sqlite3.Connection, body: SettingsPatch) -> SettingsOut
                     422, "forecast_overlap", "Preveja a despesa na categoria mãe ou nas filhas."
                 )
     changes = body.model_dump(exclude_unset=True, exclude={"expected_revision"})
+    if "reserve_target_cents" in changes:
+        from app.services.goals.portfolio_progress import set_reserve_target
+
+        set_reserve_target(con, changes.pop("reserve_target_cents"))
+        changes["reserve_goal_id"] = con.execute(
+            "SELECT reserve_goal_id FROM settings WHERE id=1"
+        ).fetchone()[0]
     if "money_forecasts" in changes:
         changes["money_forecasts_json"] = json.dumps(
             changes.pop("money_forecasts"), ensure_ascii=False
