@@ -2,6 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, test } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import Sono from "../src/views/Tempo/Sono";
 import Horarios from "../src/views/Ajustes/Horarios";
 import { settings } from "./settings-data";
@@ -14,7 +15,7 @@ function render(kind: "loading" | "error" | "empty" | "stale" | "disabled") {
   }
   if (kind === "error") client.getQueryCache().build(client, { queryKey: ["sleep-today"] }).setState({ status: "error", error: new Error("offline") });
   if (kind === "stale") client.getQueryCache().find({ queryKey: ["sleep", "2026-10-24"] })!.setState({ status: "error", error: new Error("offline") });
-  const html = renderToStaticMarkup(h(QueryClientProvider, { client }, kind === "disabled" ? h(Horarios, { settings }) : h(Sono)));
+  const html = renderToStaticMarkup(h(MemoryRouter, null, h(QueryClientProvider, { client }, kind === "disabled" ? h(Horarios, { settings }) : h(Sono))));
   client.clear();
   return html;
 }

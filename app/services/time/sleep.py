@@ -30,23 +30,28 @@ def nights(con: sqlite3.Connection, start: date, end: date) -> list[SleepOut]:
 
 def _sync_habits(con: sqlite3.Connection, day: date) -> None:
     found = nights(con, day, day)
-    con.execute("DELETE FROM habit_record WHERE local_date=? AND origin='sono'", (day.isoformat(),))
+    habits = con.execute(
+        "SELECT * FROM habit WHERE auto_rule IS NOT NULL AND archived=0 AND start_date<=?",
+        (day.isoformat(),),
+    ).fetchall()
+    # O histórico de hábitos arquivados ou sem regra não participa do recálculo.
+    con.executemany(
+        "DELETE FROM habit_record WHERE local_date=? AND origin='sono' AND habit_id=?",
+        [(day.isoformat(), habit["id"]) for habit in habits],
+    )
     if not found:
         return
     night = found[0]
     wake = night.wake_at.astimezone(FUSO)
     bed = night.bed_at.astimezone(FUSO)
-    for habit in con.execute(
-        "SELECT * FROM habit WHERE auto_rule IS NOT NULL AND archived=0 AND start_date<=?",
-        (day.isoformat(),),
-    ).fetchall():
+    for habit in habits:
         rule = json.loads(habit["auto_rule"])
         deadline = datetime.combine(day, time.fromisoformat(rule["time"]), FUSO)
         actual = wake
         if rule["kind"] == "deitar_ate":
             actual = bed
-            # A meta de deitar pertence à noite que terminou neste despertar.
-            if deadline >= wake:
+            # A noite começa ao meio-dia da véspera, independente do despertar real.
+            if deadline.hour >= 12:
                 deadline -= timedelta(days=1)
         deadline += timedelta(minutes=rule["tolerance_min"])
         result = "feito" if actual <= deadline else "falta"
@@ -75,7 +80,8 @@ def put_night(
             (day.isoformat(), bed.isoformat(), wake.isoformat(), body.source, stamp),
         )
         _sync_habits(con, day)
-    return nights(con, day, day)[0]
+        result = nights(con, day, day)[0]
+    return result
 
 
 def delete_night(con: sqlite3.Connection, day: date) -> None:

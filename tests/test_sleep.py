@@ -206,6 +206,111 @@ def test_auto_habit_tolerance_unknown_days_and_manual_priority(client, db_path):
     assert client.get("/api/time/habits").json()["habits"][0]["days"][-1]["result"] == "minimo"
 
 
+@pytest.mark.parametrize(
+    "change", [{"archived": True}, {"auto_rule": None}], ids=["archived", "no-rule"]
+)
+def test_resend_preserves_historical_marks(client, db_path, change):
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 24)
+    habit = client.post(
+        "/api/time/habits",
+        headers=HEADERS,
+        json={
+            "name": "Acordar",
+            "auto_rule": {"kind": "acordar_ate", "time": "07:30", "tolerance_min": 0},
+        },
+    ).json()
+    assert put(client).status_code == 200
+    with closing(get_conn(db_path)) as con:
+        before = dict(con.execute("SELECT * FROM habit_record").fetchone())
+    path = f"/api/time/habits/{habit['id']}"
+    changed = client.patch(
+        path, headers=HEADERS, json={"expected_revision": habit["revision"], **change}
+    )
+    assert changed.status_code == 200
+    assert put(client).status_code == 200
+    with closing(get_conn(db_path)) as con:
+        assert [dict(row) for row in con.execute("SELECT * FROM habit_record")] == [before]
+    # Uma correção da noite também não reescreve hábitos fora do conjunto ativo.
+    assert put(client, {**NIGHT, "wake_at": "2026-10-24T08:00:00-03:00"}).status_code == 200
+    with closing(get_conn(db_path)) as con:
+        assert [dict(row) for row in con.execute("SELECT * FROM habit_record")] == [before]
+    restored = client.patch(
+        path,
+        headers=HEADERS,
+        json={
+            "expected_revision": changed.json()["revision"],
+            "archived": False,
+            "auto_rule": habit["auto_rule"],
+        },
+    )
+    assert restored.status_code == 200
+    with closing(get_conn(db_path)) as con:
+        assert [dict(row) for row in con.execute("SELECT * FROM habit_record")] == [before]
+    assert put(client, {**NIGHT, "wake_at": "2026-10-24T08:00:00-03:00"}).status_code == 200
+    with closing(get_conn(db_path)) as con:
+        assert con.execute("SELECT result FROM habit_record").fetchone()[0] == "falta"
+
+
+@pytest.mark.parametrize(
+    "target,bed,wake,result",
+    [
+        ("00:30", "23T18:00", "24T00:15", "feito"),
+        ("00:30", "23T18:00", "24T00:30", "feito"),
+        ("00:30", "24T00:31", "24T07:30", "falta"),
+        ("23:30", "23T23:30", "24T07:30", "feito"),
+        ("23:30", "24T00:00", "24T07:30", "falta"),
+        ("11:59", "24T00:00", "24T07:30", "feito"),
+        ("12:00", "23T18:00", "24T07:30", "falta"),
+    ],
+    ids=["early-wake", "equal-wake", "late-bed", "evening", "late-evening", "before-noon", "noon"],
+)
+def test_bedtime_deadline_does_not_follow_actual_wake(client, db_path, target, bed, wake, result):
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 24)
+    response = client.post(
+        "/api/time/habits",
+        headers=HEADERS,
+        json={
+            "name": "Dormir",
+            "auto_rule": {"kind": "deitar_ate", "time": target, "tolerance_min": 0},
+        },
+    )
+    assert response.status_code == 201
+    assert (
+        put(
+            client, {"bed_at": f"2026-10-{bed}:00-03:00", "wake_at": f"2026-10-{wake}:00-03:00"}
+        ).status_code
+        == 200
+    )
+    with closing(get_conn(db_path)) as con:
+        assert con.execute("SELECT result FROM habit_record").fetchone()[0] == result
+
+
+def test_put_response_survives_delete_after_commit(client, db_path, monkeypatch):
+    from contextlib import contextmanager
+
+    from app.services.time import sleep
+
+    original = sleep.write_tx
+    deleted = False
+
+    @contextmanager
+    def delete_after_commit(con):
+        nonlocal deleted
+        with original(con):
+            yield
+        if not deleted:
+            deleted = True
+            with closing(get_conn(db_path)) as other:
+                sleep.delete_night(other, date.fromisoformat(DAY))
+
+    monkeypatch.setattr(sleep, "write_tx", delete_after_commit)
+    response = put(client)
+    assert response.status_code == 200
+    assert response.json()["wake_date"] == DAY
+    assert deleted
+    assert client.get(f"/api/time/sleep?from={DAY}&to={DAY}").json() == []
+
+
 def test_sleep_upgrade_preserves_settings_and_records(tmp_path):
     prior = []
     for version, path in _MIGRATIONS:
