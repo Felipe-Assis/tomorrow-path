@@ -95,7 +95,8 @@ test("revisar os lançamentos é a ação principal", async ({ page }) => {
   await expect(review).toHaveClass(/button--primary/);
   await expect(card.getByRole("button", { name: "Adicionar conta fixa" })).not.toHaveClass(/button--primary/);
   await review.click();
-  await expect(page).toHaveURL(/\/dinheiro\/lancamentos$/);
+  // A fila de revisão da 1.10 abre no mês e na situação do botão.
+  await expect(page).toHaveURL(/\/dinheiro\/lancamentos\?mes=2026-10&estado=revisar$/);
 });
 
 test("gastos e vencimentos têm nomes acessíveis sem valor repetido", async ({ page }, info) => {

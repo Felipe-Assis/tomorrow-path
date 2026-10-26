@@ -59,3 +59,5 @@ Pendências abertas:
 - e2e desktop falhou uma vez após integrar a 2.11 e passou ao repetir (109/109; celular 105/105): mesma instabilidade sob carga registrada antes.
 - S-1 e S-2 integrados no main do Gaming Room (7a52660) e do Reading Room (89703c2), a pedido do dono, sem push; testes do hub verdes (24 e 28). Os ambientes locais receberam tzdata e jsonschema.
 - Decisão do dono (26/10/2026): telas podem ser feitas pelo Claude (Opus). Para não parar enquanto faltam os extratos, o portão de fase das telas foi relaxado: 1.10 (sem leitores bancários; importação de investimentos já funciona), 2.5 (Hoje sem a Agenda do Google, que entra com a 2.1) e 3.7 começam agora; o aprendizado de uso real vem quando os dados chegarem.
+- 3.7: os e2e de metas/salas gravam capturas em ../tmp com caminho fixo (fora do outputDir). Corrigir na rodada de correção da 3.7 ou na 3.10.
+- 1.10 integrada após corrigir 2 altos e 4 médios de código e 5 médios de design, com regressões; sem segunda revisão. Baixos no relatório (faixa de valores fora do formulário de regra, barra de limite sem cor da categoria, navegação interna como lista de links).
