@@ -1,7 +1,8 @@
 // Tema: Dia é o padrão e a Noite só entra por escolha explícita (03 §7; GC §8). Por isso o
 // "Automático" do MASTER (invariante 6) não vale aqui: sem escolha, data-theme fica "light" e o
 // tema escuro do sistema não troca nada. A escolha mora em tp.theme até Ajustes (1.17) guardar
-// no banco; não é dado financeiro.
+// no banco; não é dado financeiro. O "Atalho de uma tecla" (MASTER §5.1) segue o mesmo caminho em
+// tp.keys. O public/preferencias.js aplica as duas escolhas no <head>, antes do CSS, para não piscar.
 export type Theme = "light" | "dark";
 
 export const THEME_KEY = "tp.theme";
@@ -35,6 +36,31 @@ export function applyTheme(theme: Theme, remember = false): void {
   if (!remember) return;
   try {
     storage()?.setItem(THEME_KEY, theme);
+  } catch {
+    // Sem armazenamento a escolha vale só até recarregar.
+  }
+}
+
+/** Atalho de uma tecla: ligado por padrão; desligado, :root[data-keys="off"] (WCAG 2.1.4). */
+export const KEYS_KEY = "tp.keys";
+
+export function initialKeysOn(storage: Pick<Storage, "getItem"> | undefined): boolean {
+  try {
+    return storage?.getItem(KEYS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function readKeysOn(): boolean {
+  return initialKeysOn(storage());
+}
+
+export function applyKeys(on: boolean): void {
+  if (on) delete document.documentElement.dataset.keys;
+  else document.documentElement.dataset.keys = "off";
+  try {
+    storage()?.setItem(KEYS_KEY, on ? "on" : "off");
   } catch {
     // Sem armazenamento a escolha vale só até recarregar.
   }

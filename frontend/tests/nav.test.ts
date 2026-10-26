@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { areas, isCurrent, periods, settings, shortcutPath } from "../src/app/nav";
 
 const tecla = (key: string, extra: Partial<Parameters<typeof shortcutPath>[0]> = {}) => ({
-  key, ctrlKey: false, metaKey: false, altKey: false, repeat: false, inField: false, dialogOpen: false, ...extra,
+  key, ctrlKey: false, metaKey: false, altKey: false, repeat: false, inField: false, dialogOpen: false, keysOff: false, ...extra,
 });
 
 test("ordem fixa: períodos, depois áreas, depois Ajustes (05 §7)", () => {
@@ -26,6 +26,8 @@ test("atalho não age com modificador, repetição, campo de texto, diálogo abe
   expect(shortcutPath(tecla("2", { repeat: true }), "/hoje")).toBeNull();
   expect(shortcutPath(tecla("2", { inField: true }), "/hoje")).toBeNull();
   expect(shortcutPath(tecla("2", { dialogOpen: true }), "/hoje")).toBeNull();
+  // Atalho de uma tecla desligado em Ajustes (MASTER §5.1; WCAG 2.1.4).
+  expect(shortcutPath(tecla("2", { keysOff: true }), "/hoje")).toBeNull();
   expect(shortcutPath(tecla("1"), "/hoje")).toBeNull();
   expect(shortcutPath(tecla("3"), "/mes/2026-10")).toBeNull();
 });
@@ -37,6 +39,9 @@ test("subtela marca o pai e tela de área marca a área (MASTER §5.1)", () => {
   expect(atual("/hoje/encerrar")).toEqual(["Hoje"]);
   expect(atual("/mes/2026-10")).toEqual(["Mês"]);
   expect(atual("/dinheiro/faturas/7")).toEqual(["Dinheiro"]);
+  // Importação → Mês, sem depender do prefixo /mes.
+  expect(atual("/dinheiro/importar")).toEqual(["Mês"]);
+  expect(atual("/dinheiro/importar/x")).toEqual(["Mês"]);
   expect(atual("/tempo/habitos")).toEqual(["Tempo"]);
   expect(atual("/metas/3")).toEqual(["Metas"]);
   expect(atual("/listas/2")).toEqual(["Metas"]);

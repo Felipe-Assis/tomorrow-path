@@ -275,6 +275,10 @@
   margin-left: auto;
   color: var(--fg-muted);
 }
+/* Com o atalho de uma tecla desligado, as teclas escritas somem também (ui-kit.css). */
+:root[data-keys="off"] .app-nav__kbd {
+  display: none;
+}
 @media (min-width: 720px) and (max-width: 1023px) {
   .app-nav__kbd {
     display: none;
@@ -334,4 +338,9 @@
     background: var(--surface);
     border-top: var(--line-width) solid var(--border);
   }
+}
+/* O título recebe o foco ao trocar de tela (tabindex="-1"): não é controle, então sem anel, como o
+   .sheet__title do kit. */
+.page h1[tabindex="-1"]:focus {
+  outline: none;
 }

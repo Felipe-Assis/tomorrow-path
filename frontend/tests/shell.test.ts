@@ -61,6 +61,11 @@ test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", 
   expect(html).toMatch(/<button[^>]*class="app-nav__link app-nav__theme"[^>]*aria-pressed="false"[^>]*>.*?Noite<\/button>/);
 });
 
+test("Ajustes tem o botão que desliga o atalho de uma tecla (MASTER §5.1; WCAG 2.1.4)", () => {
+  const html = render("/ajustes");
+  expect(html).toContain('<button type="button" class="button button--secondary" aria-pressed="true">Atalho de uma tecla<span aria-hidden="true">: ligado</span></button>');
+});
+
 test("aria-current marca o período nas duas navegações e a área só na barra e na faixa", () => {
   const mes = render("/mes/2026-10");
   expect(mes.match(/aria-current="page"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Mês/g)).toHaveLength(2);
