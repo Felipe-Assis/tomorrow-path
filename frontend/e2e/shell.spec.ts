@@ -23,7 +23,10 @@ for (const tema of ["light", "dark"] as const) {
     if (tema === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
     for (const rota of ROTAS) {
       await page.goto(rota);
-      await expect(page.locator(".empty-state"), rota).toBeVisible();
+      if (rota === "/salas") {
+        await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
+        await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
+      } else await expect(page.locator(".empty-state"), rota).toBeVisible();
       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);

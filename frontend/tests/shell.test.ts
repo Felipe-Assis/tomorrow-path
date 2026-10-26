@@ -1,4 +1,5 @@
 import { createElement as h } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { expect, test } from "vitest";
@@ -10,7 +11,8 @@ import ErrorState from "../src/components/ErrorState";
 import PageHeader from "../src/components/PageHeader";
 
 const render = (path: string) =>
-  renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, h(AppShell, null, h(AppRoutes))));
+  renderToStaticMarkup(h(QueryClientProvider, { client: new QueryClient() },
+    h(MemoryRouter, { initialEntries: [path] }, h(AppShell, null, h(AppRoutes)))));
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const conteudo = (html: string) => texto(html.match(/<main[^>]*>([\s\S]*)<\/main>/)![1]);
 const proibidos = /\b(marcos?|modo|rituais?|folga|palco|protagonista|manchete|próximo passo|zona|oops|ops)\b|!/i;
@@ -36,8 +38,14 @@ for (const pattern of [
     const path = pattern.replace(":month", "2026-10").replace(":id", "7");
     const html = render(path);
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
-    expect(html).toContain('class="empty-state"');
-    expect(html).toMatch(/<img class="empty-state__art"[^>]*alt=""/);
+    if (path === "/salas") {
+      expect(html).toContain('aria-labelledby="sala-reading"');
+      expect(html).toContain('aria-labelledby="sala-gaming"');
+      expect(conteudo(html)).toContain("Sem consulta anterior");
+    } else {
+      expect(html).toContain('class="empty-state"');
+      expect(html).toMatch(/<img class="empty-state__art"[^>]*alt=""/);
+    }
     // O único número que pode aparecer é o ano que veio na própria URL.
     expect(conteudo(html).replaceAll("2026", "")).not.toMatch(/\d/);
     expect(texto(html)).not.toMatch(proibidos);

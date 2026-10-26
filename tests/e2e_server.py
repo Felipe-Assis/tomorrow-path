@@ -4,10 +4,12 @@ import os
 import shutil
 from pathlib import Path
 
+import httpx
 import keyring
 import uvicorn
 
 from app.main import create_app
+from app.routers.rooms import get_probe_client
 from app.settings import ROOT, Settings
 from tests.memory_keyring import MemoryKeyring
 
@@ -23,7 +25,16 @@ def main() -> None:
     port = int(os.environ.get("TOMORROW_PATH_E2E_PORT", "8793"))
     config = Settings(port=port, app_db_path=directory / "test.db")
     try:
-        uvicorn.run(create_app(config), host="127.0.0.1", port=port, access_log=False)
+        app = create_app(config)
+
+        async def fake_probe_client():
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda request: httpx.Response(503))
+            ) as client:
+                yield client
+
+        app.dependency_overrides[get_probe_client] = fake_probe_client
+        uvicorn.run(app, host="127.0.0.1", port=port, access_log=False)
     finally:
         if directory.exists():
             shutil.rmtree(directory)
