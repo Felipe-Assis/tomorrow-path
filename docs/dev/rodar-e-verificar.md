@@ -1,0 +1,131 @@
+# Rodar, testar e verificar
+
+Guia de quem mexe no código. Os comandos abaixo são os que existem hoje no repositório (fase 0). O
+plano do gate, com o motivo de cada etapa, está em [08](../plan/08-gate-e-verificacao.md).
+
+## O que instalar
+
+Python 3.12, uv, Node 22 e npm. No PowerShell, a partir da raiz do repositório:
+
+```powershell
+$env:VIRTUAL_ENV=$null
+uv sync --frozen
+Push-Location frontend
+npm ci
+npx playwright install chromium
+Pop-Location
+```
+
+Zere `VIRTUAL_ENV` porque outro projeto pode ter deixado essa variável no ambiente, e o uv avisa a
+cada comando. O `check.ps1` e o `run_dev.ps1` já fazem isso sozinhos.
+
+## Portas
+
+| Porta | Quem usa |
+|---|---|
+| 8792 | o app (API e tela). Só em `127.0.0.1` |
+| 5175 | Vite, só no modo de desenvolvimento. Tem `strictPort`: se estiver ocupada, o Vite para |
+| 8793 | e2e, por padrão. Mude com `TOMORROW_PATH_E2E_PORT` |
+
+Não use nem mude as portas dos outros projetos: 8788 (Reading Room), 8790 (Gaming Room) e 5173.
+Quando duas worktrees rodam o e2e ao mesmo tempo, cada uma usa a sua porta em
+`TOMORROW_PATH_E2E_PORT`.
+
+## Rodar o app
+
+Uso normal: o FastAPI entrega a tela que está em `frontend/dist`.
+
+```powershell
+Push-Location frontend
+npm run build
+Pop-Location
+uv run python run.py
+```
+
+Abra `http://127.0.0.1:8792`. A API responde em `/api/health`.
+
+Desenvolvimento: `scripts/run_dev.ps1` sobe o backend em 8792 e o Vite em 5175, os dois com
+recarga automática. O Vite repassa `/api` para o 8792. Ctrl+C encerra só os processos que o
+script iniciou. Se uma das portas estiver ocupada, o script para com erro e não encerra o processo
+que a ocupa. Ele também exige `.venv` e `frontend/node_modules`, e diz o comando que falta
+(`uv sync` ou `npm ci`).
+
+## Configuração
+
+Toda chave tem o prefixo `TOMORROW_PATH_`. O app não lê `.env`.
+
+| Variável | Para que serve | Padrão |
+|---|---|---|
+| `TOMORROW_PATH_APP_DB_PATH` | caminho do banco (local e absoluto) | `%LOCALAPPDATA%/TomorrowPath/app.db` |
+| `TOMORROW_PATH_FRONTEND_DIST_PATH` | pasta da tela compilada (local e absoluta) | `frontend/dist` |
+| `TOMORROW_PATH_E2E_PORT` | porta do servidor do e2e | 8793 |
+| `TOMORROW_PATH_SCAN_BASE` | ramo base da varredura de segredos nos commits | `main` |
+
+Segredos moram no cofre do Windows (`keyring`, serviço `tomorrowpath`). Os testes usam um cofre em
+memória, nunca o real.
+
+## Rodar o gate
+
+Um comando só, a partir da raiz:
+
+```powershell
+$env:TOMORROW_PATH_E2E_PORT='8793'
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
+```
+
+O script roda as 12 etapas abaixo, na ordem, e **para na primeira que falhar**, com o código de
+saída dela. No fim imprime o bloco de resumo (HEAD, branch, árvore limpa, uma linha por etapa).
+É esse bloco que vai para o relatório, sem edição.
+
+| # | Etapa | Comando | Pasta |
+|---|---|---|---|
+| 1 | varredura de segredos | `uv run python scripts/scan_secrets.py` | raiz |
+| 2 | privacidade das fixtures | `uv run pytest -m privacidade -q` | raiz |
+| 3 | ruff check | `uv run ruff check` | raiz |
+| 4 | ruff format --check | `uv run ruff format --check` | raiz |
+| 5 | mypy | `uv run mypy app core scripts` | raiz |
+| 6 | pytest | `uv run pytest -m "not privacidade" -q` | raiz |
+| 7 | contrato da API | `uv run python ../scripts/gen_openapi.py --check` e depois `npm run check:api` | `frontend/` |
+| 8 | oxlint | `npm run lint` | `frontend/` |
+| 9 | build | `npm run build` | `frontend/` |
+| 10 | vitest | `npm test` | `frontend/` |
+| 11 | e2e desktop | `npx --no-install playwright test --project=desktop` | `frontend/` |
+| 12 | e2e celular | `npx --no-install playwright test --project=celular` | `frontend/` |
+
+### Parâmetros
+
+| Parâmetro | Etapas | Quando usar |
+|---|---|---|
+| (nenhum) | 1 a 12 | rodada final do WP e verificação |
+| `-SemE2E` | 1 a 10 | só durante o trabalho. Nunca na rodada final nem na verificação |
+| `-SoDocs` | 1 e 2 | WP que só mexe em documentação |
+
+O script também define `VITEST_MAX_WORKERS=2` quando ela não vem definida, porque a máquina é
+compartilhada, e limpa `NO_COLOR`.
+
+### O que mais vale saber
+
+- O e2e usa o `dist` que a etapa 9 acabou de gerar. Para rodar só o e2e à mão, faça `npm run build`
+  antes, senão ele testa um build antigo.
+- Nenhum teste faz rede real. Uma fixture do pytest reprova qualquer conexão fora do loopback, e a
+  fixture comum do e2e reprova qualquer requisição que não seja para `127.0.0.1:<porta>`.
+- A etapa 1 olha os arquivos do repositório e os commits de `main..HEAD`. Ela nunca abre o `.env`.
+- Mudou a API? Regenere o contrato: `uv run python scripts/gen_openapi.py` e, em `frontend/`,
+  `npm run gen:api`. Os dois arquivos gerados (`frontend/openapi.json` e `frontend/src/api/types.ts`)
+  não se editam à mão.
+
+## Onde ficam os arquivos que o gate produz
+
+| O quê | Onde | Vai para o git? |
+|---|---|---|
+| Resumo do gate | só no terminal. Para guardar o log inteiro, use `Tee-Object` ([08](../plan/08-gate-e-verificacao.md) §7) | não |
+| Log do verificador | `.superpowers/sdd/05-plano/logs/wp-<id>/check-1.log` | não |
+| Relatório do WP | `.superpowers/sdd/05-plano/reports/<id>.md` | não |
+| Relatório do verificador | `.superpowers/sdd/05-plano/reviews/wp-<id>-verify.md` | não |
+| Trace e captura do e2e (só em falha) | `frontend/test-results/`. Só dados sintéticos | não |
+| Banco e dados do e2e | `tmp/e2e-<uuid>/`, apagado no fim da rodada | não |
+| Pasta temporária do pytest | `tmp/pytest/` | não |
+
+As pastas `logs/`, `reports/` e `reviews/` têm um `.gitignore` próprio: o conteúdo fica só neste
+computador. `tmp/` e `test-results/` estão no `.gitignore` da raiz. Se a política do sistema
+bloquear a remoção de uma pasta temporária, deixe a pasta e informe o caminho no relatório.
