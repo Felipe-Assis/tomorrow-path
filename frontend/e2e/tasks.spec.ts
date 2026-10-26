@@ -34,10 +34,13 @@ test("captura em até três toques, persiste e mantém datas distintas", async (
   await expect(row).toBeFocused();
   await row.getByRole("button", { name: "Reabrir tarefa" }).click();
   await expect(row).toContainText("Aberta");
-  await row.getByRole("button", { name: "Largar tarefa" }).click();
-  await expect(row).toContainText("Largada");
+  await row.getByRole("button", { name: "Deixar de lado" }).click();
+  await expect(row).toContainText("Deixada de lado");
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa deixada de lado." })).toBeVisible();
+  await page.getByLabel("Estado", { exact: true }).selectOption({ label: "Deixada de lado" });
+  await expect(page).toHaveURL(/state=largada/);
   await page.reload();
-  await expect(row).toContainText("Largada");
+  await expect(row).toContainText("Deixada de lado");
 });
 
 test("N abre a captura fora de campos e Escape restaura o foco", async ({ page }) => {
@@ -83,6 +86,82 @@ test("resposta perdida preserva rascunho e repete o mesmo id sem duplicar", asyn
   await expect(dialog).not.toBeVisible();
   expect(ids).toHaveLength(2);
   expect(ids[0]).toBe(ids[1]);
+});
+
+for (const status of [403, 409, 422]) {
+  test(`captura libera correção após ${status} e permite outra tarefa sem recarregar`, async ({ page }, info) => {
+    // Resposta HTTP no limite de fetch, sem gerar console.error de recurso no Chromium.
+    await page.addInitScript((status) => {
+      const fetch = window.fetch.bind(window);
+      let first = true;
+      window.fetch = async (input, init) => {
+        if (first && input === "/api/time/tasks" && init?.method === "POST") {
+          first = false;
+          return new Response(JSON.stringify({ code: "rejected", message: "Confira os dados e tente de novo." }), { status });
+        }
+        return fetch(input, init);
+      };
+    }, status);
+    await page.goto("/hoje");
+    const trigger = page.getByRole("button", { name: "Anotar", exact: true });
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+    const title = dialog.getByLabel("Tarefa", { exact: true });
+    await title.fill("Primeira ideia");
+    await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+    await expect(title).toBeEnabled();
+    await expect(dialog.getByRole("alert")).toHaveText("Confira os dados e tente de novo.");
+    await title.fill("Ideia corrigida");
+    await dialog.getByRole("button", { name: "Fechar sem guardar" }).click();
+    await trigger.click();
+    await expect(title).toBeEnabled();
+    await expect(title).toHaveValue("");
+    await expect(dialog.getByRole("alert")).not.toBeVisible();
+    const saved = `Outra tarefa ${status} ${info.project.name}`;
+    await title.fill(saved);
+    await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+    await expect(dialog).not.toBeVisible();
+    await page.goto("/tempo/tarefas");
+    await expect(page.getByRole("heading", { name: saved, exact: true })).toBeVisible();
+  });
+}
+
+test("captura mantém tentativa após 503 e permite descartá-la explicitamente", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    let first = true;
+    window.fetch = async (input, init) => {
+      if (first && input === "/api/time/tasks" && init?.method === "POST") {
+        first = false;
+        return new Response(JSON.stringify({ code: "unavailable", message: "Servidor indisponível." }), { status: 503 });
+      }
+      return fetch(input, init);
+    };
+  });
+  await page.goto("/hoje");
+  const trigger = page.getByRole("button", { name: "Anotar", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const title = dialog.getByLabel("Tarefa", { exact: true });
+  await title.fill("Tentativa incerta");
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Não foi possível confirmar");
+  await expect(title).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Fechar sem guardar" })).not.toBeVisible();
+  await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+  await trigger.click();
+  await expect(title).toHaveValue("Tentativa incerta");
+  await expect(title).toBeDisabled();
+  await dialog.getByRole("button", { name: "Descartar esta tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(title).toHaveValue("");
+  await expect(title).toBeEnabled();
+  await expect(dialog.getByRole("alert")).not.toBeVisible();
+  await title.fill(`Depois de descartar ${info.project.name}`);
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
 });
 
 for (const theme of ["light", "dark"]) {

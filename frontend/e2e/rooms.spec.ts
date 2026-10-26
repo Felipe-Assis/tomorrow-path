@@ -22,13 +22,13 @@ test("nova tentativa mantém o foco durante e depois da consulta", async ({ page
   try {
     await retry.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("status")).toContainText("Consultando as salas");
+    await expect(page.getByRole("status").and(page.locator(".salas__notice"))).toContainText("Consultando as salas");
     await expect(retry).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Space");
     await expect(retry).toBeFocused();
   } finally { release(); }
-  await expect(page.getByRole("status", { includeHidden: true })).not.toContainText("Consultando as salas");
+  await expect(page.getByRole("status", { includeHidden: true }).and(page.locator(".salas__notice"))).not.toContainText("Consultando as salas");
   await expect(retry).toBeFocused();
   expect(requests).toBe(1);
 });
@@ -52,11 +52,11 @@ for (const previous of [false, true]) {
     });
     try {
       await retry.click();
-      await expect(page.getByRole("status")).toHaveText("Consultando as salas…");
+      await expect(page.getByRole("status").and(page.locator(".salas__notice"))).toHaveText("Consultando as salas…");
     } finally { release(); }
     await expect(page.getByText("Sala aberta", { exact: true })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(page.getByRole("status", { includeHidden: true })).not.toContainText("Consultando as salas");
+    await expect(page.getByRole("status", { includeHidden: true }).and(page.locator(".salas__notice"))).not.toContainText("Consultando as salas");
   });
 }
 
@@ -102,7 +102,7 @@ for (const theme of ["light", "dark"]) {
     )).toEqual([]);
     if (info.project.name === "celular") {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      for (const link of await page.locator("main a, main button").all()) {
+      for (const link of await page.locator("main a:visible, main button:visible").all()) {
         const box = await link.boundingBox();
         expect(box!.height).toBeGreaterThanOrEqual(44);
         expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -124,7 +124,7 @@ test("durante a consulta os links já estão disponíveis, sem inventar estado",
   });
   try {
     await page.goto("/salas");
-    await expect(page.getByRole("status")).toContainText("Consultando as salas");
+    await expect(page.getByRole("status").and(page.locator(".salas__notice"))).toContainText("Consultando as salas");
     await expect(page.getByRole("link", { name: "Abrir o Reading Room" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Abrir o Gaming Room" })).toBeVisible();
     await expect(page.getByText("Sala fechada", { exact: true })).toHaveCount(0);

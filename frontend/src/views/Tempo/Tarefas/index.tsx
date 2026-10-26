@@ -7,9 +7,10 @@ import EmptyState from "../../../components/EmptyState";
 import ErrorState from "../../../components/ErrorState";
 import { ApiError } from "../../../api/client";
 import { listTasks, patchTask, refreshTasks, tasksKey, type Task, type TaskPatch } from "./api";
+import { formatMinutes } from "./format";
 import "./Tarefas.css";
 
-const states = { aberta: "Aberta", feita: "Feita", largada: "Largada" } as const;
+const states = { aberta: "Aberta", feita: "Feita", largada: "Deixada de lado" } as const;
 const formatDate = (date: string) => date.split("-").reverse().join("/");
 
 function TaskEditor({ task, onClose, onSave }: { task: Task; onClose: () => void; onSave: (body: TaskPatch) => Promise<void> }) {
@@ -140,14 +141,14 @@ export default function TasksView() {
           <dl className="tasks__facts">
             <div><dt>Planejada para</dt><dd>{task.planned_on ? formatDate(task.planned_on) : "Sem data"}</dd></div>
             <div><dt>Vencimento</dt><dd>{task.due_on ? formatDate(task.due_on) : "Sem data"}</dd></div>
-            <div><dt>Quanto tempo</dt><dd>{task.estimate_min === null ? "Não sei" : `${task.estimate_min} min`}</dd></div>
-            {task.actual_min !== null && <div><dt>Tempo realizado · autorrelato</dt><dd>{task.actual_min} min</dd></div>}
+            <div><dt>Quanto tempo</dt><dd>{task.estimate_min === null ? "Não sei" : formatMinutes(task.estimate_min)}</dd></div>
+            {task.actual_min !== null && <div><dt>Tempo realizado · autorrelato</dt><dd>{formatMinutes(task.actual_min)}</dd></div>}
           </dl>
           <div className="tasks__actions">
             <Button disabled={busy} onClick={(event) => { opener.current = event.currentTarget; setEditing(task); }}>Editar tarefa</Button>
             {task.state === "aberta" ? <>
               <Button disabled={busy} onClick={() => void changeState(task, "feita")}>Marcar como feita</Button>
-              <Button disabled={busy} onClick={() => void changeState(task, "largada")}>Largar tarefa</Button>
+              <Button disabled={busy} onClick={() => void changeState(task, "largada")}>Deixar de lado</Button>
             </> : <Button disabled={busy} onClick={() => void changeState(task, "aberta")}>Reabrir tarefa</Button>}
           </div>
         </li>)}

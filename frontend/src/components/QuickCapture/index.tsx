@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import Button from "../Button";
+import { ApiError } from "../../api/client";
 import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
 import "./QuickCapture.css";
 
@@ -12,6 +13,10 @@ export function plannedDate(when: "Hoje" | "Amanhã" | "Sem data", now = new Dat
   const day = new Date(`${part("year")}-${part("month")}-${part("day")}T12:00:00Z`);
   if (when === "Amanhã") day.setUTCDate(day.getUTCDate() + 1);
   return day.toISOString().slice(0, 10);
+}
+
+function isRejected(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
 export default function QuickCapture() {
@@ -66,6 +71,12 @@ export default function QuickCapture() {
 
   useEffect(() => { dialog.current?.close(); }, [pathname]);
 
+  function discard() {
+    setTitle(""); setWhen("Hoje"); setEstimate(null); setAttempt(null);
+    mutation.reset();
+    dialog.current?.close();
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (mutation.isPending || !title.trim()) return;
@@ -79,7 +90,10 @@ export default function QuickCapture() {
       setNotice("Tarefa guardada.");
       dialog.current?.close();
       mutation.reset();
-    } catch { /* O rascunho fica na folha para repetir a mesma captura. */ }
+    } catch (error) {
+      // Só uma rejeição definitiva libera a edição; o resultado incerto conserva ID e payload.
+      if (isRejected(error)) setAttempt(null);
+    }
   }
 
   return (
@@ -110,10 +124,11 @@ export default function QuickCapture() {
               </div>
             </fieldset>
           </fieldset>
-          {mutation.isError && <p role="alert">Não foi possível confirmar se a tarefa foi guardada. Tente guardar de novo.</p>}
+          {mutation.isError && <p role="alert">{isRejected(mutation.error) ? mutation.error.message : "Não foi possível confirmar se a tarefa foi guardada. Tente guardar de novo."}</p>}
           <div className="quick-capture__actions">
             <Button type="submit" variant="primary" disabled={mutation.isPending || !title.trim()}>{mutation.isPending ? "Guardando tarefa…" : "Guardar tarefa"}</Button>
-            <Button onClick={() => dialog.current?.close()} disabled={mutation.isPending}>Fechar sem guardar</Button>
+            <Button onClick={() => attempt ? dialog.current?.close() : discard()} disabled={mutation.isPending}>{attempt ? "Fechar" : "Fechar sem guardar"}</Button>
+            {attempt && mutation.isError && <Button onClick={discard} disabled={mutation.isPending}>Descartar esta tarefa</Button>}
           </div>
         </form>
       </dialog>
