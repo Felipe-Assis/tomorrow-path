@@ -87,7 +87,7 @@ export function Habits({ today, title = "Hábitos" }: { today: string; title?: s
       <h2 id="h-habitos">{title}</h2>
       {habits.isPending && <p className="hoje-muted">Carregando os hábitos…</p>}
       {habits.isError && <p className="hoje-muted" role="alert">Não foi possível carregar os hábitos.</p>}
-      {habits.isSuccess && !list.length && <p className="hoje-muted">Nenhum hábito ainda. <Link to="/tempo/habitos">Criar um hábito</Link></p>}
+      {habits.isSuccess && !list.length && <><p className="hoje-muted">Nenhum hábito ainda.</p><Link className="ghost-link" to="/tempo/habitos">Criar um hábito</Link></>}
       {list.length > 0 && (
         <ul className="hoje-habits" aria-label={title}>
           {list.map((habit) => {

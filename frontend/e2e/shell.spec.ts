@@ -168,7 +168,8 @@ test("trocar de tela pela navegação leva o foco ao título, que é anunciado (
 
 test("atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17)", async ({ page }) => {
   await page.goto("/hoje");
-  await page.getByRole("link", { name: "Importar arquivo" }).focus();
+  // Desde a 2.5 o Hoje é a tela de verdade: a ação que some é um link do apoio.
+  await page.getByRole("link", { name: "Ver todas as tarefas" }).focus();
   await page.keyboard.press("2");
   const titulo = page.getByRole("heading", { level: 1, name: "Semana" });
   await expect(titulo).toBeFocused();

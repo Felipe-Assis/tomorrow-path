@@ -141,7 +141,8 @@ test("o Anotar mora na linha da data e a confirmação não segue para outra pá
   await expect(announce).toHaveText("");
   await page.getByRole("link", { name: "Hoje", exact: true }).filter({ visible: true }).first().click();
   await expect(trigger).toBeVisible();
-  // Esc e "Fechar sem guardar" descartam o rascunho do mesmo jeito (B10, B11).
+  // Esc e "Fechar sem guardar" descartam o rascunho do mesmo jeito (B10, B11); o foco volta a quem abriu.
+  await trigger.focus();
   await page.keyboard.press("n");
   await dialog.getByLabel("Tarefa", { exact: true }).fill("Rascunho que some");
   await page.keyboard.press("Escape");

@@ -81,7 +81,7 @@ export default function QuickCapture() {
 
   // A confirmação "Tarefa guardada." não segue para a próxima página (B9).
   useEffect(() => { dialog.current?.close(); setNotice(""); }, [pathname]);
-  const inline = pathname === "/hoje" || pathname === "/hoje/encerrar";
+  const inline = pathname === "/hoje";
 
   function discard() {
     setTitle(""); setWhen("Hoje"); setEstimate(null); setAttempt(null);

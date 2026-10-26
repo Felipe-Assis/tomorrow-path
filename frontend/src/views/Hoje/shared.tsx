@@ -69,3 +69,12 @@ export function lineLabel(view: TodayView, now: Date): string {
   return parts.join(" ");
 }
 
+
+/** Leva o foco a um título quando o botão que o tinha some; o tabindex sai ao perder o foco,
+ *  para o título não contar como alvo de toque. */
+export function focusHeading(element: HTMLElement | null) {
+  if (!element) return;
+  element.tabIndex = -1;
+  element.focus();
+  element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true });
+}

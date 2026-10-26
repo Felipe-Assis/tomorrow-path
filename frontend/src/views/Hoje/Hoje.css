@@ -395,6 +395,10 @@
   color: var(--fg-muted);
   font-size: var(--step--1);
 }
+.hoje-nowindow {
+  display: grid;
+  gap: var(--space-1);
+}
 .hoje-stale {
   display: flex;
   flex-wrap: wrap;

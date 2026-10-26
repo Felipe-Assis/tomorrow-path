@@ -4,12 +4,11 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Button from "../../components/Button";
-import PageHeader from "../../components/PageHeader";
 import { AreaChip } from "./Glyph";
 import { changeTasks, refreshDay, type TaskChange } from "./api";
-import { formatMinutes, hm, shortDate, voltaHeadline, absence, type TodayTask, type TodayView } from "./model";
-import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
-import { AgendaFoot, AnotarButton, eventBlocks, lineLabel, useNarrow } from "./shared";
+import { absence, formatMinutes, shortDate, type TodayTask, type TodayView } from "./model";
+import { DayLine, Toast } from "./parts";
+import { AgendaFoot, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
 import { Habits, Money, Tasks } from "./Support";
 
 interface Notice { text: string; undo?: TaskChange[] }
@@ -33,7 +32,7 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
     const after = await apply.mutateAsync(changes).catch(() => null);
     if (!after) return;
     setNotice({ text, undo: undo(after) });
-    title.current?.focus();
+    focusHeading(title.current);
   }
 
   function startToday() {
@@ -56,7 +55,7 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
     setNotice(null);
     const back = await apply.mutateAsync(changes).catch(() => null);
     setNotice({ text: back ? (back.length === 1 ? `${back[0].title} voltou.` : `As ${back.length} tarefas voltaram.`) : "Não foi possível desfazer. Confira em Tarefas." });
-    title.current?.focus();
+    focusHeading(title.current);
   }
 
   const step = (
@@ -68,7 +67,7 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
             {carried.map((task) => <li key={task.id}><AreaChip name={task.area_name} label={task.title} /></li>)}
           </ul>
         )}
-        <h2 className="next-step__title" id="h-volta" ref={title} tabIndex={-1}>
+        <h2 className="next-step__title" id="h-volta" ref={title}>
           {count === 0 ? "Pronto, o dia começa só com hoje." : `Começar só com hoje ou revisar ${count === 1 ? "a 1" : `as ${count}`}?`}</h2>
         <p className="next-step__meta">{count === 0 ? "O que ficou foi para Deixadas de lado, com a data, ou para hoje." : `Começar só com hoje põe ${count === 1 ? "a tarefa" : `as ${count}`} de lado, com a data. Dá para trazer de volta.`}</p>
         {reviewing && count > 0 && (
@@ -100,12 +99,6 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
 
   return (
     <>
-      <PageHeader
-        long
-        kicker={<><span><b>Hoje</b> · <DateLabel date={view.date} /> · <span className="tabular-nums">{hm(now)}</span> · última abertura em {shortDate(view.previous_open_on!)}</span><WeatherChip /><AnotarButton /></>}
-        title={voltaHeadline(count)}
-        sub={count ? carried.slice(0, 4).map((task) => task.title).join(" · ") : "Nenhuma tarefa de dias anteriores ficou aberta"}
-      />
       {stale}
       {narrow && step}
       <DayLine view={view} now={now} blocks={eventBlocks(view)} label={lineLabel(view, now)} foot={<AgendaFoot view={view} />} />

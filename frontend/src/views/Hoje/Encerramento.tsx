@@ -14,7 +14,7 @@ import { AreaChip } from "./Glyph";
 import { refreshDay, reopenDay, saveClose, useClose, useNow, useToday, type CloseIn } from "./api";
 import { addDays, closeHeadline, formatMinutes, hm, shortDate, type CloseOut, type TodayTask } from "./model";
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
-import { AgendaFoot, Loading, StaleNote, eventBlocks, lineLabel, useNarrow } from "./shared";
+import { AgendaFoot, Loading, StaleNote, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
 import { Habits } from "./Support";
 import "./Hoje.css";
 
@@ -94,6 +94,9 @@ export default function Encerramento() {
   const closeButton = useRef<HTMLButtonElement>(null);
   const data = close.data;
   const tomorrow = useTomorrowCount(date ?? "", data?.revision ?? 0);
+  const heading = data ? closeHeadline(data.open_tasks.length, data.closed_at ?? null) : "Encerramento do dia";
+  // A casca dá o título ao chegar; a manchete muda quando o dia carrega e quando encerra (WCAG 2.4.2).
+  useEffect(() => { document.title = `${heading} · TomorrowPath`; }, [heading]);
 
   useEffect(() => {
     if (!data) return;
@@ -145,7 +148,7 @@ export default function Encerramento() {
     setChoices({});
     await refreshDay(client);
     setNotice({ text: closeToast(result), reopen: true });
-    title.current?.focus();
+    focusHeading(title.current);
   }
 
   async function later() {
@@ -179,7 +182,8 @@ export default function Encerramento() {
   }
 
   const doneTasks = data.done_tasks;
-  const habitBits = (habits.data?.habits ?? []).filter((habit) => !habit.archived && !habit.paused).slice(0, 2).map((habit) => {
+  // Subtítulo com até 3 itens (P5): tarefas, um hábito e, encerrado, o que foi levado.
+  const habitBits = (habits.data?.habits ?? []).filter((habit) => !habit.archived && !habit.paused).slice(0, closed && data.moved.length ? 1 : 2).map((habit) => {
     const mark = habit.days.find((day) => day.date === date)?.result;
     // "com registro" em vez de "feito/feita": o nome do hábito não diz o gênero (decisão da 2.4).
     return `${habit.name} ${mark === "feito" || mark === "minimo" ? "com registro" : "sem registro"}`;
@@ -199,7 +203,7 @@ export default function Encerramento() {
   const card = (
     <section className="next-step next-step--stacked" aria-labelledby="h-decisao">
       <div className="next-step__body">
-        <h2 className="next-step__title" id="h-decisao" ref={title} tabIndex={-1}>{cardTitle}</h2>
+        <h2 className="next-step__title" id="h-decisao" ref={title}>{cardTitle}</h2>
         <p className="next-step__meta">{closed ? movedText(data, date) || "Nenhuma tarefa precisou mudar de dia." : doneLine}</p>
         {!closed && tasks.length > 0 && (
           <ul className="hoje-decisions">
@@ -224,7 +228,7 @@ export default function Encerramento() {
       <PageHeader
         long
         kicker={<><span><b>Encerramento do dia</b> · <DateLabel date={date} /> · <span className="tabular-nums">{hm(now)}</span></span><WeatherChip at={`${date}T22:00:00-03:00`} night /></>}
-        title={closeHeadline(tasks.length, data.closed_at ?? null)}
+        title={heading}
         sub={sub}
       />
       {stale}

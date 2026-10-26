@@ -1,16 +1,16 @@
 // Hoje (F-22): manchete, linha do dia, próximo passo e apoio (narrativa §3.1; draft hoje.html).
 // Depois de dias sem abrir e com tarefas de dias anteriores, a mesma rota mostra a volta
 // (draft modo-volta.html). O céu vivo é da 2.10: o palco reserva o lugar dele, vazio.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import Button, { ButtonLink } from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import { chooseMargin, markTask, refreshDay, useNow, useToday, useVisit } from "./api";
-import { formatMinutes, headline, hm, isVolta, nextStep, subline, type TodayView } from "./model";
+import { formatMinutes, headline, hm, isVolta, nextStep, shortDate, subline, voltaHeadline, type TodayView } from "./model";
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
-import { AgendaFoot, AnotarButton, Loading, StaleNote, eventBlocks, lineLabel, useNarrow } from "./shared";
+import { AgendaFoot, AnotarButton, Loading, StaleNote, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
 import { Habits, Money, Rooms, Tasks } from "./Support";
 import Volta from "./Volta";
 import "./Hoje.css";
@@ -68,12 +68,12 @@ function Plan({ view, now, stale }: { view: TodayView; now: Date; stale: ReactNo
   const step = <NextStepCard view={view} now={now} onNotice={setNotice} />;
   return (
     <>
-      <PageHeader
-        kicker={<><span><b>Hoje</b> · <DateLabel date={view.date} /> · <span className="tabular-nums">{hm(now)}</span></span><WeatherChip /><AnotarButton /></>}
-        title={<>{headline(view)}</>}
-        sub={subline(view)}
-      />
-      {!view.window && <p className="hoje-muted">Para ver o que sobra, defina a janela do dia em <Link to="/ajustes#horarios">Ajustes › Horários</Link>.</p>}
+      {!view.window && (
+        <div className="hoje-nowindow">
+          <p className="hoje-muted">Para ver o que sobra, defina a janela do dia em Ajustes › Horários.</p>
+          <Link className="ghost-link" to="/ajustes#horarios">Definir a janela do dia</Link>
+        </div>
+      )}
       {stale}
       <MarginOffer view={view} />
       {narrow && step}
@@ -103,26 +103,34 @@ export default function Hoje() {
     setVolta(false);
     // O botão some com a volta: o foco vai para a manchete do Hoje, não para o body.
     window.requestAnimationFrame(() => {
-      const title = document.querySelector<HTMLElement>("#conteudo h1");
-      if (title) { title.tabIndex = -1; title.focus(); }
+      focusHeading(document.querySelector<HTMLElement>("#conteudo h1"));
     });
   }
-  if (today.isPending || !visited) {
-    return <><PageHeader kicker={<><b>Hoje</b><AnotarButton /></>} title="Hoje" /><Loading label="Carregando o dia" /></>;
-  }
-  if (today.isError && !today.data) {
-    return (
-      <>
-        <PageHeader kicker={<><b>Hoje</b><AnotarButton /></>} title="Hoje" />
-        <ErrorState title="Não foi possível abrir o dia" onRetry={() => void today.refetch()}>
-          O servidor local não respondeu. As tarefas e os hábitos continuam guardados.
-        </ErrorState>
-      </>
-    );
-  }
   const view = today.data;
-  const stale = today.isError ? <StaleNote when={new Date(today.dataUpdatedAt)} onRetry={() => void today.refetch()} /> : null;
-  return (volta ?? isVolta(view))
-    ? <Volta view={view} now={now} stale={stale} onLeave={leave} />
-    : <Plan view={view} now={now} stale={stale} />;
+  const showVolta = !!view && visited && (volta ?? isVolta(view));
+  const count = view?.carried.length ?? 0;
+  // Um só cabeçalho em todos os estados: o h1 que a casca focou ao chegar continua o mesmo
+  // elemento quando o dia carrega, e o título do documento acompanha a manchete (WCAG 2.4.2).
+  const title = !view || !visited ? "Hoje" : showVolta ? voltaHeadline(count) : headline(view);
+  useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
+  const kicker = !view || !visited ? <><span><b>Hoje</b></span>{null}<AnotarButton /></> : (
+    <><span><b>Hoje</b> · <DateLabel date={view.date} /> · <span className="tabular-nums">{hm(now)}</span>
+      {showVolta && <> · última abertura em {shortDate(view.previous_open_on!)}</>}</span><WeatherChip /><AnotarButton /></>
+  );
+  const sub = !view || !visited ? undefined : showVolta
+    ? (count ? view.carried.slice(0, 4).map((task) => task.title).join(" · ") : "Nenhuma tarefa de dias anteriores ficou aberta")
+    : subline(view);
+  let body: ReactNode;
+  if (today.isPending || !visited) body = <Loading label="Carregando o dia" />;
+  else if (!view) {
+    body = (
+      <ErrorState title="Não foi possível abrir o dia" onRetry={() => void today.refetch()}>
+        O servidor local não respondeu. As tarefas e os hábitos continuam guardados.
+      </ErrorState>
+    );
+  } else {
+    const stale = today.isError ? <StaleNote when={new Date(today.dataUpdatedAt)} onRetry={() => void today.refetch()} /> : null;
+    body = showVolta ? <Volta view={view} now={now} stale={stale} onLeave={leave} /> : <Plan view={view} now={now} stale={stale} />;
+  }
+  return <><PageHeader long={showVolta} kicker={kicker} title={title} sub={sub} />{body}</>;
 }
