@@ -6,8 +6,13 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 _PENDING = Path(__file__).parent / "migrations" / "pending"
-# Número provisório para a migração de dinheiro (WP 1.1); o orquestrador renumera no merge.
-_MIGRATIONS = [(1, _PENDING / "foundation.sql"), (2, _PENDING / "money.sql")]
+# Números provisórios: imports.sql (WP 1.2) entra como 3 porque a 1.13 não está neste branch;
+# a 1.13 usa 3 e o orquestrador renumera a importação para 4 no merge.
+_MIGRATIONS = [
+    (1, _PENDING / "foundation.sql"),
+    (2, _PENDING / "money.sql"),
+    (3, _PENDING / "imports.sql"),
+]
 
 
 def get_conn(path: Path) -> sqlite3.Connection:
