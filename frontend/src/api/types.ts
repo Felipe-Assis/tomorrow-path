@@ -1162,6 +1162,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/goals/{goal_id}/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Portfolio */
+        get: operations["get_portfolio_api_goals__goal_id__portfolio_get"];
+        /** Put Portfolio */
+        put: operations["put_portfolio_api_goals__goal_id__portfolio_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lists": {
         parameters: {
             query?: never;
@@ -2230,7 +2248,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            progress_source: "manual" | "lista" | "sala";
+            progress_source: "manual" | "lista" | "sala" | "carteira";
             /**
              * State
              * @default ativa
@@ -2291,7 +2309,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            progress_source: "manual" | "lista" | "sala";
+            progress_source: "manual" | "lista" | "sala" | "carteira";
             /**
              * State
              * @default ativa
@@ -2348,7 +2366,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            progress_source: "manual" | "lista" | "sala";
+            progress_source: "manual" | "lista" | "sala" | "carteira";
             /**
              * State
              * @default ativa
@@ -2448,7 +2466,7 @@ export interface components {
             /** Contribution Cents */
             contribution_cents?: number | null;
             /** Progress Source */
-            progress_source?: ("manual" | "lista" | "sala") | null;
+            progress_source?: ("manual" | "lista" | "sala" | "carteira") | null;
             /** State */
             state?: ("ativa" | "pausada" | "concluida" | "desisti") | null;
         };
@@ -2914,7 +2932,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "tarefa" | "habito" | "lista" | "item_lista";
+            kind: "tarefa" | "habito" | "lista" | "item_lista" | "investimento";
             /** Task Id */
             task_id?: number | null;
             /** Habit Id */
@@ -2923,6 +2941,10 @@ export interface components {
             list_id?: number | null;
             /** List Item Id */
             list_item_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Asset Id */
+            asset_id?: number | null;
             /**
              * Role
              * @default apoio
@@ -2942,7 +2964,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "tarefa" | "habito" | "lista" | "item_lista";
+            kind: "tarefa" | "habito" | "lista" | "item_lista" | "investimento";
             /** Task Id */
             task_id?: number | null;
             /** Habit Id */
@@ -2951,6 +2973,10 @@ export interface components {
             list_id?: number | null;
             /** List Item Id */
             list_item_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Asset Id */
+            asset_id?: number | null;
             /**
              * Role
              * @default apoio
@@ -3457,6 +3483,13 @@ export interface components {
             /** Required Daily Pace */
             required_daily_pace?: string | null;
         };
+        /** Pair */
+        Pair: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+        };
         /** PauseCreate */
         PauseCreate: {
             /** Habit Id */
@@ -3502,6 +3535,62 @@ export interface components {
             end_date?: string | null;
             /** Reason */
             reason?: string | null;
+        };
+        /** PortfolioOption */
+        PortfolioOption: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /** Account Name */
+            account_name: string;
+            /** Asset Name */
+            asset_name: string;
+            /** Primary Goal Id */
+            primary_goal_id: number | null;
+        };
+        /** PortfolioOut */
+        PortfolioOut: {
+            /** Goal Id */
+            goal_id: number;
+            /** Revision */
+            revision: number;
+            /** Title */
+            title: string;
+            /** Target Cents */
+            target_cents: number;
+            /** Contribution Cents */
+            contribution_cents: number | null;
+            /** Guardado Cents */
+            guardado_cents: number | null;
+            /** Vale Hoje Cents */
+            vale_hoje_cents: number | null;
+            /** Month Saved Cents */
+            month_saved_cents: number | null;
+            /**
+             * Month Status
+             * @enum {string}
+             */
+            month_status: "no_ritmo" | "abaixo" | "sem_dado";
+            /** Observed At */
+            observed_at: string | null;
+            /** Quality */
+            quality: string | null;
+            /** Stale */
+            stale: boolean;
+            /** Has Crypto */
+            has_crypto: boolean;
+            /** Pairs */
+            pairs: components["schemas"]["Pair"][];
+            /** Options */
+            options: components["schemas"]["PortfolioOption"][];
+        };
+        /** PortfolioSelection */
+        PortfolioSelection: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Pairs */
+            pairs: components["schemas"]["Pair"][];
         };
         /**
          * PositionOrigin
@@ -3650,7 +3739,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            source: "manual" | "lista" | "sala";
+            source: "manual" | "lista" | "sala" | "carteira";
             /**
              * Quality
              * @default measured
@@ -3685,7 +3774,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            source: "manual" | "lista" | "sala";
+            source: "manual" | "lista" | "sala" | "carteira";
             /**
              * Quality
              * @default measured
@@ -4048,6 +4137,8 @@ export interface components {
             sidebar_side: "left" | "right";
             /** Reserve Target Cents */
             reserve_target_cents: number | null;
+            /** Reserve Goal Id */
+            reserve_goal_id: number | null;
             /** Integrations */
             integrations: components["schemas"]["IntegrationState"][];
         };
@@ -12801,6 +12892,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoalFit"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_portfolio_api_goals__goal_id__portfolio_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_portfolio_api_goals__goal_id__portfolio_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioOut"];
                 };
             };
             /** @description Bad Request */

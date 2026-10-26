@@ -13,6 +13,7 @@ from datetime import date
 
 from app.db import write_tx
 from app.errors import api_error
+from app.services.goals.portfolio_progress import snapshot_all
 from app.services.investments import assets, movements, positions, valuation
 from core.imports.investment_rows import (
     AssetRef,
@@ -45,6 +46,7 @@ def checked_write(con: sqlite3.Connection) -> Iterator[None]:
         ).fetchall()
         for row in dates:
             valuation.summary(con, on=date.fromisoformat(row[0]))
+        snapshot_all(con)
 
 
 @dataclass(frozen=True, slots=True)

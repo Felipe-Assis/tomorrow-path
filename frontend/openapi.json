@@ -10487,6 +10487,259 @@
         }
       }
     },
+    "/api/goals/{goal_id}/portfolio": {
+      "get": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Get Portfolio",
+        "operationId": "get_portfolio_api_goals__goal_id__portfolio_get",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Goal Id"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Put Portfolio",
+        "operationId": "put_portfolio_api_goals__goal_id__portfolio_put",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Goal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioSelection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/lists": {
       "get": {
         "tags": [
@@ -15345,7 +15598,8 @@
             "enum": [
               "manual",
               "lista",
-              "sala"
+              "sala",
+              "carteira"
             ],
             "title": "Progress Source",
             "default": "manual"
@@ -15574,7 +15828,8 @@
             "enum": [
               "manual",
               "lista",
-              "sala"
+              "sala",
+              "carteira"
             ],
             "title": "Progress Source",
             "default": "manual"
@@ -15765,7 +16020,8 @@
             "enum": [
               "manual",
               "lista",
-              "sala"
+              "sala",
+              "carteira"
             ],
             "title": "Progress Source",
             "default": "manual"
@@ -16228,7 +16484,8 @@
                 "enum": [
                   "manual",
                   "lista",
-                  "sala"
+                  "sala",
+                  "carteira"
                 ]
               },
               {
@@ -17754,7 +18011,8 @@
               "tarefa",
               "habito",
               "lista",
-              "item_lista"
+              "item_lista",
+              "investimento"
             ],
             "title": "Kind"
           },
@@ -17809,6 +18067,32 @@
               }
             ],
             "title": "List Item Id"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
           },
           "role": {
             "type": "string",
@@ -17858,7 +18142,8 @@
               "tarefa",
               "habito",
               "lista",
-              "item_lista"
+              "item_lista",
+              "investimento"
             ],
             "title": "Kind"
           },
@@ -17913,6 +18198,32 @@
               }
             ],
             "title": "List Item Id"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
           },
           "role": {
             "type": "string",
@@ -19780,6 +20091,29 @@
         ],
         "title": "PaceResult"
       },
+      "Pair": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Asset Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id"
+        ],
+        "title": "Pair"
+      },
       "PauseCreate": {
         "properties": {
           "habit_id": {
@@ -19928,6 +20262,213 @@
         ],
         "title": "PauseUpdate",
         "description": "Encerrar é mandar `end_date` (fim exclusivo); `null` reabre a pausa."
+      },
+      "PortfolioOption": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Asset Id"
+          },
+          "account_name": {
+            "type": "string",
+            "title": "Account Name"
+          },
+          "asset_name": {
+            "type": "string",
+            "title": "Asset Name"
+          },
+          "primary_goal_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Goal Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id",
+          "account_name",
+          "asset_name",
+          "primary_goal_id"
+        ],
+        "title": "PortfolioOption"
+      },
+      "PortfolioOut": {
+        "properties": {
+          "goal_id": {
+            "type": "integer",
+            "title": "Goal Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "target_cents": {
+            "type": "integer",
+            "title": "Target Cents"
+          },
+          "contribution_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Cents"
+          },
+          "guardado_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardado Cents"
+          },
+          "vale_hoje_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vale Hoje Cents"
+          },
+          "month_saved_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month Saved Cents"
+          },
+          "month_status": {
+            "type": "string",
+            "enum": [
+              "no_ritmo",
+              "abaixo",
+              "sem_dado"
+            ],
+            "title": "Month Status"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "has_crypto": {
+            "type": "boolean",
+            "title": "Has Crypto"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/Pair"
+            },
+            "type": "array",
+            "title": "Pairs"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioOption"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal_id",
+          "revision",
+          "title",
+          "target_cents",
+          "contribution_cents",
+          "guardado_cents",
+          "vale_hoje_cents",
+          "month_saved_cents",
+          "month_status",
+          "observed_at",
+          "quality",
+          "stale",
+          "has_crypto",
+          "pairs",
+          "options"
+        ],
+        "title": "PortfolioOut"
+      },
+      "PortfolioSelection": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/Pair"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Pairs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revision",
+          "pairs"
+        ],
+        "title": "PortfolioSelection"
       },
       "PositionOrigin": {
         "type": "string",
@@ -20361,7 +20902,8 @@
             "enum": [
               "manual",
               "lista",
-              "sala"
+              "sala",
+              "carteira"
             ],
             "title": "Source",
             "default": "manual"
@@ -20462,7 +21004,8 @@
             "enum": [
               "manual",
               "lista",
-              "sala"
+              "sala",
+              "carteira"
             ],
             "title": "Source",
             "default": "manual"
@@ -21687,6 +22230,17 @@
             ],
             "title": "Reserve Target Cents"
           },
+          "reserve_goal_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Goal Id"
+          },
           "integrations": {
             "items": {
               "$ref": "#/components/schemas/IntegrationState"
@@ -21705,6 +22259,7 @@
           "sidebar_state",
           "sidebar_side",
           "reserve_target_cents",
+          "reserve_goal_id",
           "integrations"
         ],
         "title": "SettingsOut"

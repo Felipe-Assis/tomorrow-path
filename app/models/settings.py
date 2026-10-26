@@ -44,4 +44,5 @@ class SettingsOut(MoneySettingsOut):
     sidebar_state: Literal["full", "rail", "hidden"]
     sidebar_side: Literal["left", "right"]
     reserve_target_cents: NonnegativeCents | None
+    reserve_goal_id: int | None
     integrations: list[IntegrationState]

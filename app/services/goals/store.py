@@ -9,6 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.db import write_tx
 from app.errors import api_error
+from app.services.goals import portfolio_progress
 from core.goals import model as m
 from core.investments.decimals import format_decimal
 
@@ -123,6 +124,16 @@ def patch_goal(con: sqlite3.Connection, identifier: int, body: m.GoalPatch) -> m
             exclude={"expected_revision", "operation_id", "state_reason"},
         )
         plan = merged(m.GoalCreate, current, changes)
+        reserve = con.execute(
+            "SELECT 1 FROM settings WHERE reserve_goal_id=?", (identifier,)
+        ).fetchone()
+        if plan.unit != "BRL" and (
+            reserve
+            or con.execute(
+                "SELECT 1 FROM goal_link WHERE goal_id=? AND kind='investimento'", (identifier,)
+            ).fetchone()
+        ):
+            raise api_error(409, "portfolio_unit", "A meta ligada à carteira usa valores em reais.")
         row(con, "life_area", plan.area_id)
         if (
             plan.unit != current["unit"]
@@ -154,6 +165,8 @@ def patch_goal(con: sqlite3.Connection, identifier: int, body: m.GoalPatch) -> m
             for key in ("target", "initial_value", "pace", "tolerance"):
                 changes[key] = plan.model_dump(mode="json")[key]
         update(con, "goal", identifier, measure_fields(changes, plan.unit))
+        if reserve and "target" in changes:
+            con.execute("UPDATE settings SET revision=revision+1 WHERE id=1")
         return m.Goal.model_validate(row(con, "goal", identifier))
 
 
@@ -279,7 +292,14 @@ def create_link(con: sqlite3.Connection, goal_id: int, body: m.LinkCreate) -> m.
                 value = getattr(body, field)
                 if value is not None:
                     row(con, table, value)
-            if body.role == "progresso":
+            if body.kind == "investimento":
+                assert body.account_id is not None and body.asset_id is not None
+                portfolio_progress.validate_pair(
+                    con,
+                    goal_id,
+                    portfolio_progress.Pair(account_id=body.account_id, asset_id=body.asset_id),
+                )
+            elif body.role == "progresso":
                 if body.kind not in ("lista", "item_lista") or plan["unit"] not in (
                     "item",
                     "filme",
@@ -301,7 +321,10 @@ def create_link(con: sqlite3.Connection, goal_id: int, body: m.LinkCreate) -> m.
             key = insert(con, "goal_link", {"goal_id": goal_id, **body.model_dump(mode="json")})
             result = m.Link.model_validate(row(con, "goal_link", key))
             if result.role == "progresso":
-                snapshot_link(con, result)
+                if result.kind == "investimento":
+                    portfolio_progress.select_source(con, goal_id)
+                else:
+                    snapshot_link(con, result)
             return result
     except sqlite3.IntegrityError:
         raise api_error(
@@ -311,8 +334,10 @@ def create_link(con: sqlite3.Connection, goal_id: int, body: m.LinkCreate) -> m.
 
 def delete_link(con: sqlite3.Connection, goal_id: int, identifier: int) -> None:
     with write_tx(con):
-        child(con, "goal_link", identifier, "goal_id", goal_id)
+        link = child(con, "goal_link", identifier, "goal_id", goal_id)
         con.execute("DELETE FROM goal_link WHERE id=?", (identifier,))
+        if link["kind"] == "investimento" and link["role"] == "progresso":
+            portfolio_progress.select_source(con, goal_id)
 
 
 def create_progress(
@@ -322,7 +347,7 @@ def create_progress(
         plan = row(con, "goal", goal_id)
         if body.source != "manual":
             raise api_error(422, "manual_only", "Registre observações manuais nesta rota.")
-        if body.source_key.startswith(("list:", "item:")):
+        if body.source_key.startswith(("list:", "item:", "portfolio:", "unlinked:")):
             raise api_error(422, "reserved_source_key", "Identificação reservada para listas.")
         if body.unit != plan["unit"]:
             raise api_error(422, "unit_mismatch", "A unidade deve ser a mesma da meta.")

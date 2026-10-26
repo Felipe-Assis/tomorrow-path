@@ -10,6 +10,7 @@ import PageHeader from "../../components/PageHeader";
 import Detail from "./Detail";
 import History, { HistoryFacts } from "./History";
 import ManualBalance from "./ManualBalance";
+import PortfolioGoal from "./PortfolioGoal";
 import { allocation, day, dollars, money, source, type Overview, type Position } from "./model";
 import "./Investimentos.css";
 
@@ -71,13 +72,7 @@ export default function Investimentos() {
             <p className="investments__source">{[...new Set(group.positions.map(p => source(p, data)))].join(" · ")}</p>
           </li>)}</ul>
         </section>
-        <section aria-labelledby="reserve-title"><h2 id="reserve-title">Reserva de emergência</h2>
-          <p>{settings.data?.reserve_target_cents == null ? "Valor alvo ainda não definido." : `Valor alvo ${money(settings.data.reserve_target_cents)}.`}</p>
-          <p>Ainda não está ligada aos investimentos.</p>
-          <p className="investments__source">Alvo configurado em Ajustes.</p>
-          {settings.isError && <p role="alert">Não foi possível ler o valor alvo. Abra Ajustes para tentar de novo.</p>}
-          <ButtonLink to="/ajustes#reserva-title">Ajustar o valor alvo</ButtonLink>
-        </section>
+        <PortfolioGoal settings={settings.data} settingsError={settings.isError} today={data.summary.as_of} />
         <section aria-labelledby="crypto-title"><h2 id="crypto-title">Cripto na OKX</h2>
           <h3>Na conta de trading</h3><PositionList positions={crypto.filter(p => p.parts.every(part => part.venue !== "earn" && part.situation !== "staking"))} data={data} />
           <h3>Em staking</h3><PositionList positions={crypto.filter(p => p.parts.every(part => part.venue === "earn" || part.situation === "staking"))} data={data} />
