@@ -7,7 +7,7 @@ cotações numa transação. Reaplicar a mesma chave de lote substitui o anterio
 
 import sqlite3
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import date
 
@@ -62,7 +62,11 @@ def apply_batch(
     batch_key: str,
     rows: Iterable[InvestmentRow],
     external_namespace: str | None = None,
+    manage_transaction: bool = True,
 ) -> BatchResult:
+    """Com False, o chamador deve envolver lote e metadados em `checked_write`."""
+    if not manage_transaction and not con.in_transaction:
+        raise ValueError("O lote exige uma transação ativa.")
     created = 0
     cache: dict[AssetRef, int] = {}
 
@@ -75,7 +79,7 @@ def apply_batch(
         return cache[ref]
 
     rows = list(rows)
-    with checked_write(con):
+    with checked_write(con) if manage_transaction else nullcontext():
         positions.investment_account_or_422(con, account_id)
         position_count = positions.replace_batch(
             con,
