@@ -1,0 +1,91 @@
+import { test, expect } from "./fixtures";
+import { settings as initial } from "../tests/settings-data";
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-26T12:00:00Z"));
+  let stored = { ...initial };
+  await page.route("**/api/settings", async route => {
+    if (route.request().method() === "PATCH") {
+      const { expected_revision, ...changes } = route.request().postDataJSON();
+      expect(expected_revision).toBe(stored.revision);
+      stored = { ...stored, ...changes, revision: stored.revision + 1 };
+    }
+    await route.fulfill({ json: stored });
+  });
+});
+
+test("vazio oferece acesso à importação de B3, Inter e OKX", async ({ page }) => {
+  await page.goto("/ajustes");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum arquivo importado.");
+  await expect(page.locator(".headline__sub")).toContainText("Importe um arquivo");
+  for (const [id, label] of [["b3", "Importar um arquivo da B3"], ["inter", "Importar um arquivo do Inter"], ["okx", "Importar um arquivo da OKX"]]) {
+    const source = page.locator(`#integration-${id}`);
+    await expect(source).toContainText("Nenhum arquivo importado");
+    const link = source.getByRole("link", { name: label });
+    await expect(link).toHaveAttribute("href", "/dinheiro/importar");
+    await link.click();
+    await expect(page).toHaveURL(/\/dinheiro\/importar$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Importar");
+    await page.goto("/ajustes");
+  }
+});
+
+test("fonte atrasada mostra subtítulo com origem em dia e ação para atualizar", async ({ page }) => {
+  await page.route("**/api/settings", route => route.fulfill({ json: {
+    ...initial,
+    integrations: initial.integrations.map(item => item.name === "b3"
+      ? { ...item, status: "atrasada", last_success_at: "2026-10-20T13:10:00Z" }
+      : item.name === "inter" ? { ...item, status: "ok", last_success_at: "2026-10-26T11:00:00Z" } : item),
+  } }));
+  await page.goto("/ajustes");
+  await expect(page.locator(".headline__sub")).toContainText("Conta internacional do Inter");
+  await expect(page.locator(".headline__sub")).toContainText("26/10");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("B3 não atualiza desde 20/10.");
+  await expect(page.locator("#integration-b3").getByRole("link", { name: "Importar um arquivo da B3" })).toHaveAttribute("href", "/dinheiro/importar");
+});
+
+test("grupos segmentados indicam seleção com filete e peso nos dois temas", async ({ page }) => {
+  await page.goto("/ajustes");
+  for (const theme of ["Dia", "Noite"]) {
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    for (const name of ["Tema", "Barra lateral", "Lado", "Formato da exportação"]) {
+      const group = page.getByRole("group", { name, exact: true });
+      expect(await group.evaluate(el => el.tagName)).toBe("FIELDSET");
+      await expect(group.locator("legend")).toHaveText(name);
+      const selected = group.locator('[aria-pressed="true"]');
+      await expect(selected).toHaveCount(1);
+      const style = await selected.evaluate(el => ({ weight: getComputedStyle(el).fontWeight, shadow: getComputedStyle(el).boxShadow }));
+      expect(Number(style.weight)).toBeGreaterThanOrEqual(600);
+      expect(style.shadow).toContain("inset");
+    }
+  }
+});
+
+for (const [group, control] of [["Tema", "Noite"], ["Barra lateral", "Trilho"]]) {
+  test(`salvar ${group} mantém foco e bloqueia envio duplicado`, async ({ page }) => {
+    let release!: () => void;
+    let started!: () => void;
+    let writes = 0;
+    const pending = new Promise<void>(resolve => { started = resolve; });
+    const barrier = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/settings", async route => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      writes++;
+      started();
+      await barrier;
+      return route.fallback();
+    });
+    await page.goto("/ajustes");
+    const button = page.getByRole("group", { name: group, exact: true }).getByRole("button", { name: control, exact: true });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await pending;
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Enter");
+    release();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toBeFocused();
+    expect(writes).toBe(1);
+  });
+}

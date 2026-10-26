@@ -1,8 +1,8 @@
 // Rotas do MVP (03 §7). Até cada tela ganhar o seu WP e a sua pasta em src/views/, a rota mostra
 // só o estado vazio, sem número fictício. O texto segue 02-voz-e-tom (§2 "Vazio", §4 e §6).
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
-import Button, { ButtonLink } from "../components/Button";
+import { ButtonLink } from "../components/Button";
 import EmptyState, { type EmptyArt, type EmptyStateAction } from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
@@ -10,7 +10,7 @@ import Habitos from "../views/Tempo/Habitos";
 import Salas from "../views/Salas";
 import { currentMonth, monthLabel, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
-import { applyKeys, readKeysOn } from "./theme";
+import Ajustes from "../views/Ajustes";
 import "./routes.css";
 
 interface Placeholder {
@@ -127,26 +127,6 @@ function PlaceholderView({ item, children }: { item: Placeholder; children?: Rea
   );
 }
 
-/** Os atalhos 1 a 3 já valem na 0.3, então o desligamento também (MASTER §5.1; WCAG 2.1.4). O resto
- *  de Ajustes › Aparência e a escolha no banco chegam com a 1.17. */
-function KeysSetting() {
-  const [on, setOn] = useState(readKeysOn);
-  function toggle() {
-    applyKeys(!on);
-    setOn(!on);
-  }
-  return (
-    <section className="keys-setting" aria-labelledby="ajustes-teclado">
-      <h2 id="ajustes-teclado">Teclado</h2>
-      <p className="muted">As teclas de número levam a Hoje, Semana e Mês. Nunca dentro de um campo de texto.</p>
-      {/* O estado também vai escrito, não só no tom do botão; o leitor de tela já o lê no aria-pressed. */}
-      <Button aria-pressed={on} onClick={toggle}>
-        Atalho de uma tecla<span aria-hidden="true">: {on ? "ligado" : "desligado"}</span>
-      </Button>
-    </section>
-  );
-}
-
 function MonthView() {
   const month = parseMonth(useParams().month);
   if (!month) return <NotFound />;
@@ -187,7 +167,7 @@ export default function AppRoutes() {
         <Route
           key={item.path}
           path={item.path}
-          element={item.path === "/tempo/tarefas" ? <TasksView /> : item.path === "/salas" ? <Salas /> : <PlaceholderView item={item}>{item.path === "/ajustes" && <KeysSetting />}</PlaceholderView>}
+          element={item.path === "/tempo/tarefas" ? <TasksView /> : item.path === "/salas" ? <Salas /> : item.path === "/ajustes" ? <Ajustes /> : <PlaceholderView item={item} />}
         />
       ))}
       <Route path="*" element={<NotFound />} />

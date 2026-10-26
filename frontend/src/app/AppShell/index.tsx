@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon, IconSprite } from "../Icons";
 import { areas, isCurrent, periods, settings, shortcutPath, type NavItem } from "../nav";
-import { applyTheme, nextTheme, readTheme } from "../theme";
+import { applyTheme, applyKeys, applySidebar, nextTheme, readTheme } from "../theme";
+import { useSettings, useSaveSettings } from "../../api/settings";
 import "./AppShell.css";
 
 function NavLinkItem({ item, block, pathname }: { item: NavItem; block: string; pathname: string }) {
@@ -36,13 +37,49 @@ function isField(target: EventTarget | null): boolean {
 export default function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [theme, setTheme] = useState(readTheme);
+  const preferences = useSettings();
+  const save = useSaveSettings();
+  const theme = preferences.data?.theme ?? readTheme();
+  const sidebar = preferences.data?.sidebar_state ?? "full";
+  const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= 1024);
+  const effectiveSidebar = sidebar === "full" && !wide ? "rail" : sidebar;
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)");
+    const update = () => setWide(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const focusAfterSave = useRef(false);
+  const reveal = useRef<HTMLButtonElement>(null);
+  const collapse = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!preferences.data) return;
+    const value = preferences.data;
+    const focused = document.activeElement;
+    const moveFocus = focusAfterSave.current || (value.sidebar_state === "hidden" && focused instanceof HTMLElement && !!focused.closest(".app-nav"));
+    applyTheme(value.theme, true);
+    applyKeys(value.keyboard_shortcuts);
+    applySidebar(value.sidebar_state, value.sidebar_side);
+    if (moveFocus) (value.sidebar_state === "hidden" ? reveal : collapse).current?.focus();
+    focusAfterSave.current = false;
+  }, [preferences.data]);
+
+  function changeSidebar() {
+    if (save.busy || !preferences.data) return;
+    const active = document.activeElement;
+    focusAfterSave.current = active === reveal.current || (active instanceof HTMLElement && !!active.closest(".app-nav"));
+    const next = sidebar === "hidden" ? "full" : sidebar === "rail" || window.innerWidth < 1024 ? "hidden" : "rail";
+    save.mutate({ sidebar_state: next });
+  }
   const main = useRef<HTMLElement>(null);
   const shownPath = useRef<string | null>(null);
   const focusAtShortcut = useRef<Element | null>(null);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (event.key === "[" && !event.ctrlKey && !event.altKey && !event.metaKey && !event.repeat && !isField(event.target) && !document.querySelector("dialog[open]") && document.documentElement.dataset.keys !== "off" && window.innerWidth >= 720) {
+        event.preventDefault(); changeSidebar(); return;
+      }
       const to = shortcutPath(
         {
           key: event.key,
@@ -63,7 +100,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [pathname, navigate]);
+  });
 
   // A cada tela: o título do documento diz onde se está (WCAG 2.4.2) e, depois de uma troca, o
   // foco vai para o h1, que o leitor de tela anuncia (WCAG 2.4.3 e 4.1.3; invariante 17). Exceção:
@@ -85,8 +122,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   function toggleTheme() {
     const next = nextTheme(theme);
-    applyTheme(next, true);
-    setTheme(next);
+    save.mutate({ theme: next });
   }
 
   // Tela de área (Metas, Salas) marca a área na barra e na faixa; a barra inferior fica sem item.
@@ -121,6 +157,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
             ))}
           </ul>
           <div className="app-nav__foot">
+            <button type="button" className="app-nav__link app-nav__collapse" ref={collapse}
+              aria-label={effectiveSidebar === "full" ? "Recolher barra" : "Ocultar barra"} aria-controls="app-nav" aria-expanded={effectiveSidebar === "full"} aria-keyshortcuts="["
+              disabled={save.busy || !preferences.data} onClick={changeSidebar}>
+              <Icon name="i-ajustes" /><span>{effectiveSidebar === "full" ? "Recolher" : "Ocultar"}</span><kbd className="app-nav__kbd" aria-hidden="true">[</kbd>
+            </button>
             <Link className="app-nav__link" to={settings.to} aria-current={isCurrent(settings, pathname) ? "page" : undefined}>
               <Icon name={settings.icon} />
               {settings.label}
@@ -129,6 +170,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               type="button"
               className="app-nav__link app-nav__theme"
               aria-pressed={theme === "dark"}
+              disabled={save.busy || !preferences.data}
               onClick={toggleTheme}
             >
               <Icon name="i-lua" />
@@ -136,6 +178,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </nav>
+        <button type="button" className="nav-reveal" ref={reveal} aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts="[" disabled={save.busy || !preferences.data} onClick={changeSidebar}>Menu</button>
         <nav className="area-strip" aria-label="Áreas e ajustes">
           <ul className="area-strip__list">
             {strip.map((item) => (
@@ -144,6 +187,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </ul>
         </nav>
         <main id="conteudo" className="page" ref={main}>
+          {save.isError && <p role="alert">Não foi possível salvar o ajuste. Tente de novo.</p>}
           {children}
         </main>
       </div>

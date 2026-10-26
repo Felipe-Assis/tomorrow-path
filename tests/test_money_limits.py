@@ -201,7 +201,9 @@ def test_forecasts_explicit_validated_and_revision(client):
     cat = category(client)
     initial = client.get("/api/settings")
     assert initial.status_code == 200
-    assert initial.json() == {"revision": 1, "reading_reader_id": 1, "money_forecasts": []}
+    assert {
+        key: initial.json()[key] for key in ("revision", "reading_reader_id", "money_forecasts")
+    } == {"revision": 1, "reading_reader_id": 1, "money_forecasts": []}
     forecast = {
         "month": "2026-11",
         "income_cents": 1240000,

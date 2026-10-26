@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-async function send<T>(path: string, init: RequestInit): Promise<T> {
+async function send<T>(path: string, init: RequestInit, binary = false): Promise<T> {
   if (!path.startsWith("/api/") || path.includes("\\")) {
     throw new ApiError(0, "invalid_path", "Endereço não permitido.");
   }
@@ -21,6 +21,7 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     throw new ApiError(0, "network", "Não foi possível falar com o servidor local.");
   }
   if (response.status === 204) return undefined as T;
+  if (response.ok && binary) return await response.blob() as T;
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = body as { code?: unknown; message?: unknown } | null;
@@ -31,6 +32,10 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
   }
   if (body === null) throw new ApiError(response.status, "invalid_response", "Resposta inválida do servidor.");
   return body as T;
+}
+
+export function download(path: string): Promise<Blob> {
+  return send<Blob>(path, { method: "GET" }, true);
 }
 
 export function request<T>(path: string): Promise<T> {
