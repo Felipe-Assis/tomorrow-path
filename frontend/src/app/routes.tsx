@@ -13,6 +13,12 @@ import { currentMonth, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
 import Ajustes from "../views/Ajustes";
 import Investimentos from "../views/Investimentos";
+import Contas from "../views/Dinheiro/Contas";
+import Lancamentos from "../views/Dinheiro/Lancamentos";
+import Categorias from "../views/Dinheiro/Categorias";
+import Regras from "../views/Dinheiro/Regras";
+import Limites from "../views/Dinheiro/Limites";
+import Importar from "../views/Dinheiro/Importar";
 import "./routes.css";
 
 interface Placeholder {
@@ -116,6 +122,12 @@ export const mvpPaths = [
   ...placeholders.map((item) => item.path).filter((path) => !["/hoje", "/hoje/encerrar", "/semana"].includes(path)),
 ];
 
+/** Telas de Dinheiro da 1.10; a fatura (/dinheiro/faturas/:id) continua vazia até o seu WP. */
+const moneyScreens: Record<string, ReactNode> = {
+  "/dinheiro/contas": <Contas />, "/dinheiro/lancamentos": <Lancamentos />, "/dinheiro/categorias": <Categorias />,
+  "/dinheiro/regras": <Regras />, "/dinheiro/limites": <Limites />, "/dinheiro/importar": <Importar />,
+};
+
 function PlaceholderView({ item, children }: { item: Placeholder; children?: ReactNode }) {
   return (
     <>
@@ -163,7 +175,7 @@ export default function AppRoutes() {
         <Route
           key={item.path}
           path={item.path}
-          element={item.path === "/tempo/tarefas" ? <TasksView /> : item.path === "/salas" ? <Salas /> : item.path === "/ajustes" ? <Ajustes /> : <PlaceholderView item={item}>{item.path === "/dinheiro/contas" && <ButtonLink to="/dinheiro/investimentos">Ver investimentos</ButtonLink>}</PlaceholderView>}
+          element={moneyScreens[item.path] ?? (item.path === "/tempo/tarefas" ? <TasksView /> : item.path === "/salas" ? <Salas /> : item.path === "/ajustes" ? <Ajustes /> : <PlaceholderView item={item} />)}
         />
       ))}
       <Route path="*" element={<NotFound />} />

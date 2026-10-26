@@ -1,0 +1,137 @@
+// Peças da tela de lançamentos: valor com ícone e nome acessível (MASTER §5, ".ledger"), detalhes
+// da linha (parcela, câmbio, estorno), oferta de regra depois de uma correção e a folha de edição.
+import { useRef, useState } from "react";
+import { ApiError, patchJson, postJson } from "../../../api/client";
+import { Icon, type IconName } from "../../../app/Icons";
+import Button from "../../../components/Button";
+import { applyRule, previewRule, type RulePreview } from "../api";
+import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
+import { Pill, Sheet, SheetActions } from "../shared";
+
+const kindText = { despesa: "Saída", receita: "Entrada", estorno: "Estorno", transferencia: "Transferência" } as const;
+const kindIcon: Record<Transaction["kind"], IconName> = { despesa: "i-saida", receita: "i-entrada", estorno: "i-estorno", transferencia: "i-banco" };
+const currencySymbol: Record<string, string> = { USD: "US$", EUR: "€" };
+
+export function Amount({ item }: { item: Transaction }) {
+  const visible = signedMoney(item.amount_cents, item.kind);
+  const spoken = `${kindText[item.kind]} de ${money(Math.abs(item.amount_cents))}`;
+  return <span className="ledger__amount"><Icon name={kindIcon[item.kind]} /><span className="visually-hidden">{spoken}</span><span aria-hidden="true">{visible}</span></span>;
+}
+
+function exchange(item: Transaction): string | null {
+  if (item.original_currency === null || item.original_minor_units === null || item.original_scale === null) return null;
+  const units = BigInt(item.original_minor_units);
+  const scale = 10n ** BigInt(item.original_scale);
+  const abs = units < 0n ? -units : units;
+  const fraction = item.original_scale ? `,${String(abs % scale).padStart(item.original_scale, "0")}` : "";
+  const original = `${currencySymbol[item.original_currency] ?? item.original_currency} ${(abs / scale).toLocaleString("pt-BR")}${fraction}`;
+  const rate = item.exchange_rate_decimal ? ` (cotação R$ ${item.exchange_rate_decimal.replace(".", ",")})` : "";
+  return `${original} → ${money(Math.abs(item.amount_cents))}${rate}`;
+}
+
+/** O que a linha precisa dizer além do nome: categoria, conta, tipo especial. */
+export function Details({ item, category, account }: { item: Transaction; category?: string; account?: string }) {
+  const rate = exchange(item);
+  return <span className="ledger__meta">
+    <span>{item.kind === "transferencia" ? "Transferência" : category ?? "Sem categoria"}{item.category_source === "regra" ? " · por regra" : ""}</span>
+    {account && <span>{account}</span>}
+    {item.installment_id !== null && <span><Icon name="i-parcela" /> Parcela de compra parcelada</span>}
+    {item.kind === "estorno" && <span><Icon name="i-estorno" /> Estorno, reduz as saídas</span>}
+    {rate && <span><Icon name="i-cambio" /> {rate}</span>}
+    {item.iof_of_id !== null && <span>IOF de compra internacional</span>}
+  </span>;
+}
+
+export function State({ item }: { item: Transaction }) {
+  return item.review_state === "pendente" ? <Pill tone="attention" icon="i-atencao">Para revisar</Pill> : <Pill tone="progress" icon="i-revisado">Revisado</Pill>;
+}
+
+/** Categorias que o lançamento aceita: saída e estorno usam as de saída; entrada, as de entrada. */
+export function categoryOptions(item: Transaction, categories: Category[]): Category[] {
+  if (item.kind === "transferencia") return [];
+  const type = item.kind === "receita" ? "receita" : "despesa";
+  return categories.filter((category) => category.type === type && (!category.archived_at || category.id === item.category_id))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+export interface Offer { suggestion: RuleDraft; total: number | null }
+
+export function RuleOffer({ offer, names, onDone }: { offer: Offer; names: Map<number, string>; onDone: (status: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const total = offer.total ?? 0;
+  async function create() {
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      const rule = await postJson<Rule>("/api/money/category-rules", offer.suggestion);
+      let applied = 0;
+      if (total > 0) {
+        const preview: RulePreview = await previewRule(rule.id);
+        if (preview.total > 0) applied = await applyRule(preview);
+      }
+      onDone(applied ? `Regra criada e aplicada a ${plural(applied, "lançamento", "lançamentos")}.` : "Regra criada.");
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível criar a regra. Tente de novo.");
+    } finally { setBusy(false); }
+  }
+  return <section className="rule-offer" aria-labelledby="rule-offer-title">
+    <h2 id="rule-offer-title">Criar regra</h2>
+    <p>{ruleSentence(offer.suggestion, names.get(offer.suggestion.category_id) ?? "a categoria escolhida", null)}</p>
+    <p className="money-note">{offer.total === null ? "Conferindo quantos lançamentos para revisar entram nela…"
+      : total > 0 ? `${plural(total, "lançamento", "lançamentos")} para revisar também ${total === 1 ? "entra" : "entram"} nela.` : "Nenhum outro lançamento para revisar entra nela agora."}</p>
+    {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
+    <div className="review__actions">
+      <Button variant="secondary" aria-disabled={busy || offer.total === null || undefined} onClick={() => { if (offer.total !== null) void create(); }}>{total > 0 ? "Criar regra e aplicar" : "Criar regra"}</Button>
+      <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) onDone(null); }}>Agora não</Button>
+    </div>
+  </section>;
+}
+
+/** Revisa ou corrige um lançamento; devolve a sugestão de regra quando a categoria mudou. */
+export async function saveReview(item: Transaction, categoryId: number | null, state: Transaction["review_state"]): Promise<Transaction> {
+  const body: Record<string, unknown> = { expected_revision: item.revision, review_state: state };
+  if (item.kind !== "transferencia" && categoryId !== item.category_id) body.category_id = categoryId;
+  return patchJson<Transaction>(`/api/money/transactions/${item.id}`, body);
+}
+
+export function TransactionSheet({ item, categories, accounts, onClose, saved, returnFocus }: {
+  item: Transaction; categories: Category[]; accounts: Account[]; onClose: () => void;
+  saved: (result: Transaction, text: string) => void; returnFocus: { current: (() => HTMLElement | null) | null };
+}) {
+  const options = categoryOptions(item, categories);
+  const [category, setCategory] = useState(item.category_id ? String(item.category_id) : "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const names = new Map(categories.map((entry) => [entry.id, entry.name]));
+  const account = accounts.find((entry) => entry.id === item.account_id)?.name;
+  const busyRef = useRef(false);
+  async function send(close: () => void, state: Transaction["review_state"]) {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError("");
+    try {
+      const result = await saveReview(item, category ? Number(category) : null, state);
+      saved(result, state === "revisado" ? "Lançamento revisado." : "Lançamento voltou para revisar.");
+      close();
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível salvar o lançamento. Tente de novo.");
+    } finally { busyRef.current = false; setBusy(false); }
+  }
+  return <Sheet title={item.description_original} onClose={onClose} busy={busy} returnFocus={returnFocus}>
+    {(close) => <div className="sheet__body">
+      <p className="review__amount"><Amount item={item} /></p>
+      <p className="review__facts"><span>{shortDate(item.posted_on)}</span><Details item={item} category={names.get(item.category_id ?? 0)} account={account} /></p>
+      {options.length > 0 && <div className="field"><label className="field__label" htmlFor="tx-category">Categoria</label>
+        <select id="tx-category" className="field__control" value={category} onChange={(event) => setCategory(event.target.value)}>
+          <option value="">Sem categoria</option>
+          {options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        </select></div>}
+      {item.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias não entra nas saídas nem nas entradas.</p>}
+      {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
+      <SheetActions close={close} busy={busy}>
+        <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void send(close, "revisado")}>{item.review_state === "pendente" ? "Marcar como revisado" : "Salvar categoria"}</Button>
+        {item.review_state === "revisado" && <Button aria-disabled={busy || undefined} onClick={() => void send(close, "pendente")}>Voltar para revisar</Button>}
+      </SheetActions>
+    </div>}
+  </Sheet>;
+}
