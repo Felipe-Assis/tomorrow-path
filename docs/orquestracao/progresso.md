@@ -21,7 +21,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.5 | 1 | Leitor de fatura PDF | — | — | bloqueado pela 0.2 |
 | 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | integrado |
 | 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
-| 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | — | — | a fazer |
+| 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | Astra | — | em andamento |
 | 1.9 | 1 | Ritual do fechamento: estado e tela Mês (fechamento e importação) | — | — | a fazer |
 | 1.10 | 1 | Telas de Dinheiro | — | — | a fazer |
 | 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
@@ -81,5 +81,5 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | X-12 | Depois | Bot de mensagem para captura | — | — | a fazer |
 | X-13 | Depois | Uma conta ou ativo dividido entre metas | — | — | a fazer |
 | X-14 | Depois | CoinGecko para moeda fora da OKX | — | — | a fazer |
-| S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | — | em andamento (repo Gaming Room, sem push) |
-| S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | — | — | a fazer |
+| S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | Astra | pronto no branch local do Gaming Room, aguardando o dono |
+| S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | Astra | Astra | correção em andamento (repo Reading Room, sem push) |
