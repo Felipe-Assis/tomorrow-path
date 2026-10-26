@@ -5,6 +5,7 @@ import { ButtonLink } from "../components/Button";
 import EmptyState, { type EmptyArt, type EmptyStateAction } from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
+import Salas from "../views/Salas";
 import { currentMonth, monthLabel, parseMonth } from "./month";
 
 interface Placeholder {
@@ -156,7 +157,7 @@ export default function AppRoutes() {
       <Route path="/mes" element={<CurrentMonth />} />
       <Route path="/mes/:month" element={<MonthView />} />
       {placeholders.map((item) => (
-        <Route key={item.path} path={item.path} element={<PlaceholderView item={item} />} />
+        <Route key={item.path} path={item.path} element={item.path === "/salas" ? <Salas /> : <PlaceholderView item={item} />} />
       ))}
       <Route path="*" element={<NotFound />} />
     </Routes>

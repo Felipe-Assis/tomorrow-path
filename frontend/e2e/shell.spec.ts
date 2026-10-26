@@ -23,7 +23,10 @@ for (const tema of ["light", "dark"] as const) {
     if (tema === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
     for (const rota of ROTAS) {
       await page.goto(rota);
-      await expect(page.locator(".empty-state"), rota).toBeVisible();
+      if (rota === "/salas") {
+        await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
+        await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
+      } else await expect(page.locator(".empty-state"), rota).toBeVisible();
       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
       expect(await graves(page), rota).toEqual([]);
       if (info.project.name !== "celular") continue;

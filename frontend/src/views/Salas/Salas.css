@@ -1,0 +1,101 @@
+/* Origem: ui-kit.css (.room-door) e docs/design/drafts/salas.html (.doors, .door).
+   WP 3.3: só as portas; resumos, capas e listas entram nos WPs seguintes. */
+.salas {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.salas__doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  width: 100%;
+}
+
+.salas__door {
+  display: grid;
+  gap: var(--space-5);
+  justify-items: center;
+  padding: var(--space-6) var(--space-5) var(--space-4);
+  border: var(--line-strong) solid var(--room);
+  border-radius: var(--radius-door);
+  background: var(--surface);
+  color: var(--fg);
+  text-align: center;
+  min-width: 0;
+}
+
+.salas__door--closed {
+  border-style: dashed;
+  background: var(--surface-2);
+}
+
+.salas__head,
+.salas__state {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+.salas__name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--step-2);
+}
+
+.salas__dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--room);
+}
+
+.salas__kind,
+.salas__checked,
+.salas__notice {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+
+.salas__checked {
+  font-variant-numeric: tabular-nums;
+}
+
+.salas__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+}
+
+.salas__status--open .icon {
+  color: var(--status-progress);
+}
+
+.salas__status--closed .icon {
+  color: var(--status-neutral);
+}
+
+.salas__notice:empty {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .salas__doors {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .salas__door {
+    padding: var(--space-6) var(--space-3) var(--space-3);
+  }
+
+  .salas__link {
+    width: 100%;
+    justify-content: center;
+  }
+}
