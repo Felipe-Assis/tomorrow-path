@@ -18,6 +18,8 @@ class Settings(BaseSettings):
         Path(os.environ.get("LOCALAPPDATA", Path.home())) / "TomorrowPath" / "app.db"
     )
     frontend_dist_path: Path = ROOT / "frontend" / "dist"
+    # WP 1.2: tamanho máximo do upload de importação (03 §8 "Arquivos").
+    import_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
 
     @field_validator("app_db_path", "frontend_dist_path", mode="before")
     @classmethod
