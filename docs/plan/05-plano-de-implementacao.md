@@ -131,6 +131,8 @@ Política decidida pelo dono em 26/10/2026 (`docs/orquestracao/briefs/it7-consol
 | Depurador | Fable 5.1 xhigh | `superpowers:systematic-debugging` | 3ª rodada de revisão reprovada ou falha intermitente |
 | Mecânico | Haiku 5.5 low | — | renomear, changelog, formatação; nunca um WP |
 
+**Nota de execução (26/10/2026):** pelo Orca, o Fable 5.1 roda com effort `high`. Com `xhigh` o Claude Code abre uma pergunta de confirmação na primeira tela e o despacho não recebe a tarefa. Onde a tabela diz "Fable xhigh", leia "Fable high".
+
 **Política de modelo × effort por situação**
 
 | Situação | Implementa | Revisa | Por quê |
