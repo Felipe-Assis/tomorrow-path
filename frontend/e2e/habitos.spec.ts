@@ -88,7 +88,7 @@ test("marcar hoje responde no lugar e marcar de novo desmarca", async ({ page })
   const feito = page.getByRole("button", { name: "Feito hoje, Caminhada" });
   await feito.click();
   await expect(feito).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 hábito marcado hoje.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hoje teve Caminhada.");
   await expect(page.getByRole("button", { name: "sábado, 24 de outubro, feito" }).first()).toBeVisible();
   await feito.click();
   await expect(feito).toHaveAttribute("aria-pressed", "false");

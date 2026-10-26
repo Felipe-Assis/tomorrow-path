@@ -51,13 +51,18 @@ export function civilToday(now: Date = new Date()): string {
     .format(now);
 }
 
-/** Manchete (02 §6.2): a contagem é a resposta da tela de hábitos. */
+/**
+ * Manchete (02 §6.2 regra 5): o nome do hábito, não a contagem; contagem só a partir de quatro.
+ * "Hoje teve" não flexiona: o gênero do nome que a pessoa escolheu não é conhecido.
+ */
 export function headline(habits: Habit[]): string {
   const active = habits.filter((habit) => !habit.paused);
   if (active.length === 0) return "Todos os hábitos estão pausados.";
-  const marked = active.filter(markedToday).length;
-  if (marked === 0) return "Nenhum hábito marcado hoje ainda.";
-  return `${marked} ${marked === 1 ? "hábito marcado" : "hábitos marcados"} hoje.`;
+  const names = active.filter(markedToday).map((habit) => habit.name);
+  if (names.length === 0) return "Nenhum hábito marcado hoje ainda.";
+  if (names.length > 3) return `${names.length} hábitos marcados hoje.`;
+  const last = names.pop();
+  return `Hoje teve ${names.length ? `${names.join(", ")} e ${last}` : last}.`;
 }
 
 /** Subtítulo (02 §6.2): de 2 a 4 itens, o nome e a força, ou o nome e a pausa. */

@@ -45,11 +45,17 @@ test("frequência no texto da voz", () => {
   expect(frequencyText(2, 10)).toBe("2 vezes em 10 dias");
 });
 
-test("manchete conta os hábitos marcados hoje e trata pausa", () => {
+test("manchete diz o nome do hábito marcado, não a contagem (02 §6.2 regra 5)", () => {
   const leitura = habito({ id: 2, name: "Leitura antes de dormir", strength: 0.58 });
   expect(headline([habito(), leitura])).toBe("Nenhum hábito marcado hoje ainda.");
-  expect(headline([marcado(habito(), "feito"), leitura])).toBe("1 hábito marcado hoje.");
-  expect(headline([marcado(habito(), "minimo"), marcado(leitura, "feito")])).toBe("2 hábitos marcados hoje.");
+  expect(headline([marcado(habito(), "feito"), leitura])).toBe("Hoje teve Caminhada.");
+  expect(headline([marcado(habito(), "minimo"), marcado(leitura, "feito")])).toBe("Hoje teve Caminhada e Leitura antes de dormir.");
+  const violao = habito({ id: 3, name: "Violão" });
+  expect(headline([marcado(habito(), "feito"), marcado(leitura, "feito"), marcado(violao, "feito")]))
+    .toBe("Hoje teve Caminhada, Leitura antes de dormir e Violão.");
+  // Com quatro ou mais, a lista de nomes passaria de 9 palavras: a contagem é a resposta.
+  const quatro = [habito(), leitura, violao, habito({ id: 4, name: "Alongar" })].map((item) => marcado(item, "feito"));
+  expect(headline(quatro)).toBe("4 hábitos marcados hoje.");
   expect(headline([habito({ paused: true })])).toBe("Todos os hábitos estão pausados.");
 });
 
