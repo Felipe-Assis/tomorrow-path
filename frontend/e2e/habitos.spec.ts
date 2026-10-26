@@ -1,0 +1,141 @@
+// Tempo › Hábitos (WP 2.4, F-23 e F-04), em 1440 e 390 px, Dia e Noite.
+// A API fica simulada nesta página: o servidor do e2e é um só para todos os specs, e o
+// shell.spec espera /tempo/habitos vazia. As regras de força e pausa são testadas no pytest.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page, Route } from "@playwright/test";
+import { test, expect } from "./fixtures";
+
+const HOJE = "2026-10-24";
+const DIAS = ["2026-10-18", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", HOJE];
+type Habit = Record<string, unknown> & { id: number; days: { date: string; result: string | null; paused: boolean }[] };
+
+function habito(id: number, name: string, extra: Partial<Habit> = {}): Habit {
+  return {
+    id, name, trigger: null, minimum: null, frequency_n: 1, frequency_days: 1, start_date: "2026-10-01", target: null,
+    unit: null, archived: false, auto_rule: null, revision: 1, strength: 0.72, missed_in_row: 0, paused: false,
+    pause: null, open_period: null, days: DIAS.map((date) => ({ date, result: null, paused: false })), ...extra,
+  };
+}
+
+function cenario(): Habit[] {
+  return [
+    habito(1, "Caminhada", { trigger: "o café da manhã", minimum: "10 min" }),
+    habito(2, "Leitura antes de dormir", { strength: 0.58, missed_in_row: 2 }),
+    habito(3, "Violão", {
+      frequency_n: 3, frequency_days: 7, strength: 0.41, paused: true,
+      pause: { id: 9, habit_id: 3, start_date: "2026-10-02", end_date: null, reason: null, revision: 1 },
+      days: DIAS.map((date) => ({ date, result: null, paused: true })),
+    }),
+  ];
+}
+
+async function simular(page: Page, habits: Habit[], falhar = false) {
+  const marcas: string[] = [];
+  await page.route("**/api/time/habits", (route) => route.fulfill({ json: { date: HOJE, habits } }));
+  await page.route("**/api/time/habits/*/records/*", async (route: Route) => {
+    const [, id, , date] = new URL(route.request().url()).pathname.split("/").slice(3);
+    marcas.push(`${route.request().method()} ${id} ${date}`);
+    // Resposta inválida em vez de 503: o navegador registra um 503 como erro de console.
+    if (falhar) return route.fulfill({ contentType: "application/json", body: "null" });
+    const habit = habits.find((item) => item.id === Number(id))!;
+    const result = route.request().method() === "PUT" ? (route.request().postDataJSON() as { result: string }).result : null;
+    habit.days = habit.days.map((day) => (day.date === date ? { ...day, result } : day));
+    habit.strength = result ? 0.734538 : 0.72;
+    return route.fulfill({ json: habit });
+  });
+  return marcas;
+}
+
+async function graves(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations.filter((item) => item.impact === "serious" || item.impact === "critical").map((item) => item.id);
+}
+
+for (const tema of ["light", "dark"] as const) {
+  test(`hábitos: lista, axe e celular sem rolagem lateral (${tema})`, async ({ page }, info) => {
+    if (tema === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
+    await simular(page, cenario());
+    await page.goto("/tempo/habitos");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum hábito marcado hoje ainda.");
+    await expect(page.locator(".headline__sub")).toHaveText("Caminhada 72% · Leitura antes de dormir 58% · Violão pausado");
+    await expect(page.getByText("Violão pausado desde 02/10. O histórico fica guardado.")).toBeVisible();
+    await expect(page.getByText("Os dois últimos dias ficaram sem registro. Se der hoje, a força volta a subir.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Retomar Violão/ })).toBeVisible();
+    expect(await graves(page)).toEqual([]);
+    const corpo = (await page.locator("main").innerText()).toLowerCase();
+    expect(corpo).not.toMatch(/streak|sequ[êe]ncia|ofensiva|recorde|dias seguidos/);
+    if (info.project.name !== "celular") return;
+    const largura = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(largura[0]).toBeLessThanOrEqual(largura[1]);
+    const pequenos = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("main a[href], main button, main input, main select")]
+        .filter((el) => el.checkVisibility())
+        .map((el) => el.getBoundingClientRect())
+        .filter((box) => box.width < 44 || box.height < 44).length,
+    );
+    expect(pequenos).toBe(0);
+    // Decisão 15: no celular o próximo passo vem logo depois da manchete.
+    const ordem = await page.evaluate(() => [...document.querySelectorAll("main > *")].map((el) => el.className));
+    expect(ordem.indexOf("next-step")).toBe(ordem.findIndex((name) => name.includes("headline")) + 1);
+  });
+}
+
+test("marcar hoje responde no lugar e marcar de novo desmarca", async ({ page }) => {
+  const marcas = await simular(page, cenario());
+  await page.goto("/tempo/habitos");
+  const feito = page.getByRole("button", { name: "Feito hoje, Caminhada" });
+  await feito.click();
+  await expect(feito).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 hábito marcado hoje.");
+  await expect(page.getByRole("button", { name: "sábado, 24 de outubro, feito" }).first()).toBeVisible();
+  await feito.click();
+  await expect(feito).toHaveAttribute("aria-pressed", "false");
+  expect(marcas).toEqual([`PUT 1 ${HOJE}`, `DELETE 1 ${HOJE}`]);
+});
+
+test("falha ao marcar devolve a marca anterior e oferece repetir", async ({ page }) => {
+  await simular(page, cenario(), true);
+  await page.goto("/tempo/habitos");
+  const feito = page.getByRole("button", { name: "Feito hoje, Caminhada" });
+  await feito.click();
+  await expect(page.getByRole("alert")).toContainText("A marca anterior voltou.");
+  await expect(feito).toHaveAttribute("aria-pressed", "false");
+});
+
+test("criar hábito pela folha, com foco no título e volta ao botão", async ({ page }) => {
+  const habits: Habit[] = [];
+  await simular(page, habits);
+  await page.route("**/api/time/habits", async (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { date: HOJE, habits } });
+    const body = route.request().postDataJSON() as { name: string; frequency_n: number; frequency_days: number };
+    const novo = habito(7, body.name, { strength: 0, frequency_n: body.frequency_n, frequency_days: body.frequency_days });
+    habits.push(novo);
+    return route.fulfill({ status: 201, json: novo });
+  });
+  await page.goto("/tempo/habitos");
+  await expect(page.locator(".empty-state")).toBeVisible();
+  const criar = page.getByRole("button", { name: "Criar hábito" });
+  await criar.click();
+  const folha = page.getByRole("dialog", { name: "Novo hábito" });
+  await expect(folha).toBeVisible();
+  await expect(folha.getByRole("heading", { name: "Novo hábito" })).toBeFocused();
+  await folha.getByRole("button", { name: "Criar hábito" }).click();
+  await expect(folha.getByText("Escreva um nome, como “Caminhada”.")).toBeVisible();
+  await folha.getByLabel("Nome").fill("Alongar");
+  await folha.getByLabel("Frequência").selectOption({ label: "3× por semana" });
+  await folha.getByRole("button", { name: "Criar hábito" }).click();
+  await expect(folha).toBeHidden();
+  await expect(page.getByRole("heading", { level: 3, name: "Alongar" })).toBeVisible();
+  await expect(page.locator(".habit-row__meta").getByText("3× por semana")).toBeVisible();
+});
+
+test("Esc fecha a folha e devolve o foco a quem abriu", async ({ page }) => {
+  await simular(page, cenario());
+  await page.goto("/tempo/habitos");
+  const editar = page.getByRole("button", { name: "Editar Caminhada" });
+  await editar.click();
+  await expect(page.getByRole("dialog", { name: "Editar “Caminhada”" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(editar).toBeFocused();
+});

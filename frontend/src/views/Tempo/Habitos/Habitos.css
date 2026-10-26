@@ -1,0 +1,515 @@
+/* Tempo › Hábitos (WP 2.4). Blocos do kit que ainda não viraram componente no frontend, copiados de
+   design-system/tomorrow-path/ui-kit.css em 26/10/2026 sem mudança de valor: .stage/.stage__frame,
+   .next-step, .field, .status-pill, .notice, .skeleton e a folha (.sheet, dialog.sheet-dialog).
+   O resto é da tela: linha do hábito, força e a faixa dos sete dias em janelas (MASTER §3 inv. 21). */
+
+/* --- Kit: palco e próximo passo (MASTER §5.2) --------------------------------------------- */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+.stage__frame {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-left: var(--space-1) solid var(--fg);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.next-step__body {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: var(--measure);
+}
+.next-step__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+.next-step__meta {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.next-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* --- Kit: campo, pílula, aviso em linha e esqueleto -------------------------------------- */
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.field__label {
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+}
+.field__hint {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.field__control {
+  min-height: var(--target-min);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+.field__control[aria-invalid="true"] {
+  border-color: var(--danger);
+  border-width: var(--line-strong);
+}
+.field__error {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  font-size: var(--step--1);
+  color: var(--fg);
+}
+.field__error .icon {
+  color: var(--danger);
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: calc(var(--space-1) / 2) var(--space-2) calc(var(--space-1) / 2) var(--space-1);
+  border-radius: var(--radius-sm);
+  border-left: var(--line-strong) solid var(--pill-color, var(--status-neutral));
+  background: color-mix(in srgb, var(--pill-color, var(--status-neutral)) 10%, transparent);
+  color: var(--fg);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.status-pill .icon {
+  color: var(--pill-color, var(--status-neutral));
+}
+.status-pill--neutral {
+  --pill-color: var(--status-neutral);
+}
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  max-width: var(--measure);
+  padding: var(--space-3);
+  border-left: 4px solid var(--status-neutral);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--step--1);
+}
+.notice > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--status-neutral);
+}
+.notice--attention {
+  border-left-color: var(--status-attention);
+}
+.notice--attention > .icon {
+  color: var(--status-attention);
+}
+.skeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+.skeleton__line {
+  height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+.skeleton__line:nth-child(2) {
+  width: 70%;
+}
+.skeleton__line:nth-child(3) {
+  width: 45%;
+}
+
+/* --- Kit: folha (MASTER §5.3; invariante 16: sobe de baixo no celular) -------------------- */
+.sheet {
+  display: grid;
+  gap: var(--space-3);
+  max-height: var(--sheet-max-height);
+  overflow-y: auto;
+  padding: var(--space-2) var(--gutter) calc(var(--space-4) + var(--safe-bottom));
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.sheet__handle {
+  justify-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.sheet__actions {
+  display: grid;
+  gap: var(--space-2);
+}
+.sheet__actions .button {
+  width: 100%;
+}
+dialog.sheet-dialog {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+}
+dialog.sheet-dialog::backdrop {
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+}
+.sheet__title {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+.sheet__title:focus {
+  outline: none;
+}
+@media (min-width: 720px) {
+  dialog.sheet-dialog {
+    inset: 0;
+    width: min(440px, calc(100% - 2 * var(--gutter)));
+    margin: auto;
+  }
+  dialog.sheet-dialog .sheet {
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+  dialog.sheet-dialog .sheet__handle {
+    display: none;
+  }
+  dialog.sheet-dialog .sheet__actions {
+    grid-auto-flow: column;
+    justify-content: start;
+  }
+  dialog.sheet-dialog .sheet__actions .button {
+    width: auto;
+  }
+}
+@media (max-width: 719px) {
+  .next-step {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+  .next-step__actions {
+    display: grid;
+    width: 100%;
+  }
+  .next-step__actions .button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @media (max-width: 719px) {
+    dialog.sheet-dialog[open] .sheet {
+      animation: habit-sheet-up var(--motion-slow) var(--ease-out);
+    }
+  }
+}
+@keyframes habit-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* --- Tela: lista dos hábitos -------------------------------------------------------------- */
+.habit-frame {
+  display: grid;
+  gap: var(--space-4);
+  container-type: inline-size;
+}
+.habit-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Linha: nome e contexto à esquerda, força à direita; os sete dias e as ações embaixo. */
+.habit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head force"
+    "days days"
+    "note note"
+    "actions actions";
+  gap: var(--space-3) var(--space-5);
+  padding-block: var(--space-4);
+  border-top: var(--line-width) solid var(--border);
+}
+.habit-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.habit-row > .notice,
+.habit-row__paused,
+.habit-row__error {
+  grid-column: 1 / -1;
+}
+.habit-row__head {
+  grid-area: head;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.habit-row__name {
+  font-size: var(--step-2);
+  overflow-wrap: anywhere;
+}
+.habit-row__meta {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+/* A força é o número da linha: Newsreader grande, com a régua fina de --data-1 (série única, §7). */
+.habit-row__force {
+  grid-area: force;
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 8rem;
+  margin: 0;
+}
+.habit-row__force-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.habit-row__force-value {
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  line-height: 1;
+}
+.habit-row__meter {
+  display: block;
+  inline-size: 8rem;
+  block-size: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.habit-row__meter > span {
+  display: block;
+  block-size: 100%;
+  background: var(--data-1);
+}
+.habit-row__period {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.habit-row .habit-days {
+  grid-area: days;
+}
+.habit-row__actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.habit-mark .icon {
+  color: var(--border-strong);
+}
+.habit-mark[aria-pressed="true"] .icon {
+  color: var(--accent);
+}
+.habit-row__paused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.habit-row__error .button {
+  margin-left: auto;
+}
+.habit-row--paused .habit-row__force-value {
+  color: var(--fg-muted);
+}
+.habit-stale {
+  align-items: center;
+  max-width: none;
+}
+.habit-stale .button {
+  margin-left: auto;
+}
+
+/* --- Tela: os sete dias em janelas (o arco da Semana em miniatura) ------------------------- */
+/* Feito enche a janela, versão mínima enche metade, sem registro é o ponto central de 3 px
+   (invariante 21), pausado leva o ícone de pausa; o estado vai sempre no nome acessível. */
+.habit-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 44px));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.habit-days__day {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+.habit-days__label {
+  display: grid;
+  justify-items: center;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+}
+.habit-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  min-inline-size: 32px;
+  block-size: 44px;
+  padding: 0;
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-arch);
+  background: var(--surface);
+  color: var(--surface);
+  cursor: pointer;
+}
+.habit-day:disabled {
+  cursor: default;
+}
+.habit-day .icon {
+  width: 18px;
+  height: 18px;
+}
+.habit-day--feito {
+  border-color: var(--heat-verde-edge);
+  background: var(--heat-verde-4);
+}
+.habit-day--minimo {
+  border-color: var(--heat-verde-edge);
+  background: linear-gradient(to top, var(--heat-verde-4) 50%, var(--surface) 50%);
+}
+.habit-day--sem-registro::after {
+  content: "";
+  inline-size: 3px;
+  block-size: 3px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.habit-day--aberto {
+  border-width: var(--line-strong);
+}
+.habit-day--pausado {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--status-neutral);
+}
+.habit-day--antes {
+  border-color: var(--border);
+  border-style: dashed;
+}
+.habit-day[aria-current="date"] {
+  box-shadow: 0 0 0 var(--line-width) var(--surface), 0 0 0 calc(var(--line-width) * 2) var(--fg);
+}
+
+.habit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border-top: var(--line-width) solid var(--border);
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.habit-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.habit-day--sample {
+  inline-size: 16px;
+  min-inline-size: 16px;
+  block-size: 20px;
+  cursor: default;
+}
+.habit-day--sample .icon {
+  width: 12px;
+  height: 12px;
+}
+
+@container (max-width: 520px) {
+  .habit-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "force"
+      "days"
+      "note"
+      "actions";
+  }
+  .habit-row__force {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    justify-items: start;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .habit-row__meter {
+    align-self: center;
+    inline-size: 100%;
+  }
+  .habit-row__period {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 719px) {
+  .stage__frame.habit-frame {
+    padding: var(--space-4) var(--space-3);
+  }
+  .habit-days {
+    gap: var(--space-1);
+  }
+  .habit-day:not(.habit-day--sample) {
+    min-inline-size: 44px;
+  }
+  .habit-row__actions .button {
+    flex: 1 1 auto;
+  }
+}
