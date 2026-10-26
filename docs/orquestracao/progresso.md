@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**20 de 75 WPs integrados.**
+**21 de 75 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -30,7 +30,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.14 | 1 | Leitor do Relatório Consolidado mensal da B3 | Astra | Astra | integrado |
 | 1.15 | 1 | Leitor dos CSVs da OKX (Funding e Trading History) | Astra | Astra | integrado |
 | 1.16 | 1 | Tela Investimentos | — | — | a fazer |
-| 1.17 | 1 | Ajustes, base | Astra | — | em andamento |
+| 1.17 | 1 | Ajustes, base | Astra | Astra (código) + Opus (design) | correção em andamento |
 | 1.18 | 1 | Calendário do mês e camada Vencimentos | Astra | — | em andamento |
 | 1.19 | 1 | Docs da fase 1 | — | — | a fazer |
 | 2.1 | 2 | Google Calendar só leitura | — | — | a fazer |
@@ -46,7 +46,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 2.11 | 2 | Janela de sono manual e Ajustes › Horários | — | — | a fazer |
 | 2.12 | 2 | Docs da fase 2 | — | — | a fazer |
 | 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | integrado |
-| 3.2 | 3 | Ritmo e "cabe / não cabe" | Astra | — | em andamento |
+| 3.2 | 3 | Ritmo e "cabe / não cabe" | Astra | Astra | integrado |
 | 3.3 | 3 | Salas: portas | Astra | Opus | integrado |
 | 3.4 | 3 | Contrato de sala v1 congelado | Fable | Astra | integrado |
 | 3.5 | 3 | Cliente do resumo no hub | Astra | Opus | integrado |
