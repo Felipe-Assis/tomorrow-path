@@ -102,8 +102,16 @@ def effort(goal: Goal, start: date, end: date, pauses: list[Pause]) -> int | Non
     return (goal.effort_minutes * days + goal.period_days - 1) // goal.period_days
 
 
-def contribution(goal: Goal, month: str) -> int | None:
-    if month < goal.start_date.strftime("%Y-%m") or goal.remaining_cents == 0:
+def remaining_money(goal: Goal, current: Decimal | None) -> int | None:
+    if goal.remaining_cents is not None:
+        return goal.remaining_cents
+    if goal.unit == "BRL" and current is not None:
+        return int(max(Decimal(0), goal.target - current))
+    return None
+
+
+def contribution(goal: Goal, month: str, remaining: int | None) -> int | None:
+    if month < goal.start_date.strftime("%Y-%m") or remaining == 0:
         return 0
     return goal.contribution_cents
 
@@ -177,11 +185,11 @@ def evaluate(
     current = progress_at(con, goal, start)
     pace = goal_pace(goal, start, current, pauses_for(con, goal_id))
     projection = None
-    remaining = goal.remaining_cents
-    if remaining is None and goal.unit == "BRL" and current is not None:
-        remaining = int(max(Decimal(0), goal.target - current))
+    remaining = remaining_money(goal, current)
     if remaining is not None and goal.contribution_cents is not None:
-        projection = contribution_projection(remaining, goal.contribution_cents, start)
+        projection = contribution_projection(
+            remaining, goal.contribution_cents, max(start, goal.start_date)
+        )
     result = GoalFit(
         goal_id=goal_id,
         goal_state=goal.state,
@@ -199,6 +207,9 @@ def evaluate(
         result.missing = ["goal_inactive"]
         return result
     goals = store.list_goals(con, None, "ativa")
+    remaining_by_goal = {
+        item.id: remaining_money(item, progress_at(con, item, start)) for item in goals
+    }
     pauses = {item.id: pauses_for(con, item.id) for item in goals}
     cursor = start.toordinal()
     while cursor <= end.toordinal():
@@ -228,11 +239,15 @@ def evaluate(
         result.months.append(
             month_fit(
                 month,
-                contribution(goal, month),
+                contribution(goal, month, remaining),
                 income,
                 reserve,
                 costs,
-                [contribution(item, month) for item in goals if item.id != goal_id],
+                [
+                    contribution(item, month, remaining_by_goal[item.id])
+                    for item in goals
+                    if item.id != goal_id
+                ],
                 covered_by_category=covered_by_category,
                 coverage_complete=not missing,
             )

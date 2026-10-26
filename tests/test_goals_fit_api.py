@@ -67,6 +67,107 @@ def test_fit_projects_reserve_without_promising_future_budgets(client):
     assert evaluate(client, item, end="2026-12-31")["status"] == "dados_insuficientes"
 
 
+def test_projection_waits_for_goal_start(client):
+    item = goal(
+        client,
+        unit="BRL",
+        target=6000000,
+        initial_value=3840000,
+        contribution_cents=140000,
+        start_date="2027-01-01",
+    )
+    forecast(client)
+    result = evaluate(client, item)
+    assert result["months"][0]["contribution_cents"] == 0
+    assert result["projection"]["installments"] == 16
+    assert result["projection"]["completion_month"] == "2028-04"
+    assert result["projection"]["last_contribution_cents"] == 60000
+
+
+@pytest.mark.parametrize("other", [False, True], ids=["self", "other"])
+def test_reached_goal_needs_no_contribution(client, other):
+    reached = goal(
+        client, unit="BRL", target=6000000, initial_value=3840000, contribution_cents=140000
+    )
+    post(
+        client,
+        f"/goals/{reached['id']}/progress",
+        value="6000000",
+        unit="BRL",
+        source_key="synthetic",
+        observed_at="2026-10-24T12:00:00Z",
+    )
+    item = goal(client, remaining_cents=0) if other else reached
+    forecast(client, income=0)
+    result = evaluate(client, item)
+    if not other:
+        assert result["projection"]["installments"] == 0
+    assert result["goal_state"] == "ativa"
+    assert result["months"][0]["contribution_cents"] == 0
+    assert result["months"][0]["remaining_cents"] == 0
+    assert result["status"] == "cabe"
+
+
+@pytest.mark.parametrize(
+    "fields,observation",
+    [
+        ({"remaining_cents": 2160000}, {}),
+        ({}, {"observed_at": "2026-12-01T12:00:00Z"}),
+    ],
+    ids=["explicit", "future"],
+)
+def test_reached_observation_does_not_override_cost_or_selected_history(
+    client, fields, observation
+):
+    item = goal(
+        client,
+        unit="BRL",
+        target=6000000,
+        initial_value=3840000,
+        contribution_cents=140000,
+        **fields,
+    )
+    post(
+        client,
+        f"/goals/{item['id']}/progress",
+        **{
+            "value": "6000000",
+            "unit": "BRL",
+            "source_key": "synthetic",
+            "observed_at": "2026-10-24T12:00:00Z",
+            **observation,
+        },
+    )
+    forecast(client, income=0)
+    result = evaluate(client, item)
+    assert result["projection"]["installments"] == 16
+    assert result["months"][0]["contribution_cents"] == 140000
+    assert result["status"] == "nao_cabe"
+
+
+@pytest.mark.parametrize(
+    "source,value,quality",
+    [("manual", None, "unknown"), ("sala", "6000000", "measured")],
+    ids=["unknown", "source"],
+)
+def test_unknown_progress_and_cost_remain_unknown(client, source, value, quality):
+    item = goal(client, unit="BRL", target=6000000, initial_value=3840000, progress_source=source)
+    post(
+        client,
+        f"/goals/{item['id']}/progress",
+        value=value,
+        quality=quality,
+        unit="BRL",
+        source_key="synthetic",
+        observed_at="2026-10-24T12:00:00Z",
+    )
+    forecast(client, income=0)
+    result = evaluate(client, item)
+    assert result["projection"] is None
+    assert result["months"][0]["contribution_cents"] is None
+    assert result["status"] == "dados_insuficientes"
+
+
 def test_pace_payload_reading_fixture_and_no_write(client):
     item = goal(client, due_date="2026-12-31", tolerance="1", remaining_cents=0)
     post(
