@@ -19,7 +19,7 @@
 - Política de modelos (§2): Fable 5.1 xhigh nos keystones; Opus 5.5 high nas telas e no texto; Codex
   `gpt-6-astra` high nos leitores com fixture, CRUD, clientes HTTP e verificação; Sonnet 5.5 escreve docs;
   Haiku 5.5 revisa linguagem e faz o mecânico. Quem implementa nunca revisa o próprio WP.
-- No máximo 4 implementadores por onda. São 16 ondas até o MVP (mais a Fase -1) e 5 na V1 (§4). O caminho crítico passa pelo
+- Implementadores por onda: o máximo que o DAG permite (decisão do dono em 26/10/2026; antes era 4). O orquestrador junta um WP por vez e regenera o `openapi.json` no merge. São 16 ondas até o MVP (mais a Fase -1) e 5 na V1 (§4). O caminho crítico passa pelo
   modelo de dinheiro, pela importação, pelo fechamento, pela PWA, pelo Hoje e pela fila offline.
 - O gate é um `check.ps1` único, descrito em `08-gate-e-verificacao.md`; a tabela da §6 é a mesma do 08 §2.
 
