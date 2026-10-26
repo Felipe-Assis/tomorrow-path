@@ -17,6 +17,7 @@ from app.models.money import (
     TransactionPage,
     TransactionPatch,
 )
+from app.models.money_rules import RuleIn
 from app.services.money import fetch_one, now_iso, require_revision
 from core.imports.normalized import (
     NormalizedRow,
@@ -206,6 +207,7 @@ def update_transaction(
             active_category_or_422(con, body.category_id)
         changes["category_id"] = body.category_id
         changes["category_source"] = CategorySource.manual if body.category_id else None
+        changes["category_automatic"] = 0
     if body.reversal_of_id is not None:
         if current["kind"] != TransactionKind.estorno:
             raise api_error(422, "reversal_kind", "Só um estorno se liga à compra original.")
@@ -232,4 +234,20 @@ def update_transaction(
         f"UPDATE [transaction] SET {assignments} WHERE id = ? AND revision = ?",
         (*changes.values(), transaction_id, body.expected_revision),
     )
-    return get_transaction(con, transaction_id)
+    result = get_transaction(con, transaction_id)
+    suggestion_description = normalize_description(current["description_normalized"])
+    if (
+        "category_id" in body.model_fields_set
+        and body.category_id is not None
+        and body.category_id != current["category_id"]
+        and current["kind"] != TransactionKind.transferencia
+        and current["voided_at"] is None
+        # Truncar a descrição ampliaria o alcance da regra sugerida.
+        and 0 < len(suggestion_description) <= 500
+    ):
+        result.rule_suggestion = RuleIn(
+            description=suggestion_description,
+            category_id=body.category_id,
+            origin="correcao",
+        )
+    return result

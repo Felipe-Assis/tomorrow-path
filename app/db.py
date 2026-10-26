@@ -14,6 +14,7 @@ _MIGRATIONS = [
     (5, _PENDING / "tasks.sql"),
     (6, _PENDING / "habits.sql"),
     (7, _PENDING / "imports.sql"),
+    (8, _PENDING / "category_rules.sql"),
 ]
 
 
