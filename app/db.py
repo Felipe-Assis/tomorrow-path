@@ -5,7 +5,9 @@ from collections.abc import Iterator, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-_FOUNDATION = Path(__file__).parent / "migrations" / "pending" / "foundation.sql"
+_PENDING = Path(__file__).parent / "migrations" / "pending"
+# Número provisório para a migração de dinheiro (WP 1.1); o orquestrador renumera no merge.
+_MIGRATIONS = [(1, _PENDING / "foundation.sql"), (2, _PENDING / "money.sql")]
 
 
 def get_conn(path: Path) -> sqlite3.Connection:
@@ -31,7 +33,7 @@ def write_tx(con: sqlite3.Connection) -> Iterator[None]:
 def init_db(path: Path, *, migrations: Sequence[tuple[int, str]] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if migrations is None:
-        migrations = [(1, _FOUNDATION.read_text(encoding="utf-8"))]
+        migrations = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS]
     with closing(get_conn(path)) as con:
         current = int(con.execute("PRAGMA user_version").fetchone()[0])
         for version, sql in migrations:

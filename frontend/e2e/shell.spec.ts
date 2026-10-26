@@ -27,6 +27,8 @@ for (const tema of ["light", "dark"] as const) {
         await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
         await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
       } else await expect(page.locator(".empty-state"), rota).toBeVisible();
+      // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
       expect(await graves(page), rota).toEqual([]);
       if (info.project.name !== "celular") continue;
@@ -124,4 +126,78 @@ test("Noite só por escolha explícita: o sistema escuro não troca o tema", asy
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Noite" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("trocar de tela pela navegação leva o foco ao título, que é anunciado (WCAG 2.4.3, 4.1.3)", async ({ page }, info) => {
+  await page.goto("/hoje");
+  const barra = info.project.name === "celular" ? page.locator("nav.bottom-nav") : page.getByRole("navigation", { name: "Navegação principal" });
+  await barra.getByRole("link", { name: /^Semana/ }).click();
+  const titulo = page.getByRole("heading", { level: 1, name: "Semana" });
+  await expect(titulo).toBeFocused();
+  await expect(page).toHaveTitle("Semana · TomorrowPath");
+  // O título não é controle: recebe o foco sem anel (como o .sheet__title do kit).
+  expect(await titulo.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("none");
+  // Ao abrir a página o foco não sai do lugar: o primeiro Tab segue no link de pular.
+  await page.reload();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Pular para o conteúdo" })).toBeFocused();
+});
+
+test("atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17)", async ({ page }) => {
+  await page.goto("/hoje");
+  await page.getByRole("link", { name: "Importar arquivo" }).focus();
+  await page.keyboard.press("2");
+  const titulo = page.getByRole("heading", { level: 1, name: "Semana" });
+  await expect(titulo).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("H1");
+});
+
+test("atalho com o foco num controle que fica na tela não move o foco (MASTER §5.1)", async ({ page }, info) => {
+  test.skip(info.project.name === "celular", "O botão Noite só aparece com a barra lateral.");
+  await page.goto("/hoje");
+  const noite = page.getByRole("button", { name: "Noite" });
+  await noite.focus();
+  await page.keyboard.press("2");
+  await expect(page.getByRole("heading", { level: 1, name: "Semana" })).toBeVisible();
+  await expect(noite).toBeFocused();
+});
+
+test("Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1)", async ({ page }, info) => {
+  await page.goto("/dinheiro/importar");
+  await expect(page.getByRole("heading", { level: 1, name: "Importar" })).toBeVisible();
+  const atuais = page.locator('[aria-current="page"]:visible');
+  await expect(atuais).toHaveText(info.project.name === "celular" ? ["Mês"] : ["Mês3"]);
+  if (info.project.name === "celular") await expect(page.locator(".bottom-nav [aria-current=page]")).toHaveText("Mês");
+});
+
+test("o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4)", async ({ page }, info) => {
+  await page.goto("/ajustes");
+  const atalho = page.getByRole("button", { name: "Atalho de uma tecla" });
+  await expect(atalho).toHaveAttribute("aria-pressed", "true");
+  await atalho.click();
+  await expect(atalho).toHaveAttribute("aria-pressed", "false");
+  await expect(atalho).toHaveText("Atalho de uma tecla: desligado");
+  await expect(page.locator("html")).toHaveAttribute("data-keys", "off");
+  await page.keyboard.press("1");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-keys", "off");
+  await page.keyboard.press("1");
+  await expect(page).toHaveURL(/\/ajustes$/);
+  if (info.project.name !== "celular") await expect(page.locator(".app-nav__kbd").first()).toBeHidden();
+  await page.getByRole("button", { name: "Atalho de uma tecla" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-keys", "off");
+  await page.keyboard.press("1");
+  await expect(page).toHaveURL(/\/hoje$/);
+});
+
+test("Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
+  let solta = () => {};
+  const segura = new Promise<void>((resolve) => { solta = resolve; });
+  await page.route("**/assets/*.js", async (route) => { await segura; await route.continue(); });
+  await page.goto("/hoje", { waitUntil: "commit" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await page.locator("#root").innerHTML()).toBe("");
+  solta();
+  await expect(page.getByRole("heading", { level: 1, name: "Hoje" })).toBeVisible();
 });
