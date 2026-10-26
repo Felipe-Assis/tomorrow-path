@@ -46,3 +46,4 @@ Pendências abertas:
 - 1.15: depósito/saque de cripto muda a posição mas não conta no guardado (ADR-11), com aviso 'entrada sem valor em reais'; CSVs sobrepostos deduplicados por ID de origem (tabela auxiliar).
 - 1.7 integrada após correção dos médios com testes de regressão, sem segunda revisão (política de economia). Limitação: prioridade 0 em conflito exige ajuste manual da regra anterior.
 - 1.14 e 1.6 integradas após correção dos achados com testes de regressão, sem segunda revisão (política de economia). 1.14: reimportação incompleta é recusada (b3_file_invalid). 1.6 B1 (estorno) fica de follow-up.
+- Incidente: na 1.8, um traceback do pytest no Windows mostrou as variáveis de ambiente da sessão, incluindo ACCESS_TOKEN (variável do Windows, não o .env). Nenhum arquivo do repo ou relatório ficou com o valor (conferido); a saída ficou no terminal do worker e no histórico da sessão do Codex. Recomendado ao dono trocar esse token. Regra nova no GC.

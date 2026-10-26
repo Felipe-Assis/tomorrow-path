@@ -160,3 +160,8 @@ Decidida pelo dono em 26/10/2026 (`docs/orquestracao/briefs/it7-consolidacao.md`
 - WP de documentação: o Sonnet escreve, o Haiku revisa só a linguagem; roda `check.ps1 -SoDocs`.
 - Pasta temporária: `tmp/` dentro da worktree (ignorada pelo git). Apague ao terminar; se a política
   bloquear a remoção, deixe e informe o caminho no relatório. Isso não é falha.
+
+## Variáveis de ambiente (incidente de 26/10/2026)
+
+- Nunca imprima, registre ou cole `os.environ` (nem tracebacks que o mostrem). Teste parametrizado usa IDs curtos (`ids=`) para o pytest não estourar `PYTEST_CURRENT_TEST` no Windows, o que fez um traceback mostrar o ambiente.
+- Se uma saída mostrar um segredo, pare, avise o coordenador só com o NOME da variável e apague os arquivos onde ela ficou.
