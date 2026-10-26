@@ -35,3 +35,4 @@ Pendências abertas:
 - 0.3: o botão para ocultar/mover a barra lateral ficou para a 1.17 (Ajustes), como o implementador documentou.
 - 2.2 entrega tarefas sem área/classe; a 3.1 acrescenta `task.area_id` (cor da classe) e o seletor quando a tabela de áreas existir.
 - 0.3 APROVADA na segunda revisão. Baixo para a 1.17: com localStorage bloqueado, o botão de atalhos em Ajustes mostra 'ligado' com os atalhos desligados.
+- 1.1 APROVADA na segunda revisão e integrada (money.sql = versão 2). Baixos para a 1.6: N2 baixar total_count abaixo de uma parcela existente não é bloqueado; N3 duas linhas de IOF podem apontar para a mesma compra; B4-B10 do relatório da 1.1.
