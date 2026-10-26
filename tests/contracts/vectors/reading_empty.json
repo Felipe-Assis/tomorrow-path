@@ -1,0 +1,51 @@
+{
+  "descricao": "Reading Room vazio: listas vazias, zeros apurados e `unknown` onde a sala não mede.",
+  "fonte": "04 §3.8 (sala vazia, leitor sem livros)",
+  "produtor": "aceito",
+  "hub": "aceito",
+  "payload": {
+    "schema_version": 1,
+    "room": "reading",
+    "app_version": "02dbf2c",
+    "generated_at": "2026-10-24T11:58:03Z",
+    "timezone": "America/Sao_Paulo",
+    "reader": {
+      "id": 1,
+      "name": "Felipe"
+    },
+    "now": [],
+    "now_total": 0,
+    "year": {
+      "year": 2026,
+      "measures": [
+        {
+          "key": "books_finished",
+          "value": 0,
+          "unit": "count",
+          "quality": "measured",
+          "source": "finished_at"
+        },
+        {
+          "key": "books_finished_undated",
+          "value": 0,
+          "unit": "count",
+          "quality": "measured"
+        },
+        {
+          "key": "pages_read",
+          "value": 0,
+          "unit": "pages",
+          "quality": "estimated",
+          "source": "page_count"
+        },
+        {
+          "key": "reading_minutes",
+          "value": null,
+          "unit": "minutes",
+          "quality": "unknown",
+          "note": "A sala não cronometra leitura."
+        }
+      ]
+    }
+  }
+}

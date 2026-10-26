@@ -1,0 +1,52 @@
+{
+  "descricao": "Gaming Room sem sessões no ano: zero continua `measured` só se o tracker cobria o ano.",
+  "fonte": "04 §3.4 (medidas do ano), §3.8 (ano sem sessões)",
+  "produtor": "aceito",
+  "hub": "aceito",
+  "payload": {
+    "schema_version": 1,
+    "room": "gaming",
+    "app_version": "07eab5c",
+    "generated_at": "2026-10-24T11:58:04Z",
+    "timezone": "America/Sao_Paulo",
+    "reader": null,
+    "now": [],
+    "now_total": 0,
+    "year": {
+      "year": 2026,
+      "measures": [
+        {
+          "key": "play_minutes",
+          "value": 0,
+          "unit": "minutes",
+          "quality": "measured",
+          "source": "sessions"
+        },
+        {
+          "key": "sessions",
+          "value": 0,
+          "unit": "count",
+          "quality": "measured"
+        },
+        {
+          "key": "games_played",
+          "value": 0,
+          "unit": "count",
+          "quality": "measured"
+        },
+        {
+          "key": "games_finished",
+          "value": 0,
+          "unit": "count",
+          "quality": "measured"
+        },
+        {
+          "key": "achievements_unlocked",
+          "value": 0,
+          "unit": "count",
+          "quality": "measured"
+        }
+      ]
+    }
+  }
+}
