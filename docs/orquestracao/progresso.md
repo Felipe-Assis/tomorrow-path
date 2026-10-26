@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**30 de 76 WPs integrados.**
+**31 de 76 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -23,7 +23,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
 | 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | Astra | Astra | integrado |
 | 1.9 | 1 | Ritual do fechamento: estado e tela Mês (fechamento e importação) | — | — | a fazer |
-| 1.10 | 1 | Telas de Dinheiro | Opus | — | em andamento |
+| 1.10 | 1 | Telas de Dinheiro | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
 | 1.12 | 1 | Release 0.1 | — | — | a fazer |
 | 1.13 | 1 | Modelo de investimentos e contrato dos leitores | Fable; correção Astra | Astra | integrado |
@@ -38,7 +38,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 2.2 | 2 | Tarefas locais e captura rápida | Astra | Opus | integrado |
 | 2.3 | 2 | Cálculo de capacidade do dia | Fable | Fable | integrado |
 | 2.4 | 2 | Hábitos com força e pausa | Opus | Fable | integrado |
-| 2.5 | 2 | Hoje: plano, encerramento e volta | Opus | — | em andamento |
+| 2.5 | 2 | Hoje: plano, encerramento e volta | Opus | Astra (código) + Opus (design) | correção em andamento |
 | 2.6 | 2 | Fila offline e PWA completa | — | — | a fazer |
 | 2.7 | 2 | Semana: revisão guiada | — | — | a fazer |
 | 2.8 | 2 | Release 0.2 | — | — | a fazer |
@@ -52,7 +52,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 3.4 | 3 | Contrato de sala v1 congelado | Fable | Astra | integrado |
 | 3.5 | 3 | Cliente do resumo no hub | Astra | Opus | integrado |
 | 3.6 | 3 | Metas de leitura e jogo; "lendo/jogando" no Hoje | — | — | a fazer |
-| 3.7 | 3 | Telas de Metas e Salas | Opus | — | em andamento |
+| 3.7 | 3 | Telas de Metas e Salas | Opus | Astra (código) + Opus (design) | correção em andamento |
 | 3.8 | 3 | Release do MVP | — | — | a fazer |
 | 3.9 | 3 | Meta ligada à carteira | Astra | Astra | integrado |
 | 3.10 | 3 | Docs da fase 3 e do MVP | — | — | a fazer |
