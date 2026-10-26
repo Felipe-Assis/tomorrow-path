@@ -9,6 +9,7 @@ docs/research/11-sono-e-smart-band.md §3.3 (`auto_rule`); global-constraints §
 import json
 import re
 import sqlite3
+import threading
 from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
@@ -397,3 +398,22 @@ def test_nenhum_texto_de_streak_no_backend_de_habitos():
         texto = arquivo.read_text(encoding="utf-8").lower()
         for numero, termo in enumerate(PROIBIDOS, 1):
             assert not re.search(rf"\b{termo}\b", texto), f"{arquivo.name}: termo {numero}"
+
+
+def test_leituras_simultaneas_nao_falham(client):
+    # A conexão abria numa thread do pool e era usada em outra: 500 intermitente no e2e.
+    criar(client)
+    erros: list[int] = []
+
+    def ler():
+        for _ in range(15):
+            response = client.get("/api/time/habits")
+            if response.status_code != 200:
+                erros.append(response.status_code)
+
+    threads = [threading.Thread(target=ler) for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert erros == []

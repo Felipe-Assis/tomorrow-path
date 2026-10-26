@@ -2,8 +2,9 @@
 
 import sqlite3
 from collections.abc import Iterator
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import date, datetime
+from pathlib import Path
 from typing import Annotated, Literal, Self
 from zoneinfo import ZoneInfo
 
@@ -28,12 +29,19 @@ def get_today() -> date:
     return datetime.now(FUSO).date()
 
 
-def get_db(request: Request) -> Iterator[sqlite3.Connection]:
-    with closing(get_conn(request.app.state.settings.app_db_path)) as con:
+def db_path(request: Request) -> Path:
+    return Path(request.app.state.settings.app_db_path)
+
+
+@contextmanager
+def connect(path: Path) -> Iterator[sqlite3.Connection]:
+    # Abre e usa a conexão na mesma thread: dependência síncrona e rota podem rodar em threads
+    # diferentes do pool, e o sqlite3 recusa a conexão de outra thread.
+    with closing(get_conn(path)) as con:
         yield con
 
 
-Db = Annotated[sqlite3.Connection, Depends(get_db)]
+Db = Annotated[Path, Depends(db_path)]
 Today = Annotated[date, Depends(get_today)]
 
 
@@ -137,31 +145,37 @@ class HabitList(BaseModel):
 
 
 @router.get("")
-def list_habits(con: Db, today: Today, date: date | None = None) -> HabitList:
+def list_habits(db: Db, today: Today, date: date | None = None) -> HabitList:
     day = date or today
-    return HabitList(
-        date=day, habits=[HabitOut.model_validate(h) for h in habits.list_habits(con, day)]
-    )
+    with connect(db) as con:
+        items = habits.list_habits(con, day)
+    return HabitList(date=day, habits=[HabitOut.model_validate(h) for h in items])
 
 
 @router.post("", status_code=201)
-def create_habit(body: HabitCreate, con: Db, today: Today) -> HabitOut:
-    return HabitOut.model_validate(habits.create_habit(con, body.model_dump(), today))
+def create_habit(body: HabitCreate, db: Db, today: Today) -> HabitOut:
+    with connect(db) as con:
+        return HabitOut.model_validate(habits.create_habit(con, body.model_dump(), today))
 
 
 @router.patch("/{habit_id}")
-def update_habit(habit_id: int, body: HabitUpdate, con: Db, today: Today) -> HabitOut:
+def update_habit(habit_id: int, body: HabitUpdate, db: Db, today: Today) -> HabitOut:
     changes = body.model_dump(include=body.model_fields_set - {"expected_revision"})
-    return HabitOut.model_validate(
-        habits.update_habit(con, habit_id, body.expected_revision, changes, today)
-    )
+    with connect(db) as con:
+        return HabitOut.model_validate(
+            habits.update_habit(con, habit_id, body.expected_revision, changes, today)
+        )
 
 
 @router.put("/{habit_id}/records/{day}")
-def put_record(habit_id: int, day: date, body: RecordIn, con: Db, today: Today) -> HabitOut:
-    return HabitOut.model_validate(habits.put_record(con, habit_id, day, body.model_dump(), today))
+def put_record(habit_id: int, day: date, body: RecordIn, db: Db, today: Today) -> HabitOut:
+    with connect(db) as con:
+        return HabitOut.model_validate(
+            habits.put_record(con, habit_id, day, body.model_dump(), today)
+        )
 
 
 @router.delete("/{habit_id}/records/{day}")
-def delete_record(habit_id: int, day: date, con: Db, today: Today) -> HabitOut:
-    return HabitOut.model_validate(habits.delete_record(con, habit_id, day, today))
+def delete_record(habit_id: int, day: date, db: Db, today: Today) -> HabitOut:
+    with connect(db) as con:
+        return HabitOut.model_validate(habits.delete_record(con, habit_id, day, today))
