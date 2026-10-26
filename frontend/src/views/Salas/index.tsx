@@ -13,8 +13,22 @@ const rooms = [
   { room: "gaming", name: "Gaming Room", kind: "Jogos", url: "http://127.0.0.1:8790/" },
 ] as const;
 
-const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
+const date = new Intl.DateTimeFormat("pt-BR", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" });
+const shortDate = new Intl.DateTimeFormat("pt-BR", { month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" });
 const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+
+function calendarDay(value: Date) {
+  const parts = Object.fromEntries(date.formatToParts(value).map(({ type, value }) => [type, value]));
+  // Compara dias do calendário de São Paulo, independentemente do fuso do navegador.
+  return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000;
+}
+
+function checkedLabel(checkedAt: string, now: Date) {
+  const checked = new Date(checkedAt);
+  const daysAgo = calendarDay(now) - calendarDay(checked);
+  const day = daysAgo === 0 ? "hoje" : daysAgo === 1 ? "ontem" : shortDate.format(checked);
+  return `${day} às ${time.format(checked)}`;
+}
 
 // Origem: assets/icons/sala-aberta.svg e sala-fechada.svg; mesmos traços do draft salas.html.
 function DoorIcon({ open }: { open: boolean }) {
@@ -34,6 +48,7 @@ export default function Salas() {
   });
   const hasPrevious = Boolean(query.data?.length);
   const stale = hasPrevious && (query.isStale || query.isError);
+  const now = new Date();
 
   return (
     <>
@@ -63,8 +78,8 @@ export default function Salas() {
                         <DoorIcon open={open} />{open ? "Sala aberta" : "Sala fechada"}
                       </p>
                       <p className="salas__checked">
-                        Última consulta em <time dateTime={door.checked_at}>
-                          {date.format(new Date(door.checked_at))} às {time.format(new Date(door.checked_at))}
+                        Última consulta <time dateTime={door.checked_at}>
+                          {checkedLabel(door.checked_at, now)}
                         </time>
                       </p>
                     </>
@@ -75,7 +90,7 @@ export default function Salas() {
             );
           })}
         </div>
-        {query.isError ? (
+        {query.isError && !query.isFetching ? (
           <ErrorState title={hasPrevious ? "Estado desatualizado" : "Não foi possível consultar as salas"}>
             {hasPrevious ? "Não foi possível atualizar. Mostrando a última consulta." : "Tente de novo para consultar se as salas estão abertas."}
           </ErrorState>
@@ -84,7 +99,7 @@ export default function Salas() {
             {query.isFetching ? "Consultando as salas…" : stale ? "Estado desatualizado. Consulte de novo para atualizar." : ""}
           </p>
         )}
-        <Button onClick={() => void query.refetch()} disabled={query.isFetching}>Tentar de novo</Button>
+        <Button onClick={() => { if (!query.isFetching) void query.refetch(); }} aria-disabled={query.isFetching}>Tentar de novo</Button>
       </section>
     </>
   );
