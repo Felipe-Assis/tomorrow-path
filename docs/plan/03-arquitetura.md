@@ -284,6 +284,8 @@ Prefixo `/api`; routers por área. IDs internos não são caminhos de arquivo. E
 
 OpenAPI deriva dos modelos Pydantic e gera `frontend/openapi.json` e `src/api/types.ts`; teste compara schema e tipos. Swagger pode ficar disponível localmente em `/docs`. Não depender do OpenAPI inteiro das salas.
 
+O saldo manual da tela Investimentos usa `PUT /investments/balance/manual`. A chamada salva saldo e PTAX na mesma transação e substitui todas as partes do par conta–ativo apenas na data informada. O `overview` entrega um token SHA-256 do histórico desse par e das cotações USD, inclusive quando ainda não existe posição. O formulário conserva a leitura de abertura e envia o token como `expected_revision`. O servidor confere o token sob `BEGIN IMMEDIATE` e retorna 409 sem gravar nada quando o conteúdo mudou. Os endpoints de partes e importadores da 1.13 continuam disponíveis, e suas alterações invalidam o token. Decisão do coordenador na correção da 1.16, sem migração.
+
 Cada combinação de métodos na tabela representa operações distintas no mesmo recurso; `{id}` é sempre validado no servidor.
 
 Investimentos (WP 1.20): `POST /investments/imports/b3/preview` e `/confirm`, e
@@ -408,6 +410,7 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 | `/semana` | Revisão F-24, fase 2; data/etapa na URL. |
 | `/mes/:month` | Fechamento F-17, primeira tela útil da fase 1. |
 | `/ano/:year` | Reservada ao almanaque F-43/V1; sem tela vazia navegável no MVP. |
+| `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
 | `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. |
 | `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. |
 | `/metas`, `/metas/:id`, `/metas/areas`, `/listas/:id` | Metas, custos, listas finitas e marcos. |

@@ -6,7 +6,7 @@ decimal com ponto (`DecimalText`): float é recusado na validação. Valor sem d
 """
 
 from datetime import date
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -141,6 +141,22 @@ class ManualPositionIn(Strict):
     applied_cents: Cents | None = None
     venue: Venue = Venue.none
     situation: Situation = Situation.none
+
+
+class ManualBalanceIn(Strict):
+    account_id: StrictInt
+    asset_id: StrictInt
+    as_of: date
+    value_native: DecimalText
+    fx_rate: DecimalText
+    fx_date: date
+    expected_revision: Annotated[StrictStr, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class ManualBalanceRevision(BaseModel):
+    account_id: int
+    asset_id: int
+    revision: str
 
 
 class CurrentPositionOut(BaseModel):
@@ -287,3 +303,25 @@ class SummaryOut(BaseModel):
     total: Totals
     accounts: list[AccountSummary]
     kinds: list[KindSummary]
+
+
+class HistoryPoint(BaseModel):
+    as_of: date
+    source: Literal["positions", "month_close"]
+    summary: SummaryOut
+
+
+class StakingIncome(BaseModel):
+    month_cents: Cents | None
+    year_cents: Cents | None
+    last_on: date | None
+    source: Literal["okx:csv:funding"] = "okx:csv:funding"
+
+
+class OverviewOut(BaseModel):
+    summary: SummaryOut
+    positions: list[CurrentPositionOut]
+    assets: list[AssetOut]
+    history: list[HistoryPoint]
+    staking: StakingIncome
+    manual_balances: list[ManualBalanceRevision]

@@ -4,17 +4,19 @@ from datetime import date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.models.investments import (
     AssetIn,
     AssetOut,
     AssetPatch,
     CurrentPositionOut,
+    ManualBalanceIn,
     ManualPositionIn,
     MovementIn,
     MovementOut,
     MovementPage,
+    OverviewOut,
     PositionOut,
     PriceIn,
     PriceOut,
@@ -23,9 +25,11 @@ from app.models.investments import (
 from app.routers.money_core import Db
 from app.services.investments import (
     assets,
+    balance,
     checked_write,
     movements,
     numeric_errors,
+    overview,
     positions,
     valuation,
 )
@@ -81,6 +85,12 @@ def put_manual_position(body: ManualPositionIn, con: Db) -> PositionOut:
         return positions.put_manual(con, body)
 
 
+@router.put("/balance/manual")
+def put_manual_balance(body: ManualBalanceIn, con: Db) -> PositionOut:
+    with checked_write(con):
+        return balance.put_balance(con, body)
+
+
 @router.get("/movements")
 def list_movements(
     con: Db,
@@ -116,3 +126,11 @@ def put_price(body: PriceIn, con: Db) -> PriceOut:
 def get_summary(con: Db, as_of: date | None = None) -> SummaryOut:
     with numeric_errors():
         return valuation.summary(con, on=as_of or today())
+
+
+@router.get("/overview")
+def get_overview(con: Db, response: Response, as_of: date | None = None) -> OverviewOut:
+    response.headers["Cache-Control"] = "no-store"
+    with numeric_errors():
+        con.execute("BEGIN")
+        return overview.overview(con, on=as_of or today())

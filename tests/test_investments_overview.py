@@ -1,0 +1,283 @@
+"""Leitura da tela com banco descartável; valores inteiramente sintéticos."""
+
+import json
+from contextlib import closing
+
+import pytest
+
+from app.db import get_conn
+from tests.test_investments_api import (
+    ABCD4,
+    B3,
+    EUA,
+    OKX,
+    USD_ASSET_ID,
+    XAAA,
+    get,
+    patch,
+    post,
+    put,
+)
+from tests.test_investments_api import client as client
+from tests.test_investments_api import db_path as db_path
+
+
+@pytest.mark.parametrize("change", ["create", "archive"], ids=["nova", "arquivada"])
+def test_account_changes_preserve_previous_months(client, change):
+    account = post(client, "/api/money/accounts", B3)
+    asset = post(client, "/api/investments/assets", ABCD4)["id"]
+    put(
+        client,
+        "/api/investments/positions/manual",
+        {
+            "account_id": account["id"],
+            "asset_id": asset,
+            "as_of": "2026-08-31",
+            "value_cents": 15000,
+        },
+    )
+    post(
+        client,
+        "/api/investments/movements",
+        {
+            "account_id": account["id"],
+            "posted_on": "2026-08-31",
+            "kind": "compra",
+            "amount_cents": 10000,
+            "brl_quality": "medido",
+        },
+    )
+    before = get(client, "/api/investments/overview?as_of=2026-10-24")["history"][-2]
+    assert before["summary"]["total"]["rendeu_cents"] == 5000
+    if change == "create":
+        post(client, "/api/money/accounts", {**EUA, "opening_date": "2026-10-20"})
+    else:
+        patch(
+            client,
+            f"/api/money/accounts/{account['id']}",
+            {"expected_revision": account["revision"], "archived": True},
+        )
+    after = get(client, "/api/investments/overview?as_of=2026-10-24")["history"][-2]
+    assert after == before
+
+
+def test_overview_empty_has_no_invented_value(client):
+    response = client.get("/api/investments/overview?as_of=2026-10-24")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["positions"] == []
+    assert len(data["history"]) == 13
+    assert data["history"][0]["as_of"] == "2025-10-31"
+    assert data["history"][-1]["as_of"] == "2026-10-24"
+    assert all(point["summary"]["total"]["vale_hoje_cents"] is None for point in data["history"])
+    assert data["staking"]["month_cents"] is None
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_history_uses_only_positions_and_prices_known_at_month_end(client):
+    account = post(client, "/api/money/accounts", B3)["id"]
+    asset = post(client, "/api/investments/assets", ABCD4)["id"]
+    for day, value in [("2026-08-31", 10000), ("2026-09-30", 15000), ("2026-10-23", 17000)]:
+        put(
+            client,
+            "/api/investments/positions/manual",
+            {
+                "account_id": account,
+                "asset_id": asset,
+                "as_of": day,
+                "value_cents": value,
+            },
+        )
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    assert [point["summary"]["total"]["vale_hoje_cents"] for point in data["history"][-3:]] == [
+        10000,
+        15000,
+        17000,
+    ]
+    assert data["positions"][0]["as_of"] == "2026-10-23"
+
+
+def test_closed_snapshot_wins_over_later_corrections(client, db_path):
+    frozen = get(client, "/api/investments/summary?as_of=2026-09-30")
+    frozen["total"]["vale_hoje_cents"] = 12345
+    with closing(get_conn(db_path)) as con:
+        con.execute("CREATE TABLE month_close (month TEXT, state TEXT, snapshot_json TEXT)")
+        con.execute(
+            "INSERT INTO month_close VALUES (?, ?, ?)",
+            (
+                "2026-09",
+                "fechado",
+                json.dumps({"investments": frozen}),
+            ),
+        )
+        con.commit()
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    assert data["history"][-2]["source"] == "month_close"
+    assert data["history"][-2]["summary"]["total"]["vale_hoje_cents"] == 12345
+
+
+def test_staking_is_funding_income_and_excludes_dividends_and_future(client):
+    account = post(client, "/api/money/accounts", OKX)["id"]
+    for day, cents, namespace, kind in [
+        ("2026-01-20", 19080, "okx:csv:funding", "rendimento"),
+        ("2026-10-20", 2380, "okx:csv:funding", "rendimento"),
+        ("2026-10-20", 99900, "dividendos", "rendimento"),
+        ("2026-10-20", 680000, "okx:csv:funding", "entrada_de_dinheiro"),
+        ("2026-10-25", 500, "okx:csv:funding", "rendimento"),
+    ]:
+        post(
+            client,
+            "/api/investments/movements",
+            {
+                "account_id": account,
+                "posted_on": day,
+                "kind": kind,
+                "amount_cents": cents,
+                "brl_quality": "medido",
+                "external_namespace": namespace,
+                "external_id": f"yield:{day}:{kind}",
+            },
+        )
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    assert data["staking"]["month_cents"] == 2380
+    assert data["staking"]["year_cents"] == 21460
+    assert data["summary"]["total"]["guardado_cents"] == 680000
+    assert data["staking"]["last_on"] == "2026-10-20"
+
+
+def test_staking_missing_brl_is_unknown_not_zero(client):
+    account = post(client, "/api/money/accounts", OKX)["id"]
+    post(
+        client,
+        "/api/investments/movements",
+        {
+            "account_id": account,
+            "posted_on": "2026-10-20",
+            "kind": "rendimento",
+            "external_namespace": "okx:csv:funding",
+            "external_id": "yield:2026-10-20:USDT",
+            "native_amount": "0.2",
+            "native_currency": "USDT",
+        },
+    )
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    assert data["staking"]["month_cents"] is None
+    assert data["staking"]["year_cents"] is None
+
+
+def test_airdrop_in_funding_is_not_staking(client):
+    account = post(client, "/api/money/accounts", OKX)["id"]
+    for external_id, cents in [("yield:2026-10-20:ETH", 2380), ("received-example", 40000)]:
+        post(
+            client,
+            "/api/investments/movements",
+            {
+                "account_id": account,
+                "posted_on": "2026-10-20",
+                "kind": "rendimento",
+                "external_namespace": "okx:csv:funding",
+                "external_id": external_id,
+                "amount_cents": cents,
+                "brl_quality": "medido",
+            },
+        )
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    assert data["staking"]["month_cents"] == 2380
+
+
+def test_position_without_movements_does_not_invent_profit(client):
+    account = post(client, "/api/money/accounts", B3)["id"]
+    asset = post(client, "/api/investments/assets", ABCD4)["id"]
+    put(
+        client,
+        "/api/investments/positions/manual",
+        {
+            "account_id": account,
+            "asset_id": asset,
+            "as_of": "2026-09-30",
+            "value_cents": 15000,
+        },
+    )
+    # Rendimento e movimento futuro não comprovam quanto foi guardado nessa data.
+    for day, kind in [("2026-09-30", "rendimento"), ("2026-10-25", "compra")]:
+        post(
+            client,
+            "/api/investments/movements",
+            {
+                "account_id": account,
+                "posted_on": day,
+                "kind": kind,
+                "amount_cents": 10000,
+                "brl_quality": "medido",
+            },
+        )
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    for totals in [
+        data["summary"]["total"],
+        data["summary"]["accounts"][0],
+        data["history"][-2]["summary"]["total"],
+    ]:
+        assert totals["vale_hoje_cents"] == 15000
+        assert totals["guardado_cents"] is None
+        assert totals["guardado_reason"] == "sem_movimentacao"
+        assert totals["rendeu_cents"] is None
+
+
+def test_known_zero_is_preserved_but_incomplete_total_is_unknown(client):
+    account = post(client, "/api/money/accounts", OKX)["id"]
+    for kind in ["entrada_de_dinheiro", "retirada"]:
+        post(
+            client,
+            "/api/investments/movements",
+            {
+                "account_id": account,
+                "posted_on": "2026-10-01",
+                "kind": kind,
+                "amount_cents": 10000 if kind == "entrada_de_dinheiro" else -10000,
+                "brl_quality": "medido",
+            },
+        )
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    assert data["summary"]["total"]["guardado_cents"] == 0
+    post(client, "/api/money/accounts", B3)
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    assert data["summary"]["accounts"][0]["guardado_cents"] == 0
+    assert data["summary"]["total"]["guardado_cents"] is None
+
+
+def test_manual_us_balance_survives_read_and_replaces_same_date(client):
+    account = post(client, "/api/money/accounts", EUA)["id"]
+    asset = post(client, "/api/investments/assets", XAAA)["id"]
+    put(
+        client,
+        "/api/investments/prices",
+        {
+            "asset_id": USD_ASSET_ID,
+            "date": "2026-10-23",
+            "price": "5.0377",
+            "currency": "BRL",
+            "source": "manual",
+        },
+    )
+    for balance, cents in [("2480.00", 1249350), ("2486.30", 1252523)]:
+        put(
+            client,
+            "/api/investments/positions/manual",
+            {
+                "account_id": account,
+                "asset_id": asset,
+                "as_of": "2026-09-09",
+                "value_native": balance,
+            },
+        )
+        data = get(client, "/api/investments/overview?as_of=2026-10-24")
+        assert len(data["positions"]) == 1
+        current = data["positions"][0]
+        assert current["value_native"] == balance
+        assert current["vale_hoje_cents"] == cents
+        assert (current["as_of"], current["fx_date"], current["origin"]) == (
+            "2026-09-09",
+            "2026-10-23",
+            "manual",
+        )
+        assert data["summary"]["total"]["rendeu_cents"] is None

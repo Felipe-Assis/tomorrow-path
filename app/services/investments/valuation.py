@@ -11,7 +11,8 @@ import sqlite3
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from app.errors import api_error
 from app.models.investments import (
@@ -321,8 +322,18 @@ def _guardado(con: sqlite3.Connection, account: sqlite3.Row, on: date) -> tuple[
 
 def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
     accounts = con.execute(
-        "SELECT * FROM account WHERE kind = 'investimento' AND archived_at IS NULL ORDER BY id"
+        "SELECT * FROM account WHERE kind = 'investimento' AND opening_date <= ? ORDER BY id",
+        (on.isoformat(),),
     ).fetchall()
+    accounts = [
+        account
+        for account in accounts
+        if account["archived_at"] is None
+        or datetime.fromisoformat(account["archived_at"])
+        .astimezone(ZoneInfo("America/Sao_Paulo"))
+        .date()
+        > on
+    ]
     account_ids = {account["id"] for account in accounts}
     positions = [p for p in valued_positions(con, on=on) if p.account_id in account_ids]
     by_account: dict[int, list[CurrentPositionOut]] = defaultdict(list)

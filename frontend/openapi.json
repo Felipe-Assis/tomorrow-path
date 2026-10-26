@@ -6436,6 +6436,117 @@
         }
       }
     },
+    "/api/investments/balance/manual": {
+      "put": {
+        "tags": [
+          "investments"
+        ],
+        "summary": "Put Manual Balance",
+        "operationId": "put_manual_balance_api_investments_balance_manual_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualBalanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/investments/movements": {
       "get": {
         "tags": [
@@ -6980,6 +7091,126 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SummaryOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/investments/overview": {
+      "get": {
+        "tags": [
+          "investments"
+        ],
+        "summary": "Get Overview",
+        "operationId": "get_overview_api_investments_overview_get",
+        "parameters": [
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
                 }
               }
             }
@@ -16439,6 +16670,33 @@
         "type": "object",
         "title": "Health"
       },
+      "HistoryPoint": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "positions",
+              "month_close"
+            ],
+            "title": "Source"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SummaryOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "source",
+          "summary"
+        ],
+        "title": "HistoryPoint"
+      },
       "ImportMovementPreview": {
         "properties": {
           "kind": {
@@ -18191,6 +18449,76 @@
         ],
         "title": "ListProgress"
       },
+      "ManualBalanceIn": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "title": "Asset Id"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "value_native": {
+            "type": "string",
+            "title": "Value Native"
+          },
+          "fx_rate": {
+            "type": "string",
+            "title": "Fx Rate"
+          },
+          "fx_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Fx Date"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id",
+          "as_of",
+          "value_native",
+          "fx_rate",
+          "fx_date",
+          "expected_revision"
+        ],
+        "title": "ManualBalanceIn"
+      },
+      "ManualBalanceRevision": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "title": "Asset Id"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id",
+          "revision"
+        ],
+        "title": "ManualBalanceRevision"
+      },
       "ManualPositionIn": {
         "properties": {
           "account_id": {
@@ -19308,6 +19636,54 @@
           "target"
         ],
         "title": "OpenPeriodOut"
+      },
+      "OverviewOut": {
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/SummaryOut"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/CurrentPositionOut"
+            },
+            "type": "array",
+            "title": "Positions"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPoint"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "staking": {
+            "$ref": "#/components/schemas/StakingIncome"
+          },
+          "manual_balances": {
+            "items": {
+              "$ref": "#/components/schemas/ManualBalanceRevision"
+            },
+            "type": "array",
+            "title": "Manual Balances"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "positions",
+          "assets",
+          "history",
+          "staking",
+          "manual_balances"
+        ],
+        "title": "OverviewOut"
       },
       "PaceResult": {
         "properties": {
@@ -21453,6 +21829,61 @@
           "manual"
         ],
         "title": "Source"
+      },
+      "StakingIncome": {
+        "properties": {
+          "month_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month Cents"
+          },
+          "year_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Cents"
+          },
+          "last_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last On"
+          },
+          "source": {
+            "type": "string",
+            "const": "okx:csv:funding",
+            "title": "Source",
+            "default": "okx:csv:funding"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month_cents",
+          "year_cents",
+          "last_on"
+        ],
+        "title": "StakingIncome"
       },
       "StateEvent": {
         "properties": {

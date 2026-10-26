@@ -23,7 +23,7 @@ const proibidos = /\b(marcos?|modo|rituais?|folga|palco|protagonista|manchete|pr
 
 test("rotas do MVP seguem a tabela do 03 §7", () => {
   expect(mvpPaths).toEqual([
-    "/hoje", "/hoje/encerrar", "/semana", "/mes/:month",
+    "/hoje", "/hoje/encerrar", "/semana", "/mes/:month", "/dinheiro/investimentos",
     "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/:id", "/dinheiro/importar",
     "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
     "/tempo/agenda", "/tempo/tarefas", "/tempo/habitos",
