@@ -24,6 +24,7 @@ function RuleSheet({ rule, categories, accounts, onClose, saved, returnFocus }: 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<RulePreview | null>(null);
+  const [persisted, setPersisted] = useState<Rule | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const closeRef = useRef<() => void>(() => undefined);
   const reachText = useRef<HTMLParagraphElement>(null);
@@ -40,22 +41,37 @@ function RuleSheet({ rule, categories, accounts, onClose, saved, returnFocus }: 
     setBusy(true); setError("");
     const body = { description: description.trim(), match_mode: mode, category_id: Number(category), account_id: account ? Number(account) : null };
     try {
-      const saved = rule
+      const result = rule
         ? await patchJson<Rule>(`/api/money/category-rules/${rule.id}`, { expected_revision: rule.revision, ...body })
         : await postJson<Rule>("/api/money/category-rules", { ...body, origin: "manual" });
-      const result = saved.active ? await previewRule(saved.id) : null;
-      if (result && result.total > 0) { setPreview(result); requestAnimationFrame(() => reachText.current?.focus()); }
-      else { done("Regra salva."); }
+      setPersisted(result);
+      saved("Regra salva.");
+      await readPreview(result);
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : "Não foi possível salvar a regra. Tente de novo.");
     } finally { setBusy(false); }
+  }
+  async function readPreview(rule: Rule) {
+    const result = rule.active ? await previewRule(rule.id) : null;
+    if (result && result.total > 0) { setPreview(result); requestAnimationFrame(() => reachText.current?.focus()); }
+    else done("Regra salva.");
+  }
+  async function retryPreview() {
+    if (!persisted || busy) return;
+    setBusy(true); setError("");
+    try { await readPreview(persisted); }
+    catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível ler a prévia. Tente de novo."); }
+    finally { setBusy(false); }
   }
   function done(text: string) { saved(text); closeRef.current(); }
   async function apply() {
     if (!preview || busy) return;
     setBusy(true); setError("");
     try { const count = await applyRule(preview); done(`Regra salva e aplicada a ${plural(count, "lançamento", "lançamentos")}.`); }
-    catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível aplicar a regra. Tente de novo."); }
+    catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível aplicar a regra. Tente de novo.");
+      if (failure instanceof ApiError && failure.status === 409) setPreview(null);
+    }
     finally { setBusy(false); }
   }
   const describe = (key: string) => ({ id: `rule-${key}`, name: key, "aria-invalid": Boolean(errors[key]) || undefined, "aria-describedby": errors[key] ? `rule-${key}-error` : undefined });
@@ -67,6 +83,12 @@ function RuleSheet({ rule, categories, accounts, onClose, saved, returnFocus }: 
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={() => done("Regra salva.")} busy={busy}>
         <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void apply()}>{`Aplicar a ${plural(preview.total, "lançamento", "lançamentos")}`}</Button>
+      </SheetActions>
+    </div> : persisted ? <div className="sheet__body">
+      <p>Regra salva. Falta conferir os lançamentos antes de aplicar.</p>
+      {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
+      <SheetActions close={() => done("Regra salva.")} busy={busy}>
+        <Button variant="primary" disabled={busy} onClick={() => void retryPreview()}>{busy ? "Conferindo…" : "Tentar prévia de novo"}</Button>
       </SheetActions>
     </div> : <form ref={form} onSubmit={submit} noValidate aria-busy={busy}>
       <div className="field"><label className="field__label" htmlFor="rule-description">A descrição tem</label>
@@ -111,7 +133,8 @@ export default function Regras() {
   const active = list.filter((rule) => rule.active).length;
   const cover = coverage.data;
   const title = !rules.data || !list.length ? "Regras"
-    : cover && cover.total_count > 0 ? `As regras deram categoria a ${cover.automatic_count} de ${plural(cover.total_count, "lançamento", "lançamentos")} de ${monthName}.`
+    : cover && cover.total_count > 0 ? cover.automatic_count === 0 ? `Nenhum lançamento de ${monthName} ganhou categoria por regra.`
+      : `${plural(cover.automatic_count, "lançamento", "lançamentos")} de ${monthName} ${cover.automatic_count === 1 ? "ganhou" : "ganharam"} categoria por regra.`
       : `${plural(active, "regra ligada", "regras ligadas")}${list.length - active ? ` e ${plural(list.length - active, "desligada", "desligadas")}` : ""}.`;
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
 
@@ -138,8 +161,8 @@ export default function Regras() {
       </EmptyState>}
       {rules.data && categories.data && accounts.data && list.length > 0 && <>
         <section className="next-step" aria-labelledby="rules-next">
-          <div className="next-step__body"><h2 id="rules-next" className="next-step__title">A primeira regra que combina põe a categoria</h2>
-            <p className="next-step__meta">Regra nunca troca a categoria que você escolheu à mão.</p>
+          <div className="next-step__body"><h2 id="rules-next" className="next-step__title">Criar uma regra para os lançamentos que se repetem</h2>
+            <p className="next-step__meta">A primeira regra que combina põe a categoria. A escolha feita à mão fica como está.</p>
             <p className="money-status" role="status">{status}</p></div>
           <div className="next-step__actions"><Button variant="primary" onClick={() => open()}>Nova regra</Button></div>
         </section>

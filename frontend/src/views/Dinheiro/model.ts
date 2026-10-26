@@ -14,7 +14,7 @@ export type Limits = S["LimitsOut"];
 export type Kind = S["TransactionKind"];
 
 /** R$ com centavos e o menos U+2212 (voz §4); BigInt para não perder centavo em valor grande. */
-export function money(cents: number): string {
+export function money(cents: number | bigint): string {
   const whole = BigInt(cents);
   const abs = whole < 0n ? -whole : whole;
   return `${whole < 0n ? "−" : ""}R$ ${(abs / 100n).toLocaleString("pt-BR")},${String(abs % 100n).padStart(2, "0")}`;
@@ -86,12 +86,18 @@ const joinNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1)
 export function limitsHeadline(items: Limit[], names: Map<number, string>, monthName: string): string {
   if (!items.length) return `Nenhum limite em ${monthName}.`;
   const over = items.filter((item) => item.exceeded_cents > 0);
-  if (!over.length) return `Nenhuma categoria passou do limite em ${monthName}.`;
+  if (!over.length) {
+    const projected = items.find((item) => BigInt(item.spent_cents) + BigInt(item.pending_cents) > BigInt(item.limit_cents));
+    if (projected) return `${names.get(projected.category_id) ?? "Uma categoria"} pode passar do limite em ${monthName}.`;
+    return `Nenhuma categoria passou do limite em ${monthName}.`;
+  }
   const label = joinNames(over.map((item) => names.get(item.category_id) ?? "Uma categoria"));
   return over.length === 1 ? `${label} passou do limite em ${money(over[0].exceeded_cents)}.` : `${label} passaram do limite.`;
 }
 
 export function limitLine(item: Limit): string {
+  const projected = BigInt(item.spent_cents) + BigInt(item.pending_cents) - BigInt(item.limit_cents);
+  if (item.pending_cents > 0 && projected > 0n) return `Com o que falta revisar, passa ${money(projected)}`;
   if (item.exceeded_cents > 0) return `Passou ${money(item.exceeded_cents)}`;
   return item.remaining_cents > 0 ? `Restam ${money(item.remaining_cents)}` : "No limite";
 }

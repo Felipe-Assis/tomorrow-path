@@ -113,26 +113,28 @@ export default function Limites() {
       </EmptyState>}
       {ready && items.length > 0 && <>
         <section className="next-step" aria-labelledby="limits-next">
-          <div className="next-step__body"><h2 id="limits-next" className="next-step__title">Os limites contam só as saídas do mês, sem transferências</h2>
-            <p className="next-step__meta">Lançamentos para revisar aparecem à parte, até a revisão.</p>
+          <div className="next-step__body"><h2 id="limits-next" className="next-step__title">Definir o limite de outra categoria</h2>
+            <p className="next-step__meta">Só saídas do mês, sem transferências. A hachura inclui o que falta revisar.</p>
             <p className="money-status" role="status">{status}</p></div>
           <div className="next-step__actions"><Button ref={addButton} variant="primary" onClick={() => open()}>Definir limite</Button></div>
         </section>
         <ul className="money-list limits" aria-label={`Limites de ${label.name}`}>{items.map((item) => {
           const name = names.get(item.category_id) ?? "Categoria arquivada";
-          const total = Math.max(item.limit_cents, item.spent_cents) || 1;
+          const pending = Math.max(0, item.pending_cents);
+          const total = Math.max(item.limit_cents, Number(BigInt(item.spent_cents) + BigInt(pending))) || 1;
           const inside = Math.min(item.spent_cents, item.limit_cents);
           return <li key={item.category_id}>
             <div className="money-list__main">
               <span className="money-list__name">{name}</span>
-              <span className="tabular-nums">{money(item.spent_cents)} de {money(item.limit_cents)}</span>
+              <span className="tabular-nums">{money(item.spent_cents)} revisados de {money(item.limit_cents)}</span>
             </div>
             <Button variant="ghost" aria-label={`Editar o limite de ${name}`} onClick={() => open(item)}>Editar</Button>
-            <span className="limit-bar" role="img" aria-label={`${name}: ${money(item.spent_cents)} de ${money(item.limit_cents)}, ${limitLine(item).toLowerCase()}`}>
+            <span className="limit-bar" role="img" aria-label={`${name}: ${money(item.spent_cents)} revisados de ${money(item.limit_cents)}, ${money(pending)} para revisar, ${limitLine(item).toLowerCase()}`}>
               {inside > 0 && <span className="limit-bar__in" style={{ width: `${inside / total * 100}%` } as CSSProperties} />}
               {item.exceeded_cents > 0 && <span className="limit-bar__over" style={{ width: `${item.exceeded_cents / total * 100}%` } as CSSProperties} />}
+              {pending > 0 && <span className="limit-bar__over" style={{ width: `${pending / total * 100}%` } as CSSProperties} />}
             </span>
-            <span className="limits__line">{item.exceeded_cents > 0 && <Icon name="i-atencao" />}{limitLine(item)}</span>
+            <span className="limits__line">{(item.exceeded_cents > 0 || pending > 0) && <Icon name="i-atencao" />}{limitLine(item)}</span>
             {item.pending_cents !== 0 && <span className="money-note">{money(Math.abs(item.pending_cents))} para revisar</span>}
           </li>;
         })}</ul>

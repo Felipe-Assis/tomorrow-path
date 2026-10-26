@@ -159,10 +159,10 @@ export default function Contas() {
       </EmptyState>}
       {query.data && all.length > 0 && <>
         <section className="next-step" aria-labelledby="accounts-next">
-          <div className="next-step__body"><h2 id="accounts-next" className="next-step__title">Cada conta recebe os seus arquivos</h2>
-            <p className="next-step__meta">O saldo vale até a data ao lado dele.</p>
+          <div className="next-step__body"><h2 id="accounts-next" className="next-step__title">Adicionar uma conta ou cartão</h2>
+            <p className="next-step__meta">Cada conta recebe os seus arquivos. O saldo vale até a data ao lado dele.</p>
             <p className="money-status" role="status">{status}</p></div>
-          <div className="next-step__actions"><Button ref={addButton} variant="primary" onClick={add}>Adicionar conta</Button><ButtonLink to="/dinheiro/importar">Importar arquivo</ButtonLink></div>
+          <div className="next-step__actions"><Button ref={addButton} variant="primary" onClick={add}>Adicionar conta</Button><ButtonLink to="/dinheiro/importar">Importar da B3 ou da OKX</ButtonLink></div>
         </section>
         <div className="money-two">
           <section aria-labelledby="accounts-daily"><h2 id="accounts-daily">Contas e cartões</h2>

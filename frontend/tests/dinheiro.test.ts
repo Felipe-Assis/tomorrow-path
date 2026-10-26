@@ -45,9 +45,18 @@ describe("dinheiro", () => {
     expect(limitsHeadline(two, names, "outubro")).toBe("Restaurantes e Lazer passaram do limite.");
     expect(limitsHeadline([limits.items[1]], names, "outubro")).toBe("Nenhuma categoria passou do limite em outubro.");
     expect(limitsHeadline([], names, "outubro")).toBe("Nenhum limite em outubro.");
-    expect(limitLine(limits.items[0])).toBe("Passou R$ 212,40");
+    expect(limitLine(limits.items[0])).toBe("Com o que falta revisar, passa R$ 250,40");
     expect(limitLine(limits.items[1])).toBe("Restam R$ 119,78");
     expect(limitLine({ ...limits.items[1], remaining_cents: 0 })).toBe("No limite");
+  });
+
+  it("limite considera a revisão na fronteira e preserva centavos acima do inteiro seguro", () => {
+    const item = { ...limits.items[0], spent_cents: 0, exceeded_cents: 0, remaining_cents: 60000 };
+    const names = new Map([[5, "Restaurantes"]]);
+    expect(limitsHeadline([{ ...item, pending_cents: 60000 }], names, "outubro")).toBe("Nenhuma categoria passou do limite em outubro.");
+    expect(limitLine({ ...item, pending_cents: 60001 })).toBe("Com o que falta revisar, passa R$ 0,01");
+    expect(limitLine({ ...item, limit_cents: 0, spent_cents: Number.MAX_SAFE_INTEGER, pending_cents: 2 }))
+      .toBe("Com o que falta revisar, passa R$ 90.071.992.547.409,93");
   });
 
   it("regra em frase, com conta e faixa quando existem", () => {

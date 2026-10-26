@@ -9,12 +9,10 @@ import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
 import PageHeader from "../../../components/PageHeader";
-import { useAccounts, useCategories, useLimits, useRefreshMoney, useTransactions, type RulePreview } from "../api";
+import { useAccounts, useCategories, useLimits, useRefreshMoney, useTransactions, useTransactionPages, type RulePreview } from "../api";
 import { ledgerFilters, ledgerSearch, money, shiftMonth, shortDate, transactionsHeadline, type LedgerFilters, type Transaction } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
 import { Amount, categoryOptions, Details, RuleOffer, saveReview, State, TransactionSheet, type Offer } from "./parts";
-
-const PAGE = 100;
 
 export default function Lancamentos() {
   const location = useLocation();
@@ -22,14 +20,13 @@ export default function Lancamentos() {
   const filters = ledgerFilters(new URLSearchParams(location.search), currentMonth(new Date()));
   const { month } = filters;
   const label = monthLabel(parseMonth(month)!);
-  const [pages, setPages] = useState(1);
   const accounts = useAccounts();
   const categories = useCategories();
   const limits = useLimits(month);
   const pending = useTransactions({ month, review_state: "pendente", limit: 500, offset: 0 });
-  const ledger = useTransactions({
+  const ledger = useTransactionPages({
     month, review_state: filters.state === "revisar" ? "pendente" : filters.state === "revisados" ? "revisado" : null,
-    account_id: filters.accountId, category_id: filters.categoryId, limit: PAGE * pages, offset: 0,
+    account_id: filters.accountId, category_id: filters.categoryId,
   });
   const everything = useTransactions({ month, limit: 1, offset: 0 });
   const refresh = useRefreshMoney();
@@ -59,22 +56,23 @@ export default function Lancamentos() {
     if (focusQueue.current && current) { focusQueue.current = false; queueTitle.current?.focus(); }
   }, [current]);
   // Ao trocar de mês, a fila e as escolhas da revisão anterior não valem mais.
-  useEffect(() => { setDone(new Set()); setSkipped(new Set()); setOffer(null); setPages(1); }, [month]);
+  useEffect(() => { setDone(new Set()); setSkipped(new Set()); setOffer(null); }, [month]);
+  useEffect(() => { setDone(new Set()); }, [pending.dataUpdatedAt]);
 
   function setFilters(next: Partial<LedgerFilters>) {
     navigate({ search: `?${ledgerSearch({ ...filters, ...next })}` }, { replace: true });
-    setPages(1);
   }
 
   async function suggest(result: Transaction) {
     if (!result.rule_suggestion) return;
     const suggestion = result.rule_suggestion;
-    setOffer({ suggestion, total: null });
+    setOffer({ suggestion, total: null, preview: null, key: `${result.id}-${result.revision}` });
     try {
       const preview = await postJson<RulePreview>("/api/money/category-rules/preview", { rule: suggestion, limit: 500 });
-      setOffer((previous) => previous?.suggestion === suggestion ? { suggestion, total: preview.items.filter((item) => item.transaction_id !== result.id).length } : previous);
+      const items = preview.items.filter((item) => item.transaction_id !== result.id);
+      setOffer((previous) => previous?.suggestion === suggestion ? { ...previous, total: items.length, preview: { ...preview, items } } : previous);
     } catch {
-      setOffer((previous) => previous?.suggestion === suggestion ? { suggestion, total: 0 } : previous);
+      setOffer((previous) => previous?.suggestion === suggestion ? { ...previous, total: 0 } : previous);
     }
   }
 
@@ -103,7 +101,7 @@ export default function Lancamentos() {
   }
 
   const flow = limits.data?.flow;
-  const sub = flow ? `Entradas ${money(flow.entradas_cents)} · Saídas ${money(flow.saidas_cents)}${flow.saidas_pendentes_cents ? ` · ${money(Math.abs(flow.saidas_pendentes_cents))} para revisar` : ""}` : undefined;
+  const sub = flow ? `Entradas revisadas ${money(flow.entradas_cents)} · Saídas revisadas ${money(flow.saidas_cents)}${flow.saidas_pendentes_cents ? ` · ${money(Math.abs(flow.saidas_pendentes_cents))} para revisar` : ""}` : undefined;
   const options = current && categories.data ? categoryOptions(current, categories.data) : [];
   const position = current ? (pending.data?.items.filter((item) => !done.has(item.id)).findIndex((item) => item.id === current.id) ?? 0) + 1 : 0;
   const rows = ledger.data?.items ?? [];
@@ -122,7 +120,7 @@ export default function Lancamentos() {
         Os lançamentos chegam pela importação do extrato ou da fatura. A leitura dos arquivos dos bancos ainda não está disponível.
       </EmptyState>}
       {ready && everything.data.total > 0 && <>
-        {offer && <RuleOffer offer={offer} names={names} onDone={(text) => {
+        {offer && <RuleOffer key={offer.key} offer={offer} names={names} onDone={(text) => {
           setOffer(null);
           if (text) { setStatus(text); void refresh(); }
           queueTitle.current?.focus();
@@ -192,12 +190,13 @@ export default function Lancamentos() {
                 onClick={() => { returnFocus.current = null; setEditing(item); }}>{item.review_state === "pendente" ? "Revisar" : "Editar"}</Button></td>
             </tr>)}</tbody>
           </table></div> : ledger.data && <p>Nenhum lançamento com estes filtros.</p>}
-          {ledger.data && ledger.data.total > rows.length && <Button onClick={() => setPages((value) => value + 1)}>Ver mais lançamentos</Button>}
+          {ledger.hasNextPage && <Button disabled={ledger.isFetching} onClick={() => void ledger.fetchNextPage()}>Ver mais lançamentos</Button>}
         </section>
       </>}
     </div>
     {editing && categories.data && accounts.data && <TransactionSheet item={editing} categories={categories.data} accounts={accounts.data} returnFocus={returnFocus} onClose={() => setEditing(null)}
       saved={(result, text) => {
+        setDone((previous) => { const next = new Set(previous); next.delete(result.id); return next; });
         setStatus(text);
         // Revisado com o filtro "Para revisar", a linha some: o foco vai para o título da lista.
         if (filters.state !== "todos") returnFocus.current = () => ledgerTitle.current;

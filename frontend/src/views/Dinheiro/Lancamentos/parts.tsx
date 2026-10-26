@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon, type IconName } from "../../../app/Icons";
 import Button from "../../../components/Button";
-import { applyRule, previewRule, type RulePreview } from "../api";
+import { applyRule, previewRule, useRefreshMoney, type RulePreview } from "../api";
 import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
 import { Pill, Sheet, SheetActions } from "../shared";
 
@@ -54,25 +54,37 @@ export function categoryOptions(item: Transaction, categories: Category[]): Cate
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
-export interface Offer { suggestion: RuleDraft; total: number | null }
+export interface Offer { suggestion: RuleDraft; total: number | null; preview: RulePreview | null; key: string }
 
 export function RuleOffer({ offer, names, onDone }: { offer: Offer; names: Map<number, string>; onDone: (status: string | null) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const total = offer.total ?? 0;
+  const [savedRule, setSavedRule] = useState<Rule | null>(null);
+  const [approved, setApproved] = useState<RulePreview | null>(null);
+  const [changed, setChanged] = useState(false);
+  const refresh = useRefreshMoney();
+  const total = approved?.items.length ?? offer.total ?? 0;
   async function create() {
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const rule = await postJson<Rule>("/api/money/category-rules", offer.suggestion);
+      const rule = savedRule ?? await postJson<Rule>("/api/money/category-rules", offer.suggestion);
+      setSavedRule(rule);
+      void refresh();
       let applied = 0;
       if (total > 0) {
-        const preview: RulePreview = await previewRule(rule.id);
-        if (preview.total > 0) applied = await applyRule(preview);
+        const preview = approved ?? await previewRule(rule.id);
+        setApproved(preview);
+        // IDs e revisões fazem parte da aprovação, mesmo quando a contagem é igual.
+        const same = preview.items.length === offer.preview?.items.length && preview.items.every((item) =>
+          offer.preview?.items.some((old) => old.transaction_id === item.transaction_id && old.expected_revision === item.expected_revision));
+        if (!approved && !same) { setChanged(true); return; }
+        if (preview.items.length > 0) applied = await applyRule(preview);
       }
       onDone(applied ? `Regra criada e aplicada a ${plural(applied, "lançamento", "lançamentos")}.` : "Regra criada.");
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : "Não foi possível criar a regra. Tente de novo.");
+      if (failure instanceof ApiError && failure.status === 409) { setApproved(null); setChanged(false); }
     } finally { setBusy(false); }
   }
   return <section className="rule-offer" aria-labelledby="rule-offer-title">
@@ -80,9 +92,10 @@ export function RuleOffer({ offer, names, onDone }: { offer: Offer; names: Map<n
     <p>{ruleSentence(offer.suggestion, names.get(offer.suggestion.category_id) ?? "a categoria escolhida", null)}</p>
     <p className="money-note">{offer.total === null ? "Conferindo quantos lançamentos para revisar entram nela…"
       : total > 0 ? `${plural(total, "lançamento", "lançamentos")} para revisar também ${total === 1 ? "entra" : "entram"} nela.` : "Nenhum outro lançamento para revisar entra nela agora."}</p>
+    {changed && <p className="notice notice--attention"><Icon name="i-atencao" />Os lançamentos mudaram. Confira o alcance e confirme a aplicação.</p>}
     {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
     <div className="review__actions">
-      <Button variant="secondary" aria-disabled={busy || offer.total === null || undefined} onClick={() => { if (offer.total !== null) void create(); }}>{total > 0 ? "Criar regra e aplicar" : "Criar regra"}</Button>
+      <Button variant="secondary" aria-disabled={busy || offer.total === null || undefined} onClick={() => { if (offer.total !== null) void create(); }}>{savedRule ? approved ? changed ? "Confirmar aplicação" : "Tentar aplicação de novo" : "Tentar prévia de novo" : total > 0 ? "Criar regra e aplicar" : "Criar regra"}</Button>
       <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) onDone(null); }}>Agora não</Button>
     </div>
   </section>;

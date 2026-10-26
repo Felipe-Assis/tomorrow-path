@@ -4,6 +4,7 @@
 // das WPs 1.3 a 1.5, e a tela diz isso em vez de oferecer um botão que não faz nada.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { NavLink } from "react-router-dom";
 import { ApiError, postFile } from "../../../api/client";
 import type { components } from "../../../api/types";
 import { useSettings } from "../../../api/settings";
@@ -13,7 +14,7 @@ import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts } from "../api";
 import { importHeadline, money, plural, shiftMonth, shortDate, type Account } from "../model";
-import { FieldError, LoadState, MoneyNav } from "../shared";
+import { FieldError, LoadState } from "../shared";
 
 type Preview = components["schemas"]["InvestmentImportPreview"];
 type B3Result = components["schemas"]["BatchResult"];
@@ -131,7 +132,10 @@ export default function Importar() {
   return <>
     <PageHeader kicker={`Mês · ${monthLabel(parseMonth(today)!).full}`} title={title} long />
     <div className="money">
-      <MoneyNav />
+      <nav className="money-nav" aria-label="Telas do mês"><ul>
+        <li><NavLink className="money-nav__link" to={`/mes/${today}`}>Calendário</NavLink></li>
+        <li><NavLink className="money-nav__link" to="/dinheiro/importar">Importação</NavLink></li>
+      </ul></nav>
       <LoadState queries={[accounts]} what="as contas" staleTitle="Contas desatualizadas" />
       {result && <section className="next-step" aria-labelledby="import-done">
         <div className="next-step__body"><h2 id="import-done" className="next-step__title">{result.text}</h2>
@@ -139,7 +143,7 @@ export default function Importar() {
         <div className="next-step__actions"><ButtonLink variant="primary" to="/dinheiro/investimentos">Ver investimentos</ButtonLink><Button onClick={reset}>Importar outro arquivo</Button></div>
       </section>}
       {accounts.data && !result && !preview && <>
-        <fieldset className="import-kinds">
+        <fieldset className="import-kinds" disabled={busy}>
           <legend>O que você vai importar</legend>
           {([["b3", "Relatório mensal da B3", "Excel da Área do Investidor"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["banco", "Extrato ou fatura do banco", "OFX, CSV ou PDF"]] as const).map(([value, label, hint]) =>
             <label key={value} className="money-check"><input type="radio" name="source" value={value} checked={source === value} onChange={() => { setSource(value); setAccountId(""); setFile(null); setErrors({}); setError(""); }} /><span>{label} <span className="money-note">· {hint}</span></span></label>)}
@@ -156,16 +160,16 @@ export default function Importar() {
           </div> : <form ref={form} className="import-form" onSubmit={askPreview} noValidate aria-busy={busy}>
             <h2>{source === "b3" ? "Relatório mensal da B3" : "Arquivo da OKX"}</h2>
             {usable.length > 1 && <div className="field"><label className="field__label" htmlFor="import-account">Conta</label>
-              <select id="import-account" className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
+              <select id="import-account" disabled={busy} className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
                 {usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select></div>}
             {usable.length === 1 && <p className="money-note">Vai para a conta {account!.name}.</p>}
             {source === "b3" && <div className="field"><label className="field__label" htmlFor="import-month">Mês do relatório</label>
-              <input id="import-month" name="month" className="field__control" type="month" value={month} max={today} aria-invalid={Boolean(errors.month) || undefined} aria-describedby={errors.month ? "import-month-error" : "import-month-hint"} onChange={(event) => setMonth(event.target.value)} />
+              <input id="import-month" disabled={busy} name="month" className="field__control" type="month" value={month} max={today} aria-invalid={Boolean(errors.month) || undefined} aria-describedby={errors.month ? "import-month-error" : "import-month-hint"} onChange={(event) => setMonth(event.target.value)} />
               <p id="import-month-hint" className="field__hint">O relatório consolidado chega no começo do mês seguinte.</p>
               <FieldError id="import-month-error" message={errors.month} /></div>}
             <div className="field"><label className="field__label" htmlFor="import-file">{source === "b3" ? "Arquivo do relatório" : "Arquivo CSV"}</label>
-              <input id="import-file" name="file" className="field__control" type="file" accept={source === "b3" ? ".xlsx" : ".csv"} aria-invalid={Boolean(errors.file) || undefined} aria-describedby={errors.file ? "import-file-error" : undefined} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+              <input id="import-file" disabled={busy} name="file" className="field__control" type="file" accept={source === "b3" ? ".xlsx" : ".csv"} aria-invalid={Boolean(errors.file) || undefined} aria-describedby={errors.file ? "import-file-error" : undefined} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
               <FieldError id="import-file-error" message={errors.file} /></div>
             <p className="money-note">Nada é gravado antes de você conferir a prévia. {last}</p>
             {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}

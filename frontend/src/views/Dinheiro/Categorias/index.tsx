@@ -103,8 +103,8 @@ export default function Categorias() {
       </EmptyState>}
       {query.data && all.length > 0 && <>
         <section className="next-step" aria-labelledby="categories-next">
-          <div className="next-step__body"><h2 id="categories-next" className="next-step__title">Categoria nova vale para os próximos lançamentos</h2>
-            <p className="next-step__meta">Arquivar não muda os lançamentos que já têm a categoria.</p>
+          <div className="next-step__body"><h2 id="categories-next" className="next-step__title">Adicionar uma categoria</h2>
+            <p className="next-step__meta">Categoria nova vale para os próximos lançamentos. Arquivar preserva os anteriores.</p>
             <p className="money-status" role="status">{status}</p></div>
           <div className="next-step__actions"><Button ref={addButton} variant="primary" onClick={() => open()}>Adicionar categoria</Button></div>
         </section>

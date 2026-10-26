@@ -1,6 +1,6 @@
 // Consultas de Dinheiro com as chaves do 03 §7 (['money', ...]). Toda escrita invalida a família
 // inteira e o calendário do Mês, que lê os mesmos lançamentos.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { postJson, request } from "../../api/client";
 import type { components } from "../../api/types";
 import type { Account, Category, Limits, Rule, Transaction } from "./model";
@@ -22,7 +22,6 @@ export function useTransactions(params: Record<string, string | number | null>) 
     queryKey: ["money", "transactions", params],
     queryFn: () => request<TransactionPage>(`/api/money/transactions?${search}`),
     retry: false,
-    placeholderData: (previous) => previous,
   });
 }
 
@@ -32,6 +31,21 @@ export function useRefreshMoney() {
     client.invalidateQueries({ queryKey: ["money"] }),
     client.invalidateQueries({ queryKey: ["calendar"] }),
   ]);
+}
+
+export function useTransactionPages(params: Record<string, string | number | null>) {
+  return useInfiniteQuery({
+    queryKey: ["money", "transaction-pages", params],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => {
+      const search = new URLSearchParams({ limit: "100", offset: String(pageParam) });
+      for (const [key, value] of Object.entries(params)) if (value !== null) search.set(key, String(value));
+      return request<TransactionPage>(`/api/money/transactions?${search}`);
+    },
+    getNextPageParam: (last) => last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
+    select: (data) => ({ ...data.pages[0], items: data.pages.flatMap((page) => page.items) }),
+    retry: false,
+  });
 }
 
 /** Prévia do alcance e aplicação aos lançamentos para revisar aprovados (03 §4.1 e §6). */

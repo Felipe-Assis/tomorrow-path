@@ -9,7 +9,7 @@ import "./Dinheiro.css";
 
 const pages = [
   ["contas", "Contas"], ["lancamentos", "Lançamentos"], ["categorias", "Categorias"], ["regras", "Regras"],
-  ["limites", "Limites"], ["investimentos", "Investimentos"], ["importar", "Importar"],
+  ["limites", "Limites"], ["investimentos", "Investimentos"],
 ] as const;
 
 export function MoneyNav() {

@@ -7,12 +7,12 @@ import { investmentSettings } from "./investimentos-data";
 interface Write { method: string; path: string; body: unknown }
 
 /** API simulada com estado: as telas de Dinheiro leem e gravam sem banco real nem dado do dono. */
-async function mockMoney(page: Page, options: { empty?: boolean; fail?: string } = {}) {
+async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; rows?: Transaction[] } = {}) {
   const writes: Write[] = [];
   const state = {
     accounts: options.empty ? [] : structuredClone(accounts),
     categories: options.empty ? [] : structuredClone(categories),
-    transactions: options.empty ? [] as Transaction[] : transactions(),
+    transactions: options.empty ? [] as Transaction[] : options.rows ?? transactions(),
     rules: options.empty ? [] : structuredClone(rules),
     limits: options.empty ? { ...limits, items: [] } : structuredClone(limits),
   };
@@ -69,6 +69,7 @@ async function mockMoney(page: Page, options: { empty?: boolean; fail?: string }
         && (!q.get("account_id") || t.account_id === Number(q.get("account_id")))
         && (!q.get("category_id") || t.category_id === Number(q.get("category_id"))));
       const limit = Number(q.get("limit") ?? 200), offset = Number(q.get("offset") ?? 0);
+      if (limit > 500) return json(route, { code: "invalid_limit", message: "Use até 500 lançamentos por página." }, 422);
       return json(route, { items: items.slice(offset, offset + limit), total: items.length, limit, offset });
     }
     if (path.startsWith("/money/transactions/") && method === "PATCH") {
@@ -121,6 +122,153 @@ async function mockMoney(page: Page, options: { empty?: boolean; fail?: string }
 }
 
 const screens = ["contas", "lancamentos", "categorias", "regras", "limites", "importar"] as const;
+
+async function correctionOffer(page: Page) {
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const queue = page.getByRole("region", { name: "Para revisar" });
+  await queue.getByLabel("Categoria").selectOption({ label: "Restaurantes" });
+  await queue.getByRole("button", { name: "Marcar como revisado" }).click();
+  const offer = page.getByRole("region", { name: "Criar regra" });
+  await expect(offer).toContainText("1 lançamento para revisar também entra");
+  return offer;
+}
+
+for (const change of ["seleção", "revisão"] as const) {
+  test(`regressão A1: mudança de ${change} exige confirmar a nova prévia`, async ({ page }) => {
+    const writes = await mockMoney(page);
+    const offer = await correctionOffer(page);
+    const items = change === "seleção"
+      ? [{ transaction_id: 14, expected_revision: 1 }, { transaction_id: 999, expected_revision: 1 }]
+      : [{ transaction_id: 14, expected_revision: 2 }];
+    await page.route("**/api/money/category-rules/preview", (route) => route.fulfill({ json: { rule_id: 70, expected_revision: 1, items, total: items.length, limit: 500, offset: 0 } }));
+    await offer.getByRole("button", { name: "Criar regra e aplicar" }).click();
+    await expect(offer).toContainText("Os lançamentos mudaram");
+    expect(writes.filter((w) => w.path === "/money/category-rules/apply")).toHaveLength(0);
+    await offer.getByRole("button", { name: "Confirmar aplicação" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Regra criada" })).toBeVisible();
+    expect(writes.filter((w) => w.path === "/money/category-rules")).toHaveLength(1);
+    expect(writes.find((w) => w.path === "/money/category-rules/apply")?.body).toMatchObject({ transactions: items });
+  });
+}
+
+test("regressão A2: mês em carregamento não permite revisar a fila anterior", async ({ page }) => {
+  const writes = await mockMoney(page);
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Faltam 4");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/money/transactions?**", async (route) => {
+    if (new URL(route.request().url()).searchParams.get("month") === "2026-09") await held;
+    await route.fallback();
+  });
+  try {
+    await page.getByRole("button", { name: "Mês anterior", exact: true }).click();
+    await expect(page).toHaveURL(/mes=2026-09/);
+    await expect(page.getByRole("button", { name: "Marcar como revisado" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).not.toContainText("Faltam 4");
+    expect(writes.filter((w) => w.method === "PATCH")).toHaveLength(0);
+  } finally { release(); }
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("setembro");
+});
+
+test("regressão M1: devolver um lançamento revisado restaura a fila", async ({ page }) => {
+  await mockMoney(page);
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const queue = page.getByRole("region", { name: "Para revisar" });
+  await queue.getByRole("button", { name: "Marcar como revisado" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Faltam 3");
+  await page.getByRole("button", { name: "Editar PAG*JOSEMARIA" }).click();
+  await page.getByRole("button", { name: "Voltar para revisar" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Faltam 4");
+  await expect(queue).toContainText("PAG*JOSEMARIA");
+});
+
+test("regressão M2: abre o lançamento 501 com páginas aceitas pela API", async ({ page }) => {
+  const rows = Array.from({ length: 501 }, (_, i) => ({ ...transactions()[0], id: i + 1000, description_original: `Compra ${i + 1}`, review_state: "revisado" as const }));
+  await mockMoney(page, { rows });
+  const requests: URL[] = [];
+  page.on("request", (request) => { if (request.url().includes("/money/transactions?")) requests.push(new URL(request.url())); });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  for (let i = 0; i < 5; i++) {
+    await page.getByRole("button", { name: "Ver mais lançamentos" }).click();
+    await expect(page.getByRole("button", { name: `Editar Compra ${Math.min((i + 2) * 100, 501)}`, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Editar Compra 501", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Compra 501");
+  expect(requests.every((url) => Number(url.searchParams.get("limit")) <= 500)).toBe(true);
+  expect(requests.some((url) => Number(url.searchParams.get("offset")) > 0)).toBe(true);
+});
+
+test("regressão M3: a leitura congela a fonte, o mês e o arquivo", async ({ page }) => {
+  await mockMoney(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/investments/imports/b3/preview?**", async (route) => { await held; await route.fallback(); });
+  await page.goto("/dinheiro/importar");
+  await page.getByLabel("Arquivo do relatório").setInputFiles({ name: "relatorio.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("planilha fictícia") });
+  await page.getByRole("button", { name: "Ver a prévia" }).click();
+  try {
+    await expect(page.getByRole("radio", { name: /Arquivo da OKX/ })).toBeDisabled();
+    await expect(page.getByLabel("Mês do relatório")).toBeDisabled();
+    await expect(page.getByLabel("Arquivo do relatório")).toBeDisabled();
+  } finally { release(); }
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("lidos no relatório");
+});
+
+test("regressão M4: retoma a prévia sem duplicar a regra salva", async ({ page }) => {
+  const writes = await mockMoney(page);
+  let fail = true;
+  await page.route("**/api/money/category-rules/preview", (route) => fail
+    ? route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Não foi possível ler a prévia." } })
+    : route.fallback());
+  await page.goto("/dinheiro/regras");
+  await page.getByRole("button", { name: "Nova regra", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("A descrição tem").fill("AMAZON");
+  await dialog.getByLabel("Categoria", { exact: true }).selectOption({ label: "Lazer" });
+  await dialog.getByRole("button", { name: "Salvar regra" }).click();
+  await expect(dialog).toContainText("Regra salva");
+  fail = false;
+  await dialog.getByRole("button", { name: "Tentar prévia de novo" }).click();
+  await dialog.getByRole("button", { name: "Aplicar a 1 lançamento", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes.filter((w) => w.path === "/money/category-rules")).toHaveLength(1);
+});
+
+test("regressão M4: oferta repete só a aplicação quando ela falha", async ({ page }) => {
+  const writes = await mockMoney(page);
+  const offer = await correctionOffer(page);
+  let fail = true;
+  await page.route("**/api/money/category-rules/apply", (route) => fail
+    ? route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Não foi possível aplicar." } })
+    : route.fallback());
+  await offer.getByRole("button", { name: "Criar regra e aplicar" }).click();
+  await expect(offer.getByRole("alert")).toBeVisible();
+  fail = false;
+  await offer.getByRole("button", { name: "Tentar aplicação de novo" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Regra criada" })).toBeVisible();
+  expect(writes.filter((w) => w.path === "/money/category-rules")).toHaveLength(1);
+});
+
+test("design: limite avisa quando o gasto para revisar ultrapassa o teto", async ({ page }) => {
+  await mockMoney(page);
+  await page.route("**/api/money/limits?**", (route) => route.fulfill({ json: {
+    ...limits, items: [{ ...limits.items[0], spent_cents: 0, pending_cents: 81240, remaining_cents: 60000, exceeded_cents: 0 }],
+  } }));
+  await page.goto("/dinheiro/limites?mes=2026-10");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Restaurantes pode passar do limite");
+  await expect(page.getByText("Com o que falta revisar, passa R$ 212,40", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Restaurantes:/ })).toHaveAccessibleName(/para revisar/);
+});
+
+test("design: importação usa navegação do mês", async ({ page }) => {
+  await mockMoney(page);
+  await page.goto("/dinheiro/importar");
+  await expect(page.getByRole("navigation", { name: "Telas de dinheiro" })).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Telas do mês" });
+  await expect(nav.getByRole("link", { name: "Importação" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Calendário" })).toHaveAttribute("href", "/mes/2026-10");
+});
 const FORBIDDEN = /\b(marcos?|modo|rituais?|folga|coube|couberam|palco|protagonista|manchete|próximo passo|pede atenção|com erro|esperaram|transaç(ão|ões)|despesas?|receitas?|pendentes?|sem dado|undefined|null|NaN)\b/i;
 
 test.beforeEach(async ({ page }) => {
@@ -159,7 +307,7 @@ test("lista do mês mostra sinal, estorno, câmbio, parcela e transferência sem
   await expect(ledger).toContainText("Parcela");
   await expect(ledger.getByRole("row", { name: /PAGAMENTO FATURA/ })).toContainText("Transferência");
   await expect(ledger.getByRole("row", { name: /PAGAMENTO FATURA/ })).not.toContainText("+R$");
-  await expect(page.locator(".headline__sub")).toContainText("Entradas R$ 12.400,00");
+  await expect(page.locator(".headline__sub")).toContainText("Entradas revisadas R$ 12.400,00");
   await page.getByLabel("Situação").selectOption({ label: "Para revisar" });
   await expect(page).toHaveURL(/estado=revisar/);
   await expect(ledger.getByRole("row")).toHaveCount(5);
@@ -225,7 +373,7 @@ test("categorias: saídas e entradas, filha sob a mãe, criar e renomear", async
 test("regras: frase, desligar, nova regra e aplicar aos lançamentos para revisar", async ({ page }) => {
   const writes = await mockMoney(page);
   await page.goto("/dinheiro/regras");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("As regras deram categoria a 41 de 57 lançamentos de outubro.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("41 lançamentos de outubro ganharam categoria por regra.");
   await expect(page.getByRole("list", { name: "Regras" })).toContainText("Sempre que a descrição tiver “UBER”, usar Transporte.");
   await expect(page.getByRole("list", { name: "Regras" })).toContainText("Nasceu de uma correção");
   const off = page.getByRole("listitem").filter({ hasText: "OFICINA" });
@@ -249,8 +397,8 @@ test("limites: quem passou, quanto resta, definir com revisão e erro do servido
   await page.goto("/dinheiro/limites?mes=2026-10");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Restaurantes passou do limite em R$ 212,40.");
   const list = page.getByRole("list", { name: "Limites de outubro" });
-  await expect(list).toContainText("R$ 812,40 de R$ 600,00");
-  await expect(list).toContainText("Passou R$ 212,40");
+  await expect(list).toContainText("R$ 812,40 revisados de R$ 600,00");
+  await expect(list).toContainText("Com o que falta revisar, passa R$ 250,40");
   await expect(list).toContainText("Restam R$ 119,78");
   await expect(list).toContainText("R$ 38,00 para revisar");
   await page.getByRole("button", { name: "Definir limite" }).click();
