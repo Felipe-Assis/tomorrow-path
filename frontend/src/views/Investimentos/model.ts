@@ -1,0 +1,67 @@
+import type { components } from "../../api/types";
+
+export type Overview = components["schemas"]["OverviewOut"];
+export type Position = components["schemas"]["CurrentPositionOut"];
+export type HistoryPoint = components["schemas"]["HistoryPoint"];
+export type Asset = components["schemas"]["AssetOut"];
+
+export function money(cents: number | null | undefined): string {
+  if (cents == null) return "sem dado";
+  const whole = BigInt(cents);
+  const abs = whole < 0n ? -whole : whole;
+  return `${whole < 0n ? "−" : ""}R$\u00a0${(abs / 100n).toLocaleString("pt-BR")},${String(abs % 100n).padStart(2, "0")}`;
+}
+
+export function decimalInput(value: string, places: number): string | null {
+  const pattern = new RegExp(`^(?:\\d+|\\d{1,3}(?:\\.\\d{3})+)(?:,\\d{1,${places}})?$`);
+  if (!pattern.test(value.trim())) return null;
+  const result = value.trim().replaceAll(".", "").replace(",", ".");
+  return result.length <= 24 ? result : null;
+}
+
+export function dollars(value: string | null): string {
+  if (value === null) return "sem dado";
+  const [integer, fraction = ""] = value.split(".");
+  return `US$\u00a0${BigInt(integer).toLocaleString("pt-BR")},${fraction.padEnd(2, "0")}`;
+}
+
+export function day(iso: string, today: string): string {
+  const date = iso.slice(0, 10);
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}${date.slice(0, 4) === today.slice(0, 4) ? "" : `/${date.slice(0, 4)}`}`;
+}
+
+export function month(iso: string): string {
+  const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(`${iso}T12:00:00Z`));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+export function source(position: Position, data: Overview): string {
+  const account = data.summary.accounts.find(item => item.account_id === position.account_id);
+  const date = day(position.as_of, data.summary.as_of);
+  const file = account?.custodian === "DriveWealth" ? "extrato da conta internacional do Inter" : account?.custodian === "B3" ? "arquivo da B3" : account?.custodian === "OKX" ? "arquivo da OKX" : "arquivo da conta";
+  const origin = position.origin === "manual" ? `à mão, ${date}` : position.origin === "arquivo" ? `${file}, posição de ${date}` : position.origin === "api" ? `leitura da ${account?.custodian ?? "conta"}, posição de ${date}` : `calculado pelos movimentos até ${date}`;
+  const prices = { "b3-consolidado": "arquivo da B3", "drivewealth-extrato": "extrato da conta internacional do Inter", okx: "OKX", tiingo: "Tiingo", bcb: "Banco Central", manual: "à mão", nenhuma: "sem fonte" };
+  const price = position.price_date ? ` · preço de ${day(position.price_date, data.summary.as_of)} (${position.price_source ? prices[position.price_source] : "sem fonte"})` : "";
+  const fx = position.fx_date ? ` · ${position.fx_source === "ptax" ? "PTAX" : "USDT-BRL"} de ${day(position.fx_date, data.summary.as_of)}` : "";
+  return `${origin}${price}${fx}${position.quality === "estimada" ? " · estimado" : ""}`;
+}
+
+export function sumKnown(values: (number | null)[]): number | null {
+  if (!values.length || values.some(value => value === null)) return null;
+  const total = values.reduce<bigint>((sum, value) => sum + BigInt(value!), 0n);
+  return total > BigInt(Number.MAX_SAFE_INTEGER) || total < BigInt(Number.MIN_SAFE_INTEGER) ? null : Number(total);
+}
+
+const groups = ["Tesouro Direto", "Ações e ETFs no Brasil", "FIIs", "Renda fixa", "Ações e ETFs nos EUA", "REITs nos EUA", "Cripto", "Outros"] as const;
+export function allocation(data: Overview) {
+  const keyed = data.positions.map(position => {
+    const asset = data.assets.find(item => item.id === position.asset_id);
+    const account = data.summary.accounts.find(item => item.account_id === position.account_id);
+    const label = account?.custodian === "OKX" ? "Cripto" : position.kind === "tesouro" ? "Tesouro Direto" : position.kind === "renda_fixa" ? "Renda fixa" : position.kind === "fii" ? "FIIs" : position.kind === "reit" ? "REITs nos EUA" : asset?.market === "eua" ? "Ações e ETFs nos EUA" : ["acao", "etf"].includes(position.kind) ? "Ações e ETFs no Brasil" : "Outros";
+    return { position, label };
+  });
+  return groups.flatMap(label => {
+    const positions = keyed.filter(item => item.label === label).map(item => item.position);
+    return positions.length ? [{ label, positions, cents: sumKnown(positions.map(item => item.vale_hoje_cents)) }] : [];
+  });
+}

@@ -12,6 +12,7 @@ import Calendario from "../views/Mes/Calendario";
 import { currentMonth, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
 import Ajustes from "../views/Ajustes";
+import Investimentos from "../views/Investimentos";
 import "./routes.css";
 
 interface Placeholder {
@@ -111,7 +112,7 @@ const placeholders: Placeholder[] = [
 
 /** Na ordem do 03 §7; o /ano/:year fica reservado para a V1, sem tela vazia navegável. */
 export const mvpPaths = [
-  "/hoje", "/hoje/encerrar", "/semana", "/mes/:month",
+  "/hoje", "/hoje/encerrar", "/semana", "/mes/:month", "/dinheiro/investimentos",
   ...placeholders.map((item) => item.path).filter((path) => !["/hoje", "/hoje/encerrar", "/semana"].includes(path)),
 ];
 
@@ -157,11 +158,12 @@ export default function AppRoutes() {
       <Route path="/mes" element={<CurrentMonth />} />
       <Route path="/mes/:month" element={<MonthView />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
+      <Route path="/dinheiro/investimentos" element={<Investimentos />} />
       {placeholders.map((item) => (
         <Route
           key={item.path}
           path={item.path}
-          element={item.path === "/tempo/tarefas" ? <TasksView /> : item.path === "/salas" ? <Salas /> : item.path === "/ajustes" ? <Ajustes /> : <PlaceholderView item={item} />}
+          element={item.path === "/tempo/tarefas" ? <TasksView /> : item.path === "/salas" ? <Salas /> : item.path === "/ajustes" ? <Ajustes /> : <PlaceholderView item={item}>{item.path === "/dinheiro/contas" && <ButtonLink to="/dinheiro/investimentos">Ver investimentos</ButtonLink>}</PlaceholderView>}
         />
       ))}
       <Route path="*" element={<NotFound />} />

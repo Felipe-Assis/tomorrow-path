@@ -6,7 +6,7 @@ decimal com ponto (`DecimalText`): float é recusado na validação. Valor sem d
 """
 
 from datetime import date
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -287,3 +287,24 @@ class SummaryOut(BaseModel):
     total: Totals
     accounts: list[AccountSummary]
     kinds: list[KindSummary]
+
+
+class HistoryPoint(BaseModel):
+    as_of: date
+    source: Literal["positions", "month_close"]
+    summary: SummaryOut
+
+
+class StakingIncome(BaseModel):
+    month_cents: Cents | None
+    year_cents: Cents | None
+    last_on: date | None
+    source: Literal["okx:csv:funding"] = "okx:csv:funding"
+
+
+class OverviewOut(BaseModel):
+    summary: SummaryOut
+    positions: list[CurrentPositionOut]
+    assets: list[AssetOut]
+    history: list[HistoryPoint]
+    staking: StakingIncome

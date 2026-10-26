@@ -396,6 +396,7 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 | `/semana` | Revisão F-24, fase 2; data/etapa na URL. |
 | `/mes/:month` | Fechamento F-17, primeira tela útil da fase 1. |
 | `/ano/:year` | Reservada ao almanaque F-43/V1; sem tela vazia navegável no MVP. |
+| `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
 | `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. |
 | `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. |
 | `/metas`, `/metas/:id`, `/metas/areas`, `/listas/:id` | Metas, custos, listas finitas e marcos. |

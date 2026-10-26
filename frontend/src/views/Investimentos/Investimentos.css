@@ -1,0 +1,56 @@
+/* Composição de docs/design/drafts/investimentos.html; casca e folha usam as primitivas existentes. */
+.investments, .investments__main { display: grid; gap: var(--space-5); min-width: 0; }
+.investments__refresh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.investments__money, .investments__facts, .investments__number, .investments__allocation-button b, .investments__table { font-variant-numeric: tabular-nums; }
+.investments__number { display: inline; min-height: var(--target-min); min-width: var(--target-min); background: transparent; color: inherit; border: 0; padding: var(--space-1); font: inherit; text-decoration: underline dotted; text-underline-offset: var(--space-1); cursor: pointer; }
+.investments__source { display: block; color: var(--fg-muted); font-size: var(--step--1); overflow-wrap: anywhere; }
+.investments__support { display: grid; gap: var(--space-6); min-width: 0; }
+.investments__support > section { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
+.investments__support h2 { font-size: var(--step-1); }
+.investments__support h3 { font-family: var(--font-sans); font-size: var(--step--1); font-weight: var(--weight-medium); margin-top: var(--space-3); }
+.investments__allocation ul, .investments__positions { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-4); }
+.investments__positions li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); }
+.investments__allocation-button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); align-items: center; width: 100%; min-height: var(--target-min); border: 0; padding: var(--space-2) 0; background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.investments__bar { height: var(--space-2); background: var(--surface-3); border-radius: var(--radius-full); margin-bottom: var(--space-2); }
+.investments__bar span { display: block; width: var(--share); height: 100%; border-radius: var(--radius-full); background: var(--data-1); }
+.investments__facts { margin: 0; }
+.investments__facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-2); border-bottom: var(--line-width) solid var(--border); }
+.investments__facts dd { margin: 0; }
+.investments__international { display: grid; gap: var(--space-2); }
+.investments__history { min-width: 0; }
+.investments__legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.investments__legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.investments__key { width: var(--space-5); border-top: var(--line-strong) solid var(--data-1); }
+.investments__key--saved { border-color: var(--data-2); border-top-style: dashed; }
+.investments__band, .investments__key--band { fill: color-mix(in srgb, var(--data-1) 16%, transparent); background: color-mix(in srgb, var(--data-1) 16%, transparent); }
+.investments__key--band { border: 0; height: var(--space-3); }
+.investments__plot { position: relative; height: 250px; margin-block: var(--space-3); }
+.investments__plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.investments__grid { stroke: var(--data-grid); stroke-width: 1; }
+.investments__line { stroke: var(--data-1); stroke-width: 3; fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.investments__line--saved { stroke: var(--data-2); stroke-width: 2; stroke-dasharray: 6 4; }
+.investments__dot { fill: var(--data-1); }
+.investments__guide { stroke: var(--fg-muted); stroke-width: 1; stroke-dasharray: 2 4; }
+.investments__chart-hit { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; cursor: pointer; }
+.investments__axis { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--fg-muted); font-size: var(--step--1); }
+.investments__axis span:last-child { text-align: right; }
+.investments__chart-detail { margin-top: var(--space-4); font-size: var(--step--1); min-height: 64px; }
+.investments__table { margin-block: var(--space-3); }
+.investments__table summary { cursor: pointer; min-height: var(--target-min); min-width: var(--target-min); padding: var(--space-3); }
+.investments__table-scroll { overflow: auto; max-width: 100%; }
+.investments__table table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+.investments__table caption { text-align: left; padding: var(--space-3); }
+.investments__table th, .investments__table td { padding: var(--space-3); border-bottom: var(--line-width) solid var(--border); text-align: left; }
+.investments__table td { white-space: nowrap; }
+.investments__dialog .sheet { display: grid; gap: var(--space-4); }
+.investments__dialog .sheet h2 { overflow-wrap: anywhere; }
+@media (min-width: 1024px) {
+  .investments__support { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .investments__allocation { grid-row: span 2; }
+  .investments__sources { grid-column: 1 / -1; }
+}
+@media (max-width: 719px) {
+  .investments__plot { height: 210px; }
+  .investments__history .stage__frame { padding: var(--space-3); }
+  .investments__table th, .investments__table td { padding: var(--space-2); }
+}

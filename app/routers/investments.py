@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.models.investments import (
     AssetIn,
@@ -15,6 +15,7 @@ from app.models.investments import (
     MovementIn,
     MovementOut,
     MovementPage,
+    OverviewOut,
     PositionOut,
     PriceIn,
     PriceOut,
@@ -26,6 +27,7 @@ from app.services.investments import (
     checked_write,
     movements,
     numeric_errors,
+    overview,
     positions,
     valuation,
 )
@@ -116,3 +118,11 @@ def put_price(body: PriceIn, con: Db) -> PriceOut:
 def get_summary(con: Db, as_of: date | None = None) -> SummaryOut:
     with numeric_errors():
         return valuation.summary(con, on=as_of or today())
+
+
+@router.get("/overview")
+def get_overview(con: Db, response: Response, as_of: date | None = None) -> OverviewOut:
+    response.headers["Cache-Control"] = "no-store"
+    with numeric_errors():
+        con.execute("BEGIN")
+        return overview.overview(con, on=as_of or today())

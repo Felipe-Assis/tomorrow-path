@@ -732,6 +732,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investments/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview_api_investments_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/time/habits": {
         parameters: {
             query?: never;
@@ -2376,6 +2393,20 @@ export interface components {
              */
             status: "ok";
         };
+        /** HistoryPoint */
+        HistoryPoint: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "positions" | "month_close";
+            summary: components["schemas"]["SummaryOut"];
+        };
         /** InstallmentLink */
         InstallmentLink: {
             /** Installment Id */
@@ -3110,6 +3141,17 @@ export interface components {
             /** Target */
             target: number;
         };
+        /** OverviewOut */
+        OverviewOut: {
+            summary: components["schemas"]["SummaryOut"];
+            /** Positions */
+            positions: components["schemas"]["CurrentPositionOut"][];
+            /** Assets */
+            assets: components["schemas"]["AssetOut"][];
+            /** History */
+            history: components["schemas"]["HistoryPoint"][];
+            staking: components["schemas"]["StakingIncome"];
+        };
         /** PaceResult */
         PaceResult: {
             /**
@@ -3717,6 +3759,21 @@ export interface components {
          * @enum {string}
          */
         Source: "ofx" | "csv" | "xlsx" | "pdf" | "api" | "manual";
+        /** StakingIncome */
+        StakingIncome: {
+            /** Month Cents */
+            month_cents: number | null;
+            /** Year Cents */
+            year_cents: number | null;
+            /** Last On */
+            last_on: string | null;
+            /**
+             * Source
+             * @default okx:csv:funding
+             * @constant
+             */
+            source: "okx:csv:funding";
+        };
         /** StateEvent */
         StateEvent: {
             /** Id */
@@ -9430,6 +9487,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_overview_api_investments_overview_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
                 };
             };
             /** @description Bad Request */
