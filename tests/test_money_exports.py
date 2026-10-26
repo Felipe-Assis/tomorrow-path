@@ -4,14 +4,18 @@ import csv
 import io
 import json
 from contextlib import closing
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import openpyxl
 import pytest
+from fastapi import HTTPException
 
 from app.db import get_conn
+from app.services.money.exports import xlsx_value
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
+from tests.test_money_api import post
 
 client = money_client
 db_path = money_db_path
@@ -116,6 +120,51 @@ def test_xlsx_refuses_lossy_text_csv_preserves_it(client, db_path, value):
     with ZipFile(io.BytesIO(response.content)) as archive:
         rows = list(csv.DictReader(io.StringIO(archive.read("account.csv").decode("utf-8-sig"))))
         assert rows[0]["name"] == value
+
+
+@pytest.mark.parametrize(
+    "char",
+    ["\x00", "\x01", "\x0b", "\x0c", "\x1f", "\ufffe", "\uffff"],
+    ids=["nul", "soh", "vt", "ff", "us", "fffe", "ffff"],
+)
+def test_xlsx_rejects_xml_illegal_category_text(client, char, caplog):
+    name = f"x{char}y"
+    post(client, "/api/money/categories", {"name": name, "type": "despesa"})
+    response = client.get("/api/exports?format=xlsx")
+    assert response.status_code == 422
+    assert response.json()["code"] == "xlsx_text_limit"
+    assert "CSV" in response.json()["message"]
+    assert name not in response.text + caplog.text
+    response = client.get("/api/exports?format=csv")
+    assert response.status_code == 200
+    with ZipFile(io.BytesIO(response.content)) as archive:
+        rows = list(csv.DictReader(io.StringIO(archive.read("category.csv").decode("utf-8-sig"))))
+        assert rows[-1]["name"] == name
+
+
+@pytest.mark.parametrize("char", ["\ud800", "\udfff"], ids=["high", "low"])
+def test_xlsx_rejects_surrogates_before_serialization(char):
+    with pytest.raises(HTTPException) as error:
+        xlsx_value(f"x{char}y")
+    assert error.value.status_code == 422
+    assert error.value.detail["code"] == "xlsx_text_limit"
+
+
+def test_xlsx_xml_character_boundaries_round_trip(client):
+    name = "x\t\n\r\x20\ud7ff\ue000\ufffd\U00010000\U0010ffffy"
+    post(client, "/api/money/categories", {"name": name, "type": "despesa"})
+    response = client.get("/api/exports?format=xlsx")
+    assert response.status_code == 200
+    with ZipFile(io.BytesIO(response.content)) as archive:
+        for member in archive.namelist():
+            if member.endswith(".xml"):
+                ElementTree.fromstring(archive.read(member))
+    workbook = openpyxl.load_workbook(io.BytesIO(response.content))
+    try:
+        # O leitor XML normaliza CR para LF.
+        assert list(workbook["category"].values)[-1][1] == name.replace("\r", "\n")
+    finally:
+        workbook.close()
 
 
 def test_export_uses_one_snapshot_during_concurrent_write(db_path):

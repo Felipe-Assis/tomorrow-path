@@ -165,3 +165,7 @@ Decidida pelo dono em 26/10/2026 (`docs/orquestracao/briefs/it7-consolidacao.md`
 
 - Nunca imprima, registre ou cole `os.environ` (nem tracebacks que o mostrem). Teste parametrizado usa IDs curtos (`ids=`) para o pytest não estourar `PYTEST_CURRENT_TEST` no Windows, o que fez um traceback mostrar o ambiente.
 - Se uma saída mostrar um segredo, pare, avise o coordenador só com o NOME da variável e apague os arquivos onde ela ficou.
+
+## Arquivos auxiliares sempre autorizados (26/10/2026)
+
+Registrar o router em `app/main.py`, a entrada da própria tela em `frontend/src/app/routes.tsx`, testes próprios novos, a migração na lista do `init_db` (número provisório; o coordenador renumera) e `openapi.json`/`types.ts` regenerados. Registre no relatório.
