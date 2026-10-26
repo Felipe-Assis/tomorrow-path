@@ -1,0 +1,142 @@
+"""Hoje (F-22): o resumo da 2.11 ampliado com agenda, tarefas, fatura e a última abertura.
+
+`GET /rituals/today` só lê (03 §6); a abertura é gravada por `POST /rituals/today/visit`.
+"""
+
+import sqlite3
+from collections.abc import Sequence
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel
+
+from app.db import write_tx
+from app.models.sleep import TodayOut
+from app.services.money.invoices import get_invoice
+from app.services.time.sleep import today_snapshot
+from core.time.capacity import Event
+
+
+class AgendaEvent(BaseModel):
+    """Evento com hora vindo da agenda; a 2.1 entrega os do Google já sem cancelados e recusados."""
+
+    title: str
+    start: AwareDatetime
+    end: AwareDatetime | None
+    transparent: bool = False
+
+
+class TodayTask(BaseModel):
+    id: int
+    title: str
+    area_id: int | None
+    area_name: str | None
+    planned_on: date | None
+    due_on: date | None
+    state: Literal["aberta", "feita", "largada"]
+    estimate_min: int | None
+    done_at: datetime | None
+    revision: int
+
+
+class TodayInvoice(BaseModel):
+    id: int
+    account_name: str
+    closes_on: date
+    due_on: date
+    total_cents: int
+    payment_status: Literal["desconhecido", "em_aberto", "parcial", "paga"]
+
+
+class TodayView(TodayOut):
+    calendar_connected: bool
+    events: list[AgendaEvent]
+    tasks: list[TodayTask]
+    carried: list[TodayTask]
+    invoices: list[TodayInvoice]
+    previous_open_on: date | None
+    close_state: Literal["rascunho", "encerrado"] | None
+
+
+TASK_SELECT = (
+    "SELECT t.*, a.name AS area_name FROM task t LEFT JOIN life_area a ON a.id = t.area_id"
+)
+
+
+def task_rows(con: sqlite3.Connection, where: str, values: Sequence[object]) -> list[TodayTask]:
+    rows = con.execute(f"{TASK_SELECT} WHERE {where} ORDER BY t.planned_on, t.id", values)
+    return [TodayTask.model_validate(dict(row)) for row in rows]
+
+
+def _invoices(con: sqlite3.Connection, day: date) -> list[TodayInvoice]:
+    # Fecha hoje, ou já fechou e ainda não venceu (dados-do-dia, D7).
+    rows = con.execute(
+        "SELECT i.id, a.name FROM invoice i JOIN account a ON a.id = i.account_id"
+        " WHERE i.closes_on <= ? AND i.due_on >= ? ORDER BY i.due_on, i.id",
+        (day.isoformat(), day.isoformat()),
+    ).fetchall()
+    result = []
+    for row in rows:
+        invoice = get_invoice(con, row["id"])
+        if invoice.payment_status == "paga":
+            continue
+        result.append(
+            TodayInvoice(
+                id=invoice.id,
+                account_name=row["name"],
+                closes_on=invoice.closes_on,
+                due_on=invoice.due_on,
+                total_cents=invoice.items_total_cents,
+                payment_status=invoice.payment_status,
+            )
+        )
+    return result
+
+
+def previous_open(con: sqlite3.Connection, day: date) -> date | None:
+    row = con.execute("SELECT last_on, previous_on FROM day_visit WHERE id=1").fetchone()
+    if row is None:
+        return None
+    value = row["previous_on"] if row["last_on"] == day.isoformat() else row["last_on"]
+    return date.fromisoformat(value) if value else None
+
+
+def record_visit(con: sqlite3.Connection, day: date) -> date | None:
+    with write_tx(con):
+        before = previous_open(con, day)
+        con.execute(
+            "INSERT INTO day_visit(id,last_on,previous_on) VALUES (1,?,NULL)"
+            " ON CONFLICT(id) DO UPDATE SET previous_on=day_visit.last_on, last_on=excluded.last_on"
+            " WHERE day_visit.last_on <> excluded.last_on",
+            (day.isoformat(),),
+        )
+    return before
+
+
+def today_view(
+    con: sqlite3.Connection,
+    day: date,
+    *,
+    events: Sequence[AgendaEvent] = (),
+    calendar_connected: bool = False,
+) -> TodayView:
+    busy = [
+        Event(e.start, e.end, e.transparent) for e in events if e.end is None or e.end > e.start
+    ]
+    snapshot = today_snapshot(con, day, events=busy, calendar_coverage=calendar_connected)
+    close = con.execute("SELECT state FROM day_close WHERE local_date=?", (day.isoformat(),))
+    close_row = close.fetchone()
+    return TodayView(
+        **snapshot.model_dump(),
+        calendar_connected=calendar_connected,
+        events=sorted(events, key=lambda e: e.start),
+        tasks=task_rows(
+            con,
+            "t.planned_on=? AND t.state IN ('aberta','feita')",
+            (day.isoformat(),),
+        ),
+        carried=task_rows(con, "t.planned_on<? AND t.state='aberta'", (day.isoformat(),)),
+        invoices=_invoices(con, day),
+        previous_open_on=previous_open(con, day),
+        close_state=close_row["state"] if close_row else None,
+    )

@@ -23,6 +23,7 @@ from app.routers.money_limits import router as money_limits_router
 from app.routers.money_rules import router as money_rules_router
 from app.routers.money_transfers import router as money_transfers_router
 from app.routers.rituals_calendar import router as calendar_router
+from app.routers.rituals_day import router as rituals_day_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
 from app.routers.settings import router as settings_router
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(investment_imports_router)
     app.include_router(time_habits.router)
     app.include_router(time_sleep.router)
+    app.include_router(rituals_day_router)
     app.include_router(pauses.router)
     app.include_router(goals.router)
     app.include_router(goals_fit.router)
