@@ -1,9 +1,17 @@
 import type { Settings } from "../../../api/settings";
 import { Icon } from "../../../app/Icons";
+import { ButtonLink } from "../../../components/Button";
 
-const names: Record<string, string> = { b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", band: "Pulseira", mcp: "MCP" };
+const names: Record<string, string> = { b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", band: "Pulseira", mcp: "Claude (MCP)" };
 export const integrationName = (name: string) => names[name] ?? name;
-export const date = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso));
+export function date(iso: string) {
+  const value = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  const year = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", year: "numeric" });
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit",
+    ...(year.format(value) === year.format(new Date()) ? {} : { year: "numeric" as const }),
+  }).format(value);
+}
 export function lastRead(iso: string | null) {
   if (!iso) return "Nenhuma leitura registrada";
   const time = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -19,15 +27,17 @@ export default function Integracoes({ settings }: { settings: Settings }) {
       </section>)}
     </div>
     {settings.integrations.map(item => {
-      const future = !["b3", "inter"].includes(item.name);
-      const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Desligada";
+      const future = !["b3", "inter", "okx"].includes(item.name);
+      const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Nenhum arquivo importado";
       return <article id={`integration-${item.name}`} key={item.name} className="ajustes__integration" aria-labelledby={`title-${item.name}`}>
         <h3 id={`title-${item.name}`}>{integrationName(item.name)}</h3>
-        <p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{future ? item.name === "google" ? "Chega na fase 2" : "Chega na V1" : status}</p>
-        {item.name === "okx" && item.detail === "arquivo" && item.last_success_at && <p>Histórico por arquivo CSV · {status}</p>}
-        {!future && <p>{item.name === "b3" ? "Por arquivo da Área do Investidor" : "Saldo informado à mão"}</p>}
+        <p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{future ? "Ainda não disponível" : status}</p>
+        {item.name === "okx" && <p>Histórico por arquivo CSV</p>}
+        {item.name === "okx" && <p className="muted">Atualização automática: ainda não disponível.</p>}
+        {!future && item.name !== "okx" && <p>{item.name === "b3" ? "Por arquivo da Área do Investidor" : "Saldo informado à mão"}</p>}
         {!future && <p>{item.position_as_of ? `Posição de ${date(item.position_as_of)}` : "Posição sem dado"}</p>}
         <p className="muted">{lastRead(item.last_success_at)}</p>
+        {!future && <ButtonLink to="/dinheiro/importar">Importar um arquivo {item.name === "inter" ? "do Inter" : item.name === "b3" ? "da B3" : "da OKX"}</ButtonLink>}
       </article>;
     })}
   </section>;

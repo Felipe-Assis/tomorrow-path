@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-26T12:00:00Z"));
   let settings = {
     reading_reader_id: 1, revision: 1, money_forecasts: [], theme: "light",
     keyboard_shortcuts: true, sidebar_state: "full", sidebar_side: "left", reserve_target_cents: null,
@@ -86,14 +87,14 @@ test("trilho automático anuncia a barra recolhida em 768 px", async ({ page }, 
 });
 
 for (const theme of ["Dia", "Noite"]) {
-  test(`Ajustes tem fontes, datas, fases, axe e alvos de toque (${theme})`, async ({ page }, info) => {
+  test(`Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque (${theme})`, async ({ page }, info) => {
     await page.goto("/ajustes");
     await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
-    await expect(page.getByText("Posição de 23/10/2026", { exact: true })).toBeVisible();
-    await expect(page.getByText("Última leitura em 23/10/2026 às 08:38", { exact: true })).toBeVisible();
-    await expect(page.getByText("Chega na fase 2", { exact: true })).toBeVisible();
-    expect(await page.getByText("Chega na V1", { exact: true }).count()).toBe(4);
+    await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
+    await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
+    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(4);
+    await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

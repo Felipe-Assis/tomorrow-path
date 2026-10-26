@@ -20,7 +20,7 @@ export default function Exportar() {
   }
   return <section id="exportar" className="ajustes__section" aria-labelledby="export-title"><h2 id="export-title">Exportar</h2>
     <p className="muted">Baixe os dados em CSV ou Excel. Senhas e chaves não entram no arquivo.</p>
-    <div className="ajustes__choices" role="group" aria-label="Formato da exportação">{[["csv", "CSV"], ["xlsx", "Excel"]].map(([value, label]) => <Button key={value} disabled={busy} aria-pressed={format === value} onClick={() => setFormat(value)}>{label}</Button>)}</div>
+    <fieldset className="segmented"><legend className="visually-hidden">Formato da exportação</legend>{[["csv", "CSV"], ["xlsx", "Excel"]].map(([value, label]) => <button type="button" className="segmented__option" key={value} aria-disabled={busy} aria-pressed={format === value} onClick={() => { if (!busy) setFormat(value); }}>{label}</button>)}</fieldset>
     <Button disabled={busy} onClick={() => void exportData()}>{busy ? "Preparando arquivo…" : "Exportar dados"}</Button><p role="status">{message}</p>
   </section>;
 }
