@@ -21,6 +21,7 @@ from app.db import _MIGRATIONS, get_conn, init_db
 from app.main import create_app
 from app.routers.time_habits import get_today
 from app.settings import Settings
+from core.time.habits import multiplier
 
 HOJE = date(2026, 10, 24)
 H = {"X-TomorrowPath": "1"}
@@ -240,6 +241,69 @@ def test_mudar_frequencia_no_mesmo_dia_troca_o_segmento_de_hoje(client, tmp_path
     assert segmentos == [{"start": dia(0), "n": 2, "d": 7}]
 
 
+def test_mudar_frequencia_no_meio_do_periodo_mantem_as_marcas(client, relogio, tmp_path):
+    # Revisão 2.4 M1: 3×/semana com a meta já batida; passar para 4×/semana não apaga as marcas
+    # do período aberto. O segmento novo começa no início desse período; os fechados ficam.
+    relogio["hoje"] = HOJE - timedelta(days=11)
+    habito = criar(client, frequency_n=3, frequency_days=7)
+    relogio["hoje"] = HOJE
+    for offset in (-4, -3, -2):
+        url = f"/api/time/habits/{habito['id']}/records/{dia(offset)}"
+        assert client.put(url, json={"result": "feito"}, headers=H).status_code == 200
+    antes = lista(client)["habits"][0]
+    assert antes["open_period"] == {"start": dia(-4), "end": dia(2), "done": 3, "target": 3}
+    response = client.patch(
+        f"/api/time/habits/{habito['id']}",
+        json={"expected_revision": antes["revision"], "frequency_n": 4, "frequency_days": 7},
+        headers=H,
+    )
+    assert response.status_code == 200, response.text
+    depois = response.json()
+    assert depois["open_period"] == {"start": dia(-4), "end": dia(2), "done": 3, "target": 4}
+    assert depois["strength"] == antes["strength"]
+    with closing(get_conn(tmp_path / "test.db")) as con:
+        row = con.execute("SELECT frequency_segments, period_anchor FROM habit").fetchone()
+    assert json.loads(row[0]) == [
+        {"start": dia(-11), "n": 3, "d": 7},
+        {"start": dia(-4), "n": 4, "d": 7},
+    ]
+    assert row[1] == dia(-4)
+    # Quando o período fecha, as três marcas entram: x = 3/4.
+    relogio["hoje"] = HOJE + timedelta(days=3)
+    m7 = multiplier(4, 7) ** 7
+    assert lista(client)["habits"][0]["strength"] == pytest.approx((1 - m7) * 0.75, abs=1e-12)
+
+
+def test_mudar_de_semanal_para_diario_comeca_hoje_sem_punir_o_periodo(client, relogio, tmp_path):
+    # Reagrupar o período aberto como dias diários puniria os dias de descanso (ADR-09).
+    relogio["hoje"] = HOJE - timedelta(days=4)
+    habito = criar(client, frequency_n=3, frequency_days=7)
+    relogio["hoje"] = HOJE
+    response = client.patch(
+        f"/api/time/habits/{habito['id']}",
+        json={"expected_revision": habito["revision"], "frequency_n": 1, "frequency_days": 1},
+        headers=H,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["missed_in_row"] == 0
+    with closing(get_conn(tmp_path / "test.db")) as con:
+        segmentos = json.loads(con.execute("SELECT frequency_segments FROM habit").fetchone()[0])
+    assert segmentos == [{"start": dia(-4), "n": 3, "d": 7}, {"start": dia(0), "n": 1, "d": 1}]
+
+
+def test_criar_com_inicio_no_passado_e_recusado(client):
+    # Revisão 2.4 M3: o cadastro não simula faltas anteriores (03 §5.2); a API é contrato da 2.6.
+    response = client.post(
+        "/api/time/habits", json={"name": "Caminhada", "start_date": dia(-5)}, headers=H
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "before_today"
+    futuro = client.post(
+        "/api/time/habits", json={"name": "Leitura", "start_date": dia(2)}, headers=H
+    )
+    assert futuro.status_code == 201
+
+
 def test_editar_com_revisao_vencida_da_conflito(client):
     habito = criar(client)
     ok = client.patch(
@@ -328,8 +392,10 @@ def test_pausa_e_retomada_no_mesmo_dia(client):
     assert nova.status_code == 201
 
 
-def test_pausas_nao_se_sobrepoem(client):
-    habito = criar(client, start_date=dia(-30))
+def test_pausas_nao_se_sobrepoem(client, relogio):
+    relogio["hoje"] = HOJE - timedelta(days=30)
+    habito = criar(client)
+    relogio["hoje"] = HOJE
     primeira = client.post(
         "/api/pauses",
         json={"habit_id": habito["id"], "start_date": dia(-20), "end_date": dia(-10)},

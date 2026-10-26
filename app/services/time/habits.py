@@ -43,7 +43,9 @@ def pause_view(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def habit_view(con: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, Any]:
+def _inputs(
+    con: sqlite3.Connection, row: sqlite3.Row
+) -> tuple[dict[date, str], list[sqlite3.Row], list[Pause], list[Segment]]:
     records = {
         date.fromisoformat(r["local_date"]): r["result"]
         for r in con.execute(
@@ -64,6 +66,11 @@ def habit_view(con: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[s
         Segment(start=date.fromisoformat(s["start"]), n=s["n"], d=s["d"])
         for s in json.loads(row["frequency_segments"])
     ]
+    return records, pause_rows, pauses, segments
+
+
+def habit_view(con: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, Any]:
+    records, pause_rows, pauses, segments = _inputs(con, row)
     result = habit_strength(segments=segments, records=records, pauses=pauses, today=today)
 
     def paused(day: date) -> bool:
@@ -120,6 +127,8 @@ def _blank(value: Any) -> Any:
 
 def create_habit(con: sqlite3.Connection, data: dict[str, Any], today: date) -> dict[str, Any]:
     start = data.get("start_date") or today
+    if start < today:
+        raise api_error(422, "before_today", "O hábito começa hoje ou numa data futura.")
     n, d = data["frequency_n"], data["frequency_days"]
     segments = [{"start": start.isoformat(), "n": n, "d": d}]
     stamp = now_utc()
@@ -182,11 +191,12 @@ def update_habit(
             )
         if (n, d) != (row["frequency_n"], row["frequency_days"]):
             segments = json.loads(row["frequency_segments"])
-            # Segmento que ainda não começou é trocado; senão, o novo vale a partir de hoje.
-            if date.fromisoformat(segments[-1]["start"]) >= today:
-                segments[-1] = {**segments[-1], "n": n, "d": d}
+            start = _new_segment_start(con, row, d, today)
+            # Segmento que começaria no mesmo dia (ou ainda não começou) é trocado.
+            if date.fromisoformat(segments[-1]["start"]) >= start:
+                segments[-1] = {**segments[-1], "start": start.isoformat(), "n": n, "d": d}
             else:
-                segments.append({"start": today.isoformat(), "n": n, "d": d})
+                segments.append({"start": start.isoformat(), "n": n, "d": d})
             values.update(
                 frequency_n=n,
                 frequency_days=d,
@@ -201,6 +211,20 @@ def update_habit(
                 (*values.values(), now_utc(), habit_id),
             )
     return get_habit(con, habit_id, today)
+
+
+def _new_segment_start(con: sqlite3.Connection, row: sqlite3.Row, d: int, today: date) -> date:
+    """Início do segmento da frequência nova.
+
+    Com um período flexível aberto, o segmento novo começa nele: as marcas desse período passam a
+    contar para o alvo novo, e os períodos fechados ficam intactos (ADR-09). Para diário, começa
+    hoje: reagrupar o período aberto em dias puniria os dias de descanso que ele permitia.
+    """
+    records, _, pauses, segments = _inputs(con, row)
+    period = habit_strength(segments=segments, records=records, pauses=pauses, today=today)
+    if d > 1 and period.open_period is not None:
+        return period.open_period.start
+    return today
 
 
 def put_record(
