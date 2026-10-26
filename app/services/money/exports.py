@@ -3,13 +3,18 @@
 import csv
 import io
 import json
+import re
 import sqlite3
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook
-from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 from app.errors import api_error
+
+# Complemento dos caracteres permitidos em XML 1.0, incluindo surrogates e U+FFFE/U+FFFF.
+XML_ILLEGAL_CHARACTERS_RE = re.compile(
+    r"[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]"
+)
 
 # Lista explícita: novas tabelas precisam ser avaliadas antes de sair do banco.
 EXPORT_TABLES = (
@@ -120,7 +125,7 @@ def export_data(con: sqlite3.Connection, fmt: str) -> bytes:
 
 def xlsx_value(value: object) -> object:
     value = spreadsheet_value(value)
-    if isinstance(value, str) and (len(value) > 32767 or ILLEGAL_CHARACTERS_RE.search(value)):
+    if isinstance(value, str) and (len(value) > 32767 or XML_ILLEGAL_CHARACTERS_RE.search(value)):
         raise api_error(422, "xlsx_text_limit", "Há texto incompatível com XLSX. Exporte em CSV.")
     if isinstance(value, int) and abs(value) > 999999999999999:
         return str(value)

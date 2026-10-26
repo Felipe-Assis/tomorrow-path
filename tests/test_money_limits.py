@@ -129,6 +129,53 @@ def test_parent_consumption_refund_and_revision(client, db_path):
     assert client.get("/api/money/limits?month=2026-10").json()["items"] == []
 
 
+@pytest.mark.parametrize("operation", ["put", "delete"])
+def test_stale_limit_after_recreation(client, operation):
+    cat = category(client)
+    url = f"/api/money/limits/2026-10/{cat}"
+    assert put_limit(client, cat, 100).json()["revision"] == 1
+    assert client.delete(url + "?expected_revision=1", headers=HEADERS).status_code == 204
+    assert client.get("/api/money/limits?month=2026-10").json()["items"] == []
+    recreated = put_limit(client, cat, 300)
+    assert recreated.status_code == 200
+    if operation == "put":
+        stale = put_limit(client, cat, 200, revision=1)
+    else:
+        stale = client.delete(url + "?expected_revision=1", headers=HEADERS)
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "revision_conflict"
+    assert client.get("/api/money/limits?month=2026-10").json()["items"] == [recreated.json()]
+    revision = recreated.json()["revision"]
+    updated = put_limit(client, cat, 400, revision=revision)
+    assert updated.status_code == 200
+    revision = updated.json()["revision"]
+    assert client.delete(url + f"?expected_revision={revision}", headers=HEADERS).status_code == 204
+
+
+@pytest.mark.parametrize("deleted", ["parent", "child"])
+def test_deleted_limit_does_not_block_hierarchy(client, deleted):
+    parent = category(client)
+    child = category(client)
+    removed, active = (parent, child) if deleted == "parent" else (child, parent)
+    assert put_limit(client, removed, 100).status_code == 200
+    assert (
+        client.delete(
+            f"/api/money/limits/2026-10/{removed}?expected_revision=1", headers=HEADERS
+        ).status_code
+        == 204
+    )
+    assert put_limit(client, active, 200).status_code == 200
+    patch(client, f"/api/money/categories/{child}", {"parent_id": parent, "expected_revision": 1})
+    assert put_limit(client, removed, 300).json()["code"] == "limit_overlap"
+    assert (
+        client.delete(
+            f"/api/money/limits/2026-10/{active}?expected_revision=1", headers=HEADERS
+        ).status_code
+        == 204
+    )
+    assert put_limit(client, removed, 300).status_code == 200
+
+
 @pytest.mark.parametrize("amount", [-1, 0.5, True, "100", 9007199254740992])
 def test_invalid_limit_amount(client, amount):
     assert put_limit(client, category(client), amount).status_code == 422

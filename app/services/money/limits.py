@@ -36,7 +36,9 @@ def month_limits(con: sqlite3.Connection, month: str) -> LimitsOut:
         total = month_totals(entry for _, entry in entries)
         items = []
         for row in con.execute(
-            "SELECT * FROM monthly_limit WHERE month = ? ORDER BY category_id", (month,)
+            "SELECT * FROM monthly_limit WHERE month = ? AND deleted_at IS NULL"
+            " ORDER BY category_id",
+            (month,),
         ):
             ids = {row["category_id"]} | {
                 child[0]
@@ -71,11 +73,13 @@ def set_limit(con: sqlite3.Connection, month: str, category_id: int, body: Limit
     current = fetch_one(
         con, "SELECT * FROM monthly_limit WHERE month = ? AND category_id = ?", month, category_id
     )
-    if body.expected_revision != (0 if current is None else current["revision"]):
+    expected = 0 if current is None or current["deleted_at"] is not None else current["revision"]
+    if body.expected_revision != expected:
         raise api_error(409, "revision_conflict", "O limite mudou desde a última leitura.")
     if fetch_one(
         con,
-        "SELECT 1 FROM monthly_limit WHERE month = ? AND (category_id = ? OR category_id IN"
+        "SELECT 1 FROM monthly_limit WHERE month = ? AND deleted_at IS NULL"
+        " AND (category_id = ? OR category_id IN"
         " (SELECT id FROM category WHERE parent_id = ?))",
         month,
         category["parent_id"],
@@ -85,7 +89,7 @@ def set_limit(con: sqlite3.Connection, month: str, category_id: int, body: Limit
     con.execute(
         "INSERT INTO monthly_limit(month,category_id,limit_cents) VALUES(?,?,?)"
         " ON CONFLICT(month,category_id) DO UPDATE SET limit_cents=excluded.limit_cents,"
-        " revision=monthly_limit.revision+1, updated_at=?",
+        " revision=monthly_limit.revision+1, deleted_at=NULL, updated_at=?",
         (month, category_id, body.limit_cents, now_iso()),
     )
     return next(item for item in month_limits(con, month).items if item.category_id == category_id)
@@ -95,7 +99,7 @@ def delete_limit(con: sqlite3.Connection, month: str, category_id: int, revision
     open_months(con, {month})
     current = fetch_one(
         con,
-        "SELECT revision FROM monthly_limit WHERE month=? AND category_id=?",
+        "SELECT revision FROM monthly_limit WHERE month=? AND category_id=? AND deleted_at IS NULL",
         month,
         category_id,
     )
@@ -103,7 +107,13 @@ def delete_limit(con: sqlite3.Connection, month: str, category_id: int, revision
         raise api_error(404, "not_found", "Limite não encontrado.")
     if current["revision"] != revision:
         raise api_error(409, "revision_conflict", "O limite mudou desde a última leitura.")
-    con.execute("DELETE FROM monthly_limit WHERE month=? AND category_id=?", (month, category_id))
+    # A revisão sobrevive à exclusão para não validar uma aba anterior à recriação.
+    timestamp = now_iso()
+    con.execute(
+        "UPDATE monthly_limit SET deleted_at=?, updated_at=?, revision=revision+1"
+        " WHERE month=? AND category_id=?",
+        (timestamp, timestamp, month, category_id),
+    )
 
 
 def get_settings(con: sqlite3.Connection) -> MoneySettingsOut:
