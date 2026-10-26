@@ -1,0 +1,153 @@
+"""Faturas e vínculos explícitos (03 §4.1 e §6; ADR-04)."""
+
+from datetime import date
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
+
+from app.models.money import Cents, Month, Strict, TransactionOut, not_null
+
+PositiveCents = Annotated[Cents, Field(gt=0)]
+PositiveId = Annotated[StrictInt, Field(gt=0)]
+
+
+class InvoiceIn(Strict):
+    account_id: PositiveId
+    competence_month: Month
+    closes_on: date | None = None
+    due_on: date | None = None
+    informed_total_cents: Cents | None = None
+    previous_balance_cents: Cents | None = None
+    informed_adjustments_cents: Cents | None = None
+    statement_status: Literal["aberta", "fechada"] = "aberta"
+
+
+class InvoicePatch(Strict):
+    expected_revision: PositiveId
+    closes_on: date | None = None
+    due_on: date | None = None
+    informed_total_cents: Cents | None = None
+    previous_balance_cents: Cents | None = None
+    informed_adjustments_cents: Cents | None = None
+    statement_status: Literal["aberta", "fechada"] | None = None
+    reconcile: bool = False
+
+    _required = field_validator("closes_on", "due_on", "statement_status", mode="before")(not_null)
+
+
+class TransferIn(Strict):
+    from_account_id: PositiveId
+    to_account_id: PositiveId
+    amount_cents: PositiveCents
+    out_transaction_id: PositiveId | None = None
+    in_transaction_id: PositiveId | None = None
+    invoice_id: PositiveId | None = None
+    kind: Literal["propria", "pagamento_fatura"] = "propria"
+    transfer_id: PositiveId | None = None
+    expected_revision: PositiveId | None = None
+    leg_revisions: dict[int, PositiveId]
+
+    @model_validator(mode="after")
+    def links(self) -> Self:
+        if self.from_account_id == self.to_account_id:
+            raise ValueError("Contas distintas são necessárias.")
+        legs = {i for i in (self.out_transaction_id, self.in_transaction_id) if i is not None}
+        if not legs or not legs.issubset(self.leg_revisions):
+            raise ValueError("Informe ao menos uma ponta e suas revisões.")
+        if self.transfer_id is not None and self.expected_revision is None:
+            raise ValueError("Informe a revisão da transferência.")
+        if (self.kind == "pagamento_fatura") != (self.invoice_id is not None):
+            raise ValueError("Pagamento precisa identificar a fatura.")
+        return self
+
+
+class TransferOut(BaseModel):
+    id: int
+    from_account_id: int
+    to_account_id: int
+    amount_cents: Cents
+    out_transaction_id: int | None
+    in_transaction_id: int | None
+    invoice_id: int | None
+    kind: Literal["propria", "pagamento_fatura"]
+    state: Literal["proposta", "confirmada"]
+    revision: int
+
+
+class TransferSuggestion(BaseModel):
+    from_account_id: int
+    to_account_id: int
+    amount_cents: Cents
+    out_transaction_id: int | None
+    in_transaction_id: int | None
+    reason: Literal["par", "investimento", "pagamento_fatura"]
+
+
+class InvoiceOut(BaseModel):
+    id: int
+    account_id: int
+    competence_month: str
+    closes_on: date
+    due_on: date
+    informed_total_cents: Cents | None
+    previous_balance_cents: Cents | None
+    informed_adjustments_cents: Cents | None
+    statement_status: Literal["aberta", "fechada"]
+    reconciled_at: str | None
+    revision: int
+    paid_cents: Cents
+    remaining_cents: Cents | None
+    payment_status: Literal["desconhecido", "em_aberto", "parcial", "paga"]
+    items_total_cents: Cents
+    old_installments_cents: Cents
+    new_purchases_cents: Cents
+    other_items_cents: Cents
+    items: list[TransactionOut]
+    payments: list[TransferOut]
+
+
+class InstallmentLink(Strict):
+    installment_id: PositiveId
+    transaction_id: PositiveId
+    expected_revision: PositiveId
+
+
+class PurchasePatch(Strict):
+    expected_revision: PositiveId
+    description: Annotated[str, Field(min_length=1, max_length=500)] | None = None
+    purchased_on: date | None = None
+    total_count: Annotated[StrictInt, Field(ge=1, le=600)] | None = None
+    total_cents: PositiveCents | None = None
+    quality: Literal["informado", "estimado"] | None = None
+    first_month: Month | None = None
+    cancelled: bool | None = None
+    links: list[InstallmentLink] = Field(default_factory=list)
+
+    _required = field_validator("description", "total_count", "quality", mode="before")(not_null)
+
+
+class PurchaseOut(BaseModel):
+    id: int
+    account_id: int
+    description: str
+    purchased_on: date | None
+    total_count: int
+    total_cents: Cents | None
+    quality: Literal["informado", "estimado"]
+    first_month: str | None
+    cancelled_at: str | None
+    revision: int
+
+
+class InstallmentOut(BaseModel):
+    id: int
+    purchase_id: int
+    number: int
+    expected_month: str
+    expected_amount_cents: Cents
+    quality: Literal["informado", "estimado"]
+    state: Literal["prevista", "lancada", "cancelada"]
+    transaction_id: int | None
+    obligation_cents: Cents
+    committed_cents: Cents
+    source: Literal["realizado", "previsao"]

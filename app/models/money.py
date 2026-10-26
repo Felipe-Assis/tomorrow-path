@@ -51,6 +51,14 @@ class AccountIn(Strict):
     closing_day: Day | None = None
     due_day: Day | None = None
 
+    @model_validator(mode="after")
+    def card_days(self) -> Self:
+        if self.kind != AccountKind.cartao and (
+            self.closing_day is not None or self.due_day is not None
+        ):
+            raise ValueError("Fechamento e vencimento pertencem ao cartão.")
+        return self
+
 
 class AccountPatch(Strict):
     expected_revision: StrictInt

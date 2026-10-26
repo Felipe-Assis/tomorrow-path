@@ -242,6 +242,15 @@ Leitura pede 4 h/semana. RPG tem 60 h restantes: hipótese de 10 semanas de plan
 
 ### 5.5 Parcelas futuras — F-18
 
+Decisão da WP 1.6 (26/10/2026): sem total informado, repetir apenas nas parcelas futuras o valor
+observado, como estimativa. Com total informado, dividir os centavos pelo número de parcelas e
+distribuir o resto nas primeiras, preservando valores já informados. Cada linha importada nasce
+com identidade própria; unir com uma previsão existente exige confirmar os IDs da parcela e do
+lançamento. Aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
+sem confirmar conta de destino nem criar contrapartida.
+Confirmar pagamento exige meses abertos apenas para as pontas observadas; desfazer exige também
+reabrir o mês da fatura vinculada. Assim, pagar em novembro a fatura de outubro não reabre outubro.
+
 `comprometido(m)=Σ expected_amount_cents das parcelas ativas do mês m ainda não contabilizadas como lançamento revisado naquele mês`.
 
 Para a visão total de obrigações, incluir uma única vez a parcela realizada **ou** prevista por identidade `(purchase_id,number)`. Para “futuras”, usar meses posteriores ao mês selecionado. Não somar total original da compra, previsões e linhas da fatura entre si.

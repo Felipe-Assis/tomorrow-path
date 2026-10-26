@@ -43,9 +43,11 @@ def table_names(con):
 
 def test_migration_upgrades_from_money_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "inv.db"
-    previous = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS[:-1]]
+    index = next(i for i, (_, file) in enumerate(_MIGRATIONS) if file.name == "investments.sql")
+    previous = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS[:index]]
     init_db(path, migrations=previous)
     with closing(get_conn(path)) as con:
+        assert "investment_movement" not in table_names(con)
         con.execute(SQL_ACCOUNT, ("B3", "investimento", "BRL", "B3", 0, "2026-01-01"))
         con.commit()
     init_db(path)

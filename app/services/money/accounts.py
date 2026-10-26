@@ -10,6 +10,7 @@ import sqlite3
 from app.errors import api_error
 from app.models.money import AccountIn, AccountOut, AccountPatch
 from app.services.money import now_iso, require_revision
+from core.money.cents import ensure_cents
 
 SELECT = """
 SELECT a.*,
@@ -25,6 +26,10 @@ FROM account a
 
 
 def to_out(row: sqlite3.Row) -> AccountOut:
+    try:
+        ensure_cents(row["balance_cents"])
+    except (ValueError, TypeError):
+        raise api_error(422, "out_of_range", "Saldo fora da faixa suportada.") from None
     return AccountOut.model_validate(dict(row))
 
 
@@ -62,6 +67,11 @@ def create_account(con: sqlite3.Connection, body: AccountIn) -> AccountOut:
 def update_account(con: sqlite3.Connection, account_id: int, body: AccountPatch) -> AccountOut:
     current = require_revision(con, "account", account_id, body.expected_revision)
     changes = body.model_dump(exclude={"expected_revision", "archived"}, exclude_unset=True)
+    effective = {**dict(current), **changes}
+    if effective["kind"] != "cartao" and (
+        effective["closing_day"] is not None or effective["due_day"] is not None
+    ):
+        raise api_error(422, "card_days", "Fechamento e vencimento pertencem ao cartão.")
     if "opening_date" in changes:
         changes["opening_date"] = body.opening_date.isoformat() if body.opening_date else None
     if body.archived is not None:
