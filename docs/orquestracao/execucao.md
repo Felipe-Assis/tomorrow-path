@@ -62,3 +62,4 @@ Pendências abertas:
 - 3.7: os e2e de metas/salas gravam capturas em ../tmp com caminho fixo (fora do outputDir). Corrigir na rodada de correção da 3.7 ou na 3.10.
 - 1.10 integrada após corrigir 2 altos e 4 médios de código e 5 médios de design, com regressões; sem segunda revisão. Baixos no relatório (faixa de valores fora do formulário de regra, barra de limite sem cor da categoria, navegação interna como lista de links).
 - 2.5 integrada após corrigir os médios de código e de design com regressões; sem segunda revisão. Hoje sem a Agenda do Google (2.1) e com o céu reservado para a 2.10.
+- 3.7 integrada após corrigir médios e baixos de código e os médios de design, com regressões; decisões 45 e 46 em 06; capturas de e2e passaram a usar outputPath.
