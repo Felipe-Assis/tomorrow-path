@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { initialTheme, nextTheme, THEME_KEY } from "../src/app/theme";
+import { initialKeysOn, initialTheme, KEYS_KEY, nextTheme, THEME_KEY } from "../src/app/theme";
 import { currentMonth, monthLabel, parseMonth } from "../src/app/month";
 
-const memoria = (valor: string | null) => ({ getItem: (key: string) => (key === THEME_KEY ? valor : null) });
+const memoria = (valor: string | null, chave = THEME_KEY) => ({ getItem: (key: string) => (key === chave ? valor : null) });
 
 test("sem escolha o tema é Dia; Noite só por escolha explícita (03 §7; GC §8)", () => {
   expect(THEME_KEY).toBe("tp.theme");
@@ -21,6 +21,15 @@ test("armazenamento indisponível não quebra e fica no Dia", () => {
 test("o botão Noite alterna entre as duas escolhas", () => {
   expect(nextTheme("light")).toBe("dark");
   expect(nextTheme("dark")).toBe("light");
+});
+
+test("atalho de uma tecla vem ligado e só desliga por escolha (MASTER §5.1; WCAG 2.1.4)", () => {
+  expect(KEYS_KEY).toBe("tp.keys");
+  expect(initialKeysOn(memoria(null, KEYS_KEY))).toBe(true);
+  expect(initialKeysOn(memoria("on", KEYS_KEY))).toBe(true);
+  expect(initialKeysOn(memoria("off", KEYS_KEY))).toBe(false);
+  expect(initialKeysOn({ getItem: () => { throw new Error("bloqueado"); } })).toBe(true);
+  expect(initialKeysOn(undefined)).toBe(true);
 });
 
 test("mês atual no fuso de São Paulo, na virada do mês", () => {

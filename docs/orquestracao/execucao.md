@@ -3,14 +3,21 @@
 Diário curto da execução do plano (`docs/plan/05-plano-de-implementacao.md`). Relatórios e revisões
 completos ficam em `.superpowers/sdd/05-plano/reports/` e `reviews/`, fora do git.
 
-## Onda A (26/10/2026)
+## Ondas A e B (26/10/2026)
 
 | WP | Quem fez | Revisão | Estado |
 |---|---|---|---|
-| D-1 drafts | Opus 5.5 | Fable 5.1 (design): APROVADO, 0 alto, 4 médios | integrado em `main` |
-| 0.1 esqueleto e gate | Codex gpt-6-astra | Opus (código) e Fable (segurança) em andamento | aguardando revisão |
-| 3.4 K contrato de sala (adiantado) | Fable 5.1 | Astra em andamento | aguardando revisão |
-| 0.4 fixtures de investimentos (adiantado) | Codex gpt-6-astra | depois de integrar a 0.1 | aguardando 0.1 |
+| D-1 drafts | Opus 5.5 | Fable (design): APROVADO | em `main` |
+| 0.1 esqueleto e gate | Codex gpt-6-astra | Opus: REPROVADO, depois REPROVADO (N1), corrigido pelo coordenador; Fable (segurança): APROVADO | em `main`, gate verde |
+| 3.4 K contrato de sala | Fable 5.1 | Astra: REPROVADO (nome real no exemplo), corrigido pelo coordenador | em `main` |
+| 2.3 K capacidade do dia | Fable 5.1 | Fable: APROVADO | em `main` |
+| 0.4 fixtures de investimentos | Codex gpt-6-astra | Opus: APROVADO, médios corrigidos | em `main` |
+| 0.3 design system e casca | Opus 5.5 | Astra (código): REPROVADO; Fable (design): APROVADO | rodada de correção |
+| 1.1 K modelo de dinheiro | Fable 5.1 | Fable em andamento | em revisão |
+| 1.13 K modelo de investimentos | Fable 5.1 | — | em andamento (a partir da 1.1) |
+| 2.2 tarefas e captura | Codex gpt-6-astra | — | em andamento (a partir da 0.3) |
+| 2.4 hábitos | Opus 5.5 | — | em andamento (a partir da 0.3) |
+| 3.3 salas: portas | Codex gpt-6-astra | — | em andamento (a partir da 0.3) |
 
 Decisões do coordenador nesta onda:
 - O scanner de segredos só acusa atribuição com valor literal de 16+ caracteres; palavra solta não conta.
@@ -25,3 +32,9 @@ Pendências abertas:
 - MASTER invariante 6 diz 'Automático' para o tema; o 03 §7 e o GC §8 dizem Noite só por escolha explícita, e foi isso que a 0.3 seguiu. Corrigir o MASTER no WP de docs (0.5).
 - 0.4 revisão APROVADA com 2 médios para resolver na integração: (M1) os blobs são LF; o README e o esperado não devem afirmar CRLF, e os leitores aceitam os dois; (M2) a aba Renda Fixa tem 17 colunas e o formato real tem 19 (2 sem nome): registrar nos Limites do README.
 - 2.3 APROVADA (0 alto, 0 médio). Baixos para a 2.5 e a 2.11: evento com fim antes do início é descartado em silêncio; estimativa negativa aceita; acordar = deitar vira 24 h; filtrar cancelados/recusados é dever de quem chama. O mypy não roda em tests/ (3 avisos de tipo em tests/test_capacity.py).
+- 0.3: o botão para ocultar/mover a barra lateral ficou para a 1.17 (Ajustes), como o implementador documentou.
+- 2.2 entrega tarefas sem área/classe; a 3.1 acrescenta `task.area_id` (cor da classe) e o seletor quando a tabela de áreas existir.
+- 0.3 APROVADA na segunda revisão. Baixo para a 1.17: com localStorage bloqueado, o botão de atalhos em Ajustes mostra 'ligado' com os atalhos desligados.
+- 1.1 APROVADA na segunda revisão e integrada (money.sql = versão 2). Baixos para a 1.6: N2 baixar total_count abaixo de uma parcela existente não é bloqueado; N3 duas linhas de IOF podem apontar para a mesma compra; B4-B10 do relatório da 1.1.
+- A tabela `settings` (03 §4.4, singleton com `revision`) nasce na 3.5, em `settings.sql` própria, só com `reading_reader_id`; fuso, janelas, margem e previsões entram com 2.11, 1.17 e 1.8, sem recriar a tabela.
+- 2.2: o texto visível usa 'Deixada de lado'/'Deixar de lado' (voz); o valor do estado na API segue o 03.

@@ -6,13 +6,16 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 _PENDING = Path(__file__).parent / "migrations" / "pending"
-_FOUNDATION = _PENDING / "foundation.sql"
-# Número provisório; o coordenador renumera no merge (05 §7).
-_HABITS = _PENDING / "habits.sql"
+# Números provisórios (WP 1.1 e 2.4); o orquestrador renumera no merge.
+_MIGRATIONS = [
+    (1, _PENDING / "foundation.sql"),
+    (2, _PENDING / "money.sql"),
+    (3, _PENDING / "habits.sql"),
+]
 
 
 def get_conn(path: Path) -> sqlite3.Connection:
-    con = sqlite3.connect(path)
+    con = sqlite3.connect(path, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA busy_timeout=5000")
     con.execute("PRAGMA journal_mode=WAL")
@@ -34,10 +37,7 @@ def write_tx(con: sqlite3.Connection) -> Iterator[None]:
 def init_db(path: Path, *, migrations: Sequence[tuple[int, str]] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if migrations is None:
-        migrations = [
-            (1, _FOUNDATION.read_text(encoding="utf-8")),
-            (2, _HABITS.read_text(encoding="utf-8")),
-        ]
+        migrations = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS]
     with closing(get_conn(path)) as con:
         current = int(con.execute("PRAGMA user_version").fetchone()[0])
         for version, sql in migrations:

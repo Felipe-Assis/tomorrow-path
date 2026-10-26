@@ -1,12 +1,16 @@
 // Rotas do MVP (03 §7). Até cada tela ganhar o seu WP e a sua pasta em src/views/, a rota mostra
 // só o estado vazio, sem número fictício. O texto segue 02-voz-e-tom (§2 "Vazio", §4 e §6).
+import { useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
-import { ButtonLink } from "../components/Button";
+import Button, { ButtonLink } from "../components/Button";
 import EmptyState, { type EmptyArt, type EmptyStateAction } from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
 import Habitos from "../views/Tempo/Habitos";
+import Salas from "../views/Salas";
 import { currentMonth, monthLabel, parseMonth } from "./month";
+import { applyKeys, readKeysOn } from "./theme";
+import "./routes.css";
 
 interface Placeholder {
   path: string;
@@ -99,7 +103,7 @@ const placeholders: Placeholder[] = [
   },
   {
     path: "/ajustes", kicker: "Ajustes", title: "Ajustes", art: "01-hoje-dia-livre",
-    empty: "Nada para ajustar ainda", text: "Aparência, horários e integrações chegam aqui conforme cada parte do app fica pronta.",
+    empty: "Nenhuma integração conectada", text: "Google Agenda, salas e horários do dia são ajustados aqui.",
   },
 ];
 
@@ -109,15 +113,36 @@ export const mvpPaths = [
   ...placeholders.map((item) => item.path).filter((path) => !["/hoje", "/hoje/encerrar", "/semana"].includes(path)),
 ];
 
-function PlaceholderView({ item }: { item: Placeholder }) {
+function PlaceholderView({ item, children }: { item: Placeholder; children?: ReactNode }) {
   return (
     <>
       {/* O rótulo só aparece quando diz algo além do título (Dinheiro acima de Contas). */}
       <PageHeader kicker={item.kicker !== item.title ? item.kicker : undefined} title={item.title} />
+      {children}
       <EmptyState art={item.art} title={item.empty} action={item.action}>
         {item.text}
       </EmptyState>
     </>
+  );
+}
+
+/** Os atalhos 1 a 3 já valem na 0.3, então o desligamento também (MASTER §5.1; WCAG 2.1.4). O resto
+ *  de Ajustes › Aparência e a escolha no banco chegam com a 1.17. */
+function KeysSetting() {
+  const [on, setOn] = useState(readKeysOn);
+  function toggle() {
+    applyKeys(!on);
+    setOn(!on);
+  }
+  return (
+    <section className="keys-setting" aria-labelledby="ajustes-teclado">
+      <h2 id="ajustes-teclado">Teclado</h2>
+      <p className="muted">As teclas de número levam a Hoje, Semana e Mês. Nunca dentro de um campo de texto.</p>
+      {/* O estado também vai escrito, não só no tom do botão; o leitor de tela já o lê no aria-pressed. */}
+      <Button aria-pressed={on} onClick={toggle}>
+        Atalho de uma tecla<span aria-hidden="true">: {on ? "ligado" : "desligado"}</span>
+      </Button>
+    </section>
   );
 }
 
@@ -158,7 +183,11 @@ export default function AppRoutes() {
       <Route path="/mes/:month" element={<MonthView />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
       {placeholders.map((item) => (
-        <Route key={item.path} path={item.path} element={<PlaceholderView item={item} />} />
+        <Route
+          key={item.path}
+          path={item.path}
+          element={item.path === "/salas" ? <Salas /> : <PlaceholderView item={item}>{item.path === "/ajustes" && <KeysSetting />}</PlaceholderView>}
+        />
       ))}
       <Route path="*" element={<NotFound />} />
     </Routes>

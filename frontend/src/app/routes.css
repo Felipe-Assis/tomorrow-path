@@ -1,0 +1,10 @@
+/* Ajustes até a 1.17: só o atalho de uma tecla, no mesmo cartão do estado vazio (ui-kit.css). */
+.keys-setting {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--line-width) solid var(--border);
+}

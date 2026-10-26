@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import get_conn, init_db
+from app.db import _MIGRATIONS, get_conn, init_db
 from app.main import create_app
 from app.routers.time_habits import get_today
 from app.settings import Settings
@@ -60,17 +60,18 @@ def lista(client, **params):
     return response.json()
 
 
-def test_migracao_sobe_da_fundacao_sem_perder_dados(tmp_path):
+def test_migracao_sobe_da_versao_anterior_sem_perder_dados(tmp_path):
     path = tmp_path / "upgrade.db"
-    foundation = (ROOT / "app/migrations/pending/foundation.sql").read_text(encoding="utf-8")
-    habits = (ROOT / "app/migrations/pending/habits.sql").read_text(encoding="utf-8")
-    init_db(path, migrations=[(1, foundation)])
+    # Relativo à posição de habits.sql na lista: o número muda quando outra migração entra antes.
+    versao = next(n for n, file in _MIGRATIONS if file.name == "habits.sql")
+    todas = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS if n <= versao]
+    init_db(path, migrations=todas[:-1])
     with closing(get_conn(path)) as con:
         con.execute("INSERT INTO job(kind, dedup_key, status) VALUES ('x', 'a', 'queued')")
         con.commit()
-    init_db(path, migrations=[(1, foundation), (2, habits)])
+    init_db(path, migrations=todas)
     with closing(get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert con.execute("PRAGMA user_version").fetchone()[0] == versao
         assert con.execute("SELECT count(*) FROM job").fetchone()[0] == 1
         tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master")}
         assert {"habit", "habit_record", "pause"} <= tables

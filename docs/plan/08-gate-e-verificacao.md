@@ -34,7 +34,7 @@ git).
 Cada linha é uma etapa. O script mostra o nome da etapa, roda, mede o tempo e para se o código de
 saída não for 0.
 
-| # | Etapa | Comando (proposta para a 0.1) | Falha quando | Desde |
+| # | Etapa | Comando (o que o `check.ps1` roda) | Falha quando | Desde |
 |---|---|---|---|---|
 | 1 | Varredura de segredos | `uv run python scripts/scan_secrets.py` | segredo em arquivo do repositório ou nos commits do branch (§5) | 0.1 |
 | 2 | Privacidade das fixtures | `uv run pytest -m privacidade -q` | dado pessoal em fixture ou documento (§4) | 0.1 (base); 0.2 completa |
@@ -42,18 +42,20 @@ saída não for 0.
 | 4 | Formato do backend | `uv run ruff format --check` | arquivo fora do formato | 0.1 |
 | 5 | Tipos do backend | `uv run mypy app core scripts` (strict em `core/`) | erro de tipo | 0.1 |
 | 6 | Testes do backend | `uv run pytest -m "not privacidade" -q` | unidade, API, migração, segurança da borda, logs, contrato das salas | 0.1 |
-| 7 | Contrato da API | `uv run python scripts/gen_openapi.py --check` e `types.ts` comparado com o gerado | `openapi.json` ou `types.ts` diferente do que o código gera | 0.1 |
+| 7 | Contrato da API | em `frontend/`: `uv run python ../scripts/gen_openapi.py --check` e, se passar, `npm run check:api` (`types.ts` comparado com o gerado) | `openapi.json` ou `types.ts` diferente do que o código gera | 0.1 |
 | 8 | Lint do frontend | `npm run lint` (oxlint) | regra violada | 0.1 |
 | 9 | Build | `npm run build` (`tsc -b` + `vite build`) | erro de tipo ou de build | 0.1 |
 | 10 | Testes do frontend | `npm test` (Vitest) | teste falhou; `tokens.css` diferente do design system; o `dist` cita fonte, CSS ou script remoto | 0.1; tokens e fontes na 0.3 |
-| 11 | E2E desktop | `npx playwright test --project=desktop` | fluxo falhou, erro de console, requisição externa, violação séria do axe (§3) | 0.1 |
-| 12 | E2E celular | `npx playwright test --project=celular` | o mesmo, mais rolagem horizontal e alvo menor que 44 × 44 px | 0.3 |
+| 11 | E2E desktop | `npx --no-install playwright test --project=desktop` | fluxo falhou, erro de console, requisição externa, violação séria do axe (§3) | 0.1 |
+| 12 | E2E celular | `npx --no-install playwright test --project=celular` | o mesmo, mais rolagem horizontal e alvo menor que 44 × 44 px | 0.3 |
 
 Detalhes que valem para todas as etapas:
 
 - O script limpa `VIRTUAL_ENV` e `NO_COLOR` herdados (lição do Gaming Room) e define
   `VITEST_MAX_WORKERS=2` se não vier definido. A máquina é compartilhada.
+- As etapas 1 a 6 rodam na raiz do repositório e as etapas 7 a 12, em `frontend/`.
 - O e2e usa o `dist` gerado na etapa 9. Não há build duplicado.
+- A varredura de segredos compara os commits de `main..HEAD`; `TOMORROW_PATH_SCAN_BASE` troca o `main`.
 - A comparação do `types.ts` ignora diferença de fim de linha (CRLF no checkout do Windows).
 - O pytest tem uma fixture automática que faz falhar qualquer conexão fora do loopback. Assim
   "nenhum teste faz rede real" vira regra testada, não promessa.
@@ -144,7 +146,7 @@ No fim, com sucesso ou não, o `check.ps1` imprime um bloco fixo. Exemplo (núme
 
 ```text
 ==> Resumo do gate — TomorrowPath
-HEAD 1a2b3c4 · branch wp/1.3-ofx · árvore limpa: sim · 2026-11-03 14:12
+HEAD 1a2b3c4 · branch wp/1.3-ofx · árvore limpa: sim · 2026-11-03 14:12 UTC
 etapa                      resultado  tempo   última linha da ferramenta
 varredura de segredos      ok         2 s     0 achados em 412 arquivos e 6 commits
 privacidade das fixtures   ok         4 s     9 passed

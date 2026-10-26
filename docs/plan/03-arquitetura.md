@@ -60,49 +60,46 @@ Meu Pluggy é exclusivamente F-40/V1: reaproveitará o caminho de importação, 
 
 ## 3. Repositório e origem das cópias
 
-Layout **planejado**, seguindo a separação do Gaming Room:
+Layout **atual**, conferido no repositório em 26/10/2026 (WP 0.5), com a separação do Gaming Room. Pasta ou arquivo que ainda não existe não aparece aqui; cada um nasce no WP que o `05` indica.
 
 ```text
 tomorrow-path/
   app/                 main.py, settings.py, security.py, errors.py, db.py
-    models/            contratos HTTP e enums de domínio
-    routers/           money, imports, time, goals, rooms, rituals, settings, jobs
-    services/          casos de uso e SQL por área
-    jobs/              fila e scheduler locais
+    routers/           health.py
+    jobs/              queue.py (fila local, um worker)
+    migrations/pending/  foundation.sql (o orquestrador numera no merge)
   core/
-    imports/           ofx, csv, xlsx, pdf por banco, normalização e dedup
-    money/             valores, parcelas e consolidação
-    time/              capacidade, força de hábitos, recorrência
-    goals/             ritmo e custo
-    integrations/      google_calendar.py, rooms.py, secrets.py
+    integrations/      secrets.py (cofre do Windows)
+    time/              capacity.py (capacidade do dia)
   frontend/
-    src/app/           shell, rotas, providers
-    src/views/         Hoje, Semana, Mes, Dinheiro, Tempo, Metas, Salas, Ajustes
-    src/components/    Nome/index.tsx + Nome.css (BEM)
-    src/hooks/         consultas por recurso
-    src/api/           client.ts e tipos gerados
-    src/lib/           formatação e funções de apresentação
+    src/app/           App, AppShell, rotas, navegação, tema, mês
+    src/components/    Button, EmptyState, ErrorState, PageHeader (Nome/index.tsx + Nome.css, BEM)
+    src/api/           client.ts e types.ts (gerado)
     src/styles/        tokens.css, fonts.css, base.css
-    public/fonts/      woff2 locais e licenças
+    public/            fonts/ (woff2 e licenças), ilustracoes/, preferencias.js
+    e2e/               Playwright (desktop e celular)
+    tests/             Vitest
+    scripts/           check-api.mjs
     openapi.json       contrato gerado e versionado
   design-system/tomorrow-path/   referência visual e tokens aprovados
-  docs/                plan, research, adr, brand
-  scripts/             run_dev.ps1, check.ps1, gen_openapi.py, backup.py
-  tests/               unidades, API, migração, fixtures anonimizadas
+  docs/                plan, research, adr, brand, design, contracts, dev, orquestracao
+  scripts/             run_dev.ps1, check.ps1, gen_openapi.py, scan_secrets.py
+  tests/               unidades, API, contrato das salas, gate, fixtures sintéticas
+  assets/              marca e aplicações
   pyproject.toml       Python 3.12/uv; ferramentas do projeto
   run.py               inicia o servidor local
 ```
 
 Banco, backups e uploads temporários ficam em diretório de dados local próprio, fora dos arquivos versionados. Não usar caminhos do Reading Room/Gaming Room. Em desenvolvimento, propor Vite em `127.0.0.1:5175` com `strictPort` e proxy `/api` para 8792; não mudar portas dos irmãos. Em uso normal, FastAPI serve o build e tudo passa por 8792.
 
-**Registro de origem obrigatório ao copiar:** arquivo original, revisão `gaming-room@07eab5c29d1366e970237c72b40864ce494059e2`, data e adaptação. Cabe em comentário curto no arquivo; arquivos sem comentários terão a origem registrada na documentação da implementação. Não foi feita nenhuma cópia nesta fase.
+**Registro de origem obrigatório ao copiar:** arquivo original, revisão `gaming-room@07eab5c29d1366e970237c72b40864ce494059e2`, data e adaptação. Cabe em comentário curto no arquivo; arquivos sem comentários terão a origem registrada na documentação da implementação. As cópias feitas até a fase 0 trazem a origem no comentário inicial; o `frontend/package.json` usa o campo `x-origin`.
 
 | Copiar/adaptar quando necessário | Origem no Gaming Room | Adaptação no TomorrowPath |
 |---|---|---|
 | Settings e factory | `app/settings.py`, `app/main.py` | Prefixo `TOMORROW_PATH_`, dados próprios, porta 8792; remover tracker e provedores de jogos |
 | Migrações | mecanismo de `app/db.py` | Novo histórico `user_version`; não copiar tabelas nem migrações do catálogo |
 | Proteção local e erros | `app/security.py`, `app/errors.py` | `X-TomorrowPath: 1`, hosts/origens exatos; erro HTTP plano `{code, message}` conforme este brief |
-| Cofre | `core/providers/secrets.py`, `tests/memory_keyring.py` | Namespace `tomorrow-path/google`; sem credenciais dos irmãos |
+| Cofre | `core/providers/secrets.py`, `tests/memory_keyring.py` | Serviço `tomorrowpath`, uma entrada por segredo (`04` §0.2; `08` §10, ponto 5); sem credenciais dos irmãos |
 | Geração de contrato | `scripts/gen_openapi.py`, `tests/test_openapi_sync.py`, `frontend/src/api/client.ts` | Modelos próprios; adaptar o cliente ao erro plano, sem herdar o envelope `error` da origem |
 | Harness e scripts | `tests/conftest.py`, `tests/e2e_server.py`, `frontend/playwright.config.ts`, `scripts/check.ps1`, `scripts/run_dev.ps1` | Dados sintéticos, cofre em memória, portas próprias; encerrar só processos iniciados pelo script |
 | Fila, de forma reduzida | `app/jobs/queue.py`, `app/jobs/scheduler.py` | Um worker, polling; sem broker SSE e sem importadores de jogos |
