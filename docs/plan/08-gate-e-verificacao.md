@@ -96,8 +96,8 @@ lista.
 |---|---|---|
 | Termos proibidos | todo arquivo de texto rastreado pelo git e o texto extraído de PDF, XLSX e CSV de fixture | lista fora do git, caminho em `TOMORROW_PATH_TERMOS_PROIBIDOS`. Compara sem maiúsculas e sem acento; termo só de dígitos é comparado com a sequência de dígitos sem pontuação (`12345-6` casa com `123456`) |
 | CPF válido | pastas `fixtures/` e dados de demonstração | 11 dígitos, com ou sem pontuação, que passam nos dígitos verificadores |
-| Número de cartão | as mesmas | 13 a 19 dígitos seguidos (espaço e hífen permitidos) que passam no Luhn. Cartão em fixture aparece mascarado (`**** 1234`) |
-| E-mail | as mesmas | domínio fora de `example.com`, `example.org`, `example.net` e dos TLDs `.test` e `.example` |
+| Número de cartão | as mesmas | 13 a 19 dígitos seguidos (espaço e hífen permitidos) que passam no Luhn, exceto sequência de um único dígito repetido (ex.: UID `000…0`). Cartão em fixture aparece mascarado (`**** 1234`) |
+| E-mail | as mesmas | domínio fora de `example.com`, `example.org`, `example.net` e dos TLDs reservados `.test`, `.example` e `.invalid` (RFC 2606), além de `exemplo.*` |
 | Origem | cada pasta de fixture | tem `README.md` com origem, data e o que foi trocado |
 
 Quem cria o quê:

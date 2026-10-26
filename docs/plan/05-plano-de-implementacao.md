@@ -19,7 +19,7 @@
 - Política de modelos (§2): Fable 5.1 xhigh nos keystones; Opus 5.5 high nas telas e no texto; Codex
   `gpt-6-astra` high nos leitores com fixture, CRUD, clientes HTTP e verificação; Sonnet 5.5 escreve docs;
   Haiku 5.5 revisa linguagem e faz o mecânico. Quem implementa nunca revisa o próprio WP.
-- No máximo 4 implementadores por onda. São 16 ondas até o MVP (mais a Fase -1) e 5 na V1 (§4). O caminho crítico passa pelo
+- Implementadores por onda: o máximo que o DAG permite (decisão do dono em 26/10/2026; antes era 4). O orquestrador junta um WP por vez e regenera o `openapi.json` no merge. São 16 ondas até o MVP (mais a Fase -1) e 5 na V1 (§4). O caminho crítico passa pelo
   modelo de dinheiro, pela importação, pelo fechamento, pela PWA, pelo Hoje e pela fila offline.
 - O gate é um `check.ps1` único, descrito em `08-gate-e-verificacao.md`; a tabela da §6 é a mesma do 08 §2.
 
@@ -130,6 +130,8 @@ Política decidida pelo dono em 26/10/2026 (`docs/orquestracao/briefs/it7-consol
 | Revisor de linguagem | Haiku 5.5 low | — | depois do escritor, só linguagem e formatação (voz §6); dúvida vira nota, não mudança |
 | Depurador | Fable 5.1 xhigh | `superpowers:systematic-debugging` | 3ª rodada de revisão reprovada ou falha intermitente |
 | Mecânico | Haiku 5.5 low | — | renomear, changelog, formatação; nunca um WP |
+
+**Nota de execução (26/10/2026):** pelo Orca, o Fable 5.1 roda com effort `high`. Com `xhigh` o Claude Code abre uma pergunta de confirmação na primeira tela e o despacho não recebe a tarefa. Onde a tabela diz "Fable xhigh", leia "Fable high".
 
 **Política de modelo × effort por situação**
 

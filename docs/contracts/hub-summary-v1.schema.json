@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tomorrowpath:hub-summary:v1",
+  "title": "Resumo de sala para o TomorrowPath, v1",
+  "description": "Resposta de GET /api/hub/summary nas salas. Estrito para quem produz; o TomorrowPath ignora campos extras.",
+  "$comment": "Congelado no WP 3.4 em 26/10/2026 a partir de docs/plan/04-integracoes.md §3.2 (ADR-07; 02 'O contrato de resumo (v1)'). Regras que o schema não expressa: resposta ≤ 64 KiB (04 §3.5); capas fora da v1 (04 §6 item 7); chaves de medida da lista fechada de 04 §3.2 (chave nova exige combinar dos dois lados; o hub ignora a que não conhece). Campo opcional novo não muda a versão; mudança que quebra vira schema_version 2 (04 §3.7). Cada sala copia este arquivo para os próprios testes com comentário de origem e revisão.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "room", "app_version", "generated_at", "timezone", "reader", "now", "now_total", "year"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "room": { "enum": ["reading", "gaming"] },
+    "app_version": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "generated_at": { "$ref": "#/$defs/utc_datetime" },
+    "timezone": { "type": "string", "pattern": "^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$", "maxLength": 64 },
+    "reader": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "name"],
+          "properties": {
+            "id": { "type": "integer", "minimum": 1 },
+            "name": { "type": "string", "minLength": 1, "maxLength": 80 }
+          }
+        }
+      ]
+    },
+    "now": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/now_item" } },
+    "now_total": { "type": "integer", "minimum": 0 },
+    "year": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["year", "measures"],
+      "properties": {
+        "year": { "type": "integer", "minimum": 2000, "maximum": 2100 },
+        "measures": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/measure" } }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "room": { "const": "reading" } } },
+      "then": { "properties": { "reader": { "type": "object" } } },
+      "else": { "properties": { "reader": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "utc_datetime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+    },
+    "now_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "title", "path", "state", "last_activity_at", "measures"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+        "kind": { "enum": ["book", "game"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "path": { "type": "string", "pattern": "^/(?!/)[A-Za-z0-9/_.~%-]*$", "maxLength": 200 },
+        "state": { "enum": ["in_progress", "session_open"] },
+        "last_activity_at": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/utc_datetime" }] },
+        "platform": { "type": "string", "maxLength": 60 },
+        "measures": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/measure" } }
+      }
+    },
+    "measure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value", "unit", "quality"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+        "value": { "type": ["number", "null"], "minimum": 0 },
+        "unit": { "enum": ["fraction", "minutes", "count", "pages"] },
+        "quality": { "enum": ["measured", "estimated", "unknown"] },
+        "source": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,29}$" },
+        "note": { "type": "string", "maxLength": 200 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "quality": { "const": "unknown" } } },
+          "then": { "properties": { "value": { "type": "null" } } },
+          "else": { "properties": { "value": { "type": "number" } } }
+        },
+        {
+          "if": { "properties": { "unit": { "const": "fraction" } } },
+          "then": { "properties": { "value": { "maximum": 1 } } }
+        },
+        {
+          "if": { "properties": { "unit": { "enum": ["count", "minutes", "pages"] } } },
+          "then": { "properties": { "value": { "type": ["integer", "null"] } } }
+        }
+      ]
+    }
+  }
+}
