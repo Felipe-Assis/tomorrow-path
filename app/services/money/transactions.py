@@ -1,0 +1,202 @@
+"""Lançamentos (F-10 a F-19): exceção manual com prévia de duplicata, listagem e revisão.
+
+Regras aqui são de ligação, não de cálculo: competência pela fatura no cartão e pelo mês de
+lançamento nas demais contas; estorno só liga a lançamento da mesma conta; IOF separado é outra
+transação vinculada à compra, e a compra guarda o valor só como referência (`iof_mode=separate`).
+"""
+
+import sqlite3
+
+from app.errors import api_error
+from app.models.money import (
+    TransactionCreated,
+    TransactionIn,
+    TransactionOut,
+    TransactionPage,
+    TransactionPatch,
+)
+from app.services.money import fetch_one, now_iso, require_revision
+from core.imports.normalized import (
+    NormalizedRow,
+    content_key,
+    effective_exchange_rate,
+    normalize_description,
+)
+from core.money.cents import competence_month
+from core.money.types import CategorySource, IofMode, ReviewState, Source, TransactionKind
+
+
+def to_out(row: sqlite3.Row) -> TransactionOut:
+    return TransactionOut.model_validate(dict(row))
+
+
+def get_transaction(con: sqlite3.Connection, transaction_id: int) -> TransactionOut:
+    row = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", transaction_id)
+    if row is None:
+        raise api_error(404, "not_found", "Lançamento não encontrado.")
+    return to_out(row)
+
+
+def active_category_or_422(con: sqlite3.Connection, category_id: int) -> None:
+    row = fetch_one(con, "SELECT 1 FROM category WHERE id = ? AND archived_at IS NULL", category_id)
+    if row is None:
+        raise api_error(422, "category_unknown", "Categoria não encontrada ou arquivada.")
+
+
+def resolve_competence(con: sqlite3.Connection, body: TransactionIn) -> str:
+    if body.invoice_id is None:
+        return body.competence_month or competence_month(body.posted_on)
+    invoice = fetch_one(con, "SELECT * FROM invoice WHERE id = ?", body.invoice_id)
+    if invoice is None:
+        raise api_error(422, "invoice_unknown", "Fatura não encontrada.")
+    if invoice["account_id"] != body.account_id:
+        raise api_error(422, "invoice_account", "A fatura pertence a outra conta.")
+    return str(invoice["competence_month"])
+
+
+def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> TransactionCreated:
+    account = fetch_one(con, "SELECT 1 FROM account WHERE id = ?", body.account_id)
+    if account is None:
+        raise api_error(422, "account_unknown", "Conta não encontrada.")
+    if body.category_id is not None:
+        active_category_or_422(con, body.category_id)
+    if body.installment_id is not None:
+        installment = fetch_one(con, "SELECT 1 FROM installment WHERE id = ?", body.installment_id)
+        if installment is None:
+            raise api_error(422, "installment_unknown", "Parcela não encontrada.")
+    competence = resolve_competence(con, body)
+    row = NormalizedRow(
+        posted_on=body.posted_on,
+        amount_cents=body.amount_cents,
+        description_original=body.description,
+        description_normalized=normalize_description(body.description),
+        kind=body.kind,
+        original_currency=body.original_currency,
+        original_minor_units=body.original_minor_units,
+        original_scale=body.original_scale,
+        exchange_rate_decimal=body.exchange_rate_decimal,
+    )
+    key = content_key(account_id=body.account_id, row=row)
+    rate = effective_exchange_rate(row)
+    duplicates = [
+        int(candidate["id"])
+        for candidate in con.execute(
+            "SELECT id FROM [transaction] WHERE content_key = ? AND voided_at IS NULL ORDER BY id",
+            (key,),
+        )
+    ]
+    cursor = con.execute(
+        "INSERT INTO [transaction](account_id, posted_on, competence_month, amount_cents, kind,"
+        " description_original, description_normalized, category_id, category_source,"
+        " review_state, invoice_id, installment_id, source, content_key, original_currency,"
+        " original_minor_units, original_scale, exchange_rate_decimal, exchange_rate_source,"
+        " iof_cents, iof_mode)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            body.account_id,
+            body.posted_on.isoformat(),
+            competence,
+            body.amount_cents,
+            body.kind,
+            row.description_original,
+            row.description_normalized,
+            body.category_id,
+            CategorySource.manual if body.category_id is not None else None,
+            ReviewState.pendente,
+            body.invoice_id,
+            body.installment_id,
+            Source.manual,
+            key,
+            body.original_currency,
+            body.original_minor_units,
+            body.original_scale,
+            rate[0] if rate else None,
+            rate[1] if rate else None,
+            body.iof_cents,
+            body.iof_mode,
+        ),
+    )
+    assert cursor.lastrowid is not None
+    return TransactionCreated(
+        transaction=get_transaction(con, cursor.lastrowid), possible_duplicate_ids=duplicates
+    )
+
+
+def list_transactions(
+    con: sqlite3.Connection,
+    *,
+    month: str | None,
+    account_id: int | None,
+    category_id: int | None,
+    review_state: ReviewState | None,
+    limit: int,
+    offset: int,
+) -> TransactionPage:
+    conditions = ["voided_at IS NULL"]
+    params: list[object] = []
+    for column, value in (
+        ("competence_month", month),
+        ("account_id", account_id),
+        ("category_id", category_id),
+        ("review_state", review_state),
+    ):
+        if value is not None:
+            conditions.append(f"{column} = ?")
+            params.append(value)
+    where = " AND ".join(conditions)
+    total = con.execute(f"SELECT COUNT(*) FROM [transaction] WHERE {where}", params).fetchone()[0]
+    rows = con.execute(
+        f"SELECT * FROM [transaction] WHERE {where} ORDER BY posted_on, id LIMIT ? OFFSET ?",
+        (*params, limit, offset),
+    )
+    return TransactionPage(
+        items=[to_out(row) for row in rows], total=int(total), limit=limit, offset=offset
+    )
+
+
+def linked_target(con: sqlite3.Connection, current: sqlite3.Row, target_id: int) -> sqlite3.Row:
+    if target_id == current["id"]:
+        raise api_error(422, "link_self", "Um lançamento não se liga a si mesmo.")
+    target = fetch_one(
+        con, "SELECT * FROM [transaction] WHERE id = ? AND voided_at IS NULL", target_id
+    )
+    if target is None:
+        raise api_error(422, "link_unknown", "Lançamento de destino não encontrado.")
+    if target["account_id"] != current["account_id"]:
+        raise api_error(422, "link_account", "O vínculo precisa ficar na mesma conta.")
+    return target
+
+
+def update_transaction(
+    con: sqlite3.Connection, transaction_id: int, body: TransactionPatch
+) -> TransactionOut:
+    current = require_revision(con, "transaction", transaction_id, body.expected_revision)
+    changes: dict[str, object] = {}
+    if body.review_state is not None:
+        changes["review_state"] = body.review_state
+    if "category_id" in body.model_fields_set:
+        if body.category_id is not None:
+            active_category_or_422(con, body.category_id)
+        changes["category_id"] = body.category_id
+        changes["category_source"] = CategorySource.manual if body.category_id else None
+    if body.reversal_of_id is not None:
+        if current["kind"] != TransactionKind.estorno:
+            raise api_error(422, "reversal_kind", "Só um estorno se liga à compra original.")
+        linked_target(con, current, body.reversal_of_id)
+        changes["reversal_of_id"] = body.reversal_of_id
+    if body.iof_of_id is not None:
+        purchase = linked_target(con, current, body.iof_of_id)
+        changes["iof_of_id"] = body.iof_of_id
+        con.execute(
+            "UPDATE [transaction] SET iof_cents = ?, iof_mode = ?, updated_at = ?,"
+            " revision = revision + 1 WHERE id = ?",
+            (abs(int(current["amount_cents"])), IofMode.separate, now_iso(), purchase["id"]),
+        )
+    changes["updated_at"] = now_iso()
+    changes["revision"] = current["revision"] + 1
+    assignments = ", ".join(f"{column} = ?" for column in changes)
+    con.execute(
+        f"UPDATE [transaction] SET {assignments} WHERE id = ? AND revision = ?",
+        (*changes.values(), transaction_id, body.expected_revision),
+    )
+    return get_transaction(con, transaction_id)
