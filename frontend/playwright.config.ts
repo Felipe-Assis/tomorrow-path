@@ -14,7 +14,11 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`, reducedMotion: "reduce",
     trace: "retain-on-failure", screenshot: "only-on-failure", serviceWorkers: "block",
   },
-  projects: [{ name: "desktop", use: { browserName: "chromium", viewport: { width: 1440, height: 900 } } }],
+  projects: [
+    { name: "desktop", use: { browserName: "chromium", viewport: { width: 1440, height: 900 } } },
+    // Etapa 12 do gate (08 §2, §3), criada na 0.3: 390 px com toque.
+    { name: "celular", use: { browserName: "chromium", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  ],
   webServer: {
     command: "uv run python -m tests.e2e_server", cwd: "..",
     url: `http://127.0.0.1:${port}/api/health`, reuseExistingServer: false,
