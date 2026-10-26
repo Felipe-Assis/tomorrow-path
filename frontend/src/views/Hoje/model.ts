@@ -40,7 +40,13 @@ function open(view: TodayView): TodayTask[] {
   return view.tasks.filter((task) => task.state === "aberta");
 }
 
-export function headline(view: TodayView): string {
+export function headline(view: TodayView, now: Date): string {
+  if (view.close_state === "encerrado") return "Dia encerrado.";
+  if (now >= closeTime(view)) {
+    const count = open(view).length;
+    return count === 0 ? "Nenhuma tarefa ficou aberta hoje."
+      : count === 1 ? "Ficou 1 tarefa para decidir." : `Ficaram ${count} tarefas para decidir.`;
+  }
   const capacity = view.capacity;
   if (!capacity) {
     const count = open(view).length;
@@ -76,6 +82,12 @@ export function windowEnd(view: TodayView): Date | null {
   return view.window ? localTime(view.date, view.window.bed, view.window.wake) : null;
 }
 
+function closeTime(view: TodayView): Date {
+  const end = windowEnd(view);
+  const evening = localTime(view.date, view.window ? "22:00" : "20:00");
+  return end && end < evening ? end : evening;
+}
+
 function lower(title: string): string {
   return title.charAt(0).toLocaleLowerCase("pt-BR") + title.slice(1);
 }
@@ -100,23 +112,33 @@ export function nextStep(view: TodayView, now: Date): Step {
     return { kind: "closed", title: "Dia encerrado", meta: "O que ficou já tem dia marcado." };
   }
   const end = windowEnd(view);
-  const evening = end && end < localTime(view.date, "22:00") ? end : localTime(view.date, view.window ? "22:00" : "20:00");
-  if (now >= evening) {
+  if (now >= closeTime(view)) {
     const n = tasks.length;
     return n
       ? { kind: "close", title: n === 1 ? "Ficou 1 tarefa aberta hoje" : `Ficaram ${n} tarefas abertas hoje`, meta: "No encerramento você decide para quando ficam." }
       : { kind: "close", title: "Nenhuma tarefa ficou aberta hoje", meta: "Encerrar o dia leva um minuto." };
   }
-  const busy = view.events.filter((event) => !event.transparent);
+  const busy = view.events.filter((event) => !event.transparent)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const next = busy.find((event) => new Date(event.start) > now);
   if (next) {
     const start = new Date(next.start);
     const title = `${next.title} às ${hm(start)}, em ${formatMinutes(Math.ceil((start.getTime() - now.getTime()) / 60000))}`;
-    if (!next.end) return { kind: "event", title, meta: "" };
-    const after = new Date(next.end);
-    const following = busy.find((event) => new Date(event.start) >= after);
-    const until = following ? new Date(following.start) : end;
-    if (!until || until <= after) return { kind: "event", title, meta: "" };
+    if (!next.end || !view.window || !end) return { kind: "event", title, meta: "" };
+    let after = new Date(Math.max(Date.parse(next.end), localTime(view.date, view.window.wake).getTime()));
+    let until = end;
+    // Estende o trecho ocupado por toda a cadeia de sobreposições, inclusive eventos em curso.
+    for (const event of busy) {
+      const start = new Date(event.start);
+      if (start > after) {
+        if (start < until) until = start;
+        break;
+      }
+      if (!event.end) return { kind: "event", title, meta: "" };
+      const finish = new Date(event.end);
+      if (finish > after) after = finish;
+    }
+    if (until <= after) return { kind: "event", title, meta: "" };
     const free = Math.floor((until.getTime() - after.getTime()) / 60000);
     const fit: string[] = [];
     let used = 0;

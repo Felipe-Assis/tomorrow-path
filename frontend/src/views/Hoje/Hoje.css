@@ -675,6 +675,15 @@
 .hoje-diary {
   grid-column: 1 / -1;
 }
+.hoje-diary__conflict {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.hoje-diary__remote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .hoje-diary summary {
   display: flex;
   align-items: center;

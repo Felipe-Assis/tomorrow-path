@@ -86,22 +86,24 @@ export default function Encerramento() {
   const close = useClose(date);
   const habits = useHabits();
   const [choices, setChoices] = useState<Record<number, Choice>>({});
-  const [diary, setDiary] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ text: string; base: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const laterButton = useRef<HTMLButtonElement>(null);
+  const diaryField = useRef<HTMLTextAreaElement>(null);
   const data = close.data;
+  const remoteDiary = data?.diary ?? "";
+  const diary = draft?.text ?? remoteDiary;
+  const diaryConflict = !!draft && draft.base !== remoteDiary && draft.text !== remoteDiary;
   const tomorrow = useTomorrowCount(date ?? "", data?.revision ?? 0);
   const heading = data ? closeHeadline(data.open_tasks.length, data.closed_at ?? null) : "Encerramento do dia";
   // A casca dá o título ao chegar; a manchete muda quando o dia carrega e quando encerra (WCAG 2.4.2).
   useEffect(() => { document.title = `${heading} · TomorrowPath`; }, [heading]);
-
-  useEffect(() => {
-    if (!data) return;
-    setDiary((current) => current ?? data.diary ?? "");
-  }, [data]);
 
   if (today.isPending || (date && close.isPending)) return <><PageHeader kicker={<b>Encerramento do dia</b>} title="Encerramento do dia" /><Loading label="Carregando o encerramento" /></>;
   if (!date || !data) {
@@ -128,10 +130,15 @@ export default function Encerramento() {
   });
 
   async function put(body: CloseIn) {
+    if (diaryConflict || writing.current) return null;
+    writing.current = true;
+    setSaving(true);
     setError("");
     try {
       const result = await saveClose(date!, body);
       client.setQueryData(["ritual", "close", date], result);
+      // Uma edição feita enquanto o pedido estava em curso continua como rascunho.
+      setDraft((current) => current === draft ? null : current ? { ...current, base: result.diary ?? "" } : null);
       return result;
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 409
@@ -139,6 +146,9 @@ export default function Encerramento() {
         : failure instanceof ApiError && failure.status === 422 ? "Escolha um dia depois de amanhã em Outro dia." : "Não foi possível falar com o servidor local. Nada foi mudado.");
       await refreshDay(client);
       return null;
+    } finally {
+      writing.current = false;
+      setSaving(false);
     }
   }
 
@@ -214,8 +224,8 @@ export default function Encerramento() {
         {error && <p className="next-step__meta" role="alert">{error}</p>}
       </div>
       <div className="next-step__actions">
-        {!closed && <Button variant="primary" ref={closeButton} onClick={() => void finish()}>Encerrar o dia</Button>}
-        {!closed && <Button variant="ghost" onClick={() => void later()}>Deixar para depois</Button>}
+        {!closed && <Button variant="primary" ref={closeButton} disabled={saving || diaryConflict} onClick={() => void finish()}>Encerrar o dia</Button>}
+        {!closed && <Button variant="ghost" ref={laterButton} disabled={saving || diaryConflict} onClick={() => void later()}>Deixar para depois</Button>}
         {closed && <ButtonLink variant="primary" to="/hoje">Voltar para o Hoje</ButtonLink>}
         {closed && <Button variant="ghost" onClick={() => void reopen()}>Desfazer: encerrar o dia</Button>}
         {!closed && tasks.length > 0 && <span className="next-step__note">Deixar de lado tira da lista e guarda no histórico.</span>}
@@ -249,14 +259,31 @@ export default function Encerramento() {
         </div>
         <section className="support__block hoje-diary" aria-labelledby="h-diario">
           <h2 id="h-diario">Uma linha sobre hoje</h2>
-          <details open={!!data.diary || undefined}>
+          <details open={!!data.diary || diaryConflict || undefined}>
             <summary>Escrever uma linha</summary>
             <div className="field">
               <label className="field__label" htmlFor="diario">Opcional. Fica guardada com o dia.</label>
-              <textarea className="field__control" id="diario" rows={2} maxLength={500} value={diary ?? ""}
-                onChange={(event) => setDiary(event.target.value)} onBlur={() => void saveDiary()} />
+              <textarea className="field__control" id="diario" ref={diaryField} rows={2} maxLength={500} value={diary ?? ""}
+                onChange={(event) => {
+                  const text = event.target.value;
+                  setSavedAt(null);
+                  setDraft((current) => text === remoteDiary && !writing.current ? null : { text, base: current?.base ?? remoteDiary });
+                }} onBlur={(event) => {
+                  // Essas duas ações já enviam o diário junto das decisões.
+                  if (!event.relatedTarget || (event.relatedTarget !== closeButton.current && event.relatedTarget !== laterButton.current)) void saveDiary();
+                }} />
             </div>
-            <p className="hoje-muted" aria-live="polite">{savedAt ? `Guardada às ${hm(savedAt)}.` : ""}</p>
+            {diaryConflict && (
+              <div className="hoje-diary__conflict">
+                <p role="alert">Esta anotação mudou em outro aparelho.</p>
+                <p className="hoje-diary__remote">{remoteDiary}</p>
+                <div className="hoje-decision__when">
+                  <Button onClick={() => { setDraft(null); setError(""); diaryField.current?.focus(); }}>Usar a versão nova</Button>
+                  <Button variant="ghost" onClick={() => { setDraft({ text: diary, base: remoteDiary }); setError(""); diaryField.current?.focus(); }}>Manter a minha</Button>
+                </div>
+              </div>
+            )}
+            <p className="hoje-muted" aria-live="polite">{savedAt && !draft ? `Guardada às ${hm(savedAt)}.` : ""}</p>
           </details>
         </section>
       </div>

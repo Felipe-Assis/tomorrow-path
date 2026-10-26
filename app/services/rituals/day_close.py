@@ -33,6 +33,12 @@ class TaskChanges(BaseModel):
     model_config = ConfigDict(extra="forbid")
     changes: Annotated[list[TaskChange], Field(min_length=1, max_length=100)]
 
+    @model_validator(mode="after")
+    def unique_tasks(self) -> Self:
+        if len({change.task_id for change in self.changes}) != len(self.changes):
+            raise ValueError("Escolha cada tarefa uma vez.")
+        return self
+
 
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -54,6 +60,12 @@ class CloseIn(BaseModel):
     decisions: Annotated[list[Decision], Field(max_length=100)] = []
     diary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
     close: bool = False
+
+    @model_validator(mode="after")
+    def unique_tasks(self) -> Self:
+        if len({decision.task_id for decision in self.decisions}) != len(self.decisions):
+            raise ValueError("Escolha cada tarefa uma vez.")
+        return self
 
 
 class ReopenIn(BaseModel):
@@ -202,6 +214,17 @@ def put_close(con: sqlite3.Connection, day: date, body: CloseIn, today: date) ->
         state = row["state"] if closed and row else "rascunho"
         closed_at = row["closed_at"] if row else None
         if body.close:
+            pending = {
+                task["id"]
+                for task in con.execute(
+                    "SELECT id FROM task WHERE planned_on=? AND state='aberta'",
+                    (day.isoformat(),),
+                )
+            }
+            if pending != {decision.task_id for decision in body.decisions}:
+                raise api_error(
+                    409, "task_moved", "As tarefas do dia mudaram. Atualize e tente de novo."
+                )
             rows = _locked_tasks(con, [(d.task_id, d.expected_revision) for d in body.decisions])
             decisions = []
             for decision in body.decisions:

@@ -111,7 +111,7 @@ export default function Hoje() {
   const count = view?.carried.length ?? 0;
   // Um só cabeçalho em todos os estados: o h1 que a casca focou ao chegar continua o mesmo
   // elemento quando o dia carrega, e o título do documento acompanha a manchete (WCAG 2.4.2).
-  const title = !view || !visited ? "Hoje" : showVolta ? voltaHeadline(count) : headline(view);
+  const title = !view || !visited ? "Hoje" : showVolta ? voltaHeadline(count) : headline(view, now);
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   const kicker = !view || !visited ? <><span><b>Hoje</b></span>{null}<AnotarButton /></> : (
     <><span><b>Hoje</b> · <DateLabel date={view.date} /> · <span className="tabular-nums">{hm(now)}</span>

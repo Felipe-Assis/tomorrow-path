@@ -33,16 +33,16 @@ const view: TodayView = {
 
 describe("manchete e subtítulo do Hoje (voz §6.4)", () => {
   it("diz a sobra do apêndice", () => {
-    expect(headline(view)).toBe("Hoje sobram 3 h 18.");
+    expect(headline(view, at("08:40"))).toBe("Hoje sobram 3 h 18.");
     expect(subline(view)).toBe("Livre 4 h 43 · Planejado 1 h 25");
   });
   it("sobra negativa vira 'não cabe' sem sinal de menos", () => {
     const tight = { ...view, capacity: { ...view.capacity!, saldo_min: -30 } };
-    expect(headline(tight)).toBe("Hoje não cabe por 30 min.");
+    expect(headline(tight, at("08:40"))).toBe("Hoje não cabe por 30 min.");
   });
   it("sem janela do dia, conta as tarefas sem inventar sobra", () => {
-    expect(headline({ ...view, capacity: null })).toBe("3 tarefas para hoje.");
-    expect(headline({ ...view, capacity: null, tasks: [] })).toBe("Nenhuma tarefa para hoje.");
+    expect(headline({ ...view, capacity: null }, at("08:40"))).toBe("3 tarefas para hoje.");
+    expect(headline({ ...view, capacity: null, tasks: [] }, at("08:40"))).toBe("Nenhuma tarefa para hoje.");
     expect(subline({ ...view, capacity: null })).toBe("Planejado 1 h 25");
   });
   it("a barra planejado × livre tem frase equivalente", () => {
@@ -53,6 +53,28 @@ describe("manchete e subtítulo do Hoje (voz §6.4)", () => {
 });
 
 describe("próximo passo", () => {
+  it("une eventos sobrepostos antes de contar o intervalo livre", () => {
+    const events = [
+      { title: "A", start: at("09:00").toISOString(), end: at("10:00").toISOString(), transparent: false },
+      { title: "B", start: at("09:30").toISOString(), end: at("11:00").toISOString(), transparent: false },
+      { title: "C", start: at("12:00").toISOString(), end: at("13:00").toISOString(), transparent: false },
+    ];
+    expect(nextStep({ ...view, events, tasks: [] }, at("08:40")).meta)
+      .toBe("Depois ficam 1 h livres, até as 12:00.");
+    // A união também inclui evento já em curso e sobreposição em cadeia, fora de ordem.
+    const chain = [...events, { title: "D", start: at("10:30").toISOString(), end: at("11:30").toISOString(), transparent: false },
+      { title: "Em curso", start: at("08:00").toISOString(), end: at("10:30").toISOString(), transparent: false }].reverse();
+    expect(nextStep({ ...view, events: chain, tasks: [] }, at("08:40")).meta)
+      .toBe("Depois ficam 30 min livres, até as 12:00.");
+  });
+  it("limita o intervalo livre às duas pontas da janela pessoal", () => {
+    const events = [
+      { title: "A", start: at("06:00").toISOString(), end: at("07:00").toISOString(), transparent: false },
+      { title: "B", start: at("19:00").toISOString(), end: at("20:00").toISOString(), transparent: false },
+    ];
+    expect(nextStep({ ...view, events, tasks: [] }, at("05:40")).meta)
+      .toBe("Depois ficam 10 h livres, até as 18:00.");
+  });
   it("com agenda, o próximo compromisso com a hora e quanto falta", () => {
     const step = nextStep(view, at("08:40"));
     expect(step.kind).toBe("event");
@@ -70,6 +92,21 @@ describe("próximo passo", () => {
   it("depois do fim da janela, leva ao encerramento", () => {
     expect(nextStep(view, at("18:30"))).toMatchObject({ kind: "close", title: "Ficaram 3 tarefas abertas hoje" });
     expect(nextStep({ ...view, close_state: "encerrado" }, at("22:30"))).toMatchObject({ kind: "closed", title: "Dia encerrado" });
+  });
+});
+
+describe("manchete ao fim do dia", () => {
+  it.each(["22:00", "23:50"])("acompanha o encerramento às %s com sono ligado", (time) => {
+    const sleep = { ...view, sleep_enabled: true, window: { wake: "07:30", bed: "23:30" } };
+    expect(headline(sleep, at(time))).toBe("Ficaram 3 tarefas para decidir.");
+    expect(subline(sleep)).toBe("Livre 4 h 43 · Planejado 1 h 25");
+  });
+  it("respeita o fim mais cedo da janela e não declara encerrado um dia aberto", () => {
+    expect(headline(view, at("17:59"))).toBe("Hoje sobram 3 h 18.");
+    expect(headline(view, at("18:00"))).toBe("Ficaram 3 tarefas para decidir.");
+    expect(headline({ ...view, tasks: [] }, at("18:00"))).toBe("Nenhuma tarefa ficou aberta hoje.");
+    expect(headline({ ...view, tasks: [view.tasks[0]] }, at("18:00"))).toBe("Ficou 1 tarefa para decidir.");
+    expect(headline({ ...view, close_state: "encerrado" }, at("18:00"))).toBe("Dia encerrado.");
   });
 });
 

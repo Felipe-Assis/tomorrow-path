@@ -243,6 +243,51 @@ def close_body(decisions, revision=0, close=True, diary=None):
     return {"expected_revision": revision, "decisions": decisions, "close": close, "diary": diary}
 
 
+def test_close_rejects_new_pending_task(client):
+    one = task(client, "Tarefa A")
+    url = "/api/rituals/days/2026-10-24/close"
+    before = client.get(url).json()
+    two = task(client, "Tarefa B")
+    response = client.put(
+        url,
+        headers=HEADERS,
+        json=close_body(
+            [{"task_id": one["id"], "expected_revision": 1, "action": "amanha"}],
+            revision=before["revision"],
+            diary="Rascunho local",
+        ),
+    )
+    assert response.status_code == 409
+    after = client.get(url).json()
+    assert after["state"] == "aberto"
+    assert after["revision"] == before["revision"]
+    assert after["diary"] is None
+    assert {t["id"] for t in after["open_tasks"]} == {one["id"], two["id"]}
+    assert all(t["revision"] == 1 for t in after["open_tasks"])
+
+
+@pytest.mark.parametrize("endpoint", ["close", "carry"], ids=["close", "carry"])
+def test_duplicate_task_changes_are_rejected(client, endpoint):
+    one = task(client, "Tarefa A")
+    change = {"task_id": one["id"], "expected_revision": 1}
+    if endpoint == "close":
+        response = client.put(
+            "/api/rituals/days/2026-10-24/close",
+            headers=HEADERS,
+            json=close_body([{**change, "action": "amanha"}, {**change, "action": "largar"}]),
+        )
+    else:
+        response = client.post(
+            "/api/rituals/today/tasks",
+            headers=HEADERS,
+            json={"changes": [{**change, "state": "largada"}, {**change, "state": "aberta"}]},
+        )
+    assert response.status_code == 422
+    after = client.get("/api/rituals/days/2026-10-24/close").json()
+    assert after["revision"] == 0
+    assert after["open_tasks"][0]["revision"] == 1
+
+
 def test_close_applies_tomorrow_other_day_and_aside_at_once(client):
     luz, orcamento, livros = appendix_tasks(client)
     client.patch(
@@ -303,12 +348,13 @@ def test_close_aside_keeps_date(client):
 
 
 def test_close_conflict_applies_nothing(client):
-    _, orcamento, livros = appendix_tasks(client)
+    luz, orcamento, livros = appendix_tasks(client)
     response = client.put(
         "/api/rituals/days/2026-10-24/close",
         headers=HEADERS,
         json=close_body(
             [
+                {"task_id": luz["id"], "expected_revision": 1, "action": "amanha"},
                 {"task_id": orcamento["id"], "expected_revision": 1, "action": "amanha"},
                 {"task_id": livros["id"], "expected_revision": 3, "action": "largar"},
             ]
@@ -369,7 +415,8 @@ def test_future_day_cannot_be_closed(client):
 
 
 def test_reopen_restores_untouched_tasks_and_reports_changed_ones(client):
-    _, orcamento, livros = appendix_tasks(client)
+    orcamento = task(client, "Responder orçamento do eletricista", estimate=25)
+    livros = task(client, "Separar livros para doar", estimate=40)
     closed = client.put(
         "/api/rituals/days/2026-10-24/close",
         headers=HEADERS,

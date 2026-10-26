@@ -93,6 +93,7 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
         {count > 0 && <Button variant="primary" onClick={startToday}>Começar só com hoje</Button>}
         {count > 0 && !reviewing && <Button onClick={() => { setReviewing(true); window.setTimeout(() => firstRow.current?.focus()); }}>Revisar {count === 1 ? "a 1" : `as ${count}`}</Button>}
         {count === 0 && <Button variant="primary" onClick={onLeave}>Abrir o Hoje</Button>}
+        {count > 0 && <Button variant="ghost" onClick={onLeave}>Ir para o Hoje</Button>}
       </div>
     </section>
   );
@@ -104,11 +105,16 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
       <DayLine view={view} now={now} blocks={eventBlocks(view)} label={lineLabel(view, now)} foot={<AgendaFoot view={view} />} />
       {!narrow && step}
       <div className="support hoje-support">
-        <Tasks view={view} onDone={(text) => setNotice({ text })} />
+        <div className="hoje-support__col">
+          <section className="support__block" aria-labelledby="h-ausencia">
+            <h2 id="h-ausencia">Enquanto o app ficou fechado</h2>
+            <p className="hoje-muted">O app ficou fechado {absence(view)}.</p>
+          </section>
+          <Tasks view={view} onDone={(text) => setNotice({ text })} />
+        </div>
         <Habits today={view.date} />
         <div className="hoje-support__col">
           <Money view={view} />
-          <p className="hoje-muted">O app ficou fechado {absence(view)}.</p>
         </div>
       </div>
       <div className="hoje-toast-region" role="status">

@@ -70,6 +70,129 @@ async function audit(page: Page, label: string, mobile: boolean) {
   expect(small, `${label}: alvo menor que 44 × 44`).toEqual([]);
 }
 
+test("sair da volta sem decidir preserva as tarefas", async ({ page }) => {
+  const carried = [task(8, "Marcar dentista", 15, { planned_on: "2026-10-19" })];
+  await mockDay(page, { ...APPENDIX, carried, previous_open_on: "2026-10-18" }, "08:40");
+  const changes: unknown[] = [];
+  await page.route("**/api/rituals/today/tasks", (route) => {
+    changes.push(route.request().postDataJSON());
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Ir para o Hoje", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hoje sobram 3 h 18.");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  expect(changes).toEqual([]);
+});
+
+test("a ausência tem bloco próprio antes de Dinheiro", async ({ page }, info) => {
+  await mockDay(page, { ...APPENDIX, carried: [task(8, "Marcar dentista", 15)], previous_open_on: "2026-10-18" }, "08:40");
+  await page.goto("/hoje");
+  const block = page.getByRole("region", { name: "Enquanto o app ficou fechado" });
+  await expect(block).toBeVisible();
+  await expect(block).toContainText("de 18 a 23/10");
+  await expect(page.locator(".hoje-support > :first-child")).toContainText("Enquanto o app ficou fechado");
+  await audit(page, "volta-ausencia", info.project.name === "celular");
+});
+
+test("o Hoje à noite mostra as tarefas para decidir", async ({ page }) => {
+  await mockDay(page, { ...APPENDIX, sleep_enabled: true, window: { wake: "07:30", bed: "23:30" } }, "23:50");
+  await page.goto("/hoje");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ficaram 3 tarefas para decidir.");
+  await expect(page.locator(".headline__sub")).toHaveText("Livre 4 h 43 · Planejado 1 h 25");
+});
+
+for (const choice of ["sem-edicao", "nova", "minha"]) {
+  test(`diário concorrente ${choice}`, async ({ page }, info) => {
+    // Conflito no limite de fetch, sem o console.error de recurso do Chromium (tasks.spec.ts).
+    await page.addInitScript(() => {
+      const fetch = window.fetch.bind(window);
+      window.fetch = async (...args) => {
+        const response = await fetch(...args);
+        return response.headers.get("x-test-conflict") === "1"
+          ? new Response(await response.text(), { status: 409, headers: { "Content-Type": "application/json" } })
+          : response;
+      };
+    });
+    await mockDay(page, APPENDIX, "22:10");
+    await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 1, offset: 0 } }));
+    let stored = { date: APPENDIX.date, state: "rascunho", decisions: [], diary: "Original", closed_at: null as string | null, revision: 1, open_tasks: [], done_tasks: [], moved: [] };
+    const puts: { diary: string | null; expected_revision: number; close: boolean }[] = [];
+    await page.route("**/api/rituals/days/2026-10-24/close", async (route) => {
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON();
+        puts.push(body);
+        if (body.expected_revision !== stored.revision) {
+          await route.fulfill({ headers: { "x-test-conflict": "1" }, json: { code: "revision_conflict", message: "O encerramento mudou." } });
+          return;
+        }
+        stored = { ...stored, diary: body.diary, revision: stored.revision + 1,
+          state: body.close ? "encerrado" : "rascunho", closed_at: body.close ? AT("22:10") : null };
+      }
+      await route.fulfill({ json: stored });
+    });
+    await page.goto("/hoje/encerrar");
+    const diary = page.getByLabel("Opcional. Fica guardada com o dia.");
+    await expect(diary).toHaveValue("Original");
+    stored = { ...stored, diary: "Alterada em outra aba", revision: 2 };
+    const finish = page.getByRole("button", { name: "Encerrar o dia", exact: true });
+    if (choice === "sem-edicao") {
+      await finish.click();
+      await expect(diary).toHaveValue("Alterada em outra aba");
+    } else {
+      await diary.fill("Meu rascunho");
+      await diary.press("Tab");
+      await expect(page.getByText("Esta anotação mudou em outro aparelho.")).toBeVisible();
+      await expect(diary).toHaveValue("Meu rascunho");
+      await expect(finish).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Deixar para depois", exact: true })).toBeDisabled();
+      if (choice === "minha") await audit(page, "diario-conflito", info.project.name === "celular");
+      await page.getByRole("button", { name: choice === "nova" ? "Usar a versão nova" : "Manter a minha" }).click();
+      await expect(diary).toBeFocused();
+    }
+    await finish.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dia encerrado às 22:10.");
+    expect(stored.diary).toBe(choice === "minha" ? "Meu rascunho" : "Alterada em outra aba");
+    expect(puts).toHaveLength(2);
+    expect(puts[1].expected_revision).toBe(2);
+  });
+}
+
+test("diário preserva edição feita durante a gravação", async ({ page }) => {
+  await mockDay(page, APPENDIX, "22:10");
+  await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 1, offset: 0 } }));
+  let stored = { date: APPENDIX.date, state: "rascunho", decisions: [], diary: "Original", closed_at: null, revision: 1, open_tasks: [], done_tasks: [], moved: [] };
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  let writes = 0;
+  await page.route("**/api/rituals/days/2026-10-24/close", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      writes += 1;
+      await pending;
+      stored = { ...stored, diary: body.diary, revision: stored.revision + 1 };
+    }
+    await route.fulfill({ json: stored });
+  });
+  await page.goto("/hoje/encerrar");
+  const diary = page.getByLabel("Opcional. Fica guardada com o dia.");
+  await diary.fill("Primeira edição");
+  await diary.press("Tab");
+  await expect.poll(() => writes).toBe(1);
+  const finish = page.getByRole("button", { name: "Encerrar o dia", exact: true });
+  await expect(finish).toBeDisabled();
+  try {
+    await diary.fill("Original");
+  } finally {
+    release();
+  }
+  await expect(finish).toBeEnabled();
+  await expect(diary).toHaveValue("Original");
+  await expect(page.getByText(/Guardada às/)).toHaveCount(0);
+  await diary.press("Tab");
+  await expect.poll(() => stored.diary).toBe("Original");
+});
+
 test("Hoje com a agenda simulada: manchete, próximo passo, linha do dia e fatura", async ({ page }, info) => {
   const mobile = info.project.name === "celular";
   await mockDay(page, APPENDIX, "08:40");
