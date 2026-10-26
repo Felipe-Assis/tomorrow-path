@@ -115,3 +115,17 @@ test("nenhum texto de streak ou contador que zera na tela", () => {
     proibidos.forEach((termo, numero) => expect(termo.test(texto), `${file}: termo ${numero + 1}`).toBe(false));
   }
 });
+
+test("PUT, PATCH e DELETE do cliente mandam o cabeçalho local", async () => {
+  const { vi } = await import("vitest");
+  const { del, patchJson, putJson } = await import("../src/api/client");
+  const fetcher = vi.fn(async () => new Response('{"id":1}'));
+  vi.stubGlobal("fetch", fetcher);
+  await putJson("/api/time/habits/1/records/2026-10-24", { result: "feito" });
+  await patchJson("/api/pauses/9", { expected_revision: 1 });
+  await del("/api/time/habits/1/records/2026-10-24");
+  const calls = fetcher.mock.calls as unknown as [string, RequestInit][];
+  expect(calls.map(([, init]) => init.method)).toEqual(["PUT", "PATCH", "DELETE"]);
+  for (const [, init] of calls) expect(new Headers(init.headers).get("X-TomorrowPath")).toBe("1");
+  vi.unstubAllGlobals();
+});
