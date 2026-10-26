@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
+from core.investments.decimals import exact_cents
 from core.investments.types import GuardadoBasis, MovementKind
 from core.money.cents import ensure_cents
 
@@ -35,7 +36,7 @@ class MovementEntry:
 
 @dataclass(frozen=True, slots=True)
 class Guardado:
-    cents: int
+    cents: int | None
     unknown_count: int
 
 
@@ -65,4 +66,4 @@ def guardado_cents(
             unknown += 1
         else:
             total += entry.amount_cents
-    return Guardado(cents=total, unknown_count=unknown)
+    return Guardado(cents=None if unknown else exact_cents(total), unknown_count=unknown)

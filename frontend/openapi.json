@@ -5769,8 +5769,28 @@
       "AccountSummary": {
         "properties": {
           "guardado_cents": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Guardado Cents"
+          },
+          "guardado_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardado Reason"
           },
           "guardado_unknown_count": {
             "type": "integer",
@@ -5779,7 +5799,9 @@
           "vale_hoje_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -5801,7 +5823,9 @@
           "rendeu_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -5857,6 +5881,7 @@
         "type": "object",
         "required": [
           "guardado_cents",
+          "guardado_reason",
           "guardado_unknown_count",
           "vale_hoje_cents",
           "vale_hoje_reason",
@@ -6920,7 +6945,9 @@
           "value_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -6931,7 +6958,9 @@
           "applied_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -6948,7 +6977,9 @@
           "vale_hoje_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -7626,7 +7657,9 @@
           "vale_hoje_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -8068,7 +8101,9 @@
           "amount_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -8100,7 +8135,9 @@
           "fee_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -8579,7 +8616,9 @@
           "value_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -8590,7 +8629,9 @@
           "applied_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -9603,8 +9644,28 @@
       "Totals": {
         "properties": {
           "guardado_cents": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Guardado Cents"
+          },
+          "guardado_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardado Reason"
           },
           "guardado_unknown_count": {
             "type": "integer",
@@ -9613,7 +9674,9 @@
           "vale_hoje_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -9635,7 +9698,9 @@
           "rendeu_cents": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -9647,6 +9712,7 @@
         "type": "object",
         "required": [
           "guardado_cents",
+          "guardado_reason",
           "guardado_unknown_count",
           "vale_hoje_cents",
           "vale_hoje_reason",

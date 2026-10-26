@@ -9,7 +9,7 @@ import sqlite3
 from app.errors import api_error
 from app.models.investments import AssetIn, AssetOut, AssetPatch
 from app.services.money import fetch_one, now_iso, require_revision
-from core.imports.investment_rows import AssetRef
+from core.imports.investment_rows import REFUSED_KINDS, AssetRef
 
 COLUMNS = (
     "name",
@@ -45,14 +45,21 @@ def active_asset_or_422(con: sqlite3.Connection, asset_id: int) -> sqlite3.Row:
     row = fetch_one(con, "SELECT * FROM asset WHERE id = ? AND archived_at IS NULL", asset_id)
     if row is None:
         raise api_error(422, "asset_unknown", "Ativo não encontrado ou arquivado.")
+    if row["kind"] in REFUSED_KINDS:
+        raise api_error(422, "asset_refused", "Esse tipo de ativo não entra na carteira.")
     return row
 
 
-def _check_price_asset(con: sqlite3.Connection, price_asset_id: int | None) -> None:
+def _check_price_asset(con: sqlite3.Connection, price_asset_id: int | None, currency: str) -> None:
     if price_asset_id is None:
         return
-    if fetch_one(con, "SELECT 1 FROM asset WHERE id = ?", price_asset_id) is None:
+    row = fetch_one(con, "SELECT * FROM asset WHERE id = ?", price_asset_id)
+    if row is None:
         raise api_error(422, "price_asset_unknown", "Ativo de referência de preço não existe.")
+    if row["quote_currency"] != currency:
+        raise api_error(
+            422, "price_currency_mismatch", "A moeda da cotação difere da moeda do ativo."
+        )
 
 
 def _insert(con: sqlite3.Connection, values: dict[str, object]) -> int:
@@ -71,7 +78,7 @@ def _insert(con: sqlite3.Connection, values: dict[str, object]) -> int:
 
 
 def create_asset(con: sqlite3.Connection, body: AssetIn) -> AssetOut:
-    _check_price_asset(con, body.price_asset_id)
+    _check_price_asset(con, body.price_asset_id, body.quote_currency)
     values = body.model_dump()
     values["maturity_on"] = body.maturity_on.isoformat() if body.maturity_on else None
     return get_asset(con, _insert(con, values))
@@ -80,12 +87,40 @@ def create_asset(con: sqlite3.Connection, body: AssetIn) -> AssetOut:
 def update_asset(con: sqlite3.Connection, asset_id: int, body: AssetPatch) -> AssetOut:
     current = require_revision(con, "asset", asset_id, body.expected_revision)
     changes = body.model_dump(exclude={"expected_revision", "archived"}, exclude_unset=True)
+    if body.kind in REFUSED_KINDS:
+        used = fetch_one(
+            con,
+            "SELECT 1 FROM position WHERE asset_id = ? UNION ALL"
+            " SELECT 1 FROM investment_movement WHERE asset_id = ? LIMIT 1",
+            asset_id,
+            asset_id,
+        )
+        if used is not None:
+            raise api_error(422, "asset_refused", "Esse tipo de ativo não entra na carteira.")
     if "maturity_on" in changes:
         changes["maturity_on"] = body.maturity_on.isoformat() if body.maturity_on else None
     if "price_asset_id" in changes:
         if body.price_asset_id == asset_id:
             raise api_error(422, "price_asset_self", "O ativo não pode referenciar a si mesmo.")
-        _check_price_asset(con, body.price_asset_id)
+    _check_price_asset(
+        con,
+        changes.get("price_asset_id", current["price_asset_id"]),
+        changes.get("quote_currency", current["quote_currency"]),
+    )
+    if "quote_currency" in changes and changes["quote_currency"] != current["quote_currency"]:
+        used = fetch_one(
+            con,
+            "SELECT 1 FROM price WHERE asset_id = ? UNION ALL"
+            " SELECT 1 FROM position WHERE asset_id = ? UNION ALL"
+            " SELECT 1 FROM asset WHERE price_asset_id = ? LIMIT 1",
+            asset_id,
+            asset_id,
+            asset_id,
+        )
+        if used is not None:
+            raise api_error(
+                422, "asset_currency_in_use", "A moeda de um ativo com dados não pode mudar."
+            )
     if body.archived is not None:
         changes["archived_at"] = now_iso() if body.archived else None
     changes["updated_at"] = now_iso()
@@ -116,13 +151,21 @@ def resolve_asset(con: sqlite3.Connection, ref: AssetRef) -> tuple[int, bool]:
         row = fetch_one(
             con,
             "SELECT id FROM asset WHERE market = ? AND symbol IS NULL AND name = ? AND kind = ?"
+            " AND issuer IS ? AND indexer IS ? AND maturity_on IS ?"
             " AND archived_at IS NULL ORDER BY id LIMIT 1",
             ref.market,
             ref.name,
             ref.kind,
+            ref.issuer,
+            ref.indexer,
+            ref.maturity_on.isoformat() if ref.maturity_on else None,
         )
     if row is not None:
-        return int(row["id"]), False
+        asset_id = int(row["id"])
+        current = active_asset_or_422(con, asset_id)
+        if current["quote_currency"] != ref.quote_currency:
+            raise api_error(422, "asset_currency_mismatch", "A moeda difere do cadastro do ativo.")
+        return asset_id, False
     values: dict[str, object] = {
         "name": ref.name,
         "kind": str(ref.kind),

@@ -121,12 +121,13 @@ def test_assets_are_listed_with_the_seeded_fx_pairs_and_created_with_closed_type
     ]
     asset = post(client, "/api/investments/assets", ABCD4)
     assert (asset["id"], asset["market"], asset["revision"]) == (3, "b3", 1)
+    eth = post(client, "/api/investments/assets", {**BTC, "name": "ETH", "symbol": "ETH"})
     beth = post(
         client,
         "/api/investments/assets",
-        {**BTC, "name": "BETH", "symbol": "BETH", "price_asset_id": 2},
+        {**BTC, "name": "BETH", "symbol": "BETH", "price_asset_id": eth["id"]},
     )
-    assert beth["price_asset_id"] == 2
+    assert beth["price_asset_id"] == eth["id"]
     post(client, "/api/investments/assets", {**ABCD4, "kind": "poupanca"}, 422)
     post(client, "/api/investments/assets", {**ABCD4, "price_source": "manual"}, 422)
     post(client, "/api/investments/assets", {**ABCD4, "nome": "x"}, 422)
@@ -391,7 +392,13 @@ def test_okx_guardado_is_deposits_minus_withdrawals_and_venues_are_summed(client
         ),
     ]
     with closing(get_conn(db_path)) as con:
-        apply_batch(con, account_id=1, batch_key="okx-funding:2026-09", rows=rows)
+        apply_batch(
+            con,
+            account_id=1,
+            batch_key="okx-funding:2026-09",
+            rows=rows,
+            external_namespace="okx-funding-csv",
+        )
     # Sem USDT-BRL do dia, o valor fica nulo com motivo, nunca zero.
     [btc_position] = get(client, "/api/investments/positions?as_of=2026-10-24")
     assert (btc_position["quantity"], btc_position["value_native"]) == ("0.011", "1100")
@@ -481,7 +488,7 @@ def test_us_account_values_in_usd_and_in_brl_with_ptax_and_guardado_from_remitta
     assert (position["fx_rate"], position["fx_source"], position["quality"]) == (
         "5.0377",
         "ptax",
-        "medida",
+        "estimada",
     )
     summary = get(client, "/api/investments/summary?as_of=2026-10-23")
     [account] = summary["accounts"]
@@ -522,6 +529,7 @@ def test_summary_rendeu_matches_the_design_numbers(client):
     summary = get(client, "/api/investments/summary?as_of=2026-10-24")
     assert summary["total"] == {
         "guardado_cents": 7800000,
+        "guardado_reason": None,
         "guardado_unknown_count": 0,
         "vale_hoje_cents": 8868472,
         "vale_hoje_reason": None,
@@ -700,3 +708,480 @@ def test_batch_uses_fx_from_the_row_when_the_file_gives_it(client, db_path):
         "2026-09-30",
     )
     assert position["quality"] == "estimada"
+
+
+# Regressões da revisão independente de 26/10/2026.
+REVIEW_DAY = "2026-10-26"
+
+
+def review_position(client, **values):
+    return put(
+        client,
+        "/api/investments/positions/manual",
+        {
+            "account_id": 1,
+            "asset_id": 3,
+            "as_of": REVIEW_DAY,
+            **values,
+        },
+    )
+
+
+def test_review_a1_unknown_guardado_does_not_become_profit(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    review_position(client, value_cents=100000)
+    post(
+        client,
+        "/api/investments/movements",
+        {
+            "account_id": 1,
+            "kind": "compra",
+            "posted_on": REVIEW_DAY,
+        },
+    )
+    summary = get(client, f"/api/investments/summary?as_of={REVIEW_DAY}")
+    for total in [summary["total"], *summary["accounts"]]:
+        assert total["guardado_cents"] is None
+        assert total["guardado_reason"] == "valor_desconhecido"
+        assert total["guardado_unknown_count"] == 1
+        assert total["rendeu_cents"] is None
+
+
+def test_review_a2_fixed_income_maturities_are_distinct(client, db_path):
+    from dataclasses import replace
+
+    post(client, "/api/money/accounts", B3)
+    cdb = AssetRef(
+        name="CDB - Banco Exemplo",
+        kind=AssetKind.renda_fixa,
+        market=Market.b3,
+        quote_currency=QuoteCurrency.BRL,
+        price_source=PriceSource.nenhuma,
+        issuer="Banco Exemplo",
+        indexer="DI",
+        maturity_on=date(2027, 1, 1),
+    )
+    rows = [
+        PositionRow(asset=cdb, as_of=date(2026, 10, 26), value_cents=30150),
+        PositionRow(
+            asset=replace(cdb, maturity_on=date(2028, 1, 1)),
+            as_of=date(2026, 10, 26),
+            value_cents=20000,
+        ),
+    ]
+    with closing(get_conn(db_path)) as con:
+        result = apply_batch(con, account_id=1, batch_key="cdb", rows=rows)
+    assert result.assets_created == 2
+    positions = get(client, f"/api/investments/positions?as_of={REVIEW_DAY}")
+    assert len(positions) == 2
+    assert sum(p["vale_hoje_cents"] for p in positions) == 50150
+
+
+def test_review_a2_duplicate_position_keys_reject_the_entire_batch(client, db_path):
+    from dataclasses import replace
+
+    from fastapi import HTTPException
+
+    post(client, "/api/money/accounts", B3)
+    row = b3_rows()[0]
+    with closing(get_conn(db_path)) as con:
+        with pytest.raises(HTTPException) as error:
+            apply_batch(
+                con, account_id=1, batch_key="collision", rows=[row, replace(row, value_cents=1)]
+            )
+        assert error.value.status_code == 422
+        assert con.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 0
+        assert con.execute("SELECT COUNT(*) FROM asset").fetchone()[0] == 2
+
+
+def test_review_a3_price_currency_must_match_the_asset(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    review_position(client, quantity="2")
+    put(
+        client,
+        "/api/investments/prices",
+        {
+            "asset_id": 3,
+            "date": REVIEW_DAY,
+            "price": "10",
+            "currency": "USD",
+            "source": "manual",
+        },
+        422,
+    )
+    assert get(client, "/api/investments/prices?asset_id=3") == []
+
+
+def test_review_a3_import_price_currency_must_match():
+    with pytest.raises(ValueError):
+        PriceRow(
+            asset=b3_rows()[0].asset,
+            date=date(2026, 10, 26),
+            price="10",
+            currency=QuoteCurrency.USD,
+            source=PriceSource.manual,
+        )
+
+
+def test_review_a3_price_reference_currency_must_match(client):
+    post(client, "/api/investments/assets", ABCD4)
+    post(client, "/api/investments/assets", XAAA)
+    patch(client, "/api/investments/assets/3", {"expected_revision": 1, "price_asset_id": 4}, 422)
+    post(client, "/api/investments/assets", {**BTC, "price_asset_id": 3}, 422)
+
+
+def test_review_a4_missing_account_value_makes_total_unknown(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/money/accounts", OKX)
+    post(client, "/api/investments/assets", ABCD4)
+    review_position(client, value_cents=10000)
+    total = get(client, f"/api/investments/summary?as_of={REVIEW_DAY}")["total"]
+    assert total["vale_hoje_cents"] is None
+    assert total["vale_hoje_reason"] == "sem_posicao"
+    assert total["rendeu_cents"] is None
+
+
+def test_review_a4_archived_account_is_excluded_from_all_aggregates(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    review_position(client, value_cents=10000)
+    post(
+        client,
+        "/api/investments/movements",
+        {
+            "account_id": 1,
+            "kind": "compra",
+            "posted_on": REVIEW_DAY,
+            "amount_cents": 8000,
+            "brl_quality": "medido",
+        },
+    )
+    patch(client, "/api/money/accounts/1", {"expected_revision": 1, "archived": True})
+    summary = get(client, f"/api/investments/summary?as_of={REVIEW_DAY}")
+    assert summary["accounts"] == []
+    assert summary["kinds"] == []
+    assert summary["total"]["vale_hoje_cents"] is None
+    assert summary["total"]["rendeu_cents"] is None
+
+
+@pytest.mark.parametrize("manual_first", [True, False])
+def test_review_a5_informed_position_survives_both_arrival_orders(client, db_path, manual_first):
+    from core.investments.types import PositionOrigin
+
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    if manual_first:
+        review_position(client, value_cents=10000)
+    row = PositionRow(
+        asset=b3_rows()[0].asset,
+        as_of=date(2026, 10, 26),
+        value_cents=20000,
+        origin=PositionOrigin.calculada,
+    )
+    with closing(get_conn(db_path)) as con:
+        apply_batch(con, account_id=1, batch_key="calculated", rows=[row])
+    if not manual_first:
+        review_position(client, value_cents=10000)
+    [position] = get(client, f"/api/investments/positions?as_of={REVIEW_DAY}")
+    assert (position["origin"], position["vale_hoje_cents"]) == ("manual", 10000)
+
+
+def test_review_a6_external_id_requires_namespace_and_deduplicates(client):
+    post(client, "/api/money/accounts", B3)
+    body = {
+        "account_id": 1,
+        "kind": "compra",
+        "posted_on": REVIEW_DAY,
+        "amount_cents": 10000,
+        "brl_quality": "medido",
+        "external_id": "9000000000000000002",
+    }
+    post(client, "/api/investments/movements", body, 422)
+    post(client, "/api/investments/movements", {**body, "external_namespace": "csv"})
+    post(client, "/api/investments/movements", {**body, "external_namespace": "csv"}, 409)
+    post(client, "/api/investments/movements", {**body, "external_namespace": "api"})
+    assert get(client, "/api/investments/movements")["total"] == 2
+
+
+def test_review_a6_import_id_requires_namespace(client, db_path):
+    from fastapi import HTTPException
+
+    post(client, "/api/money/accounts", B3)
+    row = MovementRow(
+        kind=MovementKind.compra,
+        posted_on=date(2026, 10, 26),
+        amount_cents=10000,
+        brl_quality=BrlQuality.medido,
+        external_id="9000000000000000002",
+    )
+    with closing(get_conn(db_path)) as con:
+        with pytest.raises(HTTPException) as error:
+            apply_batch(con, account_id=1, batch_key="missing-scope", rows=[row])
+        assert error.value.status_code == 422
+        assert con.execute("SELECT COUNT(*) FROM investment_movement").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("new_fx", [False, True])
+def test_review_m1_old_native_value_and_fx_remain_estimated(client, db_path, new_fx):
+    post(client, "/api/money/accounts", EUA)
+    ref = AssetRef(
+        name="XAAA",
+        kind=AssetKind.acao,
+        market=Market.eua,
+        symbol="XAAA",
+        quote_currency=QuoteCurrency.USD,
+        price_source=PriceSource.tiingo,
+    )
+    row = PositionRow(
+        asset=ref,
+        as_of=date(2026, 9, 30),
+        value_native="1000",
+        value_cents=500000,
+        fx=FxQuote("5", FxSource.ptax, date(2026, 9, 30)),
+    )
+    with closing(get_conn(db_path)) as con:
+        apply_batch(con, account_id=1, batch_key="old-fx", rows=[row])
+    if new_fx:
+        put(
+            client,
+            "/api/investments/prices",
+            {
+                "asset_id": 1,
+                "date": REVIEW_DAY,
+                "price": "6",
+                "currency": "BRL",
+                "source": "manual",
+            },
+        )
+    [position] = get(client, f"/api/investments/positions?as_of={REVIEW_DAY}")
+    assert position["quality"] == "estimada"
+    assert position["vale_hoje_cents"] == (600000 if new_fx else 500000)
+
+
+@pytest.mark.parametrize("kind", ["futuro", "direito"])
+@pytest.mark.parametrize("entry", ["position", "movement"])
+def test_review_m2_refused_kinds_never_enter_portfolio(client, kind, entry):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", {**ABCD4, "kind": kind})
+    if entry == "position":
+        put(
+            client,
+            "/api/investments/positions/manual",
+            {"account_id": 1, "asset_id": 3, "as_of": REVIEW_DAY, "value_cents": 2000000},
+            422,
+        )
+    else:
+        post(
+            client,
+            "/api/investments/movements",
+            {
+                "account_id": 1,
+                "asset_id": 3,
+                "posted_on": REVIEW_DAY,
+                "kind": "compra",
+                "amount_cents": 2000000,
+                "brl_quality": "medido",
+            },
+            422,
+        )
+
+
+def test_review_m3_native_value_cannot_exceed_exact_cents(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    put(
+        client,
+        "/api/investments/positions/manual",
+        {"account_id": 1, "asset_id": 3, "as_of": REVIEW_DAY, "value_native": "90071992547409.93"},
+        422,
+    )
+    assert get(client, "/api/investments/positions/history?account_id=1&asset_id=3") == []
+
+
+def test_review_m3_exponent_quote_is_rejected_before_persistence(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    review_position(client, quantity="1")
+    put(
+        client,
+        "/api/investments/prices",
+        {"asset_id": 3, "date": REVIEW_DAY, "price": "1e30", "currency": "BRL", "source": "manual"},
+        422,
+    )
+    assert get(client, "/api/investments/prices?asset_id=3") == []
+
+
+@pytest.mark.parametrize(
+    "field", ["name", "kind", "market", "quote_currency", "price_source", "archived"]
+)
+def test_review_m4_patch_rejects_explicit_null_for_required_fields(client, field):
+    post(client, "/api/investments/assets", ABCD4)
+    patch(client, "/api/investments/assets/3", {"expected_revision": 1, field: None}, 422)
+    [asset] = [a for a in get(client, "/api/investments/assets") if a["id"] == 3]
+    assert asset["revision"] == 1
+    updated = patch(client, "/api/investments/assets/3", {"expected_revision": 1, "issuer": None})
+    assert updated["name"] == "ABCD4"
+
+
+@pytest.mark.parametrize("price_first", [False, True])
+def test_review_m3_product_overflow_rolls_back_the_write(client, price_first):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    position = {"account_id": 1, "asset_id": 3, "as_of": REVIEW_DAY, "quantity": "1000000000000"}
+    price = {
+        "asset_id": 3,
+        "date": REVIEW_DAY,
+        "price": "100",
+        "currency": "BRL",
+        "source": "manual",
+    }
+    if price_first:
+        put(client, "/api/investments/prices", price)
+        put(client, "/api/investments/positions/manual", position, 422)
+        assert get(client, "/api/investments/positions") == []
+    else:
+        put(client, "/api/investments/positions/manual", position)
+        put(client, "/api/investments/prices", price, 422)
+        assert get(client, "/api/investments/prices?asset_id=3") == []
+
+
+@pytest.mark.parametrize("entry", ["position", "movement"])
+def test_review_m3_aggregate_overflow_rolls_back(client, entry):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    post(client, "/api/investments/assets", {**ABCD4, "symbol": "EFGH4"})
+    if entry == "position":
+        review_position(client, value_cents=9007199254740991)
+        put(
+            client,
+            "/api/investments/positions/manual",
+            {"account_id": 1, "asset_id": 4, "as_of": REVIEW_DAY, "value_cents": 1},
+            422,
+        )
+        assert len(get(client, "/api/investments/positions")) == 1
+    else:
+        body = {"account_id": 1, "posted_on": REVIEW_DAY, "kind": "compra", "brl_quality": "medido"}
+        post(client, "/api/investments/movements", {**body, "amount_cents": 9007199254740991})
+        post(client, "/api/investments/movements", {**body, "amount_cents": 1}, 422)
+        assert get(client, "/api/investments/movements")["total"] == 1
+
+
+def test_review_m3_import_overflow_rolls_back(client, db_path):
+    from fastapi import HTTPException
+
+    post(client, "/api/money/accounts", B3)
+    rows = [
+        PositionRow(asset=b3_rows()[0].asset, as_of=date(2026, 10, 26), quantity="1000000000000"),
+        PriceRow(
+            asset=b3_rows()[0].asset,
+            date=date(2026, 10, 26),
+            price="100",
+            currency=QuoteCurrency.BRL,
+            source=PriceSource.manual,
+        ),
+    ]
+    with closing(get_conn(db_path)) as con:
+        with pytest.raises(HTTPException) as error:
+            apply_batch(con, account_id=1, batch_key="overflow", rows=rows)
+        assert error.value.status_code == 422
+        assert con.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 0
+        assert con.execute("SELECT COUNT(*) FROM asset").fetchone()[0] == 2
+
+
+def test_review_a5_replacing_batch_with_calculated_preserves_informed(client, db_path):
+    from dataclasses import replace
+
+    from core.investments.types import PositionOrigin
+
+    post(client, "/api/money/accounts", B3)
+    row = b3_rows()[0]
+    with closing(get_conn(db_path)) as con:
+        apply_batch(con, account_id=1, batch_key="same", rows=[row])
+        apply_batch(
+            con,
+            account_id=1,
+            batch_key="same",
+            rows=[replace(row, origin=PositionOrigin.calculada, value_cents=1)],
+        )
+    [position] = get(client, "/api/investments/positions")
+    assert (position["origin"], position["vale_hoje_cents"]) == ("arquivo", 54000)
+
+
+def test_review_m2_cannot_reclassify_portfolio_asset_as_future(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    review_position(client, value_cents=2000000)
+    patch(client, "/api/investments/assets/3", {"expected_revision": 1, "kind": "futuro"}, 422)
+
+
+def test_review_a6_blank_external_id_is_validation_error(client):
+    post(client, "/api/money/accounts", B3)
+    post(
+        client,
+        "/api/investments/movements",
+        {
+            "account_id": 1,
+            "kind": "compra",
+            "posted_on": REVIEW_DAY,
+            "external_namespace": "csv",
+            "external_id": " ",
+        },
+        422,
+    )
+
+
+def test_review_a3_import_checks_currency_against_persisted_asset(client, db_path):
+    from dataclasses import replace
+
+    from fastapi import HTTPException
+
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    row = PriceRow(
+        asset=replace(b3_rows()[0].asset, quote_currency=QuoteCurrency.USD),
+        date=date(2026, 10, 26),
+        price="10",
+        currency=QuoteCurrency.USD,
+        source=PriceSource.manual,
+    )
+    with closing(get_conn(db_path)) as con:
+        with pytest.raises(HTTPException) as error:
+            apply_batch(con, account_id=1, batch_key="wrong-currency", rows=[row])
+        assert error.value.status_code == 422
+        assert con.execute("SELECT COUNT(*) FROM price").fetchone()[0] == 0
+
+
+def test_review_a3_wrong_currency_in_old_fx_data_is_not_used(client, db_path):
+    post(client, "/api/money/accounts", EUA)
+    post(client, "/api/investments/assets", XAAA)
+    review_position(client, value_native="1000")
+    with closing(get_conn(db_path)) as con:
+        con.execute(
+            "INSERT INTO price(asset_id, date, source, price, currency)"
+            " VALUES (1, '2026-10-26', 'manual', '5', 'USD')"
+        )
+        con.commit()
+    [position] = get(client, f"/api/investments/positions?as_of={REVIEW_DAY}")
+    assert position["vale_hoje_cents"] is None
+    assert position["vale_hoje_reason"] == "sem_cambio"
+
+
+def test_review_m3_backdated_price_checks_later_positions(client):
+    post(client, "/api/money/accounts", B3)
+    post(client, "/api/investments/assets", ABCD4)
+    review_position(client, quantity="1000000000000")
+    put(
+        client,
+        "/api/investments/prices",
+        {
+            "asset_id": 3,
+            "date": "2026-09-30",
+            "price": "100",
+            "currency": "BRL",
+            "source": "manual",
+        },
+        422,
+    )
+    assert get(client, "/api/investments/prices?asset_id=3") == []

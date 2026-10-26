@@ -102,6 +102,13 @@ def _dividend_id(
 
 
 def _insert(con: sqlite3.Connection, values: dict[str, object]) -> int:
+    if (
+        values.get("external_id") is not None
+        and not str(values.get("external_namespace") or "").strip()
+    ):
+        raise api_error(
+            422, "external_namespace_required", "ID externo exige a identificação da fonte."
+        )
     if values["kind"] == MovementKind.imposto_retido:
         values["linked_movement_id"] = _dividend_id(
             con,

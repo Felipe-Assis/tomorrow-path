@@ -704,7 +704,9 @@ export interface components {
         /** AccountSummary */
         AccountSummary: {
             /** Guardado Cents */
-            guardado_cents: number;
+            guardado_cents: number | null;
+            /** Guardado Reason */
+            guardado_reason: string | null;
             /** Guardado Unknown Count */
             guardado_unknown_count: number;
             /** Vale Hoje Cents */
@@ -1785,7 +1787,9 @@ export interface components {
         /** Totals */
         Totals: {
             /** Guardado Cents */
-            guardado_cents: number;
+            guardado_cents: number | null;
+            /** Guardado Reason */
+            guardado_reason: string | null;
             /** Guardado Unknown Count */
             guardado_unknown_count: number;
             /** Vale Hoje Cents */

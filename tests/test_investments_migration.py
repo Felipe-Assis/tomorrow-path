@@ -43,13 +43,29 @@ def table_names(con):
 
 def test_migration_upgrades_from_money_with_clean_foreign_keys(tmp_path):
     path = tmp_path / "inv.db"
+    previous = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS[:-1]]
+    init_db(path, migrations=previous)
+    with closing(get_conn(path)) as con:
+        con.execute(SQL_ACCOUNT, ("B3", "investimento", "BRL", "B3", 0, "2026-01-01"))
+        con.commit()
     init_db(path)
     with closing(get_conn(path)) as con:
         assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {"asset", "position", "investment_movement", "price"} <= table_names(con)
+        assert con.execute("SELECT COUNT(*) FROM account").fetchone()[0] == 1
     # Rodar de novo não reaplica nada.
     init_db(path)
+
+
+def test_external_id_requires_nonempty_namespace_in_schema(con):
+    for namespace in (None, "", " "):
+        with pytest.raises(sqlite3.IntegrityError):
+            con.execute(
+                "INSERT INTO investment_movement(account_id, posted_on, kind,"
+                " external_id, external_namespace) VALUES (1, '2026-10-26', 'compra', ?, ?)",
+                ("9000000000000000002", namespace),
+            )
 
 
 def test_currency_assets_for_fx_are_seeded(con):

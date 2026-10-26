@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
-from core.investments.decimals import cents_sum, decimal_sum, optional_decimal_text
+from core.investments.decimals import cents_sum, decimal_sum, exact_cents, optional_decimal_text
 from core.investments.types import (
     FxSource,
     PositionOrigin,
@@ -101,7 +101,7 @@ def current_positions(snapshots: Iterable[PositionSnapshot]) -> list[CurrentPosi
                 quantity=decimal_sum([part.quantity for part in chosen]),
                 value_native=decimal_sum([part.value_native for part in chosen]),
                 value_cents=value_cents,
-                applied_cents=sum(applied) if applied else None,
+                applied_cents=exact_cents(sum(applied)) if applied else None,
                 origin=_origin(chosen),
                 quality=(
                     PositionQuality.desconhecida if value_cents is None else _worst_quality(chosen)

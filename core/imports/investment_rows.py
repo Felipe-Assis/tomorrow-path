@@ -143,6 +143,8 @@ class MovementRow:
             raise ValueError("Valor original exige moeda, e vice-versa.")
         if self.external_id is not None and not isinstance(self.external_id, str):
             raise TypeError("ID externo é texto: nunca converta para número.")
+        if self.external_id is not None and not self.external_id.strip():
+            raise ValueError("ID externo não pode ser vazio.")
         _check_fx(self.asset, self.fx)
 
     @property
@@ -163,6 +165,8 @@ class PriceRow:
         if not isinstance(self.price, str):
             raise TypeError("Cotação precisa ser texto decimal, nunca número de ponto flutuante.")
         optional_decimal_text(self.price, "Cotação")
+        if self.currency != self.asset.quote_currency:
+            raise ValueError("A moeda da cotação difere da moeda do ativo.")
         if self.source is PriceSource.nenhuma:
             raise ValueError("Cotação precisa de fonte.")
 

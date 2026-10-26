@@ -6,7 +6,6 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Query
 
-from app.db import write_tx
 from app.models.investments import (
     AssetIn,
     AssetOut,
@@ -22,7 +21,14 @@ from app.models.investments import (
     SummaryOut,
 )
 from app.routers.money_core import Db
-from app.services.investments import assets, movements, positions, valuation
+from app.services.investments import (
+    assets,
+    checked_write,
+    movements,
+    numeric_errors,
+    positions,
+    valuation,
+)
 from core.investments.types import MovementKind
 
 router = APIRouter(prefix="/api/investments", tags=["investments"])
@@ -40,13 +46,13 @@ def list_assets(con: Db) -> list[AssetOut]:
 
 @router.post("/assets", status_code=201)
 def create_asset(body: AssetIn, con: Db) -> AssetOut:
-    with write_tx(con):
+    with checked_write(con):
         return assets.create_asset(con, body)
 
 
 @router.patch("/assets/{asset_id}")
 def update_asset(asset_id: int, body: AssetPatch, con: Db) -> AssetOut:
-    with write_tx(con):
+    with checked_write(con):
         return assets.update_asset(con, asset_id, body)
 
 
@@ -56,7 +62,8 @@ def list_positions(
     as_of: date | None = None,
     account_id: Annotated[int | None, Query(ge=1)] = None,
 ) -> list[CurrentPositionOut]:
-    return valuation.valued_positions(con, on=as_of or today(), account_id=account_id)
+    with numeric_errors():
+        return valuation.valued_positions(con, on=as_of or today(), account_id=account_id)
 
 
 @router.get("/positions/history")
@@ -70,7 +77,7 @@ def position_history(
 
 @router.put("/positions/manual")
 def put_manual_position(body: ManualPositionIn, con: Db) -> PositionOut:
-    with write_tx(con):
+    with checked_write(con):
         return positions.put_manual(con, body)
 
 
@@ -90,7 +97,7 @@ def list_movements(
 
 @router.post("/movements", status_code=201)
 def create_movement(body: MovementIn, con: Db) -> MovementOut:
-    with write_tx(con):
+    with checked_write(con):
         return movements.create_movement(con, body)
 
 
@@ -101,10 +108,11 @@ def list_prices(con: Db, asset_id: Annotated[int, Query(ge=1)]) -> list[PriceOut
 
 @router.put("/prices")
 def put_price(body: PriceIn, con: Db) -> PriceOut:
-    with write_tx(con):
+    with checked_write(con):
         return valuation.put_price(con, body)
 
 
 @router.get("/summary")
 def get_summary(con: Db, as_of: date | None = None) -> SummaryOut:
-    return valuation.summary(con, on=as_of or today())
+    with numeric_errors():
+        return valuation.summary(con, on=as_of or today())

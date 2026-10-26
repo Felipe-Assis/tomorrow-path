@@ -6,10 +6,13 @@ cotações numa transação. Reaplicar a mesma chave de lote substitui o anterio
 """
 
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import date
 
 from app.db import write_tx
+from app.errors import api_error
 from app.services.investments import assets, movements, positions, valuation
 from core.imports.investment_rows import (
     AssetRef,
@@ -18,6 +21,30 @@ from core.imports.investment_rows import (
     PositionRow,
     PriceRow,
 )
+from core.investments.decimals import NumericRangeError
+
+
+@contextmanager
+def numeric_errors() -> Iterator[None]:
+    try:
+        yield
+    except NumericRangeError:
+        raise api_error(
+            422, "investment_value_out_of_range", "Valor fora da faixa permitida."
+        ) from None
+
+
+@contextmanager
+def checked_write(con: sqlite3.Connection) -> Iterator[None]:
+    with numeric_errors(), write_tx(con):
+        yield
+        # Uma gravação retroativa pode alterar também as avaliações posteriores.
+        dates = con.execute(
+            "SELECT as_of FROM position UNION SELECT date FROM price"
+            " UNION SELECT posted_on FROM investment_movement"
+        ).fetchall()
+        for row in dates:
+            valuation.summary(con, on=date.fromisoformat(row[0]))
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +75,7 @@ def apply_batch(
         return cache[ref]
 
     rows = list(rows)
-    with write_tx(con):
+    with checked_write(con):
         positions.investment_account_or_422(con, account_id)
         position_count = positions.replace_batch(
             con,

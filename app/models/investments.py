@@ -83,6 +83,13 @@ class AssetPatch(Strict):
     contracted_rate: Text | None = None
     archived: bool | None = None
 
+    @model_validator(mode="after")
+    def required_fields_cannot_be_null(self) -> Self:
+        for field in ("name", "kind", "market", "quote_currency", "price_source", "archived"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError("Campo obrigatório não pode ser nulo.")
+        return self
+
     @field_validator("price_source")
     @classmethod
     def _source(cls, value: PriceSource | None) -> PriceSource | None:
@@ -114,8 +121,8 @@ class PositionOut(BaseModel):
     situation: Situation
     quantity: str | None
     value_native: str | None
-    value_cents: int | None
-    applied_cents: int | None
+    value_cents: Cents | None
+    applied_cents: Cents | None
     fx_rate: str | None
     fx_source: FxSource | None
     fx_date: date | None
@@ -148,11 +155,11 @@ class CurrentPositionOut(BaseModel):
     as_of: date
     quantity: str | None
     value_native: str | None
-    value_cents: int | None
-    applied_cents: int | None
+    value_cents: Cents | None
+    applied_cents: Cents | None
     origin: PositionOrigin
     quality: PositionQuality
-    vale_hoje_cents: int | None
+    vale_hoje_cents: Cents | None
     vale_hoje_reason: str | None
     price: str | None
     price_date: date | None
@@ -183,6 +190,10 @@ class MovementIn(Strict):
 
     @model_validator(mode="after")
     def check_invariants(self) -> Self:
+        if self.external_id is not None and not self.external_id.strip():
+            raise ValueError("ID externo não pode ser vazio.")
+        if self.external_id is not None and not (self.external_namespace or "").strip():
+            raise ValueError("ID externo exige a identificação da fonte.")
         if (self.amount_cents is None) != (self.brl_quality is None):
             raise ValueError("Valor em reais exige a qualidade (medido ou estimado), e vice-versa.")
         if self.amount_cents is not None:
@@ -206,10 +217,10 @@ class MovementOut(BaseModel):
     kind: MovementKind
     description: str | None
     quantity: str | None
-    amount_cents: int | None
+    amount_cents: Cents | None
     native_amount: str | None
     native_currency: QuoteCurrency | None
-    fee_cents: int | None
+    fee_cents: Cents | None
     fx_rate: str | None
     fx_source: FxSource | None
     fx_date: date | None
@@ -248,11 +259,12 @@ class PriceOut(BaseModel):
 
 
 class Totals(BaseModel):
-    guardado_cents: int
+    guardado_cents: Cents | None
+    guardado_reason: str | None
     guardado_unknown_count: int
-    vale_hoje_cents: int | None
+    vale_hoje_cents: Cents | None
     vale_hoje_reason: str | None
-    rendeu_cents: int | None
+    rendeu_cents: Cents | None
 
 
 class AccountSummary(Totals):
@@ -266,7 +278,7 @@ class AccountSummary(Totals):
 
 class KindSummary(BaseModel):
     kind: AssetKind
-    vale_hoje_cents: int | None
+    vale_hoje_cents: Cents | None
     vale_hoje_reason: str | None
 
 

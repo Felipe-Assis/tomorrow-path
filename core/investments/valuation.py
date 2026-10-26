@@ -6,12 +6,13 @@ USD e USDT-BRL da OKX para cripto em USDT (USDT não é dólar). Todo valor conv
 Sem dado, o valor é nulo com motivo, nunca zero. "Rendeu" = vale hoje − guardado.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
-from core.investments.decimals import ensure_decimal_text, format_decimal, to_cents
+from core.investments.decimals import ensure_decimal_text, exact_cents, format_decimal, to_cents
 from core.investments.types import FxSource, PositionQuality, QuoteCurrency
 
 FX_FOR_CURRENCY = {
@@ -43,9 +44,11 @@ class Valuation:
 def native_value(quantity: str | None, price: str | None) -> str | None:
     if quantity is None or price is None:
         return None
-    product = Decimal(ensure_decimal_text(quantity, "Quantidade")) * Decimal(
-        ensure_decimal_text(price, "Cotação")
-    )
+    with localcontext() as context:
+        context.prec = 120
+        product = Decimal(ensure_decimal_text(quantity, "Quantidade")) * Decimal(
+            ensure_decimal_text(price, "Cotação")
+        )
     return format_decimal(product)
 
 
@@ -67,7 +70,12 @@ def value_in_brl(
 ) -> Valuation:
     if value_native is None:
         return Valuation(None, PositionQuality.desconhecida, missing_reason="sem_valor")
-    amount = Decimal(ensure_decimal_text(value_native, "Valor na moeda do ativo"))
+    if not isinstance(value_native, str):
+        raise TypeError("Valor na moeda do ativo precisa ser texto decimal.")
+    # O produto de quantidade e preço pode ter mais casas que cada entrada.
+    if not re.fullmatch(r"-?[0-9]{1,120}(?:\.[0-9]{1,120})?", value_native):
+        raise ValueError("Valor na moeda do ativo precisa ser texto decimal com ponto.")
+    amount = Decimal(value_native)
     if currency is QuoteCurrency.BRL:
         quality = PositionQuality.estimada if estimated else PositionQuality.medida
         return Valuation(to_cents(amount), quality)
@@ -76,8 +84,11 @@ def value_in_brl(
     if fx.source is not FX_FOR_CURRENCY[currency]:
         raise ValueError(f"Câmbio {fx.source} não serve para {currency}.")
     quality = PositionQuality.estimada if estimated else PositionQuality.medida
+    with localcontext() as context:
+        context.prec = 120
+        cents = to_cents(amount * Decimal(fx.rate))
     return Valuation(
-        value_cents=to_cents(amount * Decimal(fx.rate)),
+        value_cents=cents,
         quality=quality,
         fx_rate=fx.rate,
         fx_source=fx.source,
@@ -85,7 +96,7 @@ def value_in_brl(
     )
 
 
-def rendeu_cents(*, vale_hoje_cents: int | None, guardado_cents: int) -> int | None:
-    if vale_hoje_cents is None:
+def rendeu_cents(*, vale_hoje_cents: int | None, guardado_cents: int | None) -> int | None:
+    if vale_hoje_cents is None or guardado_cents is None:
         return None
-    return vale_hoje_cents - guardado_cents
+    return exact_cents(vale_hoje_cents - guardado_cents)

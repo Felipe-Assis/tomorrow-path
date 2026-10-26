@@ -204,7 +204,7 @@ def test_unknown_brl_amount_is_counted_not_zeroed():
         entry(MovementKind.entrada_de_dinheiro, None),
     ]
     result = guardado_cents(entries, GuardadoBasis.fluxo)
-    assert (result.cents, result.unknown_count) == (50000, 1)
+    assert (result.cents, result.unknown_count) == (None, 1)
 
 
 def test_guardado_respects_the_period():

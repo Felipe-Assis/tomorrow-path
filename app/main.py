@@ -11,8 +11,8 @@ from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.queue import JobQueue
 from app.routers import pauses, time_habits
 from app.routers.health import router
-from app.routers.investments import router as investments_router
 from app.routers.imports import router as imports_router
+from app.routers.investments import router as investments_router
 from app.routers.jobs import router as jobs_router
 from app.routers.money_core import router as money_core_router
 from app.routers.rooms import router as rooms_router

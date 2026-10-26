@@ -10,8 +10,10 @@ Sem dado, `null` com o motivo: nunca zero.
 import sqlite3
 from collections import defaultdict
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import date
 
+from app.errors import api_error
 from app.models.investments import (
     AccountSummary,
     CurrentPositionOut,
@@ -25,6 +27,7 @@ from app.services.investments.assets import active_asset_or_422
 from app.services.investments.positions import to_out as position_out
 from app.services.money import fetch_one
 from core.imports.investment_rows import AssetRef, PriceRow
+from core.investments.decimals import exact_cents
 from core.investments.guardado import MovementEntry, guardado_basis, guardado_cents
 from core.investments.positions import CurrentPosition, PositionSnapshot, current_positions
 from core.investments.types import (
@@ -68,7 +71,11 @@ def list_prices(con: sqlite3.Connection, asset_id: int) -> list[PriceOut]:
 
 
 def put_price(con: sqlite3.Connection, body: PriceIn) -> PriceOut:
-    active_asset_or_422(con, body.asset_id)
+    asset = active_asset_or_422(con, body.asset_id)
+    if asset["quote_currency"] != body.currency:
+        raise api_error(
+            422, "price_currency_mismatch", "A moeda da cotação difere da moeda do ativo."
+        )
     key = (body.asset_id, body.date.isoformat(), body.source)
     con.execute(_PRICE_UPSERT, (*key, body.price, body.currency))
     row = fetch_one(con, "SELECT * FROM price WHERE asset_id = ? AND date = ? AND source = ?", *key)
@@ -81,10 +88,16 @@ def replace_prices(
 ) -> int:
     count = 0
     for row in rows:
+        asset_id = resolve(row.asset)
+        asset = active_asset_or_422(con, asset_id)
+        if asset["quote_currency"] != row.currency:
+            raise api_error(
+                422, "price_currency_mismatch", "A moeda da cotação difere da moeda do ativo."
+            )
         con.execute(
             _PRICE_UPSERT,
             (
-                resolve(row.asset),
+                asset_id,
                 row.date.isoformat(),
                 str(row.source),
                 row.price,
@@ -95,13 +108,16 @@ def replace_prices(
     return count
 
 
-def latest_price(con: sqlite3.Connection, asset_id: int, on: date) -> sqlite3.Row | None:
+def latest_price(
+    con: sqlite3.Connection, asset_id: int, on: date, currency: QuoteCurrency
+) -> sqlite3.Row | None:
     return fetch_one(
         con,
-        "SELECT * FROM price WHERE asset_id = ? AND date <= ?"
+        "SELECT * FROM price WHERE asset_id = ? AND date <= ? AND currency = ?"
         " ORDER BY date DESC, fetched_at DESC LIMIT 1",
         asset_id,
         on.isoformat(),
+        currency,
     )
 
 
@@ -109,10 +125,16 @@ def fx_quote(con: sqlite3.Connection, currency: QuoteCurrency, on: date) -> FxQu
     symbol = _FX_SYMBOL.get(currency)
     if symbol is None:
         return None
-    asset = fetch_one(con, "SELECT id FROM asset WHERE kind = 'moeda' AND symbol = ?", symbol)
+    asset = fetch_one(
+        con,
+        "SELECT id FROM asset WHERE kind = 'moeda' AND symbol = ?"
+        " AND market = ? AND quote_currency = 'BRL' AND archived_at IS NULL",
+        symbol,
+        "nenhum" if currency is QuoteCurrency.USD else "okx",
+    )
     if asset is None:
         return None
-    row = latest_price(con, int(asset["id"]), on)
+    row = latest_price(con, int(asset["id"]), on, QuoteCurrency.BRL)
     if row is None:
         return None
     return FxQuote(
@@ -144,7 +166,7 @@ def _snapshot(row: sqlite3.Row) -> PositionSnapshot:
     )
 
 
-def _stored(current: CurrentPosition) -> Valuation:
+def _stored(current: CurrentPosition, on: date) -> Valuation:
     """O valor gravado na foto, com o câmbio que a foto usou."""
     if current.value_cents is None:
         return Valuation(None, PositionQuality.desconhecida, missing_reason="sem_valor")
@@ -152,7 +174,12 @@ def _stored(current: CurrentPosition) -> Valuation:
     fx = with_fx[0] if with_fx else None
     return Valuation(
         value_cents=current.value_cents,
-        quality=current.quality,
+        quality=(
+            PositionQuality.estimada
+            if current.quality is PositionQuality.medida
+            and any(p.fx_date is not None and p.fx_date != on for p in current.parts)
+            else current.quality
+        ),
         fx_rate=fx.fx_rate if fx else None,
         fx_source=fx.fx_source if fx else None,
         fx_date=fx.fx_date if fx else None,
@@ -163,7 +190,7 @@ def value_position(
     con: sqlite3.Connection, current: CurrentPosition, asset: sqlite3.Row, on: date
 ) -> CurrentPositionOut:
     currency = QuoteCurrency(asset["quote_currency"])
-    price = latest_price(con, asset["price_asset_id"] or current.asset_id, on)
+    price = latest_price(con, asset["price_asset_id"] or current.asset_id, on, currency)
     price_date = date.fromisoformat(price["date"]) if price else None
     value_native = current.value_native
     price_used = False
@@ -178,7 +205,7 @@ def value_position(
                 value_native=value_native, currency=currency, fx=None, estimated=estimated
             )
         else:
-            valuation = _stored(current)
+            valuation = _stored(current, on)
     else:
         fx = fx_quote(con, currency, on)
         stored_fx = max((p.fx_date for p in current.parts if p.fx_date), default=None)
@@ -188,10 +215,15 @@ def value_position(
                 value_native=value_native,
                 currency=currency,
                 fx=fx,
-                estimated=estimated or (fx is not None and fx.date != on),
+                estimated=estimated
+                or (not price_used and current.as_of != on)
+                or (fx is not None and fx.date != on),
             )
         else:
-            valuation = _stored(current)
+            valuation = _stored(current, on)
+    quality_order = (PositionQuality.medida, PositionQuality.estimada, PositionQuality.desconhecida)
+    quality = max((valuation.quality, *(p.quality for p in current.parts)), key=quality_order.index)
+    valuation = replace(valuation, quality=quality)
     reason = valuation.missing_reason
     if reason == "sem_valor" and current.quantity is not None and price is None:
         reason = "sem_cotacao"
@@ -257,7 +289,9 @@ def _vale_hoje(positions: list[CurrentPositionOut]) -> tuple[int | None, str | N
     missing = [p.vale_hoje_reason for p in positions if p.vale_hoje_cents is None]
     if missing:
         return None, missing[0]
-    return sum(p.vale_hoje_cents for p in positions if p.vale_hoje_cents is not None), None
+    return exact_cents(
+        sum(p.vale_hoje_cents for p in positions if p.vale_hoje_cents is not None)
+    ), None
 
 
 def _worst(positions: list[CurrentPositionOut]) -> PositionQuality | None:
@@ -267,7 +301,7 @@ def _worst(positions: list[CurrentPositionOut]) -> PositionQuality | None:
     return max((p.quality for p in positions), key=order.index)
 
 
-def _guardado(con: sqlite3.Connection, account: sqlite3.Row, on: date) -> tuple[int, int]:
+def _guardado(con: sqlite3.Connection, account: sqlite3.Row, on: date) -> tuple[int | None, int]:
     rows = con.execute(
         "SELECT kind, amount_cents, posted_on FROM investment_movement"
         " WHERE account_id = ? AND posted_on <= ?",
@@ -289,7 +323,8 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
     accounts = con.execute(
         "SELECT * FROM account WHERE kind = 'investimento' AND archived_at IS NULL ORDER BY id"
     ).fetchall()
-    positions = valued_positions(con, on=on)
+    account_ids = {account["id"] for account in accounts}
+    positions = [p for p in valued_positions(con, on=on) if p.account_id in account_ids]
     by_account: dict[int, list[CurrentPositionOut]] = defaultdict(list)
     by_kind: dict[AssetKind, list[CurrentPositionOut]] = defaultdict(list)
     for position in positions:
@@ -301,7 +336,8 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
         mine = by_account.get(int(account["id"]), [])
         guardado, unknown = _guardado(con, account, on)
         vale, reason = _vale_hoje(mine)
-        total_guardado += guardado
+        if guardado is not None:
+            total_guardado += guardado
         total_unknown += unknown
         summaries.append(
             AccountSummary(
@@ -312,6 +348,7 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
                 positions_as_of=max((p.as_of for p in mine), default=None),
                 quality=_worst(mine),
                 guardado_cents=guardado,
+                guardado_reason="valor_desconhecido" if unknown else None,
                 guardado_unknown_count=unknown,
                 vale_hoje_cents=vale,
                 vale_hoje_reason=reason,
@@ -319,14 +356,20 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
             )
         )
     vale, reason = _vale_hoje(positions)
+    for account_summary in summaries:
+        if account_summary.vale_hoje_cents is None:
+            vale, reason = None, account_summary.vale_hoje_reason
+            break
+    complete_guardado = None if total_unknown else exact_cents(total_guardado)
     return SummaryOut(
         as_of=on,
         total=Totals(
-            guardado_cents=total_guardado,
+            guardado_cents=complete_guardado,
+            guardado_reason="valor_desconhecido" if total_unknown else None,
             guardado_unknown_count=total_unknown,
             vale_hoje_cents=vale,
             vale_hoje_reason=reason,
-            rendeu_cents=rendeu_cents(vale_hoje_cents=vale, guardado_cents=total_guardado),
+            rendeu_cents=rendeu_cents(vale_hoje_cents=vale, guardado_cents=complete_guardado),
         ),
         accounts=summaries,
         kinds=[

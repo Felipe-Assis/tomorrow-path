@@ -97,6 +97,8 @@ CREATE TABLE investment_movement (
     CHECK ((native_amount IS NULL) = (native_currency IS NULL)),
     CHECK ((fx_rate IS NULL) = (fx_source IS NULL) AND (fx_rate IS NULL) = (fx_date IS NULL)),
     CHECK ((amount_cents IS NULL) = (brl_quality IS NULL)),
+    CHECK (external_id IS NULL OR (external_namespace IS NOT NULL
+        AND length(trim(external_namespace)) > 0 AND length(trim(external_id)) > 0)),
     CHECK (linked_movement_id IS NULL OR linked_movement_id <> id)
 );
 CREATE UNIQUE INDEX investment_movement_external

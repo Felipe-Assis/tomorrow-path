@@ -35,6 +35,7 @@ _UPSERT = (
     f"INSERT INTO position({', '.join(COLUMNS)}) VALUES ({', '.join('?' for _ in COLUMNS)})"
     " ON CONFLICT(account_id, asset_id, as_of, venue, situation) DO UPDATE SET "
     + ", ".join(f"{column} = excluded.{column}" for column in COLUMNS[5:])
+    + " WHERE excluded.origin <> 'calculada' OR position.origin = 'calculada'"
 )
 
 
@@ -102,20 +103,36 @@ def replace_batch(
     rows: Iterable[PositionRow],
     resolve: Callable[[AssetRef], int],
 ) -> int:
-    con.execute(
-        "DELETE FROM position WHERE account_id = ? AND batch_key = ?", (account_id, batch_key)
-    )
-    count = 0
+    prepared = []
+    seen: set[tuple[object, ...]] = set()
     for row in rows:
+        asset_id = resolve(row.asset)
+        key = (asset_id, row.as_of.isoformat(), row.venue, row.situation)
+        if key in seen:
+            raise api_error(422, "position_duplicate", "O lote contém posições com a mesma chave.")
+        seen.add(key)
+        prepared.append((key, row))
+    calculated_keys = {key for key, row in prepared if row.origin == "calculada"}
+    previous = con.execute(
+        "SELECT * FROM position WHERE account_id = ? AND batch_key = ?", (account_id, batch_key)
+    ).fetchall()
+    for stored in previous:
+        key = tuple(stored[column] for column in ("asset_id", "as_of", "venue", "situation"))
+        if key in calculated_keys and stored["origin"] != "calculada":
+            continue
+        con.execute(
+            "DELETE FROM position WHERE account_id = ? AND asset_id = ? AND as_of = ?"
+            " AND venue = ? AND situation = ?",
+            (account_id, *key),
+        )
+    count = 0
+    for key, row in prepared:
         fx = row.fx
         con.execute(
             _UPSERT,
             (
                 account_id,
-                resolve(row.asset),
-                row.as_of.isoformat(),
-                str(row.venue),
-                str(row.situation),
+                *key,
                 row.quantity,
                 row.value_native,
                 row.value_cents,
