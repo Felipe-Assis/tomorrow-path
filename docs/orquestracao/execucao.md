@@ -56,3 +56,4 @@ Pendências abertas:
 - Lacuna achada na revisão da 1.16: os leitores da B3 e da OKX não tinham rota HTTP. Criado o WP 1.20 (rotas de importação de investimentos) no plano; a tela de envio continua sendo a da 1.10.
 - 3.9 integrada após corrigir o alto (troca de ativo mantinha guardado antigo) com regressões; sem segunda revisão. A 3.9 não teve crítica de design (controle mínimo); levar o seletor ao crítico da 3.7.
 - 2.11 integrada após corrigir os médios de código e o alto de design (Horários com grupos de dias), com testes; sem segunda revisão. Baixos B1-B5 no relatório. O bloco de sono no Hoje fica para a 2.5.
+- e2e desktop falhou uma vez após integrar a 2.11 e passou ao repetir (109/109; celular 105/105): mesma instabilidade sob carga registrada antes.
