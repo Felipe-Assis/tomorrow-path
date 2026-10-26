@@ -11,7 +11,7 @@ _MIGRATIONS = [(1, _PENDING / "foundation.sql"), (2, _PENDING / "money.sql")]
 
 
 def get_conn(path: Path) -> sqlite3.Connection:
-    con = sqlite3.connect(path)
+    con = sqlite3.connect(path, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA busy_timeout=5000")
     con.execute("PRAGMA journal_mode=WAL")
