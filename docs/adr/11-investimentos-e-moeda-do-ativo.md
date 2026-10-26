@@ -76,6 +76,24 @@ guardou. Pesquisas: `docs/research/12-investimentos.md` §4, §8.5 e §8.6; `14-
   para contas e cartões (F-40).
 - **PTAX para cripto em USDT.** Diferença de cerca de 0,5% vista em 23/10/2026 (`12-investimentos.md` §2).
 
+## Ajustes de 26/10/2026 (WP 1.13)
+
+Decididos pelo coordenador durante a implementação do modelo, para o registro ficar rastreável
+(princípio 11 do plano):
+
+1. **PK de `position` ganha `situation`.** A chave passa a ser `(account_id, asset_id, as_of, venue,
+   situation)`, com `situation NOT NULL DEFAULT ''` como o `venue`. Motivo: R15 §6.3 e R12 §8.4 exigem
+   que a mesma ação na B3 tenha parte livre e parte emprestada na mesma data (as duas com `venue` vazio),
+   e a tela mostra "parte emprestada" só no detalhe. Com a chave do item 3 as duas linhas colidiam. A
+   posição atual continua a mais recente do par conta-ativo, somando `venue` e `situation`.
+2. **`price.source` aceita `manual`.** Para a PTAX e o saldo digitados no MVP (conta dos EUA à mão,
+   decisão 2 do coordenador). A fonte de cotação do ativo (`asset.price_source`) continua sem `manual`.
+3. **Guardado por custodiante, como o item 5 descreve.** B3 = compra − venda − vencimento pelo valor do
+   arquivo; OKX e EUA = entrada de dinheiro − retirada. Os outros tipos nunca mudam o guardado.
+
+Também na 1.13: `position.applied_cents?` guarda o "Valor Aplicado" do Tesouro à parte (R15 §6.2) e
+`batch_key?` em posição e movimentação identifica o lote do arquivo, para reimportar substituir (item 10).
+
 ## Referências
 
 - [Brief: F-50 a F-52, F-60 a F-62, Fontes de dados, Fora do escopo](../plan/01-product-brief.md).
