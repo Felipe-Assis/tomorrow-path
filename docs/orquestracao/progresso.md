@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**22 de 75 WPs integrados.**
+**23 de 75 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -31,7 +31,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.15 | 1 | Leitor dos CSVs da OKX (Funding e Trading History) | Astra | Astra | integrado |
 | 1.16 | 1 | Tela Investimentos | Astra | — | em andamento |
 | 1.17 | 1 | Ajustes, base | Astra | Astra (código) + Opus (design) | integrado |
-| 1.18 | 1 | Calendário do mês e camada Vencimentos | Astra | Astra (código) + Opus (design) | em revisão |
+| 1.18 | 1 | Calendário do mês e camada Vencimentos | Astra | Astra (código) + Opus (design) | integrado |
 | 1.19 | 1 | Docs da fase 1 | — | — | a fazer |
 | 2.1 | 2 | Google Calendar só leitura | — | — | a fazer |
 | 2.2 | 2 | Tarefas locais e captura rápida | Astra | Opus | integrado |
