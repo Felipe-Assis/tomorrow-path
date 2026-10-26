@@ -111,6 +111,66 @@ def test_pair_unique_primary_but_support_can_repeat(client):
     )
 
 
+@pytest.mark.parametrize("change", ["remove", "swap", "delete"], ids=["remove", "swap", "delete"])
+def test_selection_recomputes_older_evidence_and_unlinks(client, change):
+    plan = reserve(client)
+    older = investment(client)
+    newer = investment(client, "CDB Inter", "renda_fixa")
+    position(client, older, 2200000, 2248000, "2026-10-22")
+    position(client, newer, 1640000, 1670000, "2026-10-23")
+    if change != "swap":
+        link(client, plan, older)
+    newest_link = link(client, plan, newer)
+    url = f"/api/goals/{plan['id']}/portfolio"
+    before = client.get(f"/api/goals/{plan['id']}/history").json()["observations"]
+    if change == "delete":
+        response = client.delete(f"/api/goals/{plan['id']}/links/{newest_link['id']}")
+        assert response.status_code == 204
+        selected = client.get(url).json()
+    else:
+        selected = put(
+            client, url, {"expected_revision": detail(client, plan)["revision"], "pairs": [older]}
+        )
+    assert selected["guardado_cents"] == 2200000
+    assert selected["vale_hoje_cents"] == 2248000
+    assert selected["observed_at"] == "2026-10-22T12:00:00Z"
+    assert selected["stale"] is False
+    current = detail(client, plan)["current_progress"]
+    assert current["value"] == "2200000"
+    assert current["observed_at"] == selected["observed_at"]
+    history = client.get(f"/api/goals/{plan['id']}/history").json()["observations"]
+    assert history[: len(before)] == before
+    # Regravar a mesma foto não recria observações nem ressuscita a composição antiga.
+    position(client, older, 2200000, 2248000, "2026-10-22")
+    assert client.get(f"/api/goals/{plan['id']}/history").json()["observations"] == history
+    unlinked = put(client, url, {"expected_revision": selected["revision"], "pairs": []})
+    assert unlinked["guardado_cents"] == 2200000
+    assert unlinked["observed_at"] == selected["observed_at"]
+    manual = detail(client, plan)["current_progress"]
+    assert manual["source"] == "manual"
+    assert manual["value"] == "2200000"
+    assert manual["observed_at"] == selected["observed_at"]
+
+
+def test_successive_removals_replace_all_old_observations(client):
+    plan = reserve(client)
+    pairs = [investment(client, name) for name in ("Primeiro", "Segundo", "Terceiro")]
+    for pair, day, amount in zip(pairs, ("21", "22", "23"), (100000, 200000, 300000), strict=True):
+        position(client, pair, amount, amount, f"2026-10-{day}")
+    url = f"/api/goals/{plan['id']}/portfolio"
+    for selected, saved, day in (
+        (pairs, 600000, "23"),
+        (pairs[:2], 300000, "22"),
+        (pairs[:1], 100000, "21"),
+    ):
+        result = put(
+            client, url, {"expected_revision": detail(client, plan)["revision"], "pairs": selected}
+        )
+        assert result["guardado_cents"] == saved
+        assert result["observed_at"] == f"2026-10-{day}T12:00:00Z"
+        assert detail(client, plan)["current_progress"]["value"] == str(saved)
+
+
 @pytest.mark.parametrize("target", [None, 0, 6000000], ids=["unset", "zero", "target"])
 def test_migration_moves_target_and_keeps_old_data(tmp_path: Path, target):
     prior = []

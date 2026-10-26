@@ -204,39 +204,46 @@ def _observation(con: sqlite3.Connection, goal_id: int, on: date) -> Observation
 
 
 def snapshot_goal(con: sqlite3.Connection, goal_id: int) -> None:
+    # Uma seleção nova pode ter fotos mais antigas. Recalcula também as datas
+    # anteriores para substituí-las sem mudar o histórico nem a data da evidência.
     dates = con.execute(
-        "SELECT DISTINCT p.as_of FROM position p JOIN goal_link l "
+        "SELECT p.as_of FROM position p JOIN goal_link l "
         "ON l.account_id=p.account_id AND l.asset_id=p.asset_id "
-        "WHERE l.goal_id=? AND l.kind='investimento' AND l.role='progresso' ORDER BY p.as_of",
-        (goal_id,),
+        "WHERE l.goal_id=? AND l.kind='investimento' AND l.role='progresso' "
+        "UNION SELECT substr(observed_at,1,10) FROM goal_progress WHERE goal_id=? "
+        "AND source='carteira' AND id NOT IN ("
+        "SELECT supersedes_id FROM goal_progress WHERE supersedes_id IS NOT NULL) ORDER BY 1",
+        (goal_id, goal_id),
     ).fetchall()
     for row in dates:
         observation = _observation(con, goal_id, date.fromisoformat(row[0]))
         if observation is None:
             continue
         observed_at = observation.observed_on + "T12:00:00+00:00"
-        previous = con.execute(
+        previous_rows = con.execute(
             "SELECT id,source_key FROM goal_progress WHERE goal_id=? AND source='carteira' "
-            "AND observed_at=? ORDER BY id DESC LIMIT 1",
-            (goal_id, observed_at),
-        ).fetchone()
+            "AND substr(observed_at,1,10)=? AND id NOT IN ("
+            "SELECT supersedes_id FROM goal_progress WHERE supersedes_id IS NOT NULL) ORDER BY id",
+            (goal_id, row[0]),
+        ).fetchall()
         prefix = f"portfolio:{observation.fingerprint}:"
-        if previous and previous["source_key"].startswith(prefix):
-            continue
-        previous_id = previous["id"] if previous else None
-        con.execute(
-            "INSERT INTO goal_progress(goal_id,observed_at,value,unit,source,quality,"
-            "source_key,supersedes_id) "
-            "VALUES (?,?,?,'BRL','carteira',?,?,?)",
-            (
-                goal_id,
-                observed_at,
-                observation.value,
-                observation.quality,
-                prefix + str(previous_id or 0),
-                previous_id,
-            ),
-        )
+        for previous in previous_rows or [None]:
+            if previous and previous["source_key"].startswith(prefix):
+                continue
+            previous_id = previous["id"] if previous else None
+            con.execute(
+                "INSERT INTO goal_progress(goal_id,observed_at,value,unit,source,quality,"
+                "source_key,supersedes_id) "
+                "VALUES (?,?,?,'BRL','carteira',?,?,?)",
+                (
+                    goal_id,
+                    observed_at,
+                    observation.value,
+                    observation.quality,
+                    prefix + str(previous_id or 0),
+                    previous_id,
+                ),
+            )
 
 
 def snapshot_all(con: sqlite3.Connection) -> None:
@@ -256,6 +263,8 @@ def select_source(con: sqlite3.Connection, goal_id: int) -> None:
         # Sem vínculo, volta ao registro manual preservando a última medida conhecida.
         last = con.execute(
             "SELECT * FROM goal_progress WHERE goal_id=? AND source='carteira' "
+            "AND id NOT IN (SELECT supersedes_id FROM goal_progress "
+            "WHERE supersedes_id IS NOT NULL) "
             "ORDER BY observed_at DESC,id DESC LIMIT 1",
             (goal_id,),
         ).fetchone()

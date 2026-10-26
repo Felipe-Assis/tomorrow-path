@@ -63,7 +63,7 @@ export default function PortfolioGoal({ settings, settingsError, today }: { sett
         <div className="investments__bar" aria-hidden="true"><span style={{ "--share": `${percent}%` } as CSSProperties} /></div>
       </>}
       {data.pairs.length ? <>
-        <p>Hoje vale {money(data.vale_hoje_cents)}. A meta conta o que você guardou.</p>
+        <p>{data.vale_hoje_cents === null ? "O valor de hoje está sem dado." : `Hoje vale ${money(data.vale_hoje_cents)}.`} A meta conta o que você guardou.</p>
         <p className="investments__source">{data.options.filter(option => data.pairs.some(pair => key(pair) === key(option))).map(option => `${option.asset_name} · ${option.account_name}`).join("; ")}</p>
         {data.month_saved_cents !== null && <p>{money(data.month_saved_cents)} guardados neste mês{data.month_status === "no_ritmo" ? " · No ritmo" : ""}.</p>}
       </> : <p>Ainda não está ligada aos investimentos.</p>}
