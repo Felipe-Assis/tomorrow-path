@@ -115,7 +115,8 @@ test("atalhos 1, 2 e 3 levam a Hoje, Semana e Mês, fora de campo de texto", asy
   await page.keyboard.press("4");
   await expect(page).toHaveURL(/\/hoje$/);
   // A URL muda antes de o efeito da navegação levar o foco ao título.
-  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeFocused();
+  // Desde a 2.5 o h1 do Hoje é a manchete do dia, não a palavra "Hoje".
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.evaluate(() => {
     const campo = document.createElement("input");
     campo.setAttribute("aria-label", "Campo de teste");
