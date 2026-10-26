@@ -1,0 +1,91 @@
+{
+  "arquivo": "b3-relatorio-consolidado-mensal.sintetico.xlsx",
+  "moeda": "BRL",
+  "abas": {
+    "Posição - Ações": {
+      "linhas_dados": 1,
+      "colunas": 14,
+      "linha_vazia": 3,
+      "linha_total": 4,
+      "coluna_valor": "Valor Atualizado",
+      "soma_centavos": 125000
+    },
+    "Posição - Empréstimos": {
+      "linhas_dados": 1,
+      "colunas": 14,
+      "linha_vazia": 3,
+      "linha_total": 4,
+      "coluna_valor": "Valor Atualizado",
+      "soma_centavos": 36000
+    },
+    "Posição - Fundos": {
+      "linhas_dados": 1,
+      "colunas": 14,
+      "linha_vazia": 3,
+      "linha_total": 4,
+      "coluna_valor": "Valor Atualizado",
+      "soma_centavos": 190000
+    },
+    "Posição - Renda Fixa": {
+      "linhas_dados": 1,
+      "colunas": 17,
+      "linha_vazia": 3,
+      "linha_total": 4,
+      "coluna_valor": "Valor Atualizado CURVA",
+      "soma_centavos": 30150
+    },
+    "Posição - Tesouro Direto": {
+      "linhas_dados": 1,
+      "colunas": 13,
+      "linha_vazia": 3,
+      "linha_total": 4,
+      "coluna_valor": "Valor Atualizado",
+      "soma_centavos": 118000
+    },
+    "Proventos Recebidos": {
+      "linhas_dados": 2,
+      "colunas": 7,
+      "linha_vazia": 4,
+      "linha_total": 5,
+      "coluna_valor": "Valor líquido",
+      "soma_centavos": 8125
+    }
+  },
+  "contagem_por_tipo": {
+    "ações_livres": 1,
+    "ações_emprestadas": 1,
+    "fundos": 1,
+    "renda_fixa": 1,
+    "tesouro": 1,
+    "Rendimento": 1,
+    "Dividendo": 1
+  },
+  "patrimonio_centavos": 499150,
+  "acoes_incluindo_emprestimos_centavos": 161000,
+  "acao_so_emprestada": {
+    "codigo": "ABCD4",
+    "quantidade": "40",
+    "valor_centavos": 36000
+  },
+  "tesouro_valor_aplicado_centavos": 100000,
+  "renda_fixa_valor_mtm": null,
+  "quantidades_proventos": [
+    {
+      "original": "1.000",
+      "decimal": "1000"
+    },
+    {
+      "original": "12,5",
+      "decimal": "12.5"
+    }
+  ],
+  "armadilhas": [
+    "Excluir as seis linhas Total e as seis linhas vazias.",
+    "Somar empréstimos ao patrimônio; não somar proventos à posição.",
+    "Usar CURVA quando MTM contém hífen.",
+    "Não há mês de referência inequívoco no nome desta amostra; não inferir as_of.",
+    "Conta e Número de Contrato são fictícios e devem ser descartados pelo leitor."
+  ],
+  "origem": "docs/research/fixtures-extratos/b3-relatorio-consolidado-mensal.sintetico.xlsx",
+  "data_copia": "2026-10-26"
+}
