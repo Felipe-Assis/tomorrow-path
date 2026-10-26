@@ -1,7 +1,7 @@
 import { createElement as h } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, test } from "vitest";
 import AppShell from "../src/app/AppShell";
 import AppRoutes, { mvpPaths } from "../src/app/routes";
@@ -10,9 +10,11 @@ import EmptyState from "../src/components/EmptyState";
 import ErrorState from "../src/components/ErrorState";
 import PageHeader from "../src/components/PageHeader";
 
-const render = (path: string) =>
-  renderToStaticMarkup(h(QueryClientProvider, { client: new QueryClient() },
-    h(MemoryRouter, { initialEntries: [path] }, h(AppShell, null, h(AppRoutes)))));
+const render = (path: string) => {
+  const client = new QueryClient();
+  client.setQueryData(["time", "tasks", ""], { items: [], total: 0, limit: 50, offset: 0 });
+  return renderToStaticMarkup(h(QueryClientProvider, { client }, h(MemoryRouter, { initialEntries: [path] }, h(AppShell, null, h(AppRoutes)))));
+};
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const conteudo = (html: string) => texto(html.match(/<main[^>]*>([\s\S]*)<\/main>/)![1]);
 const proibidos = /\b(marcos?|modo|rituais?|folga|palco|protagonista|manchete|próximo passo|zona|oops|ops)\b|!/i;

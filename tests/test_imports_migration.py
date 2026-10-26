@@ -39,10 +39,15 @@ def test_migration_follows_money_and_keeps_foreign_keys_clean(tmp_path):
     imports_version = next(v for v, file in _MIGRATIONS if file.name == "imports.sql")
     assert imports_version > money_version
     path = tmp_path / "imports.db"
-    init_db(path, migrations=[(n, f.read_text(encoding="utf-8")) for n, f in _MIGRATIONS[:imports_version - 1]])
+    init_db(
+        path,
+        migrations=[
+            (n, f.read_text(encoding="utf-8")) for n, f in _MIGRATIONS[: imports_version - 1]
+        ],
+    )
     init_db(path)
     with closing(get_conn(path)) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == imports_version
+        assert con.execute("PRAGMA user_version").fetchone()[0] == _MIGRATIONS[-1][0]
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         names = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"import_batch", "import_row", "import_upload"} <= names

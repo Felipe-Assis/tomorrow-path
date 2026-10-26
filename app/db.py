@@ -11,7 +11,8 @@ _MIGRATIONS = [
     (2, _PENDING / "money.sql"),
     (3, _PENDING / "settings.sql"),
     (4, _PENDING / "rooms.sql"),
-    (5, _PENDING / "imports.sql"),
+    (5, _PENDING / "tasks.sql"),
+    (6, _PENDING / "imports.sql"),
 ]
 
 

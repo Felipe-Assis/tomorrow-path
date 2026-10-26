@@ -1,0 +1,242 @@
+import AxeBuilder from "@axe-core/playwright";
+import { test, expect } from "./fixtures";
+
+test("captura em até três toques, persiste e mantém datas distintas", async ({ page }, info) => {
+  await page.goto("/hoje");
+  const trigger = page.getByRole("button", { name: "Anotar", exact: true });
+  let taps = 0;
+  const open = info.project.name === "celular" ? () => trigger.tap() : () => trigger.click();
+  await open(); taps++;
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await expect(dialog.getByLabel("Tarefa", { exact: true })).toBeFocused();
+  const title = `Livros para doar ${info.project.name}`;
+  await page.keyboard.insertText(title);
+  const save = dialog.getByRole("button", { name: "Guardar tarefa" });
+  if (info.project.name === "celular") await save.tap(); else await save.click();
+  taps++;
+  expect(taps).toBeLessThanOrEqual(3);
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await page.goto("/tempo/tarefas");
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(row).toContainText("Não sei");
+  await row.getByRole("button", { name: "Editar tarefa" }).click();
+  const editor = page.getByRole("dialog", { name: "Editar tarefa" });
+  await editor.getByLabel("Planejada para").fill("2026-11-02");
+  await editor.getByLabel("Vencimento").fill("2026-11-06");
+  await editor.getByLabel("Estimativa (min)", { exact: true }).fill("25");
+  await editor.getByRole("button", { name: "Salvar tarefa" }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(row).toContainText("02/11/2026");
+  await expect(row).toContainText("06/11/2026");
+  await row.getByRole("button", { name: "Marcar como feita" }).click();
+  await expect(row).toContainText("Feita");
+  await expect(row).toBeFocused();
+  await row.getByRole("button", { name: "Reabrir tarefa" }).click();
+  await expect(row).toContainText("Aberta");
+  await row.getByRole("button", { name: "Deixar de lado" }).click();
+  await expect(row).toContainText("Deixada de lado");
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa deixada de lado." })).toBeVisible();
+  await page.getByLabel("Estado", { exact: true }).selectOption({ label: "Deixada de lado" });
+  await expect(page).toHaveURL(/state=largada/);
+  await page.reload();
+  await expect(row).toContainText("Deixada de lado");
+});
+
+test("N abre a captura fora de campos e Escape restaura o foco", async ({ page }) => {
+  await page.goto("/semana");
+  const trigger = page.getByRole("button", { name: "Anotar", exact: true });
+  await trigger.focus();
+  await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.type("n23");
+  await expect(dialog.getByLabel("Tarefa", { exact: true })).toHaveValue("n23");
+  await expect(page).toHaveURL(/\/semana$/);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.evaluate(() => { document.documentElement.dataset.keys = "off"; });
+  await page.keyboard.press("n");
+  await expect(dialog).not.toBeVisible();
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+});
+
+test("resposta perdida preserva rascunho e repete o mesmo id sem duplicar", async ({ page }) => {
+  await page.goto("/hoje");
+  const ids: string[] = [];
+  let first = true;
+  await page.route("**/api/time/tasks", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    ids.push(route.request().postDataJSON().client_id);
+    if (first) {
+      first = false;
+      await route.fetch();
+      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    }
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Tarefa", { exact: true }).fill("Tarefa com resposta perdida");
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa", { exact: true })).toHaveValue("Tarefa com resposta perdida");
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+});
+
+for (const status of [403, 409, 422]) {
+  test(`captura libera correção após ${status} e permite outra tarefa sem recarregar`, async ({ page }, info) => {
+    // Resposta HTTP no limite de fetch, sem gerar console.error de recurso no Chromium.
+    await page.addInitScript((status) => {
+      const fetch = window.fetch.bind(window);
+      let first = true;
+      window.fetch = async (input, init) => {
+        if (first && input === "/api/time/tasks" && init?.method === "POST") {
+          first = false;
+          return new Response(JSON.stringify({ code: "rejected", message: "Confira os dados e tente de novo." }), { status });
+        }
+        return fetch(input, init);
+      };
+    }, status);
+    await page.goto("/hoje");
+    const trigger = page.getByRole("button", { name: "Anotar", exact: true });
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+    const title = dialog.getByLabel("Tarefa", { exact: true });
+    await title.fill("Primeira ideia");
+    await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+    await expect(title).toBeEnabled();
+    await expect(dialog.getByRole("alert")).toHaveText("Confira os dados e tente de novo.");
+    await title.fill("Ideia corrigida");
+    await dialog.getByRole("button", { name: "Fechar sem guardar" }).click();
+    await trigger.click();
+    await expect(title).toBeEnabled();
+    await expect(title).toHaveValue("");
+    await expect(dialog.getByRole("alert")).not.toBeVisible();
+    const saved = `Outra tarefa ${status} ${info.project.name}`;
+    await title.fill(saved);
+    await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+    await expect(dialog).not.toBeVisible();
+    await page.goto("/tempo/tarefas");
+    await expect(page.getByRole("heading", { name: saved, exact: true })).toBeVisible();
+  });
+}
+
+test("captura mantém tentativa após 503 e permite descartá-la explicitamente", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    let first = true;
+    window.fetch = async (input, init) => {
+      if (first && input === "/api/time/tasks" && init?.method === "POST") {
+        first = false;
+        return new Response(JSON.stringify({ code: "unavailable", message: "Servidor indisponível." }), { status: 503 });
+      }
+      return fetch(input, init);
+    };
+  });
+  await page.goto("/hoje");
+  const trigger = page.getByRole("button", { name: "Anotar", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const title = dialog.getByLabel("Tarefa", { exact: true });
+  await title.fill("Tentativa incerta");
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Não foi possível confirmar");
+  await expect(title).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Fechar sem guardar" })).not.toBeVisible();
+  await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+  await trigger.click();
+  await expect(title).toHaveValue("Tentativa incerta");
+  await expect(title).toBeDisabled();
+  await dialog.getByRole("button", { name: "Descartar esta tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(title).toHaveValue("");
+  await expect(title).toBeEnabled();
+  await expect(dialog.getByRole("alert")).not.toBeVisible();
+  await title.fill(`Depois de descartar ${info.project.name}`);
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`lista e captura acessíveis, sem rolagem lateral (${theme})`, async ({ page }, info) => {
+    await page.addInitScript((value) => localStorage.setItem("tp.theme", value), theme);
+    await page.goto("/tempo/tarefas");
+    await expect(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
+    for (const open of [false, true]) {
+      if (open) await page.getByRole("button", { name: "Anotar", exact: true }).click();
+      const result = await new AxeBuilder({ page }).analyze();
+      expect(result.violations.filter((v) => ["serious", "critical"].includes(v.impact!))).toEqual([]);
+      const sizes = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      expect(sizes[0]).toBeLessThanOrEqual(sizes[1]);
+      if (info.project.name !== "celular") continue;
+      const small = await page.locator(open ? "dialog" : "main").evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>("button, input, select, a[href]")]
+          .filter((element) => element.checkVisibility())
+          .map((element) => ({ text: element.textContent, box: element.getBoundingClientRect() }))
+          .filter(({ box }) => box.width < 44 || box.height < 44).map(({ text }) => text),
+      );
+      expect(small).toEqual([]);
+    }
+    await page.screenshot({ path: `../tmp/2.2-capture-${info.project.name}-${theme}.png` });
+  });
+}
+
+test("filtro fica na URL e desfazer devolve a tarefa retirada", async ({ page }, info) => {
+  const title = `Filtro e desfazer ${info.project.name}`;
+  await page.goto("/tempo/tarefas?state=aberta&planned_on=2026-12-01");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Tarefa", { exact: true }).fill(title);
+  await page.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await row.getByRole("button", { name: "Editar tarefa" }).click();
+  await page.getByRole("dialog").getByLabel("Planejada para").fill("2026-12-01");
+  await page.getByRole("button", { name: "Salvar tarefa" }).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await page.getByLabel("Estado", { exact: true }).selectOption("aberta");
+  await page.getByLabel("Planejada para", { exact: true }).fill("2026-12-01");
+  await expect(page).toHaveURL(/state=aberta&planned_on=2026-12-01/);
+  await page.reload();
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Marcar como feita" }).click();
+  await expect(row).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "Desfazer", exact: true })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(row).toBeVisible();
+  await expect(row).toBeFocused();
+  await expect(page.getByRole("button", { name: "Desfazer", exact: true })).not.toBeVisible();
+});
+
+test("carregamento, erro inicial e dados desatualizados preservam a lista", async ({ page }) => {
+  let release!: () => void;
+  let mode: "waiting" | "error" | "success" = "waiting";
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/time/tasks?*", async (route) => {
+    if (mode === "waiting") await waiting;
+    if (mode === "error") return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    return route.fulfill({ json: { total: 1, limit: 50, offset: 0, items: [{
+      id: 9876, client_id: "00000000-0000-4000-8000-000000000001", title: "Tarefa sintética em cache", state: "aberta",
+      planned_on: null, due_on: null, estimate_min: null, actual_min: null, done_at: null,
+      revision: 1, created_at: "2026-10-26T12:00:00Z", updated_at: "2026-10-26T12:00:00Z",
+    }] } });
+  });
+  await page.goto("/tempo/tarefas");
+  await expect(page.getByRole("status").filter({ hasText: "Carregando tarefas…" })).toBeVisible();
+  mode = "error"; release();
+  await expect(page.getByRole("alert")).toContainText("Não foi possível carregar as tarefas");
+  mode = "success";
+  await page.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(page.getByRole("heading", { name: "Tarefa sintética em cache" })).toBeVisible();
+  mode = "error";
+  await page.evaluate(() => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("online")); });
+  await expect(page.getByRole("alert")).toContainText("Os dados podem estar desatualizados");
+  await expect(page.getByRole("heading", { name: "Tarefa sintética em cache" })).toBeVisible();
+});
