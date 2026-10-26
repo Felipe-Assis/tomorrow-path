@@ -40,8 +40,14 @@ for (const pattern of [
     const path = pattern.replace(":month", "2026-10").replace(":id", "7");
     const html = render(path);
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
-    expect(html).toContain('class="empty-state"');
-    expect(html).toMatch(/<img class="empty-state__art"[^>]*alt=""/);
+    if (path === "/salas") {
+      expect(html).toContain('aria-labelledby="sala-reading"');
+      expect(html).toContain('aria-labelledby="sala-gaming"');
+      expect(conteudo(html)).toContain("Sem consulta anterior");
+    } else {
+      expect(html).toContain('class="empty-state"');
+      expect(html).toMatch(/<img class="empty-state__art"[^>]*alt=""/);
+    }
     // O único número que pode aparecer é o ano que veio na própria URL.
     expect(conteudo(html).replaceAll("2026", "")).not.toMatch(/\d/);
     expect(texto(html)).not.toMatch(proibidos);
@@ -63,6 +69,11 @@ test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", 
   }
   expect(html).not.toContain('aria-keyshortcuts="4"');
   expect(html).toMatch(/<button[^>]*class="app-nav__link app-nav__theme"[^>]*aria-pressed="false"[^>]*>.*?Noite<\/button>/);
+});
+
+test("Ajustes tem o botão que desliga o atalho de uma tecla (MASTER §5.1; WCAG 2.1.4)", () => {
+  const html = render("/ajustes");
+  expect(html).toContain('<button type="button" class="button button--secondary" aria-pressed="true">Atalho de uma tecla<span aria-hidden="true">: ligado</span></button>');
 });
 
 test("aria-current marca o período nas duas navegações e a área só na barra e na faixa", () => {

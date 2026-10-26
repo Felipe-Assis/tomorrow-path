@@ -1,7 +1,7 @@
 // Casca única do app (MASTER §5.1): marcação copiada da seção "CASCA DO APP" do ui-kit.html.
 // Até 719 px vale a faixa de áreas no topo e a barra inferior; de 720 a 1023 a barra lateral
 // vira trilho; a partir de 1024 a barra lateral é completa (só CSS, AppShell.css).
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon, IconSprite } from "../Icons";
 import { areas, isCurrent, periods, settings, shortcutPath, type NavItem } from "../nav";
@@ -37,6 +37,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [theme, setTheme] = useState(readTheme);
+  const main = useRef<HTMLElement>(null);
+  const shownPath = useRef<string | null>(null);
+  const focusAtShortcut = useRef<Element | null>(null);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -49,16 +52,36 @@ export default function AppShell({ children }: { children: ReactNode }) {
           repeat: event.repeat,
           inField: isField(event.target),
           dialogOpen: document.querySelector("dialog[open]") !== null,
+          keysOff: document.documentElement.dataset.keys === "off",
         },
         pathname,
       );
       if (!to) return;
       event.preventDefault();
+      focusAtShortcut.current = document.activeElement;
       navigate(to);
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [pathname, navigate]);
+
+  // A cada tela: o título do documento diz onde se está (WCAG 2.4.2) e, depois de uma troca, o
+  // foco vai para o h1, que o leitor de tela anuncia (WCAG 2.4.3 e 4.1.3; invariante 17). Exceção:
+  // atalho com o foco num controle que continua na tela não move o foco (MASTER §5.1). Ao abrir a
+  // página o foco fica onde o navegador põe, para o primeiro Tab chegar ao link de pular.
+  useEffect(() => {
+    const title = main.current?.querySelector("h1");
+    if (!title) return; // redirecionamento (/ e /mes): espera a tela de destino
+    document.title = `${title.textContent} · TomorrowPath`;
+    const previous = shownPath.current;
+    shownPath.current = pathname;
+    if (previous === null || previous === pathname) return;
+    const kept = focusAtShortcut.current;
+    focusAtShortcut.current = null;
+    if (kept && kept !== document.body && kept.isConnected && document.activeElement === kept) return;
+    title.tabIndex = -1;
+    title.focus();
+  }, [pathname]);
 
   function toggleTheme() {
     const next = nextTheme(theme);
@@ -120,7 +143,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </nav>
-        <main id="conteudo" className="page">
+        <main id="conteudo" className="page" ref={main}>
           {children}
         </main>
       </div>

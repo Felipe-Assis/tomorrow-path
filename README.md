@@ -8,8 +8,9 @@
 App pessoal de planejamento de vida: junta dinheiro, tempo, metas e as salas (Reading Room e
 Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 
-**Estado: fundação (WP 0.1).** API local, banco, proteção de origem e gate estão implementados.
-A interface mostra somente o título; as funcionalidades abaixo continuam no plano.
+**Estado: fase 0 (fundação).** Estão prontos: a API local, o banco, a proteção de origem, o gate,
+o design system e a casca da interface (navegação, tema Dia e Noite, estados vazios). As telas e as
+funcionalidades abaixo continuam no plano.
 
 ## Rodar e verificar
 
@@ -39,11 +40,13 @@ $env:TOMORROW_PATH_E2E_PORT='8793'
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
 
-O gate executa as 11 etapas do [contrato de verificação](docs/plan/08-gate-e-verificacao.md).
-`-SemE2E` serve para rodadas intermediárias; `-SoDocs` executa segredos e privacidade.
+O gate executa as 12 etapas do [contrato de verificação](docs/plan/08-gate-e-verificacao.md).
+`-SemE2E` pula os e2e e serve só para rodadas intermediárias; `-SoDocs` executa segredos e
+privacidade. `TOMORROW_PATH_E2E_PORT` troca a porta do e2e (padrão 8793).
 Testes usam banco descartável, cofre em memória e bloqueio de rede externa. O e2e usa o build
 da mesma rodada. Para atualizar o contrato: `uv run python scripts/gen_openapi.py` e,
-em `frontend/`, `npm run gen:api`.
+em `frontend/`, `npm run gen:api`. Todos os comandos, as portas e os lugares dos relatórios estão em
+[docs/dev/rodar-e-verificar.md](docs/dev/rodar-e-verificar.md).
 
 A infraestrutura foi adaptada seletivamente de `gaming-room@07eab5c`, em 2026-10-26.
 Os arquivos copiados trazem origem e adaptação no comentário inicial; `package.json` registra
