@@ -1,0 +1,3 @@
+# Os geradores escrevem LF; o checkout deve usar o mesmo formato.
+openapi.json text eol=lf
+src/api/types.ts text eol=lf
