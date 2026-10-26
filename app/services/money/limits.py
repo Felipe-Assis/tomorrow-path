@@ -1,6 +1,5 @@
 """Limites não são previsão automática nem autorização de gasto."""
 
-import json
 import sqlite3
 from dataclasses import asdict
 
@@ -10,10 +9,8 @@ from app.models.money_limits import (
     LimitIn,
     LimitOut,
     LimitsOut,
-    MoneySettingsOut,
-    SettingsPatch,
 )
-from app.services.money import fetch_one, now_iso, require_revision
+from app.services.money import fetch_one, now_iso
 from app.services.money.invoices import open_months, safe_cents
 from core.money.consolidation import FlowEntry, month_totals
 from core.money.flow import category_consumption
@@ -114,37 +111,3 @@ def delete_limit(con: sqlite3.Connection, month: str, category_id: int, revision
         " WHERE month=? AND category_id=?",
         (timestamp, timestamp, month, category_id),
     )
-
-
-def get_settings(con: sqlite3.Connection) -> MoneySettingsOut:
-    row = con.execute("SELECT * FROM settings WHERE id=1").fetchone()
-    return MoneySettingsOut(
-        reading_reader_id=row["reading_reader_id"],
-        revision=row["revision"],
-        money_forecasts=json.loads(row["money_forecasts_json"]),
-    )
-
-
-def update_settings(con: sqlite3.Connection, body: SettingsPatch) -> MoneySettingsOut:
-    require_revision(con, "settings", 1, body.expected_revision)
-    for forecast in body.money_forecasts:
-        ids = {
-            expense.category_id for expense in forecast.expenses if expense.category_id is not None
-        }
-        for category_id in ids:
-            category = fetch_one(con, "SELECT * FROM category WHERE id=?", category_id)
-            if (
-                category is None
-                or category["type"] != "despesa"
-                or category["archived_at"] is not None
-            ):
-                raise api_error(422, "forecast_category", "Escolha categorias de despesa ativas.")
-            if category["parent_id"] in ids:
-                raise api_error(
-                    422, "forecast_overlap", "Preveja a despesa na categoria mãe ou nas filhas."
-                )
-    payload = json.dumps([item.model_dump() for item in body.money_forecasts], ensure_ascii=False)
-    con.execute(
-        "UPDATE settings SET money_forecasts_json=?,revision=revision+1 WHERE id=1", (payload,)
-    )
-    return get_settings(con)

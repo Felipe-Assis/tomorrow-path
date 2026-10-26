@@ -1,7 +1,7 @@
 /* Origem: design-system/tomorrow-path/ui-kit.css, 26/10/2026: "Casca do app" (barra lateral, trilho
    de 720 a 1023 px, faixa de áreas), "Celular: navegação inferior" e ".page" (MASTER §5.1 e §5.2).
-   Adaptações: sem os estados escolhidos da barra (trilho, oculta, lado direito), que dependem de
-   Ajustes › Aparência (1.17); sem as molduras --static do kit; barra inferior com três períodos
+   Adaptações: estados escolhidos em Ajustes › Aparência (1.17); sem as molduras --static do kit;
+   barra inferior com três períodos
    até o Ano chegar (V-3). */
 .icon-sprite {
   position: absolute;
@@ -344,3 +344,128 @@
 .page h1[tabindex="-1"]:focus {
   outline: none;
 }
+
+/* Estados escolhidos da barra: MASTER §5.1, ui-kit.css. */
+:root[data-nav-side="right"] .app-nav__collapse .icon,
+:root[data-nav-side="right"] .nav-reveal .icon {
+  transform: scaleX(-1);
+}
+.app-nav__kbd {
+  margin-left: auto;
+  color: var(--fg-muted);
+}
+.nav-reveal {
+  display: none;
+}
+:root[data-nav-side="right"] .app-shell {
+  grid-template-columns: minmax(0, 1fr) var(--nav-col);
+}
+:root[data-nav-side="right"] .app-nav,
+:root[data-nav-side="right"] .nav-reveal {
+  order: 2;
+}
+:root[data-nav-side="right"] .app-nav {
+  border-right: 0;
+  border-left: var(--line-width) solid var(--border);
+}
+/* Trilho escolhido a partir de 1024 px: as mesmas regras do trilho automático de 720 a 1023. */
+:root[data-nav="rail"] {
+  --nav-col: var(--nav-rail-width);
+}
+:root[data-nav="rail"] .app-nav {
+  padding: var(--space-3) var(--space-1);
+}
+:root[data-nav="rail"] .app-nav__brand {
+  padding: var(--space-1) 0 var(--space-2);
+}
+:root[data-nav="rail"] .app-nav__brand .app-nav__logo {
+  display: none;
+}
+:root[data-nav="rail"] .app-nav__brand .app-nav__symbol {
+  display: block;
+  height: 32px;
+  margin: 0 auto;
+}
+:root[data-nav="rail"] .app-nav__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+:root[data-nav="rail"] .app-nav__list + .app-nav__title + .app-nav__list {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--line-width) solid var(--border);
+}
+:root[data-nav="rail"] .app-nav__brand + .app-nav__title + .app-nav__list,
+:root[data-nav="rail"] .app-nav__brand + .app-nav__list {
+  margin-top: var(--space-2);
+}
+:root[data-nav="rail"] .app-nav__link {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-1) 2px;
+  font-size: var(--step--1);
+  line-height: var(--leading-tight);
+  text-align: center;
+}
+:root[data-nav="rail"] .app-nav__link .icon {
+  width: 24px;
+  height: 24px;
+}
+/* No trilho a tecla não cabe; o atalho segue no aria-keyshortcuts e na dica de Ajustes. Com o
+   atalho de uma tecla desligado, as teclas escritas somem também. */
+:root[data-nav="rail"] .app-nav__kbd,
+:root[data-keys="off"] .app-nav__kbd {
+  display: none;
+}
+@media (min-width: 720px) and (max-width: 1023px) {
+  .app-nav__kbd {
+    display: none;
+  }
+}
+@media (min-width: 720px) {
+  :root[data-nav="hidden"] {
+    --nav-col: var(--nav-hidden-width);
+  }
+  :root[data-nav="hidden"] .app-nav {
+    display: none;
+  }
+  :root[data-nav="hidden"] .nav-reveal {
+    position: sticky;
+    top: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    align-self: start;
+    justify-self: center;
+    width: calc(var(--nav-hidden-width) - var(--space-3));
+    min-height: var(--target-min);
+    margin-top: var(--space-3);
+    padding: var(--space-1) 2px;
+    border: var(--line-width) solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--step--1);
+    line-height: var(--leading-tight);
+    cursor: pointer;
+  }
+  :root[data-nav="hidden"] .nav-reveal:hover {
+    background: var(--surface-3);
+  }
+  :root[data-nav="hidden"] .nav-reveal .icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (max-width: 719px) { :root[data-nav] { --nav-col: 0px; --nav-start: 0px; } }

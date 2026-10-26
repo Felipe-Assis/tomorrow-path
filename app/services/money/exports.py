@@ -33,6 +33,7 @@ EXPORT_TABLES = (
     "import_row",
     "installment",
     "installment_purchase",
+    "integration_state",
     "investment_movement",
     "invoice",
     "job",

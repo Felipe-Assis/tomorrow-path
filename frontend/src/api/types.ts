@@ -2109,6 +2109,24 @@ export interface components {
              */
             source: "realizado" | "previsao";
         };
+        /** IntegrationState */
+        IntegrationState: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "desligada" | "ok" | "atrasada" | "precisa_entrar" | "erro";
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Last Error Code */
+            last_error_code: string | null;
+            /** Detail */
+            detail: string | null;
+            /** Position As Of */
+            position_as_of?: string | null;
+        };
         /** InvoiceIn */
         InvoiceIn: {
             /** Account Id */
@@ -2587,15 +2605,6 @@ export interface components {
             reserve_cents: number;
             /** Expenses */
             expenses: components["schemas"]["ExpenseForecast"][];
-        };
-        /** MoneySettingsOut */
-        MoneySettingsOut: {
-            /** Reading Reader Id */
-            reading_reader_id: number;
-            /** Revision */
-            revision: number;
-            /** Money Forecasts */
-            money_forecasts: components["schemas"]["MoneyForecast"][];
         };
         /** MovementIn */
         MovementIn: {
@@ -3256,12 +3265,52 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Reading Reader Id */
+            reading_reader_id: number;
+            /** Revision */
+            revision: number;
+            /** Money Forecasts */
+            money_forecasts: components["schemas"]["MoneyForecast"][];
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "light" | "dark";
+            /** Keyboard Shortcuts */
+            keyboard_shortcuts: boolean;
+            /**
+             * Sidebar State
+             * @enum {string}
+             */
+            sidebar_state: "full" | "rail" | "hidden";
+            /**
+             * Sidebar Side
+             * @enum {string}
+             */
+            sidebar_side: "left" | "right";
+            /** Reserve Target Cents */
+            reserve_target_cents: number | null;
+            /** Integrations */
+            integrations: components["schemas"]["IntegrationState"][];
+        };
         /** SettingsPatch */
         SettingsPatch: {
             /** Expected Revision */
             expected_revision: number;
             /** Money Forecasts */
-            money_forecasts: components["schemas"]["MoneyForecast"][];
+            money_forecasts?: components["schemas"]["MoneyForecast"][] | null;
+            /** Theme */
+            theme?: ("light" | "dark") | null;
+            /** Keyboard Shortcuts */
+            keyboard_shortcuts?: boolean | null;
+            /** Sidebar State */
+            sidebar_state?: ("full" | "rail" | "hidden") | null;
+            /** Sidebar Side */
+            sidebar_side?: ("left" | "right") | null;
+            /** Reserve Target Cents */
+            reserve_target_cents?: number | null;
         };
         /**
          * Situation
@@ -6381,7 +6430,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MoneySettingsOut"];
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
             /** @description Bad Request */
@@ -6477,7 +6526,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MoneySettingsOut"];
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
             /** @description Bad Request */

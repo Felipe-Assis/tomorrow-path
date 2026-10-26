@@ -3434,7 +3434,7 @@
     "/api/settings": {
       "get": {
         "tags": [
-          "money"
+          "settings"
         ],
         "summary": "Get Settings",
         "operationId": "get_settings_api_settings_get",
@@ -3444,7 +3444,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MoneySettingsOut"
+                  "$ref": "#/components/schemas/SettingsOut"
                 }
               }
             }
@@ -3533,7 +3533,7 @@
       },
       "patch": {
         "tags": [
-          "money"
+          "settings"
         ],
         "summary": "Update Settings",
         "operationId": "update_settings_api_settings_patch",
@@ -3553,7 +3553,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MoneySettingsOut"
+                  "$ref": "#/components/schemas/SettingsOut"
                 }
               }
             }
@@ -13956,6 +13956,78 @@
         ],
         "title": "InstallmentOut"
       },
+      "IntegrationState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "desligada",
+              "ok",
+              "atrasada",
+              "precisa_entrar",
+              "erro"
+            ],
+            "title": "Status"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "position_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "last_success_at",
+          "last_error_code",
+          "detail"
+        ],
+        "title": "IntegrationState"
+      },
       "InvoiceIn": {
         "properties": {
           "account_id": {
@@ -15694,32 +15766,6 @@
           "expenses"
         ],
         "title": "MoneyForecast"
-      },
-      "MoneySettingsOut": {
-        "properties": {
-          "reading_reader_id": {
-            "type": "integer",
-            "title": "Reading Reader Id"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "money_forecasts": {
-            "items": {
-              "$ref": "#/components/schemas/MoneyForecast"
-            },
-            "type": "array",
-            "title": "Money Forecasts"
-          }
-        },
-        "type": "object",
-        "required": [
-          "reading_reader_id",
-          "revision",
-          "money_forecasts"
-        ],
-        "title": "MoneySettingsOut"
       },
       "MovementIn": {
         "properties": {
@@ -18007,6 +18053,87 @@
         ],
         "title": "RulePreviewOut"
       },
+      "SettingsOut": {
+        "properties": {
+          "reading_reader_id": {
+            "type": "integer",
+            "title": "Reading Reader Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "money_forecasts": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyForecast"
+            },
+            "type": "array",
+            "title": "Money Forecasts"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "title": "Theme"
+          },
+          "keyboard_shortcuts": {
+            "type": "boolean",
+            "title": "Keyboard Shortcuts"
+          },
+          "sidebar_state": {
+            "type": "string",
+            "enum": [
+              "full",
+              "rail",
+              "hidden"
+            ],
+            "title": "Sidebar State"
+          },
+          "sidebar_side": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Sidebar Side"
+          },
+          "reserve_target_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Target Cents"
+          },
+          "integrations": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationState"
+            },
+            "type": "array",
+            "title": "Integrations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reading_reader_id",
+          "revision",
+          "money_forecasts",
+          "theme",
+          "keyboard_shortcuts",
+          "sidebar_state",
+          "sidebar_side",
+          "reserve_target_cents",
+          "integrations"
+        ],
+        "title": "SettingsOut"
+      },
       "SettingsPatch": {
         "properties": {
           "expected_revision": {
@@ -18015,18 +18142,94 @@
             "title": "Expected Revision"
           },
           "money_forecasts": {
-            "items": {
-              "$ref": "#/components/schemas/MoneyForecast"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MoneyForecast"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Money Forecasts"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "keyboard_shortcuts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyboard Shortcuts"
+          },
+          "sidebar_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "rail",
+                  "hidden"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sidebar State"
+          },
+          "sidebar_side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sidebar Side"
+          },
+          "reserve_target_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Target Cents"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "expected_revision",
-          "money_forecasts"
+          "expected_revision"
         ],
         "title": "SettingsPatch"
       },

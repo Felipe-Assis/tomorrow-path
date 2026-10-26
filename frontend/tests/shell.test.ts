@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, test } from "vitest";
+import { settings } from "./settings-data";
 import AppShell from "../src/app/AppShell";
 import AppRoutes, { mvpPaths } from "../src/app/routes";
 import Button, { ButtonLink } from "../src/components/Button";
@@ -12,6 +13,7 @@ import PageHeader from "../src/components/PageHeader";
 
 const render = (path: string) => {
   const client = new QueryClient();
+  client.setQueryData(["settings"], settings);
   client.setQueryData(["time", "tasks", ""], { items: [], total: 0, limit: 50, offset: 0 });
   return renderToStaticMarkup(h(QueryClientProvider, { client }, h(MemoryRouter, { initialEntries: [path] }, h(AppShell, null, h(AppRoutes)))));
 };
@@ -36,7 +38,7 @@ for (const pattern of [
   "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
   "/tempo/agenda", "/tempo/tarefas",
   "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",
-]) {
+].filter(path => path !== "/ajustes")) {
   test(`${pattern} mostra estado vazio sem número fictício (03 §7)`, () => {
     const path = pattern.replace(":month", "2026-10").replace(":id", "7");
     const html = render(path);

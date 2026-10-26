@@ -1,6 +1,20 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { settings as defaults } from "../tests/settings-data";
+
+test.beforeEach(async ({ page }) => {
+  let saved: typeof defaults | undefined;
+  await page.route("**/api/settings", async route => {
+    saved ??= { ...defaults, theme: await page.evaluate(() => { try { return localStorage.getItem("tp.theme") === "dark" ? "dark" : "light"; } catch { return "light"; } }) };
+    if (route.request().method() === "PATCH") {
+      const { expected_revision, ...changes } = route.request().postDataJSON();
+      expect(expected_revision).toBe(saved.revision);
+      saved = { ...saved, ...changes, revision: saved.revision + 1 };
+    }
+    await route.fulfill({ json: saved });
+  });
+});
 
 // Uma URL por rota do MVP (03 §7), com parâmetros sintéticos.
 const ROTAS = [
@@ -27,7 +41,8 @@ for (const tema of ["light", "dark"] as const) {
       if (rota === "/salas") {
         await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
         await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
-      } else await expect(page.locator(".empty-state"), rota).toBeVisible();
+      } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhuma integração conectada");
+      else await expect(page.locator(".empty-state"), rota).toBeVisible();
       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
@@ -162,6 +177,7 @@ test("atalho com o foco num controle que fica na tela não move o foco (MASTER �
   test.skip(info.project.name === "celular", "O botão Noite só aparece com a barra lateral.");
   await page.goto("/hoje");
   const noite = page.getByRole("button", { name: "Noite" });
+  await expect(noite).toBeEnabled();
   await noite.focus();
   await page.keyboard.press("2");
   await expect(page.getByRole("heading", { level: 1, name: "Semana" })).toBeVisible();

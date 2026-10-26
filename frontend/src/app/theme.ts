@@ -1,8 +1,8 @@
 // Tema: Dia é o padrão e a Noite só entra por escolha explícita (03 §7; GC §8). Por isso o
 // "Automático" do MASTER (invariante 6) não vale aqui: sem escolha, data-theme fica "light" e o
-// tema escuro do sistema não troca nada. A escolha mora em tp.theme até Ajustes (1.17) guardar
-// no banco; não é dado financeiro. O "Atalho de uma tecla" (MASTER §5.1) segue o mesmo caminho em
-// tp.keys. O public/preferencias.js aplica as duas escolhas no <head>, antes do CSS, para não piscar.
+// tema escuro do sistema não troca nada. O banco guarda as preferências; tp.theme e tp.keys são
+// espelhos sem dados financeiros. O public/preferencias.js aplica as escolhas no <head>, antes
+// do CSS, e a resposta do banco confirma o estado mesmo com localStorage bloqueado.
 export type Theme = "light" | "dark";
 
 export const THEME_KEY = "tp.theme";
@@ -53,6 +53,7 @@ export function initialKeysOn(storage: Pick<Storage, "getItem"> | undefined): bo
 }
 
 export function readKeysOn(): boolean {
+  if (typeof document !== "undefined") return document.documentElement.dataset.keys !== "off";
   return initialKeysOn(storage());
 }
 
@@ -64,4 +65,14 @@ export function applyKeys(on: boolean): void {
   } catch {
     // Sem armazenamento a escolha vale só até recarregar.
   }
+}
+
+
+export function applySidebar(state: "full" | "rail" | "hidden", side: "left" | "right"): void {
+  document.documentElement.dataset.nav = state;
+  document.documentElement.dataset.navSide = side;
+  try {
+    storage()?.setItem("tp.nav", state);
+    storage()?.setItem("tp.navSide", side);
+  } catch { /* A escolha no banco continua valendo com armazenamento bloqueado. */ }
 }
