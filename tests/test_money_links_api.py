@@ -19,6 +19,31 @@ client = money_client
 db_path = money_db_path
 
 
+def test_unlink_transfer_used_by_investment_movement_returns_conflict(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    post(
+        client,
+        "/api/money/accounts",
+        dict(name="Investimento sintético", kind="investimento", opening_date="2026-01-01"),
+    )
+    out = tx(client, -1000)
+    linked = transfer(client, out)
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "INSERT INTO investment_movement(account_id, posted_on, kind, amount_cents,"
+            " brl_quality, transfer_id)"
+            " VALUES(2, '2026-10-20', 'entrada_de_dinheiro', 1000, 'medido', ?)",
+            (linked["id"],),
+        )
+    response = client.delete(
+        f"/api/money/transfers/{linked['id']}?expected_revision=1", headers=HEADERS
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "transfer_dependency"
+    with closing(get_conn(db_path)) as con:
+        assert con.execute("SELECT COUNT(*) FROM transfer").fetchone()[0] == 1
+
+
 def test_suggestion_pagination_keeps_single_leg_candidates_after_pairs(client, db_path):
     accounts(client)
     tx(client, -1000)

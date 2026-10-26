@@ -200,6 +200,12 @@ def confirm(con: sqlite3.Connection, body: TransferIn) -> TransferOut:
 
 def unlink(con: sqlite3.Connection, transfer_id: int, expected_revision: int) -> None:
     row = require_revision(con, "transfer", transfer_id, expected_revision)
+    if fetch_one(con, "SELECT 1 FROM investment_movement WHERE transfer_id = ?", transfer_id):
+        raise api_error(
+            409,
+            "transfer_dependency",
+            "Há uma movimentação de investimento ligada à transferência.",
+        )
     legs = list(
         con.execute(
             "SELECT * FROM [transaction] WHERE id IN (?, ?)",

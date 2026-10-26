@@ -350,6 +350,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investments/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets */
+        get: operations["list_assets_api_investments_assets_get"];
+        put?: never;
+        /** Create Asset */
+        post: operations["create_asset_api_investments_assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Asset */
+        patch: operations["update_asset_api_investments_assets__asset_id__patch"];
+        trace?: never;
+    };
+    "/api/investments/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Positions */
+        get: operations["list_positions_api_investments_positions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/positions/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Position History */
+        get: operations["position_history_api_investments_positions_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/positions/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Manual Position */
+        put: operations["put_manual_position_api_investments_positions_manual_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Movements */
+        get: operations["list_movements_api_investments_movements_get"];
+        put?: never;
+        /** Create Movement */
+        post: operations["create_movement_api_investments_movements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Prices */
+        get: operations["list_prices_api_investments_prices_get"];
+        /** Put Price */
+        put: operations["put_price_api_investments_prices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Summary */
+        get: operations["get_summary_api_investments_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/time/habits": {
         parameters: {
             query?: never;
@@ -683,12 +822,115 @@ export interface components {
             /** Archived */
             archived?: boolean | null;
         };
+        /** AccountSummary */
+        AccountSummary: {
+            /** Guardado Cents */
+            guardado_cents: number | null;
+            /** Guardado Reason */
+            guardado_reason: string | null;
+            /** Guardado Unknown Count */
+            guardado_unknown_count: number;
+            /** Vale Hoje Cents */
+            vale_hoje_cents: number | null;
+            /** Vale Hoje Reason */
+            vale_hoje_reason: string | null;
+            /** Rendeu Cents */
+            rendeu_cents: number | null;
+            /** Account Id */
+            account_id: number;
+            /** Name */
+            name: string;
+            /** Custodian */
+            custodian: string | null;
+            currency: components["schemas"]["Currency"];
+            /** Positions As Of */
+            positions_as_of: string | null;
+            quality: components["schemas"]["PositionQuality"] | null;
+        };
         /** ApiError */
         ApiError: {
             /** Code */
             code: string;
             /** Message */
             message: string;
+        };
+        /** AssetIn */
+        AssetIn: {
+            /** Name */
+            name: string;
+            kind: components["schemas"]["AssetKind"];
+            market: components["schemas"]["Market"];
+            /** Symbol */
+            symbol?: string | null;
+            quote_currency: components["schemas"]["QuoteCurrency"];
+            price_source: components["schemas"]["PriceSource"];
+            /** Price Asset Id */
+            price_asset_id?: number | null;
+            /** Issuer */
+            issuer?: string | null;
+            /** Indexer */
+            indexer?: string | null;
+            /** Maturity On */
+            maturity_on?: string | null;
+            /** Contracted Rate */
+            contracted_rate?: string | null;
+        };
+        /**
+         * AssetKind
+         * @enum {string}
+         */
+        AssetKind: "acao" | "fii" | "etf" | "reit" | "tesouro" | "renda_fixa" | "cripto" | "moeda" | "outro" | "futuro" | "direito";
+        /** AssetOut */
+        AssetOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["AssetKind"];
+            market: components["schemas"]["Market"];
+            /** Symbol */
+            symbol: string | null;
+            quote_currency: components["schemas"]["QuoteCurrency"];
+            price_source: components["schemas"]["PriceSource"];
+            /** Price Asset Id */
+            price_asset_id: number | null;
+            /** Issuer */
+            issuer: string | null;
+            /** Indexer */
+            indexer: string | null;
+            /** Maturity On */
+            maturity_on: string | null;
+            /** Contracted Rate */
+            contracted_rate: string | null;
+            /** Archived At */
+            archived_at: string | null;
+            /** Revision */
+            revision: number;
+        };
+        /** AssetPatch */
+        AssetPatch: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Name */
+            name?: string | null;
+            kind?: components["schemas"]["AssetKind"] | null;
+            market?: components["schemas"]["Market"] | null;
+            /** Symbol */
+            symbol?: string | null;
+            quote_currency?: components["schemas"]["QuoteCurrency"] | null;
+            price_source?: components["schemas"]["PriceSource"] | null;
+            /** Price Asset Id */
+            price_asset_id?: number | null;
+            /** Issuer */
+            issuer?: string | null;
+            /** Indexer */
+            indexer?: string | null;
+            /** Maturity On */
+            maturity_on?: string | null;
+            /** Contracted Rate */
+            contracted_rate?: string | null;
+            /** Archived */
+            archived?: boolean | null;
         };
         /**
          * AutoRule
@@ -771,6 +1013,11 @@ export interface components {
          * @enum {string}
          */
         BatchState: "preview" | "committed" | "undone" | "failed";
+        /**
+         * BrlQuality
+         * @enum {string}
+         */
+        BrlQuality: "medido" | "estimado";
         /** CachedSummary */
         CachedSummary: {
             /**
@@ -860,6 +1107,53 @@ export interface components {
          * @enum {string}
          */
         Currency: "BRL" | "USD";
+        /**
+         * CurrentPositionOut
+         * @description Posição atual do par conta-ativo, com o valor de hoje e de onde ele veio.
+         */
+        CurrentPositionOut: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /** Symbol */
+            symbol: string | null;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["AssetKind"];
+            quote_currency: components["schemas"]["QuoteCurrency"];
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Quantity */
+            quantity: string | null;
+            /** Value Native */
+            value_native: string | null;
+            /** Value Cents */
+            value_cents: number | null;
+            /** Applied Cents */
+            applied_cents: number | null;
+            origin: components["schemas"]["PositionOrigin"];
+            quality: components["schemas"]["PositionQuality"];
+            /** Vale Hoje Cents */
+            vale_hoje_cents: number | null;
+            /** Vale Hoje Reason */
+            vale_hoje_reason: string | null;
+            /** Price */
+            price: string | null;
+            /** Price Date */
+            price_date: string | null;
+            price_source: components["schemas"]["PriceSource"] | null;
+            /** Fx Rate */
+            fx_rate: string | null;
+            fx_source: components["schemas"]["FxSource"] | null;
+            /** Fx Date */
+            fx_date: string | null;
+            /** Parts */
+            parts: components["schemas"]["PositionOut"][];
+        };
         /** DayOut */
         DayOut: {
             /**
@@ -887,6 +1181,11 @@ export interface components {
          * @enum {string}
          */
         ExchangeRateSource: "informada" | "inferida";
+        /**
+         * FxSource
+         * @enum {string}
+         */
+        FxSource: "ptax" | "usdt-brl" | "remessa";
         /** HabitCreate */
         HabitCreate: {
             /** Name */
@@ -1168,6 +1467,43 @@ export interface components {
             /** Error Code */
             error_code: string | null;
         };
+        /** KindSummary */
+        KindSummary: {
+            kind: components["schemas"]["AssetKind"];
+            /** Vale Hoje Cents */
+            vale_hoje_cents: number | null;
+            /** Vale Hoje Reason */
+            vale_hoje_reason: string | null;
+        };
+        /** ManualPositionIn */
+        ManualPositionIn: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Quantity */
+            quantity?: string | null;
+            /** Value Native */
+            value_native?: string | null;
+            /** Value Cents */
+            value_cents?: number | null;
+            /** Applied Cents */
+            applied_cents?: number | null;
+            /** @default  */
+            venue: components["schemas"]["Venue"];
+            /** @default  */
+            situation: components["schemas"]["Situation"];
+        };
+        /**
+         * Market
+         * @enum {string}
+         */
+        Market: "b3" | "eua" | "okx" | "nenhum";
         /**
          * MatchKind
          * @enum {string}
@@ -1199,6 +1535,98 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /** MovementIn */
+        MovementIn: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id?: number | null;
+            /**
+             * Posted On
+             * Format: date
+             */
+            posted_on: string;
+            kind: components["schemas"]["MovementKind"];
+            /** Description */
+            description?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Amount Cents */
+            amount_cents?: number | null;
+            brl_quality?: components["schemas"]["BrlQuality"] | null;
+            /** Native Amount */
+            native_amount?: string | null;
+            native_currency?: components["schemas"]["QuoteCurrency"] | null;
+            /** Fee Cents */
+            fee_cents?: number | null;
+            /** Fx Rate */
+            fx_rate?: string | null;
+            fx_source?: components["schemas"]["FxSource"] | null;
+            /** Fx Date */
+            fx_date?: string | null;
+            /** External Namespace */
+            external_namespace?: string | null;
+            /** External Id */
+            external_id?: string | null;
+        };
+        /**
+         * MovementKind
+         * @enum {string}
+         */
+        MovementKind: "entrada_de_dinheiro" | "retirada" | "compra" | "venda" | "conversao" | "rendimento" | "imposto_retido" | "taxa" | "vencimento" | "cambio" | "evento" | "aplicacao_interna";
+        /** MovementOut */
+        MovementOut: {
+            /** Id */
+            id: number;
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number | null;
+            /**
+             * Posted On
+             * Format: date
+             */
+            posted_on: string;
+            kind: components["schemas"]["MovementKind"];
+            /** Description */
+            description: string | null;
+            /** Quantity */
+            quantity: string | null;
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Native Amount */
+            native_amount: string | null;
+            native_currency: components["schemas"]["QuoteCurrency"] | null;
+            /** Fee Cents */
+            fee_cents: number | null;
+            /** Fx Rate */
+            fx_rate: string | null;
+            fx_source: components["schemas"]["FxSource"] | null;
+            /** Fx Date */
+            fx_date: string | null;
+            brl_quality: components["schemas"]["BrlQuality"] | null;
+            /** Linked Movement Id */
+            linked_movement_id: number | null;
+            /** Transfer Id */
+            transfer_id: number | null;
+            /** External Namespace */
+            external_namespace: string | null;
+            /** External Id */
+            external_id: string | null;
+            /** Batch Key */
+            batch_key: string | null;
+        };
+        /** MovementPage */
+        MovementPage: {
+            /** Items */
+            items: components["schemas"]["MovementOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
         };
         /** NowItem */
         NowItem: {
@@ -1289,6 +1717,47 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * PositionOrigin
+         * @enum {string}
+         */
+        PositionOrigin: "arquivo" | "manual" | "api" | "calculada";
+        /** PositionOut */
+        PositionOut: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            venue: components["schemas"]["Venue"];
+            situation: components["schemas"]["Situation"];
+            /** Quantity */
+            quantity: string | null;
+            /** Value Native */
+            value_native: string | null;
+            /** Value Cents */
+            value_cents: number | null;
+            /** Applied Cents */
+            applied_cents: number | null;
+            /** Fx Rate */
+            fx_rate: string | null;
+            fx_source: components["schemas"]["FxSource"] | null;
+            /** Fx Date */
+            fx_date: string | null;
+            origin: components["schemas"]["PositionOrigin"];
+            quality: components["schemas"]["PositionQuality"];
+            /** Batch Key */
+            batch_key: string | null;
+        };
+        /**
+         * PositionQuality
+         * @enum {string}
+         */
+        PositionQuality: "medida" | "estimada" | "desconhecida";
+        /**
          * PreviewAccepted
          * @description `POST /imports/preview`: 202 com o job de parsing; `reused` quando o arquivo já estava.
          */
@@ -1300,6 +1769,42 @@ export interface components {
             /** Reused */
             reused: boolean;
         };
+        /** PriceIn */
+        PriceIn: {
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Price */
+            price: string;
+            currency: components["schemas"]["QuoteCurrency"];
+            source: components["schemas"]["PriceSource"];
+        };
+        /** PriceOut */
+        PriceOut: {
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            source: components["schemas"]["PriceSource"];
+            /** Price */
+            price: string;
+            currency: components["schemas"]["QuoteCurrency"];
+            /** Fetched At */
+            fetched_at: string;
+        };
+        /**
+         * PriceSource
+         * @description Fonte de cotação do ativo (ADR-11 item 2) e de uma cotação gravada (item 8).
+         * @enum {string}
+         */
+        PriceSource: "b3-consolidado" | "drivewealth-extrato" | "okx" | "tiingo" | "bcb" | "nenhuma" | "manual";
         /** PurchaseOut */
         PurchaseOut: {
             /** Id */
@@ -1347,6 +1852,11 @@ export interface components {
             /** Links */
             links?: components["schemas"]["InstallmentLink"][];
         };
+        /**
+         * QuoteCurrency
+         * @enum {string}
+         */
+        QuoteCurrency: "BRL" | "USD" | "USDT";
         /** Reader */
         Reader: {
             /** Id */
@@ -1471,10 +1981,28 @@ export interface components {
             error_code: string | null;
         };
         /**
+         * Situation
+         * @enum {string}
+         */
+        Situation: "" | "livre" | "emprestada" | "staking";
+        /**
          * Source
          * @enum {string}
          */
         Source: "ofx" | "csv" | "xlsx" | "pdf" | "api" | "manual";
+        /** SummaryOut */
+        SummaryOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            total: components["schemas"]["Totals"];
+            /** Accounts */
+            accounts: components["schemas"]["AccountSummary"][];
+            /** Kinds */
+            kinds: components["schemas"]["KindSummary"][];
+        };
         /** SummaryYear */
         SummaryYear: {
             /** Year */
@@ -1566,6 +2094,21 @@ export interface components {
             estimate_min?: number | null;
             /** Actual Min */
             actual_min?: number | null;
+        };
+        /** Totals */
+        Totals: {
+            /** Guardado Cents */
+            guardado_cents: number | null;
+            /** Guardado Reason */
+            guardado_reason: string | null;
+            /** Guardado Unknown Count */
+            guardado_unknown_count: number;
+            /** Vale Hoje Cents */
+            vale_hoje_cents: number | null;
+            /** Vale Hoje Reason */
+            vale_hoje_reason: string | null;
+            /** Rendeu Cents */
+            rendeu_cents: number | null;
         };
         /** TransactionCreated */
         TransactionCreated: {
@@ -1799,6 +2342,11 @@ export interface components {
          * @enum {string}
          */
         UserDecision: "duplicata" | "distinta";
+        /**
+         * Venue
+         * @enum {string}
+         */
+        Venue: "" | "trading" | "funding" | "earn";
     };
     responses: never;
     parameters: never;
@@ -4234,6 +4782,1056 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_assets_api_investments_assets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_asset_api_investments_assets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_asset_api_investments_assets__asset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_positions_api_investments_positions_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                account_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentPositionOut"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    position_history_api_investments_positions_history_get: {
+        parameters: {
+            query: {
+                account_id: number;
+                asset_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionOut"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_manual_position_api_investments_positions_manual_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualPositionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_movements_api_investments_movements_get: {
+        parameters: {
+            query?: {
+                account_id?: number | null;
+                month?: string | null;
+                kind?: components["schemas"]["MovementKind"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_movement_api_investments_movements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_prices_api_investments_prices_get: {
+        parameters: {
+            query: {
+                asset_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOut"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_price_api_investments_prices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_summary_api_investments_summary_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
             };
             /** @description Bad Request */
             400: {

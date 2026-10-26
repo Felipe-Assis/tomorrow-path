@@ -48,10 +48,6 @@ def test_migration_applies_after_foundation_with_clean_foreign_keys(tmp_path):
     init_db(path, migrations=migrations)
 
 
-def test_no_investment_tables_yet(con):
-    assert not {"asset", "position", "price", "investment_movement"} & table_names(con)
-
-
 def test_initial_categories_are_seeded_in_portuguese(con):
     rows = con.execute(
         "SELECT id, name, type, parent_id FROM category WHERE archived_at IS NULL ORDER BY id"
