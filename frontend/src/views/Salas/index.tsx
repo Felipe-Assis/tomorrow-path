@@ -1,106 +1,176 @@
-import { useQuery } from "@tanstack/react-query";
-import { request } from "../../api/client";
+// Salas (WP 3.7; draft salas.html; N1 §3.10; V§6 6.4). Pergunta: o que estou lendo e jogando? As duas
+// portas são o próximo passo e não há botão primário (06 decisão 19). O resumo vem do cache da 3.5:
+// abrir a tela pede uma consulta com os intervalos de 04 §3.5, e "Tentar de novo" força a consulta.
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { postJson, putJson, request } from "../../api/client";
 import type { components } from "../../api/types";
-import Button, { ButtonLink } from "../../components/Button";
-import ErrorState from "../../components/ErrorState";
+import Button from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
+import { GoalIcon } from "../Metas/icons";
+import Lists from "./Lists";
+import { nowLine, roomsHeadline, roomsSubtitle, yearNumbers, type RoomView } from "./model";
+import "../Metas/Kit.css";
 import "./Salas.css";
 
 type RoomDoor = components["schemas"]["RoomDoorResponse"];
+type Summary = components["schemas"]["CachedSummary"];
 
-const rooms = [
-  { room: "reading", name: "Reading Room", kind: "Livros", url: "http://127.0.0.1:8788/" },
-  { room: "gaming", name: "Gaming Room", kind: "Jogos", url: "http://127.0.0.1:8790/" },
+const ROOMS = [
+  { room: "reading", name: "Reading Room", kind: "Livros", url: "http://127.0.0.1:8788/", icon: "reading-room", doing: "Lendo agora" },
+  { room: "gaming", name: "Gaming Room", kind: "Jogos", url: "http://127.0.0.1:8790/", icon: "gaming-room", doing: "Jogando" },
 ] as const;
 
-const date = new Intl.DateTimeFormat("pt-BR", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" });
-const shortDate = new Intl.DateTimeFormat("pt-BR", { month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" });
-const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-
-function calendarDay(value: Date) {
-  const parts = Object.fromEntries(date.formatToParts(value).map(({ type, value }) => [type, value]));
-  // Compara dias do calendário de São Paulo, independentemente do fuso do navegador.
-  return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000;
-}
-
-function checkedLabel(checkedAt: string, now: Date) {
-  const checked = new Date(checkedAt);
-  const daysAgo = calendarDay(now) - calendarDay(checked);
-  const day = daysAgo === 0 ? "hoje" : daysAgo === 1 ? "ontem" : shortDate.format(checked);
-  return `${day} às ${time.format(checked)}`;
-}
-
-// Origem: assets/icons/sala-aberta.svg e sala-fechada.svg; mesmos traços do draft salas.html.
-function DoorIcon({ open }: { open: boolean }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d={open ? "M6 20V9a6 6 0 0 1 12 0M3 20h18M18 7v15l-6-2V9l6-2Z" : "M6 20V9a6 6 0 0 1 12 0v11M3 20h18M14 13h.01"} />
-    </svg>
-  );
-}
+const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
+const shortDate = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
 export default function Salas() {
-  const query = useQuery({
+  const client = useQueryClient();
+  const year = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
+  const doors = useQuery({
     queryKey: ["rooms", "doors"],
     queryFn: () => request<RoomDoor[]>("/api/rooms"),
     staleTime: 60_000,
     retry: false,
   });
-  const hasPrevious = Boolean(query.data?.length);
-  const stale = hasPrevious && (query.isStale || query.isError);
-  const now = new Date();
+  // Abrir a tela pede o resumo; a API respeita 5 min de validade e 60 s por sala (04 §3.5).
+  const summaries = useQueries({
+    queries: ROOMS.map(({ room }) => ({
+      queryKey: ["rooms", "refresh", room, year],
+      queryFn: () => postJson<Summary>(`/api/rooms/${room}/refresh?year=${year}`),
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+  const retrying = doors.isFetching || summaries.some((summary) => summary.isFetching);
+
+  async function retry(room?: string) {
+    if (retrying) return;
+    const targets = ROOMS.filter((item) => !room || item.room === room);
+    await Promise.allSettled([
+      doors.refetch(),
+      ...targets.map(async ({ room: name }) => {
+        const fresh = await postJson<Summary>(`/api/rooms/${name}/refresh?year=${year}&force=true`).catch(() => null);
+        if (fresh) client.setQueryData(["rooms", "refresh", name, year], fresh);
+        else void client.invalidateQueries({ queryKey: ["rooms", "refresh", name, year] });
+      }),
+    ]);
+  }
+
+  async function selectMainReader() {
+    await putJson("/api/rooms/reading/reader", { reader_id: 1 }).catch(() => null);
+    await retry("reading");
+  }
+
+  const views: RoomView[] = ROOMS.map((item, index) => {
+    const door = doors.data?.find((entry) => entry.room === item.room);
+    const summary = summaries[index].data;
+    return {
+      room: item.room, name: item.name,
+      open: door ? door.state === "open" : summary && summary.state !== "unknown" ? summary.state === "open" : null,
+      lastConsultation: summary?.last_consultation ?? null,
+      now: summary?.payload?.now[0]?.title ?? null,
+    };
+  });
+  const today = new Date();
+  // No celular (pela Tailscale) 127.0.0.1 é o próprio celular: o link para a sala só vale no PC.
+  const onPc = typeof window === "undefined" || ["127.0.0.1", "localhost"].includes(window.location.hostname);
+  const loading = doors.isPending && summaries.every((summary) => summary.isPending);
 
   return (
     <>
-      <PageHeader title="Salas" />
-      <section className="salas" aria-label="Portas das salas">
-        <div className="salas__doors">
-          {rooms.map((room) => {
-            const door = query.data?.find((item) => item.room === room.room);
-            const open = door?.state === "open";
+      <PageHeader
+        long
+        kicker={<>
+          <span className="salas__kicker"><GoalIcon name="salas" /><b>Salas</b>
+            <span className="headline__long"> · {longDate.format(today)}</span>
+            <span className="headline__short"> · {shortDate.format(today)}</span></span>
+        </>}
+        title={loading ? "Salas" : roomsHeadline(views)}
+        sub={loading ? undefined : roomsSubtitle(views)}
+      />
+      <section className="stage salas" aria-labelledby="portas-t">
+        <h2 className="visually-hidden" id="portas-t">As duas portas</h2>
+        <div className="doors">
+          {ROOMS.map((item, index) => {
+            const view = views[index];
+            const summary = summaries[index].data;
+            const payload = summary?.payload ?? null;
+            const now = payload?.now[0];
+            const line = now ? nowLine(item.room, now.measures) : null;
+            const numbers = payload ? yearNumbers(item.room, payload.year.year, payload.year.measures) : [];
+            const closed = view.open === false;
+            const notice = summary && summary.state !== "open" && summary.state !== "unknown" && summary.message;
             return (
-              <article
-                key={room.room}
-                className={`salas__door${door?.state === "closed" ? " salas__door--closed" : ""}`}
-                data-room={`${room.room}-room`}
-                aria-labelledby={`sala-${room.room}`}
-              >
-                <header className="salas__head">
-                  <h2 className="salas__name" id={`sala-${room.room}`}>
-                    <span className="salas__dot" aria-hidden="true" />{room.name}
-                  </h2>
-                  <p className="salas__kind">{room.kind}</p>
-                </header>
-                <div className="salas__state">
-                  {door ? (
-                    <>
-                      <p className={`salas__status salas__status--${door.state}`}>
-                        <DoorIcon open={open} />{open ? "Sala aberta" : "Sala fechada"}
-                      </p>
-                      <p className="salas__checked">
-                        Última consulta <time dateTime={door.checked_at}>
-                          {checkedLabel(door.checked_at, now)}
-                        </time>
-                      </p>
-                    </>
-                  ) : <p className="salas__checked">Sem consulta anterior</p>}
+              <article key={item.room} className={`room-door door${closed ? " door--closed" : ""}`} data-room={`${item.room}-room`} aria-labelledby={`${item.room}-nome`}>
+                <div className="door__head">
+                  <h3 className="room-door__name" id={`${item.room}-nome`}><span className="room-door__dot" aria-hidden="true" />{item.name}</h3>
+                  <span className="room-door__kind">{item.kind}</span>
+                  <p className="door__state">
+                    {view.open === null
+                      ? <span className="status-pill status-pill--neutral"><GoalIcon name="circulo" />Sem consulta</span>
+                      : <span className={`status-pill status-pill--${view.open ? "progress" : "neutral"}`}>
+                        <GoalIcon name={view.open ? "sala-aberta" : "sala-fechada"} />{view.open ? "Sala aberta" : "Sala fechada"}
+                      </span>}
+                    {summary?.last_consultation && summary.fetched_at && (
+                      <time className="door__checked" dateTime={summary.fetched_at}>{summary.last_consultation}</time>
+                    )}
+                  </p>
                 </div>
-                <ButtonLink to={room.url} className="salas__link">Abrir o {room.name}</ButtonLink>
+                {now ? (
+                  <div className="door__now">
+                    <span className="room-cover room-cover--plate door__cover" aria-hidden="true" />
+                    <div className="door__now-text">
+                      <span className="door__now-label"><GoalIcon name={item.icon} />{item.doing}</span>
+                      <p className="door__title">{now.title}</p>
+                      {line?.fraction != null && <span className="door__bar" aria-hidden="true"><i style={{ width: `${Math.round(line.fraction * 100)}%` }} /></span>}
+                      {line && <p className="door__measure tabular-nums">{line.text}</p>}
+                    </div>
+                  </div>
+                ) : payload ? (
+                  <p className="door__empty">{item.room === "reading" ? "Nenhum livro em andamento." : "Nenhum jogo em andamento."}</p>
+                ) : null}
+                {notice && (
+                  <p className="door__notice" role={summary?.state === "closed" ? undefined : "status"}>
+                    {/* Fechada, a pílula já diz "Sala fechada"; o texto do 04 §3.6 vem sem repetir o título. */}
+                    {summary?.title && summary.state !== "closed" && <><b>{summary.title}</b> · </>}{notice}
+                  </p>
+                )}
+                {!summary && summaries[index].isError && (
+                  <p className="door__notice" role="status">Não foi possível consultar o resumo agora.</p>
+                )}
+                {numbers.length > 0 && (
+                  <dl className="door__year">
+                    {numbers.map((number) => (
+                      <div key={number.label}>
+                        <dt>{number.label}</dt>
+                        <dd><span className="door__num tabular-nums">{number.value}</span>{number.note && <small>{number.note}</small>}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                <div className="door__actions">
+                  {view.open !== true || (summary && summary.state !== "open" && summary.state !== "unknown")
+                    ? <Button className="door__go" aria-disabled={retrying} onClick={() => void retry(item.room)}><GoalIcon name="recarregar" />Tentar de novo</Button>
+                    : null}
+                  {summary?.state === "reader_not_found" && <Button variant="ghost" onClick={() => void selectMainReader()}>Usar o leitor principal</Button>}
+                  {onPc ? (
+                    <a className={`button button--${closed ? "ghost" : "secondary"} door__go`} href={item.url} target="_blank" rel="noopener noreferrer">
+                      Abrir o {item.name}<GoalIcon name="externo" /><span className="visually-hidden"> (abre em outra aba)</span>
+                    </a>
+                  ) : <span className="door__pc"><GoalIcon name="sala-fechada" />A sala abre no PC.</span>}
+                </div>
               </article>
             );
           })}
         </div>
-        {query.isError && !query.isFetching ? (
-          <ErrorState title={hasPrevious ? "Estado desatualizado" : "Não foi possível consultar as salas"}>
-            {hasPrevious ? "Não foi possível atualizar. Mostrando a última consulta." : "Tente de novo para consultar se as salas estão abertas."}
-          </ErrorState>
-        ) : (
-          <p className="salas__notice" role="status">
-            {query.isFetching ? "Consultando as salas…" : stale ? "Estado desatualizado. Consulte de novo para atualizar." : ""}
+        {doors.isError && !doors.isFetching && (
+          <p className="notice notice--attention salas__alert" role="alert">
+            {doors.data ? "Estado desatualizado. Não foi possível atualizar, mostrando a última consulta." : "Não foi possível consultar as salas. Tente de novo em alguns segundos."}
           </p>
         )}
-        <Button onClick={() => { if (!query.isFetching) void query.refetch(); }} aria-disabled={query.isFetching}>Tentar de novo</Button>
+        <p className="salas__notice" role="status">{retrying ? "Consultando as salas…" : ""}</p>
       </section>
+      <Lists />
     </>
   );
 }

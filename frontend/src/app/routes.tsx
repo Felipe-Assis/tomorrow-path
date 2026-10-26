@@ -13,6 +13,9 @@ import { currentMonth, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
 import Ajustes from "../views/Ajustes";
 import Investimentos from "../views/Investimentos";
+import Metas from "../views/Metas";
+import MetaDetalhe from "../views/Metas/Detail";
+import Lista from "../views/Salas/ListDetail";
 import "./routes.css";
 
 interface Placeholder {
@@ -110,6 +113,9 @@ const placeholders: Placeholder[] = [
   },
 ];
 
+/** Rotas que já têm tela própria e não usam o estado vazio da lista acima. */
+const screens = new Set(["/metas", "/metas/:id", "/listas/:id"]);
+
 /** Na ordem do 03 §7; o /ano/:year fica reservado para a V1, sem tela vazia navegável. */
 export const mvpPaths = [
   "/hoje", "/hoje/encerrar", "/semana", "/mes/:month", "/dinheiro/investimentos",
@@ -159,7 +165,10 @@ export default function AppRoutes() {
       <Route path="/mes/:month" element={<MonthView />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
-      {placeholders.map((item) => (
+      <Route path="/metas" element={<Metas />} />
+      <Route path="/metas/:id" element={<MetaDetalhe />} />
+      <Route path="/listas/:id" element={<Lista />} />
+      {placeholders.filter((item) => !screens.has(item.path)).map((item) => (
         <Route
           key={item.path}
           path={item.path}

@@ -44,15 +44,19 @@ for (const pattern of [
     const html = render(path);
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     if (path === "/salas") {
-      expect(html).toContain('aria-labelledby="sala-reading"');
-      expect(html).toContain('aria-labelledby="sala-gaming"');
-      expect(conteudo(html)).toContain("Sem consulta anterior");
+      expect(html).toContain('aria-labelledby="reading-nome"');
+      expect(html).toContain('aria-labelledby="gaming-nome"');
+      expect(conteudo(html)).toContain("Sem consulta");
+    } else if (["/metas", "/metas/7", "/listas/7"].includes(path)) {
+      // Telas da 3.7: esperam o servidor com "Carregando…", sem número inventado.
+      expect(html).toMatch(/role="status"[^>]*>Carregando/);
     } else {
       expect(html).toContain('class="empty-state"');
       expect(html).toMatch(/<img class="empty-state__art"[^>]*alt=""/);
     }
-    // O único número que pode aparecer é o ano que veio na própria URL.
-    expect(conteudo(html).replaceAll("2026", "")).not.toMatch(/\d/);
+    // O único número que pode aparecer é o ano que veio na própria URL (e a data de hoje no rótulo de Salas).
+    const semData = path === "/salas" ? html.replace(/<p class="headline__kicker">[\s\S]*?<\/p>/, "") : html;
+    expect(conteudo(semData).replaceAll("2026", "")).not.toMatch(/\d/);
     expect(texto(html)).not.toMatch(proibidos);
   });
 }
