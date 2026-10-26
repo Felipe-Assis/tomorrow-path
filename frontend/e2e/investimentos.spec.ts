@@ -15,7 +15,7 @@ test("carteira do dia, fontes, reserva e staking separados", async ({ page }) =>
   await expect(page.locator(".headline__sub")).toContainText("78.000,00");
   const reserve = page.getByRole("region", { name: "Reserva de emergência", exact: true });
   await expect(reserve).toContainText("60.000,00");
-  await expect(reserve).toContainText("Ainda não ligado a investimentos");
+  await expect(reserve).toContainText("Ainda não está ligada aos investimentos.");
   await expect(page.getByRole("region", { name: "Cripto na OKX", exact: true })).toContainText("23,80");
   await expect(page.getByRole("region", { name: "Cripto na OKX", exact: true })).toContainText("214,60");
   await expect(page.getByText(/arquivo da B3, posição de 23\/10/).first()).toBeVisible();
@@ -58,8 +58,7 @@ for (const theme of ["light", "dark"] as const) {
 
 test("saldo em dólar valida, salva e devolve foco", async ({ page }) => {
   const writes: { path: string; body: unknown }[] = [];
-  await page.route("**/api/investments/prices", async route => { writes.push({ path: "prices", body: route.request().postDataJSON() }); await route.fulfill({ json: {} }); });
-  await page.route("**/api/investments/positions/manual", async route => { writes.push({ path: "position", body: route.request().postDataJSON() }); await route.fulfill({ json: {} }); });
+  await page.route("**/api/investments/balance/manual", async route => { writes.push({ path: "balance", body: route.request().postDataJSON() }); await route.fulfill({ json: {} }); });
   await page.goto("/dinheiro/investimentos");
   const open = page.getByRole("button", { name: "Informar saldo", exact: true });
   await open.click();
@@ -75,8 +74,7 @@ test("saldo em dólar valida, salva e devolve foco", async ({ page }) => {
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(open).toBeFocused();
   expect(writes).toEqual([
-    { path: "prices", body: { asset_id: 1, date: "2026-10-23", price: "5.0377", currency: "BRL", source: "manual" } },
-    { path: "position", body: { account_id: 2, asset_id: 7, as_of: "2026-10-24", value_native: "2486.30" } },
+    { path: "balance", body: { account_id: 2, asset_id: 7, as_of: "2026-10-24", value_native: "2486.30", fx_date: "2026-10-23", fx_rate: "5.0377", expected_revision: "a".repeat(64) } },
   ]);
   expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /invest|saldo|carteira/i.test(key)))).toEqual([]);
 });
@@ -134,15 +132,117 @@ test("trocar a conta não leva o saldo anterior para outra conta", async ({ page
   await expect(page.getByLabel("Saldo em dólar")).toHaveValue("");
 });
 
-test("falha depois da PTAX preserva rascunho e permite repetir o saldo", async ({ page }) => {
-  await page.route("**/api/investments/prices", route => route.fulfill({ json: {} }));
-  await page.route("**/api/investments/positions/manual", route => route.fulfill({ json: null }));
+test("conflito preserva rascunho sem anunciar PTAX salva", async ({ page }) => {
+  // Como na captura de tarefas, simula o HTTP no fetch sem erro de recurso do Chromium.
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    let first = true;
+    window.fetch = async (input, init) => {
+      if (first && input === "/api/investments/balance/manual" && init?.method === "PUT") {
+        first = false;
+        return new Response(JSON.stringify({ code: "revision_conflict", message: "O saldo ou a PTAX mudou em outra edição." }), { status: 409 });
+      }
+      return fetch(input, init);
+    };
+  });
   await page.goto("/dinheiro/investimentos");
   await page.getByRole("button", { name: "Informar saldo", exact: true }).click();
   await page.getByRole("button", { name: "Salvar saldo", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("A PTAX foi salva, mas o saldo não.");
+  await expect(page.getByRole("alert")).toContainText("O saldo ou a PTAX mudou em outra edição.");
+  await expect(page.getByRole("alert")).not.toContainText("foi salva");
   await expect(page.getByLabel("Saldo em dólar")).toHaveValue("2480,00");
-  await page.route("**/api/investments/positions/manual", route => route.fulfill({ json: {} }));
+  await page.route("**/api/investments/balance/manual", route => route.fulfill({ json: {} }));
   await page.getByRole("button", { name: "Salvar saldo", exact: true }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
 });
+
+test("atualização em segundo plano não troca revisão do rascunho", async ({ page }) => {
+  const data = portfolio();
+  let submitted: { expected_revision: string } | undefined;
+  await page.route("**/api/investments/overview*", route => route.fulfill({ json: data }));
+  await page.route("**/api/investments/balance/manual", async route => {
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ json: {} });
+  });
+  await page.goto("/dinheiro/investimentos");
+  await page.getByRole("button", { name: "Informar saldo", exact: true }).click();
+  await page.getByLabel("Saldo em dólar").fill("1.100,00");
+  data.manual_balances[0].revision = "b".repeat(64);
+  const refreshed = page.waitForResponse("**/api/investments/overview");
+  await page.getByRole("button", { name: "Atualizar investimentos", exact: true }).evaluate((button: HTMLButtonElement) => button.click());
+  await refreshed;
+  await expect(page.getByLabel("Saldo em dólar")).toHaveValue("1.100,00");
+  await page.getByRole("button", { name: "Salvar saldo", exact: true }).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  expect(submitted?.expected_revision).toBe("a".repeat(64));
+});
+
+test("ausência usa frases completas na reserva, staking e detalhe", async ({ page }) => {
+  const data = portfolio();
+  data.staking.month_cents = data.staking.year_cents = null;
+  data.summary.total.guardado_cents = data.summary.total.rendeu_cents = null;
+  await page.route("**/api/settings", route => route.fulfill({ json: { ...investmentSettings, reserve_target_cents: null } }));
+  await page.route("**/api/investments/overview*", route => route.fulfill({ json: data }));
+  await page.goto("/dinheiro/investimentos");
+  await expect(page.getByText("Ainda não há rendimento de staking neste mês.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ainda não há rendimento de staking em 2026.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Valor alvo ainda não definido.", { exact: true })).toBeVisible();
+  await page.locator(".headline__sub button").first().click();
+  await expect(page.getByRole("dialog")).toContainText("Ainda não há dados para calcular o total guardado.");
+  await expect(page.getByRole("dialog")).not.toContainText(";");
+  await expect(page.getByRole("dialog")).not.toContainText("Guardado ao todo sem dado");
+});
+
+test("reserva explica ausência de vínculo sem dois-pontos", async ({ page }) => {
+  await page.goto("/dinheiro/investimentos");
+  const reserve = page.getByRole("region", { name: "Reserva de emergência", exact: true });
+  await expect(reserve).toContainText("Ainda não está ligada aos investimentos.");
+  await expect(reserve).not.toContainText(":");
+});
+
+test("fontes manuais conservam os nomes das contas", async ({ page }) => {
+  const data = portfolio();
+  data.positions.forEach(position => { position.origin = "manual"; });
+  await page.route("**/api/investments/overview*", route => route.fulfill({ json: data }));
+  await page.goto("/dinheiro/investimentos");
+  const sources = page.getByRole("region", { name: "De onde vêm os números", exact: true });
+  await expect(sources.getByText(/B3 · à mão/)).toBeVisible();
+  await expect(sources.getByText(/OKX · à mão/)).toBeVisible();
+  await expect(sources.getByText(/Conta internacional do Inter · à mão/)).toBeVisible();
+});
+
+test("estado vazio tem só um botão primário", async ({ page }) => {
+  const data = portfolio();
+  data.positions = []; data.summary.accounts = [];
+  await page.route("**/api/investments/overview*", route => route.fulfill({ json: data }));
+  await page.goto("/dinheiro/investimentos");
+  await expect(page.getByText("Nenhum investimento informado", { exact: true })).toBeVisible();
+  await expect(page.locator("main .button--primary:visible")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Importar arquivo", exact: true })).toHaveClass(/button--primary/);
+});
+
+test("conta internacional usa o nome do Inter na explicação", async ({ page }) => {
+  await page.goto("/dinheiro/investimentos");
+  const account = page.getByRole("region", { name: "Conta internacional do Inter", exact: true });
+  await expect(account).toContainText("O guardado vem dos reais enviados nas remessas.");
+  await expect(page.locator("main")).not.toContainText("Custódia DriveWealth");
+});
+
+for (const count of [0, 1, 2]) {
+  test(`histórico explica quando há ${count} meses de valor`, async ({ page }) => {
+    const data = portfolio();
+    data.history.forEach((point, index) => { if (index < data.history.length - count) point.summary.total.vale_hoje_cents = null; });
+    await page.route("**/api/investments/overview*", route => route.fulfill({ json: data }));
+    await page.goto("/dinheiro/investimentos");
+    const history = page.getByRole("region", { name: "Quanto valem os investimentos, mês a mês", exact: true });
+    if (count < 2) {
+      await expect(history).toContainText("O gráfico aparece a partir do segundo mês com posição.");
+      await expect(history.getByRole("img")).toHaveCount(0);
+      await expect(history.getByRole("list", { name: "Legenda" })).toHaveCount(0);
+    } else {
+      await expect(history.getByRole("img")).toBeVisible();
+    }
+    await history.getByText("Ver em tabela", { exact: true }).click();
+    await expect(history.getByRole("table")).toBeVisible();
+  });
+}

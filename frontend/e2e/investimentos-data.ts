@@ -30,7 +30,7 @@ export function portfolio(): Overview {
   ] };
   const values = [6580000, 6753000, 7000000, 7029000, 7228500, 7217000, 7354000, 7464500, 7784500, 7993500, 8176500, 8538500, 8868472];
   const saved = [6340000, 6451500, 6563000, 6674500, 6786000, 6897500, 6937500, 6977500, 7177500, 7260000, 7440000, 7620000, 7800000];
-  return { summary, positions, assets, staking: { month_cents: 2380, year_cents: 21460, last_on: "2026-10-23", source: "okx:csv:funding" }, history: values.map((value, i) => {
+  return { summary, positions, assets, manual_balances: [{ account_id: 2, asset_id: 7, revision: "a".repeat(64) }], staking: { month_cents: 2380, year_cents: 21460, last_on: "2026-10-23", source: "okx:csv:funding" }, history: values.map((value, i) => {
     const as_of = i === 12 ? "2026-10-24" : new Date(Date.UTC(2025, 10 + i, 0)).toISOString().slice(0, 10);
     return { as_of, source: "positions", summary: { ...summary, as_of, total: totals(saved[i], value) } };
   }) };

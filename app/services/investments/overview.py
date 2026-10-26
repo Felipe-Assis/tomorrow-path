@@ -8,8 +8,14 @@ from datetime import date
 from pydantic import ValidationError
 
 from app.errors import api_error
-from app.models.investments import HistoryPoint, OverviewOut, StakingIncome, SummaryOut
-from app.services.investments import assets, valuation
+from app.models.investments import (
+    HistoryPoint,
+    ManualBalanceRevision,
+    OverviewOut,
+    StakingIncome,
+    SummaryOut,
+)
+from app.services.investments import assets, balance, valuation
 from core.investments.decimals import exact_cents
 from core.investments.guardado import guardado_basis
 from core.investments.types import GuardadoBasis
@@ -99,12 +105,36 @@ def overview(con: sqlite3.Connection, *, on: date) -> OverviewOut:
         )
     current = history[-1].summary
     account_ids = {account.account_id for account in current.accounts}
+    all_assets = assets.list_assets(con)
+    usd = next(
+        (
+            asset
+            for asset in all_assets
+            if asset.kind == "moeda"
+            and asset.symbol == "USD"
+            and asset.market == "nenhum"
+            and asset.quote_currency == "BRL"
+            and not asset.archived_at
+        ),
+        None,
+    )
     return OverviewOut(
         summary=current,
         positions=[
             p for p in valuation.valued_positions(con, on=on) if p.account_id in account_ids
         ],
-        assets=assets.list_assets(con),
+        assets=all_assets,
         history=history,
         staking=_staking(con, on),
+        manual_balances=[
+            ManualBalanceRevision(
+                account_id=account.account_id,
+                asset_id=asset.id,
+                revision=balance.revision(con, account.account_id, asset.id, usd.id),
+            )
+            for account in current.accounts
+            if account.custodian == "DriveWealth" and account.currency == "USD" and usd is not None
+            for asset in all_assets
+            if asset.quote_currency == "USD" and not asset.archived_at
+        ],
     )

@@ -143,6 +143,22 @@ class ManualPositionIn(Strict):
     situation: Situation = Situation.none
 
 
+class ManualBalanceIn(Strict):
+    account_id: StrictInt
+    asset_id: StrictInt
+    as_of: date
+    value_native: DecimalText
+    fx_rate: DecimalText
+    fx_date: date
+    expected_revision: Annotated[StrictStr, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class ManualBalanceRevision(BaseModel):
+    account_id: int
+    asset_id: int
+    revision: str
+
+
 class CurrentPositionOut(BaseModel):
     """Posição atual do par conta-ativo, com o valor de hoje e de onde ele veio."""
 
@@ -308,3 +324,4 @@ class OverviewOut(BaseModel):
     assets: list[AssetOut]
     history: list[HistoryPoint]
     staking: StakingIncome
+    manual_balances: list[ManualBalanceRevision]

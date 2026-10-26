@@ -730,6 +730,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investments/balance/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Manual Balance */
+        put: operations["put_manual_balance_api_investments_balance_manual_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investments/movements": {
         parameters: {
             query?: never;
@@ -2909,6 +2926,38 @@ export interface components {
             /** Percent */
             percent: string | null;
         };
+        /** ManualBalanceIn */
+        ManualBalanceIn: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Value Native */
+            value_native: string;
+            /** Fx Rate */
+            fx_rate: string;
+            /**
+             * Fx Date
+             * Format: date
+             */
+            fx_date: string;
+            /** Expected Revision */
+            expected_revision: string;
+        };
+        /** ManualBalanceRevision */
+        ManualBalanceRevision: {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /** Revision */
+            revision: string;
+        };
         /** ManualPositionIn */
         ManualPositionIn: {
             /** Account Id */
@@ -3202,6 +3251,8 @@ export interface components {
             /** History */
             history: components["schemas"]["HistoryPoint"][];
             staking: components["schemas"]["StakingIncome"];
+            /** Manual Balances */
+            manual_balances: components["schemas"]["ManualBalanceRevision"][];
         };
         /** PaceResult */
         PaceResult: {
@@ -9386,6 +9437,102 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ManualPositionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_manual_balance_api_investments_balance_manual_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualBalanceIn"];
             };
         };
         responses: {

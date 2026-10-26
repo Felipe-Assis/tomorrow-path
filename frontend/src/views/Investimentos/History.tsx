@@ -10,7 +10,7 @@ export function HistoryFacts({ point }: { point: HistoryPoint }) {
       <div><dt>Rendeu</dt><dd>{money(point.summary.total.rendeu_cents)}</dd></div>
     </dl>
     <p className="investments__source">{point.source === "month_close" ? "Mês fechado" : "Posições e movimentos"} até {day(point.as_of, point.as_of)}. Antes do imposto.</p>
-    {point.summary.accounts.map(account => <p key={account.account_id} className="investments__source">{account.name} · posição {account.positions_as_of ? `de ${day(account.positions_as_of, point.as_of)}` : "sem dado"}</p>)}
+    {point.summary.accounts.map(account => <p key={account.account_id} className="investments__source">{account.name} · {account.positions_as_of ? `posição de ${day(account.positions_as_of, point.as_of)}` : "Ainda não há posição registrada."}</p>)}
   </>;
 }
 
@@ -18,6 +18,7 @@ export default function History({ points, open }: { points: HistoryPoint[]; open
   const [selected, setSelected] = useState(points.length - 1);
   const [showTip, setShowTip] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const hasHistory = points.filter(point => point.summary.total.vale_hoje_cents !== null).length >= 2;
   const values = points.flatMap(point => [point.summary.total.vale_hoje_cents, point.summary.total.guardado_cents]).filter((n): n is number => n !== null);
   const low = values.length ? Math.min(...values) : 0;
   const high = values.length ? Math.max(...values) : 1;
@@ -45,7 +46,7 @@ export default function History({ points, open }: { points: HistoryPoint[]; open
   }).join(" ");
   return <section className="stage investments__history" aria-labelledby="wealth-title">
     <h2 id="wealth-title" className="visually-hidden">Quanto valem os investimentos, mês a mês</h2>
-    <div className="stage__frame">
+    {hasHistory ? <div className="stage__frame">
       <ul className="investments__legend" aria-label="Legenda">
         <li><span className="investments__key" aria-hidden="true" />Quanto vale</li>
         <li><span className="investments__key investments__key--saved" aria-hidden="true" />Quanto você guardou</li>
@@ -60,7 +61,7 @@ export default function History({ points, open }: { points: HistoryPoint[]; open
           <path d={`M${x(selected)} 20V220`} className="investments__guide" />
           {points.map((point, index) => point.summary.total.vale_hoje_cents !== null && <circle key={point.as_of} cx={x(index)} cy={y(point.summary.total.vale_hoje_cents)} r="4" className="investments__dot" />)}
         </svg>
-        <button ref={button} className="investments__chart-hit" type="button" aria-label={`${month(current.as_of)}, vale ${money(current.summary.total.vale_hoje_cents)}. Ver detalhe`}
+        <button ref={button} className="investments__chart-hit" type="button" aria-label={`${month(current.as_of)}. ${current.summary.total.vale_hoje_cents === null ? "Ainda não há valor para este mês." : `Vale ${money(current.summary.total.vale_hoje_cents)}.`} Ver detalhe`}
           aria-describedby={showTip ? "wealth-tip" : undefined}
           onFocus={() => setShowTip(true)} onBlur={() => setShowTip(false)}
           onPointerDown={event => { const box = event.currentTarget.getBoundingClientRect(); setSelected(Math.round(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * (points.length - 1))); }}
@@ -78,11 +79,11 @@ export default function History({ points, open }: { points: HistoryPoint[]; open
         <b>{month(current.as_of)}</b> · Vale {money(current.summary.total.vale_hoje_cents)} · Guardado {money(current.summary.total.guardado_cents)}
         <span className="investments__source">{current.source === "month_close" ? "Mês fechado" : "Posições e movimentos"} até {day(current.as_of, points.at(-1)!.as_of)}</span>
       </div>
-    </div>
+    </div> : <p>O gráfico aparece a partir do segundo mês com posição.</p>}
     <details className="investments__table"><summary>Ver em tabela</summary><div className="investments__table-scroll" tabIndex={0} role="region" aria-label="Tabela de investimentos por mês"><table>
       <caption>Fim de cada mês, antes do imposto</caption><thead><tr><th scope="col">Mês</th><th scope="col">Vale</th><th scope="col">Guardado ao todo</th><th scope="col">Origem e data</th></tr></thead>
       <tbody>{points.map(point => <tr key={point.as_of}><th scope="row">{month(point.as_of)}</th><td>{money(point.summary.total.vale_hoje_cents)}</td><td>{money(point.summary.total.guardado_cents)}</td><td>{point.source === "month_close" ? "Mês fechado" : "Posições e movimentos"} até {day(point.as_of, points.at(-1)!.as_of)}</td></tr>)}</tbody>
     </table></div></details>
-    <p className="investments__source">Fim de cada mês; o mês atual vai até {day(points.at(-1)!.as_of, points.at(-1)!.as_of)}. Valores antes do imposto.</p>
+    <p className="investments__source">Fim de cada mês. O mês atual vai até {day(points.at(-1)!.as_of, points.at(-1)!.as_of)}. Valores antes do imposto.</p>
   </section>;
 }

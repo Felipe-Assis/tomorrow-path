@@ -11,6 +11,7 @@ from app.models.investments import (
     AssetOut,
     AssetPatch,
     CurrentPositionOut,
+    ManualBalanceIn,
     ManualPositionIn,
     MovementIn,
     MovementOut,
@@ -24,6 +25,7 @@ from app.models.investments import (
 from app.routers.money_core import Db
 from app.services.investments import (
     assets,
+    balance,
     checked_write,
     movements,
     numeric_errors,
@@ -81,6 +83,12 @@ def position_history(
 def put_manual_position(body: ManualPositionIn, con: Db) -> PositionOut:
     with checked_write(con):
         return positions.put_manual(con, body)
+
+
+@router.put("/balance/manual")
+def put_manual_balance(body: ManualBalanceIn, con: Db) -> PositionOut:
+    with checked_write(con):
+        return balance.put_balance(con, body)
 
 
 @router.get("/movements")

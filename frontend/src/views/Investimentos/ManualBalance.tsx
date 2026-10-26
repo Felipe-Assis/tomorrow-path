@@ -3,7 +3,9 @@ import { ApiError, putJson } from "../../api/client";
 import Button, { ButtonLink } from "../../components/Button";
 import { decimalInput, type Overview } from "./model";
 
-export default function ManualBalance({ data, close, saved }: { data: Overview; close: () => void; saved: () => void }) {
+export default function ManualBalance({ data: initialData, close, saved }: { data: Overview; close: () => void; saved: () => void }) {
+  // Uma atualização em segundo plano não pode trocar a revisão de um rascunho aberto.
+  const [data] = useState(initialData);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -20,7 +22,6 @@ export default function ManualBalance({ data, close, saved }: { data: Overview; 
   const [fxDate, setFxDate] = useState(current?.fx_date ?? data.summary.as_of);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const [fxSaved, setFxSaved] = useState(false);
   useEffect(() => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.current?.showModal(); title.current?.focus();
@@ -39,13 +40,11 @@ export default function ManualBalance({ data, close, saved }: { data: Overview; 
     if (!fxDate || fxDate > data.summary.as_of) problems.fxDate = "Escolha a data da PTAX, até hoje.";
     setErrors(problems); setError(null);
     if (Object.keys(problems).length) { dialog.current?.querySelector<HTMLInputElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
-    const usd = data.assets.find(asset => asset.kind === "moeda" && asset.symbol === "USD" && asset.quote_currency === "BRL");
-    if (!usd || !accountId || !assetId) return;
+    const revision = data.manual_balances.find(item => item.account_id === accountId && item.asset_id === assetId)?.revision;
+    if (!revision) { setError("Atualize os investimentos antes de informar o saldo."); return; }
     busy.current = true; setPending(true);
     try {
-      await putJson("/api/investments/prices", { asset_id: usd.id, date: fxDate, price: rate, currency: "BRL", source: "manual" });
-      setFxSaved(true);
-      await putJson("/api/investments/positions/manual", { account_id: accountId, asset_id: assetId, as_of: asOf, value_native: amount });
+      await putJson("/api/investments/balance/manual", { account_id: accountId, asset_id: assetId, as_of: asOf, value_native: amount, fx_rate: rate, fx_date: fxDate, expected_revision: revision });
       saved(); dialog.current?.close();
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : "Não foi possível salvar o saldo. Tente de novo.");
@@ -69,7 +68,7 @@ export default function ManualBalance({ data, close, saved }: { data: Overview; 
         </div>)}
         <p className="investments__source">Informe o valor do investimento escolhido. O dinheiro guardado continua vindo das remessas em reais.</p>
       </> : <><p>Cadastre a conta internacional do Inter e o investimento em dólar antes de informar o saldo.</p><ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></>}
-      {error && <p className="notice notice--attention" role="alert">{fxSaved ? "A PTAX foi salva, mas o saldo não. " : ""}{error}</p>}
+      {error && <p className="notice notice--attention" role="alert">{error}</p>}
       <div className="sheet__actions">
         {available && <Button type="submit" variant="primary" aria-disabled={pending}>{pending ? "Salvando saldo…" : "Salvar saldo"}</Button>}
         <Button variant="ghost" aria-disabled={pending} onClick={() => { if (!busy.current) dialog.current?.close(); }}>Fechar</Button>

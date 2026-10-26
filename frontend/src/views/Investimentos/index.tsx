@@ -40,11 +40,11 @@ export default function Investimentos() {
   const title = !hasPositions ? "Investimentos" : total?.rendeu_cents == null ? "O rendimento ainda está sem dado." : total.rendeu_cents < 0 ? `Hoje vale ${money(-total.rendeu_cents)} menos que o guardado.` : `O que você guardou já rendeu ${money(total.rendeu_cents)}.`;
   const refresh = <Button aria-disabled={query.isFetching} onClick={() => { if (!query.isFetching) void query.refetch(); }}>Atualizar investimentos</Button>;
   const groups = data ? allocation(data) : [];
-  const sourceList = data ? [...new Set(data.positions.map(p => source(p, data)))] : [];
-  const openTotal = (label: string) => { if (data) setDetail({ title: label, body: <><PositionList positions={data.positions} data={data} /><p>Guardado ao todo {money(data.summary.total.guardado_cents)}. Entradas menos retiradas; na B3, compras menos vendas e resgates.</p><p className="investments__source">Movimentos até {day(data.summary.as_of, data.summary.as_of)}. Rendimento de staking fica fora do guardado.</p></> }); };
+  const sourceList = data ? [...new Set(data.positions.map(p => `${data.summary.accounts.find(account => account.account_id === p.account_id)?.name} · ${source(p, data)}`))] : [];
+  const openTotal = (label: string) => { if (data) setDetail({ title: label, body: <><PositionList positions={data.positions} data={data} /><p>{data.summary.total.guardado_cents === null ? "Ainda não há dados para calcular o total guardado." : `Guardado ao todo ${money(data.summary.total.guardado_cents)}.`} Entradas menos retiradas. Na B3, compras menos vendas e resgates.</p><p className="investments__source">Movimentos até {day(data.summary.as_of, data.summary.as_of)}. Rendimento de staking fica fora do guardado.</p></> }); };
   const next = <section key="next" className="next-step investments__next" aria-labelledby="investments-next">
     <div className="next-step__body"><h2 id="investments-next" className="next-step__title">Atualizar o saldo da conta internacional</h2><p className="next-step__meta">Conta internacional do Inter · saldo e data informados à mão.</p>{saved && <p role="status">Saldo salvo.</p>}</div>
-    <div className="next-step__actions"><Button variant="primary" onClick={() => setManual(true)}>Informar saldo</Button></div>
+    <div className="next-step__actions"><Button variant={hasPositions ? "primary" : "secondary"} onClick={() => setManual(true)}>Informar saldo</Button></div>
   </section>;
   const history = data && <History key="history" points={data.history} open={point => setDetail({ title: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${point.as_of}T12:00:00Z`)).replace(/^./, c => c.toUpperCase()), body: <HistoryFacts point={point} /> })} />;
   const okxIds = data?.summary.accounts.filter(account => account.custodian === "OKX").map(account => account.account_id) ?? [];
@@ -72,8 +72,8 @@ export default function Investimentos() {
           </li>)}</ul>
         </section>
         <section aria-labelledby="reserve-title"><h2 id="reserve-title">Reserva de emergência</h2>
-          <p>Valor alvo {money(settings.data?.reserve_target_cents)}.</p>
-          <p>Guardado e vale hoje: <span>Ainda não ligado a investimentos</span>.</p>
+          <p>{settings.data?.reserve_target_cents == null ? "Valor alvo ainda não definido." : `Valor alvo ${money(settings.data.reserve_target_cents)}.`}</p>
+          <p>Ainda não está ligada aos investimentos.</p>
           <p className="investments__source">Alvo configurado em Ajustes.</p>
           {settings.isError && <p role="alert">Não foi possível ler o valor alvo. Abra Ajustes para tentar de novo.</p>}
           <ButtonLink to="/ajustes#reserva-title">Ajustar o valor alvo</ButtonLink>
@@ -82,16 +82,17 @@ export default function Investimentos() {
           <h3>Na conta de trading</h3><PositionList positions={crypto.filter(p => p.parts.every(part => part.venue !== "earn" && part.situation !== "staking"))} data={data} />
           <h3>Em staking</h3><PositionList positions={crypto.filter(p => p.parts.every(part => part.venue === "earn" || part.situation === "staking"))} data={data} />
           {crypto.filter(p => p.parts.some(part => part.venue === "earn" || part.situation === "staking") && p.parts.some(part => part.venue !== "earn" && part.situation !== "staking")).map(p => <div key={p.asset_id}><h3>{p.name} na conta e em staking</h3><PositionList positions={[p]} data={data} /><ul className="investments__positions">{p.parts.map(part => <li key={`${part.venue}-${part.situation}`}>{part.venue === "earn" || part.situation === "staking" ? "Em staking" : "Na conta"}: {money(part.value_cents)} · posição de {day(part.as_of, data.summary.as_of)}</li>)}</ul></div>)}
-          {!crypto.length && <p>Saldo em cripto sem dado.</p>}
-          <p>O staking rendeu {money(data.staking.month_cents)} neste mês e {money(data.staking.year_cents)} em {data.summary.as_of.slice(0, 4)}.</p>
+          {!crypto.length && <p>Ainda não há saldo em cripto informado.</p>}
+          <p>{data.staking.month_cents === null ? "Ainda não há rendimento de staking neste mês." : `O staking rendeu ${money(data.staking.month_cents)} neste mês.`}</p>
+          <p>{data.staking.year_cents === null ? `Ainda não há rendimento de staking em ${data.summary.as_of.slice(0, 4)}.` : `O staking rendeu ${money(data.staking.year_cents)} em ${data.summary.as_of.slice(0, 4)}.`}</p>
           <p className="investments__source">Arquivo da OKX{data.staking.last_on ? ` · rendimento até ${day(data.staking.last_on, data.summary.as_of)}` : " · rendimento sem data"}. Conta como rendimento, fora do guardado.</p>
         </section>
         <section aria-labelledby="us-title"><h2 id="us-title">Conta internacional do Inter</h2>
           {international.length ? international.map(p => <div key={`${p.account_id}-${p.asset_id}`} className="investments__international">
             <h3>{p.name}</h3><dl className="investments__facts"><div><dt>Em dólar</dt><dd>{dollars(p.value_native)}</dd></div><div><dt>Em reais</dt><dd>{money(p.vale_hoje_cents)}</dd></div><div><dt>PTAX de venda</dt><dd>{p.fx_rate ? `R$ ${p.fx_rate.replace(".", ",")}` : "sem dado"}</dd></div></dl>
             <p className="investments__source">{source(p, data)}</p>
-          </div>) : <p>Saldo sem dado.</p>}
-          <p className="investments__source">Custódia DriveWealth. Guardado vem dos reais das remessas.</p>
+          </div>) : <p>Ainda não há saldo informado.</p>}
+          <p className="investments__source">O guardado vem dos reais enviados nas remessas.</p>
         </section>
         <section aria-labelledby="sources-title" className="investments__sources"><h2 id="sources-title">De onde vêm os números</h2>
           {sourceList.map(line => <p key={line}>{line}</p>)}

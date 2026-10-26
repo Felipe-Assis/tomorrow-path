@@ -284,6 +284,8 @@ Prefixo `/api`; routers por área. IDs internos não são caminhos de arquivo. E
 
 OpenAPI deriva dos modelos Pydantic e gera `frontend/openapi.json` e `src/api/types.ts`; teste compara schema e tipos. Swagger pode ficar disponível localmente em `/docs`. Não depender do OpenAPI inteiro das salas.
 
+O saldo manual da tela Investimentos usa `PUT /investments/balance/manual`. A chamada salva saldo e PTAX na mesma transação e substitui todas as partes do par conta–ativo apenas na data informada. O `overview` entrega um token SHA-256 do histórico desse par e das cotações USD, inclusive quando ainda não existe posição. O formulário conserva a leitura de abertura e envia o token como `expected_revision`. O servidor confere o token sob `BEGIN IMMEDIATE` e retorna 409 sem gravar nada quando o conteúdo mudou. Os endpoints de partes e importadores da 1.13 continuam disponíveis, e suas alterações invalidam o token. Decisão do coordenador na correção da 1.16, sem migração.
+
 Cada combinação de métodos na tabela representa operações distintas no mesmo recurso; `{id}` é sempre validado no servidor.
 
 | Método e caminho (após `/api`) | Efeito / F-xx |

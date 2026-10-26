@@ -6436,6 +6436,117 @@
         }
       }
     },
+    "/api/investments/balance/manual": {
+      "put": {
+        "tags": [
+          "investments"
+        ],
+        "summary": "Put Manual Balance",
+        "operationId": "put_manual_balance_api_investments_balance_manual_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualBalanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/investments/movements": {
       "get": {
         "tags": [
@@ -17386,6 +17497,76 @@
         ],
         "title": "ListProgress"
       },
+      "ManualBalanceIn": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "title": "Asset Id"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "value_native": {
+            "type": "string",
+            "title": "Value Native"
+          },
+          "fx_rate": {
+            "type": "string",
+            "title": "Fx Rate"
+          },
+          "fx_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Fx Date"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id",
+          "as_of",
+          "value_native",
+          "fx_rate",
+          "fx_date",
+          "expected_revision"
+        ],
+        "title": "ManualBalanceIn"
+      },
+      "ManualBalanceRevision": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "title": "Asset Id"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id",
+          "revision"
+        ],
+        "title": "ManualBalanceRevision"
+      },
       "ManualPositionIn": {
         "properties": {
           "account_id": {
@@ -18502,6 +18683,13 @@
           },
           "staking": {
             "$ref": "#/components/schemas/StakingIncome"
+          },
+          "manual_balances": {
+            "items": {
+              "$ref": "#/components/schemas/ManualBalanceRevision"
+            },
+            "type": "array",
+            "title": "Manual Balances"
           }
         },
         "type": "object",
@@ -18510,7 +18698,8 @@
           "positions",
           "assets",
           "history",
-          "staking"
+          "staking",
+          "manual_balances"
         ],
         "title": "OverviewOut"
       },

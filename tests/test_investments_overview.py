@@ -3,6 +3,8 @@
 import json
 from contextlib import closing
 
+import pytest
+
 from app.db import get_conn
 from tests.test_investments_api import (
     ABCD4,
@@ -12,11 +14,51 @@ from tests.test_investments_api import (
     USD_ASSET_ID,
     XAAA,
     get,
+    patch,
     post,
     put,
 )
 from tests.test_investments_api import client as client
 from tests.test_investments_api import db_path as db_path
+
+
+@pytest.mark.parametrize("change", ["create", "archive"], ids=["nova", "arquivada"])
+def test_account_changes_preserve_previous_months(client, change):
+    account = post(client, "/api/money/accounts", B3)
+    asset = post(client, "/api/investments/assets", ABCD4)["id"]
+    put(
+        client,
+        "/api/investments/positions/manual",
+        {
+            "account_id": account["id"],
+            "asset_id": asset,
+            "as_of": "2026-08-31",
+            "value_cents": 15000,
+        },
+    )
+    post(
+        client,
+        "/api/investments/movements",
+        {
+            "account_id": account["id"],
+            "posted_on": "2026-08-31",
+            "kind": "compra",
+            "amount_cents": 10000,
+            "brl_quality": "medido",
+        },
+    )
+    before = get(client, "/api/investments/overview?as_of=2026-10-24")["history"][-2]
+    assert before["summary"]["total"]["rendeu_cents"] == 5000
+    if change == "create":
+        post(client, "/api/money/accounts", {**EUA, "opening_date": "2026-10-20"})
+    else:
+        patch(
+            client,
+            f"/api/money/accounts/{account['id']}",
+            {"expected_revision": account["revision"], "archived": True},
+        )
+    after = get(client, "/api/investments/overview?as_of=2026-10-24")["history"][-2]
+    assert after == before
 
 
 def test_overview_empty_has_no_invented_value(client):
