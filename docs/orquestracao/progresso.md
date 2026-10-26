@@ -82,4 +82,4 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | X-13 | Depois | Uma conta ou ativo dividido entre metas | — | — | a fazer |
 | X-14 | Depois | CoinGecko para moeda fora da OKX | — | — | a fazer |
 | S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | Astra | pronto no branch local do Gaming Room, aguardando o dono |
-| S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | Astra | Astra | correção em andamento (repo Reading Room, sem push) |
+| S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | Astra | Astra | pronto no branch local do Reading Room, aguardando o dono |
