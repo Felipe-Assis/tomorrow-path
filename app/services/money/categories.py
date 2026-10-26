@@ -60,6 +60,18 @@ def update_category(con: sqlite3.Connection, category_id: int, body: CategoryPat
             if has_children is not None:
                 raise api_error(422, "category_depth", "Categorias têm no máximo dois níveis.")
             check_parent(con, body.parent_id, current["type"])
+            if fetch_one(
+                con,
+                "SELECT 1 FROM monthly_limit child JOIN monthly_limit parent"
+                " ON parent.month = child.month WHERE child.category_id = ?"
+                " AND parent.category_id = ?"
+                " AND child.deleted_at IS NULL AND parent.deleted_at IS NULL",
+                category_id,
+                body.parent_id,
+            ):
+                raise api_error(
+                    409, "limit_overlap", "Defina o limite na categoria mãe ou nas filhas."
+                )
         changes["parent_id"] = body.parent_id
     if body.archived is not None:
         changes["archived_at"] = now_iso() if body.archived else None
