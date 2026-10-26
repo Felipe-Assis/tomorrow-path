@@ -119,8 +119,8 @@ def test_crypto_deposit_is_event_without_contribution_or_invented_position(con):
 
 
 def test_okx_migration_upgrades_previous_version_and_preserves_data(tmp_path):
-    assert _MIGRATIONS[-1][1].name == "okx_imports.sql"
-    previous = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS[:-1]]
+    okx = next(n for n, file in _MIGRATIONS if file.name == "okx_imports.sql")
+    previous = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS if n < okx]
     path = tmp_path / "upgrade.db"
     init_db(path, migrations=previous)
     with closing(get_conn(path)) as con:
