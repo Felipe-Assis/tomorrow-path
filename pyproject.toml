@@ -11,15 +11,17 @@ dependencies = [
     "httpx>=0.28,<0.29",
     "keyring>=25.7,<26",
     "tzdata>=2025.2",
+    "openpyxl>=3.1,<4",
 ]
 
 [dependency-groups]
 dev = [
     "httpx2>=2.13,<3",
- "pytest>=9.1,<10",
- "ruff>=0.17,<0.18",
- "mypy>=2.4,<3",
- "jsonschema>=4.26.0",
+    "pytest>=9.1,<10",
+    "ruff>=0.17,<0.18",
+    "mypy>=2.4,<3",
+    "jsonschema>=4.26.0",
+    "types-openpyxl>=3.1.5.20261017",
 ]
 
 [tool.uv]
