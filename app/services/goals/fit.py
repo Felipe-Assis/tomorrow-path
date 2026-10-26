@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from app.errors import api_error
 from app.services.goals import store
 from app.services.money.installments import list_installments
-from app.services.money.limits import get_settings
+from app.services.settings import get_settings
 from core.goals.fit import (
     CategoryCost,
     FitStatus,

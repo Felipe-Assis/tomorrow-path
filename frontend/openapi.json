@@ -8431,6 +8431,150 @@
         }
       }
     },
+    "/api/goals/{goal_id}/fit": {
+      "get": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Goal Fit",
+        "operationId": "goal_fit_api_goals__goal_id__fit_get",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Goal Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To"
+            }
+          },
+          {
+            "name": "covered_by_category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Covered By Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalFit"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/lists": {
       "get": {
         "tags": [
@@ -12031,6 +12175,36 @@
         ],
         "title": "CommitIn"
       },
+      "ContributionProjection": {
+        "properties": {
+          "installments": {
+            "type": "integer",
+            "title": "Installments"
+          },
+          "completion_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Month"
+          },
+          "last_contribution_cents": {
+            "type": "integer",
+            "title": "Last Contribution Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "installments",
+          "completion_month",
+          "last_contribution_cents"
+        ],
+        "title": "ContributionProjection"
+      },
       "Currency": {
         "type": "string",
         "enum": [
@@ -13102,6 +13276,109 @@
           "current_progress"
         ],
         "title": "GoalDetail"
+      },
+      "GoalFit": {
+        "properties": {
+          "goal_id": {
+            "type": "integer",
+            "title": "Goal Id"
+          },
+          "goal_state": {
+            "type": "string",
+            "enum": [
+              "ativa",
+              "pausada",
+              "concluida",
+              "desisti"
+            ],
+            "title": "Goal State"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "cabe",
+              "nao_cabe",
+              "dados_insuficientes"
+            ],
+            "title": "Status"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/PaceResult"
+          },
+          "projection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContributionProjection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekFit"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthFit"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "missing_categories": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Missing Categories"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal_id",
+          "goal_state",
+          "start",
+          "end",
+          "status",
+          "pace",
+          "projection",
+          "weeks",
+          "months",
+          "missing_categories",
+          "missing"
+        ],
+        "title": "GoalFit"
       },
       "GoalHistory": {
         "properties": {
@@ -15767,6 +16044,102 @@
         ],
         "title": "MoneyForecast"
       },
+      "MonthFit": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "cabe",
+              "nao_cabe",
+              "dados_insuficientes"
+            ],
+            "title": "Status"
+          },
+          "contribution_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Cents"
+          },
+          "expenses_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expenses Cents"
+          },
+          "available_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Cents"
+          },
+          "remaining_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Cents"
+          },
+          "missing_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Cents"
+          },
+          "covered_by_category": {
+            "type": "boolean",
+            "title": "Covered By Category"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "status",
+          "contribution_cents",
+          "expenses_cents",
+          "available_cents",
+          "remaining_cents",
+          "missing_cents",
+          "covered_by_category",
+          "missing"
+        ],
+        "title": "MonthFit"
+      },
       "MovementIn": {
         "properties": {
           "account_id": {
@@ -16323,6 +16696,101 @@
           "target"
         ],
         "title": "OpenPeriodOut"
+      },
+      "PaceResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "no_ritmo",
+              "atras_do_ritmo",
+              "a_frente",
+              "sem_ritmo",
+              "dados_insuficientes",
+              "pausada",
+              "concluida",
+              "desisti"
+            ],
+            "title": "Status"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "lower": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "recalculation_required": {
+            "type": "boolean",
+            "title": "Recalculation Required",
+            "default": false
+          },
+          "required_daily_pace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Daily Pace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "current"
+        ],
+        "title": "PaceResult"
       },
       "PauseCreate": {
         "properties": {
@@ -19684,6 +20152,92 @@
           "earn"
         ],
         "title": "Venue"
+      },
+      "WeekFit": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "cabe",
+              "nao_cabe",
+              "dados_insuficientes"
+            ],
+            "title": "Status"
+          },
+          "demand_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand Minutes"
+          },
+          "available_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Minutes"
+          },
+          "missing_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Minutes"
+          },
+          "remaining_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minutes"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "status",
+          "demand_minutes",
+          "available_minutes",
+          "missing_minutes",
+          "remaining_minutes",
+          "missing"
+        ],
+        "title": "WeekFit"
       }
     }
   }
