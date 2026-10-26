@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**16 de 75 WPs integrados.**
+**17 de 75 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -45,7 +45,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 2.10 | 2 | Céu vivo no Hoje | — | — | a fazer |
 | 2.11 | 2 | Janela de sono manual e Ajustes › Horários | — | — | a fazer |
 | 2.12 | 2 | Docs da fase 2 | — | — | a fazer |
-| 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | correção em andamento |
+| 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | integrado |
 | 3.2 | 3 | Ritmo e "cabe / não cabe" | — | — | a fazer |
 | 3.3 | 3 | Salas: portas | Astra | Opus | integrado |
 | 3.4 | 3 | Contrato de sala v1 congelado | Fable | Astra | integrado |
