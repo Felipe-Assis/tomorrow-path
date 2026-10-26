@@ -168,4 +168,4 @@ Decidida pelo dono em 26/10/2026 (`docs/orquestracao/briefs/it7-consolidacao.md`
 
 ## Arquivos auxiliares sempre autorizados (26/10/2026)
 
-Registrar o router em `app/main.py`, a entrada da própria tela em `frontend/src/app/routes.tsx`, testes próprios novos, a migração na lista do `init_db` (número provisório; o coordenador renumera) e `openapi.json`/`types.ts` regenerados. Registre no relatório.
+Registrar o router em `app/main.py`, cada tabela nova na exportação completa (`app/services/money/exports.py`), a entrada da própria tela em `frontend/src/app/routes.tsx`, testes próprios novos, a migração na lista do `init_db` (número provisório; o coordenador renumera) e `openapi.json`/`types.ts` regenerados. Registre no relatório.
