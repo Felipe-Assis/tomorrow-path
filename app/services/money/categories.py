@@ -64,7 +64,8 @@ def update_category(con: sqlite3.Connection, category_id: int, body: CategoryPat
                 con,
                 "SELECT 1 FROM monthly_limit child JOIN monthly_limit parent"
                 " ON parent.month = child.month WHERE child.category_id = ?"
-                " AND parent.category_id = ?",
+                " AND parent.category_id = ?"
+                " AND child.deleted_at IS NULL AND parent.deleted_at IS NULL",
                 category_id,
                 body.parent_id,
             ):
