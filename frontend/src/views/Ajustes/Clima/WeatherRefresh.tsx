@@ -4,10 +4,9 @@ import { refreshOptions, weatherKey, weatherRefreshInterval } from "./api";
 
 export default function WeatherRefresh() {
   const client = useQueryClient();
-  const query = useQuery({
-    ...refreshOptions,
-    refetchInterval: current => current.state.data?.enabled === false ? false : weatherRefreshInterval,
-  });
+  // A busca segue de hora em hora mesmo desligada: se outro aparelho religar o clima, esta aba
+  // volta a manter o cache (follow-up da 2.9). Desligado, o backend não chama o provedor.
+  const query = useQuery({ ...refreshOptions, refetchInterval: weatherRefreshInterval });
   useEffect(() => {
     if (query.data) {
       client.setQueryData(weatherKey, query.data);
