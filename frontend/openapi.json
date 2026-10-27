@@ -9682,6 +9682,240 @@
         }
       }
     },
+    "/api/rituals/weeks/{week_start}": {
+      "get": {
+        "tags": [
+          "semana"
+        ],
+        "summary": "Get Week",
+        "operationId": "get_week_api_rituals_weeks__week_start__get",
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Week Start"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "semana"
+        ],
+        "summary": "Put Week",
+        "operationId": "put_week_api_rituals_weeks__week_start__put",
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Week Start"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/pauses": {
       "post": {
         "tags": [
@@ -14460,6 +14694,31 @@
         ],
         "title": "AreaCreate"
       },
+      "AreaMinutes": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "minutes"
+        ],
+        "title": "AreaMinutes"
+      },
       "AreaPatch": {
         "properties": {
           "expected_revision": {
@@ -14512,6 +14771,36 @@
           "expected_revision"
         ],
         "title": "AreaPatch"
+      },
+      "AreaSheet": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "minutes",
+          "days"
+        ],
+        "title": "AreaSheet"
       },
       "AssetIn": {
         "properties": {
@@ -16438,6 +16727,82 @@
         ],
         "title": "DayOut"
       },
+      "DaySheet": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "passado",
+              "hoje",
+              "futuro"
+            ],
+            "title": "State"
+          },
+          "planned_min": {
+            "type": "integer",
+            "title": "Planned Min"
+          },
+          "agenda_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agenda Min"
+          },
+          "window_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Min"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaMinutes"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "done_count": {
+            "type": "integer",
+            "title": "Done Count"
+          },
+          "spent_cents": {
+            "type": "integer",
+            "title": "Spent Cents"
+          },
+          "pending_cents": {
+            "type": "integer",
+            "title": "Pending Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "state",
+          "planned_min",
+          "agenda_min",
+          "window_min",
+          "areas",
+          "done_count",
+          "spent_cents",
+          "pending_cents"
+        ],
+        "title": "DaySheet"
+      },
       "Decision-Input": {
         "properties": {
           "task_id": {
@@ -16482,6 +16847,52 @@
           "action"
         ],
         "title": "Decision"
+      },
+      "DueFact": {
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date",
+            "title": "On"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "fatura_fecha",
+              "fatura_vence",
+              "conta"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on",
+          "kind",
+          "name",
+          "amount_cents",
+          "month"
+        ],
+        "title": "DueFact"
       },
       "Effect": {
         "type": "string",
@@ -17498,6 +17909,36 @@
         ],
         "title": "GoalDetail"
       },
+      "GoalFact": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "status",
+          "difference"
+        ],
+        "title": "GoalFact"
+      },
       "GoalFit": {
         "properties": {
           "goal_id": {
@@ -18035,6 +18476,36 @@
           "name"
         ],
         "title": "HabitCreate"
+      },
+      "HabitFact": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
+          "paused": {
+            "type": "boolean",
+            "title": "Paused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "strength",
+          "paused"
+        ],
+        "title": "HabitFact"
       },
       "HabitList": {
         "properties": {
@@ -21279,6 +21750,50 @@
         ],
         "title": "MovementPage"
       },
+      "NextDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "planned_min": {
+            "type": "integer",
+            "title": "Planned Min"
+          },
+          "window_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Min"
+          },
+          "dues": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "fatura_fecha",
+                "fatura_vence",
+                "conta"
+              ]
+            },
+            "type": "array",
+            "title": "Dues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "planned_min",
+          "window_min",
+          "dues"
+        ],
+        "title": "NextDay"
+      },
       "NowItem": {
         "properties": {
           "id": {
@@ -21419,6 +21934,34 @@
           "target"
         ],
         "title": "OpenPeriodOut"
+      },
+      "OverLimit": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "limit_cents": {
+            "type": "integer",
+            "title": "Limit Cents"
+          },
+          "spent_cents": {
+            "type": "integer",
+            "title": "Spent Cents"
+          },
+          "exceeded_cents": {
+            "type": "integer",
+            "title": "Exceeded Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "limit_cents",
+          "spent_cents",
+          "exceeded_cents"
+        ],
+        "title": "OverLimit"
       },
       "OverviewOut": {
         "properties": {
@@ -22859,6 +23402,127 @@
           "kept"
         ],
         "title": "ReopenOut"
+      },
+      "ReviewIn": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 2147483648.0,
+            "minimum": 0.0,
+            "title": "Expected Revision"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "completa",
+              "curta"
+            ],
+            "title": "Mode"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "limpar",
+              "rever",
+              "planejar"
+            ],
+            "title": "Step"
+          },
+          "answers": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "propertyNames": {
+              "enum": [
+                "limpar",
+                "rever",
+                "planejar"
+              ]
+            },
+            "type": "object",
+            "title": "Answers"
+          },
+          "finish": {
+            "type": "boolean",
+            "title": "Finish",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revision",
+          "mode",
+          "step"
+        ],
+        "title": "ReviewIn"
+      },
+      "ReviewOut": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "completa",
+              "curta"
+            ],
+            "title": "Mode"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "limpar",
+              "rever",
+              "planejar"
+            ],
+            "title": "Step"
+          },
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "limpar",
+                "rever",
+                "planejar"
+              ]
+            },
+            "type": "object",
+            "title": "Answers"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "mode",
+          "step",
+          "answers",
+          "finished_at",
+          "revision"
+        ],
+        "title": "ReviewOut"
       },
       "ReviewState": {
         "type": "string",
@@ -26418,6 +27082,159 @@
           "goal_effort_minutes"
         ],
         "title": "WeekFit"
+      },
+      "WeekSheet": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "calendar_connected": {
+            "type": "boolean",
+            "title": "Calendar Connected"
+          },
+          "sunday_without_agenda": {
+            "type": "boolean",
+            "title": "Sunday Without Agenda"
+          },
+          "planned_min": {
+            "type": "integer",
+            "title": "Planned Min"
+          },
+          "done_count": {
+            "type": "integer",
+            "title": "Done Count"
+          },
+          "spent_cents": {
+            "type": "integer",
+            "title": "Spent Cents"
+          },
+          "pending_cents": {
+            "type": "integer",
+            "title": "Pending Cents"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DaySheet"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaSheet"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "over_limit": {
+            "items": {
+              "$ref": "#/components/schemas/OverLimit"
+            },
+            "type": "array",
+            "title": "Over Limit"
+          },
+          "habits": {
+            "items": {
+              "$ref": "#/components/schemas/HabitFact"
+            },
+            "type": "array",
+            "title": "Habits"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalFact"
+            },
+            "type": "array",
+            "title": "Goals"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/DueFact"
+            },
+            "type": "array",
+            "title": "Upcoming"
+          },
+          "next_days": {
+            "items": {
+              "$ref": "#/components/schemas/NextDay"
+            },
+            "type": "array",
+            "title": "Next Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "today",
+          "calendar_connected",
+          "sunday_without_agenda",
+          "planned_min",
+          "done_count",
+          "spent_cents",
+          "pending_cents",
+          "days",
+          "areas",
+          "over_limit",
+          "habits",
+          "goals",
+          "upcoming",
+          "next_days"
+        ],
+        "title": "WeekSheet"
+      },
+      "WeekView": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "current_week": {
+            "type": "string",
+            "format": "date",
+            "title": "Current Week"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/WeekSheet"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "current_week",
+          "today",
+          "sheet",
+          "review"
+        ],
+        "title": "WeekView"
       },
       "app__services__rituals__day_close__Decision": {
         "properties": {

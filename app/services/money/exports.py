@@ -57,6 +57,7 @@ EXPORT_TABLES = (
     "transaction",
     "transfer",
     "weather_cache",
+    "weekly_review",
 )
 
 

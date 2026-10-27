@@ -1076,6 +1076,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rituals/weeks/{week_start}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Week */
+        get: operations["get_week_api_rituals_weeks__week_start__get"];
+        /** Put Week */
+        put: operations["put_week_api_rituals_weeks__week_start__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pauses": {
         parameters: {
             query?: never;
@@ -1728,6 +1746,13 @@ export interface components {
              */
             archived: boolean;
         };
+        /** AreaMinutes */
+        AreaMinutes: {
+            /** Name */
+            name: string | null;
+            /** Minutes */
+            minutes: number;
+        };
         /** AreaPatch */
         AreaPatch: {
             /** Expected Revision */
@@ -1738,6 +1763,15 @@ export interface components {
             position?: number | null;
             /** Archived */
             archived?: boolean | null;
+        };
+        /** AreaSheet */
+        AreaSheet: {
+            /** Name */
+            name: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Days */
+            days: number;
         };
         /** AssetIn */
         AssetIn: {
@@ -2302,6 +2336,33 @@ export interface components {
             /** Paused */
             paused: boolean;
         };
+        /** DaySheet */
+        DaySheet: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "passado" | "hoje" | "futuro";
+            /** Planned Min */
+            planned_min: number;
+            /** Agenda Min */
+            agenda_min: number | null;
+            /** Window Min */
+            window_min: number | null;
+            /** Areas */
+            areas: components["schemas"]["AreaMinutes"][];
+            /** Done Count */
+            done_count: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Pending Cents */
+            pending_cents: number;
+        };
         /** Decision */
         "Decision-Input": {
             /** Task Id */
@@ -2315,6 +2376,25 @@ export interface components {
             action: "amanha" | "outro" | "largar";
             /** Planned On */
             planned_on?: string | null;
+        };
+        /** DueFact */
+        DueFact: {
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fatura_fecha" | "fatura_vence" | "conta";
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Month */
+            month: string;
         };
         /**
          * Effect
@@ -2615,6 +2695,15 @@ export interface components {
             links: components["schemas"]["Link"][];
             current_progress: components["schemas"]["Progress"] | null;
         };
+        /** GoalFact */
+        GoalFact: {
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Difference */
+            difference: string | null;
+        };
         /** GoalFit */
         GoalFit: {
             /** Goal Id */
@@ -2732,6 +2821,15 @@ export interface components {
             /** Unit */
             unit?: string | null;
             auto_rule?: components["schemas"]["AutoRule"] | null;
+        };
+        /** HabitFact */
+        HabitFact: {
+            /** Name */
+            name: string;
+            /** Strength */
+            strength: number | null;
+            /** Paused */
+            paused: boolean;
         };
         /** HabitList */
         HabitList: {
@@ -3647,6 +3745,20 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** NextDay */
+        NextDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Planned Min */
+            planned_min: number;
+            /** Window Min */
+            window_min: number | null;
+            /** Dues */
+            dues: ("fatura_fecha" | "fatura_vence" | "conta")[];
+        };
         /** NowItem */
         NowItem: {
             /** Id */
@@ -3700,6 +3812,17 @@ export interface components {
             done: number;
             /** Target */
             target: number;
+        };
+        /** OverLimit */
+        OverLimit: {
+            /** Category */
+            category: string;
+            /** Limit Cents */
+            limit_cents: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Exceeded Cents */
+            exceeded_cents: number;
         };
         /** OverviewOut */
         OverviewOut: {
@@ -4130,6 +4253,56 @@ export interface components {
             restored: string[];
             /** Kept */
             kept: string[];
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "completa" | "curta";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "limpar" | "rever" | "planejar";
+            /** Answers */
+            answers?: {
+                [key: string]: string;
+            };
+            /**
+             * Finish
+             * @default false
+             */
+            finish: boolean;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "completa" | "curta";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "limpar" | "rever" | "planejar";
+            /** Answers */
+            answers: {
+                [key: string]: string;
+            };
+            /** Finished At */
+            finished_at: string | null;
+            /** Revision */
+            revision: number;
         };
         /**
          * ReviewState
@@ -5166,6 +5339,70 @@ export interface components {
             goal_effort_minutes: {
                 [key: string]: number | null;
             };
+        };
+        /** WeekSheet */
+        WeekSheet: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Calendar Connected */
+            calendar_connected: boolean;
+            /** Sunday Without Agenda */
+            sunday_without_agenda: boolean;
+            /** Planned Min */
+            planned_min: number;
+            /** Done Count */
+            done_count: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Pending Cents */
+            pending_cents: number;
+            /** Days */
+            days: components["schemas"]["DaySheet"][];
+            /** Areas */
+            areas: components["schemas"]["AreaSheet"][];
+            /** Over Limit */
+            over_limit: components["schemas"]["OverLimit"][];
+            /** Habits */
+            habits: components["schemas"]["HabitFact"][];
+            /** Goals */
+            goals: components["schemas"]["GoalFact"][];
+            /** Upcoming */
+            upcoming: components["schemas"]["DueFact"][];
+            /** Next Days */
+            next_days: components["schemas"]["NextDay"][];
+        };
+        /** WeekView */
+        WeekView: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /**
+             * Current Week
+             * Format: date
+             */
+            current_week: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            sheet: components["schemas"]["WeekSheet"];
+            review: components["schemas"]["ReviewOut"] | null;
         };
         /** Decision */
         app__services__rituals__day_close__Decision: {
@@ -12824,6 +13061,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReopenOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_week_api_rituals_weeks__week_start__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week_start: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_week_api_rituals_weeks__week_start__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week_start: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
                 };
             };
             /** @description Bad Request */
