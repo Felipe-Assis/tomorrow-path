@@ -3,6 +3,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import Glyph, { type GlyphName } from "./Glyph";
 import { useWeather } from "./api";
+import { DemoNote, SkyScene, SkyToday, SunTicks, useLiveSky } from "./Ceu";
 import { LINE_HOURS, LINE_START_HOUR, dayPosition, hm, localTime, type TodayView } from "./model";
 
 const longDay = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -58,10 +59,14 @@ export interface LineBlock {
   done?: boolean;
 }
 
-/** Linha do dia das 05:00 à 01:00 no chão do palco; o céu acima fica vazio para a 2.10 (R10 §6). */
-export function DayLine({ view, now, blocks, label, foot }: { view: TodayView; now: Date; blocks: LineBlock[]; label: string; foot: ReactNode }) {
+/** Linha do dia das 05:00 à 01:00 no chão do céu vivo (R10 §2.3, §4): o chão e a tinta vêm da
+ *  hora e do tempo; `weatherAt` escolhe a leitura (o Encerramento usa a das 22:00, decisão 13). */
+export function DayLine({ view, now, blocks, label, foot, weatherAt }: { view: TodayView; now: Date; blocks: LineBlock[]; label: string; foot: ReactNode; weatherAt?: string }) {
   const win = view.window;
+  const weather = useWeather(weatherAt).data;
+  const sky = useLiveSky(view.date, now, weather);
   const style = {
+    ...sky.style,
     "--at": hours(view, now),
     "--win-start": win ? hours(view, localTime(view.date, win.wake)) : LINE_START_HOUR,
     "--win-end": win ? hours(view, localTime(view.date, win.bed, win.wake)) : LINE_START_HOUR + LINE_HOURS,
@@ -72,9 +77,9 @@ export function DayLine({ view, now, blocks, label, foot }: { view: TodayView; n
   return (
     <section className="stage day-line" aria-labelledby="h-dia">
       <h2 id="h-dia" className="visually-hidden">O dia</h2>
-      <div className="stage__frame day-line__frame" style={style}>
-        {/* Janela do céu reservada para o céu vivo (WP 2.10): bloco vazio, sem imagem fixa. */}
-        <div className="day-line__sky" data-sky-slot aria-hidden="true" />
+      <div className="stage__frame day-line__frame live-sky" style={style} data-clima={sky.clima ?? "limpo"} data-phase={sky.scene.nome}>
+        <SkyScene sky={sky} />
+        <div className="day-line__sky" aria-hidden="true" />
         <div className="day-line__ground">
           <div className="day-line__track" role="img" aria-label={label}>
             <div className="day-line__out day-line__out--start" />
@@ -96,6 +101,7 @@ export function DayLine({ view, now, blocks, label, foot }: { view: TodayView; n
               );
             })}
             <div className="day-line__line" />
+            <SunTicks sky={sky} />
             {wake && <span className="day-line__end" style={{ "--t": hours(view, wake) } as CSSProperties}>
               <Glyph name="acordar" /><span>{view.night ? "acordou" : "acordar"} {hm(wake)}</span></span>}
             {bed && <span className="day-line__end day-line__end--bed" style={{ "--t": hours(view, bed) } as CSSProperties}>
@@ -108,7 +114,7 @@ export function DayLine({ view, now, blocks, label, foot }: { view: TodayView; n
         {scale.map((hour) => <li key={hour} style={{ "--t": hour } as CSSProperties} className={hour % 4 === 1 ? "day-line__mark" : undefined}>
           {String(hour % 24).padStart(2, "0")}</li>)}
       </ol>
-      <div className="stage__foot">{foot}</div>
+      <div className="stage__foot">{foot}<SkyToday sky={sky} weather={weather} /><DemoNote sky={sky} /></div>
     </section>
   );
 }

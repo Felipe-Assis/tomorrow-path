@@ -243,7 +243,7 @@ export default function Encerramento() {
       />
       {stale}
       {narrow && card}
-      <DayLine view={view} now={now} label={lineLabel(view, now)} foot={<AgendaFoot view={view} />}
+      <DayLine view={view} now={now} label={lineLabel(view, now)} foot={<AgendaFoot view={view} />} weatherAt={`${date}T22:00:00-03:00`}
         blocks={eventBlocks(view).map((block) => ({ ...block, done: (block.end ?? block.start) <= now }))} />
       <div className="hoje-close">
         {!narrow && card}

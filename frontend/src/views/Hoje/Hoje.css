@@ -1,8 +1,9 @@
 /* Hoje, Encerramento e volta (WP 2.5). Blocos do kit que ainda não viraram componente, copiados de
    design-system/tomorrow-path/ui-kit.css em 26/10/2026 sem mudança de valor: .support, .ghost-link,
    .table-view, .cat-chip, .weather-chip, .stage__tag, .status-pill--done, .segmented e o aviso
-   (.toast, aqui .hoje-toast). A linha do dia segue a do céu vivo (.live-sky__day), mas sobre o
-   chão neutro: o céu e a tinta calculada (--sky-ink) chegam com a 2.10. */
+   (.toast, aqui .hoje-toast). A linha do dia segue a do céu vivo (.live-sky__day): mora no chão
+   calculado (--hill-near) com a tinta de maior contraste (--sky-ink); as camadas do céu são da
+   2.10 (Ceu/Ceu.css). */
 
 /* --- Kit: apoio, link fantasma, recolhido ------------------------------------------------ */
 .support {
@@ -166,23 +167,31 @@
   --hours: 20;
   --track-x: var(--space-4);
   --block-h: 52px;
-  --ink: var(--fg);
+  --ink: var(--sky-ink);
+  /* Chão baixo como o do kit (.live-sky: linha a 28 px do pé, folga de 16 px acima dos blocos),
+     para as colinas aparecerem acima dele. */
+  --line-y: 28px;
+  --ground-top: var(--space-3);
+  --ground-h: calc(var(--ground-top) + var(--label-h, 0px) + var(--block-h) + var(--line-y));
 }
 .day-line__frame {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   height: 360px;
   padding: 0;
-  background: var(--surface);
+  background: var(--sky-low);
 }
-/* Janela do céu reservada para a 2.10: bloco vazio na cor neutra do kit, sem imagem fixa. */
+/* O céu vivo (camadas do Ceu.css) fica atrás; esta linha da grade só dá a altura do céu. */
 .day-line__sky {
   min-height: 0;
-  background: var(--surface-2);
 }
 .day-line__ground {
-  padding: var(--space-6) var(--track-x) var(--space-6);
-  border-top: var(--line-width) solid var(--border);
+  position: relative;
+  z-index: 1;
+  padding: var(--ground-top) var(--track-x) var(--line-y);
+  background: var(--hill-near);
 }
 .day-line__track {
   position: relative;
@@ -222,10 +231,11 @@
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
   overflow: hidden;
-  border: var(--line-width) solid var(--horizon-busy-edge);
+  border: var(--line-width) solid var(--sky-ink);
   border-bottom: 0;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: var(--horizon-busy);
+  /* Superfície com 10% do chão: o nome em --fg passa 4,5:1 em todas as fases (R10 §2.3). */
+  background: color-mix(in srgb, var(--surface) 90%, var(--hill-near));
   color: var(--fg);
   font-size: var(--step--1);
   line-height: var(--leading-tight);
@@ -269,7 +279,7 @@
       left: calc(-1 * var(--line-width));
       bottom: calc(100% + 3px);
       max-width: 14em;
-      color: var(--fg);
+      color: var(--sky-ink);
       font-weight: var(--weight-medium);
     }
   }
@@ -279,7 +289,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  border-bottom: var(--line-strong) solid var(--horizon-line);
+  border-bottom: var(--line-strong) solid var(--sky-ink);
 }
 .day-line__end {
   position: absolute;
@@ -289,7 +299,7 @@
   align-items: center;
   gap: 2px;
   padding-top: var(--space-1);
-  color: var(--fg);
+  color: var(--sky-ink);
   font-size: var(--step--1);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -308,7 +318,7 @@
   left: calc((var(--at) - var(--h0)) / var(--hours) * 100%);
   bottom: calc(-1 * var(--line-strong));
   height: calc(var(--block-h) + var(--label-h, 0px) + var(--space-3));
-  border-left: var(--line-strong) solid var(--horizon-now);
+  border-left: var(--line-strong) solid var(--sky-ink);
 }
 .day-line__now .stage__tag {
   position: absolute;
@@ -369,6 +379,8 @@
   .day-line {
     --track-x: var(--space-3);
     --block-h: 36px;
+    --line-y: 18px;
+    --ground-top: var(--space-2);
   }
   .day-line__frame {
     height: 260px;

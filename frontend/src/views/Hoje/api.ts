@@ -55,12 +55,21 @@ export async function refreshDay(client: QueryClient) {
   await Promise.all([refreshTasks(client), client.invalidateQueries({ queryKey: ["ritual", "close"] })]);
 }
 
-/** Relógio da tela: a hora muda a leitura do Hoje (rótulo, agora, próximo passo). */
+/** Relógio da tela: a hora muda a leitura do Hoje (rótulo, agora, próximo passo, céu). Com a aba
+ *  oculta o relógio para, e volta na hora certa quando a aba aparece (R10 §3.4). */
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
+    let timer = 0;
+    const sync = () => {
+      window.clearInterval(timer);
+      if (document.hidden) return;
+      setNow(new Date());
+      timer = window.setInterval(() => setNow(new Date()), 30_000);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", sync); };
   }, []);
   return now;
 }
