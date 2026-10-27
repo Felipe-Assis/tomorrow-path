@@ -1,0 +1,198 @@
+/* Céu vivo do Hoje (WP 2.10): camadas 1 a 4 do .live-sky, copiadas de
+   design-system/tomorrow-path/ui-kit.css em 26/10/2026 ("Céu vivo", K4). Adaptado: o sol usa
+   --sun-at (a hora do céu, que na demonstração não é a do relógio) e o chão é o
+   .day-line__ground da 2.5; "poucas nuvens" mostra só duas das quatro nuvens (R10 §3.4). As cores
+   chegam calculadas (--sky-*, --hill-*, --sun-*), nunca direto dos tokens --ceu-*. */
+.live-sky {
+  --sun: 44px;
+  --sun-x: calc(var(--track-x) + (var(--sun-at, 12) - var(--h0)) / var(--hours) * (100% - 2 * var(--track-x)));
+  isolation: isolate;
+}
+@media (min-width: 1800px) {
+  .live-sky {
+    --sun: 52px;
+  }
+}
+@media (max-width: 719px) {
+  .live-sky {
+    --sun: 30px;
+  }
+}
+.live-sky__scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+.live-sky__air {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at var(--sun-x) var(--glow-y), color-mix(in srgb, var(--sky-glow) calc(var(--sky-glow-p) * 100%), transparent) 0, transparent 300px),
+    linear-gradient(to bottom, var(--sky-top) 0%, var(--sky-mid) 42%, var(--sky-low) 62%);
+}
+.live-sky__stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: var(--stars-op);
+}
+.live-sky__stars circle {
+  fill: var(--ceu-estrela);
+}
+.live-sky__arc {
+  position: absolute;
+  top: 0;
+  left: var(--track-x);
+  width: calc(100% - 2 * var(--track-x));
+  height: 100%;
+  overflow: visible;
+}
+.live-sky__arc polyline {
+  fill: none;
+  stroke: var(--sun-color);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.live-sky__sun {
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--sun-y);
+  width: var(--sun);
+  aspect-ratio: 1;
+  margin: calc(var(--sun) / -2) 0 0 calc(var(--sun) / -2);
+  border-radius: var(--radius-full);
+  background: var(--sun-color);
+  opacity: var(--sun-op);
+}
+.live-sky__plumb {
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--sun-y);
+  bottom: var(--ground-h);
+  border-left: var(--line-width) dashed color-mix(in srgb, var(--sun-color) 80%, transparent);
+  opacity: calc(var(--sun-op) * 0.8);
+}
+.live-sky__moon {
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--moon-y);
+  width: calc(var(--sun) * 0.7);
+  aspect-ratio: 1;
+  margin: calc(var(--sun) * -0.35) 0 0 calc(var(--sun) * -0.35);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--ceu-lua);
+  opacity: var(--moon-op);
+}
+.live-sky__moon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: var(--sky-top);
+  transform: translateX(calc(var(--moon-lit) * 100%));
+}
+.live-sky__land {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.live-sky__far {
+  fill: var(--hill-far);
+}
+.live-sky__mid {
+  fill: var(--hill-mid);
+}
+.live-sky__near {
+  fill: var(--hill-near);
+}
+.live-sky__path {
+  fill: var(--sky-path);
+}
+.live-sky__cloud {
+  fill: var(--cloud);
+}
+.live-sky__fog stop {
+  stop-color: var(--fog);
+}
+.live-sky__rain line {
+  stroke: var(--rain);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.live-sky__weather {
+  display: none;
+}
+.live-sky[data-clima="nublado-leve"] .live-sky__weather--few,
+.live-sky[data-clima="nublado"] .live-sky__weather--clouds,
+.live-sky[data-clima="chuva"] .live-sky__weather--clouds,
+.live-sky[data-clima="chuva"] .live-sky__weather--overcast,
+.live-sky[data-clima="chuva"] .live-sky__weather--rain,
+.live-sky[data-clima="neblina"] .live-sky__weather--fog {
+  display: inline;
+}
+.live-sky[data-clima="chuva"] .live-sky__cloud {
+  opacity: 0.94;
+}
+.live-sky__weather--rain {
+  opacity: 0.4;
+}
+
+/* Nascer e pôr: tique e rótulo abaixo da linha, na tinta do chão. */
+.live-sky__tick {
+  position: absolute;
+  top: 100%;
+  left: calc((var(--t) - var(--h0)) / var(--hours) * 100%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: 3px;
+  color: var(--sky-ink);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.live-sky__tick .icon {
+  width: 1em;
+  height: 1em;
+  margin-left: -0.5em;
+}
+.live-sky__tick--set {
+  flex-direction: row-reverse;
+  transform: translateX(-100%);
+}
+.live-sky__tick--set .icon {
+  margin: 0 -0.5em 0 0;
+}
+/* A 390 os rótulos de nascer e pôr somem e fica o tique (MASTER §5.4). */
+@media (max-width: 719px) {
+  .live-sky__tick span {
+    display: none;
+  }
+}
+
+.live-sky__about {
+  margin: var(--space-2) 0 0;
+  max-width: 64ch;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.live-sky__about a {
+  color: var(--accent-text);
+}
+.live-sky__demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
