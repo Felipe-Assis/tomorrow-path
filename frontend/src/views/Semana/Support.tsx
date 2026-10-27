@@ -1,0 +1,105 @@
+// Apoio da Semana (draft semana.html; narrativa P4): "Logo ali" com o caminho para o Calendário
+// (dados-do-dia, D7), os números, os hábitos e a semana que vem. Sem cartão e sem primário.
+import type { CSSProperties } from "react";
+import { Link } from "react-router-dom";
+import Glyph, { areaKey, type GlyphName } from "../Hoje/Glyph";
+import { money } from "../Dinheiro/model";
+import { formatMinutes } from "../Tempo/Tarefas/format";
+import { Icon } from "./icons";
+import { dueRows, type WeekView } from "./model";
+
+export function LogoAli({ view }: { view: WeekView }) {
+  const rows = dueRows(view);
+  const until = view.sheet.next_days.at(-1)?.date;
+  return (
+    <section className="apoio__item" aria-labelledby="logo-ali">
+      <h2 id="logo-ali">Logo ali</h2>
+      {rows.length ? (
+        <ul className="semana-rows">
+          {rows.map((row) => (
+            <li key={row.key}>
+              <Link className="semana-rows__link" to={row.to}>
+                <Icon name={row.icon} /><span>{row.label}</span><span className="semana-rows__val">{row.value}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="support__line">{until ? `Nada fecha nem vence até ${until.slice(8, 10)}/${until.slice(5, 7)}.` : "Nada fecha nem vence por agora."}</p>
+      )}
+    </section>
+  );
+}
+
+export function Numbers({ view }: { view: WeekView }) {
+  const { sheet } = view;
+  const [top] = sheet.areas;
+  const key = areaKey(top?.name);
+  const current = view.week_start === view.current_week;
+  return (
+    <section className="apoio__item" aria-labelledby="em-numeros">
+      <h2 id="em-numeros">Em números</h2>
+      <ul className="semana-rows">
+        {top && (
+          <li>{key ? <Glyph name={`classe-${key}` as GlyphName} /> : <Icon name="tempo" />}<span>{top.name ?? "Sem área"} planejado</span><span className="semana-rows__val">{formatMinutes(top.minutes)}</span></li>
+        )}
+        <li><Icon name="feito" /><span>{current ? "Feitos até agora" : "Feitos na semana"}</span><span className="semana-rows__val">{sheet.done_count}</span></li>
+        <li><Icon name="gasto" /><span>{current ? "Saídas até agora" : "Saídas na semana"}</span><span className="semana-rows__val">{money(sheet.spent_cents)}</span></li>
+        {sheet.pending_cents > 0 && <li><Icon name="atencao" /><span>Saídas a revisar</span><span className="semana-rows__val">{money(sheet.pending_cents)}</span></li>}
+      </ul>
+    </section>
+  );
+}
+
+export function Habits({ view }: { view: WeekView }) {
+  const { habits } = view.sheet;
+  return (
+    <section className="apoio__item" aria-labelledby="habitos">
+      <h2 id="habitos">Hábitos</h2>
+      {habits.length ? (
+        <ul className="habits">
+          {habits.map((habit) => (
+            <li key={habit.name} className="habit-chip">
+              {habit.paused
+                ? <><Icon name="pausa" />{habit.name} pausado</>
+                : <><Icon name="forca" />{habit.name}{habit.strength !== null && <b>{Math.round(habit.strength * 100)}%</b>}</>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="support__line">Nenhum hábito ainda. <Link className="support__more" to="/tempo/habitos">Criar um hábito</Link></p>
+      )}
+    </section>
+  );
+}
+
+export function NextWeek({ view }: { view: WeekView }) {
+  const days = view.sheet.next_days;
+  const planned = days.reduce((sum, day) => sum + day.planned_min, 0);
+  const behind = view.sheet.goals.filter((goal) => goal.status === "atras_do_ritmo");
+  const paced = view.sheet.goals.filter((goal) => goal.status === "no_ritmo" || goal.status === "a_frente");
+  return (
+    <section className="apoio__item" aria-labelledby="semana-que-vem">
+      <h2 id="semana-que-vem">Semana que vem</h2>
+      <ol className="pw" aria-hidden="true">
+        {days.map((day) => (
+          <li key={day.date} className="pw__d">
+            <span className="pw__m">{day.dues.length > 0 && <Icon name="vencimento" />}</span>
+            <span className="pw__win" style={{ "--busy": day.window_min ? Math.min(day.planned_min / day.window_min, 1) : 0 } as CSSProperties} />
+            {day.date.slice(8, 10)}
+          </li>
+        ))}
+      </ol>
+      <p className="support__line">
+        {planned ? <><b>{formatMinutes(planned)}</b> já planejadas.</> : "Nada planejado ainda."}
+        {days.some((day) => day.dues.includes("fatura_vence")) && " A fatura vence nesta semana."}
+      </p>
+      <p className="support__fit">
+        {behind.length
+          ? behind.map((goal) => <span key={goal.title} className="status-pill status-pill--attention"><Icon name="atencao" />{goal.title} atrás do ritmo</span>)
+          : paced.length ? <span className="status-pill status-pill--progress"><Icon name="concluido" />Metas no ritmo</span> : null}
+        <Link className="support__more" to="/metas">Ver em Metas</Link>
+      </p>
+    </section>
+  );
+}

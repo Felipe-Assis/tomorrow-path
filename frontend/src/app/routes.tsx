@@ -15,6 +15,7 @@ import Ajustes from "../views/Ajustes";
 import Investimentos from "../views/Investimentos";
 import Hoje from "../views/Hoje";
 import Encerramento from "../views/Hoje/Encerramento";
+import Semana from "../views/Semana";
 import Metas from "../views/Metas";
 import MetaDetalhe from "../views/Metas/Detail";
 import Lista from "../views/Salas/ListDetail";
@@ -39,11 +40,6 @@ interface Placeholder {
 const IMPORTAR: EmptyStateAction = { label: "Importar extrato ou fatura", to: "/dinheiro/importar" };
 
 const placeholders: Placeholder[] = [
-  {
-    path: "/semana", kicker: "Semana", title: "Semana", art: "01-hoje-dia-livre",
-    empty: "A semana ainda está vazia",
-    text: "A revisão da semana junta agenda, tarefas e hábitos. Ela aparece aqui quando a agenda estiver conectada.",
-  },
   {
     path: "/dinheiro/contas", kicker: "Dinheiro", title: "Contas", art: "02-dinheiro-sem-importacao",
     empty: "Nenhuma conta ainda", text: "As contas aparecem quando você importa o primeiro extrato ou fatura.", action: IMPORTAR,
@@ -168,6 +164,7 @@ export default function AppRoutes() {
       <Route path="/mes/:month" element={<MonthView />} />
       <Route path="/hoje" element={<Hoje />} />
       <Route path="/hoje/encerrar" element={<Encerramento />} />
+      <Route path="/semana" element={<Semana />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
       <Route path="/metas" element={<Metas />} />
