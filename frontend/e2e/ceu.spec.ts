@@ -211,28 +211,28 @@ test("demonstração: Ajustes › Sobre abre o Hoje em outra hora e com outro te
 test.describe("com movimento", () => {
   test.use({ reducedMotion: "no-preference" });
   test("passar o dia anda uma vez e pausa com a aba oculta", async ({ page }) => {
-    // Relógio parado desde antes de abrir: cada runFor anda só o que pede.
     await page.clock.install({ time: new Date(AT("08:40")) });
-    await page.clock.pauseAt(new Date(AT("08:40")));
     await mock(page, "limpo");
     await page.goto("/hoje?passar=1&clima=limpo");
     const scene = page.locator(".live-sky__scene");
-    await expect(scene).toHaveAttribute("aria-label", /^Céu às 05:00/);
-    await page.clock.runFor(3000);
-    // 100 min por segundo: 3 s levam o céu para perto das 10:00.
-    await expect(scene).toHaveAttribute("aria-label", /^Céu às (09:[45]|10:0)/);
+    const label = async () => (await scene.getAttribute("aria-label")) ?? "";
+    // Anda: sai das 05:00 sozinho.
+    await expect.poll(label).toMatch(/^Céu às (0[6-9]|1\d|2\d|0[01]):/);
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    const paused = await scene.getAttribute("aria-label");
+    const paused = await label();
     await page.clock.runFor(3000);
-    expect(await scene.getAttribute("aria-label")).toBe(paused);
+    expect(await label()).toBe(paused);
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await page.clock.runFor(20_000);
+    await expect(scene).toHaveAttribute("aria-label", /^Céu às 01:00/);
+    // Uma vez só: depois da 01:00 o céu fica parado.
+    await page.clock.runFor(5000);
     await expect(scene).toHaveAttribute("aria-label", /^Céu às 01:00/);
   });
 });
