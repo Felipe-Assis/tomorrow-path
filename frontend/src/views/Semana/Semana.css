@@ -262,7 +262,9 @@
 }
 .semana-next .next-step__body {
   max-width: none;
+  flex-basis: 100%;
 }
+.semana-conflict { overflow-wrap: anywhere; }
 .steps {
   display: flex;
   flex-wrap: wrap;

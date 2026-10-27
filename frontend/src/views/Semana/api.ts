@@ -8,9 +8,10 @@ import type { TodayTask } from "../Hoje/model";
 import type { Review, ReviewIn, WeekView } from "./model";
 
 export const weekKey = (start: string) => ["ritual", "week", start] as const;
+export const getWeek = (start: string) => request<WeekView>(`/api/rituals/weeks/${start}`);
 
 export function useWeek(start: string) {
-  return useQuery({ queryKey: weekKey(start), queryFn: () => request<WeekView>(`/api/rituals/weeks/${start}`) });
+  return useQuery({ queryKey: weekKey(start), queryFn: () => getWeek(start) });
 }
 
 export const saveReview = (start: string, body: ReviewIn) => putJson<Review>(`/api/rituals/weeks/${start}`, body);

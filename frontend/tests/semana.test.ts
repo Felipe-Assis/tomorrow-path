@@ -5,6 +5,7 @@ import {
 
 const day = (date: string, state: "passado" | "hoje" | "futuro", planned: number, extra: Partial<WeekView["sheet"]["days"][number]> = {}) => ({
   date, state, planned_min: planned, agenda_min: null, window_min: 600, areas: [], done_count: 0, spent_cents: 0, pending_cents: 0, ...extra,
+  planned_count: 1, unestimated_count: 0, actual_min: 0, reported_count: 0,
 });
 
 // Dados do dia: semana de 19 a 25/10 às 08:40 de sábado (dados-do-dia, "Fatos" e D7).
@@ -16,6 +17,8 @@ const view: WeekView = {
     start: "2026-10-19", end: "2026-10-25", today: "2026-10-24",
     calendar_connected: true, sunday_without_agenda: true,
     planned_min: 1540, done_count: 13, spent_cents: 84223, pending_cents: 0,
+    planned_count: 7, unestimated_count: 0, actual_min: 0, reported_count: 0,
+    next_goal_minutes: 0, next_goal_missing_count: 0,
     days: [
       day("2026-10-19", "passado", 225), day("2026-10-20", "passado", 210),
       day("2026-10-21", "passado", 395, {

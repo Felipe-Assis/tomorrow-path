@@ -224,3 +224,43 @@ def test_week_must_start_on_monday():
     except ValueError:
         return
     raise AssertionError("semana precisa começar na segunda")
+
+
+def test_planned_count_keeps_tasks_without_estimates():
+    result = sheet(
+        tasks=[
+            TaskFact(day(1), None, "aberta", None, "Casa"),
+            TaskFact(day(1), 30, "aberta", None, "Casa"),
+            TaskFact(day(1), None, "largada", None, "Casa"),
+            TaskFact(day(8), None, "aberta", None, "Casa"),
+        ]
+    )
+    assert result.planned_count == 2
+    assert result.unestimated_count == 1
+    assert result.planned_min == 30
+    assert result.days[1].planned_count == 2
+    assert result.days[1].unestimated_count == 1
+    assert result.next_days[1].unestimated_count == 1
+
+
+def test_reported_time_uses_done_day_and_does_not_infer_estimates():
+    result = sheet(
+        tasks=[
+            TaskFact(day(-1), 100, "feita", day(0), "Casa", 45),
+            TaskFact(day(0), 20, "feita", day(-1), "Casa", 90),
+            TaskFact(day(6), 30, "feita", day(6), "Casa", 60),
+            TaskFact(day(1), 10, "aberta", None, "Casa", 30),
+            TaskFact(day(2), 90, "feita", day(2), "Casa"),
+        ]
+    )
+    assert result.actual_min == 45
+    assert result.reported_count == 1
+    assert result.done_count == 2
+
+
+def test_unknown_goal_effort_keeps_the_total_unknown():
+    result = sheet(
+        goals=[GoalFact("Leitura", "no_ritmo", None, 300), GoalFact("Estudo", "no_ritmo", None)]
+    )
+    assert result.next_goal_minutes is None
+    assert result.next_goal_missing_count == 1

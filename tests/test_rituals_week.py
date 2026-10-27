@@ -192,6 +192,52 @@ def test_short_version_counts_as_a_review(client):
     assert client.get(WEEK).json()["review"]["mode"] == "curta"
 
 
+def test_snapshot_keeps_reported_minutes_and_coverage(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        task(con, "Com relato", "2026-10-20", 20, done_at="2026-10-20T15:00:00Z")
+        task(con, "Sem estimativa", "2026-10-20", done_at="2026-10-20T16:00:00Z")
+        task(con, "Sem relato", "2026-10-20", 10, done_at="2026-10-20T17:00:00Z")
+        con.execute("UPDATE task SET actual_min=45 WHERE title='Com relato'")
+        con.execute("UPDATE task SET actual_min=0 WHERE title='Sem estimativa'")
+    sheet = client.get(WEEK).json()["sheet"]
+    assert sheet["actual_min"] == 45
+    assert sheet["reported_count"] == 2
+    assert sheet["done_count"] == 3
+    assert sheet["planned_min"] == 30
+    assert sheet["days"][1]["actual_min"] == 45
+    save(client, {"expected_revision": 0, "mode": "curta", "step": "rever", "finish": True})
+    with closing(get_conn(db_path)) as con:
+        snapshot = json.loads(con.execute("SELECT snapshot_json FROM weekly_review").fetchone()[0])
+    assert snapshot["actual_min"] == 45
+    assert snapshot["reported_count"] == 2
+    assert snapshot["unestimated_count"] == 1
+
+
+def test_next_week_sums_active_goal_effort(client):
+    area_id = client.post("/api/goals/areas", headers=HEADERS, json={"name": "Pessoal"}).json()[
+        "id"
+    ]
+    for title, minutes in [("Leitura", 300), ("Estudo", 420)]:
+        response = client.post(
+            "/api/goals",
+            headers=HEADERS,
+            json={
+                "area_id": area_id,
+                "title": title,
+                "unit": "item",
+                "target": "24",
+                "start_date": "2026-10-01",
+                "pace": "1",
+                "period_days": 7,
+                "effort_minutes": minutes,
+            },
+        )
+        assert response.status_code == 201
+    sheet = client.get(WEEK).json()["sheet"]
+    assert sheet["next_goal_minutes"] == 720
+    assert sheet["next_goal_missing_count"] == 0
+
+
 def test_stale_revision_is_a_conflict_and_changes_nothing(client):
     save(client, {"expected_revision": 0, "mode": "completa", "step": "limpar", "answers": {}})
     response = client.put(

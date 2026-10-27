@@ -35,6 +35,7 @@ class TaskFact:
     state: str
     done_on: date | None
     area: str | None
+    actual_min: int | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class GoalFact:
     title: str
     status: str
     difference: str | None
+    next_week_minutes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,10 @@ class DaySheet(BaseModel):
     date: date
     state: DayState
     planned_min: int
+    planned_count: int
+    unestimated_count: int
+    actual_min: int
+    reported_count: int
     agenda_min: int | None
     window_min: int | None
     areas: list[AreaMinutes]
@@ -100,6 +106,8 @@ class DaySheet(BaseModel):
 class NextDay(BaseModel):
     date: date
     planned_min: int
+    planned_count: int
+    unestimated_count: int
     window_min: int | None
     dues: tuple[DueKind, ...]
 
@@ -118,6 +126,10 @@ class WeekSheet(BaseModel):
     calendar_connected: bool
     sunday_without_agenda: bool
     planned_min: int
+    planned_count: int
+    unestimated_count: int
+    actual_min: int
+    reported_count: int
     done_count: int
     spent_cents: int
     pending_cents: int
@@ -128,6 +140,8 @@ class WeekSheet(BaseModel):
     goals: list[GoalFact]
     upcoming: list[DueFact]
     next_days: list[NextDay]
+    next_goal_minutes: int | None
+    next_goal_missing_count: int
 
 
 def _planned(
@@ -161,6 +175,10 @@ def week_sheet(
     for offset in range(7):
         current = start + timedelta(days=offset)
         planned, areas = _planned(tasks, current, agenda)
+        planned_tasks = [t for t in tasks if t.planned_on == current and t.state != "largada"]
+        done_tasks = [
+            t for t in tasks if t.state == "feita" and t.done_on == current and current <= today
+        ]
         for name, minutes in areas.items():
             totals[name][0] += minutes
             totals[name][1] += 1
@@ -178,17 +196,17 @@ def week_sheet(
                 date=current,
                 state="hoje" if current == today else "passado" if current < today else "futuro",
                 planned_min=planned,
+                planned_count=len(planned_tasks),
+                unestimated_count=sum(t.estimate_min is None for t in planned_tasks),
+                actual_min=sum(t.actual_min or 0 for t in done_tasks),
+                reported_count=sum(t.actual_min is not None for t in done_tasks),
                 agenda_min=None if agenda is None else agenda.get(current, 0),
                 window_min=windows.get(current),
                 areas=[
                     AreaMinutes(name=name, minutes=minutes)
                     for name, minutes in sorted(areas.items(), key=lambda item: -item[1])
                 ],
-                done_count=sum(
-                    1
-                    for task in tasks
-                    if task.state == "feita" and task.done_on == current and current <= today
-                ),
+                done_count=len(done_tasks),
                 spent_cents=spent,
                 pending_cents=pending,
             )
@@ -197,10 +215,13 @@ def week_sheet(
     for offset in range(7, 14):
         current = start + timedelta(days=offset)
         planned, _ = _planned(tasks, current, agenda)
+        planned_tasks = [t for t in tasks if t.planned_on == current and t.state != "largada"]
         following.append(
             NextDay(
                 date=current,
                 planned_min=planned,
+                planned_count=len(planned_tasks),
+                unestimated_count=sum(t.estimate_min is None for t in planned_tasks),
                 window_min=windows.get(current),
                 dues=tuple(due.kind for due in dues if due.on == current),
             )
@@ -216,6 +237,10 @@ def week_sheet(
         and sunday.state != "passado"
         and not sunday.agenda_min,
         planned_min=sum(d.planned_min for d in days),
+        planned_count=sum(d.planned_count for d in days),
+        unestimated_count=sum(d.unestimated_count for d in days),
+        actual_min=sum(d.actual_min for d in days),
+        reported_count=sum(d.reported_count for d in days),
         done_count=sum(d.done_count for d in days),
         spent_cents=sum(d.spent_cents for d in days),
         pending_cents=sum(d.pending_cents for d in days),
@@ -239,6 +264,10 @@ def week_sheet(
         ),
         habits=list(habits),
         goals=list(goals),
+        next_goal_minutes=None
+        if any(g.next_week_minutes is None for g in goals)
+        else sum(g.next_week_minutes or 0 for g in goals),
+        next_goal_missing_count=sum(g.next_week_minutes is None for g in goals),
         upcoming=sorted(
             (due for due in dues if today <= due.on <= horizon),
             key=lambda due: due.on,

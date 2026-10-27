@@ -2350,6 +2350,14 @@ export interface components {
             state: "passado" | "hoje" | "futuro";
             /** Planned Min */
             planned_min: number;
+            /** Planned Count */
+            planned_count: number;
+            /** Unestimated Count */
+            unestimated_count: number;
+            /** Actual Min */
+            actual_min: number;
+            /** Reported Count */
+            reported_count: number;
             /** Agenda Min */
             agenda_min: number | null;
             /** Window Min */
@@ -2703,6 +2711,8 @@ export interface components {
             status: string;
             /** Difference */
             difference: string | null;
+            /** Next Week Minutes */
+            next_week_minutes?: number | null;
         };
         /** GoalFit */
         GoalFit: {
@@ -3754,6 +3764,10 @@ export interface components {
             date: string;
             /** Planned Min */
             planned_min: number;
+            /** Planned Count */
+            planned_count: number;
+            /** Unestimated Count */
+            unestimated_count: number;
             /** Window Min */
             window_min: number | null;
             /** Dues */
@@ -5363,6 +5377,14 @@ export interface components {
             sunday_without_agenda: boolean;
             /** Planned Min */
             planned_min: number;
+            /** Planned Count */
+            planned_count: number;
+            /** Unestimated Count */
+            unestimated_count: number;
+            /** Actual Min */
+            actual_min: number;
+            /** Reported Count */
+            reported_count: number;
             /** Done Count */
             done_count: number;
             /** Spent Cents */
@@ -5383,6 +5405,10 @@ export interface components {
             upcoming: components["schemas"]["DueFact"][];
             /** Next Days */
             next_days: components["schemas"]["NextDay"][];
+            /** Next Goal Minutes */
+            next_goal_minutes: number | null;
+            /** Next Goal Missing Count */
+            next_goal_missing_count: number;
         };
         /** WeekView */
         WeekView: {

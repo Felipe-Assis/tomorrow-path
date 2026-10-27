@@ -16747,6 +16747,22 @@
             "type": "integer",
             "title": "Planned Min"
           },
+          "planned_count": {
+            "type": "integer",
+            "title": "Planned Count"
+          },
+          "unestimated_count": {
+            "type": "integer",
+            "title": "Unestimated Count"
+          },
+          "actual_min": {
+            "type": "integer",
+            "title": "Actual Min"
+          },
+          "reported_count": {
+            "type": "integer",
+            "title": "Reported Count"
+          },
           "agenda_min": {
             "anyOf": [
               {
@@ -16794,6 +16810,10 @@
           "date",
           "state",
           "planned_min",
+          "planned_count",
+          "unestimated_count",
+          "actual_min",
+          "reported_count",
           "agenda_min",
           "window_min",
           "areas",
@@ -17929,6 +17949,17 @@
               }
             ],
             "title": "Difference"
+          },
+          "next_week_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Week Minutes"
           }
         },
         "type": "object",
@@ -21761,6 +21792,14 @@
             "type": "integer",
             "title": "Planned Min"
           },
+          "planned_count": {
+            "type": "integer",
+            "title": "Planned Count"
+          },
+          "unestimated_count": {
+            "type": "integer",
+            "title": "Unestimated Count"
+          },
           "window_min": {
             "anyOf": [
               {
@@ -21789,6 +21828,8 @@
         "required": [
           "date",
           "planned_min",
+          "planned_count",
+          "unestimated_count",
           "window_min",
           "dues"
         ],
@@ -27112,6 +27153,22 @@
             "type": "integer",
             "title": "Planned Min"
           },
+          "planned_count": {
+            "type": "integer",
+            "title": "Planned Count"
+          },
+          "unestimated_count": {
+            "type": "integer",
+            "title": "Unestimated Count"
+          },
+          "actual_min": {
+            "type": "integer",
+            "title": "Actual Min"
+          },
+          "reported_count": {
+            "type": "integer",
+            "title": "Reported Count"
+          },
           "done_count": {
             "type": "integer",
             "title": "Done Count"
@@ -27172,6 +27229,21 @@
             },
             "type": "array",
             "title": "Next Days"
+          },
+          "next_goal_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Goal Minutes"
+          },
+          "next_goal_missing_count": {
+            "type": "integer",
+            "title": "Next Goal Missing Count"
           }
         },
         "type": "object",
@@ -27182,6 +27254,10 @@
           "calendar_connected",
           "sunday_without_agenda",
           "planned_min",
+          "planned_count",
+          "unestimated_count",
+          "actual_min",
+          "reported_count",
           "done_count",
           "spent_cents",
           "pending_cents",
@@ -27191,7 +27267,9 @@
           "habits",
           "goals",
           "upcoming",
-          "next_days"
+          "next_days",
+          "next_goal_minutes",
+          "next_goal_missing_count"
         ],
         "title": "WeekSheet"
       },

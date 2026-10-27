@@ -183,7 +183,7 @@ export default function Stage({ view, mode, wide, onMode }: { view: WeekView; mo
   const shown = wide ? mode : "janelas";
   const { sheet } = view;
   const busiest = sheet.days.reduce((best, day) => (day.planned_min > best.planned_min ? day : best), sheet.days[0]);
-  const empty = sheet.planned_min === 0;
+  const empty = sheet.planned_count === 0 && sheet.planned_min === 0;
   return (
     <section className="stage semana-stage" aria-labelledby="sj-titulo" ref={stage}>
       <h2 className="visually-hidden" id="sj-titulo">Planejado por dia</h2>
@@ -204,6 +204,7 @@ export default function Stage({ view, mode, wide, onMode }: { view: WeekView; mo
         {empty && <p className="semana-stage__empty">Nenhuma tarefa planejada nesta semana.</p>}
       </div>
       <div className="stage__foot sj-foot">
+        {sheet.unestimated_count > 0 && <p className="support__line">{sheet.unestimated_count === 1 ? "1 tarefa planejada sem estimativa." : `${sheet.unestimated_count} tarefas planejadas sem estimativa.`}</p>}
         {sheet.areas.length > 0 && (
           <ul className="cat-list" aria-label="Planejado por classe na semana">
             {sheet.areas.map((area) => {

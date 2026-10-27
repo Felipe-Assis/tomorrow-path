@@ -6,9 +6,10 @@ import { test, expect } from "./fixtures";
 
 const day = (date: string, state: string, planned: number, areas: [string, number][], done: number, spent: number) => ({
   date, state, planned_min: planned, agenda_min: 0, window_min: 600,
+  planned_count: areas.length + done, unestimated_count: done, actual_min: 0, reported_count: 0,
   areas: areas.map(([name, minutes]) => ({ name, minutes })), done_count: done, spent_cents: spent, pending_cents: 0,
 });
-const next = (date: string, planned: number, dues: string[] = []) => ({ date, planned_min: planned, window_min: 600, dues });
+const next = (date: string, planned: number, dues: string[] = []) => ({ date, planned_min: planned, planned_count: 1, unestimated_count: 0, window_min: 600, dues });
 const task = (id: number, title: string, planned_on: string) => ({
   id, title, area_id: null, area_name: null, planned_on, due_on: null, state: "aberta", estimate_min: 15, done_at: null, revision: 1,
 });
@@ -22,6 +23,8 @@ const WEEK = {
     start: "2026-10-19", end: "2026-10-25", today: "2026-10-24",
     calendar_connected: true, sunday_without_agenda: true,
     planned_min: 1540, done_count: 13, spent_cents: 84223, pending_cents: 0,
+    planned_count: 30, unestimated_count: 13, actual_min: 0, reported_count: 0,
+    next_goal_minutes: null as number | null, next_goal_missing_count: 1,
     days: [
       day("2026-10-19", "passado", 225, [["Trabalho", 195], ["Casa", 30]], 3, 24023),
       day("2026-10-20", "passado", 210, [["Trabalho", 165], ["Saúde", 45]], 3, 5999),
@@ -54,14 +57,137 @@ const WEEK = {
 };
 type Week = typeof WEEK;
 
+test("Rever guarda a resposta antes de abrir Limites", async ({ page }) => {
+  const state = await mockWeek(page);
+  await page.goto("/semana?etapa=rever");
+  await page.getByRole("textbox").fill("Quero guardar esta resposta.");
+  await page.getByRole("link", { name: "Rever restaurantes" }).click();
+  await expect(page).toHaveURL(/\/dinheiro\/limites/);
+  expect(state.week.review).toMatchObject({ answers: { rever: "Quero guardar esta resposta." } });
+  await page.goBack();
+  await expect(page.getByRole("textbox")).toHaveValue("Quero guardar esta resposta.");
+  await page.reload();
+  await expect(page.getByRole("textbox")).toHaveValue("Quero guardar esta resposta.");
+});
+
+test("Rever continua aberto se o rascunho não puder ser salvo", async ({ page }) => {
+  await mockWeek(page);
+  await page.route("**/api/rituals/weeks/*", (route) => route.request().method() === "PUT"
+    ? route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Indisponível." } }) : route.fallback());
+  await page.goto("/semana?etapa=rever");
+  await page.getByRole("textbox").fill("Texto preservado.");
+  await page.getByRole("link", { name: "Rever restaurantes" }).click();
+  await expect(page.getByRole("alert")).toContainText("A revisão não foi gravada");
+  await expect(page).toHaveURL(/etapa=rever/);
+  await expect(page.getByRole("textbox")).toHaveValue("Texto preservado.");
+});
+
+for (const choice of ["distintas", "minha", "nova"]) {
+  test(`conflito entre abas preserva respostas ${choice}`, async ({ page }) => {
+    const sameField = choice !== "distintas";
+    const state = await mockWeek(page, { ...WEEK, review: {
+      revision: 1, mode: "completa", step: "rever", answers: { rever: "Antiga" }, finished_at: null,
+    } });
+    const second = await page.context().newPage();
+    await page.goto(`/semana?etapa=${sameField ? "rever" : "planejar"}`);
+    await page.getByRole("textbox").fill("Minha resposta");
+    await second.goto("/semana?inicio=2026-10-19&etapa=rever");
+    await second.getByRole("textbox").fill("Resposta da outra aba");
+    await second.getByRole("button", { name: "Seguir para planejar" }).click();
+    await expect(second.getByRole("button", { name: "Concluir a revisão" })).toBeVisible();
+    const action = page.getByRole("button", { name: sameField ? "Seguir para planejar" : "Concluir a revisão" });
+    await action.click();
+    await expect(page.getByRole("alert")).toContainText("A revisão mudou");
+    if (sameField) {
+      await expect(page.getByText("Resposta da outra aba", { exact: true })).toBeVisible();
+      await action.click();
+      expect(state.puts).toHaveLength(2);
+      await page.getByRole("button", { name: choice === "nova" ? "Usar a versão nova" : "Manter a minha", exact: true }).click();
+    }
+    await action.click();
+    await expect.poll(() => state.week.review?.answers).toMatchObject(sameField
+      ? { rever: choice === "nova" ? "Resposta da outra aba" : "Minha resposta" }
+      : { rever: "Resposta da outra aba", planejar: "Minha resposta" });
+    await second.close();
+  });
+}
+
+test("Planejar mantém fases na mesma linha e ações abaixo a 1440", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop");
+  await mockWeek(page);
+  await page.goto("/semana?etapa=planejar");
+  const body = await page.locator(".semana-next .next-step__body").boundingBox();
+  const actions = await page.locator(".semana-next .next-step__actions").boundingBox();
+  expect(actions!.y).toBeGreaterThanOrEqual(body!.y + body!.height);
+  const tops = await page.locator(".steps__item").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  await audit(page, info, "planejar");
+});
+
+test("Limpar identifica cada tarefa e permite passar todas", async ({ page }, info) => {
+  const state = await mockWeek(page, { ...WEEK, left_open: [task(8, "Marcar dentista", "2026-10-20"), task(9, "Ligar para a tia", "2026-10-23")] });
+  await page.goto("/semana");
+  await expect(page.getByRole("button", { name: "Passar Marcar dentista para a semana que vem", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Deixar de lado Ligar para a tia", exact: true })).toBeVisible();
+  await audit(page, info, "limpar");
+  await page.getByRole("button", { name: "Passar todas para a semana que vem", exact: true }).click();
+  await expect.poll(() => state.changes).toEqual([{ changes: [
+    { task_id: 8, expected_revision: 1, planned_on: "2026-10-26" },
+    { task_id: 9, expected_revision: 1, planned_on: "2026-10-26" },
+  ] }]);
+});
+
+test("tarefa sem estimativa não aparece como semana vazia", async ({ page }) => {
+  const week = structuredClone(WEEK);
+  Object.assign(week.sheet, { planned_min: 0, planned_count: 1, unestimated_count: 1 });
+  week.sheet.days.forEach((day) => { day.planned_min = 0; day.areas = []; });
+  await mockWeek(page, week);
+  await page.goto("/semana");
+  await expect(page.getByText("Nenhuma tarefa planejada nesta semana.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("1 tarefa planejada sem estimativa.", { exact: true })).toBeVisible();
+});
+
+test("autorrelato mostra minutos e cobertura", async ({ page }) => {
+  const week = structuredClone(WEEK);
+  Object.assign(week.sheet, { actual_min: 45, reported_count: 1, done_count: 3 });
+  await mockWeek(page, week);
+  await page.goto("/semana");
+  const numbers = page.getByRole("region", { name: "Em números" });
+  await expect(numbers).toContainText("Minutos informados por você");
+  await expect(numbers).toContainText("45 min");
+  await expect(numbers).toContainText("1 de 3 tarefas feitas");
+});
+
+test("metas mostram a soma e explicam a capacidade ausente", async ({ page }) => {
+  const week = structuredClone(WEEK);
+  Object.assign(week.sheet, { next_goal_minutes: 720, next_goal_missing_count: 0, calendar_connected: false });
+  await mockWeek(page, week);
+  await page.goto("/semana");
+  const nextWeek = page.getByRole("region", { name: "Semana que vem" });
+  await expect(nextWeek).toContainText("Metas pedem 12 h por semana.");
+  await expect(nextWeek).toContainText("Falta conectar o Google Agenda para comparar com o tempo disponível.");
+});
+
 async function mockWeek(page: Page, week: Week = WEEK) {
+  // Mesmo limite de fetch usado em dinheiro.spec; os erros chegam ao cliente sem erro de recurso do Chromium.
+  await page.context().addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await original(input, init);
+      const status = response.headers.get("x-mock-status");
+      return status ? new Response(await response.text(), { status: Number(status), headers: { "content-type": "application/json" } }) : response;
+    };
+  });
   await page.clock.setFixedTime(new Date("2026-10-24T08:40:00-03:00"));
   const state = { week: structuredClone(week), puts: [] as Record<string, unknown>[], changes: [] as unknown[] };
-  await page.route("**/api/rituals/weeks/*", (route) => {
+  await page.context().route("**/api/rituals/weeks/*", (route) => {
     if (route.request().method() === "GET") return route.fulfill({ json: state.week });
     const body = route.request().postDataJSON() as Record<string, unknown>;
     state.puts.push(body);
     const previous = state.week.review as { revision: number; answers: object } | null;
+    if (body.expected_revision !== (previous?.revision ?? 0)) {
+      return route.fulfill({ headers: { "x-mock-status": "409" }, json: { code: "revision_conflict", message: "A revisão mudou." } });
+    }
     const review = {
       week_start: "2026-10-19", mode: body.mode, step: body.step,
       answers: { ...previous?.answers, ...(body.answers as object) },

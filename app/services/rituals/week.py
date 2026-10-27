@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.db import write_tx
 from app.errors import api_error
 from app.services.goals import store
-from app.services.goals.fit import pauses_for, progress_at
+from app.services.goals.fit import effort, pauses_for, progress_at
 from app.services.money.invoices import get_invoice, month_date
 from app.services.money.limits import month_limits
 from app.services.rituals.calendar import bill_occurs, invoice_dates, list_bills
@@ -92,7 +92,8 @@ def _local(value: str) -> date:
 def _tasks(con: sqlite3.Connection, start: date) -> list[TaskFact]:
     last = start + timedelta(days=13)
     rows = con.execute(
-        "SELECT t.planned_on,t.estimate_min,t.state,t.done_at,a.name AS area FROM task t"
+        "SELECT t.planned_on,t.estimate_min,t.actual_min,t.state,t.done_at,a.name AS area"
+        " FROM task t"
         " LEFT JOIN life_area a ON a.id=t.area_id"
         " WHERE t.planned_on BETWEEN ? AND ? OR (t.done_at >= ? AND t.done_at < ?)",
         (
@@ -106,6 +107,7 @@ def _tasks(con: sqlite3.Connection, start: date) -> list[TaskFact]:
         TaskFact(
             planned_on=date.fromisoformat(row["planned_on"]) if row["planned_on"] else None,
             estimate_min=row["estimate_min"],
+            actual_min=row["actual_min"],
             state=row["state"],
             done_on=_local(row["done_at"]) if row["done_at"] else None,
             area=row["area"],
@@ -140,12 +142,13 @@ def _limits(con: sqlite3.Connection, month: str) -> list[LimitFact]:
     ]
 
 
-def _goals(con: sqlite3.Connection, today: date) -> list[GoalFact]:
+def _goals(con: sqlite3.Connection, today: date, next_start: date) -> list[GoalFact]:
     result = []
     for goal in store.list_goals(con, None, "ativa"):
         pace = goal_pace(goal, today, progress_at(con, goal, today), pauses_for(con, goal.id))
         difference = None if pace.difference is None else str(pace.difference)
-        result.append(GoalFact(goal.title, pace.status, difference))
+        minutes = effort(goal, next_start, next_start + timedelta(days=6), pauses_for(con, goal.id))
+        result.append(GoalFact(goal.title, pace.status, difference, minutes))
     return result
 
 
@@ -210,7 +213,7 @@ def build_sheet(
             HabitFact(item["name"], item["strength"], item["paused"])
             for item in list_habits(con, today)
         ],
-        goals=_goals(con, today),
+        goals=_goals(con, today, start + timedelta(days=7)),
         dues=_dues(con, today),
     )
 

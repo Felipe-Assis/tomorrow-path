@@ -44,6 +44,7 @@ export function Numbers({ view }: { view: WeekView }) {
           <li>{key ? <Glyph name={`classe-${key}` as GlyphName} /> : <Icon name="tempo" />}<span>{top.name ?? "Sem área"} planejado</span><span className="semana-rows__val">{formatMinutes(top.minutes)}</span></li>
         )}
         <li><Icon name="feito" /><span>{current ? "Feitos até agora" : "Feitos na semana"}</span><span className="semana-rows__val">{sheet.done_count}</span></li>
+        {sheet.done_count > 0 && <li><Icon name="tempo" /><span>Minutos informados por você<br />{sheet.reported_count} de {sheet.done_count} tarefas feitas</span><span className="semana-rows__val">{sheet.reported_count ? formatMinutes(sheet.actual_min) : "Sem relato"}</span></li>}
         <li><Icon name="gasto" /><span>{current ? "Saídas até agora" : "Saídas na semana"}</span><span className="semana-rows__val">{money(sheet.spent_cents)}</span></li>
         {sheet.pending_cents > 0 && <li><Icon name="atencao" /><span>Saídas a revisar</span><span className="semana-rows__val">{money(sheet.pending_cents)}</span></li>}
       </ul>
@@ -76,8 +77,6 @@ export function Habits({ view }: { view: WeekView }) {
 export function NextWeek({ view }: { view: WeekView }) {
   const days = view.sheet.next_days;
   const planned = days.reduce((sum, day) => sum + day.planned_min, 0);
-  const behind = view.sheet.goals.filter((goal) => goal.status === "atras_do_ritmo");
-  const paced = view.sheet.goals.filter((goal) => goal.status === "no_ritmo" || goal.status === "a_frente");
   return (
     <section className="apoio__item" aria-labelledby="semana-que-vem">
       <h2 id="semana-que-vem">Semana que vem</h2>
@@ -95,9 +94,15 @@ export function NextWeek({ view }: { view: WeekView }) {
         {days.some((day) => day.dues.includes("fatura_vence")) && " A fatura vence nesta semana."}
       </p>
       <p className="support__fit">
-        {behind.length
-          ? behind.map((goal) => <span key={goal.title} className="status-pill status-pill--attention"><Icon name="atencao" />{goal.title} atrás do ritmo</span>)
-          : paced.length ? <span className="status-pill status-pill--progress"><Icon name="concluido" />Metas no ritmo</span> : null}
+        {view.sheet.goals.length > 0 && <>
+          {view.sheet.next_goal_minutes == null
+            ? `Falta informar o tempo de ${view.sheet.next_goal_missing_count} ${view.sheet.next_goal_missing_count === 1 ? "meta" : "metas"}.`
+            : `Metas pedem ${formatMinutes(view.sheet.next_goal_minutes)} por semana.`}
+          {view.sheet.calendar_connected
+            ? " Consulte em Metas o tempo disponível para elas."
+            : " Falta conectar o Google Agenda para comparar com o tempo disponível."}
+          {" "}
+        </>}
         <Link className="support__more" to="/metas">Ver em Metas</Link>
       </p>
     </section>

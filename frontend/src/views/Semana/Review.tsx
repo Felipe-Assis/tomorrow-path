@@ -3,10 +3,11 @@
 // rascunho, e a tela volta a ele ao abrir.
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import Button, { ButtonLink } from "../../components/Button";
 import { hm } from "../Hoje/model";
-import { changeTasks, refreshWeek, saveReview, weekKey } from "./api";
+import { changeTasks, getWeek, refreshWeek, saveReview, weekKey } from "./api";
 import { Icon } from "./icons";
 import { addDays, dayLong, STEPS, stepCard, type ReviewIn, type Step, type WeekView } from "./model";
 
@@ -35,10 +36,11 @@ function Leftovers({ view, onNotice }: { view: WeekView; onNotice: (text: string
   const client = useQueryClient();
   const nextMonday = addDays(view.week_start, 7);
   const change = useMutation({
-    mutationFn: ({ id, revision, drop }: { id: number; revision: number; drop: boolean; title: string }) =>
-      changeTasks([drop ? { task_id: id, expected_revision: revision, state: "largada" } : { task_id: id, expected_revision: revision, planned_on: nextMonday }]),
+    mutationFn: ({ tasks, drop }: { tasks: WeekView["left_open"]; drop: boolean }) =>
+      changeTasks(tasks.map(({ id, revision }) => drop ? { task_id: id, expected_revision: revision, state: "largada" } : { task_id: id, expected_revision: revision, planned_on: nextMonday })),
     onSuccess: async (_, input) => {
-      onNotice(input.drop ? `${input.title} foi deixada de lado.` : `${input.title} vai para ${dayLong(nextMonday).toLowerCase()}.`);
+      const moved = input.tasks.length === 1 ? `${input.tasks[0].title} vai` : `${input.tasks.length} tarefas vão`;
+      onNotice(input.drop ? `${input.tasks[0].title} foi deixada de lado.` : `${moved} para ${dayLong(nextMonday).toLowerCase()}.`);
       await refreshWeek(client);
     },
     onError: () => void refreshWeek(client),
@@ -46,15 +48,16 @@ function Leftovers({ view, onNotice }: { view: WeekView; onNotice: (text: string
   if (!view.left_open.length) return null;
   return (
     <>
+      {view.left_open.length > 1 && <Button disabled={change.isPending} onClick={() => change.mutate({ tasks: view.left_open, drop: false })}>Passar todas para a semana que vem</Button>}
       <ul className="leftovers">
         {view.left_open.map((task) => (
           <li key={task.id} className="leftovers__row">
             <span className="leftovers__title">{task.title}</span>
             <span className="leftovers__actions">
-              <Button disabled={change.isPending} onClick={() => change.mutate({ id: task.id, revision: task.revision, drop: false, title: task.title })}>
+              <Button aria-label={`Passar ${task.title} para a semana que vem`} disabled={change.isPending} onClick={() => change.mutate({ tasks: [task], drop: false })}>
                 Para a semana que vem
               </Button>
-              <Button variant="ghost" disabled={change.isPending} onClick={() => change.mutate({ id: task.id, revision: task.revision, drop: true, title: task.title })}>
+              <Button variant="ghost" aria-label={`Deixar de lado ${task.title}`} disabled={change.isPending} onClick={() => change.mutate({ tasks: [task], drop: true })}>
                 Deixar de lado
               </Button>
             </span>
@@ -74,27 +77,45 @@ const FIELDS: Partial<Record<Screen, { key: Step; label: string }>> = {
 
 export default function Review({ view, screen, onScreen }: { view: WeekView; screen: Screen; onScreen: (screen: Screen) => void }) {
   const client = useQueryClient();
+  const navigate = useNavigate();
   const title = useRef<HTMLHeadingElement>(null);
-  const [answers, setAnswers] = useState<Record<string, string>>(() => ({ ...view.review?.answers }));
+  const [base, setBase] = useState(view.review);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [conflicts, setConflicts] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const save = useMutation({
-    mutationFn: ({ body }: { body: ReviewIn; to: Screen }) => saveReview(view.week_start, body),
-    onSuccess: async (_, { to }) => {
+    mutationFn: ({ body }: { body: ReviewIn; to: Screen; limits: boolean }) => saveReview(view.week_start, body),
+    onSuccess: async (saved, { to, limits }) => {
+      setBase(saved);
+      setAnswers({});
+      setConflicts([]);
       await client.invalidateQueries({ queryKey: weekKey(view.week_start) });
+      if (limits) { navigate("/dinheiro/limites"); return; }
       onScreen(to);
       setNotice(to === "fim" ? "Revisão da semana concluída." : "");
       // O botão que tinha o foco pode sumir com a troca de fase: o foco vai para o título do cartão.
       requestAnimationFrame(() => title.current?.focus());
     },
-    onError: () => void client.invalidateQueries({ queryKey: weekKey(view.week_start) }),
+    onError: async (error) => {
+      if (!(error instanceof ApiError) || error.status !== 409) return;
+      try {
+        const latest = await getWeek(view.week_start);
+        // A revisão base pertence ao rascunho, nunca ao GET que atualiza os números da tela.
+        setConflicts(Object.keys(answers).filter((key) =>
+          (base?.answers[key] ?? "") !== (latest.review?.answers[key] ?? "")
+          && answers[key] !== (latest.review?.answers[key] ?? "")));
+        setBase(latest.review);
+        client.setQueryData(weekKey(view.week_start), latest);
+      } catch { /* A revisão base permanece antiga; tentar novamente continua protegido pelo 409. */ }
+    },
   });
 
-  function go(to: Screen, finish = false) {
-    if (save.isPending) return;
+  function go(to: Screen, finish = false, limits = false) {
+    if (save.isPending || conflicts.length) return;
     const mode = to === "curta" || (screen === "curta" && finish) ? "curta" : "completa";
     const step: Step = to === "curta" || to === "fim" ? (screen === "curta" || screen === "fim" ? "rever" : screen) : to;
     const kept = Object.fromEntries(Object.entries(answers).filter(([key]) => key === "limpar" || key === "rever" || key === "planejar")) as ReviewIn["answers"];
-    save.mutate({ body: { expected_revision: view.review?.revision ?? 0, mode, step, answers: kept, finish }, to: finish ? "fim" : to });
+    save.mutate({ body: { expected_revision: base?.revision ?? 0, mode, step, answers: kept, finish }, to: finish ? "fim" : to, limits });
   }
 
   const future = view.week_start > view.current_week;
@@ -117,7 +138,7 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
   else if (screen === "limpar") actions = <><Button variant="primary" onClick={() => go("rever")}>Seguir para rever</Button>{short}</>;
   else if (screen === "rever") {
     actions = over
-      ? <><ButtonLink variant="primary" to={`/dinheiro/limites`}>Rever {over.category.toLowerCase()}</ButtonLink><Button onClick={() => go("planejar")}>Seguir para planejar</Button>{short}</>
+      ? <><ButtonLink variant="primary" to="/dinheiro/limites" aria-disabled={save.isPending || conflicts.length > 0} onClick={(event) => { event.preventDefault(); go("rever", false, true); }}>Rever {over.category.toLowerCase()}</ButtonLink><Button onClick={() => go("planejar")}>Seguir para planejar</Button>{short}</>
       : <><Button variant="primary" onClick={() => go("planejar")}>Seguir para planejar</Button>{short}</>;
   } else if (screen === "planejar") actions = <><Button variant="primary" onClick={() => go("planejar", true)}>Concluir a revisão</Button><Button variant="ghost" onClick={() => go("rever")}>Voltar para rever</Button></>;
   else if (screen === "curta") actions = <><Button variant="primary" onClick={() => go("curta", true)}>Concluir a versão curta</Button><Button variant="ghost" onClick={() => go("limpar")}>Fazer a revisão completa</Button></>;
@@ -134,15 +155,26 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
         {field && !future && (
           <label className="field semana-field">
             <span className="field__label">{field.label}</span>
-            <textarea className="field__control" rows={2} maxLength={500} value={answers[field.key] ?? ""}
-              onChange={(event) => setAnswers({ ...answers, [field.key]: event.target.value })} />
+            <textarea className="field__control" rows={2} maxLength={500} disabled={save.isPending} value={answers[field.key] ?? base?.answers[field.key] ?? ""}
+              onChange={(event) => setAnswers((current) => {
+                const next = { ...current };
+                if (event.target.value === (base?.answers[field.key] ?? "")) delete next[field.key];
+                else next[field.key] = event.target.value;
+                return next;
+              })} />
           </label>
         )}
         {save.isError && (
           <p className="next-step__meta" role="alert">
-            {conflict ? "A revisão mudou em outra tela. Os dados foram atualizados. Tente de novo." : "A revisão não foi gravada. Tente de novo."}
+            {conflict ? "A revisão mudou em outra tela. Confira as respostas antes de tentar de novo." : "A revisão não foi gravada. Tente de novo."}
           </p>
         )}
+        {conflicts.map((key) => <div key={key} className="semana-conflict" role="group" aria-label={`Resposta de ${key}`}>
+          <p>Resposta salva em outra tela</p><p>{base?.answers[key] || "Sem resposta."}</p>
+          <p>Sua resposta</p><p>{answers[key] || "Sem resposta."}</p>
+          <Button onClick={() => { setAnswers((current) => { const next = { ...current }; delete next[key]; return next; }); setConflicts((current) => current.filter((item) => item !== key)); }}>Usar a versão nova</Button>
+          <Button onClick={() => setConflicts((current) => current.filter((item) => item !== key))}>Manter a minha</Button>
+        </div>)}
       </div>
       {actions && (
         <div className="next-step__actions">
