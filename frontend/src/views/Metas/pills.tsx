@@ -2,10 +2,19 @@
 import { GoalIcon } from "./icons";
 import { hours, money, type Goal, type GoalFit } from "./model";
 
+/** Medida do resumo anual que conta cada unidade (WP 3.6; 03 §4.3). A API recusa outras combinações. */
+export function roomSource(unit: Goal["unit"]) {
+  if (unit === "livro") return { room: "reading", measure: "books_finished", name: "Reading Room" } as const;
+  if (unit === "pagina") return { room: "reading", measure: "pages_read", name: "Reading Room" } as const;
+  if (unit === "jogo") return { room: "gaming", measure: "games_finished", name: "Gaming Room" } as const;
+  if (unit === "minuto") return { room: "gaming", measure: "play_minutes", name: "Gaming Room" } as const;
+  return null;
+}
+
 export function goalRoom(goal: Goal): "reading-room" | "gaming-room" | "lista" | null {
   if (goal.progress_source === "lista") return "lista";
   if (goal.progress_source !== "sala") return null;
-  return goal.unit === "jogo" ? "gaming-room" : "reading-room";
+  return roomSource(goal.unit)?.room === "gaming" ? "gaming-room" : "reading-room";
 }
 
 /** A pílula do dinheiro do mês: veredito com a medida, ou o que falta para a conta. */

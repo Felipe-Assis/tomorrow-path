@@ -1,8 +1,8 @@
-// Apoio do Hoje (narrativa §3.1, zonas 4 a 7): tarefas, hábitos, dinheiro e salas, sem caixa.
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+// Apoio do Hoje (narrativa §3.1, zonas 4 a 7): tarefas, hábitos e dinheiro, sem caixa; salas em Rooms.tsx.
+import { useState, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ApiError, request } from "../../api/client";
+import { ApiError } from "../../api/client";
 import { useHabits, useMark } from "../Tempo/Habitos/api";
 import { percent, type Habit } from "../Tempo/Habitos/model";
 import { money } from "../Investimentos/model";
@@ -78,7 +78,7 @@ function habitState(habit: Habit, today: string): { text: string; icon: "feito" 
   return { text: "sem registro", icon: "sem-registro", pressed: false };
 }
 
-export function Habits({ today, title = "Hábitos" }: { today: string; title?: string }) {
+export function Habits({ today, title = "Hábitos", children }: { today: string; title?: string; children?: ReactNode }) {
   const habits = useHabits();
   const mark = useMark();
   const list = habits.data?.habits.filter((habit) => !habit.archived) ?? [];
@@ -106,6 +106,7 @@ export function Habits({ today, title = "Hábitos" }: { today: string; title?: s
         </ul>
       )}
       {mark.isError && <p className="hoje-muted" role="alert">A marca não foi gravada. Tente de novo.</p>}
+      {children}
     </section>
   );
 }
@@ -121,28 +122,6 @@ export function Money({ view }: { view: TodayView }) {
         </div>
       )) : <p className="hoje-muted">Nenhuma fatura fecha ou vence nestes dias.</p>}
       <Link className="ghost-link" to={`/mes/${view.date.slice(0, 7)}`}>Ver o mês</Link>
-    </section>
-  );
-}
-
-interface RoomDoor { room: "reading" | "gaming"; url: string; state: "open" | "closed"; checked_at: string }
-
-export function Rooms() {
-  const doors = useQuery({ queryKey: ["rooms", "doors"], queryFn: () => request<RoomDoor[]>("/api/rooms"), retry: false });
-  const names = { reading: "Reading Room", gaming: "Gaming Room" };
-  return (
-    <section className="support__block" aria-labelledby="h-salas">
-      <h2 id="h-salas">Salas</h2>
-      {doors.isPending && <p className="hoje-muted">Conferindo as salas…</p>}
-      {doors.isError && <p className="hoje-muted">Não foi possível conferir as salas agora.</p>}
-      {doors.data?.map((door) => (
-        <div className="hoje-row" key={door.room}>
-          <span className="hoje-row__name">{names[door.room]}</span>
-          <span className={door.state === "open" ? "status-pill status-pill--done" : "status-pill status-pill--neutral"}>
-            <Glyph name={door.state === "open" ? "feito" : "sem-registro"} />{door.state === "open" ? "Sala aberta" : "Sala fechada"}</span>
-        </div>
-      ))}
-      <Link className="ghost-link" to="/salas">Ver as salas</Link>
     </section>
   );
 }

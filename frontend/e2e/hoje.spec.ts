@@ -1,6 +1,7 @@
 // Hoje, Encerramento e volta (WP 2.5) com os dados fictícios de dados-do-dia.md (24/10/2026).
 // A agenda do Google chega na 2.1: a agenda simulada do apêndice entra por page.route.
 import AxeBuilder from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
@@ -57,7 +58,7 @@ async function audit(page: Page, label: string, mobile: boolean) {
     await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.filter((item) => ["serious", "critical"].includes(item.impact ?? "")).map((item) => item.id), `${label} ${theme}`).toEqual([]);
-    await page.screenshot({ path: `../tmp/2.5-${label}-${mobile ? "390" : "1440"}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`${label}-${mobile ? "390" : "1440"}-${theme}.png`), fullPage: true });
   }
   const width = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(width[0], `${label}: rolagem horizontal`).toBeLessThanOrEqual(width[1]);
@@ -380,4 +381,102 @@ test("encerramento aplica amanhã, outro dia e deixar de lado de uma vez e reabr
   // Reabrir não desfaz tarefa sem avisar (03 §6): diz o que voltou e o que ficou.
   await expect(page.locator(".hoje-toast")).toContainText("Dia reaberto. As 2 tarefas voltaram para hoje. Responder orçamento do eletricista mudou depois do encerramento e ficou como está.");
   await expect(main.getByRole("button", { name: "Encerrar o dia" })).toBeFocused();
+});
+
+// Salas no Hoje (WP 3.6): o resumo em cache da 3.5 é simulado; as salas nunca são chamadas.
+const example = (room: string) => JSON.parse(readFileSync(`../docs/contracts/examples/${room}.json`, "utf8"));
+const summary = (room: "reading" | "gaming", state: string, payload: unknown) => ({
+  room, reader_id: room === "reading" ? 1 : null, year: 2026, state,
+  title: state === "closed" ? "Sala fechada" : null,
+  message: state === "closed" ? "O Gaming Room não está rodando." : null,
+  last_consultation: payload ? "última consulta ontem às 22:10" : null, fetched_at: payload ? "2026-10-24T01:10:00Z" : null,
+  last_attempt_at: "2026-10-24T11:40:00Z", error_code: state === "closed" ? "room_unavailable" : null, stale: state !== "open", payload,
+});
+const READING_GOAL = {
+  id: 77, area_id: 1, title: "Ler 24 livros", reason: null, unit: "livro", target: "24", initial_value: "0", start_date: "2026-01-01",
+  pace: null, period_days: null, tolerance: "1", due_date: "2026-12-31", remaining_minutes: null, remaining_cents: null,
+  effort_minutes: 240, contribution_cents: null, progress_source: "sala", state: "ativa", revision: 3,
+};
+
+async function mockRooms(page: Page, reading: unknown, gaming: unknown) {
+  await page.route("**/api/rooms/*/refresh*", (route) => {
+    const room = new URL(route.request().url()).pathname.split("/")[3];
+    const body = room === "reading" ? reading : gaming;
+    return typeof body === "string" ? route.fulfill({ body }) : route.fulfill({ json: body });
+  });
+}
+
+test("salas no Hoje: refresh tardio atualiza a contagem da meta", async ({ page }) => {
+  await mockDay(page, APPENDIX, "08:40");
+  await mockRooms(page, summary("reading", "open", example("reading")), summary("gaming", "open", example("gaming")));
+  let current = "19";
+  let release!: () => void;
+  const pendingRefresh = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/rooms/reading/refresh*", async (route) => {
+    await pendingRefresh;
+    current = "20";
+    const payload = example("reading");
+    payload.generated_at = "2026-10-24T12:00:00Z";
+    payload.year.measures.find((measure: { key: string }) => measure.key === "books_finished").value = 20;
+    await route.fulfill({ json: summary("reading", "open", payload) });
+  });
+  await page.route("**/api/goals", (route) => route.fulfill({ json: [READING_GOAL] }));
+  await page.route("**/api/goals/77/fit*", (route) => route.fulfill({ json: { goal_id: 77, pace: { status: "no_ritmo", current, expected: "19.5", recalculation_required: false } } }));
+  await page.goto("/hoje");
+  try {
+    await expect(page.locator(".hoje-goal__num")).toHaveText("19 de 24");
+  } finally {
+    release();
+  }
+  await expect(page.locator(".hoje-goal__num")).toHaveText("20 de 24");
+});
+
+test("salas no Hoje: Grande Sertão 62%, Silksong 18 h com a sala fechada e a meta de leitura", async ({ page }, info) => {
+  await mockDay(page, APPENDIX, "08:40");
+  await mockRooms(page, summary("reading", "open", example("reading")), summary("gaming", "closed", example("gaming")));
+  await page.route("**/api/goals", (route) => route.fulfill({ json: [READING_GOAL, { ...READING_GOAL, id: 78, title: "Meta manual", progress_source: "manual" }] }));
+  await page.route("**/api/goals/77/fit*", (route) => route.fulfill({ json: { goal_id: 77, pace: { status: "no_ritmo", current: "19", expected: "19.5", recalculation_required: false } } }));
+  await page.goto("/hoje");
+  const block = page.locator("section[aria-labelledby=h-salas]");
+  const reading = block.getByRole("link", { name: /^Grande Sertão: Veredas\s*, 62% lido\s*, Reading Room\s*\. Abrir Salas$/ });
+  await expect(reading).toContainText("Grande Sertão: Veredas");
+  await expect(reading).toContainText("62%");
+  const gaming = block.getByRole("link", { name: /^Hollow Knight: Silksong\s*, 18 horas\s*, Gaming Room\s*, Sala fechada\s*\. Abrir Salas$/ });
+  await expect(gaming).toContainText("18 h");
+  await expect(gaming.locator(".status-pill")).toHaveText(/^,?\s*Sala fechada$/);
+  // Horas de leitura e de jogo não se somam: só o número de cada sala, com o nome da sala.
+  await expect(block).not.toContainText("Horas");
+  const goal = page.locator("section[aria-labelledby=h-habitos]").getByRole("link", { name: /Ler 24 livros/ });
+  await expect(goal).toContainText("19 de 24");
+  await expect(goal.locator(".status-pill")).toHaveText("No ritmo");
+  await expect(goal.locator(".hoje-goal__marks i")).toHaveCount(24);
+  await expect(goal.locator(".hoje-goal__marks i.hoje-goal__ahead")).toHaveCount(5);
+  await expect(page.getByText("Meta manual")).toHaveCount(0);
+  await audit(page, "salas", info.project.name === "celular");
+  await reading.click();
+  await expect(page).toHaveURL(/\/salas$/);
+});
+
+test("sala indisponível não quebra o Hoje", async ({ page }, info) => {
+  await mockDay(page, APPENDIX, "08:40");
+  await mockRooms(page, summary("reading", "closed", null), summary("gaming", "incompatible", null));
+  await page.goto("/hoje");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hoje sobram 3 h 18.");
+  const block = page.locator("section[aria-labelledby=h-salas]");
+  await expect(block.getByRole("link", { name: /^Sem leitura do Reading Room ainda\.\s*, Reading Room\s*, Sala fechada\s*\. Abrir Salas$/ })).toBeVisible();
+  await expect(block.getByText("Versão incompatível")).toBeVisible();
+  await expect(block).not.toContainText(/0 ?(h|%)/);
+  await audit(page, "salas-fechadas", info.project.name === "celular");
+  // Resposta inválida da própria API (sem status de erro, para o console ficar limpo): o resto continua.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockDay(page, APPENDIX, "08:40");
+  await mockRooms(page, "invalid json", summary("gaming", "closed", example("gaming")));
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hoje sobram 3 h 18.");
+  await expect(block.getByText("Não foi possível conferir o Reading Room.")).toBeVisible();
+  await expect(block.getByRole("link", { name: /Hollow Knight: Silksong/ })).toBeVisible();
+  await mockRooms(page, "invalid json", "invalid json");
+  await page.reload();
+  await expect(block.getByText("Não foi possível conferir as salas agora.")).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=h-tarefas]")).toContainText("Pagar a conta de luz");
 });

@@ -406,3 +406,48 @@ for (const failure of ["conflict", "network"] as const) {
     expect(unexpected).toEqual([]);
   });
 }
+
+// WP 3.6: o "De onde vem" mostra o hábito ligado (draft metas-detalhe.html) e liga a meta ao resumo
+// anual da sala. A sala nunca é chamada: o vínculo e o refresh são simulados.
+test("detalhe: hábito ligado com a força e contar pelo Reading Room", async ({ page }, info) => {
+  const state = await mockGoals(page);
+  const link = { milestone_id: null, task_id: null, list_id: null, list_item_id: null, account_id: null, asset_id: null, room: null, room_year: null, measure: null, room_reader: null };
+  await page.route("**/api/time/habits", (route) => route.fulfill({ json: { date: "2026-10-24", habits: [
+    { id: 2, name: "Leitura antes de dormir", archived: false, paused: false, strength: 0.58, days: [] },
+  ] } }));
+  await page.route(/\/api\/goals\/1$/, (route) => route.fulfill({ json: {
+    ...state.goals[0], milestones: [], current_progress: null,
+    links: [{ ...link, id: 5, goal_id: 1, kind: "habito", habit_id: 2, role: "apoio" }],
+  } }));
+  await page.goto("/metas/1");
+  const source = page.locator("section[aria-labelledby=vem]");
+  await expect(source.locator("dl")).toContainText("Hábito ligadoLeitura antes de dormir, força 58%");
+  await expect(source.locator("dl")).toContainText("ContagemReading Room");
+  await expect(source.getByRole("button", { name: /Contar pelo/ })).toHaveCount(0);
+
+  const manual: Record<string, unknown> = { ...base, id: 9, area_id: 1, title: "Ler 30 livros", unit: "livro", target: "30", start_date: "2026-01-01", due_date: "2026-12-31", effort_minutes: 60 };
+  state.goals.push(manual as (typeof state.goals)[number]);
+  let posted: unknown = null;
+  let refreshed = 0;
+  await page.route(/\/api\/goals\/9$/, (route) => route.fulfill({ json: {
+    ...manual, links: [], milestones: [],
+    current_progress: posted ? { id: 1, goal_id: 9, observed_at: "2026-10-24T11:58:03Z", value: "19", unit: "livro", source: "sala", quality: "measured", source_key: "room", supersedes_id: null } : null,
+  } }));
+  await page.route("**/api/goals/9/links", (route) => {
+    posted = route.request().postDataJSON();
+    manual.progress_source = "sala";
+    return route.fulfill({ status: 201, json: { ...link, id: 6, goal_id: 9, kind: "resumo_sala", habit_id: null, role: "progresso", room: "reading", room_year: 2026, measure: "books_finished", room_reader: "1" } });
+  });
+  await page.route("**/api/rooms/reading/refresh*", (route) => { refreshed += 1; return route.fulfill({ json: { state: "open", payload: null } }); });
+  await page.goto("/metas/9");
+  const button = source.getByRole("button", { name: "Contar pelo Reading Room" });
+  await expect(button).toBeVisible();
+  await checkScreen(page, info.project.name);
+  await button.click();
+  await expect.poll(() => posted).toEqual({ kind: "resumo_sala", room: "reading", measure: "books_finished", role: "progresso" });
+  await expect(button).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "De onde vem" })).toBeFocused();
+  await expect(source.locator("dl")).toContainText("ContagemReading Room");
+  expect(refreshed).toBeGreaterThan(0);
+  await page.screenshot({ path: info.outputPath("metas-detalhe-sala.png"), fullPage: true });
+});

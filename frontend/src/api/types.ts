@@ -3277,7 +3277,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "tarefa" | "habito" | "lista" | "item_lista" | "investimento";
+            kind: "tarefa" | "habito" | "lista" | "item_lista" | "investimento" | "resumo_sala";
             /** Task Id */
             task_id?: number | null;
             /** Habit Id */
@@ -3290,6 +3290,12 @@ export interface components {
             account_id?: number | null;
             /** Asset Id */
             asset_id?: number | null;
+            /** Room */
+            room?: ("reading" | "gaming") | null;
+            /** Room Year */
+            room_year?: number | null;
+            /** Measure */
+            measure?: ("books_finished" | "pages_read" | "games_finished" | "play_minutes") | null;
             /**
              * Role
              * @default apoio
@@ -3300,6 +3306,8 @@ export interface components {
             id: number;
             /** Goal Id */
             goal_id: number;
+            /** Room Reader */
+            room_reader?: string | null;
         };
         /** LinkCreate */
         LinkCreate: {
@@ -3309,7 +3317,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "tarefa" | "habito" | "lista" | "item_lista" | "investimento";
+            kind: "tarefa" | "habito" | "lista" | "item_lista" | "investimento" | "resumo_sala";
             /** Task Id */
             task_id?: number | null;
             /** Habit Id */
@@ -3322,6 +3330,12 @@ export interface components {
             account_id?: number | null;
             /** Asset Id */
             asset_id?: number | null;
+            /** Room */
+            room?: ("reading" | "gaming") | null;
+            /** Room Year */
+            room_year?: number | null;
+            /** Measure */
+            measure?: ("books_finished" | "pages_read" | "games_finished" | "play_minutes") | null;
             /**
              * Role
              * @default apoio

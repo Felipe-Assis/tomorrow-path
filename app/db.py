@@ -26,7 +26,8 @@ _MIGRATIONS = [
     (17, _PENDING / "goal_investments.sql"),
     (18, _PENDING / "sleep.sql"),
     (19, _PENDING / "day_close.sql"),
-    (20, _PENDING / "weekly_review.sql"),
+    (20, _PENDING / "room_goals.sql"),
+    (21, _PENDING / "weekly_review.sql"),
 ]
 
 
