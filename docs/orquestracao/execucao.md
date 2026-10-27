@@ -65,3 +65,4 @@ Pendências abertas:
 - 3.7 integrada após corrigir médios e baixos de código e os médios de design, com regressões; decisões 45 e 46 em 06; capturas de e2e passaram a usar outputPath.
 - 3.6 integrada após corrigir 2 altos, 2 médios e 1 baixo com regressões; sem segunda revisão.
 - 2.10 integrada após corrigir 3 médios de código, o médio de design e os baixos, com regressões; aviso BSD-2 do SunCalc no dist.
+- 2.7 integrada após corrigir 1 alto e 3 médios de código e os médios de design; no caminho, corrigidas duas corridas reais de foco/estado (folha compartilhada em Metas/Sheet.tsx e GoalForm reabrindo vazio).
