@@ -8,7 +8,7 @@ from decimal import Decimal
 from pydantic import BaseModel
 
 from app.errors import api_error
-from app.services.goals import store
+from app.services.goals import room_progress, store
 from app.services.money.installments import list_installments
 from app.services.settings import get_settings
 from app.services.time import sleep
@@ -61,8 +61,14 @@ def progress_at(con: sqlite3.Connection, goal: Goal, as_of: date) -> Decimal | N
     observations = [
         dict(row)
         for row in con.execute(
-            "SELECT * FROM goal_progress WHERE goal_id=? AND source=?",
-            (goal.id, goal.progress_source),
+            "SELECT * FROM goal_progress WHERE goal_id=? AND source=? "
+            "AND (? != 'sala' OR source_key GLOB ?)",
+            (
+                goal.id,
+                goal.progress_source,
+                goal.progress_source,
+                room_progress.source_pattern(con, goal.id),
+            ),
         )
         if datetime.fromisoformat(row["observed_at"]).astimezone(FUSO).date() <= as_of
     ]

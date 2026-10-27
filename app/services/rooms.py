@@ -7,6 +7,7 @@ import httpx
 from pydantic import BaseModel
 
 from app.db import write_tx
+from app.services.goals import room_progress
 from core.integrations.rooms import RoomState, RoomSummary, fetch_summary
 from core.integrations.rooms_probe import Room
 
@@ -161,6 +162,7 @@ async def refresh_summary(
                     *key,
                 ),
             )
+            room_progress.observe_summary(con, *key, result.payload)
         else:
             con.execute(
                 "UPDATE room_summary_cache SET last_error_code=? "

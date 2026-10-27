@@ -200,3 +200,52 @@ export function closeHeadline(openCount: number, closedAt: string | null): strin
 }
 
 export { addDays, formatMinutes, plural };
+
+// Bloco Salas (WP 3.6): título e um número por sala, como no draft hoje.html (decisão 5).
+// O número só aparece quando a sala mediu; desconhecido nunca vira 0 (03 §4.3; 04 §3.6).
+interface RoomMeasure { key: string; value: number | null; unit: string; quality: string }
+export interface RoomSummaryView {
+  state: "open" | "closed" | "incompatible" | "error" | "reader_not_found" | "unknown";
+  title: string | null;
+  payload: { now: { title: string; measures: RoomMeasure[] }[] } | null;
+}
+/** `spoken` é o número por extenso para o leitor de tela ("62% lido", "18 horas"); a tela mostra `value`. */
+export interface RoomCard { title: string | null; value: string | null; spoken: string | null; pill: string | null; empty?: string }
+
+const ROOM_NAMES = { reading: "Reading Room", gaming: "Gaming Room" } as const;
+const PILLS: Partial<Record<RoomSummaryView["state"], string>> = {
+  closed: "Sala fechada", incompatible: "Versão incompatível", error: "Sala com erro", reader_not_found: "Leitor não encontrado",
+};
+
+function spokenHours(minutes: number): string {
+  if (minutes % 60) return formatMinutes(minutes);
+  const h = minutes / 60;
+  return `${h} ${h === 1 ? "hora" : "horas"}`;
+}
+
+export function roomCard(room: "reading" | "gaming", summary: RoomSummaryView): RoomCard {
+  const pill = PILLS[summary.state] ?? null;
+  const item = summary.payload?.now[0];
+  if (!item) {
+    const empty = summary.payload ? (room === "reading" ? "Nenhum livro em andamento." : "Nenhum jogo em andamento.") : `Sem leitura do ${ROOM_NAMES[room]} ainda.`;
+    return { title: null, value: null, spoken: null, pill, empty };
+  }
+  const measure = item.measures.find((each) => each.key === (room === "reading" ? "progress" : "playtime") && each.value !== null);
+  let value: string | null = null;
+  let spoken: string | null = null;
+  if (measure && room === "reading") {
+    value = `${Math.round(Number(measure.value) * 100)}%`;
+    spoken = `${value} lido`;
+  } else if (measure) {
+    value = formatMinutes(Number(measure.value));
+    spoken = spokenHours(Number(measure.value));
+  }
+  return { title: item.title, value, spoken, pill };
+}
+
+/** Uma marca por unidade, como no draft ("Ler 24 livros"); acima de 40 ou com fração, sem marcas. */
+export function goalMarks(target: string, current: string | null): { done: number; total: number } | null {
+  const total = Number(target);
+  if (!Number.isInteger(total) || total < 1 || total > 40) return null;
+  return { done: Math.max(0, Math.min(total, Math.floor(Number(current ?? 0)))), total };
+}

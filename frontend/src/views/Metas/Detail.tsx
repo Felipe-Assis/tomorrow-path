@@ -15,7 +15,7 @@ import { goalKeys, lastEvent, useAreas, useGoal, useGoals, useHistory, useWeekFi
 import DocTitle from "./DocTitle";
 import GoalForm, { parseNumber } from "./GoalForm";
 import { GoalIcon } from "./icons";
-import { goalRoom, moneyPill, timePill } from "./pills";
+import { goalRoom, moneyPill, roomSource, timePill } from "./pills";
 import Path from "./Path";
 import Sheet, { closeSheet } from "./Sheet";
 import {
@@ -25,6 +25,8 @@ import {
 import "./Kit.css";
 import "./Metas.css";
 import useNarrow from "./useNarrow";
+import { useHabits } from "../Tempo/Habitos/api";
+import { percent } from "../Tempo/Habitos/model";
 
 type Summary = components["schemas"]["CachedSummary"];
 
@@ -74,6 +76,17 @@ function GoalDetailView({ id }: { id: number }) {
   const [recording, setRecording] = useState(false);
   const [undo, setUndo] = useState<{ text: string; state: Goal["state"]; revision: number } | null>(null);
   const nextTitle = useRef<HTMLHeadingElement>(null);
+  const sourceTitle = useRef<HTMLHeadingElement>(null);
+  const habits = useHabits();
+  // Ligar à sala (WP 3.6): o vínculo tira a contagem do cache, e uma consulta não forçada completa.
+  const linkRoom = useMutation({
+    mutationFn: async (target: NonNullable<ReturnType<typeof roomSource>> & { year: number }) => {
+      await postJson(`/api/goals/${id}/links`, { kind: "resumo_sala", room: target.room, measure: target.measure, role: "progresso" });
+      await postJson(`/api/rooms/${target.room}/refresh?year=${target.year}`).catch(() => null);
+    },
+    onSuccess: () => requestAnimationFrame(() => sourceTitle.current?.focus()),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: goalKeys.all }), client.invalidateQueries({ queryKey: ["rooms"] })]),
+  });
   const more = useRef<HTMLDetailsElement>(null);
 
   const change = useMutation({
@@ -116,6 +129,11 @@ function GoalDetailView({ id }: { id: number }) {
     .map((item) => ({ at: civilToday(new Date(item.observed_at)), value: Number(item.value) }));
   const reserve = settings.data?.reserve_goal_id === data.id;
   const now = summary.data?.payload?.now[0];
+  const habitLinks = data.links.filter((link) => link.kind === "habito");
+  const startYear = Number(data.start_date.slice(0, 4));
+  const countable = roomSource(data.unit);
+  const canLinkRoom = data.progress_source === "manual" && data.state === "ativa" && countable !== null
+    && (!data.due_date || Number(data.due_date.slice(0, 4)) === startYear);
   const focusNext = () => requestAnimationFrame(() => nextTitle.current?.focus());
   const setState = (state: Goal["state"], text: string) => change.mutate(
     { expected_revision: data.revision, state, operation_id: crypto.randomUUID() },
@@ -265,13 +283,24 @@ function GoalDetailView({ id }: { id: number }) {
           )}
         </section>
         <section className="apoio__item" aria-labelledby="vem">
-          <h2 id="vem">De onde vem</h2>
+          <h2 id="vem" ref={sourceTitle} tabIndex={-1}>De onde vem</h2>
           <dl className="rows">
             <div><dt>Contagem</dt><dd>{source}</dd></div>
+            {habitLinks.map((link) => {
+              const habit = habits.data?.habits.find((item) => item.id === link.habit_id);
+              return <div key={link.id}><dt>Hábito ligado</dt><dd>{habit ? `${habit.name}, ${habit.paused ? "pausado" : `força ${percent(habit.strength)}`}` : habits.isPending ? "carregando…" : "hábito indisponível"}</dd></div>;
+            })}
             {reserve && <div><dt>Reserva de emergência</dt><dd>a meta conta o guardado</dd></div>}
             <div><dt>Conta como no ritmo</dt><dd>{Number(data.tolerance) ? `até ${amountText(data.tolerance, data.unit)} ${unitWord(data.unit, Number(data.tolerance))} para cada lado`.trim() : "só no valor esperado"}</dd></div>
             <div><dt>Começou</dt><dd>{shortDate(data.start_date, today)}</dd></div>
           </dl>
+          {canLinkRoom && countable && (
+            <Button variant="ghost" aria-disabled={linkRoom.isPending || undefined}
+              onClick={() => { if (!linkRoom.isPending) linkRoom.mutate({ ...countable, year: startYear }); }}>
+              Contar pelo {countable.name}
+            </Button>
+          )}
+          {linkRoom.isError && <p className="muted" role="alert">Não foi possível ligar a meta ao {countable?.name ?? "resumo da sala"}. Tente de novo.</p>}
           {data.progress_source === "manual" && data.state === "ativa" && next.title !== "Registre o progresso quando avançar" && (
             <Button variant="ghost" onClick={() => setRecording(true)}>Registrar o progresso</Button>
           )}

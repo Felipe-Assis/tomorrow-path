@@ -13,6 +13,13 @@ const PATHS = {
   pausa: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
   fatura: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="M2 10h15M6 15h4M22 3v18"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  // Sala e meta (WP 3.6): sala-fechada do draft hoje.html; os estados da meta de views/Metas/icons.tsx.
+  "sala-fechada": '<path d="M6 20V9a6 6 0 0 1 12 0v11M3 20h18M14 13h.01"/>',
+  andamento: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>',
+  atencao: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/>',
+  circulo: '<circle cx="12" cy="12" r="8.5"/>',
+  concluido: '<circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 2.8 2.8L16 9.5"/>',
+  encerrado: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6"/>',
   "classe-casa": '<path d="M7 3h10l4 11H3ZM12 14v7M7 21h10"/>',
   "classe-trabalho": '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12c5 4 13 4 18 0M12 13v3"/>',
   "classe-pessoal": '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
