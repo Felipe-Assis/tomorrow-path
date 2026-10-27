@@ -114,7 +114,8 @@ export function DayLine({ view, now, blocks, label, foot, weatherAt }: { view: T
         {scale.map((hour) => <li key={hour} style={{ "--t": hour } as CSSProperties} className={hour % 4 === 1 ? "day-line__mark" : undefined}>
           {String(hour % 24).padStart(2, "0")}</li>)}
       </ol>
-      <div className="stage__foot">{foot}<SkyToday sky={sky} weather={weather} /><DemoNote sky={sky} /></div>
+      <DemoNote sky={sky} />
+      <div className="stage__foot">{foot}<SkyToday sky={sky} weather={weather} /></div>
     </section>
   );
 }
