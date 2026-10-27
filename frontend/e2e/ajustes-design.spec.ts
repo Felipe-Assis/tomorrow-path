@@ -47,16 +47,18 @@ test("fonte atrasada mostra subtítulo com origem em dia e ação para atualizar
 test("grupos segmentados indicam seleção com filete e peso nos dois temas", async ({ page }) => {
   await page.goto("/ajustes");
   for (const theme of ["Dia", "Noite"]) {
-    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    const option = page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(option).not.toHaveAttribute("aria-disabled", "true");
     for (const name of ["Tema", "Barra lateral", "Lado", "Formato da exportação"]) {
       const group = page.getByRole("group", { name, exact: true });
       expect(await group.evaluate(el => el.tagName)).toBe("FIELDSET");
       await expect(group.locator("legend")).toHaveText(name);
       const selected = group.locator('[aria-pressed="true"]');
       await expect(selected).toHaveCount(1);
-      const style = await selected.evaluate(el => ({ weight: getComputedStyle(el).fontWeight, shadow: getComputedStyle(el).boxShadow }));
-      expect(Number(style.weight)).toBeGreaterThanOrEqual(600);
-      expect(style.shadow).toContain("inset");
+      await expect.poll(() => selected.evaluate(el => Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(600);
+      await expect.poll(() => selected.evaluate(el => getComputedStyle(el).boxShadow)).toContain("inset");
     }
   }
 });

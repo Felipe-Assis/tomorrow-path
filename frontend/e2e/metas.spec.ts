@@ -148,6 +148,7 @@ for (const theme of ["light", "dark"] as const) {
 test("ajustar 2 h muda a manchete, mantém o foco e pode ser desfeito", async ({ page }, info) => {
   const state = await mockGoals(page);
   await page.goto("/metas");
+  await expect(page.getByRole("button", { name: "Ajustar 2 h" })).toBeVisible();
   if (info.project.name === "celular") {
     // No celular o próximo passo vem logo depois da manchete (decisão 15).
     const order = await page.locator("main .next-step, main .goals-stage").evaluateAll((items) => items.map((item) => item.className));
@@ -250,6 +251,9 @@ test("nova meta pela folha valida, envia o plano e mostra o estado honesto sem o
   await page.getByRole("button", { name: "Criar uma meta" }).click();
   const sheet = page.locator(".goal-sheet");
   await expect(sheet.getByRole("heading", { name: "Nova meta" })).toBeFocused();
+  // As áreas chegam em outra consulta; a criação usa a área escolhida, sem depender da corrida do GET.
+  await expect(sheet.getByLabel("Área da vida").locator('option[value="1"]')).toHaveCount(1);
+  await sheet.getByLabel("Área da vida").selectOption("1");
   await sheet.getByLabel("Meta", { exact: true }).fill("Ler 12 livros");
   await sheet.getByLabel("Conta em").selectOption("livro");
   await sheet.getByRole("button", { name: "Criar a meta" }).click();
