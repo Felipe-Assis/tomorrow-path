@@ -152,19 +152,47 @@ class Milestone(MilestoneCreate):
     revision: int
 
 
+RoomMeasure = Literal["books_finished", "pages_read", "games_finished", "play_minutes"]
+
+
 class LinkCreate(Model):
     milestone_id: Identifier | None = None
-    kind: Literal["tarefa", "habito", "lista", "item_lista", "investimento"]
+    kind: Literal["tarefa", "habito", "lista", "item_lista", "investimento", "resumo_sala"]
     task_id: Identifier | None = None
     habit_id: Identifier | None = None
     list_id: Identifier | None = None
     list_item_id: Identifier | None = None
     account_id: Identifier | None = None
     asset_id: Identifier | None = None
+    # Resumo anual de uma sala (03 §4.3); o leitor vem de Salas e o ano, por padrão, do início.
+    room: Literal["reading", "gaming"] | None = None
+    room_year: Annotated[int, Field(strict=True, ge=2000, le=2100)] | None = None
+    measure: RoomMeasure | None = None
     role: Literal["apoio", "progresso"] = "apoio"
 
     @model_validator(mode="after")
     def one_destination(self) -> Self:
+        room_fields = (self.room, self.room_year, self.measure)
+        if self.kind == "resumo_sala":
+            if (
+                self.room is None
+                or self.measure is None
+                or any(
+                    v is not None
+                    for v in (
+                        self.task_id,
+                        self.habit_id,
+                        self.list_id,
+                        self.list_item_id,
+                        self.account_id,
+                        self.asset_id,
+                    )
+                )
+            ):
+                raise ValueError("Informe a sala e a medida.")
+            return self
+        if any(value is not None for value in room_fields):
+            raise ValueError("Sala e medida exigem vínculo de resumo da sala.")
         if self.kind == "investimento":
             if (
                 self.account_id is None
@@ -192,6 +220,7 @@ class LinkCreate(Model):
 class Link(LinkCreate):
     id: int
     goal_id: int
+    room_reader: str | None = None
 
 
 class ProgressCreate(Model):

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.db import write_tx
 from app.errors import api_error
-from app.services.goals import portfolio_progress
+from app.services.goals import portfolio_progress, room_progress
 from core.goals import model as m
 from core.investments.decimals import format_decimal
 
@@ -292,7 +292,10 @@ def create_link(con: sqlite3.Connection, goal_id: int, body: m.LinkCreate) -> m.
                 value = getattr(body, field)
                 if value is not None:
                     row(con, table, value)
-            if body.kind == "investimento":
+            extra: dict[str, Any] = {}
+            if body.kind == "resumo_sala":
+                extra = room_progress.link_fields(con, plan, body)
+            elif body.kind == "investimento":
                 assert body.account_id is not None and body.asset_id is not None
                 portfolio_progress.validate_pair(
                     con,
@@ -318,11 +321,15 @@ def create_link(con: sqlite3.Connection, goal_id: int, body: m.LinkCreate) -> m.
                     raise api_error(
                         422, "incompatible_source", "A fonte não mede a unidade da meta."
                     )
-            key = insert(con, "goal_link", {"goal_id": goal_id, **body.model_dump(mode="json")})
+            key = insert(
+                con, "goal_link", {"goal_id": goal_id, **body.model_dump(mode="json"), **extra}
+            )
             result = m.Link.model_validate(row(con, "goal_link", key))
             if result.role == "progresso":
                 if result.kind == "investimento":
                     portfolio_progress.select_source(con, goal_id)
+                elif result.kind == "resumo_sala":
+                    room_progress.select_source(con, goal_id, result.id)
                 else:
                     snapshot_link(con, result)
             return result
@@ -338,6 +345,8 @@ def delete_link(con: sqlite3.Connection, goal_id: int, identifier: int) -> None:
         con.execute("DELETE FROM goal_link WHERE id=?", (identifier,))
         if link["kind"] == "investimento" and link["role"] == "progresso":
             portfolio_progress.select_source(con, goal_id)
+        elif link["kind"] == "resumo_sala":
+            room_progress.unlink(con, goal_id)
 
 
 def create_progress(
@@ -347,7 +356,7 @@ def create_progress(
         plan = row(con, "goal", goal_id)
         if body.source != "manual":
             raise api_error(422, "manual_only", "Registre observações manuais nesta rota.")
-        if body.source_key.startswith(("list:", "item:", "portfolio:", "unlinked:")):
+        if body.source_key.startswith(("list:", "item:", "portfolio:", "unlinked:", "room:")):
             raise api_error(422, "reserved_source_key", "Identificação reservada para listas.")
         if body.unit != plan["unit"]:
             raise api_error(422, "unit_mismatch", "A unidade deve ser a mesma da meta.")
