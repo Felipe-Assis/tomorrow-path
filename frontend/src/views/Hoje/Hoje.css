@@ -759,3 +759,151 @@
     max-width: none;
   }
 }
+
+/* --- Salas e meta da sala (WP 3.6): .media, .goal-line e .salas-grid do draft hoje.html, e a
+   .room-cover do ui-kit.css, sem mudança de valor. A cor da sala só no ponto e sobre a placa. */
+.status-pill--progress {
+  --pill-color: var(--status-progress);
+}
+.status-pill--attention {
+  --pill-color: var(--status-attention);
+}
+.hoje-rooms,
+.hoje-goals {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Duas capas lado a lado de 720 a 1399 px. No celular, uma por linha: lado a lado, a 390 px o título
+   quebrava em três linhas e a pílula da sala em duas. */
+@media (min-width: 720px) and (max-width: 1399px) {
+  .hoje-rooms {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    column-gap: var(--space-4);
+  }
+}
+.hoje-rooms > li {
+  min-width: 0;
+}
+/* Na coluna estreita do celular o estado da sala quebra linha em vez de alargar a página. */
+.hoje-media__meta .status-pill {
+  white-space: normal;
+}
+.hoje-media {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--target-min);
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-width) solid var(--border);
+  color: var(--fg);
+  text-decoration: none;
+}
+.hoje-media:hover .hoje-media__title {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.hoje-media--note {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.hoje-cover {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--cover-w, 44px);
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--room-plate);
+  /* Na Noite a placa quase some no fundo: o contorno desenha a capa nos dois temas. */
+  box-shadow: 0 0 0 var(--line-width) var(--border-strong);
+}
+.hoje-cover::after {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--room-on-plate);
+}
+@media (min-width: 1800px) {
+  .hoje-cover {
+    --cover-w: 64px;
+  }
+}
+.hoje-media__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hoje-media__title {
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+.hoje-media__empty {
+  color: var(--fg-muted);
+}
+.hoje-media__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.hoje-room-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--room);
+}
+.hoje-goal {
+  display: grid;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  padding-top: var(--space-2);
+  color: var(--fg);
+  text-decoration: none;
+}
+.hoje-goal:hover .hoje-goal__name {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.hoje-goal__name {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: var(--weight-medium);
+}
+.hoje-goal__marks {
+  display: flex;
+  gap: 3px;
+}
+.hoje-goal__marks i {
+  flex: 1;
+  height: var(--space-2);
+  border-radius: 2px;
+  background: var(--path-done);
+}
+.hoje-goal__marks i.hoje-goal__ahead {
+  background: transparent;
+  border: var(--line-width) solid var(--path-ahead);
+}
+.hoje-goal__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.hoje-goal__num {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}

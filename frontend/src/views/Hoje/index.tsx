@@ -11,7 +11,8 @@ import { chooseMargin, markTask, refreshDay, useNow, useToday, useVisit } from "
 import { formatMinutes, headline, hm, isVolta, nextStep, shortDate, subline, voltaHeadline, type TodayView } from "./model";
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
 import { AgendaFoot, AnotarButton, Loading, StaleNote, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
-import { Habits, Money, Rooms, Tasks } from "./Support";
+import { Habits, Money, Tasks } from "./Support";
+import { RoomGoals, Rooms } from "./Rooms";
 import Volta from "./Volta";
 import "./Hoje.css";
 
@@ -81,7 +82,7 @@ function Plan({ view, now, stale }: { view: TodayView; now: Date; stale: ReactNo
       {!narrow && step}
       <div className="support hoje-support">
         <Tasks view={view} onDone={setNotice} />
-        <Habits today={view.date} />
+        <Habits today={view.date}><RoomGoals today={view.date} /></Habits>
         <div className="hoje-support__col">
           <Money view={view} />
           <Rooms />
