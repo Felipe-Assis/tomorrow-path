@@ -19429,7 +19429,8 @@
               "habito",
               "lista",
               "item_lista",
-              "investimento"
+              "investimento",
+              "resumo_sala"
             ],
             "title": "Kind"
           },
@@ -19511,6 +19512,51 @@
             ],
             "title": "Asset Id"
           },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reading",
+                  "gaming"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room"
+          },
+          "room_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 2000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Year"
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "books_finished",
+                  "pages_read",
+                  "games_finished",
+                  "play_minutes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measure"
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -19527,6 +19573,17 @@
           "goal_id": {
             "type": "integer",
             "title": "Goal Id"
+          },
+          "room_reader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Reader"
           }
         },
         "additionalProperties": false,
@@ -19560,7 +19617,8 @@
               "habito",
               "lista",
               "item_lista",
-              "investimento"
+              "investimento",
+              "resumo_sala"
             ],
             "title": "Kind"
           },
@@ -19641,6 +19699,51 @@
               }
             ],
             "title": "Asset Id"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reading",
+                  "gaming"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room"
+          },
+          "room_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 2000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Year"
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "books_finished",
+                  "pages_read",
+                  "games_finished",
+                  "play_minutes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measure"
           },
           "role": {
             "type": "string",
