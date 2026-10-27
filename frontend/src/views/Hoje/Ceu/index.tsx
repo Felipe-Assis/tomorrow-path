@@ -7,6 +7,7 @@ import { climaOf, type Clima } from "./cor";
 import { scene, type Scene } from "./cena";
 import { DEMO_END, demoNote, parseDemo, skyTime, type Demo } from "./demo";
 import type { Weather } from "../api";
+import { focusHeading } from "../shared";
 import "./Ceu.css";
 
 /** O tema muda a janela (Noite escurece 10%): o céu recalcula quando data-theme muda. */
@@ -163,6 +164,11 @@ export function SkyToday({ sky, weather }: { sky: LiveSky; weather: Weather | un
   );
 }
 
+/** O link some com a demonstração: o foco vai para a manchete, não para o body. */
+function toHeading() {
+  window.requestAnimationFrame(() => focusHeading(document.querySelector<HTMLElement>("#conteudo h1")));
+}
+
 /** Aviso de que a hora do céu não é a do relógio, com a volta ao relógio. */
 export function DemoNote({ sky }: { sky: LiveSky }) {
   const { pathname } = useLocation();
@@ -170,7 +176,7 @@ export function DemoNote({ sky }: { sky: LiveSky }) {
   return (
     <p className="live-sky__demo">
       <span>{demoNote(sky.minute ?? sky.demo.minute, sky.demo.clima)}</span>
-      <Link className="ghost-link" to={pathname}>Voltar ao relógio</Link>
+      <Link className="ghost-link" to={pathname} onClick={toHeading}>Voltar ao relógio</Link>
     </p>
   );
 }

@@ -198,8 +198,13 @@ test("demonstração: Ajustes › Sobre abre o Hoje em outra hora e com outro te
   // Só o céu muda: o "agora" da linha continua o do relógio.
   await expect(page.locator(".day-line__now .stage__tag")).toHaveText("agora 08:40");
   await audit(page, testInfo, "demo-1530-chuva");
-  await page.getByRole("link", { name: "Voltar ao relógio" }).click();
+  const body = () => page.evaluate(() => document.activeElement === document.body);
+  await page.getByRole("link", { name: "Voltar ao relógio" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/hoje$/);
+  // O link some com a demonstração: o foco vai para a manchete, nunca para o body.
+  await expect.poll(body).toBe(false);
+  await expect(page.locator("#conteudo h1")).toBeFocused();
   await expect(page.locator(".live-sky__scene")).toHaveAttribute("aria-label", /^Céu às 08:40/);
 });
 

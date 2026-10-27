@@ -209,9 +209,9 @@ test("Hoje com a agenda simulada: manchete, próximo passo, linha do dia e fatur
   await expect(main.locator(".day-line__scale li").first()).toHaveText("05");
   await expect(main.locator(".day-line__scale li").last()).toHaveText("01");
   await expect(main.getByRole("img", { name: /Linha do dia, das 05:00 à 01:00\. Agora 08:40\./ })).toBeVisible();
-  // O céu fica reservado para a 2.10: bloco vazio, sem imagem.
-  await expect(main.locator("[data-sky-slot]")).toBeEmpty();
-  await expect(main.locator("[data-sky-slot] img, .day-line img")).toHaveCount(0);
+  // O céu da 2.10 é calculado, sem imagem fixa (R10 §4).
+  await expect(main.getByRole("img", { name: /^Céu às 08:40 no Rio de Janeiro/ })).toBeVisible();
+  await expect(main.locator(".day-line img")).toHaveCount(0);
   await expect(main.getByText("Planejado 1 h 25 de 4 h 43 livres.")).toBeVisible();
   await expect(main.getByText("fecha hoje · vence 01/11")).toBeVisible();
   await expect(main.getByText("R$ 4.312,80")).toBeVisible();
