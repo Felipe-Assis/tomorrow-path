@@ -48,7 +48,8 @@ export function Rooms() {
               <li key={room}>
                 {/* O nome do link vem do conteúdo (WCAG 2.5.3): o número por extenso e as pausas ficam ocultos na tela. */}
                 <Link className="hoje-media" to="/salas" data-room={data}>
-                  <span className="hoje-cover" aria-hidden="true" />
+                  {/* Sem item, sem capa: a placa sugeriria um livro ou jogo que não existe. */}
+                  {card.title && <span className="hoje-cover" aria-hidden="true" />}
                   <span className="hoje-media__body">
                     <span className={card.title ? "hoje-media__title" : "hoje-media__empty"}>{card.title ?? card.empty}</span>
                     <span className="hoje-media__meta">

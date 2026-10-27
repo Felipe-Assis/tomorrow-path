@@ -262,7 +262,7 @@ test("nova meta pela folha valida, envia o plano e mostra o estado honesto sem o
   await sheet.getByRole("button", { name: "Criar a meta" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(created).toEqual([{
-    area_id: 1, title: "Ler 12 livros", unit: "livro", target: "12", initial_value: "0", tolerance: "0",
+    area_id: 1, title: "Ler 30 livros", unit: "livro", target: "30", initial_value: "0", tolerance: "0",
     due_date: "2026-12-31", effort_minutes: 180, contribution_cents: null, pace: "1.217391", period_days: 7,
     start_date: "2026-10-24", progress_source: "manual",
   }]);
@@ -425,7 +425,7 @@ test("detalhe: hábito ligado com a força e contar pelo Reading Room", async ({
   await expect(source.locator("dl")).toContainText("ContagemReading Room");
   await expect(source.getByRole("button", { name: /Contar pelo/ })).toHaveCount(0);
 
-  const manual: Record<string, unknown> = { ...base, id: 9, area_id: 1, title: "Ler 12 livros", unit: "livro", target: "12", start_date: "2026-01-01", due_date: "2026-12-31", effort_minutes: 60 };
+  const manual: Record<string, unknown> = { ...base, id: 9, area_id: 1, title: "Ler 30 livros", unit: "livro", target: "30", start_date: "2026-01-01", due_date: "2026-12-31", effort_minutes: 60 };
   state.goals.push(manual as (typeof state.goals)[number]);
   let posted: unknown = null;
   let refreshed = 0;
