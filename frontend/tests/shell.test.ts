@@ -31,10 +31,9 @@ test("rotas do MVP seguem a tabela do 03 §7", () => {
   ]);
 });
 
-// Hábitos, calendário, Hoje, Encerramento e Dinheiro têm dados do servidor e testes no e2e.
+// Hábitos, calendário, Hoje, Encerramento, Semana e Dinheiro têm dados do servidor e testes no e2e.
 // A fatura ainda é só o estado vazio.
 for (const pattern of [
-  "/semana",
   "/dinheiro/faturas/:id",
   "/tempo/agenda", "/tempo/tarefas",
   "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",
@@ -60,6 +59,16 @@ for (const pattern of [
     expect(texto(html)).not.toMatch(proibidos);
   });
 }
+
+test("Semana espera o servidor sem inventar valores (2.7)", () => {
+  const html = render("/semana");
+  expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+  expect(html).toContain('aria-label="Carregando a semana"');
+  // Fora do rótulo com o período, nenhum número antes de o servidor responder.
+  const semRotulo = html.replace(/<p class="headline__kicker">[\s\S]*?<\/p>/, "");
+  expect(conteudo(semRotulo)).not.toMatch(/\d/);
+  expect(texto(html)).not.toMatch(proibidos);
+});
 
 test("calendário espera dados do servidor sem inventar valores", () => {
   const html = render("/mes/2026-10");

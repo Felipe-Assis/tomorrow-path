@@ -54,8 +54,8 @@ for (const tema of ["light", "dark"] as const) {
         await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
         await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
       } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum arquivo importado.");
-      // Hoje e Encerramento (2.5) mostram o dia sem tarefas, não o estado vazio genérico.
-      else if (rota.startsWith("/hoje")) await expect(page.locator(".next-step"), rota).toBeVisible();
+      // Hoje e Encerramento (2.5) e Semana (2.7) mostram o período sem tarefas, não o estado vazio genérico.
+      else if (rota.startsWith("/hoje") || rota === "/semana") await expect(page.locator(".next-step"), rota).toBeVisible();
       // Telas de Dinheiro da 1.10 leem o banco do e2e, que outros testes já podem ter preenchido (contas,
       // e as categorias padrão da migração): vale o estado vazio ou a tela com dados, nunca o carregando.
       else if (["/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites"].includes(rota)) {
@@ -176,9 +176,11 @@ test("trocar de tela pela navegação leva o foco ao título, que é anunciado (
   await page.goto("/hoje");
   const barra = info.project.name === "celular" ? page.locator("nav.bottom-nav") : page.getByRole("navigation", { name: "Navegação principal" });
   await barra.getByRole("link", { name: /^Semana/ }).click();
-  const titulo = page.getByRole("heading", { level: 1, name: "Semana" });
+  // Desde a 2.7 o h1 da Semana é a manchete; o título do documento acompanha.
+  const titulo = page.getByRole("heading", { level: 1 });
   await expect(titulo).toBeFocused();
-  await expect(page).toHaveTitle("Semana · TomorrowPath");
+  await expect(page.locator(".next-step")).toBeVisible();
+  await expect(page).toHaveTitle(`${await titulo.textContent()} · TomorrowPath`);
   // O título não é controle: recebe o foco sem anel (como o .sheet__title do kit).
   expect(await titulo.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("none");
   // Ao abrir a página o foco não sai do lugar: o primeiro Tab segue no link de pular.
@@ -192,7 +194,8 @@ test("atalho com o foco numa ação que some leva o foco ao título da nova tela
   // Desde a 2.5 o Hoje é a tela de verdade: a ação que some é um link do apoio.
   await page.getByRole("link", { name: "Ver todas as tarefas" }).focus();
   await page.keyboard.press("2");
-  const titulo = page.getByRole("heading", { level: 1, name: "Semana" });
+  await expect(page).toHaveURL(/\/semana$/);
+  const titulo = page.getByRole("heading", { level: 1 });
   await expect(titulo).toBeFocused();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("H1");
 });

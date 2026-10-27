@@ -134,9 +134,12 @@ test("criar hábito pela folha, com foco no título e volta ao botão", async ({
 test("Esc fecha a folha e devolve o foco a quem abriu", async ({ page }) => {
   await simular(page, cenario());
   await page.goto("/tempo/habitos");
+  await expect(page.getByRole("heading", { level: 3, name: "Caminhada", exact: true })).toBeVisible();
   const editar = page.getByRole("button", { name: "Editar Caminhada" });
   await editar.click();
-  await expect(page.getByRole("dialog", { name: "Editar “Caminhada”" })).toBeVisible();
+  const folha = page.getByRole("dialog", { name: "Editar “Caminhada”" });
+  await expect(folha).toBeVisible();
+  await expect(folha.getByRole("heading", { name: "Editar “Caminhada”" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(editar).toBeFocused();

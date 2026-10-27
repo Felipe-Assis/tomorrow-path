@@ -92,6 +92,8 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
         : postJson<Goal>("/api/goals", { ...payload, start_date: civilToday(), progress_source: "manual" });
     },
     onSuccess: (saved) => {
+      // A lista pode remontar a folha antes de o evento nativo close chegar.
+      onClose();
       void client.invalidateQueries({ queryKey: goalKeys.all });
       onSaved?.(saved);
       (document.getElementById(`${id}-form-end`) as HTMLElement | null)?.closest("dialog")?.close();

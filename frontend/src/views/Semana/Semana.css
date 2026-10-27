@@ -1,0 +1,579 @@
+/* Semana (draft semana.html, D2c corrigida na F1c). As sete janelas do kit (ui-kit.css, "Semana:
+   sete janelas", copiado em 26/10/2026 sem mudança de valor) e o que é só da Semana: a paisagem
+   por classe, as faixas, as fases da revisão e o apoio. Palco, próximo passo, folha e pílula vêm de
+   Metas/Kit.css; segmentado, chips e tabela recolhida, de Hoje.css. */
+
+/* --- Kit: sete janelas --------------------------------------------------------------------- */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.week__day {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  text-align: center;
+  font-size: var(--step--1);
+}
+.week__window {
+  position: relative;
+  width: 100%;
+  max-width: var(--week-window-max, 72px);
+  aspect-ratio: 3 / 4;
+  border: var(--line-strong) solid var(--border-strong);
+  border-radius: var(--radius-arch);
+  background: var(--horizon-sky);
+  overflow: hidden;
+}
+.week__day--today .week__window {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 var(--line-width) var(--accent);
+}
+.week__name {
+  font-weight: var(--weight-medium);
+}
+.week__busy {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.week__fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cat-hill {
+  fill: var(--cat-pastel, var(--horizon-busy));
+  stroke: var(--cat, var(--horizon-line));
+  stroke-width: var(--line-strong);
+  stroke-linejoin: round;
+}
+
+/* --- Palco ----------------------------------------------------------------------------------- */
+.semana-stage__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+}
+
+.semana-stage__frame {
+  display: grid;
+  gap: var(--space-3);
+}
+.semana-stage__empty,
+.semana-agenda-off {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.semana-agenda-off a {
+  color: var(--accent-text);
+}
+.sj {
+  gap: var(--space-3);
+}
+.sj__d {
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  font-size: var(--step-0);
+}
+.sj .week__window {
+  display: block;
+  max-width: 128px;
+  aspect-ratio: 5 / 7;
+  margin: 0;
+  padding: 0;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.sj .week__window:hover {
+  border-color: var(--fg);
+}
+.sj__hill {
+  stroke: none;
+}
+/* 2 px de --surface entre a crista e as vizinhas (invariante 22). */
+.sj__gap {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 6;
+}
+.sj__crest {
+  fill: none;
+}
+/* Dia que ainda não chegou: janela e crista tracejadas. */
+.sj__d--futuro .week__window {
+  border-style: dashed;
+}
+.sj__d--futuro .sj__crest {
+  stroke-dasharray: 4 3;
+}
+/* A % do dia, sempre visível no céu da janela. */
+.sj__pct {
+  position: absolute;
+  top: 7%;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+.sj__pct small {
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+}
+/* O "agora": meio sol pousado no topo da paisagem de hoje. */
+.sj__sun {
+  position: absolute;
+  left: 32%;
+  bottom: calc(var(--sun-y, var(--busy)) * 100%);
+  width: 40px;
+  height: 20px;
+  margin-left: -20px;
+  border-radius: 40px 40px 0 0;
+  background: var(--horizon-sun);
+}
+.sj__name {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.3em;
+}
+.sj__name b {
+  font-weight: var(--weight-semibold);
+}
+.sj__today {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--aurora-wash);
+  color: var(--aurora-text);
+  font-size: var(--step--1);
+  font-weight: var(--weight-semibold);
+}
+.sj__hours {
+  font-size: var(--step--1);
+}
+.sj-foot {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.sj-table {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* --- Faixas (variante B, decisão 42) ---------------------------------------------------------- */
+.bands {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+.bands th,
+.bands td {
+  padding: var(--space-1) var(--space-2);
+  text-align: right;
+  white-space: nowrap;
+}
+.bands thead th {
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+}
+.bands th:first-child {
+  text-align: left;
+}
+.bands__track-cell {
+  width: 55%;
+}
+.bands__track-cell {
+  position: relative;
+}
+.bands__track {
+  height: var(--space-6);
+  border-radius: var(--radius-sm);
+  background: var(--horizon-sky);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--border-strong);
+}
+.bands__track--futuro {
+  box-shadow: none;
+  outline: var(--line-width) dashed var(--border-strong);
+}
+.bands__row--today .bands__track {
+  box-shadow: inset 0 0 0 var(--line-strong) var(--accent);
+}
+.bands__bar {
+  height: 100%;
+}
+.bands__agenda {
+  --cat: var(--horizon-line);
+  --cat-pastel: var(--horizon-busy);
+}
+.bands__pct {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--fg-muted);
+}
+.bands__day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+/* Folha do dia: dt/dd em pares, cada par num div para a lista ficar válida. */
+.sheet__num {
+  display: contents;
+}
+
+/* --- Próximo passo ao lado de "Logo ali"; as fases numa linha compacta ------------------------ */
+.focus-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.semana-next .next-step__title:focus {
+  outline: none;
+}
+.semana-next .next-step__body {
+  max-width: none;
+  flex-basis: 100%;
+}
+.semana-conflict { overflow-wrap: anywhere; }
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.steps__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.steps__item .icon {
+  width: 16px;
+  height: 16px;
+}
+.steps__time {
+  margin-left: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+.steps__item[aria-current="step"] {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+}
+.steps__item[aria-current="step"] .steps__time {
+  font-weight: var(--weight-regular);
+}
+.steps__item[aria-current="step"] .icon {
+  color: var(--accent);
+}
+.next-step__note {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.leftovers {
+  display: grid;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.leftovers__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.leftovers__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.leftovers__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+.semana-field {
+  margin-top: var(--space-2);
+}
+.semana-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* --- Apoio: sem cartão, sem sombra; h2 em step-1 e linhas com filete ------------------------- */
+.semana-apoio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+.apoio__item h2 {
+  margin-bottom: var(--space-2);
+  font-size: var(--step-1);
+}
+.semana-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.semana-rows li,
+.semana-rows__link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+}
+.semana-rows li {
+  border-bottom: var(--line-width) solid var(--border);
+}
+/* A linha inteira é o link para o calendário; só o nome leva o sublinhado. */
+.semana-rows__link {
+  color: var(--fg);
+  text-decoration: none;
+}
+.semana-rows__link > span:first-of-type {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.18em;
+}
+.semana-rows .icon {
+  color: var(--fg-muted);
+}
+.semana-rows__val {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+.habits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.habit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  color: var(--fg);
+  font-size: var(--step--1);
+}
+.habit-chip .icon {
+  color: var(--fg-muted);
+}
+.habit-chip b {
+  font-variant-numeric: tabular-nums;
+}
+.pw {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  max-width: 300px;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.pw__d {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.pw__m {
+  display: flex;
+  height: 16px;
+}
+.pw__m .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--fg);
+}
+.pw__win {
+  position: relative;
+  width: 100%;
+  max-width: 32px;
+  aspect-ratio: 3 / 4;
+  border: var(--line-width) dashed var(--border-strong);
+  border-radius: var(--radius-arch);
+  background: var(--horizon-sky);
+  overflow: hidden;
+}
+.pw__win::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--busy) * 100%);
+  background: var(--horizon-busy);
+  border-top: var(--line-width) solid var(--horizon-line);
+}
+.support__line {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+  margin-bottom: var(--space-2);
+}
+.support__line b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.support__fit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.support__more {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--accent-text);
+  font-size: var(--step--1);
+}
+
+/* --- Movimento: o chão enche dia a dia; a % e o sol de hoje aparecem quando ele parou ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .week--reveal .week__fill {
+    transform-origin: bottom;
+    animation: semana-encher var(--motion-reveal) var(--ease-out) both;
+    animation-delay: calc(200ms + var(--i, 0) * var(--motion-stagger));
+  }
+  .week--reveal .sj__pct {
+    animation: semana-nascer var(--motion-base) var(--ease-out) both;
+    animation-delay: calc(200ms + var(--i, 0) * var(--motion-stagger) + var(--motion-reveal));
+  }
+  .week--reveal .sj__sun {
+    animation: semana-nascer var(--motion-base) var(--ease-out) both;
+    animation-delay: calc(200ms + 6 * var(--motion-stagger) + var(--motion-reveal));
+  }
+  .sj .week__window {
+    transition: border-color var(--motion-fast) var(--ease-out);
+  }
+  @keyframes semana-encher {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes semana-nascer {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* --- Responsivo (narrativa §4.3) ------------------------------------------------------------- */
+@media (min-width: 1800px) {
+  .sj .week__window {
+    max-width: 168px;
+  }
+  .focus-row {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1399px) {
+  .semana-apoio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .semana-apoio > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1023px) {
+  .focus-row {
+    grid-template-columns: 1fr;
+  }
+  .sj {
+    gap: var(--space-2);
+  }
+}
+@media (max-width: 719px) {
+  .semana-stage .stage__frame {
+    padding: var(--space-3) var(--space-2);
+  }
+  .sj {
+    gap: var(--space-1);
+  }
+  .sj__hours {
+    display: none;
+  }
+  .sj .week__window {
+    border-width: var(--line-width);
+  }
+  .sj__pct {
+    top: 5%;
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    font-weight: var(--weight-semibold);
+  }
+  /* O sinal fica, menor: sem ele, "38" pode ser lido como horas. */
+  .sj__pct small {
+    font-size: 0.75em;
+  }
+  .sj__sun {
+    width: 20px;
+    height: 10px;
+    margin-left: -10px;
+  }
+  .sj__name {
+    flex-direction: column;
+    align-items: center;
+    font-size: var(--step--1);
+    line-height: var(--leading-tight);
+  }
+  .sj__today {
+    margin-top: 2px;
+  }
+  .habit-chip {
+    min-height: var(--target-min);
+  }
+  .semana-apoio {
+    grid-template-columns: 1fr;
+  }
+  .leftovers__actions {
+    width: 100%;
+  }
+  .leftovers__actions .button {
+    flex: 1 1 auto;
+  }
+}
