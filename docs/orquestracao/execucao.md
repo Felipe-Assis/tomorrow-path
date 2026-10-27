@@ -64,3 +64,4 @@ Pendências abertas:
 - 2.5 integrada após corrigir os médios de código e de design com regressões; sem segunda revisão. Hoje sem a Agenda do Google (2.1) e com o céu reservado para a 2.10.
 - 3.7 integrada após corrigir médios e baixos de código e os médios de design, com regressões; decisões 45 e 46 em 06; capturas de e2e passaram a usar outputPath.
 - 3.6 integrada após corrigir 2 altos, 2 médios e 1 baixo com regressões; sem segunda revisão.
+- 2.10 integrada após corrigir 3 médios de código, o médio de design e os baixos, com regressões; aviso BSD-2 do SunCalc no dist.
