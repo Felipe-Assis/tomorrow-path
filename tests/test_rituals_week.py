@@ -273,3 +273,15 @@ def test_weekly_review_migration_upgrades_from_previous_version(tmp_path):
         assert con.execute("SELECT count(*) FROM day_close").fetchone()[0] == 1
         assert con.execute("SELECT count(*) FROM weekly_review").fetchone()[0] == 0
         assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_left_open_lists_tasks_from_earlier_days_of_the_week(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        task(con, "Marcar dentista", "2026-10-20", 10)
+        task(con, "Revisar a proposta", "2026-10-22", 60)
+        task(con, "Da semana passada", "2026-10-16", 15)
+        task(con, "De hoje", "2026-10-24", 20)
+        task(con, "Feita", "2026-10-21", None, None, "2026-10-21T15:00:00Z")
+    body = client.get(WEEK).json()
+    assert [t["title"] for t in body["left_open"]] == ["Marcar dentista", "Revisar a proposta"]
+    assert body["left_open"][0]["revision"] == 1

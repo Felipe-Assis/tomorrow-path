@@ -19,6 +19,7 @@ from app.services.goals.fit import pauses_for, progress_at
 from app.services.money.invoices import get_invoice, month_date
 from app.services.money.limits import month_limits
 from app.services.rituals.calendar import bill_occurs, invoice_dates, list_bills
+from app.services.rituals.today import TodayTask, task_rows
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
 from core.goals.pace import goal_pace
@@ -61,6 +62,8 @@ class WeekView(BaseModel):
     current_week: date
     today: date
     sheet: WeekSheet
+    # Abertas de dias anteriores da semana: o que a etapa Limpar decide.
+    left_open: list[TodayTask]
     review: ReviewOut | None
 
 
@@ -236,6 +239,14 @@ def week_view(
         current_week=monday(today),
         today=today,
         sheet=build_sheet(con, start, today, agenda),
+        left_open=task_rows(
+            con,
+            "t.state='aberta' AND t.planned_on BETWEEN ? AND ?",
+            (
+                start.isoformat(),
+                min(start + timedelta(days=6), today - timedelta(days=1)).isoformat(),
+            ),
+        ),
         review=_review(con, start),
     )
 

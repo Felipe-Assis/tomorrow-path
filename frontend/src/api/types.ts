@@ -5402,6 +5402,8 @@ export interface components {
              */
             today: string;
             sheet: components["schemas"]["WeekSheet"];
+            /** Left Open */
+            left_open: components["schemas"]["TodayTask"][];
             review: components["schemas"]["ReviewOut"] | null;
         };
         /** Decision */

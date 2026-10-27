@@ -27215,6 +27215,13 @@
           "sheet": {
             "$ref": "#/components/schemas/WeekSheet"
           },
+          "left_open": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            },
+            "type": "array",
+            "title": "Left Open"
+          },
           "review": {
             "anyOf": [
               {
@@ -27232,6 +27239,7 @@
           "current_week",
           "today",
           "sheet",
+          "left_open",
           "review"
         ],
         "title": "WeekView"
