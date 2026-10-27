@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**35 de 76 WPs integrados.**
+**36 de 76 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -40,7 +40,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 2.4 | 2 | Hábitos com força e pausa | Opus | Fable | integrado |
 | 2.5 | 2 | Hoje: plano, encerramento e volta | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 2.6 | 2 | Fila offline e PWA completa | — | — | a fazer |
-| 2.7 | 2 | Semana: revisão guiada | Opus; correção Astra | Astra (código) + Opus (design) | correção em andamento |
+| 2.7 | 2 | Semana: revisão guiada | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 2.8 | 2 | Release 0.2 | — | — | a fazer |
 | 2.9 | 2 | Clima pelo backend (Open-Meteo, reserva MET Norway) | Astra | Astra | integrado |
 | 2.10 | 2 | Céu vivo no Hoje | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
