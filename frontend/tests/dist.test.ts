@@ -9,7 +9,9 @@ const cssRemoto = /(?:url\(|@import\s+)["']?(?:https?:)?\/\//i;
 test("o dist inclui o aviso completo da SunCalc", () => {
   const notice = path.join(dist, "licenses/suncalc.txt");
   expect(existsSync(notice)).toBe(true);
-  expect(readFileSync(notice, "utf8")).toBe(readFileSync(path.resolve(import.meta.dirname, "../node_modules/suncalc/LICENSE"), "utf8"));
+  // Git pode usar CRLF no checkout Windows; o texto integral do aviso deve continuar igual.
+  const text = (file: string) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+  expect(text(notice)).toBe(text(path.resolve(import.meta.dirname, "../node_modules/suncalc/LICENSE")));
 });
 
 test("build só referencia recursos locais", () => {
