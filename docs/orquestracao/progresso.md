@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**33 de 76 WPs integrados.**
+**35 de 76 WPs integrados.**
 
 Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
 
@@ -40,10 +40,10 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 2.4 | 2 | Hábitos com força e pausa | Opus | Fable | integrado |
 | 2.5 | 2 | Hoje: plano, encerramento e volta | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 2.6 | 2 | Fila offline e PWA completa | — | — | a fazer |
-| 2.7 | 2 | Semana: revisão guiada | Opus | — | em andamento |
+| 2.7 | 2 | Semana: revisão guiada | Opus; correção Astra | Astra (código) + Opus (design) | correção em andamento |
 | 2.8 | 2 | Release 0.2 | — | — | a fazer |
 | 2.9 | 2 | Clima pelo backend (Open-Meteo, reserva MET Norway) | Astra | Astra | integrado |
-| 2.10 | 2 | Céu vivo no Hoje | Opus | — | em andamento |
+| 2.10 | 2 | Céu vivo no Hoje | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 2.11 | 2 | Janela de sono manual e Ajustes › Horários | Astra | Astra (código) + Opus (design) | integrado |
 | 2.12 | 2 | Docs da fase 2 | — | — | a fazer |
 | 3.1 | 3 | Metas, etapas e listas finitas | Astra | Astra | integrado |
@@ -51,7 +51,7 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 3.3 | 3 | Salas: portas | Astra | Opus | integrado |
 | 3.4 | 3 | Contrato de sala v1 congelado | Fable | Astra | integrado |
 | 3.5 | 3 | Cliente do resumo no hub | Astra | Opus | integrado |
-| 3.6 | 3 | Metas de leitura e jogo; "lendo/jogando" no Hoje | Opus | — | em andamento |
+| 3.6 | 3 | Metas de leitura e jogo; "lendo/jogando" no Hoje | Opus; correção Astra | Astra | integrado |
 | 3.7 | 3 | Telas de Metas e Salas | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 3.8 | 3 | Release do MVP | — | — | a fazer |
 | 3.9 | 3 | Meta ligada à carteira | Astra | Astra | integrado |
