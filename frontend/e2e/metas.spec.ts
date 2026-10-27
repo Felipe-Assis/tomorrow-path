@@ -223,61 +223,68 @@ test("endereço inválido e erro não mostram número inventado", async ({ page 
   for (const text of await page.locator("main .headline, main .error-state").allInnerTexts()) expect(text).not.toMatch(/\d+ h|R\$/);
 });
 
-test("nova meta pela folha valida, envia o plano e mostra o estado honesto sem os horários", async ({ page }) => {
-  // Simulado para não deixar metas no banco do e2e, que as outras telas leem vazio; o mesmo corpo é
-  // aceito pela API em tests/test_goals_screens.py.
-  await page.clock.setFixedTime(new Date("2026-10-24T11:40:00Z"));
-  const created: Record<string, unknown>[] = [];
-  const list: Record<string, unknown>[] = [];
-  await page.route("**/api/goals/areas", (route) => route.fulfill({ json: areas }));
-  await page.route("**/api/goals", (route) => {
-    if (route.request().method() !== "POST") return route.fulfill({ json: list });
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    created.push(body);
-    const goal = { ...base, ...body, id: 21, revision: 1, remaining_minutes: null, remaining_cents: null };
-    list.push(goal);
-    return route.fulfill({ status: 201, json: goal });
+for (const closeEvent of ["normal", "adiado"] as const) {
+  test(`nova meta pela folha valida, envia o plano e mostra o estado honesto sem os horários (close ${closeEvent})`, async ({ page }) => {
+    // Simulado para não deixar metas no banco do e2e, que as outras telas leem vazio; o mesmo corpo é
+    // aceito pela API em tests/test_goals_screens.py.
+    await page.clock.setFixedTime(new Date("2026-10-24T11:40:00Z"));
+    const created: Record<string, unknown>[] = [];
+    const list: Record<string, unknown>[] = [];
+    await page.route("**/api/goals/areas", (route) => route.fulfill({ json: areas }));
+    await page.route("**/api/goals", (route) => {
+      if (route.request().method() !== "POST") return route.fulfill({ json: list });
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      created.push(body);
+      const goal = { ...base, ...body, id: 21, revision: 1, remaining_minutes: null, remaining_cents: null };
+      list.push(goal);
+      return route.fulfill({ status: 201, json: goal });
+    });
+    await page.route(/\/api\/goals\/21\/fit\?/, (route) => {
+      const url = new URL(route.request().url());
+      return route.fulfill({ json: {
+        ...fit(1, url.searchParams.get("from")!, url.searchParams.get("to")!, false), goal_id: 21,
+        pace: { status: "no_ritmo", current: "0", expected: "0", lower: "0", upper: "0", difference: "0", recalculation_required: false, required_daily_pace: null },
+        weeks: [{ ...week(false), status: "dados_insuficientes", available_minutes: null, missing_minutes: null, remaining_minutes: null, demand_minutes: 180, missing: ["calendar_capacity"] }],
+        months: [{ ...month, status: "dados_insuficientes", available_cents: null, remaining_cents: null, missing_cents: null, missing: ["month_forecast"] }],
+      } });
+    });
+    await page.goto("/metas");
+    await page.getByRole("button", { name: "Criar uma meta" }).click();
+    const sheet = page.locator(".goal-sheet");
+    await expect(sheet.getByRole("heading", { name: "Nova meta" })).toBeFocused();
+    if (closeEvent === "adiado") {
+      // A lista pode atualizar antes de o evento nativo close chegar ao React.
+      await sheet.evaluate((dialog) => dialog.addEventListener("close", (event) => event.stopImmediatePropagation(), { capture: true, once: true }));
+    }
+    // As áreas chegam em outra consulta; a criação usa a área escolhida, sem depender da corrida do GET.
+    await expect(sheet.getByLabel("Área da vida").locator('option[value="1"]')).toHaveCount(1);
+    await sheet.getByLabel("Área da vida").selectOption("1");
+    await sheet.getByLabel("Meta", { exact: true }).fill("Ler 12 livros");
+    await sheet.getByLabel("Conta em").selectOption("livro");
+    await sheet.getByRole("button", { name: "Criar a meta" }).click();
+    await expect(sheet.getByText("Escreva quanto quer chegar, um número maior que zero.")).toBeVisible();
+    await expect(sheet.getByText("Diga quantas horas por semana ou quanto por mês ela pede. Zero vale.")).toBeVisible();
+    expect(created).toEqual([]);
+    await sheet.getByLabel("Chegar a").fill("12");
+    await sheet.getByLabel("Horas por semana").fill("3");
+    await sheet.getByLabel("Prazo").fill("2026-12-31");
+    await sheet.getByRole("button", { name: "Criar a meta" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(created).toEqual([{
+      area_id: 1, title: "Ler 12 livros", unit: "livro", target: "12", initial_value: "0", tolerance: "0",
+      due_date: "2026-12-31", effort_minutes: 180, contribution_cents: null, pace: "1.217391", period_days: 7,
+      start_date: "2026-10-24", progress_source: "manual",
+    }]);
+    await expect(page.getByRole("link", { name: "Ler 12 livros" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // Sem Ajustes › Horários a conta do tempo fica em aberto e a tela diz o que falta (2.3, 2.11).
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ainda não dá para dizer se as metas cabem.");
+    await expect(page.getByRole("heading", { name: "Faltam os horários do dia" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Abrir os horários" })).toHaveAttribute("href", "/ajustes#horarios");
+    await expect(page.getByText("Tempo: faltam os horários")).toHaveCount(0);
+    await expect(page.getByText("Dinheiro: falta a previsão do mês")).toBeVisible();
   });
-  await page.route(/\/api\/goals\/21\/fit\?/, (route) => {
-    const url = new URL(route.request().url());
-    return route.fulfill({ json: {
-      ...fit(1, url.searchParams.get("from")!, url.searchParams.get("to")!, false), goal_id: 21,
-      pace: { status: "no_ritmo", current: "0", expected: "0", lower: "0", upper: "0", difference: "0", recalculation_required: false, required_daily_pace: null },
-      weeks: [{ ...week(false), status: "dados_insuficientes", available_minutes: null, missing_minutes: null, remaining_minutes: null, demand_minutes: 180, missing: ["calendar_capacity"] }],
-      months: [{ ...month, status: "dados_insuficientes", available_cents: null, remaining_cents: null, missing_cents: null, missing: ["month_forecast"] }],
-    } });
-  });
-  await page.goto("/metas");
-  await page.getByRole("button", { name: "Criar uma meta" }).click();
-  const sheet = page.locator(".goal-sheet");
-  await expect(sheet.getByRole("heading", { name: "Nova meta" })).toBeFocused();
-  // As áreas chegam em outra consulta; a criação usa a área escolhida, sem depender da corrida do GET.
-  await expect(sheet.getByLabel("Área da vida").locator('option[value="1"]')).toHaveCount(1);
-  await sheet.getByLabel("Área da vida").selectOption("1");
-  await sheet.getByLabel("Meta", { exact: true }).fill("Ler 12 livros");
-  await sheet.getByLabel("Conta em").selectOption("livro");
-  await sheet.getByRole("button", { name: "Criar a meta" }).click();
-  await expect(sheet.getByText("Escreva quanto quer chegar, um número maior que zero.")).toBeVisible();
-  await expect(sheet.getByText("Diga quantas horas por semana ou quanto por mês ela pede. Zero vale.")).toBeVisible();
-  expect(created).toEqual([]);
-  await sheet.getByLabel("Chegar a").fill("12");
-  await sheet.getByLabel("Horas por semana").fill("3");
-  await sheet.getByLabel("Prazo").fill("2026-12-31");
-  await sheet.getByRole("button", { name: "Criar a meta" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(created).toEqual([{
-    area_id: 1, title: "Ler 12 livros", unit: "livro", target: "12", initial_value: "0", tolerance: "0",
-    due_date: "2026-12-31", effort_minutes: 180, contribution_cents: null, pace: "1.217391", period_days: 7,
-    start_date: "2026-10-24", progress_source: "manual",
-  }]);
-  await expect(page.getByRole("link", { name: "Ler 12 livros" })).toBeVisible();
-  // Sem Ajustes › Horários a conta do tempo fica em aberto e a tela diz o que falta (2.3, 2.11).
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ainda não dá para dizer se as metas cabem.");
-  await expect(page.getByRole("heading", { name: "Faltam os horários do dia" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Abrir os horários" })).toHaveAttribute("href", "/ajustes#horarios");
-  await expect(page.getByText("Tempo: faltam os horários")).toHaveCount(0);
-  await expect(page.getByText("Dinheiro: falta a previsão do mês")).toBeVisible();
-});
+}
 
 test("a captura de tarefa escolhe a área da vida (follow-up da 2.2)", async ({ page }) => {
   await page.route("**/api/goals/areas", (route) => route.fulfill({ json: areas }));

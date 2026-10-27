@@ -304,6 +304,26 @@ test("o dia abre em folha e o foco volta para a janela", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Quinta, 22/ })).toBeFocused();
 });
 
+test("a seta após fechar a folha mantém o foco no próximo dia no frame seguinte", async ({ page }) => {
+  await mockWeek(page);
+  await page.goto("/semana");
+  const wednesday = page.getByRole("button", { name: /^Quarta, 21/ });
+  const thursday = page.getByRole("button", { name: /^Quinta, 22/ });
+  await wednesday.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Quarta, 21 de outubro" });
+  await expect(sheet).toBeVisible();
+  // A seta pode chegar entre a restauração nativa do foco e o próximo frame.
+  await page.clock.pauseAt(new Date("2026-10-24T08:40:01-03:00"));
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(wednesday).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(thursday).toBeFocused();
+  await page.clock.runFor(100);
+  await expect(thursday).toBeFocused();
+});
+
 test("em tela grande abre nas janelas, com as faixas a um toque", async ({ page }, info) => {
   await mockWeek(page);
   await page.goto("/semana");

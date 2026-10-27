@@ -35,7 +35,12 @@ export default function Sheet({ open, title, onClose, onSubmit, fallbackFocus, c
     const back = opener.current;
     const target = back instanceof HTMLElement && back.isConnected ? back : fallbackFocus?.();
     // O React pode tirar quem abriu da tela no mesmo ciclo; o foco vai depois da renderização.
-    requestAnimationFrame(() => (target?.isConnected ? target : fallbackFocus?.())?.focus());
+    requestAnimationFrame(() => {
+      // O navegador já pode ter devolvido o foco, e a pessoa seguido para outro controle.
+      const active = document.activeElement;
+      if (active && active !== document.body && !dialog.current?.contains(active)) return;
+      (target?.isConnected ? target : fallbackFocus?.())?.focus();
+    });
   }
 
   return (
