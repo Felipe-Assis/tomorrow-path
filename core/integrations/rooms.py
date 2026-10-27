@@ -35,6 +35,22 @@ class Measure(ContractModel):
 
     @model_validator(mode="after")
     def valid_measure(self) -> Self:
+        units = {
+            "progress": "fraction",
+            "playtime": "minutes",
+            "achievements": "fraction",
+            "books_finished": "count",
+            "books_finished_undated": "count",
+            "pages_read": "pages",
+            "reading_minutes": "minutes",
+            "play_minutes": "minutes",
+            "sessions": "count",
+            "games_played": "count",
+            "games_finished": "count",
+            "achievements_unlocked": "count",
+        }
+        if self.key in units and self.unit != units[self.key]:
+            raise ValueError("Unidade incompatível com a medida.")
         if (self.quality == "unknown") != (self.value is None):
             raise ValueError("Qualidade e valor incompatíveis.")
         if self.value is not None:

@@ -406,6 +406,31 @@ async function mockRooms(page: Page, reading: unknown, gaming: unknown) {
   });
 }
 
+test("salas no Hoje: refresh tardio atualiza a contagem da meta", async ({ page }) => {
+  await mockDay(page, APPENDIX, "08:40");
+  await mockRooms(page, summary("reading", "open", example("reading")), summary("gaming", "open", example("gaming")));
+  let current = "19";
+  let release!: () => void;
+  const pendingRefresh = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/rooms/reading/refresh*", async (route) => {
+    await pendingRefresh;
+    current = "20";
+    const payload = example("reading");
+    payload.generated_at = "2026-10-24T12:00:00Z";
+    payload.year.measures.find((measure: { key: string }) => measure.key === "books_finished").value = 20;
+    await route.fulfill({ json: summary("reading", "open", payload) });
+  });
+  await page.route("**/api/goals", (route) => route.fulfill({ json: [READING_GOAL] }));
+  await page.route("**/api/goals/77/fit*", (route) => route.fulfill({ json: { goal_id: 77, pace: { status: "no_ritmo", current, expected: "19.5", recalculation_required: false } } }));
+  await page.goto("/hoje");
+  try {
+    await expect(page.locator(".hoje-goal__num")).toHaveText("19 de 24");
+  } finally {
+    release();
+  }
+  await expect(page.locator(".hoje-goal__num")).toHaveText("20 de 24");
+});
+
 test("salas no Hoje: Grande Sertão 62%, Silksong 18 h com a sala fechada e a meta de leitura", async ({ page }, info) => {
   await mockDay(page, APPENDIX, "08:40");
   await mockRooms(page, summary("reading", "open", example("reading")), summary("gaming", "closed", example("gaming")));

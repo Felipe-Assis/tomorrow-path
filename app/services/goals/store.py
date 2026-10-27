@@ -124,6 +124,13 @@ def patch_goal(con: sqlite3.Connection, identifier: int, body: m.GoalPatch) -> m
             exclude={"expected_revision", "operation_id", "state_reason"},
         )
         plan = merged(m.GoalCreate, current, changes)
+        for link in con.execute(
+            "SELECT room,measure,room_year FROM goal_link WHERE goal_id=? AND kind='resumo_sala'",
+            (identifier,),
+        ):
+            room_progress.validate_plan(
+                plan.model_dump(mode="json"), link["room"], link["measure"], link["room_year"]
+            )
         reserve = con.execute(
             "SELECT 1 FROM settings WHERE reserve_goal_id=?", (identifier,)
         ).fetchone()
@@ -187,10 +194,16 @@ def goal_detail(con: sqlite3.Connection, identifier: int) -> m.GoalDetail:
     current = row(con, "goal", identifier)
     observation = con.execute(
         "SELECT * FROM goal_progress AS observation WHERE goal_id=? AND source=? "
+        "AND (? != 'sala' OR source_key GLOB ?) "
         "AND NOT EXISTS (SELECT 1 FROM goal_progress AS correction "
         "WHERE correction.supersedes_id=observation.id) "
         "ORDER BY observed_at DESC,id DESC LIMIT 1",
-        (identifier, current["progress_source"]),
+        (
+            identifier,
+            current["progress_source"],
+            current["progress_source"],
+            room_progress.source_pattern(con, identifier),
+        ),
     ).fetchone()
     return m.GoalDetail(
         **current,
@@ -346,7 +359,7 @@ def delete_link(con: sqlite3.Connection, goal_id: int, identifier: int) -> None:
         if link["kind"] == "investimento" and link["role"] == "progresso":
             portfolio_progress.select_source(con, goal_id)
         elif link["kind"] == "resumo_sala":
-            room_progress.unlink(con, goal_id)
+            room_progress.unlink(con, goal_id, identifier)
 
 
 def create_progress(

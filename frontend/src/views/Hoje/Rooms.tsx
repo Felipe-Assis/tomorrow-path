@@ -2,11 +2,11 @@
 // a meta que conta pela sala em uma linha. O resumo vem do cache da 3.5 pelo mesmo refresh não forçado
 // da tela Salas (mesma chave; a API respeita 5 min e 60 s por sala, 04 §3.5). Sala indisponível só
 // muda este bloco (03 §9).
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { postJson } from "../../api/client";
 import type { components } from "../../api/types";
-import { useGoals, usePaces } from "../Metas/api";
+import { goalKeys, useGoals, usePaces } from "../Metas/api";
 import { amountText, status } from "../Metas/model";
 import Glyph from "./Glyph";
 import { goalMarks, roomCard } from "./model";
@@ -19,11 +19,16 @@ const ROOMS = [
 ] as const;
 
 export function Rooms() {
+  const queryClient = useQueryClient();
   const year = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
   const summaries = useQueries({
     queries: ROOMS.map(({ room }) => ({
       queryKey: ["rooms", "refresh", room, year],
-      queryFn: () => postJson<Summary>(`/api/rooms/${room}/refresh?year=${year}`),
+      queryFn: async () => {
+        const summary = await postJson<Summary>(`/api/rooms/${room}/refresh?year=${year}`);
+        await queryClient.invalidateQueries({ queryKey: goalKeys.all });
+        return summary;
+      },
       staleTime: 60_000,
       retry: false,
     })),

@@ -227,6 +227,120 @@ def test_other_reader_or_year_does_not_feed_goal(api):
     assert detail(client, plan)["current_progress"] is None
 
 
+@pytest.mark.parametrize("cached", [False, True], ids=["sem-cache", "cache-antigo"])
+def test_relink_reader_limits_detail_pace_and_unlink_to_active_source(api, cached):
+    client, _, _, payloads, _ = api
+    refresh(client)
+    plan = make_goal(client)
+    first = link(client, plan).json()
+    assert client.delete(f"/api/goals/{plan['id']}/links/{first['id']}").status_code == 204
+    assert client.put("/api/rooms/reading/reader", json={"reader_id": 2}).status_code == 200
+    if cached:
+        payloads["reading"]["reader"] = {"id": 2, "name": "Outro leitor"}
+        bump(payloads["reading"], "books_finished", 3, "2026-10-24T11:57:00Z")
+        refresh(client)
+    second = link(client, plan).json()
+    assert second["room_reader"] == "2"
+    current = detail(client, plan)["current_progress"]
+    assert (current["value"] if current else None) == ("3" if cached else None)
+    pace = client.get(f"/api/goals/{plan['id']}/fit?from=2026-10-24&to=2026-10-24").json()["pace"]
+    assert pace["current"] == ("3" if cached else None)
+    assert client.delete(f"/api/goals/{plan['id']}/links/{second['id']}").status_code == 204
+    manual = detail(client, plan)
+    assert manual["progress_source"] == "manual"
+    assert manual["current_progress"]["value"] == ("3" if cached else None)
+    observations = client.get(f"/api/goals/{plan['id']}/history").json()["observations"]
+    assert observations[0]["value"] == "19"
+
+
+def test_invalid_measure_does_not_replace_valid_progress_or_cache(api):
+    client, _, clock, payloads, _ = api
+    original = refresh(client)["payload"]
+    plan = make_goal(client)
+    link(client, plan)
+    clock[0] = NOW + timedelta(hours=1)
+    payloads["reading"]["generated_at"] = "2026-10-24T13:00:00Z"
+    payloads["reading"]["year"]["measures"] = [
+        {
+            "key": "books_finished",
+            "value": 0.5,
+            "unit": "fraction",
+            "quality": "measured",
+            "source": "finished_at",
+        }
+    ]
+    result = refresh(client)
+    assert detail(client, plan)["current_progress"]["value"] == "19"
+    assert result["state"] == "incompatible"
+    assert result["payload"] == original
+    assert len(client.get(f"/api/goals/{plan['id']}/history").json()["observations"]) == 1
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"unit": "pagina"}, {"start_date": "2027-01-01", "due_date": "2027-12-31"}],
+    ids=["unidade", "ano"],
+)
+def test_patch_revalidates_room_link_without_changing_data(api, changes):
+    client, path, *_ = api
+    plan = make_goal(client)
+    link(client, plan)
+    current = detail(client, plan)
+    with closing(get_conn(path)) as con:
+        before = list(con.iterdump())
+    response = client.patch(
+        f"/api/goals/{plan['id']}",
+        json={"expected_revision": current["revision"], **changes},
+    )
+    assert response.status_code == 422
+    with closing(get_conn(path)) as con:
+        assert list(con.iterdump()) == before
+
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["nova-chave", "chave-antiga"])
+def test_equivalent_generated_instant_does_not_duplicate_history(api, legacy):
+    client, path, clock, payloads, _ = api
+    plan = make_goal(client)
+    created = link(client, plan).json()
+    if legacy:
+        with closing(get_conn(path)) as con, con:
+            con.execute(
+                "INSERT INTO goal_progress(goal_id,observed_at,value,unit,source,quality,"
+                "source_key) "
+                "VALUES (?,'2026-10-24T11:58:03+00:00','19','livro','sala','measured',?)",
+                (
+                    plan["id"],
+                    f"room:reading:1:2026:books_finished:2026-10-24T11:58:03Z:link:{created['id']}",
+                ),
+            )
+    refresh(client)
+    clock[0] = NOW + timedelta(minutes=2)
+    payloads["reading"]["generated_at"] = "2026-10-24T11:58:03.000Z"
+    refresh(client)
+    observations = client.get(f"/api/goals/{plan['id']}/history").json()["observations"]
+    assert len(observations) == 1
+    assert observations[0]["value"] == "19"
+
+
+def test_patch_compatible_dates_keeps_room_link_and_progress(api):
+    client, *_ = api
+    refresh(client)
+    plan = make_goal(client)
+    created = link(client, plan).json()
+    response = client.patch(
+        f"/api/goals/{plan['id']}",
+        json={
+            "expected_revision": detail(client, plan)["revision"],
+            "start_date": "2026-02-01",
+            "due_date": "2026-11-30",
+        },
+    )
+    assert response.status_code == 200
+    current = detail(client, plan)
+    assert current["links"] == [created]
+    assert current["current_progress"]["value"] == "19"
+
+
 def test_get_routes_never_write(api):
     client, path, *_ = api
     refresh(client)
