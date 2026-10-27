@@ -93,7 +93,9 @@ test("conflito mantém a seleção e não anuncia salvamento", async ({ page }) 
   await expect(region.getByRole("button", { name: "Escolher os investimentos da reserva" })).toBeFocused();
 });
 
-test("seleção na tela grava o progresso no banco descartável", async ({ page }) => {
+test("seleção na tela grava o progresso no banco descartável", async ({ page }, info) => {
+  // O banco do e2e é compartilhado entre projetos e repetições: nomes únicos evitam itens duplicados.
+  const tag = `${info.project.name}-${Date.now()}`;
   await page.unroute("**/api/settings");
   await page.unroute("**/api/investments/overview*");
   await page.unroute("**/api/goals/1/portfolio*");
@@ -102,10 +104,10 @@ test("seleção na tela grava o progresso no banco descartável", async ({ page 
   const updated = await page.request.patch("/api/settings", { headers, data: { expected_revision: settings.revision, reserve_target_cents: 6000000 } });
   expect(updated.ok()).toBe(true);
   const goalId = (await updated.json()).reserve_goal_id;
-  const account = await page.request.post("/api/money/accounts", { headers, data: { name: "B3 sintética", kind: "investimento", custodian: "B3", opening_date: "2026-01-01" } });
+  const account = await page.request.post("/api/money/accounts", { headers, data: { name: `B3 sintética ${tag}`, kind: "investimento", custodian: "B3", opening_date: "2026-01-01" } });
   expect(account.ok()).toBe(true);
   const accountId = (await account.json()).id;
-  const asset = await page.request.post("/api/investments/assets", { headers, data: { name: "Tesouro sintético da reserva", kind: "tesouro", market: "b3", quote_currency: "BRL", price_source: "nenhuma" } });
+  const asset = await page.request.post("/api/investments/assets", { headers, data: { name: `Tesouro sintético ${tag}`, kind: "tesouro", market: "b3", quote_currency: "BRL", price_source: "nenhuma" } });
   expect(asset.ok()).toBe(true);
   const assetId = (await asset.json()).id;
   const position = await page.request.put("/api/investments/positions/manual", { headers, data: { account_id: accountId, asset_id: assetId, as_of: "2026-10-23", applied_cents: 3840000, value_cents: 3918000 } });
@@ -113,7 +115,7 @@ test("seleção na tela grava o progresso no banco descartável", async ({ page 
   await page.goto("/dinheiro/investimentos");
   const region = page.getByRole("region", { name: "Reserva de emergência", exact: true });
   await region.getByRole("button", { name: "Escolher os investimentos da reserva" }).click();
-  await region.getByRole("checkbox", { name: "B3 sintética · Tesouro sintético da reserva", exact: true }).check();
+  await region.getByRole("checkbox", { name: `B3 sintética ${tag} · Tesouro sintético ${tag}`, exact: true }).check();
   await region.getByRole("button", { name: "Salvar investimentos da reserva" }).click();
   await expect(region).toContainText("38.400,00");
   await expect(region).toContainText("39.180,00");
