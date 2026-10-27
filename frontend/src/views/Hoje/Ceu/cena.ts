@@ -81,7 +81,7 @@ export function scene(date: string, at: Date, clima: Clima | null, token: Token,
   const where = alt >= 0 ? `${Math.round(alt)}° acima do horizonte` : `${Math.round(-alt)}° abaixo do horizonte`;
   const moonText = `Lua ${lua.waxing ? "crescente" : "minguante"}, ${Math.round(lua.fraction * 100)}% iluminada`;
   const label = `Céu às ${hm(at)} no ${place.city}: ${s.nome.toLowerCase()}, sol ${where}` +
-    (clima ? `, ${SPEECH[clima]}` : "") + (moonUp ? `, lua ${Math.round(lua.fraction * 100)}% iluminada` : "") +
+    (clima ? `, ${SPEECH[clima]}` : "") + (Number(vars["--moon-op"]) > 0 ? `, lua ${Math.round(lua.fraction * 100)}% iluminada` : "") +
     `. Sol nasce ${text(sun.nascer)} e se põe ${text(sun.por)}.`;
   return {
     nome: s.nome, contraste: s.contraste, label, vars, arc: arc.join(" "),

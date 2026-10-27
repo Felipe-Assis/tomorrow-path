@@ -1,9 +1,11 @@
 // Peças repetidas no Hoje, no Encerramento e na volta: rótulo da data, selo do clima, linha do dia
 // e o aviso com desfazer (MASTER §5.2 a §5.4; drafts hoje, hoje-encerramento e modo-volta).
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import Glyph, { type GlyphName } from "./Glyph";
 import { useWeather } from "./api";
 import { DemoNote, SkyScene, SkyToday, SunTicks, useLiveSky } from "./Ceu";
+import { parseDemo } from "./Ceu/demo";
 import { LINE_HOURS, LINE_START_HOUR, dayPosition, hm, localTime, type TodayView } from "./model";
 
 const longDay = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -31,6 +33,14 @@ const SKY: Record<string, [string, GlyphName]> = {
 /** Sem clima (desligado ou sem leitura), o selo some (R10 §3.3). À noite, ícone de noite (decisão 13). */
 export function WeatherChip({ at, night }: { at?: string; night?: boolean }) {
   const weather = useWeather(at).data;
+  const demo = parseDemo(useLocation().search);
+  if (demo) {
+    if (demo.clima === "nenhum") return null;
+    const [label, icon] = SKY[demo.clima.replace("-", "_")] ?? SKY.nublado;
+    return <span className="weather-chip" title={`${label}, demonstração do céu`}>
+      <Glyph name={icon} /><span>{label}</span><span className="visually-hidden">, demonstração do céu</span>
+    </span>;
+  }
   const point = weather?.enabled ? weather.data : null;
   if (!point) return null;
   const [label, icon] = SKY[point.sky] ?? SKY.nublado;
@@ -73,6 +83,41 @@ export function DayLine({ view, now, blocks, label, foot, weatherAt }: { view: T
   } as CSSProperties;
   const wake = view.night ? new Date(view.night.wake_at) : view.sleep_enabled && win ? localTime(view.date, win.wake) : null;
   const bed = view.sleep_enabled && win ? localTime(view.date, win.bed, win.wake) : null;
+  const track = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = track.current;
+    if (!root) return;
+    const fit = () => {
+      const line = root.querySelector(".day-line__now")!.getBoundingClientRect();
+      const gap = parseFloat(getComputedStyle(root).getPropertyValue("--space-1"));
+      for (const name of root.querySelectorAll<HTMLElement>(".day-line__block span")) {
+        name.style.maxWidth = "";
+        name.style.visibility = "";
+        const box = name.getBoundingClientRect();
+        if (box.width && box.left < line.right && box.right > line.left - gap) {
+          const available = line.left - box.left - gap;
+          if (available < 48) name.style.visibility = "hidden";
+          else name.style.maxWidth = `${available}px`;
+        }
+      }
+      const ends = [...root.querySelectorAll<HTMLElement>(".day-line__end span")]
+        .filter((end) => end.checkVisibility()).map((end) => end.getBoundingClientRect());
+      for (const name of root.querySelectorAll<HTMLElement>(".live-sky__tick span")) {
+        name.style.visibility = "";
+        const box = name.getBoundingClientRect();
+        if (ends.some((end) => box.left < end.right + gap && box.right > end.left - gap && box.top < end.bottom && box.bottom > end.top)) {
+          // Mantém a largura do rótulo para não deslocar o tique do horário solar.
+          name.style.visibility = "hidden";
+        }
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(root);
+    let active = true;
+    void document.fonts.ready.then(() => { if (active) fit(); });
+    return () => { active = false; observer.disconnect(); };
+  }, [blocks, now, wake?.getTime(), bed?.getTime(), sky.scene.rise?.text, sky.scene.set?.text]);
   const scale = [5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25];
   return (
     <section className="stage day-line" aria-labelledby="h-dia">
@@ -81,7 +126,7 @@ export function DayLine({ view, now, blocks, label, foot, weatherAt }: { view: T
         <SkyScene sky={sky} />
         <div className="day-line__sky" aria-hidden="true" />
         <div className="day-line__ground">
-          <div className="day-line__track" role="img" aria-label={label}>
+          <div className="day-line__track" ref={track} role="img" aria-label={label}>
             <div className="day-line__out day-line__out--start" />
             <div className="day-line__out day-line__out--end" />
             <div className="day-line__past" />

@@ -32,7 +32,8 @@ function useSkyMoment(date: string, now: Date, weather: Weather | undefined) {
   const [minute, setMinute] = useState<number | null>(null);
   useEffect(() => {
     setMinute(demo?.minute ?? null);
-    if (!demo?.passar || window.matchMedia(reduceQuery).matches) return;
+    if (!demo?.passar) return;
+    const reduced = window.matchMedia(reduceQuery);
     let frame = 0;
     let last = 0;
     let value = demo.minute;
@@ -45,11 +46,16 @@ function useSkyMoment(date: string, now: Date, weather: Weather | undefined) {
     const visibility = () => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (!document.hidden && value < DEMO_END) frame = requestAnimationFrame(step);
+      if (!document.hidden && !reduced.matches && value < DEMO_END) frame = requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
+    visibility();
     document.addEventListener("visibilitychange", visibility);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener("visibilitychange", visibility); };
+    reduced.addEventListener("change", visibility);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", visibility);
+      reduced.removeEventListener("change", visibility);
+    };
   }, [demo]);
   if (demo) {
     const at = skyTime(date, minute ?? demo.minute);

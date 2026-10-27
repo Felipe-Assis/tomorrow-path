@@ -1,6 +1,6 @@
 // Ajustes › Sobre. A demonstração do céu (decisão 14; draft ajustes.html, "Sobre") só escolhe a
 // hora e o tempo e abre o Hoje com ?h= e ?clima=; o céu aparece lá (WP 2.10).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ButtonLink } from "../../../components/Button";
 import { Icon } from "../../../app/Icons";
 import "./Sobre.css";
@@ -12,7 +12,14 @@ function SkyDemo() {
   const [minute, setMinute] = useState(8 * 60 + 40);
   const [clima, setClima] = useState<DemoClima>("limpo");
   // "Passar o dia" anima o céu: com movimento reduzido o link não aparece.
-  const [still] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [still, setStill] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setStill(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   return (
     <div className="sky-demo" role="group" aria-labelledby="demo-ceu-t">
       <h3 id="demo-ceu-t">Demonstração do céu</h3>
@@ -39,7 +46,7 @@ function SkyDemo() {
 export default function Sobre() {
   return <section id="sobre" className="ajustes__section" aria-labelledby="about-title"><h2 id="about-title">Sobre</h2>
     <p>TomorrowPath</p>
-    <p className="muted">Sol e lua: SunCalc (BSD-2), calculados neste aparelho.</p>
+    <p className="muted">Sol e lua: <a className="sobre__license" href="/licenses/suncalc.txt">SunCalc (BSD-2)</a>, calculados neste aparelho.</p>
     <SkyDemo />
   </section>;
 }

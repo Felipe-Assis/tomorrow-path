@@ -6,6 +6,12 @@ const dist = path.resolve(import.meta.dirname, "../dist");
 const remoto = /(?:src|href)\s*=\s*["'](?:https?:)?\/\//i;
 const cssRemoto = /(?:url\(|@import\s+)["']?(?:https?:)?\/\//i;
 
+test("o dist inclui o aviso completo da SunCalc", () => {
+  const notice = path.join(dist, "licenses/suncalc.txt");
+  expect(existsSync(notice)).toBe(true);
+  expect(readFileSync(notice, "utf8")).toBe(readFileSync(path.resolve(import.meta.dirname, "../node_modules/suncalc/LICENSE"), "utf8"));
+});
+
 test("build só referencia recursos locais", () => {
   const html = readFileSync(path.join(dist, "index.html"), "utf8");
   expect(html).not.toMatch(remoto);

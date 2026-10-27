@@ -1,4 +1,10 @@
 /* Demonstração do céu (draft ajustes.html, .sky-demo), sem mudança de valor. */
+.sobre__license {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
 .sky-demo {
   display: grid;
   gap: var(--space-3);

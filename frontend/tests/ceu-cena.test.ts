@@ -8,6 +8,16 @@ const day = tokens("light");
 const at = (time: string) => new Date(`2026-10-24T${time}:00-03:00`);
 const of = (time: string, clima: Parameters<typeof scene>[2] = "limpo", token = day) => scene("2026-10-24", at(time), clima, token);
 
+test("o nome só cita a lua quando ela está desenhada", () => {
+  const tarde = of("16:51");
+  expect(Number(tarde.vars["--moon-op"])).toBe(0);
+  expect(tarde.label).not.toContain(", lua");
+  const noite = of("21:00");
+  expect(Number(noite.vars["--moon-op"])).toBeGreaterThan(0);
+  expect(noite.label).toContain(", lua");
+  expect(tarde.moon).toContain("iluminada");
+});
+
 test("08:40 de céu limpo: dia, sol alto, nome do céu com nascer e pôr", () => {
   const value = of("08:40");
   expect(value.nome).toBe("Dia");

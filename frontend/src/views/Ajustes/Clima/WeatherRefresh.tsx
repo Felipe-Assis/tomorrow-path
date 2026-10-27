@@ -10,6 +10,8 @@ export default function WeatherRefresh() {
   useEffect(() => {
     if (query.data) {
       client.setQueryData(weatherKey, query.data);
+      // Hoje e Encerramento têm leituras próprias; cada horário busca seu dado no cache do servidor.
+      void client.invalidateQueries({ queryKey: weatherKey, predicate: (item) => item.queryKey.length > 1 });
       void client.invalidateQueries({ queryKey: ["settings"] });
     }
   }, [client, query.data, query.dataUpdatedAt]);

@@ -263,3 +263,125 @@ test("o encerramento das 22:10 tem céu de noite", async ({ page }, testInfo) =>
   await expect(page.locator(".live-sky__scene")).toHaveAttribute("aria-label", /^Céu às 22:10 .*: noite/);
   await audit(page, testInfo, "encerramento-2210");
 });
+
+for (const [before, after] of [["limpo", "chuva"], ["limpo", null], [null, "chuva"]] as const) {
+  test(`regressão: refresh ${before} para ${after} chega ao céu aberto`, async ({ page }) => {
+    await page.clock.install({ time: new Date(AT("08:40")) });
+    await mock(page, before);
+    let current: Sky | null = before;
+    let refreshes = 0;
+    await page.route("**/api/weather", (route) => route.fulfill({ json: weather("08:00", current) }));
+    await page.route("**/api/weather/refresh", (route) => {
+      refreshes++;
+      return route.fulfill({ json: weather("08:00", current) });
+    });
+    await page.goto("/hoje");
+    await expect.poll(() => refreshes).toBe(1);
+    await expect(page.locator(".day-line__frame")).toHaveAttribute("data-clima", before ?? "limpo");
+    current = after;
+    await page.clock.fastForward(3_601_000);
+    await expect.poll(() => refreshes).toBe(2);
+    if (after) {
+      await expect(page.locator(".day-line__frame")).toHaveAttribute("data-clima", after);
+      await expect(page.locator(".weather-chip")).toContainText("Chuva");
+    } else {
+      await expect(page.locator(".weather-chip")).toHaveCount(0);
+      await expect(page.locator(".live-sky__scene")).not.toHaveAttribute("aria-label", /céu limpo|chuva/);
+    }
+  });
+}
+
+test("regressão: movimento reduzido muda durante a demonstração e em Sobre", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date(AT("08:40")) });
+  await mock(page, "limpo");
+  await page.goto("/hoje?passar=1&clima=limpo");
+  const scene = page.locator(".live-sky__scene");
+  await expect(scene).toHaveAttribute("aria-label", /^Céu às/);
+  await page.clock.runFor(1000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Deixa o navegador entregar MediaQueryList.change antes de congelar o quadro.
+  await page.waitForTimeout(100);
+  const paused = await scene.getAttribute("aria-label");
+  await page.clock.runFor(1000);
+  await expect(scene).toHaveAttribute("aria-label", paused!);
+  await page.goto("/ajustes#sobre");
+  const play = page.getByRole("link", { name: "Passar o dia no Hoje" });
+  await expect(play).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(play).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(play).toHaveCount(0);
+});
+
+test("regressão: rótulo do sol cede espaço ao sono e reaparece sem colisão", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Os textos do sono aparecem a partir de 1400 px.");
+  await page.clock.setFixedTime(new Date(AT("08:40")));
+  await mock(page, "limpo", { ...DAY, sleep_enabled: true, window: { wake: "05:13", bed: "18:00" } });
+  await page.goto("/hoje");
+  await expect(page.locator(".day-line__end--bed span")).toBeVisible();
+  await expect(page.locator(".live-sky__tick--set span")).toBeHidden();
+  await expect(page.locator(".live-sky__tick").first().locator("span")).toBeHidden();
+  await expect(page.locator(".live-sky__tick--set svg")).toBeVisible();
+  await expect(page.locator(".live-sky__scene")).toHaveAttribute("aria-label", /se põe 18:01/);
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect(page.locator(".live-sky__tick--set span")).toBeVisible();
+  await expect(page.locator(".live-sky__tick").first().locator("span")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator(".live-sky__tick--set span")).toBeHidden();
+});
+
+for (const time of ["15:30", "21:00", "15:05"]) {
+  test(`regressão: nome do bloco para antes do agora às ${time}`, async ({ page }) => {
+    await open(page, time, "chuva");
+    const overlaps = await page.locator(".day-line__track").evaluate((track) => {
+      const line = track.querySelector(".day-line__now")!.getBoundingClientRect();
+      return [...track.querySelectorAll<HTMLElement>(".day-line__block span")]
+        .filter((span) => span.checkVisibility({ visibilityProperty: true }))
+        .filter((span) => { const box = span.getBoundingClientRect(); return box.left < line.right && box.right > line.left; })
+        .map((span) => span.textContent);
+    });
+    expect(overlaps).toEqual([]);
+  });
+}
+
+test("regressão: selo da demonstração mostra o clima escolhido sem temperatura real", async ({ page }) => {
+  await open(page, "08:40", "limpo", "/hoje?h=21:00&clima=chuva");
+  await expect(page.locator(".weather-chip")).toContainText("Chuva");
+  await expect(page.locator(".weather-chip")).not.toContainText("24°");
+  await page.getByRole("link", { name: "Voltar ao relógio" }).click();
+  await expect(page.locator(".weather-chip")).toContainText("24°");
+});
+
+test("regressão: Sobre abre o aviso local completo da SunCalc", async ({ page }) => {
+  await page.goto("/ajustes#sobre");
+  await page.getByRole("link", { name: "SunCalc (BSD-2)" }).click();
+  await expect(page.locator("body")).toContainText("Volodymyr Agafonkin");
+  await expect(page.locator("body")).toContainText("THIS SOFTWARE IS PROVIDED");
+});
+
+test("regressão: Sobre acompanha a preferência de movimento sem remontar", async ({ page }) => {
+  await page.goto("/ajustes#sobre");
+  const play = page.getByRole("link", { name: "Passar o dia no Hoje" });
+  await expect(play).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(play).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(play).toHaveCount(0);
+});
+
+test("refresh no Encerramento preserva a leitura do horário escolhido", async ({ page }) => {
+  await page.clock.install({ time: new Date(AT("22:10")) });
+  await mock(page, "limpo");
+  await page.route("**/api/rituals/days/2026-10-24/close", (route) => route.fulfill({ json: { date: "2026-10-24", state: "rascunho", decisions: [], diary: "", closed_at: null, revision: 1, open_tasks: [], done_tasks: [], moved: [] } }));
+  let historical: Sky = "limpo";
+  await page.route("**/api/weather?*", (route) => route.fulfill({ json: weather("22:00", historical, 22) }));
+  // O refresh corrente difere da leitura das 22:00.
+  await page.route("**/api/weather/refresh", (route) => route.fulfill({ json: weather("23:00", "nublado", 25) }));
+  await page.goto("/hoje/encerrar");
+  await expect(page.locator(".weather-chip")).toContainText("22°");
+  historical = "chuva";
+  await page.clock.fastForward(3_601_000);
+  await expect(page.locator(".day-line__frame")).toHaveAttribute("data-clima", "chuva");
+  await expect(page.locator(".weather-chip")).toContainText("22°");
+});
