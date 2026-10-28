@@ -128,6 +128,109 @@ def test_error_never_carries_file_content():
     assert secret not in repr(error.value.args)
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        # Corte depois de uma linha completa e no meio da tag do próximo lançamento.
+        b"<OFX><STMTRS><BANKTRANLIST><STMTTRN><DTPOSTED>20260902<TRNAMT>1.00<MEMO>X</STMTTRN><STMTTRN",
+        # Corte depois de uma linha completa, com os agregados abertos.
+        b"<OFX><STMTRS><BANKTRANLIST><STMTTRN><DTPOSTED>20260902<TRNAMT>1.00<MEMO>X</STMTTRN>",
+        b"<OFX><STMTRS>",
+        # Tag cortada no fim.
+        b"<OFX><STMTRS></STMTRS></OF",
+        # Agregados sem fechamento, mesmo com as linhas completas.
+        b"<OFX><STMTRS><BANKTRANLIST><STMTTRN><DTPOSTED>20260902<TRNAMT>1.00<MEMO>X</STMTTRN></BANKTRANLIST></STMTRS>",
+        b"<OFX><STMTRS><BANKTRANLIST></STMTRS></OFX>",
+    ],
+    ids=range(6),
+)
+def test_truncated_file_is_refused(content):
+    with pytest.raises(OfxError) as error:
+        parse_ofx(content)
+    assert error.value.code == "ofx_truncated"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "1.234.56",
+        "1.234,56.78",
+        "1,234.56,78",
+        "12.34.567",
+        "1.2345.678",
+    ],
+)
+def test_repeated_or_mixed_separators_are_refused(raw):
+    with pytest.raises(OfxError) as error:
+        parse_ofx(wrap(raw))
+    assert error.value.code == "ofx_amount_invalid"
+
+
+def test_invalid_separator_groups_are_refused_in_balance_too():
+    content = (
+        b"<OFX><STMTRS><BANKTRANLIST></BANKTRANLIST>"
+        b"<LEDGERBAL><BALAMT>1.234.56</LEDGERBAL></STMTRS></OFX>"
+    )
+    with pytest.raises(OfxError) as error:
+        parse_ofx(content)
+    assert error.value.code == "ofx_amount_invalid"
+
+
+@pytest.mark.parametrize("raw", ["1.234.567,89", "1,234,567.89"], ids=range(2))
+def test_valid_grouped_amounts_with_decimal_are_kept(raw):
+    assert parse_ofx(wrap(raw)).rows[0].amount_cents == 123456789
+
+
+@pytest.mark.parametrize("tag", ["STMTRS", "CCSTMTRS"])
+@pytest.mark.parametrize("currency", ["USD", "usd", ""], ids=["usd", "lower", "empty"])
+def test_currency_other_than_brl_is_refused(tag, currency):
+    content = (
+        f"<OFX><{tag}><CURDEF>{currency}<BANKTRANLIST><STMTTRN><DTPOSTED>20260902"
+        f"<TRNAMT>1.00<MEMO>X</STMTTRN></BANKTRANLIST></{tag}></OFX>"
+    ).encode()
+    with pytest.raises(OfxError) as error:
+        parse_ofx(content)
+    assert error.value.code == "ofx_currency_unsupported"
+
+
+@pytest.mark.parametrize("tag", ["STMTRS", "CCSTMTRS"])
+def test_brl_currency_is_accepted(tag):
+    content = (
+        f"<OFX><{tag}><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>20260902"
+        f"<TRNAMT>1.00<MEMO>X</STMTTRN></BANKTRANLIST></{tag}></OFX>"
+    ).encode()
+    assert parse_ofx(content).rows[0].amount_cents == 100
+
+
+def bank(bank_id: str) -> bytes:
+    return (
+        f"<OFX><STMTRS><BANKACCTFROM><BANKID>{bank_id}</BANKACCTFROM>"
+        "<BANKTRANLIST></BANKTRANLIST></STMTRS></OFX>"
+    ).encode()
+
+
+BAD_BANK_IDS = ["²", "7" * 40, "07 7", "", "١٢٣"]
+
+
+@pytest.mark.parametrize("bank_id", BAD_BANK_IDS, ids=range(len(BAD_BANK_IDS)))
+def test_corrupted_bank_id_has_own_code(bank_id):
+    with pytest.raises(OfxError) as error:
+        parse_ofx(bank(bank_id))
+    assert error.value.code == "ofx_bank_invalid"
+
+
+@pytest.mark.parametrize("bank_id", [item for item in BAD_BANK_IDS if item], ids=range(4))
+def test_registered_reader_translates_corrupted_bank_id(bank_id):
+    with pytest.raises(ReaderError) as error:
+        READERS[Source.ofx](bank(bank_id))
+    assert error.value.code == "ofx_bank_invalid"
+    assert bank_id not in str(error.value)
+
+
+def test_bank_id_is_padded_to_compe_code():
+    assert parse_ofx(bank("77")).namespace == "ofx:077"
+
+
 def test_registered_reader_returns_parsed_document():
     document = READERS[Source.ofx]((FIXTURES / "conta-sgml-1252.ofx").read_bytes())
     assert isinstance(document, ParsedDocument)

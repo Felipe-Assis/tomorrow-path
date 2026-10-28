@@ -18,6 +18,12 @@ PARSER_VERSION = "ofx-1"
 _TOKEN = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9.]*)\s*>([^<]*)")
 _AMOUNT = re.compile(r"[\d.,]*\d[\d.,]*")
 _ACCOUNT_TAGS = ("STMTRS", "CCSTMTRS")
+# Agregados que sempre têm fechamento, até no SGML (só as tags-folha ficam sem). Servem para
+# notar arquivo cortado; STMTTRN tem tratamento próprio porque às vezes esquecem de fechar.
+_AGGREGATES = ("OFX", "STMTRS", "CCSTMTRS", "BANKTRANLIST", "LEDGERBAL")
+# Milhar agrupado com um único tipo de separador: "1.234" ou "1,234,567".
+_GROUPED = re.compile(r"\d{1,3}([.,])\d{3}(?:\1\d{3})*")
+_BANK_ID = re.compile(r"[0-9A-Za-z]{1,20}")
 
 
 class OfxError(Exception):
@@ -55,11 +61,19 @@ def _cents(raw: str) -> int:
     if not _AMOUNT.fullmatch(text):
         raise OfxError("ofx_amount_invalid")
     last = max(text.rfind("."), text.rfind(","))
-    # Um separador repetido é só milhar ("1.234.567"); um único é o decimal.
-    if last == -1 or text.count(text[last]) > 1:
+    if last == -1:
+        whole, fraction = text, ""
+    elif text.count(text[last]) > 1:
+        # Separador repetido só vale como milhar ("1.234.567"), com grupos de três dígitos.
+        if not _GROUPED.fullmatch(text):
+            raise OfxError("ofx_amount_invalid")
         whole, fraction = re.sub(r"[.,]", "", text), ""
     else:
-        whole, fraction = re.sub(r"[.,]", "", text[:last]), text[last + 1 :]
+        # Um único separador é o decimal; a parte inteira só pode ter milhar no outro separador.
+        whole, fraction = text[:last], text[last + 1 :]
+        if not whole.isdecimal() and not _GROUPED.fullmatch(whole):
+            raise OfxError("ofx_amount_invalid")
+        whole = re.sub(r"[.,]", "", whole)
     try:
         value = Decimal(f"{whole or '0'}.{fraction or '0'}") * 100
     except InvalidOperation:
@@ -99,6 +113,8 @@ def _row(fields: dict[str, str]) -> NormalizedRow:
 def _namespace(bank_id: str | None) -> str:
     if bank_id is None:
         return "ofx:cartao"
+    if not _BANK_ID.fullmatch(bank_id):
+        raise OfxError("ofx_bank_invalid")
     return f"ofx:{int(bank_id):03d}" if bank_id.isdigit() else f"ofx:{bank_id}"
 
 
@@ -114,8 +130,18 @@ def parse_ofx(content: bytes) -> OfxStatement:
     accounts = 0
     bank_id = ledger = None
     in_ledger = False
-    for closing, tag, value in _TOKEN.findall(text, start):
+    tokens = _TOKEN.findall(text, start)
+    # Cada `<` precisa abrir uma tag completa; sobra de `<` é tag cortada ou lixo no fim.
+    if text.count("<", start) != len(tokens):
+        raise OfxError("ofx_truncated")
+    open_aggregates = dict.fromkeys(_AGGREGATES, 0)
+    for closing, tag, value in tokens:
         tag, value = tag.upper(), unescape(value).strip()
+        if tag in open_aggregates:
+            open_aggregates[tag] += -1 if closing else 1
+        if tag == "CURDEF" and not closing and value.upper() != "BRL":
+            # Sem conversão: o app guarda tudo em BRL, e outra moeda entraria como se fosse real.
+            raise OfxError("ofx_currency_unsupported")
         if tag in _ACCOUNT_TAGS and not closing:
             accounts += 1
         elif tag == "STMTTRN":
@@ -134,6 +160,8 @@ def parse_ofx(content: bytes) -> OfxStatement:
     if current is not None:
         # Arquivo cortado no meio de um lançamento.
         raise OfxError("ofx_transaction_invalid")
+    if any(open_aggregates.values()):
+        raise OfxError("ofx_truncated")
     if accounts == 0:
         raise OfxError("ofx_invalid")
     if accounts > 1:
