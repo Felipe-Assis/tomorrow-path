@@ -4568,6 +4568,8 @@ export interface components {
             investments: components["schemas"]["SummaryOut"];
             /** Investment Positions */
             investment_positions: components["schemas"]["CurrentPositionOut"][];
+            /** Alerts */
+            alerts?: components["schemas"]["MonthAlert"][];
             /**
              * State
              * @enum {string}
@@ -4579,8 +4581,6 @@ export interface components {
             closed_at: string | null;
             /** Pending */
             pending: components["schemas"]["MonthPending"][];
-            /** Alerts */
-            alerts?: components["schemas"]["MonthAlert"][];
         };
         /** Moved */
         Moved: {
