@@ -18,6 +18,7 @@ import Investimentos from "../views/Investimentos";
 import Hoje from "../views/Hoje";
 import Encerramento from "../views/Hoje/Encerramento";
 import Semana from "../views/Semana";
+import Ano from "../views/Ano";
 import Metas from "../views/Metas";
 import MetaDetalhe from "../views/Metas/Detail";
 import Lista from "../views/Salas/ListDetail";
@@ -111,7 +112,7 @@ const placeholders: Placeholder[] = [
 /** Rotas que já têm tela própria e não usam o estado vazio da lista acima. */
 const screens = new Set(["/metas", "/metas/:id", "/listas/:id"]);
 
-/** Na ordem do 03 §7; o /ano/:year fica reservado para a V1, sem tela vazia navegável. */
+/** Na ordem do 03 §7; o /ano/:year é da V1 (V-3) e tem tela própria. */
 export const mvpPaths = [
   "/hoje", "/hoje/encerrar", "/semana", "/mes/:month", "/dinheiro/investimentos",
   ...placeholders.map((item) => item.path).filter((path) => !["/hoje", "/hoje/encerrar", "/semana"].includes(path)),
@@ -156,6 +157,16 @@ function NotFound() {
   );
 }
 
+function YearView() {
+  const value = useParams().year ?? "";
+  if (!/^\d{4}$/.test(value) || Number(value) < 2000 || Number(value) > 2100) return <NotFound />;
+  return <Ano key={value} year={Number(value)} />;
+}
+
+function CurrentYear() {
+  return <Navigate to={`/ano/${currentMonth(new Date()).slice(0, 4)}`} replace />;
+}
+
 function CurrentMonth() {
   return <Navigate to={`/mes/${currentMonth(new Date())}`} replace />;
 }
@@ -171,6 +182,8 @@ export default function AppRoutes() {
       <Route path="/hoje" element={<Hoje />} />
       <Route path="/hoje/encerrar" element={<Encerramento />} />
       <Route path="/semana" element={<Semana />} />
+      <Route path="/ano" element={<CurrentYear />} />
+      <Route path="/ano/:year" element={<YearView />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
       <Route path="/metas" element={<Metas />} />

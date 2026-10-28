@@ -2,7 +2,7 @@
 
 Mês fechado vem do snapshot da 1.9a; mês aberto, do cálculo ao vivo do mesmo serviço. Livros e
 jogos chegam só como totais do ano pelo contrato das salas; viagem e agenda ficam de fora até
-existirem os dados (decisão 43 de `06`).
+existirem os dados (decisão 47 de `06`).
 """
 
 import sqlite3

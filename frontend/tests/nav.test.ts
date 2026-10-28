@@ -6,17 +6,19 @@ const tecla = (key: string, extra: Partial<Parameters<typeof shortcutPath>[0]> =
 });
 
 test("ordem fixa: períodos, depois áreas, depois Ajustes (05 §7)", () => {
-  expect(periods.map((item) => item.label)).toEqual(["Hoje", "Semana", "Mês"]);
+  expect(periods.map((item) => item.label)).toEqual(["Hoje", "Semana", "Mês", "Ano"]);
   expect(areas.map((item) => item.label)).toEqual(["Dinheiro", "Tempo", "Metas", "Salas"]);
   expect(settings.label).toBe("Ajustes");
 });
 
-test("atalhos 1 Hoje, 2 Semana, 3 Mês; o 4 só chega com o Ano (decisão 9)", () => {
-  expect(periods.map((item) => item.shortcut)).toEqual(["1", "2", "3"]);
+test("atalhos 1 Hoje, 2 Semana, 3 Mês e 4 Ano (decisão 9)", () => {
+  expect(periods.map((item) => item.shortcut)).toEqual(["1", "2", "3", "4"]);
   expect(shortcutPath(tecla("1"), "/mes/2026-10")).toBe("/hoje");
   expect(shortcutPath(tecla("2"), "/hoje")).toBe("/semana");
   expect(shortcutPath(tecla("3"), "/hoje")).toBe("/mes");
-  expect(shortcutPath(tecla("4"), "/hoje")).toBeNull();
+  expect(shortcutPath(tecla("4"), "/hoje")).toBe("/ano");
+  expect(shortcutPath(tecla("4"), "/ano/2026")).toBeNull();
+  expect(shortcutPath(tecla("5"), "/hoje")).toBeNull();
 });
 
 test("atalho não age com modificador, repetição, campo de texto, diálogo aberto ou na própria tela", () => {

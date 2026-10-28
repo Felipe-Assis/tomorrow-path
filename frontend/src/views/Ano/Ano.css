@@ -1,0 +1,203 @@
+/* Ano (drafts ano.html, ano-dias.html, ano-dinheiro.html, ano-prateleira.html). Só tokens do design
+   system (ADR-08); a colina é neutra (decisão 16) e o céu de cada mês segue a estação (--sky-*). */
+.ano { display: grid; gap: var(--space-5); min-width: 0; }
+.ano > * { min-width: 0; }
+.ano .headline { margin-bottom: 0; }
+.ano-muted { color: var(--fg-muted); font-size: var(--step--1); }
+.ano-empty { margin: 0; color: var(--fg-muted); }
+
+/* --- cabeçalho de seção ------------------------------------------------------------------ */
+.ano-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--line-width) solid var(--border-strong); }
+.ano-section-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--step-1); font-weight: var(--weight-medium); }
+.ano-section-head__note { color: var(--fg-muted); font-size: var(--step--1); }
+.ano-section-head__link { display: inline-flex; align-items: center; min-height: var(--target-min); color: var(--fg); font-size: var(--step--1); }
+
+/* --- seletor de visão (ui-kit, ".segmented--nav") ----------------------------------------- */
+.ano-views { justify-self: start; }
+.ano-views .segmented__option { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--fg); text-decoration: none; }
+.ano-views .segmented__option .icon, .ano-layers .segmented__option .icon { width: 18px; height: 18px; color: var(--fg-muted); }
+.ano-views .segmented__option:hover { background: var(--surface-3); }
+.ano-views .segmented__option[aria-current="page"] { background: var(--accent-wash); box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent); font-weight: var(--weight-semibold); }
+.ano-views .segmented__option[aria-current="page"] .icon { color: var(--accent); }
+.ano-layers .segmented__option { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* --- painel ------------------------------------------------------------------------------- */
+.ano-cover, .ano-panel { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-5); border: var(--line-width) solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+
+/* --- capa do almanaque ------------------------------------------------------------------- */
+.ano-cover__title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-1) var(--space-3); }
+.ano-cover__year { margin: 0; font-family: var(--font-display); font-size: var(--step-6); line-height: 1; font-variant-numeric: lining-nums; }
+.ano-cover__tag { margin: 0 0 var(--space-1); font-family: var(--font-display); font-size: var(--step-1); color: var(--fg-muted); font-style: normal; }
+.ano-cover__art { width: 360px; max-width: 45%; height: 112px; margin-left: auto; object-fit: cover; object-position: center 35%; border-radius: var(--radius-full) var(--radius-full) var(--radius) var(--radius); }
+.ano-cover__figure { margin: 0; min-width: 0; }
+.ano-hill { display: block; width: 100%; height: 230px; }
+.ano-hill__sky--verao { fill: var(--sky-verao); }
+.ano-hill__sky--outono { fill: var(--sky-outono); }
+.ano-hill__sky--inverno { fill: var(--sky-inverno); }
+.ano-hill__sky--primavera { fill: var(--sky-primavera); }
+.ano-hill__ground { fill: var(--surface-2); }
+.ano-hill__line { fill: none; stroke: var(--fg); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.ano-hill__ahead { fill: none; stroke: var(--fg-muted); stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
+.ano-hill__today { stroke: var(--fg-muted); stroke-width: 1.5; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.ano-hill__sun { fill: var(--horizon-sun); }
+.ano-hill__pole { stroke: var(--fg); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ano-hill__value { fill: var(--fg); font-family: var(--font-sans); font-size: 15px; font-weight: var(--weight-semibold); }
+.ano-cover__months, .ano-cover__seasons { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: var(--space-1) 0 0; list-style: none; color: var(--fg-muted); font-size: var(--step--1); text-align: center; border-top: var(--line-width) solid var(--border-strong); }
+.ano-cover__seasons { border-top: 0; padding-top: 0; text-align: left; }
+.ano-cover__seasons li { padding-left: var(--space-1); border-left: var(--line-width) solid var(--border); }
+.ano-cover__seasons .is-verao { grid-column: 1 / span 2; }
+.ano-cover__seasons .is-outono { grid-column: 3 / span 3; }
+.ano-cover__seasons .is-inverno { grid-column: 6 / span 3; }
+.ano-cover__seasons .is-primavera { grid-column: 9 / span 3; }
+.ano-cover__events { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.ano-cover__events li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ano-cover__events .icon, .ano-cover__legend .icon { width: 16px; height: 16px; }
+.ano-cover__legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; color: var(--fg-muted); font-size: var(--step--1); }
+.ano-cover__legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ano-key { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; }
+.ano-key--hill { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ano-key--sun { border-radius: var(--radius-full); background: var(--horizon-sun); }
+.ano-key--ahead { height: 0; border-top: 2px dashed var(--fg-muted); border-radius: 0; }
+.ano-key--none { position: relative; background: transparent; }
+.ano-key--none::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: var(--radius-full); background: var(--border-strong); }
+.ano-key--future { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ano-key--today { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* --- números do ano ---------------------------------------------------------------------- */
+.ano-facts__list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.ano-fact { display: grid; align-content: start; gap: var(--space-1); padding-top: var(--space-2); border-top: var(--line-width) solid var(--border-strong); }
+.ano-fact__label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--fg-muted); font-size: var(--step--1); }
+.ano-fact__label .icon { width: 16px; height: 16px; }
+.ano-fact__value { font-family: var(--font-display); font-size: var(--step-4); line-height: 1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.ano-fact__none { color: var(--fg-muted); font-family: var(--font-sans); font-size: var(--step-0); }
+.ano-fact__note { color: var(--fg-muted); font-size: var(--step--1); }
+.ano-facts__more { margin-top: var(--space-3); }
+
+/* --- mês a mês ---------------------------------------------------------------------------- */
+.ano-months__list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4) var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.ano-month { display: grid; align-content: start; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: var(--line-width) solid var(--border); }
+.ano-month__sky { display: block; height: 36px; border-bottom: var(--line-width) solid var(--border-strong); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.ano-month--verao .ano-month__sky { background: var(--sky-verao); }
+.ano-month--outono .ano-month__sky { background: var(--sky-outono); }
+.ano-month--inverno .ano-month__sky { background: var(--sky-inverno); }
+.ano-month--primavera .ano-month__sky { background: var(--sky-primavera); }
+.ano-month__name { display: inline-flex; align-items: center; min-height: var(--target-min); font-family: var(--font-display); font-size: var(--step-1); color: var(--fg); }
+.ano-month.is-future .ano-month__name, .ano-month.is-future .ano-month__state { color: var(--fg-muted); }
+.ano-month__state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--fg-muted); font-size: var(--step--1); }
+.ano-month__state .icon { width: 16px; height: 16px; flex: none; }
+.ano-month__sobra { color: var(--fg-muted); font-size: var(--step--1); }
+.ano-month__sobra b { color: var(--fg); font-family: var(--font-display); font-size: var(--step-1); font-weight: var(--weight-medium); }
+
+/* --- apoio -------------------------------------------------------------------------------- */
+.ano-support { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: start; }
+.ano-support__item { min-width: 0; }
+.ano-support__lead { margin: 0 0 var(--space-2); font-size: var(--step-0); }
+.ano-goals { margin: 0; padding: 0; list-style: none; }
+.ano-habits { margin: 0; padding: 0; list-style: none; }
+.ano-habits li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); }
+.ano-habits .icon { width: 18px; height: 18px; }
+.ano-habits__name { flex: 1 1 auto; }
+.ano-habits__strength { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--fg-muted); font-size: var(--step--1); }
+.ano-blocks { display: grid; gap: var(--space-5); }
+
+/* --- Dias --------------------------------------------------------------------------------- */
+.ano-layers { justify-self: start; }
+.ano-heat__legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; color: var(--fg-muted); font-size: var(--step--1); }
+.ano-heat__legend > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ano-heat__steps { display: inline-flex; gap: 2px; }
+.ano-heat__steps i { width: 14px; height: 14px; border-radius: 3px; }
+.ano-heat__scroll { min-width: 0; overflow-x: auto; }
+.ano-heat__grid { --cell: 14px; --gap: 3px; display: grid; grid-template-columns: 34px repeat(53, var(--cell)); grid-template-rows: 18px repeat(7, var(--cell)); gap: var(--gap); width: max-content; margin: 0 auto; }
+.ano-heat__wd { grid-column: 1; grid-row: calc(var(--d) + 2); align-self: center; color: var(--fg-muted); font-size: var(--step--1); line-height: 1; }
+.ano-heat__mo { grid-column: calc(var(--w) + 2); grid-row: 1; align-self: end; color: var(--fg-muted); font-size: var(--step--1); white-space: nowrap; }
+.ano-heat__cell { position: relative; grid-column: calc(var(--w) + 2); grid-row: calc(var(--d) + 2); width: var(--cell); height: var(--cell); border-radius: 3px; background: var(--surface-2); }
+.ano-heat__cell[data-level="0"], .ano-heat__cell[data-level="none"] { background: transparent; }
+.ano-heat__cell[data-level="0"]::after, .ano-heat__cell[data-level="none"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: var(--radius-full); background: var(--border-strong); }
+.ano-heat__cell.is-future { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ano-heat__cell.is-today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* Gastos na Aurora; feito, hábitos e tudo no verde (draft ano-dias.html, C3). */
+.ano-heat[data-layer="gastos"] .ano-heat__cell[data-level="1"], .ano-heat[data-layer="gastos"] .ano-heat__steps i:nth-child(1) { background: var(--heat-aurora-1); box-shadow: inset 0 0 0 1px var(--heat-aurora-2); }
+.ano-heat[data-layer="gastos"] .ano-heat__cell[data-level="2"], .ano-heat[data-layer="gastos"] .ano-heat__steps i:nth-child(2) { background: var(--heat-aurora-2); }
+.ano-heat[data-layer="gastos"] .ano-heat__cell[data-level="3"], .ano-heat[data-layer="gastos"] .ano-heat__steps i:nth-child(3) { background: var(--heat-aurora-3); }
+.ano-heat[data-layer="gastos"] .ano-heat__cell[data-level="4"], .ano-heat[data-layer="gastos"] .ano-heat__steps i:nth-child(4) { background: var(--heat-aurora-4); }
+.ano-heat[data-layer="gastos"] .ano-heat__cell[data-level="5"], .ano-heat[data-layer="gastos"] .ano-heat__steps i:nth-child(5) { background: var(--heat-aurora-5); }
+.ano-heat:not([data-layer="gastos"]) .ano-heat__cell[data-level="1"], .ano-heat:not([data-layer="gastos"]) .ano-heat__steps i:nth-child(1) { background: var(--heat-verde-1); box-shadow: inset 0 0 0 1px var(--heat-verde-2); }
+.ano-heat:not([data-layer="gastos"]) .ano-heat__cell[data-level="2"], .ano-heat:not([data-layer="gastos"]) .ano-heat__steps i:nth-child(2) { background: var(--heat-verde-2); }
+.ano-heat:not([data-layer="gastos"]) .ano-heat__cell[data-level="3"], .ano-heat:not([data-layer="gastos"]) .ano-heat__steps i:nth-child(3) { background: var(--heat-verde-3); }
+.ano-heat:not([data-layer="gastos"]) .ano-heat__cell[data-level="4"], .ano-heat:not([data-layer="gastos"]) .ano-heat__steps i:nth-child(4) { background: var(--heat-verde-4); }
+.ano-heat:not([data-layer="gastos"]) .ano-heat__cell[data-level="5"], .ano-heat:not([data-layer="gastos"]) .ano-heat__steps i:nth-child(5) { background: var(--heat-verde-5); }
+.ano-heat__consult { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.ano-heat__consult .field { flex: 1 1 10rem; margin: 0; }
+.ano-heat__consult select { min-height: var(--target-min); }
+.ano-heat__found:empty { display: none; }
+.ano-heat__found { margin: 0; font-weight: var(--weight-medium); }
+.ano-heat__note { margin: 0; max-width: var(--measure); color: var(--fg-muted); font-size: var(--step--1); }
+.ano-days-month { margin-left: var(--space-3); }
+.ano-days-month > summary { min-width: var(--target-min); }
+/* Abaixo de 1280 px a mesma grade vira mês por linha e dia do mês por coluna (draft). */
+@media (max-width: 1279px) {
+  .ano-heat__grid { --cell: 16px; grid-template-columns: 34px repeat(31, var(--cell)); grid-template-rows: 18px repeat(12, var(--cell)); }
+  .ano-heat__cell { grid-column: calc(var(--dm) + 1); grid-row: calc(var(--m) + 1); border-radius: 2px; }
+  .ano-heat__mo { grid-column: 1; grid-row: calc(var(--m) + 1); align-self: center; }
+  .ano-heat__wd { display: none; }
+}
+@media (max-width: 719px) {
+  .ano-heat__grid { --cell: 8px; --gap: 2px; grid-template-columns: 28px repeat(31, var(--cell)); }
+}
+
+/* --- Dinheiro ----------------------------------------------------------------------------- */
+.ano-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ano-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 36px; padding: 0 var(--space-3); border: var(--line-width) solid var(--edge, var(--border-strong)); border-radius: var(--radius-full); background: var(--tone, var(--surface)); font-size: var(--step--1); }
+.ano-chip .icon { width: 16px; height: 16px; }
+.ano-chip--rest { background: var(--surface); }
+.ano-chart svg { display: block; width: 100%; height: auto; }
+.ano-chart__grid { stroke: var(--data-grid); stroke-width: 1; }
+.ano-chart__axis { fill: var(--fg-muted); font-family: var(--font-sans); font-size: 14px; }
+.ano-chart__area { fill: var(--tone); stroke: var(--edge); stroke-width: 1; }
+.ano-chart__area--rest { fill: var(--surface-2); stroke: var(--border-strong); }
+.ano-month-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: 0; padding: 0; list-style: none; }
+.ano-month-links a { display: inline-flex; align-items: center; gap: 2px; min-height: var(--target-min); min-width: var(--target-min); color: var(--fg); font-size: var(--step--1); font-weight: var(--weight-semibold); }
+.ano-month-links .icon { width: 14px; height: 14px; }
+.ano-changes { margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.ano-changes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); padding: var(--space-3) 0; border-bottom: var(--line-width) solid var(--border); }
+.ano-changes__diff { text-align: right; }
+.ano-changes__detail { grid-column: 1 / -1; color: var(--fg-muted); font-size: var(--step--1); }
+
+/* --- Prateleira --------------------------------------------------------------------------- */
+.ano-shelf__months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border-top: var(--line-strong) solid var(--fg); }
+.ano-shelf__month { display: grid; grid-template-rows: auto 96px auto; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-3); border-right: var(--line-width) solid var(--border); border-bottom: var(--line-width) solid var(--border); }
+.ano-shelf__month:nth-child(6n) { border-right: 0; }
+.ano-shelf__name { color: var(--fg-muted); font-size: var(--step--1); }
+.ano-shelf__board { display: flex; align-items: flex-end; gap: var(--space-1); border-bottom: var(--line-strong) solid var(--fg); }
+.ano-shelf__item { display: inline-grid; place-items: center; width: 34px; height: 46px; border: var(--line-width) solid var(--border-strong); border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--surface-2); }
+.ano-shelf__item .icon { width: 18px; height: 18px; }
+.ano-shelf__item--meta_concluida, .ano-shelf__item--ultima_parcela, .ano-shelf__item--habito_pausado { width: 30px; height: 30px; background: var(--surface); }
+.ano-shelf__count { font-size: var(--step--1); }
+.ano-shelf__month.is-future .ano-shelf__count { color: var(--fg-muted); }
+.ano-shelf__legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; color: var(--fg-muted); font-size: var(--step--1); }
+.ano-shelf__legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ano-shelf__legend .icon { width: 16px; height: 16px; }
+
+/* --- larguras ----------------------------------------------------------------------------- */
+@media (max-width: 1399px) {
+  .ano-facts__list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1023px) {
+  .ano-months__list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ano-support { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+}
+@media (max-width: 719px) {
+  .ano-cover, .ano-panel { padding: var(--space-4); }
+  .ano-cover__year { font-size: var(--step-5); }
+  .ano-cover__tag { display: none; }
+  .ano-cover__art { width: 150px; height: 64px; }
+  .ano-hill { height: 170px; }
+  .ano-cover__seasons { display: none; }
+  .ano-facts__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+  .ano-fact__value { font-size: var(--step-2); }
+  .ano-months__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ano-shelf__months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ano-shelf__month:nth-child(6n) { border-right: var(--line-width) solid var(--border); }
+  .ano-shelf__month:nth-child(3n) { border-right: 0; }
+  .ano-shelf__month { grid-template-rows: auto 64px auto; }
+}
