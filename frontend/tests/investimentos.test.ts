@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { allocation, day, decimalInput, money, source, sumKnown } from "../src/views/Investimentos/model";
+import { allocation, day, decimalInput, dollars, money, source, sumKnown } from "../src/views/Investimentos/model";
 import { portfolio } from "../e2e/investimentos-data";
 
 describe("investimentos", () => {
+  it("preserva imposto negativo menor que um dólar", () => {
+    expect(dollars("-0.90")).toBe("−US$\u00a00,90");
+    expect(dollars("-1234.50")).toBe("−US$\u00a01.234,50");
+  });
   it("mantém ausência, centavos, sinal e valores grandes sem arredondar", () => {
     expect(money(null)).toBe("sem dado");
     expect(money(0)).toBe("R$\u00a00,00");
