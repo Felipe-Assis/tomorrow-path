@@ -38,18 +38,85 @@ def set_enabled(con: sqlite3.Connection, value: bool) -> bool:
     return True
 
 
-def store(con: sqlite3.Connection, metrics: list[DailyMetric], device: int, today: date) -> None:
-    # O dia de hoje ainda está andando: só entram dias fechados.
+# (dia, tipo, número novo); None retira o número daquele dia.
+Change = tuple[str, str, int | None]
+
+
+def plan(
+    con: sqlite3.Connection, metrics: list[DailyMetric], device: int, today: date
+) -> list[Change]:
+    """O que muda nos números para refletir o arquivo, só do aparelho escolhido.
+
+    O dia de hoje ainda está andando: só entram dias fechados. O que a fonte informa como sem
+    medida retira o número guardado, e números de outro aparelho saem. Dias que o arquivo não traz
+    ficam como estão.
+    """
+    wanted: dict[tuple[str, str], int | None] = {}
     for item in metrics:
-        if item.device_id != device or item.day >= today:
+        if item.device_id == device and item.day < today:
+            wanted[(item.day.isoformat(), "passos")] = item.steps
+            wanted[(item.day.isoformat(), "fc_repouso")] = item.resting_hr
+    current = {
+        (row["local_date"], row["kind"]): (row["value"], row["device_id"])
+        for row in con.execute("SELECT local_date, kind, value, device_id FROM daily_metric")
+    }
+    for key, (_, owner) in current.items():
+        if owner != device:
+            wanted.setdefault(key, None)
+    changes = []
+    for (day, kind), value in sorted(wanted.items()):
+        old = current.get((day, kind))
+        if old == (value, device) or (old is None and value is None):
             continue
-        for kind, value in (("passos", item.steps), ("fc_repouso", item.resting_hr)):
-            if value is not None:
-                con.execute(
-                    "INSERT INTO daily_metric(local_date, kind, value, source) VALUES (?,?,?,?)"
-                    " ON CONFLICT(local_date, kind, source) DO UPDATE SET value=excluded.value",
-                    (item.day.isoformat(), kind, value, SOURCE),
-                )
+        changes.append((day, kind, value))
+    return changes
+
+
+def apply(con: sqlite3.Connection, changes: list[Change], device: int, batch: int) -> list[dict]:
+    """Grava as mudanças no lote e devolve as linhas que ele substituiu ou retirou."""
+    replaced = []
+    for day, kind, value in changes:
+        old = con.execute(
+            "SELECT local_date, kind, value, device_id, import_batch_id FROM daily_metric"
+            " WHERE local_date=? AND kind=? AND source=?",
+            (day, kind, SOURCE),
+        ).fetchone()
+        if old:
+            replaced.append(dict(old))
+        if value is None:
+            con.execute(
+                "DELETE FROM daily_metric WHERE local_date=? AND kind=? AND source=?",
+                (day, kind, SOURCE),
+            )
+        else:
+            con.execute(
+                "INSERT INTO daily_metric(local_date, kind, value, source, device_id,"
+                " import_batch_id) VALUES (?,?,?,?,?,?) ON CONFLICT(local_date, kind, source)"
+                " DO UPDATE SET value=excluded.value, device_id=excluded.device_id,"
+                " import_batch_id=excluded.import_batch_id",
+                (day, kind, value, SOURCE, device, batch),
+            )
+    return replaced
+
+
+def undo(con: sqlite3.Connection, batch: int, replaced: list[dict]) -> None:
+    """Tira os números do lote e devolve os que ele substituiu (com a opção desligada, só tira)."""
+    con.execute("DELETE FROM daily_metric WHERE import_batch_id=?", (batch,))
+    if not enabled(con):
+        return
+    for old in replaced:
+        con.execute(
+            "INSERT INTO daily_metric(local_date, kind, value, source, device_id, import_batch_id)"
+            " VALUES (?,?,?,?,?,?)",
+            (
+                old["local_date"],
+                old["kind"],
+                old["value"],
+                SOURCE,
+                old["device_id"],
+                old["import_batch_id"],
+            ),
+        )
 
 
 def summary(con: sqlite3.Connection, first: date, last: date) -> DailyMetricsOut | None:

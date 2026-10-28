@@ -65,6 +65,8 @@ def test_le_passos_e_frequencia_por_dia_e_trata_zero_como_sem_medida(tmp_path):
         DailyMetric(1, date(2026, 10, 21), 7000, 58),
         DailyMetric(1, date(2026, 10, 22), 9000, None),
         DailyMetric(1, date(2026, 10, 23), 6000, 62),
+        # Sem nenhuma medida: o dia fica na lista para a importação retirar o número antigo.
+        DailyMetric(1, date(2026, 10, 24), None, None),
         DailyMetric(1, date(2026, 10, 25), 12000, 59),
         DailyMetric(1, date(2026, 10, 26), 3000, 57),
     ]
@@ -81,3 +83,25 @@ def test_arquivo_sem_resumo_diario_nao_tem_passos_nem_frequencia(tmp_path):
         con.execute('DROP TABLE "XIAOMI_DAILY_SUMMARY_SAMPLE"')
     assert read_daily_metrics(path) == []
     assert read_sessions(path, None)
+
+
+def test_resumo_diario_com_colunas_diferentes_e_recusado(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    from core.integrations.gadgetbridge import read_daily_metrics
+
+    path = build(tmp_path / "Gadgetbridge")
+    with closing(sqlite3.connect(path)) as con, con:
+        con.execute('ALTER TABLE "XIAOMI_DAILY_SUMMARY_SAMPLE" RENAME COLUMN HR_RESTING TO HR_REST')
+    with pytest.raises(GadgetbridgeUnreadable):
+        read_daily_metrics(path)
+    assert read_sessions(path, None)
+
+
+def test_modulo_usa_so_fim_de_linha_lf():
+    from pathlib import Path
+
+    import core.integrations.gadgetbridge as module
+
+    assert b"\r" not in Path(module.__file__).read_bytes()

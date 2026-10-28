@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayAria, dueLink, dueRows, headline, kicker, mondayOf, share, stepCard, subline, type WeekView,
+  dayAria, dueLink, dueRows, headline, kicker, measuredDays, mondayOf, share, stepCard, subline, type WeekView,
 } from "../src/views/Semana/model";
 
 const day = (date: string, state: "passado" | "hoje" | "futuro", planned: number, extra: Partial<WeekView["sheet"]["days"][number]> = {}) => ({
@@ -108,5 +108,13 @@ describe("janelas e fases", () => {
     const task = (title: string) => ({ id: 1, title, area_id: null, area_name: null, planned_on: "2026-10-20", due_on: null, state: "aberta" as const, estimate_min: null, done_at: null, revision: 1 });
     expect(stepCard({ ...view, left_open: [task("Marcar dentista"), task("Ligar para a tia")] }, "limpar").title).toBe("Ficaram 2 tarefas abertas nesta semana.");
     expect(stepCard(view, "limpar").title).toBe("Nenhuma tarefa ficou aberta nesta semana.");
+  });
+});
+
+describe("dias com medida", () => {
+  it("diz em quantos dias a média se apoia", () => {
+    expect(measuredDays(1)).toBe("em 1 dia com medida");
+    expect(measuredDays(4)).toBe("em 4 dias com medida");
+    expect(measuredDays(1200)).toBe("em 1.200 dias com medida");
   });
 });

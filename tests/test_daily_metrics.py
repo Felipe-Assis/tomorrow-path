@@ -2,8 +2,9 @@
 
 import json
 import logging
+import sqlite3
 from contextlib import closing
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -61,6 +62,27 @@ def rows(db_path):
     with closing(get_conn(db_path)) as con:
         sql = "SELECT local_date, kind, value, source FROM daily_metric ORDER BY 1, 2"
         return [tuple(r) for r in con.execute(sql)]
+
+
+def count(db_path, table):
+    with closing(get_conn(db_path)) as con:
+        return con.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+
+
+def rebuild(folder, metrics, sessions=None):
+    """Troca o arquivo exportado por outro com as mesmas noites e estes números."""
+    (folder / "Gadgetbridge").unlink()
+    build(folder / "Gadgetbridge", metrics=metrics, sessions=sessions)
+
+
+def device_metrics(device=1):
+    return [m for m in load()["metricas"] if m["device_id"] == device]
+
+
+def undo(client, body):
+    response = client.post(f"{GB}/batches/{body['last_batch']['id']}/undo", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    return response.json()
 
 
 def year_blocks(client, year=2026):
@@ -200,4 +222,122 @@ def test_migracao_cria_a_tabela_e_a_opcao_desligada(tmp_path):
     with closing(get_conn(path)) as con:
         assert con.execute("SELECT daily_metrics_enabled FROM settings").fetchone()[0] == 0
         columns = [r[1] for r in con.execute("PRAGMA table_info(daily_metric)")]
-        assert columns == ["local_date", "kind", "value", "source"]
+        assert columns == [
+            "local_date",
+            "kind",
+            "value",
+            "source",
+            "device_id",
+            "import_batch_id",
+        ]
+
+
+def test_dia_ignorado_como_hoje_entra_no_dia_seguinte_sem_mudar_o_arquivo(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    read(client)
+    assert ("2026-10-26", "passos", 3000, "gadgetbridge") not in rows(db_path)
+    nights = count(db_path, "sleep_night")
+    # O arquivo é o mesmo (tamanho e data iguais); só o relógio andou um dia.
+    client.app.dependency_overrides[get_clock] = lambda: lambda: NOW + timedelta(days=1)
+    read(client)
+    found = rows(db_path)
+    assert ("2026-10-26", "passos", 3000, "gadgetbridge") in found
+    assert ("2026-10-26", "fc_repouso", 57, "gadgetbridge") in found
+    assert len(found) == 11
+    assert count(db_path, "sleep_night") == nights
+
+
+def test_resumo_diario_com_colunas_diferentes_para_a_leitura_e_mantem_os_numeros(
+    client, folder, db_path
+):
+    configure(client, folder, enabled=True)
+    before = read(client)
+    rebuild(folder, device_metrics())
+    with closing(sqlite3.connect(folder / "Gadgetbridge")) as con, con:
+        con.execute('ALTER TABLE "XIAOMI_DAILY_SUMMARY_SAMPLE" RENAME COLUMN HR_RESTING TO HR_REST')
+    after = read(client)
+    assert after["status"] == "erro"
+    assert after["last_error_code"] == "invalid_response"
+    assert after["last_success_at"] == before["last_success_at"]
+    assert len(rows(db_path)) == 9
+    assert client.get(WEEK).json()["daily_metrics"] == AVERAGES
+
+
+def test_correcao_para_sem_medida_retira_o_numero_antigo(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    read(client)
+    metrics = device_metrics()
+    metrics[0] = {**metrics[0], "steps": 8100, "hr_resting": 0}
+    metrics[1] = {**metrics[1], "steps": 0, "hr_resting": 0}
+    rebuild(folder, metrics)
+    read(client)
+    found = rows(db_path)
+    assert ("2026-10-20", "passos", 8100, "gadgetbridge") in found
+    assert not [r for r in found if r[0] == "2026-10-20" and r[1] == "fc_repouso"]
+    assert not [r for r in found if r[0] == "2026-10-21"]
+    assert len(found) == 6
+
+
+def test_arquivo_com_menos_dias_nao_apaga_os_dias_que_ficaram_de_fora(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    read(client)
+    rebuild(folder, device_metrics()[3:])
+    read(client)
+    assert len(rows(db_path)) == 9
+
+
+def test_trocar_o_aparelho_nao_mistura_os_numeros_do_anterior(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    read(client)
+    client.put(GB, headers=HEADERS, json={"folder": str(folder), "device_id": 2})
+    read(client)
+    assert rows(db_path) == [
+        ("2026-10-24", "fc_repouso", 70, "gadgetbridge"),
+        ("2026-10-24", "passos", 5000, "gadgetbridge"),
+    ]
+
+
+def test_desfazer_a_primeira_leitura_tira_os_numeros_que_ela_trouxe(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    body = read(client)
+    assert len(rows(db_path)) == 9
+    undo(client, body)
+    assert rows(db_path) == []
+    assert client.get(WEEK).json()["daily_metrics"] is None
+
+
+def test_leitura_so_com_numeros_vira_lote_e_desfazer_devolve_os_anteriores(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    first = read(client)
+    metrics = device_metrics()
+    metrics[0] = {**metrics[0], "steps": 8100}
+    rebuild(folder, metrics)
+    body = read(client)
+    assert body["last_batch"]["id"] != first["last_batch"]["id"]
+    assert body["last_batch"]["night_count"] == 0
+    assert ("2026-10-20", "passos", 8100, "gadgetbridge") in rows(db_path)
+    undo(client, body)
+    found = rows(db_path)
+    assert ("2026-10-20", "passos", 8000, "gadgetbridge") in found
+    assert len(found) == 9
+
+
+def test_desfazer_a_troca_de_aparelho_devolve_os_numeros_do_anterior(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    read(client)
+    client.put(GB, headers=HEADERS, json={"folder": str(folder), "device_id": 2})
+    body = read(client)
+    assert len(rows(db_path)) == 2
+    undo(client, body)
+    found = rows(db_path)
+    assert len(found) == 9
+    assert ("2026-10-24", "passos", 5000, "gadgetbridge") not in found
+
+
+def test_leitura_sem_nada_novo_nao_cria_lote(client, folder, db_path):
+    configure(client, folder, enabled=True)
+    read(client)
+    batches = count(db_path, "sleep_import_batch")
+    rebuild(folder, device_metrics())
+    read(client)
+    assert count(db_path, "sleep_import_batch") == batches

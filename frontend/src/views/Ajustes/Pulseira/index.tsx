@@ -5,7 +5,7 @@ import { Icon } from "../../../app/Icons";
 import { civilToday } from "../../Tempo/Habitos/model";
 import { date, lastRead } from "../Integracoes";
 import { readBand, saveBand, undoBatch, useBand, useBandMutation } from "./api";
-import { readNotice, staleSince, undoNotice } from "./model";
+import { readNotice, staleSince, undoLabel, undoNotice } from "./model";
 
 export default function Pulseira() {
   const query = useBand();
@@ -66,7 +66,7 @@ export default function Pulseira() {
       <p className="muted">{lastRead(band.last_success_at)}</p>
       <div className="ajustes__actions">
         <Button disabled={busy || !band.folder} onClick={() => { setNotice(""); read.mutate(undefined, { onSuccess: data => setNotice(readNotice(band, data) ?? "") }); }}>Ler agora</Button>
-        {band.last_batch && <Button variant="ghost" disabled={busy} onClick={() => { setNotice(""); undo.mutate(band.last_batch!.id, { onSuccess: () => setNotice(undoNotice(band.last_batch!.night_count)) }); }}>Desfazer a última leitura ({band.last_batch.night_count} {band.last_batch.night_count === 1 ? "noite" : "noites"})</Button>}
+        {band.last_batch && <Button variant="ghost" disabled={busy} onClick={() => { setNotice(""); undo.mutate(band.last_batch!.id, { onSuccess: () => setNotice(undoNotice(band.last_batch!.night_count)) }); }}>{undoLabel(band.last_batch.night_count)}</Button>}
       </div>
       <p role="status">{notice}</p>
     </>}

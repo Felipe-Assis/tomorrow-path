@@ -19,7 +19,7 @@ const WEEK = {
   week_start: "2026-10-19", current_week: "2026-10-19", today: "2026-10-24",
   left_open: [] as ReturnType<typeof task>[],
   review: null as null | Record<string, unknown>,
-  daily_metrics: null as null | Record<string, number>,
+  daily_metrics: null as null | Record<string, number | null>,
   sheet: {
     start: "2026-10-19", end: "2026-10-25", today: "2026-10-24",
     calendar_connected: true, sunday_without_agenda: true,
@@ -244,8 +244,18 @@ test("passos e frequência de repouso entram como média, sem meta nem alerta, e
   await mockWeek(page, { ...WEEK, daily_metrics: { steps_avg: 7900, steps_days: 5, resting_hr_avg: 58, resting_hr_days: 4 } });
   await page.goto("/semana");
   const numbers = page.locator("section[aria-labelledby=em-numeros]");
-  await expect(numbers).toContainText("Média de 7.900 passos por dia nesta semana.");
-  await expect(numbers).toContainText("Frequência cardíaca de repouso: média de 58 bpm nesta semana.");
+  // Mesma lista das outras linhas de "Em números", com o valor tabular e os dias em que a média se apoia.
+  const steps = numbers.locator("ul.semana-rows li", { hasText: "Passos por dia, em média" });
+  await expect(steps).toContainText("em 5 dias com medida");
+  await expect(steps.locator(".semana-rows__val")).toHaveText("7.900");
+  await expect(steps.locator(".semana-rows__val")).toHaveCSS("font-variant-numeric", "tabular-nums");
+  const rest = numbers.locator("ul.semana-rows li", { hasText: "Frequência de repouso, em média" });
+  await expect(rest).toContainText("em 4 dias com medida");
+  await expect(rest.locator(".semana-rows__val")).toHaveText("58 bpm");
+  await mockWeek(page, { ...WEEK, daily_metrics: { steps_avg: 12034, steps_days: 1, resting_hr_avg: null, resting_hr_days: 0 } });
+  await page.goto("/semana");
+  await expect(numbers).toContainText("em 1 dia com medida");
+  await expect(numbers).not.toContainText("Frequência de repouso");
   await mockWeek(page);
   await page.goto("/semana");
   await expect(page.locator("section[aria-labelledby=em-numeros]")).not.toContainText("passos");
