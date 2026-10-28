@@ -53,6 +53,7 @@ julgamentos, pergunte ao orquestrador.
 - Não reimplemente o que já existe e não amplie o escopo: não crie nada que o WP não pede. Diante de ambiguidade, escolha a
   leitura mais simples compatível com o spec e registre a decisão no relatório. Se a ambiguidade
   mexe em dinheiro, privacidade ou segurança, pergunte.
+- Se o gate completo falhar só no e2e, em teste fora do seu WP, repita sozinhos os dois projetos e2e (desktop e celular). Os dois verdes isolados, com o bloco original no relatório, valem como gate; não repita o backend.
 - Se o teste de privacidade ou a varredura de segredos acusar algo, pare e avise o orquestrador.
   Não mude a lista, o padrão nem a fixture para calar o teste.
 - Se não conseguir apagar uma pasta temporária, deixe e diga o caminho no relatório (o orquestrador

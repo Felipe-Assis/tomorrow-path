@@ -97,10 +97,15 @@ def _key(provider: Provider) -> str | None:
 
 def get_settings(conn: sqlite3.Connection) -> QuotesSettings:
     states = []
-    price_sources = {"tiingo": "tiingo", "ptax": "bcb", "alpha_vantage": "alpha-vantage"}
+    price_sources = {
+        "tiingo": "tiingo",
+        "ptax": "bcb",
+        "alpha_vantage": "alpha-vantage",
+        "coingecko": "coingecko",
+    }
     for row in conn.execute(
-        "SELECT * FROM integration_state WHERE name IN ('tiingo','ptax','alpha_vantage')"
-        " ORDER BY name"
+        "SELECT * FROM integration_state"
+        " WHERE name IN ('tiingo','ptax','alpha_vantage','coingecko') ORDER BY name"
     ):
         state = IntegrationState(**dict(row))
         state.position_as_of = conn.execute(

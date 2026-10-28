@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.band_watch import BandWatch
+from app.jobs.benchmarks import DailyBenchmarks
 from app.jobs.okx_sync import DailyOkx, open_client
 from app.jobs.prices import DailyPrices
 from app.jobs.queue import JobQueue
@@ -18,6 +19,7 @@ from app.routers.backups import router as backups_router
 from app.routers.exports import router as exports_router
 from app.routers.health import router
 from app.routers.imports import router as imports_router
+from app.routers.investment_benchmarks import router as investment_benchmarks_router
 from app.routers.investment_imports import router as investment_imports_router
 from app.routers.investments import router as investments_router
 from app.routers.jobs import router as jobs_router
@@ -25,8 +27,10 @@ from app.routers.money_core import router as money_core_router
 from app.routers.money_invoices import router as money_invoices_router
 from app.routers.money_limits import router as money_limits_router
 from app.routers.money_rules import router as money_rules_router
+from app.routers.money_suggest import router as money_suggest_router
 from app.routers.money_transfers import router as money_transfers_router
 from app.routers.okx import router as okx_router
+from app.routers.pluggy import router as pluggy_router
 from app.routers.quotes import router as quotes_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
@@ -40,6 +44,7 @@ from app.routers.time_band import router as time_band_router
 from app.routers.time_tasks import router as tasks_router
 from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
+from app.services.imports.pluggy import enqueue_if_due as enqueue_pluggy
 from app.settings import Settings
 from core.time.capacity import FUSO
 from mcp_server.audit import cleanup_logs
@@ -59,14 +64,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         daily_okx.start()
         daily_prices = DailyPrices(jobs)
         daily_prices.start()
+        daily_benchmarks = DailyBenchmarks(jobs)
+        daily_benchmarks.start()
         band = BandWatch(config.app_db_path)
         band.start()
         try:
+            enqueue_pluggy(config, jobs)
             yield
         finally:
             band.stop()
             daily_okx.stop()
             daily_prices.stop()
+            daily_benchmarks.stop()
             jobs.stop()
 
     app = FastAPI(
@@ -98,8 +107,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(okx_router)
     app.include_router(money_transfers_router)
     app.include_router(money_rules_router)
+    app.include_router(money_suggest_router)
     app.include_router(investments_router)
     app.include_router(investment_imports_router)
+    app.include_router(investment_benchmarks_router)
     app.include_router(time_habits.router)
     app.include_router(time_sleep.router)
     app.include_router(time_band_router)
@@ -113,6 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(goals_portfolio.router)
     app.include_router(lists.router)
     app.include_router(imports_router)
+    app.include_router(pluggy_router)
     app.include_router(jobs_router)
 
     @app.get("/{path:path}", include_in_schema=False)

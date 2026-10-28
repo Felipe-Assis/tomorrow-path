@@ -16,6 +16,11 @@
 .investments__facts { margin: 0; }
 .investments__facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-2); border-bottom: var(--line-width) solid var(--border); }
 .investments__facts dd { margin: 0; }
+.investments__comparison { justify-items: start; }
+.investments__comparison-facts { width: 100%; }
+.investments__comparison-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.investments__comparison-facts dd { text-align: right; }
+.investments__comparison-facts .investments__comparison-note { grid-column: 1 / -1; text-align: left; font-size: var(--step--1); color: var(--fg-muted); }
 .investments__international { display: grid; gap: var(--space-2); }
 .investments__history { min-width: 0; }
 .investments__legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
@@ -52,6 +57,11 @@
 .investments__choice:hover { background: var(--surface-2); }
 .investments__choice input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
 .investments__selection-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.investments__choices { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.investments__choices .button { width: 100%; justify-content: flex-start; text-align: left; }
+.investments__allocation-row, .investments__allocation-field { display: grid; gap: var(--space-2); min-width: 0; }
+.investments__allocation-field input { box-sizing: border-box; width: 100%; min-height: var(--target-min); padding: var(--space-2); border: var(--line-width) solid var(--border); border-radius: var(--radius-sm); color: var(--fg); background: var(--surface); font: inherit; }
+.investments__allocation-field input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
 @media (min-width: 1024px) {
   .investments__support { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .investments__allocation { grid-row: span 2; }

@@ -1,10 +1,10 @@
 // Peças da tela de lançamentos: valor com ícone e nome acessível (MASTER §5, ".ledger"), detalhes
 // da linha (parcela, câmbio, estorno), oferta de regra depois de uma correção e a folha de edição.
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon, type IconName } from "../../../app/Icons";
 import Button from "../../../components/Button";
-import { applyRule, previewRule, useRefreshMoney, type RulePreview } from "../api";
+import { applyRule, previewRule, useRefreshMoney, useSuggestionStatus, type CategorySuggestion, type RulePreview } from "../api";
 import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
 import { Pill, Sheet, SheetActions } from "../shared";
 
@@ -52,6 +52,51 @@ export function categoryOptions(item: Transaction, categories: Category[]): Cate
   const type = item.kind === "receita" ? "receita" : "despesa";
   return categories.filter((category) => category.type === type && (!category.archived_at || category.id === item.category_id))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+const narrowQuery = "(max-width: 719px)";
+const watchNarrow = (notify: () => void) => {
+  const media = window.matchMedia(narrowQuery);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+};
+
+/** Sugestão do modelo local (X-7): só aparece com o modelo ligado e só preenche o campo; salvar é com o botão da revisão. */
+export function SuggestCategory(props: { item: Transaction; onUse: (categoryId: number) => void }) {
+  // A chave descarta a resposta de um lançamento que já saiu da tela: ela não aparece nem é aceita no seguinte.
+  return <Suggestion key={`${props.item.id}-${props.item.revision}`} {...props} />;
+}
+
+function Suggestion({ item, onUse }: { item: Transaction; onUse: (categoryId: number) => void }) {
+  const status = useSuggestionStatus();
+  // R09 §5.1: a IA não é disparada pelo celular. O servidor também recusa (403) fora do PC.
+  const narrow = useSyncExternalStore(watchNarrow, () => window.matchMedia(narrowQuery).matches);
+  const [suggestion, setSuggestion] = useState<CategorySuggestion | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (narrow || !status.data?.enabled || item.review_state !== "pendente" || item.category_id !== null || item.kind === "transferencia") return null;
+  async function ask() {
+    if (busy) return;
+    setBusy(true); setSuggestion(null); setMessage(""); setError("");
+    try {
+      const result = await postJson<CategorySuggestion>(`/api/money/transactions/${item.id}/suggest-category`);
+      if (result.category_id === null) setMessage("O modelo local não tem sugestão para este lançamento.");
+      else setSuggestion(result);
+    } catch (failure) {
+      setError(failure instanceof ApiError
+        ? failure.code === "llm_unavailable" ? "O modelo local não respondeu. Nada foi salvo. Confira se o Ollama está aberto e tente de novo." : failure.message
+        : "Não foi possível pedir a sugestão. Nada foi salvo. Tente de novo.");
+    } finally { setBusy(false); }
+  }
+  return <div className="suggest">
+    <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => void ask()}>{busy ? "Pedindo sugestão…" : "Sugerir categoria"}</Button>
+    <p className="money-note" role="status">
+      {suggestion ? `Sugestão do modelo local: ${suggestion.category_name}. Nada foi salvo.` : message}
+    </p>
+    {suggestion && suggestion.category_id !== null && <Button variant="secondary" onClick={() => onUse(suggestion.category_id!)}>{`Usar ${suggestion.category_name}`}</Button>}
+    {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
+  </div>;
 }
 
 export interface Offer { suggestion: RuleDraft; total: number | null; preview: RulePreview | null; key: string }
@@ -139,6 +184,7 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
           <option value="">Sem categoria</option>
           {options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select></div>}
+      <SuggestCategory item={item} onUse={(id) => setCategory(String(id))} />
       {item.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias não entra nas saídas nem nas entradas.</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>

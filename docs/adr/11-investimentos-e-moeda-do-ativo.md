@@ -3,7 +3,7 @@
 O app acompanha a carteira. Não recomenda, não calcula imposto e não mostra cotação ao vivo.
 Cada número tem origem e data. Valor sem dado é nulo, nunca zero.
 
-**Registro:** 26/10/2026. **Status:** proposta para a diretriz do brief (iteração 7); a implementação valida.
+**Registro:** 26/10/2026. **Status:** validada pela implementação da fase 1 e da V1 em 28/10/2026 (WPs 1.13 a 1.16, 1.20, V-7 a V-9 e X-1), com os ajustes registrados abaixo. Falta conferir com arquivos e chaves reais do dono: o PDF da DriveWealth, a primeira leitura da OKX pela API e a do Tiingo e da PTAX.
 **Requisitos:** F-50, F-51, F-52 (MVP 1); F-60, F-61, F-62 (V1). **Complementa:** ADR-03 (centavos, câmbio e IOF),
 ADR-04 (pagamento e transferência não são gasto), ADR-05 (importação reversível).
 
@@ -105,6 +105,35 @@ de investimentos. O relógio é substituído nos testes.
 Decisão do coordenador durante a 1.9a: não usar dados futuros em um fechamento antecipado.
 Uma mudança na data ou nos dados depois da revisão exige revisar novamente antes de fechar.
 
+## Ajustes de 28/10/2026 (WP 1.19)
+
+Registro dos desvios dos relatórios da V1 e da B3 anual, para ficarem rastreáveis (princípio 11 do plano).
+
+1. **OKX pela API (V-7).** A foto diária vem de trading, funding e Earn somados por moeda e local, com origem
+   `api` e qualidade `medida`. Uma posição que some de uma foto completa vira zero no novo dia, e uma cotação
+   ausente deixa o valor nulo com aviso. A API só usa `GET`, e a chave precisa ser exatamente `read_only`. O
+   corte entre CSV e API é por fonte e por data civil em São Paulo: o CSV vale até a sua data final, e a API
+   depois (item 10).
+2. **DriveWealth (V-8).** O extrato em PDF preenche posição e proventos. Quando o resumo do extrato difere da
+   soma das posições, a prévia mostra a diferença e exige o aceite do dono antes de importar. O custo inicial
+   das posições vindas da Apex é informado uma vez por conta e ativo, como `entrada_de_dinheiro` com qualidade
+   `estimado` e a PTAX de compra do relatório. O ativo novo pede a classe (ação, ETF ou REIT) na prévia.
+3. **Cotações (V-9).** `price.source` aceita também `alpha-vantage`, usado só como reserva quando o Tiingo
+   falha para o ativo. `asset.price_source` continua sem `alpha-vantage`. Uma tentativa por fonte, ativo e dia
+   fica em `quote_attempt`.
+4. **B3 anual (X-1).** Movimentação e Negociação substituem, por conta e por ano, os movimentos que o mesmo tipo
+   de relatório já trouxe, e a prévia diz quais anos. Direito e recibo de subscrição (finais 1, 2, 9 e 10) não
+   viram movimento. Para a faixa 12 a 30 dos finais, o ativo só entra se já houver cadastro do mesmo código,
+   senão o app pede o cadastro. A Negociação vale sobre as liquidações do consolidado, e os proventos do
+   relatório valem sobre os do consolidado.
+5. **Staking (1.16).** Só os IDs `yield:` do Funding contam como rendimento de staking. O que chega
+   como `Received` (airdrop) fica fora até o leitor ganhar um tipo próprio.
+6. **Guardado sem movimento (1.16).** Na tela Investimentos, uma conta sem movimento elegível até a data mostra
+   guardado e rendeu nulos, com o motivo `sem_movimentacao`. O endpoint `GET /investments/summary` ainda
+   devolve zero nesse caso. Os dois precisam ser alinhados (item 47 de `docs/plan/06-decisoes-pendentes.md`).
+
+O ADR-11 continua valendo nos itens 1 a 12.
+
 ## Referências
 
 - [Brief: F-50 a F-52, F-60 a F-62, Fontes de dados, Fora do escopo](../plan/01-product-brief.md).
@@ -133,3 +162,32 @@ faltando, a meta não inventa progresso zero: mantém a última observação, co
 exige posição do par no mês consultado e no anterior; sem as duas, o guardado do mês é `null`
 ("sem dado"). Queda de preço nunca reduz o guardado. O alvo da reserva de emergência passou de uma coluna
 de Ajustes para a meta "Reserva de emergência".
+
+## Ajuste de 28/10/2026 (WP X-2)
+
+Decisões do coordenador durante a implementação:
+
+- CDI e IPCA vêm das séries SGS 12 (percentual diário) e 433 (percentual mensal),
+  desligadas por padrão. Depois de ligar em Ajustes › Cotações, um job consulta uma
+  vez por dia. Falha conserva as séries e a última leitura com data.
+- A comparação aplica todos os movimentos que compõem o guardado até o fim escolhido,
+  nas datas originais, inclusive os anteriores ao início do período do percentual.
+  B3 usa compras, vendas e vencimentos; OKX e EUA usam entradas de dinheiro e retiradas.
+  Rendimento e aplicação interna ficam fora. Real desconhecido ou histórico incompleto
+  deixa a comparação sem dado; nunca se converte remessa antiga pela PTAX de hoje.
+- CDI compõe somente taxas publicadas em `data do fluxo < data da taxa <= fim`.
+  IPCA aplica os meses posteriores ao mês do fluxo até o último mês publicado, sem
+  interpolação diária. A tela informa esse mês. O cálculo conserva Decimal e arredonda
+  só a soma final para centavos, com meio par.
+- O percentual ponderado pelo tempo fica no detalhe, com o nome escrito e sem
+  anualização. Antes de cada dia com fluxo usa-se a última foto de um dia anterior,
+  com até sete dias de idade. A comparação encadeia os períodos entre fluxos, somando
+  o dinheiro do fluxo à base do período seguinte. Também exige fotos de início e fim
+  com até sete dias; falta de valor ou base zero devolve nulo.
+- Esse percentual tem o rótulo “aproximado” e lista as datas das fotos. Uma foto de
+  fechamento anterior não mede o instante anterior ao fluxo; essa aproximação foi
+  autorizada para aproveitar as posições datadas existentes. Cotações e câmbio usam
+  `latest_price` e `fx_rate` da V-9, sem consulta de rede durante o GET.
+
+Os números de demonstração do draft não são um histórico diário reproduzível. Eles
+servem de exemplo visual; os testes financeiros usam fluxos e taxas sintéticos explícitos.
