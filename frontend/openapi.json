@@ -20028,6 +20028,17 @@
               }
             ],
             "title": "Device Id"
+          },
+          "daily_metrics_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Metrics Enabled"
           }
         },
         "additionalProperties": false,
@@ -20125,6 +20136,10 @@
                 "type": "null"
               }
             ]
+          },
+          "daily_metrics_enabled": {
+            "type": "boolean",
+            "title": "Daily Metrics Enabled"
           }
         },
         "type": "object",
@@ -20137,7 +20152,8 @@
           "last_error_code",
           "unreadable_file_date",
           "last_night_date",
-          "last_batch"
+          "last_batch",
+          "daily_metrics_enabled"
         ],
         "title": "BandOut"
       },
@@ -21644,6 +21660,48 @@
         ],
         "title": "CurrentPositionOut",
         "description": "Posição atual do par conta-ativo, com o valor de hoje e de onde ele veio."
+      },
+      "DailyMetricsOut": {
+        "properties": {
+          "steps_avg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps Avg"
+          },
+          "steps_days": {
+            "type": "integer",
+            "title": "Steps Days"
+          },
+          "resting_hr_avg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resting Hr Avg"
+          },
+          "resting_hr_days": {
+            "type": "integer",
+            "title": "Resting Hr Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "steps_avg",
+          "steps_days",
+          "resting_hr_avg",
+          "resting_hr_days"
+        ],
+        "title": "DailyMetricsOut"
       },
       "DayOut": {
         "properties": {
@@ -33735,6 +33793,16 @@
                 "type": "null"
               }
             ]
+          },
+          "daily_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyMetricsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -33744,7 +33812,8 @@
           "today",
           "sheet",
           "left_open",
-          "review"
+          "review",
+          "daily_metrics"
         ],
         "title": "WeekView"
       },

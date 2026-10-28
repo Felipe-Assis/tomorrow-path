@@ -15,8 +15,13 @@ from pydantic import BaseModel
 
 from app.db import write_tx
 from app.errors import api_error
-from app.services.time import sleep
-from core.integrations.gadgetbridge import GadgetbridgeUnreadable, SleepSession, read_sessions
+from app.services.time import daily_metrics, sleep
+from core.integrations.gadgetbridge import (
+    GadgetbridgeUnreadable,
+    SleepSession,
+    read_daily_metrics,
+    read_sessions,
+)
 from core.time.capacity import FUSO
 
 # Nome do banco exportado pelo Gadgetbridge, sem extensão (R11 §6.2.2).
@@ -40,6 +45,7 @@ class BandOut(BaseModel):
     # Data da noite mais recente vinda da pulseira; a tela avisa quando ela para de chegar.
     last_night_date: str | None
     last_batch: BatchOut | None
+    daily_metrics_enabled: bool
 
 
 def valid_folder(text: str) -> str:
@@ -78,13 +84,21 @@ def status(con: sqlite3.Connection) -> BandOut:
         unreadable_file_date=state["unreadable_file_date"],
         last_night_date=last_night,
         last_batch=BatchOut(**dict(batch)) if batch else None,
+        daily_metrics_enabled=daily_metrics.enabled(con),
     )
 
 
-def configure(con: sqlite3.Connection, folder: str | None, device_id: int | None) -> BandOut:
+def configure(
+    con: sqlite3.Connection,
+    folder: str | None,
+    device_id: int | None,
+    daily_metrics_enabled: bool | None = None,
+) -> BandOut:
     folder = None if folder is None else valid_folder(folder)
     with write_tx(con):
-        # Pasta ou aparelho novo: a próxima leitura olha o arquivo de novo.
+        if daily_metrics_enabled is not None:
+            daily_metrics.set_enabled(con, daily_metrics_enabled)
+        # Pasta, aparelho ou opção nova: a próxima leitura olha o arquivo de novo.
         con.execute(
             "UPDATE band_import_state SET folder=?, device_id=?, file_size=NULL,"
             " file_mtime_ns=NULL, unreadable_file_date=NULL WHERE id=1",
@@ -167,6 +181,7 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
             shutil.copyfile(source, copy)
             # Sem filtro: os aparelhos do arquivo valem mesmo quando suas sessões já foram lidas.
             sessions = read_sessions(copy, None)
+            metrics = read_daily_metrics(copy) if daily_metrics.enabled(con) else []
     except GadgetbridgeUnreadable:
         with write_tx(con):
             _mark(con, "erro", "invalid_response", now)
@@ -246,6 +261,8 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
                     "UPDATE sleep_import_batch SET replaced=? WHERE id=?",
                     (json.dumps(replaced), batch),
                 )
+        if device is not None:
+            daily_metrics.store(con, metrics, device, now.astimezone(FUSO).date())
         _mark(con, "ok", None, now)
     return status(con)
 

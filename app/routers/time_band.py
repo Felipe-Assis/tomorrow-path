@@ -24,6 +24,8 @@ Clock = Annotated[Callable[[], datetime], Depends(get_clock)]
 class BandIn(Strict):
     folder: str | None
     device_id: int | None = None
+    # Ausente mantém a escolha atual.
+    daily_metrics_enabled: bool | None = None
 
 
 @router.get("")
@@ -35,7 +37,7 @@ def get_band(con: Db, response: Response) -> BandOut:
 @router.put("")
 def put_band(body: BandIn, con: Db, response: Response) -> BandOut:
     response.headers["Cache-Control"] = "no-store"
-    return sleep_import.configure(con, body.folder, body.device_id)
+    return sleep_import.configure(con, body.folder, body.device_id, body.daily_metrics_enabled)
 
 
 @router.post("/read")

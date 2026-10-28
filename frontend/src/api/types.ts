@@ -2546,6 +2546,8 @@ export interface components {
             folder: string | null;
             /** Device Id */
             device_id?: number | null;
+            /** Daily Metrics Enabled */
+            daily_metrics_enabled?: boolean | null;
         };
         /** BandOut */
         BandOut: {
@@ -2566,6 +2568,8 @@ export interface components {
             /** Last Night Date */
             last_night_date: string | null;
             last_batch: components["schemas"]["app__services__time__sleep_import__BatchOut"] | null;
+            /** Daily Metrics Enabled */
+            daily_metrics_enabled: boolean;
         };
         /** BatchPreview */
         BatchPreview: {
@@ -3068,6 +3072,17 @@ export interface components {
             fx_date: string | null;
             /** Parts */
             parts: components["schemas"]["PositionOut"][];
+        };
+        /** DailyMetricsOut */
+        DailyMetricsOut: {
+            /** Steps Avg */
+            steps_avg: number | null;
+            /** Steps Days */
+            steps_days: number;
+            /** Resting Hr Avg */
+            resting_hr_avg: number | null;
+            /** Resting Hr Days */
+            resting_hr_days: number;
         };
         /** DayOut */
         DayOut: {
@@ -6647,6 +6662,7 @@ export interface components {
             /** Left Open */
             left_open: components["schemas"]["TodayTask"][];
             review: components["schemas"]["ReviewOut"] | null;
+            daily_metrics: components["schemas"]["DailyMetricsOut"] | null;
         };
         /** YearBlock */
         YearBlock: {

@@ -13,6 +13,7 @@ const view: WeekView = {
   week_start: "2026-10-19", current_week: "2026-10-19", today: "2026-10-24",
   left_open: [],
   review: null,
+  daily_metrics: null,
   sheet: {
     start: "2026-10-19", end: "2026-10-25", today: "2026-10-24",
     calendar_connected: true, sunday_without_agenda: true,

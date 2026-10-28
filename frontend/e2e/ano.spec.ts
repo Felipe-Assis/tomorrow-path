@@ -150,6 +150,17 @@ test("O ano em números: valores de 6 dígitos cabem na coluna (revisão de tela
   await expect(facts.filter({ hasText: "Guardado em 2026" }).locator(".ano-fact__value")).toHaveText("R$ 125.750");
 });
 
+test("passos e frequência de repouso aparecem como um bloco do Ano, só quando existem", async ({ page }) => {
+  await mockYear(page, { ...ANO, blocks: [{ key: "passos_fc", data: { steps_avg: 8400, steps_days: 120, resting_hr_avg: 59, resting_hr_days: 100 } }] });
+  await page.goto("/ano");
+  const block = page.locator("section[aria-labelledby=ano-passos-fc]");
+  await expect(block).toContainText("Média de 8.400 passos por dia em 2026.");
+  await expect(block).toContainText("Frequência cardíaca de repouso: média de 59 bpm em 2026.");
+  await mockYear(page);
+  await page.goto("/ano");
+  await expect(page.locator("section[aria-labelledby=ano-passos-fc]")).toHaveCount(0);
+});
+
 test("Dias: contas fixas na manchete, camadas e consulta de um dia", async ({ page }, info) => {
   await mockYear(page);
   await page.goto("/ano/2026?visao=dias");

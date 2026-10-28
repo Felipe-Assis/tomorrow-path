@@ -36,6 +36,7 @@ export function Numbers({ view }: { view: WeekView }) {
   const [top] = sheet.areas;
   const key = areaKey(top?.name);
   const current = view.week_start === view.current_week;
+  const metrics = view.daily_metrics;
   return (
     <section className="apoio__item" aria-labelledby="em-numeros">
       <h2 id="em-numeros">Em números</h2>
@@ -48,6 +49,12 @@ export function Numbers({ view }: { view: WeekView }) {
         <li><Icon name="gasto" /><span>{current ? "Saídas até agora" : "Saídas na semana"}</span><span className="semana-rows__val">{money(sheet.spent_cents)}</span></li>
         {sheet.pending_cents > 0 && <li><Icon name="atencao" /><span>Saídas a revisar</span><span className="semana-rows__val">{money(sheet.pending_cents)}</span></li>}
       </ul>
+      {metrics && (
+        <>
+          {metrics.steps_avg != null && <p className="support__line">Média de {metrics.steps_avg.toLocaleString("pt-BR")} passos por dia {current ? "nesta semana" : "na semana"}.</p>}
+          {metrics.resting_hr_avg != null && <p className="support__line">Frequência cardíaca de repouso: média de {metrics.resting_hr_avg} bpm {current ? "nesta semana" : "na semana"}.</p>}
+        </>
+      )}
     </section>
   );
 }

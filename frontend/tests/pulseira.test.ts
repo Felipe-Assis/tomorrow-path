@@ -7,7 +7,7 @@ import { readNotice, staleSince, undoNotice } from "../src/views/Ajustes/Pulseir
 function band(extra: Partial<Band> = {}): Band {
   return {
     folder: "C:/Sync/GB", device_id: 1, devices_seen: [1], status: "ok", last_success_at: "2026-10-26T12:00:00+00:00",
-    last_error_code: null, unreadable_file_date: null, last_night_date: "2026-10-25", last_batch: null, ...extra,
+    last_error_code: null, unreadable_file_date: null, last_night_date: "2026-10-25", last_batch: null, daily_metrics_enabled: false, ...extra,
   };
 }
 const batch = (id: number, night_count: number) => ({ id, night_count, created_at: "2026-10-26T12:00:00+00:00" });

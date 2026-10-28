@@ -52,3 +52,32 @@ def test_arquivo_que_nao_e_sqlite_e_recusado(tmp_path):
     path.write_bytes(b"isto nao e um banco" * 20)
     with pytest.raises(GadgetbridgeUnreadable):
         read_sessions(path, None)
+
+
+def test_le_passos_e_frequencia_por_dia_e_trata_zero_como_sem_medida(tmp_path):
+    from datetime import date
+
+    from core.integrations.gadgetbridge import DailyMetric, read_daily_metrics
+
+    found = [m for m in read_daily_metrics(build(tmp_path / "Gadgetbridge")) if m.device_id == 1]
+    assert found == [
+        DailyMetric(1, date(2026, 10, 20), 8000, 60),
+        DailyMetric(1, date(2026, 10, 21), 7000, 58),
+        DailyMetric(1, date(2026, 10, 22), 9000, None),
+        DailyMetric(1, date(2026, 10, 23), 6000, 62),
+        DailyMetric(1, date(2026, 10, 25), 12000, 59),
+        DailyMetric(1, date(2026, 10, 26), 3000, 57),
+    ]
+
+
+def test_arquivo_sem_resumo_diario_nao_tem_passos_nem_frequencia(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    from core.integrations.gadgetbridge import read_daily_metrics
+
+    path = build(tmp_path / "Gadgetbridge")
+    with closing(sqlite3.connect(path)) as con, con:
+        con.execute('DROP TABLE "XIAOMI_DAILY_SUMMARY_SAMPLE"')
+    assert read_daily_metrics(path) == []
+    assert read_sessions(path, None)

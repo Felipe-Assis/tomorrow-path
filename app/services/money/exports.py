@@ -25,6 +25,7 @@ EXPORT_TABLES = (
     "category",
     "band_import_state",
     "category_rule",
+    "daily_metric",
     "day_close",
     "day_override",
     "day_visit",

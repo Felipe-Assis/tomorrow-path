@@ -11,6 +11,7 @@ export default function Pulseira() {
   const query = useBand();
   const band = query.data;
   const [draft, setDraft] = useState<{ folder: string; device: number | null } | null>(null);
+  const [metricsDraft, setMetricsDraft] = useState<boolean | null>(null);
   const [notice, setNotice] = useState("");
   const folderInput = useRef<HTMLInputElement>(null);
   const save = useBandMutation(saveBand);
@@ -19,6 +20,7 @@ export default function Pulseira() {
   const busy = save.isPending || read.isPending || undo.isPending;
   const folder = draft?.folder ?? band?.folder ?? "";
   const device = draft ? draft.device : band?.device_id ?? null;
+  const metrics = metricsDraft ?? band?.daily_metrics_enabled ?? false;
   const choose = band != null && band.devices_seen.length > 1;
   const badFolder = save.error instanceof ApiError && save.error.code === "band_folder";
   const stale = band ? staleSince(band, civilToday()) : null;
@@ -26,8 +28,8 @@ export default function Pulseira() {
     event.preventDefault();
     if (busy) return;
     setNotice("");
-    save.mutate({ folder: folder.trim() || null, device_id: device }, {
-      onSuccess: () => { setDraft(null); setNotice("Pulseira salva."); },
+    save.mutate({ folder: folder.trim() || null, device_id: device, ...(metricsDraft === null ? {} : { daily_metrics_enabled: metricsDraft }) }, {
+      onSuccess: () => { setDraft(null); setMetricsDraft(null); setNotice("Pulseira salva."); },
       onError: error => { if (error instanceof ApiError && error.code === "band_folder") requestAnimationFrame(() => folderInput.current?.focus()); },
     });
   }
@@ -37,7 +39,7 @@ export default function Pulseira() {
     {!band && !query.isError && <p role="status">Carregando a pulseira…</p>}
     {query.isError && <><p role="alert">{band ? "Os dados da pulseira podem estar desatualizados." : "Não foi possível carregar a pulseira."}</p><Button onClick={() => void query.refetch()} disabled={query.isFetching}>Tentar de novo</Button></>}
     {band && <>
-      <p className="muted">Só a hora de deitar e a de acordar entram. O registro manual vence a pulseira.</p>
+      <p className="muted">Entram a hora de deitar e a de acordar e, se você ligar, os passos e a frequência de repouso do dia. O registro manual vence a pulseira.</p>
       <form noValidate className="ajustes__form" onSubmit={submit}>
         <label htmlFor="band-folder">Pasta do Gadgetbridge</label>
         <input id="band-folder" ref={folderInput} value={folder} autoComplete="off" spellCheck={false} aria-invalid={badFolder} aria-describedby={badFolder ? "band-folder-hint band-folder-error" : "band-folder-hint"} onChange={event => setDraft({ folder: event.target.value, device })} />
@@ -48,6 +50,11 @@ export default function Pulseira() {
           {band.devices_seen.map(id => <label key={id}><input type="radio" name="band-device" checked={device === id} onChange={() => setDraft({ folder, device: id })} />Aparelho {id}</label>)}
           {device == null && <p className="muted">O arquivo tem mais de um aparelho. Escolha um para as noites entrarem.</p>}
         </fieldset>}
+        <div className="ajustes__setting">
+          <h3 id="band-metrics-label">Passos e frequência cardíaca de repouso</h3>
+          <button type="button" className="switch" aria-labelledby={`band-metrics-label band-metrics-${metrics ? "on" : "off"}`} aria-pressed={metrics} onClick={() => setMetricsDraft(!metrics)}><span className="switch__track" aria-hidden="true" /><span id="band-metrics-on" className="switch__on">Ligado</span><span id="band-metrics-off" className="switch__off">Desligado</span></button>
+        </div>
+        <p className="muted">Desligado por padrão. É um número por dia, só na Semana e no Ano, sem meta nem alerta. Ao desligar, os números guardados são apagados.</p>
         <Button type="submit" disabled={busy}>Salvar pulseira</Button>
       </form>
       {failed && <p role="alert">Não foi possível concluir. Tente de novo.</p>}

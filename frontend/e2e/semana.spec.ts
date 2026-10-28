@@ -19,6 +19,7 @@ const WEEK = {
   week_start: "2026-10-19", current_week: "2026-10-19", today: "2026-10-24",
   left_open: [] as ReturnType<typeof task>[],
   review: null as null | Record<string, unknown>,
+  daily_metrics: null as null | Record<string, number>,
   sheet: {
     start: "2026-10-19", end: "2026-10-25", today: "2026-10-24",
     calendar_connected: true, sunday_without_agenda: true,
@@ -237,6 +238,17 @@ test("manchete, subtítulo e sete janelas com os números do dia", async ({ page
   await expect(page.getByRole("listitem").filter({ hasText: "Trabalho" }).first()).toContainText("16 h 45");
   await expect(page).toHaveTitle("13 tarefas feitas até agora. Restaurantes passou do limite. · TomorrowPath");
   await audit(page, info, "janelas");
+});
+
+test("passos e frequência de repouso entram como média, sem meta nem alerta, e só se ligados", async ({ page }) => {
+  await mockWeek(page, { ...WEEK, daily_metrics: { steps_avg: 7900, steps_days: 5, resting_hr_avg: 58, resting_hr_days: 4 } });
+  await page.goto("/semana");
+  const numbers = page.locator("section[aria-labelledby=em-numeros]");
+  await expect(numbers).toContainText("Média de 7.900 passos por dia nesta semana.");
+  await expect(numbers).toContainText("Frequência cardíaca de repouso: média de 58 bpm nesta semana.");
+  await mockWeek(page);
+  await page.goto("/semana");
+  await expect(page.locator("section[aria-labelledby=em-numeros]")).not.toContainText("passos");
 });
 
 test("Logo ali abre o Calendário no dia 24 e com Vencimentos ligado", async ({ page }) => {
