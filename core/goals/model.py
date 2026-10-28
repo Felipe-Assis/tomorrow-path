@@ -332,6 +332,29 @@ class ListItem(ListItemCreate):
     list_id: int
     completed_at: datetime | None
     revision: int
+    origin: Literal["letterboxd", "imdb", "trakt"] | None = None
+    external_key: str | None = None
+    import_batch: str | None = None
+
+
+class ListImportPreview(Model):
+    source: Literal["letterboxd", "imdb", "trakt"]
+    new: int
+    existing: int
+    ignored: int
+
+
+class ListImportResult(Model):
+    source: Literal["letterboxd", "imdb", "trakt"]
+    created: int
+    existing: int
+    ignored: int
+    # Só existe quando algo entrou; é o que "Desfazer importação" manda de volta.
+    batch: str | None = None
+
+
+class ListImportUndo(Model):
+    removed: int
 
 
 class ListProgress(Model):

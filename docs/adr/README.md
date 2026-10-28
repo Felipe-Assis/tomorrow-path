@@ -15,10 +15,10 @@ Registro: **24/10/2026**. O nome TomorrowPath e o cabeçalho `X-TomorrowPath: 1`
 | [03 — Valores monetários](03-dinheiro-e-moeda.md) | Centavos inteiros; origem cambial e IOF explícitos | F-10, F-14, F-18 | Diretriz do brief; representação proposta |
 | [04 — Faturas e parcelas](04-faturas-parcelas-transferencias.md) | Compra gera gasto; pagamento é transferência | F-14, F-15, F-18 | Diretriz do brief; conciliação proposta |
 | [05 — Importação reversível](05-deduplicacao-e-importacao.md) | FITID e conteúdo com revisão de ambiguidades | F-11–13, F-19 | Diretriz do brief; undo proposto |
-| [06 — Google só leitura](06-google-calendar.md) | OAuth desktop, cursor por agenda e cache local | F-20 | Diretriz do brief; sync proposto |
-| [07 — Resumo das salas](07-resumo-das-salas.md) | HTTP local versionado, sem acesso aos bancos | F-34, F-35 | Diretriz da integração; contrato ainda por implementar |
+| [06 — Google só leitura](06-google-calendar.md) | OAuth desktop, cursor por agenda e cache local | F-20 | Diretriz do brief; ainda sem implementação (WP 2.1, passo P-G) |
+| [07 — Resumo das salas](07-resumo-das-salas.md) | HTTP local versionado, sem acesso aos bancos | F-34, F-35 | Confirmado (WPs 3.4, 3.5, S-1, S-2); falta rodar as salas reais |
 | [08 — Tokens room-ui v1](08-tokens-room-ui.md) | Nomes semânticos comuns, aparência própria | F-01 | Diretriz da integração |
-| [09 — Força dos hábitos](09-habitos-sem-streak.md) | Recorrência do Loop com pausa e sem streak | F-23 | Diretriz do brief; frequência flexível proposta |
+| [09 — Força dos hábitos](09-habitos-sem-streak.md) | Recorrência do Loop com pausa e sem streak | F-23 | Confirmado (WPs 2.4 e 2.11), com ajustes |
 | [10 — PWA adiada](10-pwa-tailscale-v1.md) | **Substituída:** celular no MVP por decisão do dono (F-02 a F-05) | F-41 → F-02..F-05 | Substituída em 2026-10-24 |
 | [11 — Investimentos e moeda do ativo](11-investimentos-e-moeda-do-ativo.md) | Conta por custodiante; ativo com moeda e mercado; posição datada e append-only; guardado é o real que saiu | F-50–F-52, F-60–F-62 | Proposta da iteração 7 (26/10/2026); a implementação valida |
 

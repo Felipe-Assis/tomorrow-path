@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**38 de 77 WPs integrados.**
+**40 de 77 WPs integrados.**
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -22,7 +22,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | integrado |
 | 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
 | 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | Astra | Astra | integrado |
-| 1.9a | 1 | Fechamento do mês: estado, serviço e rotas | — | — | a fazer |
+| 1.9a | 1 | Fechamento do mês: estado, serviço e rotas | Sol; correção Sol | Astra | integrado |
 | 1.9b | 1 | Tela Mês: fechamento e importação | — | — | a fazer |
 | 1.10 | 1 | Telas de Dinheiro | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
@@ -60,7 +60,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | V-1 | V1 | Meu Pluggy opcional | — | — | a fazer |
 | V-2 | V1 | Blocos de tempo numa agenda própria | — | — | a fazer |
 | V-3 | V1 | Ano: almanaque com Meses, Dias, Dinheiro e Prateleira | — | — | a fazer |
-| V-4 | V1 | Servidor MCP somente leitura | — | — | a fazer |
+| V-4 | V1 | Servidor MCP somente leitura | Sol; correção Sol | Astra (código e segurança) + Opus (tela) | integrado |
 | V-5 | V1 | Alertas pontuais no fechamento | — | — | a fazer |
 | V-6 | V1 | Revisão agendada pelo Claude | — | — | a fazer |
 | V-7 | V1 | OKX por API só leitura | — | — | a fazer |
