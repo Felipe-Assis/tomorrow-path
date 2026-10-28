@@ -1,0 +1,4 @@
+{
+  "avaliacoes.sintetico.csv": {"source": "imdb", "filme": ["tt0000101", "tt0000104"], "serie": ["tt0000102"], "ignorados": 1, "vistos": 3},
+  "watchlist.sintetico.csv": {"source": "imdb", "filme": ["tt0000201"], "serie": ["tt0000202"], "ignorados": 0, "vistos": 0}
+}

@@ -1,7 +1,10 @@
-from fastapi import APIRouter
+from typing import Literal
+
+from fastapi import APIRouter, Request
 
 from app.routers.goals import Database, Id
-from app.services.goals import store
+from app.routers.imports import RAW_BODY, read_body
+from app.services.goals import list_import, store
 from core.goals import model as m
 
 router = APIRouter(prefix="/api/lists", tags=["lists"])
@@ -43,3 +46,25 @@ def delete_item(
     list_id: Id, item_id: Id, con: Database, confirm_scope_change: bool = False
 ) -> None:
     store.delete_item(con, list_id, item_id, confirm_scope_change)
+
+
+@router.post("/{list_id}/import", openapi_extra=RAW_BODY)
+async def import_file(
+    list_id: Id,
+    request: Request,
+    con: Database,
+    state: Literal["quero", "concluido"] = "quero",
+) -> m.ListImportResult:
+    content = await read_body(request, request.app.state.settings.import_max_bytes)
+    return list_import.import_csv(con, list_id, content, state)
+
+
+@router.post("/{list_id}/import/preview", openapi_extra=RAW_BODY)
+async def preview_import(list_id: Id, request: Request, con: Database) -> m.ListImportPreview:
+    content = await read_body(request, request.app.state.settings.import_max_bytes)
+    return list_import.preview_csv(con, list_id, content)
+
+
+@router.delete("/{list_id}/import/{batch}")
+def undo_import(list_id: Id, batch: str, con: Database) -> m.ListImportUndo:
+    return list_import.undo_import(con, list_id, batch)
