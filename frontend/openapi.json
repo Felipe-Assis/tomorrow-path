@@ -12966,6 +12966,118 @@
         }
       }
     },
+    "/api/rituals/years/{year}": {
+      "get": {
+        "tags": [
+          "ano"
+        ],
+        "summary": "Get Year",
+        "operationId": "get_year_api_rituals_years__year__get",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/pauses": {
       "post": {
         "tags": [
@@ -24974,6 +25086,7 @@
         ],
         "title": "JobOut"
       },
+      "JsonValue": {},
       "KeyIn": {
         "properties": {
           "key": {
@@ -33634,6 +33747,464 @@
           "review"
         ],
         "title": "WeekView"
+      },
+      "YearBlock": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "data": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "data"
+        ],
+        "title": "YearBlock"
+      },
+      "YearCategory": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "saidas_cents": {
+            "type": "integer",
+            "title": "Saidas Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "name",
+          "saidas_cents"
+        ],
+        "title": "YearCategory"
+      },
+      "YearDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "saidas_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saidas Cents"
+          },
+          "done_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done Count"
+          },
+          "habit_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Habit Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "saidas_cents",
+          "done_count",
+          "habit_count"
+        ],
+        "title": "YearDay"
+      },
+      "YearEvent": {
+        "properties": {
+          "on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "item_lista",
+              "ultima_parcela",
+              "meta_concluida",
+              "habito_pausado"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "list_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Title"
+          },
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on",
+          "month",
+          "kind",
+          "title"
+        ],
+        "title": "YearEvent"
+      },
+      "YearFixedDay": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "amount_cents"
+        ],
+        "title": "YearFixedDay"
+      },
+      "YearMonth": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "fechado",
+              "revisado",
+              "importado",
+              "sem_dado",
+              "futuro"
+            ],
+            "title": "State"
+          },
+          "entradas_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entradas Cents"
+          },
+          "saidas_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saidas Cents"
+          },
+          "sobra_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sobra Cents"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/YearCategory"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "state",
+          "entradas_cents",
+          "saidas_cents",
+          "sobra_cents",
+          "pending_count",
+          "categories"
+        ],
+        "title": "YearMonth"
+      },
+      "YearOutflow": {
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date",
+            "title": "On"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on",
+          "description",
+          "amount_cents"
+        ],
+        "title": "YearOutflow"
+      },
+      "YearReviews": {
+        "properties": {
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "short": {
+            "type": "integer",
+            "title": "Short"
+          },
+          "weeks": {
+            "type": "integer",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done",
+          "short",
+          "weeks"
+        ],
+        "title": "YearReviews"
+      },
+      "YearView": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "through": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/YearMonth"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/YearCategory"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "previous_categories": {
+            "items": {
+              "$ref": "#/components/schemas/YearCategory"
+            },
+            "type": "array",
+            "title": "Previous Categories"
+          },
+          "previous_months": {
+            "type": "integer",
+            "title": "Previous Months"
+          },
+          "saved_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Cents"
+          },
+          "fixed_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearFixedDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "largest_outflow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearOutflow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/YearDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/YearEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "reviews": {
+            "$ref": "#/components/schemas/YearReviews"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/CachedSummary"
+            },
+            "type": "array",
+            "title": "Rooms"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/YearBlock"
+            },
+            "type": "array",
+            "title": "Blocks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "today",
+          "through",
+          "days_left",
+          "months",
+          "categories",
+          "previous_categories",
+          "previous_months",
+          "saved_cents",
+          "fixed_day",
+          "largest_outflow",
+          "days",
+          "events",
+          "reviews",
+          "rooms",
+          "blocks"
+        ],
+        "title": "YearView"
       },
       "app__models__imports__BatchOut": {
         "properties": {

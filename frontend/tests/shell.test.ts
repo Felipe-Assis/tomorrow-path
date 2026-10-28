@@ -88,10 +88,10 @@ test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", 
   expect(html).toMatch(/<nav class="area-strip" aria-label="Áreas e ajustes">/);
   expect(html).toMatch(/<p class="app-nav__title" id="[^"]+">Áreas<\/p>/);
   expect(texto(html)).not.toMatch(/rituais?/i);
-  for (const [key, label] of [["1", "Hoje"], ["2", "Semana"], ["3", "Mês"]]) {
+  for (const [key, label] of [["1", "Hoje"], ["2", "Semana"], ["3", "Mês"], ["4", "Ano"]]) {
     expect(html).toMatch(new RegExp(`aria-keyshortcuts="${key}"[^>]*>.*?${label}<kbd class="app-nav__kbd" aria-hidden="true">${key}</kbd>`));
   }
-  expect(html).not.toContain('aria-keyshortcuts="4"');
+  expect(html).not.toContain('aria-keyshortcuts="5"');
   expect(html).toMatch(/<button[^>]*class="app-nav__link app-nav__theme"[^>]*aria-pressed="false"[^>]*>.*?Noite<\/button>/);
 });
 
@@ -109,7 +109,7 @@ test("aria-current marca o período nas duas navegações e a área só na barra
 });
 
 test("rota fora do MVP ou mês inválido leva ao aviso de página inexistente", () => {
-  for (const path of ["/ano/2026", "/mes/2026-13", "/qualquer"]) {
+  for (const path of ["/ano/1999", "/mes/2026-13", "/qualquer"]) {
     const html = render(path);
     expect(html).toContain('class="error-state"');
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);

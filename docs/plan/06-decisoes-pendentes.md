@@ -89,6 +89,7 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | 44 | Contas fixas (camada Vencimentos, WP 1.18) | conta fixa é **recorrente**: nome, dia do mês, valor esperado e categoria opcional, cadastrada uma vez; cada mês pode ligar a conta à saída real, que então sai do calor sem sair do total |
 | 45 | Meta sem prazo (WP 3.7) | sem prazo e sem ritmo, a meta não mostra "atrás" nem "adiantada"; com ritmo semanal (ex.: horas por semana), o estado compara só com a semana atual ("esta semana: 2 de 4 h"), nunca com um prazo inexistente |
 | 46 | Manchete de Salas (WP 3.7) | aceita temporariamente com o título inteiro do livro/jogo; encurtar quando houver uso real |
+| 47 | Dados que o Ano não tem (WP V-3, orquestrador em 28/10/2026) | o Ano usa só o que já existe, sem mudar contrato nem criar tabela. Livros e jogos entram como totais do ano pelo contrato das salas (`hub-summary-v1`); a Prateleira por mês e a lista um por um só mostram o que o app data: filmes e outros itens de lista concluídos, metas concluídas, última parcela e hábito pausado. Livro e jogo um por um dependem de ampliar o contrato das salas (pendência). Viagem e a camada Agenda de Ano › Dias ficam de fora até existirem os dados; "Tudo" usa só as camadas com dado e diz isso |
 
 ## Decisões tomadas na execução (28/10/2026, fase 1)
 

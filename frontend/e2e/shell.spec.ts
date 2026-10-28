@@ -93,7 +93,7 @@ test("a raiz abre o Hoje e o Mês abre o mês atual", async ({ page }) => {
 });
 
 test("rota fora do MVP mostra o aviso e leva de volta ao Hoje", async ({ page }) => {
-  await page.goto("/ano/2026");
+  await page.goto("/ano-que-vem");
   await expect(page.getByRole("alert")).toContainText("Este endereço não leva a nenhuma tela");
   await page.getByRole("link", { name: "Ir para Hoje" }).click();
   await expect(page).toHaveURL(/\/hoje$/);
@@ -106,14 +106,14 @@ test("barra lateral a partir de 720 px, completa a partir de 1024; barra inferio
   if (info.project.name === "celular") {
     await expect(lateral).toBeHidden();
     await expect(inferior).toBeVisible();
-    await expect(inferior.getByRole("link")).toHaveText(["Hoje", "Semana", "Mês"]);
+    await expect(inferior.getByRole("link")).toHaveText(["Hoje", "Semana", "Mês", "Ano"]);
     await expect(page.getByRole("navigation", { name: "Áreas e ajustes" }).getByRole("link"))
       .toHaveText(["Dinheiro", "Tempo", "Metas", "Salas", "Ajustes"]);
     return;
   }
   await expect(lateral).toBeVisible();
   await expect(inferior).toBeHidden();
-  await expect(page.getByRole("list", { name: "Períodos" }).getByRole("link")).toHaveText(["Hoje1", "Semana2", "Mês3"]);
+  await expect(page.getByRole("list", { name: "Períodos" }).getByRole("link")).toHaveText(["Hoje1", "Semana2", "Mês3", "Ano4"]);
   expect((await lateral.boundingBox())!.width).toBe(232);
   await page.setViewportSize({ width: 1024, height: 768 });
   expect((await lateral.boundingBox())!.width).toBe(232);
@@ -124,15 +124,15 @@ test("barra lateral a partir de 720 px, completa a partir de 1024; barra inferio
   await expect(inferior).toBeVisible();
 });
 
-test("atalhos 1, 2 e 3 levam a Hoje, Semana e Mês, fora de campo de texto", async ({ page }) => {
+test("atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto", async ({ page }) => {
   await page.goto("/hoje");
   await page.keyboard.press("2");
   await expect(page).toHaveURL(/\/semana$/);
   await page.keyboard.press("3");
   await expect(page).toHaveURL(/\/mes\/\d{4}-\d{2}$/);
-  await page.keyboard.press("1");
-  await expect(page).toHaveURL(/\/hoje$/);
   await page.keyboard.press("4");
+  await expect(page).toHaveURL(/\/ano\/\d{4}$/);
+  await page.keyboard.press("1");
   await expect(page).toHaveURL(/\/hoje$/);
   // A URL muda antes de o efeito da navegação levar o foco ao título.
   // Desde a 2.5 o h1 do Hoje é a manchete do dia, não a palavra "Hoje".

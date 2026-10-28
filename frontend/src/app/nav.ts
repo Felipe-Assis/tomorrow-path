@@ -8,7 +8,7 @@ export interface NavItem {
   icon: IconName;
   /** Prefixos de rota que marcam o item como atual (subtela marca o pai); o mais longo vence. */
   match: string[];
-  /** Tecla de uma só letra (decisão 9): 1 Hoje, 2 Semana, 3 Mês; o 4 chega com o Ano (V-3). */
+  /** Tecla de uma só letra (decisão 9): 1 Hoje, 2 Semana, 3 Mês, 4 Ano. */
   shortcut?: string;
 }
 
@@ -17,6 +17,8 @@ export const periods: NavItem[] = [
   { label: "Semana", to: "/semana", icon: "i-semana", match: ["/semana"], shortcut: "2" },
   // Importação → Mês (MASTER §5.1): o prefixo mais longo vence o "/dinheiro" do Dinheiro.
   { label: "Mês", to: "/mes", icon: "i-mes", match: ["/mes", "/dinheiro/importar"], shortcut: "3" },
+  // A barra inferior do celular ganhou o Ano por decisão do orquestrador (V-3, draft ano-390.png).
+  { label: "Ano", to: "/ano", icon: "i-ano", match: ["/ano"], shortcut: "4" },
 ];
 
 export const areas: NavItem[] = [

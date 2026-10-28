@@ -1489,6 +1489,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rituals/years/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Year */
+        get: operations["get_year_api_rituals_years__year__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pauses": {
         parameters: {
             query?: never;
@@ -4079,6 +4096,7 @@ export interface components {
             /** Error Code */
             error_code: string | null;
         };
+        JsonValue: unknown;
         /** KeyIn */
         KeyIn: {
             /**
@@ -6629,6 +6647,141 @@ export interface components {
             /** Left Open */
             left_open: components["schemas"]["TodayTask"][];
             review: components["schemas"]["ReviewOut"] | null;
+        };
+        /** YearBlock */
+        YearBlock: {
+            /** Key */
+            key: string;
+            /** Data */
+            data: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /** YearCategory */
+        YearCategory: {
+            /** Category Id */
+            category_id: number | null;
+            /** Name */
+            name: string | null;
+            /** Saidas Cents */
+            saidas_cents: number;
+        };
+        /** YearDay */
+        YearDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Saidas Cents */
+            saidas_cents: number | null;
+            /** Done Count */
+            done_count: number | null;
+            /** Habit Count */
+            habit_count: number | null;
+        };
+        /** YearEvent */
+        YearEvent: {
+            /** On */
+            on: string | null;
+            /** Month */
+            month: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item_lista" | "ultima_parcela" | "meta_concluida" | "habito_pausado";
+            /** Title */
+            title: string;
+            /** Domain */
+            domain?: string | null;
+            /** List Title */
+            list_title?: string | null;
+            /** Amount Cents */
+            amount_cents?: number | null;
+        };
+        /** YearFixedDay */
+        YearFixedDay: {
+            /** Day */
+            day: number;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /** YearMonth */
+        YearMonth: {
+            /** Month */
+            month: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "fechado" | "revisado" | "importado" | "sem_dado" | "futuro";
+            /** Entradas Cents */
+            entradas_cents: number | null;
+            /** Saidas Cents */
+            saidas_cents: number | null;
+            /** Sobra Cents */
+            sobra_cents: number | null;
+            /** Pending Count */
+            pending_count: number;
+            /** Categories */
+            categories: components["schemas"]["YearCategory"][];
+        };
+        /** YearOutflow */
+        YearOutflow: {
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Description */
+            description: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /** YearReviews */
+        YearReviews: {
+            /** Done */
+            done: number;
+            /** Short */
+            short: number;
+            /** Weeks */
+            weeks: number;
+        };
+        /** YearView */
+        YearView: {
+            /** Year */
+            year: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Through */
+            through: string | null;
+            /** Days Left */
+            days_left: number;
+            /** Months */
+            months: components["schemas"]["YearMonth"][];
+            /** Categories */
+            categories: components["schemas"]["YearCategory"][];
+            /** Previous Categories */
+            previous_categories: components["schemas"]["YearCategory"][];
+            /** Previous Months */
+            previous_months: number;
+            /** Saved Cents */
+            saved_cents: number | null;
+            fixed_day: components["schemas"]["YearFixedDay"] | null;
+            largest_outflow: components["schemas"]["YearOutflow"] | null;
+            /** Days */
+            days: components["schemas"]["YearDay"][];
+            /** Events */
+            events: components["schemas"]["YearEvent"][];
+            reviews: components["schemas"]["YearReviews"];
+            /** Rooms */
+            rooms: components["schemas"]["CachedSummary"][];
+            /** Blocks */
+            blocks: components["schemas"]["YearBlock"][];
         };
         /** BatchOut */
         app__models__imports__BatchOut: {
@@ -17118,6 +17271,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_year_api_rituals_years__year__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearView"];
                 };
             };
             /** @description Bad Request */
