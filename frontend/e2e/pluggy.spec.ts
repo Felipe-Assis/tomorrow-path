@@ -5,9 +5,9 @@ import { test, expect } from "./fixtures";
 
 type State = components["schemas"]["PluggyOut"];
 
-async function richState(page: Page, count = 2) {
+async function richState(page: Page, count = 2, pending = 0) {
   let state: State = {
-    enabled: true, client_id: "fake-client", revision: 1, batch_ids: [], pending_count: 0,
+    enabled: true, client_id: "fake-client", revision: 1, batch_ids: pending ? [7] : [], pending_count: pending,
     items: Array.from({ length: count }, (_, index) => ({
       item_id: `fake-${index}`, label: index === 0 ? "Banco do Brasil" : index === 1 ? "Nubank" : `Banco ${index}`,
       status: index === 0 ? "precisa_entrar" : "ok", last_success_at: "2026-10-28T12:00:00Z",
@@ -39,6 +39,11 @@ async function richState(page: Page, count = 2) {
   await expect(section.getByRole("heading", { name: "Banco do Brasil", exact: true })).toBeVisible();
   return { section, disconnected };
 }
+
+test("Revisar leva à importação do mês atual", async ({ page }) => {
+  const { section } = await richState(page, 2, 3);
+  await expect(section.getByRole("link", { name: "Revisar", exact: true })).toHaveAttribute("href", "/mes/2026-10/importacao");
+});
 
 test("M1 confirmações devolvem o foco e remoções seguem para o próximo item", async ({ page }, info) => {
   const { section } = await richState(page);
