@@ -13,7 +13,7 @@ Quatro coisas do plano ainda não estão no app. Ele funciona sem elas, e cada u
 
 | O que | Como está hoje | O que falta |
 |---|---|---|
-| CSV dos bancos | Extrato e fatura entram só em OFX. Ao importar, a tela diz "Por enquanto, só OFX. CSV e PDF dos bancos chegam com os próximos leitores." | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Os leitores de CSV por banco (WP 1.4) são escritos só depois, com arquivos fictícios, e você confere no seu PC. |
+| CSV dos bancos | Extrato e fatura entram só em OFX. Ao importar, a tela diz "Por enquanto, só OFX. CSV e PDF dos bancos chegam com os próximos leitores." | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Os leitores de CSV por banco (WP 1.4) vêm depois, com arquivos fictícios. Você confere cada um no seu PC. |
 | Fatura do cartão em PDF | A fatura entra só em OFX, quando o banco oferece. Fatura em PDF não é lida. | O mesmo passo T-1, com as faturas em PDF. O leitor de PDF (WP 1.5) espera esses arquivos. |
 | Agenda do Google | O Hoje diz "Sem agenda conectada, o dia conta só a janela e as tarefas." Os números usam só a janela do dia e as tarefas. | Você cria o projeto no Google Cloud e o cliente OAuth desktop (passo P-G, em [04 §1.2](plan/04-integracoes.md)). Depois vem a conexão pelo app. |
 | Celular (PWA pelo Tailscale) e fila offline | O app só abre no PC. O envio de arquivo pelo celular também espera isso. | Você instala o Tailscale no PC e no celular (passo P-T, em [dev/celular.md](dev/celular.md)). Depois vêm a instalação no celular e a fila para quando o PC estiver desligado. |
@@ -163,7 +163,7 @@ do código da conexão de cada banco (Item ID), e dá para ligar até 5 bancos. 
 a última passou de 12 h, e pelo botão "Atualizar pelo Meu Pluggy". O que chega entra como prévia, que você continua em
 Mês › Importação, em "Últimas importações", e só vira lançamento depois de confirmado, como num arquivo. Um lançamento que sumiu do
 banco fica marcado, e você escolhe "Manter lançamento" ou "Apagar lançamento". Se o banco parar de
-atualizar, o app diz desde quando. Os lançamentos continuam aqui. Por enquanto só reais, e o sinal de crédito do
+atualizar, o app diz desde quando. Os lançamentos já importados continuam no app. Por enquanto, só em reais, e o sinal de crédito do
 cartão ainda não foi conferido com dados reais.
 
 ## Hoje
