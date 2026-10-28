@@ -45,6 +45,8 @@ EXPORT_TABLES = (
     "investment_movement",
     "invoice",
     "job",
+    "lastfm_config",
+    "lastfm_year",
     "life_area",
     "list_item",
     "milestone",

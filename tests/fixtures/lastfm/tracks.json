@@ -1,0 +1,4 @@
+{"weeklytrackchart":{"track":[
+  {"artist":{"mbid":"","#text":"Artista Um"},"name":"Faixa A","mbid":"","url":"https://www.last.fm/music/Artista+Um/_/Faixa+A","@attr":{"rank":"1"},"playcount":"30"},
+  {"artist":{"mbid":"","#text":"Artista Dois"},"name":"Faixa B","mbid":"","url":"https://www.last.fm/music/Artista+Dois/_/Faixa+B","@attr":{"rank":"2"},"playcount":"25"}
+ ],"@attr":{"from":"1767236400","to":"1793188800","user":"usuario-teste"}}}

@@ -3,11 +3,12 @@
 // bloco sem componente fica de fora, sem quebrar a tela.
 import type { ComponentType } from "react";
 import type { components } from "../../api/types";
+import LastFmBlock from "../Ajustes/LastFm/Bloco";
 
 export type YearBlock = components["schemas"]["YearBlock"];
 export type BlockProps = { block: YearBlock; year: number };
 
-export const BLOCKS: Record<string, ComponentType<BlockProps>> = {};
+export const BLOCKS: Record<string, ComponentType<BlockProps>> = { lastfm: LastFmBlock };
 
 export function YearBlocks({ blocks, year }: { blocks: YearBlock[]; year: number }) {
   const known = blocks.filter((block) => BLOCKS[block.key]);

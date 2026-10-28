@@ -1,0 +1,83 @@
+"""Last.fm diária: uma execução por dia local, só com a fonte ligada."""
+
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
+from datetime import UTC, date, datetime
+
+import httpx
+import keyring
+from fastapi import FastAPI
+
+from app.db import get_conn
+from app.jobs.queue import JobQueue, JobRun
+from app.services import lastfm as service
+from core.integrations.lastfm import LastFm, LastFmError
+from core.time.capacity import FUSO
+
+
+@contextmanager
+def open_client() -> Iterator[httpx.Client]:
+    with httpx.Client(trust_env=False, follow_redirects=False) as http:
+        yield http
+
+
+def make_work(app: FastAPI) -> Callable[[JobRun], None]:
+    def work(job: JobRun) -> None:
+        with closing(get_conn(job.path)) as conn:
+            config = conn.execute("SELECT username FROM lastfm_config WHERE id=1").fetchone()
+            if config is None:
+                return
+            try:
+                try:
+                    key = keyring.get_password("tomorrowpath", "lastfm.api_key")
+                except Exception:
+                    key = None
+                if not key:
+                    raise LastFmError("unauthorized")
+                with app.state.lastfm_client_factory() as http:
+                    service.sync(
+                        conn, LastFm(http, key), config["username"], now=app.state.lastfm_now()
+                    )
+            except LastFmError as error:
+                service.record_failure(conn, error.code)
+
+    return work
+
+
+class DailyLastFm:
+    def __init__(
+        self,
+        queue: JobQueue,
+        work: Callable[[JobRun], None],
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self.queue = queue
+        self.work = work
+        self.clock = clock or (lambda: datetime.now(UTC))
+        self.last_day: date | None = None
+        self.closed = threading.Event()
+        self.thread = threading.Thread(target=self._run, name="tomorrowpath-lastfm", daemon=True)
+
+    def tick(self) -> None:
+        day = self.clock().astimezone(FUSO).date()
+        if day == self.last_day:
+            return
+        with closing(get_conn(self.queue.path)) as conn:
+            on = conn.execute("SELECT 1 FROM lastfm_config WHERE id=1").fetchone()
+        # Desligada não marca o dia: ligar à tarde ainda leva a leitura do dia.
+        if on:
+            self.queue.submit("lastfm_sync", day.isoformat(), self.work)
+            self.last_day = day
+
+    def start(self) -> None:
+        self.tick()
+        self.thread.start()
+
+    def _run(self) -> None:
+        while not self.closed.wait(60):
+            self.tick()
+
+    def stop(self) -> None:
+        self.closed.set()
+        self.thread.join()

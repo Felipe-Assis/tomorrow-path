@@ -2,7 +2,7 @@
 # factory sem domínio dos jogos e I/O no lifespan.
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -11,6 +11,8 @@ from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.band_watch import BandWatch
 from app.jobs.benchmarks import DailyBenchmarks
+from app.jobs.lastfm import DailyLastFm, make_work
+from app.jobs.lastfm import open_client as open_lastfm
 from app.jobs.okx_sync import DailyOkx, open_client
 from app.jobs.prices import DailyPrices
 from app.jobs.queue import JobQueue
@@ -23,6 +25,7 @@ from app.routers.investment_benchmarks import router as investment_benchmarks_ro
 from app.routers.investment_imports import router as investment_imports_router
 from app.routers.investments import router as investments_router
 from app.routers.jobs import router as jobs_router
+from app.routers.lastfm import router as lastfm_router
 from app.routers.money_core import router as money_core_router
 from app.routers.money_invoices import router as money_invoices_router
 from app.routers.money_limits import router as money_limits_router
@@ -66,6 +69,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         daily_prices.start()
         daily_benchmarks = DailyBenchmarks(jobs)
         daily_benchmarks.start()
+        daily_lastfm = DailyLastFm(jobs, make_work(app))
+        daily_lastfm.start()
         band = BandWatch(config.app_db_path)
         band.start()
         try:
@@ -76,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             daily_okx.stop()
             daily_prices.stop()
             daily_benchmarks.stop()
+            daily_lastfm.stop()
             jobs.stop()
 
     app = FastAPI(
@@ -89,6 +95,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = config
     app.state.okx_client_factory = open_client
+    app.state.lastfm_client_factory = open_lastfm
+    app.state.lastfm_now = lambda: datetime.now(UTC)
     install_error_handlers(app)
     app.add_middleware(LocalOnlyMiddleware, port=config.port)
     app.include_router(router)
@@ -105,6 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(quotes_router)
     app.include_router(weather_router)
     app.include_router(okx_router)
+    app.include_router(lastfm_router)
     app.include_router(money_transfers_router)
     app.include_router(money_rules_router)
     app.include_router(money_suggest_router)
