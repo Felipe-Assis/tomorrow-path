@@ -479,9 +479,8 @@ def test_csv_after_api_same_day_reconciles_immediately(con, responses):
 def test_migration_upgrade_preserves_investments(tmp_path):
     service()
     path = tmp_path / "upgrade.db"
-    previous = [
-        (n, p.read_text(encoding="utf8")) for n, p in _MIGRATIONS if p.name != "okx_sync.sql"
-    ]
+    version = next(n for n, p in _MIGRATIONS if p.name == "okx_sync.sql")
+    previous = [(n, p.read_text(encoding="utf8")) for n, p in _MIGRATIONS if n < version]
     init_db(path, migrations=previous)
     with closing(get_conn(path)) as con:
         before = con.execute("SELECT count(*) FROM asset").fetchone()[0]

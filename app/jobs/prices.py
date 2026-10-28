@@ -1,0 +1,58 @@
+"""Uma execução ao abrir e ao mudar o dia; a fila existente faz o trabalho."""
+
+import threading
+from collections.abc import Callable
+from contextlib import closing
+from datetime import date, datetime
+
+import httpx
+
+from app.db import get_conn
+from app.jobs.queue import JobQueue, JobRun
+from app.services.investments import prices
+
+
+def sync(run: JobRun) -> int | None:
+    with closing(get_conn(run.path)) as conn:
+        # Sem ativos dos EUA não há consulta nem acesso ao cofre.
+        if not conn.execute(
+            "SELECT 1 FROM asset WHERE market='eua' AND quote_currency='USD' "
+            "AND archived_at IS NULL"
+        ).fetchone():
+            return None
+        with httpx.Client(trust_env=False, follow_redirects=False) as client:
+            prices.refresh(conn, client, now=datetime.now(prices.TZ))
+    return None
+
+
+class DailyPrices:
+    def __init__(self, queue: JobQueue, clock: Callable[[], datetime] | None = None) -> None:
+        self.queue = queue
+        self.clock = clock or (lambda: datetime.now(prices.TZ))
+        self.last_day: date | None = None
+        self.closed = threading.Event()
+        self.thread = threading.Thread(target=self._run, name="tomorrowpath-prices", daemon=True)
+
+    def tick(self) -> None:
+        day = self.clock().astimezone(prices.TZ).date()
+        if day != self.last_day:
+            with closing(get_conn(self.queue.path)) as conn:
+                has_assets = conn.execute(
+                    "SELECT 1 FROM asset WHERE market='eua' AND quote_currency='USD' "
+                    "AND archived_at IS NULL"
+                ).fetchone()
+            if has_assets:
+                self.queue.submit("quotes_sync", day.isoformat(), sync)
+            self.last_day = day
+
+    def start(self) -> None:
+        self.tick()
+        self.thread.start()
+
+    def _run(self) -> None:
+        while not self.closed.wait(60):
+            self.tick()
+
+    def stop(self) -> None:
+        self.closed.set()
+        self.thread.join()
