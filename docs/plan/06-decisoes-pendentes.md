@@ -90,6 +90,33 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | 45 | Meta sem prazo (WP 3.7) | sem prazo e sem ritmo, a meta não mostra "atrás" nem "adiantada"; com ritmo semanal (ex.: horas por semana), o estado compara só com a semana atual ("esta semana: 2 de 4 h"), nunca com um prazo inexistente |
 | 46 | Manchete de Salas (WP 3.7) | aceita temporariamente com o título inteiro do livro/jogo; encurtar quando houver uso real |
 
+## Decisões tomadas na execução (28/10/2026, fase 1)
+
+| # | Assunto | Decisão |
+|---|---|---|
+| 47 | Guardado sem movimento (WPs 1.13 e 1.16) | na tela Investimentos, conta sem movimento elegível até a data mostra guardado e rendeu como "sem dado" (`sem_movimentacao`). `GET /investments/summary` ainda devolve zero nesse caso. **Alinhar o summary** com o overview, para o fechamento e a tela dizerem a mesma coisa |
+| 48 | Fechar o mês em um clique (WP 1.9b) | "Fechar outubro" faz a conferência das contas e das faturas listadas e o fechamento juntos, e a tela mostra o que será conferido antes. O passo a passo continua no guia. Reabrir pede motivo |
+| 49 | Importação de banco só em OFX | extrato e fatura entram em OFX (WP 1.3, tela da 1.9b). CSV e PDF dos bancos esperam os arquivos do passo T-1 (WPs 1.4 e 1.5). O guia e o brief dizem "ainda não" |
+| 50 | Meu Pluggy só em reais (V-1) | outra moeda é recusada com `pluggy_currency`. O sinal das faturas do cartão (crédito inverte o sinal da API) é hipótese a conferir na primeira busca real do dono. Segue desligado por padrão |
+| 51 | OKX, DriveWealth e cotações (V-7 a V-9) | registrados como ajustes no ADR-11 (28/10/2026). Falta conferir com o PDF real, a primeira leitura da OKX e a do Tiingo e da PTAX |
+
+## Pendências baixas da fase 1
+
+Sem decisão do dono. Cada uma tem dono no WP que a toca.
+
+- Texto de Dinheiro › Importar: para extrato e fatura de banco ele ainda diz "ainda não está disponível" e
+  que os lançamentos dos bancos "não entram por arquivo", mas Mês › Importação já lê OFX. Alinhar o texto
+  (WP 1.10 e 1.9b).
+- Ajustes › Meu Pluggy: o link "Revisar" leva a `/dinheiro/importar`, que só tem investimentos. A prévia do Pluggy
+  se continua em Mês › Importação, em "Últimas importações" (V-1).
+- O estorno herda a categoria ao ser ligado, mas não acompanha uma categorização posterior da compra (1.6, B1).
+- Regra de categoria com prioridade 0 em conflito exige ajuste manual da regra anterior (1.7).
+- Ajustes aponta B3, Inter e OKX para `/dinheiro/importar` sem escolher o tipo (1.10). A DriveWealth já abre
+  com `?origem=drivewealth`.
+- Renda fixa da B3 só guarda a soma por emissor, indexador e vencimento. O lote individual não é guardado
+  (1.14).
+- O leitor da OKX não separa airdrop de staking em tipo próprio (1.16).
+
 ## Ainda em aberto, menores
 
 Perguntas com contexto nos próprios documentos: banco de ideias

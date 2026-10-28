@@ -3,7 +3,7 @@
 O app acompanha a carteira. Não recomenda, não calcula imposto e não mostra cotação ao vivo.
 Cada número tem origem e data. Valor sem dado é nulo, nunca zero.
 
-**Registro:** 26/10/2026. **Status:** proposta para a diretriz do brief (iteração 7); a implementação valida.
+**Registro:** 26/10/2026. **Status:** validada pela implementação da fase 1 e da V1 em 28/10/2026 (WPs 1.13 a 1.16, 1.20, V-7 a V-9 e X-1), com os ajustes registrados abaixo. Falta conferir com arquivos e chaves reais do dono: o PDF da DriveWealth, a primeira leitura da OKX pela API e a do Tiingo e da PTAX.
 **Requisitos:** F-50, F-51, F-52 (MVP 1); F-60, F-61, F-62 (V1). **Complementa:** ADR-03 (centavos, câmbio e IOF),
 ADR-04 (pagamento e transferência não são gasto), ADR-05 (importação reversível).
 
@@ -104,6 +104,35 @@ de investimentos. O relógio é substituído nos testes.
 
 Decisão do coordenador durante a 1.9a: não usar dados futuros em um fechamento antecipado.
 Uma mudança na data ou nos dados depois da revisão exige revisar novamente antes de fechar.
+
+## Ajustes de 28/10/2026 (WP 1.19)
+
+Registro dos desvios dos relatórios da V1 e da B3 anual, para ficarem rastreáveis (princípio 11 do plano).
+
+1. **OKX pela API (V-7).** A foto diária vem de trading, funding e Earn somados por moeda e local, com origem
+   `api` e qualidade `medida`. Uma posição que some de uma foto completa vira zero no novo dia, e uma cotação
+   ausente deixa o valor nulo com aviso. A API só usa `GET`, e a chave precisa ser exatamente `read_only`. O
+   corte entre CSV e API é por fonte e por data civil em São Paulo: o CSV vale até a sua data final, e a API
+   depois (item 10).
+2. **DriveWealth (V-8).** O extrato em PDF preenche posição e proventos. Quando o resumo do extrato difere da
+   soma das posições, a prévia mostra a diferença e exige o aceite do dono antes de importar. O custo inicial
+   das posições vindas da Apex é informado uma vez por conta e ativo, como `entrada_de_dinheiro` com qualidade
+   `estimado` e a PTAX de compra do relatório. O ativo novo pede a classe (ação, ETF ou REIT) na prévia.
+3. **Cotações (V-9).** `price.source` aceita também `alpha-vantage`, usado só como reserva quando o Tiingo
+   falha para o ativo. `asset.price_source` continua sem `alpha-vantage`. Uma tentativa por fonte, ativo e dia
+   fica em `quote_attempt`.
+4. **B3 anual (X-1).** Movimentação e Negociação substituem, por conta e por ano, os movimentos que o mesmo tipo
+   de relatório já trouxe, e a prévia diz quais anos. Direito e recibo de subscrição (finais 1, 2, 9 e 10) não
+   viram movimento. Para a faixa 12 a 30 dos finais, o ativo só entra se já houver cadastro do mesmo código,
+   senão o app pede o cadastro. A Negociação vale sobre as liquidações do consolidado, e os proventos do
+   relatório valem sobre os do consolidado.
+5. **Staking (1.16).** Só os IDs `yield:` do Funding contam como rendimento de staking. O que chega
+   como `Received` (airdrop) fica fora até o leitor ganhar um tipo próprio.
+6. **Guardado sem movimento (1.16).** Na tela Investimentos, uma conta sem movimento elegível até a data mostra
+   guardado e rendeu nulos, com o motivo `sem_movimentacao`. O endpoint `GET /investments/summary` ainda
+   devolve zero nesse caso. Os dois precisam ser alinhados (item 47 de `docs/plan/06-decisoes-pendentes.md`).
+
+O ADR-11 continua valendo nos itens 1 a 12.
 
 ## Referências
 
