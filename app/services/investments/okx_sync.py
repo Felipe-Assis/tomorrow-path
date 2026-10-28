@@ -51,7 +51,7 @@ def status(conn: sqlite3.Connection) -> SyncResult:
         enabled=enabled,
         status=state["status"] if enabled else "desligada",
         last_success_at=connection["last_success_at"] if connection else None,
-        error_code=connection["error_code"] if enabled else None,
+        error_code=connection["error_code"] if connection else None,
         warnings=json.loads(connection["warnings_json"]) if connection else [],
     )
 
@@ -156,7 +156,14 @@ def _pages(
 
 def _fetch(
     conn: sqlite3.Connection, client: OkxClient, connection: sqlite3.Row, today: date
-) -> tuple[list[PositionRow | PriceRow], list[tuple[Any, ...]], str | None, str | None, list[str]]:
+) -> tuple[
+    list[PositionRow | PriceRow],
+    list[tuple[Any, ...]],
+    str | None,
+    str | None,
+    list[str],
+    dict[str, str],
+]:
     client.authorize()
     trading = client.get("account/balance")
     funding = client.get("asset/balances")
@@ -174,14 +181,18 @@ def _fetch(
             quantities[(_symbol(row["ccy"]), "earn")] += _decimal(row["amt"])
     for row in conn.execute(
         "SELECT DISTINCT a.symbol FROM position p JOIN asset a ON a.id=p.asset_id"
-        " WHERE p.account_id=?",
+        " WHERE p.account_id=? AND a.market='okx' AND a.archived_at IS NULL"
+        " AND a.symbol IS NOT NULL",
         (connection["account_id"],),
     ):
+        if not re.fullmatch(r"[A-Z0-9]{1,20}", row[0]):
+            continue
         for venue in ("trading", "funding", "earn"):
             quantities.setdefault((row[0], venue), Decimal(0))
     warnings = []
     rows: list[PositionRow | PriceRow] = []
     prices: dict[str, Decimal | None] = {}
+    value_sources: dict[str, str] = {}
 
     def ticker(pair: str) -> Decimal | None:
         if pair not in prices:
@@ -219,13 +230,20 @@ def _fetch(
             total += quantity
         else:
             direct = ticker(symbol + "-BRL")
-            price = direct / fx if direct is not None and fx else ticker(symbol + "-USDT")
+            if direct is not None:
+                value = to_cents(quantity * direct)
+                value_sources[symbol] = f"okx market/ticker {symbol}-BRL"
+                price = direct / fx if fx else None
+            else:
+                price = ticker(symbol + "-USDT")
             if price is not None:
                 rows.append(PriceRow(ref, today, _text(price), QuoteCurrency.USDT, PriceSource.okx))
                 native = quantity * price
                 total += native
-                if fx:
+                if fx and direct is None:
                     value = to_cents(native * fx)
+                    value_sources[symbol] = f"okx market/ticker {symbol}-USDT × USDT-BRL"
+                if fx:
                     conversion = FxQuote(str(fx), FxSource.usdt_brl, today)
             elif quantity:
                 complete = False
@@ -327,11 +345,48 @@ def _fetch(
         )
     funding_ts = str(max([int(b["ts"]) for b in bills] + [funding_floor]))
     fills_id = str(fills[0]["billId"]) if fills else connection["fills_id"]
-    if connection["last_success_at"] and client.clock() - datetime.fromisoformat(
-        connection["last_success_at"]
-    ) > timedelta(days=60):
-        warnings.append("okx_csv_needed")
-    return rows, events, funding_ts, fills_id, sorted(set(warnings))
+    return rows, events, funding_ts, fills_id, sorted(set(warnings)), value_sources
+
+
+def _update_history_gap(conn: sqlite3.Connection, connection: sqlite3.Row, now: datetime) -> None:
+    start, end = connection["history_gap_start"], connection["history_gap_end"]
+    previous = connection["last_success_at"]
+    if previous and now - datetime.fromisoformat(previous) > timedelta(days=60):
+        missed_start = datetime.fromisoformat(previous).astimezone(ZONE).date().isoformat()
+        missed_end = (now.astimezone(ZONE).date() - timedelta(days=60)).isoformat()
+        start = min(start, missed_start) if start else missed_start
+        end = max(end, missed_end) if end else missed_end
+    conn.execute(
+        "UPDATE okx_connection SET history_gap_start=?,history_gap_end=? WHERE id=1", (start, end)
+    )
+    _reconcile_history_gap(conn, connection["account_id"])
+
+
+def _reconcile_history_gap(conn: sqlite3.Connection, account_id: int) -> None:
+    connection = conn.execute(
+        "SELECT * FROM okx_connection WHERE id=1 AND account_id=?", (account_id,)
+    ).fetchone()
+    if not connection:
+        return
+    start, end = connection["history_gap_start"], connection["history_gap_end"]
+    if start:
+        first, last = conn.execute(
+            "SELECT min(json_extract(payload_json,'$.posted_on')),"
+            "max(json_extract(payload_json,'$.posted_on')) FROM okx_import_record"
+            " WHERE account_id=? AND source='trading'",
+            (account_id,),
+        ).fetchone()
+        if first and first <= start and last >= end:
+            start, end = None, None
+    warnings = set(json.loads(connection["warnings_json"]))
+    warnings.discard("okx_csv_needed")
+    if start:
+        warnings.add("okx_csv_needed")
+    conn.execute(
+        "UPDATE okx_connection SET history_gap_start=?,history_gap_end=?,warnings_json=?"
+        " WHERE id=1",
+        (start, end, json.dumps(sorted(warnings))),
+    )
 
 
 def _apply_events(conn: sqlite3.Connection, account_id: int, events: list[tuple[Any, ...]]) -> None:
@@ -383,11 +438,21 @@ def reconcile_csv(conn: sqlite3.Connection, account_id: int) -> None:
         "SELECT 1 FROM okx_api_event WHERE account_id=? LIMIT 1", (account_id,)
     ).fetchone():
         _apply_events(conn, account_id, [])
+    _reconcile_history_gap(conn, account_id)
 
 
 def sync(conn: sqlite3.Connection, client: OkxClient) -> SyncResult:
     connection = conn.execute("SELECT * FROM okx_connection WHERE id=1").fetchone()
+    return _sync(conn, client, connection)
+
+
+def _sync(
+    conn: sqlite3.Connection, client: OkxClient, connection: sqlite3.Row | None
+) -> SyncResult:
     if connection is None or not connection["enabled"]:
+        return status(conn)
+    current = conn.execute("SELECT * FROM okx_connection WHERE id=1").fetchone()
+    if not current or not current["enabled"] or current["revision"] != connection["revision"]:
         return status(conn)
     now = client.clock()
     today = now.astimezone(ZONE).date()
@@ -399,7 +464,9 @@ def sync(conn: sqlite3.Connection, client: OkxClient) -> SyncResult:
     try:
         with localcontext() as context:
             context.prec = 120
-            rows, events, funding_ts, fills_id, warnings = _fetch(conn, client, connection, today)
+            rows, events, funding_ts, fills_id, warnings, sources = _fetch(
+                conn, client, connection, today
+            )
         with checked_write(conn):
             current = conn.execute("SELECT * FROM okx_connection WHERE id=1").fetchone()
             if (
@@ -408,6 +475,30 @@ def sync(conn: sqlite3.Connection, client: OkxClient) -> SyncResult:
                 or current["revision"] != connection["revision"]
             ):
                 return status(conn)
+            account_id = connection["account_id"]
+            # A foto completa substitui o agregado manual só no dia atual.
+            conn.execute(
+                "DELETE FROM position WHERE account_id=? AND as_of=? AND origin='manual'"
+                " AND asset_id IN (SELECT id FROM asset WHERE market='okx')",
+                (account_id, today.isoformat()),
+            )
+            # Agregados sem símbolo não viram moedas. Uma foto zero encerra o saldo anterior.
+            conn.execute(
+                "INSERT INTO position(account_id,asset_id,as_of,quantity,value_native,value_cents,"
+                "origin,quality,batch_key)"
+                " SELECT ?,a.id,?,'0','0',0,'api','medida',? FROM asset a"
+                " WHERE a.market='okx' AND a.symbol IS NULL AND EXISTS"
+                " (SELECT 1 FROM position p WHERE p.account_id=? AND p.asset_id=a.id"
+                " AND p.origin='manual' AND p.as_of<?)"
+                " ON CONFLICT(account_id,asset_id,as_of,venue,situation) DO NOTHING",
+                (
+                    account_id,
+                    today.isoformat(),
+                    f"okx:retired:{today}",
+                    account_id,
+                    today.isoformat(),
+                ),
+            )
             apply_batch(
                 conn,
                 account_id=connection["account_id"],
@@ -416,6 +507,12 @@ def sync(conn: sqlite3.Connection, client: OkxClient) -> SyncResult:
                 manage_transaction=False,
             )
             _apply_events(conn, connection["account_id"], events)
+            for symbol, source in sources.items():
+                conn.execute(
+                    "UPDATE position SET value_source=? WHERE account_id=? AND batch_key=?"
+                    " AND asset_id IN (SELECT id FROM asset WHERE market='okx' AND symbol=?)",
+                    (source, account_id, f"okx:api:{today}", symbol),
+                )
             conn.execute(
                 "UPDATE okx_connection SET last_success_at=?,last_attempt_at=?,funding_ts=?,"
                 "fills_id=?,warnings_json=?,error_code=NULL WHERE id=1",
@@ -426,6 +523,7 @@ def sync(conn: sqlite3.Connection, client: OkxClient) -> SyncResult:
                 "detail='v1' WHERE name='okx'",
                 (now.isoformat(),),
             )
+            _update_history_gap(conn, connection, now)
     except (OkxError, ValueError, KeyError, IndexError, TypeError, ArithmeticError) as error:
         code = error.code if isinstance(error, OkxError) else "okx_response"
         return record_failure(conn, code, now, revision=connection["revision"])

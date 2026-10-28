@@ -59,6 +59,7 @@ test("OKX abre pelo sumário, guarda a chave e preserva a data sem rede", async 
     await page.screenshot({ path: info.outputPath(`okx-${theme}.png`) });
   }
   await section.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await page.getByRole("dialog", { name: "Desconectar a OKX?" }).getByRole("button", { name: "Desconectar", exact: true }).click();
   await expect(section.getByLabel("Chave da API", { exact: true })).toHaveValue("");
 });
 
@@ -82,6 +83,117 @@ test("OKX pede a conta quando há mais de uma e mostra campos acessíveis", asyn
     return el.checkVisibility() && (box.width < 44 || box.height < 44);
   }).map(el => el.tagName));
   expect(small).toEqual([]);
+});
+
+test("OKX mantém o foco ao conectar e desconectar pelo teclado", async ({ page }) => {
+  let state = { enabled: false, status: "desligada", last_success_at: null, error_code: null, warnings: [] };
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    state = { ...state, enabled: route.request().method() === "PUT", status: route.request().method() === "PUT" ? "atrasada" : "desligada" };
+    await route.fulfill({ json: state });
+  });
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  for (const label of ["Chave da API", "Segredo da API", "Passphrase"]) await section.getByLabel(label, { exact: true }).fill("fake-credential");
+  await section.getByRole("button", { name: "Conectar OKX", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toBeFocused();
+  await section.getByRole("button", { name: "Desconectar", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Desconectar a OKX?" });
+  await dialog.getByRole("button", { name: "Desconectar", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+});
+
+test("OKX conectada sem leitura tem confirmação neutra sem texto repetido", async ({ page }) => {
+  await page.route("**/api/okx", route => route.fulfill({ json: { enabled: true, status: "atrasada", last_success_at: null, error_code: null, warnings: [] } }));
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  await expect(section.getByText("Conectada, só leitura. A primeira busca sai em instantes.", { exact: true })).toBeVisible();
+  await expect(section.getByText("Nenhuma leitura registrada", { exact: true })).toHaveCount(0);
+  await expect(section.locator('.ajustes__state use')).toHaveAttribute("href", "#i-ajustes");
+});
+
+test("OKX confirma a remoção do cofre e cancelar ou Esc preserva a conexão", async ({ page }, info) => {
+  let deletes = 0;
+  let state = { enabled: true, status: "ok", last_success_at: "2026-10-26T11:38:00Z", error_code: null, warnings: [] };
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    deletes++;
+    state = { ...state, enabled: false, status: "desligada" };
+    await route.fulfill({ json: state });
+  });
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  const opener = section.getByRole("button", { name: "Desconectar", exact: true });
+  await expect(opener).toHaveClass(/button--secondary/);
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Desconectar a OKX?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("A chave sai do cofre deste PC; o histórico continua.");
+  expect(deletes).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(opener).toBeFocused();
+  expect(deletes).toBe(0);
+  await opener.click();
+  for (const theme of ["Dia", "Noite"]) {
+    // O tema é aplicado antes de reabrir, sem atravessar o foco modal.
+    if (theme === "Noite") {
+      await page.keyboard.press("Escape");
+      await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+      await opener.click();
+    }
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`okx-confirmacao-${theme}.png`) });
+  }
+  await dialog.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
+  expect(deletes).toBe(1);
+});
+
+test("OKX mostra desligada após 503 e permite tentar limpar o cofre depois de recarregar", async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await fetch(input, init);
+      return response.headers.get("x-mock-status") === "503"
+        ? new Response(await response.text(), { status: 503, headers: { "Content-Type": "application/json" } })
+        : response;
+    };
+  });
+  let state = { enabled: true, status: "ok", last_success_at: null, error_code: null as string | null, warnings: [] };
+  let settingsReads = 0;
+  await page.route("**/api/settings", async route => { settingsReads++; await route.fallback(); });
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    state = { ...state, enabled: false, status: "desligada", error_code: "okx_vault_cleanup" };
+    await route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "okx_vault", message: "A OKX foi desligada, mas não foi possível remover a chave do cofre. Tente de novo." } });
+  });
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toBeVisible();
+  const before = settingsReads;
+  await section.getByRole("button", { name: "Desconectar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Desconectar a OKX?" });
+  await dialog.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(section.getByRole("alert").filter({ hasText: "A OKX foi desligada, mas não foi possível remover a chave do cofre. Tente de novo." }).first()).toBeVisible();
+  await expect(section.getByText("OKX desconectada", { exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toHaveCount(0);
+  await expect.poll(() => settingsReads).toBeGreaterThan(before);
+  await page.reload();
+  await expect(section.getByRole("button", { name: "Tentar limpar de novo", exact: true })).toBeVisible();
+  await page.route("**/api/okx/credentials", async route => {
+    state = { ...state, error_code: null };
+    await route.fulfill({ json: state });
+  });
+  await section.getByRole("button", { name: "Tentar limpar de novo", exact: true }).click();
+  await expect(section.getByRole("button", { name: "Tentar limpar de novo", exact: true })).toHaveCount(0);
+  await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
 });
 
 test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {

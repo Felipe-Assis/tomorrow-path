@@ -4291,6 +4291,8 @@ export interface components {
             value_native: string | null;
             /** Value Cents */
             value_cents: number | null;
+            /** Value Source */
+            value_source?: string | null;
             /** Applied Cents */
             applied_cents: number | null;
             /** Fx Rate */

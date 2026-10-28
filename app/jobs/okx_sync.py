@@ -10,9 +10,9 @@ import httpx
 import keyring
 from fastapi import FastAPI
 
-from app.db import get_conn
+from app.db import get_conn, write_tx
 from app.jobs.queue import JobRun
-from app.services.investments.okx_sync import ZONE, record_failure, sync
+from app.services.investments.okx_sync import ZONE, _sync, record_failure
 from core.integrations.okx import OkxClient, OkxError
 
 NAMES = ("api_key", "secret_key", "passphrase")
@@ -34,11 +34,16 @@ def enqueue(app: FastAPI) -> int:
     def work(job: JobRun) -> None:
         job.stage("okx_sync")
         with closing(get_conn(job.path)) as conn:
+            # Capturar a geração antes do cofre evita associar uma chave antiga à conexão nova.
+            with write_tx(conn):
+                connection = conn.execute("SELECT * FROM okx_connection WHERE id=1").fetchone()
+            if not connection or not connection["enabled"]:
+                return
             try:
                 with app.state.okx_client_factory() as client:
-                    sync(conn, client)
+                    _sync(conn, client, connection)
             except OkxError as error:
-                record_failure(conn, error.code, datetime.now(UTC))
+                record_failure(conn, error.code, datetime.now(UTC), revision=connection["revision"])
 
     return int(app.state.jobs.submit("okx_sync", "okx", work))
 

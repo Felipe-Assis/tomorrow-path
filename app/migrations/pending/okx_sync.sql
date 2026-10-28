@@ -8,9 +8,12 @@ CREATE TABLE okx_connection (
     last_attempt_at TEXT,
     funding_ts TEXT,
     fills_id TEXT,
+    history_gap_start TEXT,
+    history_gap_end TEXT,
     error_code TEXT,
     warnings_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(warnings_json))
 );
+ALTER TABLE position ADD COLUMN value_source TEXT;
 CREATE TABLE okx_api_event (
     account_id INTEGER NOT NULL REFERENCES account(id),
     source TEXT NOT NULL CHECK (source IN ('funding','deposits','withdrawals','fills')),

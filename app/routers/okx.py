@@ -78,7 +78,13 @@ def connect(body: Credentials, conn: Db, response: Response) -> SyncResult:
                     "last_success_at=CASE WHEN account_id=excluded.account_id"
                     " THEN last_success_at END,"
                     "account_id=excluded.account_id,last_attempt_at=NULL,"
-                    "error_code=NULL,warnings_json='[]'",
+                    "history_gap_start=CASE WHEN account_id=excluded.account_id"
+                    " THEN history_gap_start END,"
+                    "history_gap_end=CASE WHEN account_id=excluded.account_id"
+                    " THEN history_gap_end END,"
+                    "warnings_json=CASE WHEN account_id=excluded.account_id"
+                    " THEN warnings_json ELSE '[]' END,"
+                    "error_code=NULL",
                     (account_id,),
                 )
                 conn.execute(
@@ -116,6 +122,10 @@ def disconnect(conn: Db, response: Response) -> SyncResult:
                     keyring.delete_password("tomorrowpath", f"okx.{name}")
         except Exception:
             vault_failed = True
+        conn.execute(
+            "UPDATE okx_connection SET error_code=? WHERE id=1",
+            ("okx_vault_cleanup" if vault_failed else None,),
+        )
     if vault_failed:
         raise api_error(
             503,

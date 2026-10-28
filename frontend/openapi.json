@@ -24332,6 +24332,17 @@
             ],
             "title": "Value Cents"
           },
+          "value_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Source"
+          },
           "applied_cents": {
             "anyOf": [
               {

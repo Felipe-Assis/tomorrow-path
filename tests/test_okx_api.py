@@ -1,3 +1,4 @@
+import asyncio
 import io
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -66,6 +67,44 @@ def test_get_does_not_start_network_or_mutate(injected, db_path):
     with closing(get_conn(db_path)) as con:
         assert list(con.iterdump()) == before
     assert injected.put("/api/okx/credentials", json=CREDENTIALS).status_code == 403
+
+
+def test_okx_secrets_never_reach_mcp_tools(injected, db_path, tmp_path, caplog):
+    from mcp import Client
+
+    from mcp_server.server import create_server
+
+    assert (
+        injected.put("/api/okx/credentials", headers=HEADERS, json=CREDENTIALS).status_code == 200
+    )
+    assert injected.post("/api/okx/sync", headers=HEADERS).status_code == 202
+    injected.app.state.jobs.join()
+    with closing(get_conn(db_path)) as conn, conn:
+        conn.execute("UPDATE settings SET mcp_enabled=1")
+
+    async def check_tools():
+        outputs = []
+        async with Client(
+            create_server(db_path, tmp_path / "mcp-audit", now=lambda: NOW)
+        ) as client:
+            for tool in (await client.list_tools()).tools:
+                fields = tool.input_schema["properties"]
+                args = (
+                    {"mes": "2026-10"}
+                    if "mes" in fields
+                    else ({"inicio": "2026-10-19"} if "inicio" in fields else {})
+                )
+                result = await client.call_tool(tool.name, args)
+                assert not result.is_error, tool.name
+                outputs.append(result.model_dump_json())
+        return "\n".join(outputs)
+
+    outputs = asyncio.run(check_tools())
+    audit = "\n".join(
+        p.read_text(encoding="utf8") for p in (tmp_path / "mcp-audit").glob("*.jsonl")
+    )
+    for secret in CREDENTIALS.values():
+        assert secret not in outputs + audit + caplog.text
 
 
 def test_vault_failure_has_no_file_fallback(injected, db_path, monkeypatch, caplog):
@@ -248,3 +287,77 @@ def test_concurrent_connect_cannot_overwrite_credentials(injected, monkeypatch):
             )
         )
     assert sorted(results) == [200, 409]
+
+
+@pytest.mark.parametrize("destination", [1, 2], ids=["same", "other"])
+def test_old_credentials_cannot_write_after_reconnect(injected, db_path, responses, destination):
+    loaded = threading.Event()
+    release = threading.Event()
+    with closing(get_conn(db_path)) as conn, conn:
+        for account_id in (1, 2):
+            conn.execute(
+                "INSERT INTO account(id,name,kind,currency,custodian,opening_date)"
+                " VALUES(?,'OKX','investimento','BRL','OKX','2021-01-01')",
+                (account_id,),
+            )
+    assert (
+        injected.put(
+            "/api/okx/credentials", headers=HEADERS, json={**CREDENTIALS, "account_id": 1}
+        ).status_code
+        == 200
+    )
+
+    @contextmanager
+    def paused_factory():
+        values = [keyring.get_password("tomorrowpath", f"okx.{name}") for name in CREDENTIALS]
+        assert values == list(CREDENTIALS.values())
+        loaded.set()
+        assert release.wait(10)
+        yield make_client(transport(responses, []))
+
+    injected.app.state.okx_client_factory = paused_factory
+    try:
+        assert injected.post("/api/okx/sync", headers=HEADERS).status_code == 202
+        assert loaded.wait(5)
+        assert injected.delete("/api/okx/credentials", headers=HEADERS).status_code == 200
+        assert (
+            injected.put(
+                "/api/okx/credentials",
+                headers=HEADERS,
+                json={
+                    **{name: value + "-new" for name, value in CREDENTIALS.items()},
+                    "account_id": destination,
+                },
+            ).status_code
+            == 200
+        )
+    finally:
+        release.set()
+        injected.app.state.jobs.join()
+    with closing(get_conn(db_path)) as conn:
+        assert conn.execute("SELECT count(*) FROM position").fetchone()[0] == 0
+        assert conn.execute("SELECT count(*) FROM investment_movement").fetchone()[0] == 0
+        assert conn.execute("SELECT count(*) FROM okx_api_event").fetchone()[0] == 0
+    state = injected.get("/api/okx").json()
+    assert state["last_success_at"] is None
+    assert state["error_code"] is None
+
+
+def test_failed_vault_cleanup_remains_visible_and_can_be_retried(injected, monkeypatch):
+    assert (
+        injected.put("/api/okx/credentials", headers=HEADERS, json=CREDENTIALS).status_code == 200
+    )
+    original = keyring.delete_password
+
+    def fail(*args):
+        raise RuntimeError("fake-vault-removal")
+
+    monkeypatch.setattr(keyring, "delete_password", fail)
+    assert injected.delete("/api/okx/credentials", headers=HEADERS).status_code == 503
+    state = injected.get("/api/okx").json()
+    assert state["enabled"] is False
+    assert state["error_code"] == "okx_vault_cleanup"
+    monkeypatch.setattr(keyring, "delete_password", original)
+    assert injected.delete("/api/okx/credentials", headers=HEADERS).status_code == 200
+    assert injected.get("/api/okx").json()["error_code"] is None
+    assert all(keyring.get_password("tomorrowpath", f"okx.{name}") is None for name in CREDENTIALS)

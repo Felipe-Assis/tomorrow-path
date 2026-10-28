@@ -36,6 +36,7 @@ _UPSERT = (
     f"INSERT INTO position({', '.join(COLUMNS)}) VALUES ({', '.join('?' for _ in COLUMNS)})"
     " ON CONFLICT(account_id, asset_id, as_of, venue, situation) DO UPDATE SET "
     + ", ".join(f"{column} = excluded.{column}" for column in COLUMNS[5:])
+    + ", value_source = NULL"
     + " WHERE excluded.origin <> 'calculada' OR position.origin = 'calculada'"
 )
 

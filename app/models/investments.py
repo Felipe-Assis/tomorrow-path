@@ -122,6 +122,7 @@ class PositionOut(BaseModel):
     quantity: str | None
     value_native: str | None
     value_cents: Cents | None
+    value_source: str | None = None
     applied_cents: Cents | None
     fx_rate: str | None
     fx_source: FxSource | None

@@ -1,7 +1,7 @@
 import importlib.util
 import json
 from contextlib import closing
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -89,6 +89,175 @@ def test_missing_price_is_null_and_warns(con, responses):
     result = service().sync(con, make_client(transport(responses, [])))
     assert "okx_price_missing" in result.warnings
     assert all(row[0] is None for row in con.execute("SELECT value_cents FROM position"))
+
+
+@pytest.mark.parametrize("situation", ["", "livre", "staking"], ids=["total", "free", "stake"])
+def test_api_snapshot_supersedes_manual_parts_same_day(con, responses, situation):
+    from app.services.investments.assets import resolve_asset
+    from app.services.investments.valuation import summary
+
+    asset_id = resolve_asset(con, service()._ref("BTC"))[0]
+    for day in ("2026-10-27", "2026-10-28"):
+        con.execute(
+            "INSERT INTO position(account_id,asset_id,as_of,venue,situation,quantity,"
+            "value_cents,origin,quality) VALUES(1,?,?, '',?,'6',30000,'manual','medida')",
+            (asset_id, day, situation),
+        )
+    con.commit()
+    assert service().sync(con, make_client(transport(responses, []))).status == "ok"
+    current = summary(con, on=date(2026, 10, 28))
+    assert current.total.vale_hoje_cents == 30000
+    assert summary(con, on=date(2026, 10, 27)).total.vale_hoje_cents == 30000
+    assert (
+        con.execute("SELECT quantity FROM position WHERE as_of='2026-10-27'").fetchone()[0] == "6"
+    )
+
+
+def test_manual_aggregate_without_symbol_does_not_block_or_double_api(con, responses):
+    from app.services.investments.valuation import summary
+
+    con.execute(
+        "INSERT INTO asset(name,kind,market,quote_currency,price_source)"
+        " VALUES('Saldo OKX','outro','okx','BRL','nenhuma')"
+    )
+    asset_id = con.execute("SELECT last_insert_rowid()").fetchone()[0]
+    con.execute(
+        "INSERT INTO position(account_id,asset_id,as_of,quantity,value_cents,origin,quality)"
+        " VALUES(1,?,'2026-10-27','1',30000,'manual','medida')",
+        (asset_id,),
+    )
+    con.commit()
+    result = service().sync(con, make_client(transport(responses, [])))
+    assert result.status == "ok"
+    assert result.last_success_at == NOW.isoformat()
+    assert summary(con, on=date(2026, 10, 28)).total.vale_hoje_cents == 30000
+    assert summary(con, on=date(2026, 10, 27)).total.vale_hoje_cents == 30000
+
+
+def test_direct_brl_without_usdt_fx_preserves_known_value(con, responses):
+    from app.services.investments.valuation import summary
+
+    responses["public/instruments"] = [{"instId": "BTC-BRL"}]
+    responses["market/ticker:BTC-BRL"] = [{"last": "50"}]
+    result = service().sync(con, make_client(transport(responses, [])))
+    assert result.status == "ok"
+    assert "okx_price_missing" not in result.warnings
+    assert "okx_valuation_incomplete" in result.warnings
+    assert [
+        tuple(r)
+        for r in con.execute("SELECT value_cents,origin,fx_source FROM position ORDER BY venue")
+    ] == [(15000, "api", None), (10000, "api", None), (5000, "api", None)]
+    assert summary(con, on=date(2026, 10, 28)).total.vale_hoje_cents == 30000
+    assert con.execute("SELECT count(*) FROM price").fetchone()[0] == 0
+    assert con.execute("SELECT DISTINCT value_source,as_of FROM position").fetchall()[0][:] == (
+        "okx market/ticker BTC-BRL",
+        "2026-10-28",
+    )
+
+
+@pytest.mark.parametrize("has_usdt_pair", [False, True], ids=["only-brl", "both"])
+def test_direct_brl_today_wins_over_previous_usdt_price(con, responses, has_usdt_pair):
+    from app.services.investments.valuation import summary
+
+    assert service().sync(con, make_client(transport(responses, []))).status == "ok"
+    responses["public/instruments"] = [{"instId": "BTC-BRL"}]
+    if has_usdt_pair:
+        responses["public/instruments"].append({"instId": "BTC-USDT"})
+    responses["market/ticker:BTC-BRL"] = [{"last": "60"}]
+    calls = []
+    client = make_client(transport(responses, calls))
+    client.clock = lambda: NOW + timedelta(days=1)
+    assert service().sync(con, client).status == "ok"
+    assert summary(con, on=date(2026, 10, 29)).total.vale_hoje_cents == 36000
+    assert summary(con, on=date(2026, 10, 28)).total.vale_hoje_cents == 30000
+    assert not any(call.url.params.get("instId") == "BTC-USDT" for call in calls)
+
+
+def test_csv_gap_survives_daily_sync_until_trading_csv_covers_interval(con, responses):
+    from app.services.imports.okx import import_okx
+    from tests.test_okx_csv import csv_rows, encode_rows
+
+    con.execute("UPDATE okx_connection SET last_success_at='2026-01-01T12:00:00+00:00'")
+    con.commit()
+    for offset in (0, 1):
+        client = make_client(transport(responses, []))
+        client.clock = lambda offset=offset: NOW + timedelta(days=offset)
+        assert "okx_csv_needed" in service().sync(con, client).warnings
+    # Funding, outra conta e CSV posterior à lacuna não cobrem o histórico de trading.
+    import_okx(con, account_id=1, content=encode_rows(csv_rows("funding")))
+    assert "okx_csv_needed" in service().status(con).warnings
+    rows = csv_rows("trading")
+    rows[2][2] = "2026-01-01 08:00:00"
+    rows[3][2] = "2026-08-29 08:00:00"
+    con.execute(
+        "INSERT INTO account(id,name,kind,currency,custodian,opening_date)"
+        " VALUES(2,'OKX 2','investimento','BRL','OKX','2021-01-01')"
+    )
+    con.commit()
+    import_okx(con, account_id=2, content=encode_rows(rows[:4]))
+    assert "okx_csv_needed" in service().status(con).warnings
+    late = [row.copy() for row in rows[:4]]
+    late[2][2], late[3][2] = "2026-09-01 08:00:00", "2026-10-28 08:00:00"
+    import_okx(con, account_id=1, content=encode_rows(late))
+    assert "okx_csv_needed" in service().status(con).warnings
+    rows[2][0], rows[3][0] = "90000000000000000007", "90000000000000000008"
+    import_okx(con, account_id=1, content=encode_rows(rows[:4]))
+    assert "okx_csv_needed" not in service().status(con).warnings
+
+
+def test_manual_replacement_clears_previous_api_value_source(con, responses):
+    from app.models.investments import ManualPositionIn
+    from app.services.investments.positions import put_manual
+
+    assert service().sync(con, make_client(transport(responses, []))).status == "ok"
+    asset_id = con.execute("SELECT asset_id FROM position LIMIT 1").fetchone()[0]
+    updated = put_manual(
+        con,
+        ManualPositionIn(
+            account_id=1,
+            asset_id=asset_id,
+            as_of=date(2026, 10, 28),
+            venue="trading",
+            quantity="1",
+            value_cents=7000,
+        ),
+    )
+    assert updated.value_source is None
+    assert updated.value_cents == 7000
+
+
+def test_snapshot_imutavel_apos_sincronizacao_okx(con, responses, monkeypatch):
+    from app.services.rituals import month
+
+    monkeypatch.setattr(month, "_today", lambda: date(2026, 11, 1))
+    reviewed = month.review_month(
+        con,
+        "2026-10",
+        month.MonthReviewIn(
+            expected_revision=0,
+            account_ids=[1],
+            invoice_ids=[],
+        ),
+    )
+    closed = month.close_month(con, "2026-10", reviewed.revision)
+    before = con.execute("SELECT snapshot_json FROM month_close WHERE month='2026-10'").fetchone()[
+        0
+    ]
+    event_before = con.execute(
+        "SELECT snapshot_json FROM month_event WHERE to_state='fechado'"
+    ).fetchone()[0]
+    assert service().sync(con, make_client(transport(responses, []))).status == "ok"
+    assert (
+        con.execute("SELECT snapshot_json FROM month_close WHERE month='2026-10'").fetchone()[0]
+        == before
+    )
+    assert month.get_month(con, "2026-10").investments == closed.investments
+    assert (
+        con.execute("SELECT snapshot_json FROM month_event WHERE to_state='fechado'").fetchone()[0]
+        == event_before
+    )
+    reopened = month.reopen_month(con, "2026-10", "Conferir histórico OKX", closed.revision)
+    assert reopened.investments.total.vale_hoje_cents == 30000
 
 
 def test_okx_sem_rede_mantem_ultimo_valor_com_data(con, responses, caplog):
