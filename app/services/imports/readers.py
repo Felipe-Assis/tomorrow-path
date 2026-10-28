@@ -1,8 +1,8 @@
 """Registro dos leitores de arquivo (03 §2, R06 §7.2): formato -> função pura `bytes -> documento`.
 
 Os leitores nascem nas WPs 1.3 (OFX), 1.4 (CSV/XLSX) e 1.5 (PDF) em `core/imports/` e entram aqui
-por uma linha cada, como o registro de PDF da 05 §7. Hoje o registro está vazio: formato sem
-leitor é recusado com `400 format_unsupported`. Erro de leitura chega como `ReaderError` com um
+por uma linha cada, como o registro de PDF da 05 §7. Formato sem leitor é recusado com
+`400 format_unsupported`. Erro de leitura chega como `ReaderError` com um
 `code` próprio; o detalhe nunca vai para log nem resposta.
 """
 
@@ -10,6 +10,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from core.imports.normalized import NormalizedRow
+from core.imports.ofx import PARSER_VERSION as OFX_PARSER_VERSION
+from core.imports.ofx import OfxError, parse_ofx
 from core.money.types import Source
 
 
@@ -38,4 +40,15 @@ class ParsedDocument:
 
 Reader = Callable[[bytes], ParsedDocument]
 
-READERS: dict[Source, Reader] = {}
+
+def read_ofx(content: bytes) -> ParsedDocument:
+    try:
+        statement = parse_ofx(content)
+    except OfxError as error:
+        raise ReaderError(error.code) from None
+    return ParsedDocument(
+        rows=statement.rows, namespace=statement.namespace, parser_version=OFX_PARSER_VERSION
+    )
+
+
+READERS: dict[Source, Reader] = {Source.ofx: read_ofx}
