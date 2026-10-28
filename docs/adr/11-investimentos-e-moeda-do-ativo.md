@@ -191,3 +191,20 @@ Decisões do coordenador durante a implementação:
 
 Os números de demonstração do draft não são um histórico diário reproduzível. Eles
 servem de exemplo visual; os testes financeiros usam fluxos e taxas sintéticos explícitos.
+
+## Ajustes de 28/10/2026 (WPs X-13 e X-14, registrados pela V-11)
+
+1. **Um par conta–ativo pode alimentar várias metas (X-13).** `goal_link.fraction` é texto decimal, padrão `1`.
+   As frações das metas que usam o mesmo par como fonte principal somam exatamente 1, com até seis casas
+   decimais; vínculos de apoio não entram no rateio. Os centavos são repartidos pelo maior resto, com empate
+   por `goal_id` crescente, então a soma das partes é sempre o total. Redistribuir conserva os vínculos
+   mantidos e acrescenta correções às observações, sem editar o histórico. Isso complementa o ajuste da WP 3.9
+   (o guardado de uma meta usa o `applied_cents` do par) e não muda o item 5: o guardado continua sendo o real
+   que saiu.
+2. **Moeda que a OKX não cota (X-14).** Para uma cripto da OKX, em USDT, com posição e sem par `-BRL` nem
+   `-USDT`, o app consulta a CoinGecko (sem chave, uma vez por dia, no máximo). A CoinGecko responde em reais; o
+   app converte pelo USDT-BRL da OKX **da mesma data da cotação** e grava em USDT com `price.source = 'coingecko'`,
+   então a valorização continua em USDT (item 6). Sem o câmbio daquela data, não grava e marca a fonte como
+   atrasada. O valor em reais de um preço `coingecko` é reconvertido pelo câmbio da data do preço, e a qualidade é
+   sempre `estimada`. Símbolo com mais de uma moeda (`include_tokens=all`) não grava preço e marca
+   `invalid_response`. `asset.price_source` não aceita `coingecko`: a escolha é do job, não do dono.
