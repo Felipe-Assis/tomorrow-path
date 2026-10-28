@@ -1,0 +1,27 @@
+{
+  "account/config": [{"perm": "read_only"}],
+  "account/balance": [{"details": [{"ccy": "BTC", "eq": "1"}]}],
+  "asset/balances": [{"ccy": "BTC", "bal": "2"}],
+  "finance/staking-defi/orders-active": [
+    {"ccy": "BTC", "state": "1", "investData": [{"ccy": "BTC", "amt": "1"}]},
+    {"ccy": "BTC", "state": "2", "investData": [{"ccy": "BTC", "amt": "2"}]}
+  ],
+  "asset/asset-valuation": [{"totalBal": "60"}],
+  "asset/bills-history": [
+    {"billId": "b1", "ccy": "BTC", "balChg": "0.01", "type": "89", "ts": "1793098800000"},
+    {"billId": "b2", "ccy": "BTC", "balChg": "0.02", "type": "83", "ts": "1793102400000"},
+    {"billId": "b3", "ccy": "BTC", "balChg": "0.03", "type": "131", "ts": "1793102400000"}
+  ],
+  "fiat/deposit-order-history": [
+    {"ordId": "p1", "ccy": "BRL", "paymentMethod": "PIX", "state": "completed", "amt": "100", "fee": "0", "cTime": "1793098800000", "uTime": "1793102400000"}
+  ],
+  "fiat/withdrawal-order-history": [
+    {"ordId": "p2", "ccy": "BRL", "paymentMethod": "PIX", "state": "completed", "amt": "20", "fee": "0", "cTime": "1793098800000", "uTime": "1793102400000"}
+  ],
+  "trade/fills-history": [
+    {"billId": "f1", "tradeId": "t1", "ordId": "o1", "instId": "BTC-USDT", "fillSz": "0.5", "fillPx": "10", "side": "buy", "fee": "-0.01", "feeCcy": "USDT", "ts": "1793102400000"}
+  ],
+  "public/instruments": [{"instId": "BTC-USDT"}, {"instId": "USDT-BRL"}],
+  "market/ticker:BTC-USDT": [{"instId": "BTC-USDT", "last": "10"}],
+  "market/ticker:USDT-BRL": [{"instId": "USDT-BRL", "last": "5"}]
+}

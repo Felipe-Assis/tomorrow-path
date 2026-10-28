@@ -23,6 +23,179 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("OKX abre pelo sumário, guarda a chave e preserva a data sem rede", async ({ page }, info) => {
+  let state = { enabled: false, status: "desligada", last_success_at: null as string | null, error_code: null as string | null, warnings: [] };
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual({ api_key: "fake-key", secret_key: "fake-secret", passphrase: "fake-phrase" });
+      state = { ...state, enabled: true, status: "atrasada" };
+    } else state = { ...state, enabled: false, status: "desligada" };
+    await route.fulfill({ json: state });
+  });
+  await page.route("**/api/okx/sync", async route => {
+    state = { ...state, status: "atrasada", last_success_at: "2026-10-25T11:38:00Z", error_code: "okx_unavailable" };
+    await route.fulfill({ status: 202, json: { job_id: 765 } });
+  });
+  await page.route("**/api/jobs/765", route => route.fulfill({ json: { id: 765, kind: "okx_sync", status: "succeeded" } }));
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "OKX", exact: true }).click();
+  await expect(page).toHaveURL(/#okx$/);
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  for (const label of ["Chave da API", "Segredo da API", "Passphrase"]) await expect(section.getByLabel(label, { exact: true })).toHaveAttribute("type", "password");
+  await section.getByLabel("Chave da API", { exact: true }).fill("fake-key");
+  await section.getByLabel("Segredo da API", { exact: true }).fill("fake-secret");
+  await section.getByLabel("Passphrase", { exact: true }).fill("fake-phrase");
+  await section.getByRole("button", { name: "Conectar OKX", exact: true }).click();
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toBeVisible();
+  await section.getByRole("button", { name: "Atualizar agora", exact: true }).click();
+  await expect(section.getByText("Sem atualização desde 25/10 às 08:38.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("fake-");
+  await expect(section.locator('input[type="password"]')).toHaveCount(0);
+  for (const theme of ["Dia", "Noite"]) {
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await section.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`okx-${theme}.png`) });
+  }
+  await section.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await page.getByRole("dialog", { name: "Desconectar a OKX?" }).getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(section.getByLabel("Chave da API", { exact: true })).toHaveValue("");
+});
+
+test("OKX pede a conta quando há mais de uma e mostra campos acessíveis", async ({ page }, info) => {
+  await page.route("**/api/okx", route => route.fulfill({ json: { enabled: false, status: "desligada", last_success_at: null, error_code: null, warnings: [] } }));
+  await page.route("**/api/money/accounts", route => route.fulfill({ json: [1, 2].map(id => ({ id, name: `OKX ${id}`, kind: "investimento", custodian: "OKX", archived_at: null })) }));
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  await expect(section.getByLabel("Conta da OKX")).toBeVisible();
+  await section.getByLabel("Conta da OKX").selectOption("2");
+  for (const theme of ["Dia", "Noite"]) {
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await section.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`okx-campos-${theme}.png`) });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (info.project.name !== "celular") return;
+  const small = await section.locator("button,input,select").evaluateAll(elements => elements.filter(el => {
+    const box = el.getBoundingClientRect();
+    return el.checkVisibility() && (box.width < 44 || box.height < 44);
+  }).map(el => el.tagName));
+  expect(small).toEqual([]);
+});
+
+test("OKX mantém o foco ao conectar e desconectar pelo teclado", async ({ page }) => {
+  let state = { enabled: false, status: "desligada", last_success_at: null, error_code: null, warnings: [] };
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    state = { ...state, enabled: route.request().method() === "PUT", status: route.request().method() === "PUT" ? "atrasada" : "desligada" };
+    await route.fulfill({ json: state });
+  });
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  for (const label of ["Chave da API", "Segredo da API", "Passphrase"]) await section.getByLabel(label, { exact: true }).fill("fake-credential");
+  await section.getByRole("button", { name: "Conectar OKX", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toBeFocused();
+  await section.getByRole("button", { name: "Desconectar", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Desconectar a OKX?" });
+  await dialog.getByRole("button", { name: "Desconectar", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+});
+
+test("OKX conectada sem leitura tem confirmação neutra sem texto repetido", async ({ page }) => {
+  await page.route("**/api/okx", route => route.fulfill({ json: { enabled: true, status: "atrasada", last_success_at: null, error_code: null, warnings: [] } }));
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  await expect(section.getByText("Conectada, só leitura. A primeira busca sai em instantes.", { exact: true })).toBeVisible();
+  await expect(section.getByText("Nenhuma leitura registrada", { exact: true })).toHaveCount(0);
+  await expect(section.locator('.ajustes__state use')).toHaveAttribute("href", "#i-ajustes");
+});
+
+test("OKX confirma a remoção do cofre e cancelar ou Esc preserva a conexão", async ({ page }, info) => {
+  let deletes = 0;
+  let state = { enabled: true, status: "ok", last_success_at: "2026-10-26T11:38:00Z", error_code: null, warnings: [] };
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    deletes++;
+    state = { ...state, enabled: false, status: "desligada" };
+    await route.fulfill({ json: state });
+  });
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  const opener = section.getByRole("button", { name: "Desconectar", exact: true });
+  await expect(opener).toHaveClass(/button--secondary/);
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Desconectar a OKX?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("A chave sai do cofre deste PC; o histórico continua.");
+  expect(deletes).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(opener).toBeFocused();
+  expect(deletes).toBe(0);
+  await opener.click();
+  for (const theme of ["Dia", "Noite"]) {
+    // O tema é aplicado antes de reabrir, sem atravessar o foco modal.
+    if (theme === "Noite") {
+      await page.keyboard.press("Escape");
+      await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+      await opener.click();
+    }
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`okx-confirmacao-${theme}.png`) });
+  }
+  await dialog.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
+  expect(deletes).toBe(1);
+});
+
+test("OKX mostra desligada após 503 e permite tentar limpar o cofre depois de recarregar", async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await fetch(input, init);
+      return response.headers.get("x-mock-status") === "503"
+        ? new Response(await response.text(), { status: 503, headers: { "Content-Type": "application/json" } })
+        : response;
+    };
+  });
+  let state = { enabled: true, status: "ok", last_success_at: null, error_code: null as string | null, warnings: [] };
+  let settingsReads = 0;
+  await page.route("**/api/settings", async route => { settingsReads++; await route.fallback(); });
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    state = { ...state, enabled: false, status: "desligada", error_code: "okx_vault_cleanup" };
+    await route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "okx_vault", message: "A OKX foi desligada, mas não foi possível remover a chave do cofre. Tente de novo." } });
+  });
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toBeVisible();
+  const before = settingsReads;
+  await section.getByRole("button", { name: "Desconectar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Desconectar a OKX?" });
+  await dialog.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(section.getByRole("alert").filter({ hasText: "A OKX foi desligada, mas não foi possível remover a chave do cofre. Tente de novo." }).first()).toBeVisible();
+  await expect(section.getByText("OKX desconectada", { exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toHaveCount(0);
+  await expect.poll(() => settingsReads).toBeGreaterThan(before);
+  await page.reload();
+  await expect(section.getByRole("button", { name: "Tentar limpar de novo", exact: true })).toBeVisible();
+  await page.route("**/api/okx/credentials", async route => {
+    state = { ...state, error_code: null };
+    await route.fulfill({ json: state });
+  });
+  await section.getByRole("button", { name: "Tentar limpar de novo", exact: true }).click();
+  await expect(section.getByRole("button", { name: "Tentar limpar de novo", exact: true })).toHaveCount(0);
+  await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
+});
+
 test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
   await page.goto("/ajustes");
@@ -116,8 +289,12 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
-    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(2);
-    await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ainda não disponível", { exact: true })).toHaveCount(1);
+    await expect(page.locator("#integration-google .ajustes__state")).toHaveText("Ainda não disponível");
+    await expect(page.locator("#integration-mcp .ajustes__state")).toHaveText("Desligado");
+    await expect(page.locator("#integration-quotes .ajustes__state")).toHaveText("Desligada");
+    await expect(page.locator("#integration-band .ajustes__state")).not.toHaveText("Ainda não disponível");
+    await expect(page.getByText("Histórico por arquivo CSV · API só de leitura", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -133,6 +310,41 @@ for (const theme of ["Dia", "Noite"]) {
     expect(await page.locator("main").innerText()).not.toMatch(/pede atenção|com erro|\bfolga\b|\bmodo\b/i);
   });
 }
+
+test("Cotações abre pelo sumário e salva a chave sem devolvê-la", async ({ page }, info) => {
+  let quotes = { tiingo_configured: false, alpha_vantage_configured: false, fallback_enabled: false, sources: [
+    { name: "tiingo", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null },
+    { name: "ptax", status: "ok", last_success_at: "2026-10-23T11:38:00Z", last_error_code: null, detail: null },
+    { name: "alpha_vantage", status: "desligada", last_success_at: null, last_error_code: null, detail: null },
+  ] };
+  await page.route("**/api/quotes", route => route.fulfill({ json: quotes }));
+  await page.route("**/api/quotes/keys/tiingo", async route => {
+    expect(route.request().method()).toBe("PUT");
+    expect(route.request().postDataJSON()).toEqual({ key: "chave-ficticia-cotacoes" });
+    quotes = { ...quotes, tiingo_configured: true };
+    await route.fulfill({ json: quotes });
+  });
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Cotações", exact: true }).click();
+  await expect(page).toHaveURL(/#cotacoes$/);
+  const section = page.locator("#cotacoes");
+  await expect(section.getByRole("heading", { name: "Cotações", exact: true })).toBeVisible();
+  await expect(section.getByText("Desligada: falta a chave do Tiingo.", { exact: true })).toBeVisible();
+  await section.getByLabel("Chave do Tiingo", { exact: true }).fill("chave-ficticia-cotacoes");
+  await section.getByRole("button", { name: "Salvar chave do Tiingo", exact: true }).click();
+  await expect(section.getByLabel("Chave do Tiingo", { exact: true })).toHaveValue("");
+  await expect(section.getByRole("button", { name: "Remover chave do Tiingo", exact: true })).toBeVisible();
+  await expect(section.getByText("Sem atualização desde 23/10")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Usar o Alpha Vantage como reserva", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.route("**/api/quotes/keys/alpha_vantage", route => route.fulfill({ json: null }));
+  await section.getByLabel("Chave do Alpha Vantage", { exact: true }).fill("chave-ficticia-reserva");
+  await section.getByRole("button", { name: "Salvar chave do Alpha Vantage", exact: true }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível salvar a chave do Alpha Vantage. Tente de novo.");
+  await expect(section.getByLabel("Chave do Alpha Vantage", { exact: true })).toHaveValue("chave-ficticia-reserva");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await section.screenshot({ path: info.outputPath("cotacoes.png") });
+});
 
 type BandMock = { folder: string | null; device_id: number | null; devices_seen: number[]; status: string; last_success_at: string | null; last_error_code: string | null; unreadable_file_date: string | null; last_night_date: string | null; last_batch: { id: number; night_count: number; created_at: string } | null };
 const bandMock = (extra: Partial<BandMock> = {}): BandMock => ({
@@ -343,4 +555,90 @@ test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(section.getByRole("alert")).toHaveCount(0);
+});
+
+test("Cotações mostra a leitura atrasada no cartão de Integrações", async ({ page }) => {
+  await page.route("**/api/settings", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.integrations = data.integrations.filter((source: { name: string }) => source.name !== "quotes");
+    data.integrations.push({ name: "quotes", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null });
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/ajustes");
+  const card = page.locator("#integration-quotes");
+  await expect(card.locator(".ajustes__state")).toHaveText("Leitura atrasada");
+  await expect(card.locator(".ajustes__state use")).toHaveAttribute("href", "#i-erro");
+  await expect(card.getByText("Última leitura em 23/10 às 08:38")).toBeVisible();
+});
+
+const reviewQuotes = { tiingo_configured: true, alpha_vantage_configured: true, fallback_enabled: true, sources: [
+  { name: "tiingo", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null, position_as_of: "2026-10-23" },
+  { name: "ptax", status: "ok", last_success_at: "2026-10-23T11:38:00Z", last_error_code: null, detail: null, position_as_of: "2026-10-23" },
+  { name: "alpha_vantage", status: "erro", last_success_at: null, last_error_code: "unavailable", detail: null, position_as_of: null },
+] };
+
+for (const theme of ["Dia", "Noite"]) {
+  test(`Cotações distingue falha inicial com ícone e texto (${theme})`, async ({ page }, info) => {
+    await page.route("**/api/quotes", route => route.fulfill({ json: reviewQuotes }));
+    await page.goto("/ajustes#cotacoes");
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    const section = page.locator("#cotacoes");
+    const tiingo = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Tiingo", exact: true }) });
+    const alpha = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Alpha Vantage", exact: true }) });
+    await expect(tiingo.locator(".ajustes__state")).toHaveText("Sem atualização desde 23/10");
+    await expect(tiingo.locator(".ajustes__state use")).toHaveAttribute("href", "#i-erro");
+    await expect(alpha.locator(".ajustes__state")).toHaveText("Não foi possível atualizar");
+    await expect(alpha.locator(".ajustes__state use")).toHaveAttribute("href", "#i-erro");
+    await expect(alpha.getByText("Nenhuma leitura registrada", { exact: true })).toHaveCount(1);
+    const ptax = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Banco Central · PTAX de venda", exact: true }) });
+    await expect(ptax.locator(".ajustes__state use")).toHaveAttribute("href", "#i-ajustes");
+    expect((await new AxeBuilder({ page }).include("#cotacoes").analyze()).violations).toEqual([]);
+    await section.screenshot({ path: info.outputPath(`cotacoes-estados-${theme}.png`) });
+  });
+}
+
+for (const [provider, label] of [["tiingo", "Tiingo"], ["alpha_vantage", "Alpha Vantage"]]) {
+  test(`Cotações identifica erro ao salvar e remover a chave do ${label}`, async ({ page }) => {
+    await page.route("**/api/quotes", route => route.fulfill({ json: reviewQuotes }));
+    await page.route(`**/api/quotes/keys/${provider}`, route => route.fulfill({ json: null }));
+    await page.goto("/ajustes#cotacoes");
+    const input = page.getByLabel(`Chave do ${label}`, { exact: true });
+    const form = page.locator("form").filter({ has: input });
+    await input.fill("chave-sintetica-revisao");
+    await form.getByRole("button", { name: `Salvar chave do ${label}`, exact: true }).click();
+    await expect(form.getByRole("alert")).toHaveText(`Não foi possível salvar a chave do ${label}. Tente de novo.`);
+    await expect(input).toHaveAttribute("aria-describedby", `key-error-${provider}`);
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveValue("chave-sintetica-revisao");
+    await form.getByRole("button", { name: `Remover chave do ${label}`, exact: true }).click();
+    await expect(form.getByRole("alert")).toHaveText(`Não foi possível remover a chave do ${label}. Tente de novo.`);
+  });
+}
+
+test("Cotações identifica erro ao mudar a reserva e atualizar", async ({ page }) => {
+  await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, fallback_enabled: false } }));
+  await page.route("**/api/quotes/fallback", route => route.fulfill({ json: null }));
+  await page.route("**/api/quotes/refresh", route => route.fulfill({ json: null }));
+  await page.goto("/ajustes#cotacoes");
+  const section = page.locator("#cotacoes");
+  await section.getByRole("button", { name: /reserva/i }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível ligar a fonte de reserva. Tente de novo.");
+  await section.getByRole("button", { name: "Atualizar cotações", exact: true }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível atualizar as cotações. Tente de novo.");
+});
+
+test("Cotações deixa a chave e a reserva junto da fonte e explica a falta da chave", async ({ page }) => {
+  await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, tiingo_configured: false, alpha_vantage_configured: false, fallback_enabled: false } }));
+  await page.goto("/ajustes#cotacoes");
+  const section = page.locator("#cotacoes");
+  const tiingo = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Tiingo", exact: true }) });
+  await expect(tiingo.getByText("Desligada: falta a chave do Tiingo.", { exact: true })).toBeVisible();
+  await expect(tiingo.getByLabel("Chave do Tiingo", { exact: true })).toBeVisible();
+  const alpha = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Alpha Vantage", exact: true }) });
+  await expect(alpha.getByLabel("Chave do Alpha Vantage", { exact: true })).toBeVisible();
+  await expect(alpha.getByRole("button", { name: /reserva/i })).toHaveAttribute("aria-pressed", "false");
+  const ptax = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Banco Central · PTAX de venda", exact: true }) });
+  await expect(ptax.getByText("Sem chave.", { exact: true })).toBeVisible();
+  await expect(ptax.locator("form")).toHaveCount(0);
 });

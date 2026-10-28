@@ -36,11 +36,13 @@ def get_settings(con: sqlite3.Connection) -> SettingsOut:
     for state in con.execute("SELECT * FROM integration_state ORDER BY name"):
         item = IntegrationState(**dict(state))
         if item.name in {"b3", "inter"}:
-            market, origin = ("b3", "arquivo") if item.name == "b3" else ("eua", "manual")
+            market = "b3" if item.name == "b3" else "eua"
+            origins = ("arquivo", "arquivo") if item.name == "b3" else ("arquivo", "manual")
             position = con.execute(
                 "SELECT p.as_of, p.created_at FROM position p JOIN asset a ON a.id=p.asset_id"
-                " WHERE a.market=? AND p.origin=? ORDER BY p.as_of DESC, p.created_at DESC LIMIT 1",
-                (market, origin),
+                " WHERE a.market=? AND p.origin IN (?, ?)"
+                " ORDER BY p.as_of DESC, p.created_at DESC LIMIT 1",
+                (market, *origins),
             ).fetchone()
             if position:
                 item.position_as_of = position["as_of"]

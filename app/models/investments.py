@@ -43,6 +43,8 @@ Text = Annotated[str, Field(min_length=1, max_length=120)]
 def not_manual(source: PriceSource) -> PriceSource:
     if source is PriceSource.manual:
         raise ValueError("A fonte de cotação do ativo não pode ser manual.")
+    if source is PriceSource.alpha_vantage:
+        raise ValueError("A fonte de reserva é configurada em Cotações.")
     return source
 
 
@@ -122,6 +124,7 @@ class PositionOut(BaseModel):
     quantity: str | None
     value_native: str | None
     value_cents: Cents | None
+    value_source: str | None = None
     applied_cents: Cents | None
     fx_rate: str | None
     fx_source: FxSource | None
