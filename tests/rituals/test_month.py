@@ -227,6 +227,79 @@ def test_close_rechecks_reviewed_content_and_pending_atomically(client, db_path)
     assert client.get(URL).json()["state"] == "revisado"
 
 
+def test_close_rejects_category_swap_preserving_month_totals(client, db_path):
+    from app.models.money import TransactionPatch
+    from app.services.money.transactions import update_transaction
+
+    post(client, "/api/money/accounts", CORRENTE)
+    categories = [
+        post(client, "/api/money/categories", {"name": name, "type": "despesa"})["id"]
+        for name in ("Categoria A", "Categoria B")
+    ]
+    with closing(get_conn(db_path)) as con, con:
+        first = entry(con, category=categories[0])
+        second = entry(con, category=categories[1])
+    reviewed = review(client, accounts=[1])
+    assert reviewed.status_code == 200
+    revision = reviewed.json()["revision"]
+    with closing(get_conn(db_path)) as con, con:
+        for transaction_id, category in ((first, categories[1]), (second, categories[0])):
+            updated = update_transaction(
+                con, transaction_id, TransactionPatch(expected_revision=1, category_id=category)
+            )
+            assert (updated.revision, updated.review_state) == (2, "revisado")
+    assert client.get(URL).json() == reviewed.json()
+
+    refused = action(client, "close", revision)
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "month_changed"
+    assert client.get(URL).json() == reviewed.json()
+    with closing(get_conn(db_path)) as con:
+        assert con.execute("SELECT count(*) FROM month_event").fetchone()[0] == 1
+        assert con.execute("SELECT snapshot_json FROM month_close").fetchone()[0] is None
+
+    rereviewed = review(client, revision, [1])
+    assert rereviewed.status_code == 200
+    closed = action(client, "close", rereviewed.json()["revision"])
+    assert closed.status_code == 200
+    assert closed.json()["state"] == "fechado"
+    with closing(get_conn(db_path)) as con:
+        assert [row[0] for row in con.execute("SELECT to_state FROM month_event ORDER BY id")] == [
+            "revisado",
+            "revisado",
+            "fechado",
+        ]
+
+
+@pytest.mark.parametrize("change", ["insert", "void", "move_in", "move_out", "replace"])
+def test_close_rejects_transaction_set_changes_without_flow_change(client, db_path, change):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        transaction_id = entry(
+            con, kind="transferencia", month="2026-11" if change == "move_in" else "2026-10"
+        )
+    reviewed = review(client, accounts=[1])
+    assert reviewed.status_code == 200
+    with closing(get_conn(db_path)) as con, con:
+        if change in ("insert", "replace"):
+            entry(con, kind="transferencia")
+        if change in ("void", "replace"):
+            con.execute(
+                "UPDATE [transaction] SET voided_at='2026-10-22' WHERE id=?", (transaction_id,)
+            )
+        if change in ("move_in", "move_out"):
+            con.execute(
+                "UPDATE [transaction] SET competence_month=? WHERE id=?",
+                ("2026-10" if change == "move_in" else "2026-11", transaction_id),
+            )
+    assert client.get(URL).json() == reviewed.json()
+    refused = action(client, "close", reviewed.json()["revision"])
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "month_changed"
+    with closing(get_conn(db_path)) as con:
+        assert con.execute("SELECT count(*) FROM month_event").fetchone()[0] == 1
+
+
 def test_snapshot_flow_limits_and_foreign_positions_are_frozen(client, db_path):
     post(client, "/api/money/accounts", CORRENTE)
     post(

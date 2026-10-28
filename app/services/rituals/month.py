@@ -260,8 +260,18 @@ def _event(
     )
 
 
-def _hash(snapshot: MonthSnapshot) -> str:
-    return hashlib.sha256(snapshot.model_dump_json().encode()).hexdigest()
+def _hash(con: sqlite3.Connection, snapshot: MonthSnapshot) -> str:
+    # Totais iguais não provam que os lançamentos continuam sendo os mesmos da revisão.
+    transactions = [
+        (row["id"], row["revision"])
+        for row in con.execute(
+            "SELECT id,revision FROM [transaction]"
+            " WHERE competence_month=? AND voided_at IS NULL ORDER BY id",
+            (snapshot.month,),
+        )
+    ]
+    content = {"snapshot": snapshot.model_dump(mode="json"), "transactions": transactions}
+    return hashlib.sha256(json.dumps(content, separators=(",", ":")).encode()).hexdigest()
 
 
 def review_month(conn: sqlite3.Connection, month: str, body: MonthReviewIn) -> MonthView:
@@ -274,7 +284,7 @@ def review_month(conn: sqlite3.Connection, month: str, body: MonthReviewIn) -> M
         _require_no_pending(conn, month, body.invoice_ids)
         _coverage(conn, month, body.account_ids, body.invoice_ids)
         accounts, invoices = sorted(body.account_ids), sorted(body.invoice_ids)
-        digest = _hash(_snapshot(conn, month, accounts, invoices))
+        digest = _hash(conn, _snapshot(conn, month, accounts, invoices))
         conn.execute(
             "INSERT INTO month_close(month,state,account_ids_json,invoice_ids_json,review_hash)"
             " VALUES(?,'revisado',?,?,?) ON CONFLICT(month) DO UPDATE SET state='revisado',"
@@ -299,7 +309,7 @@ def close_month(conn: sqlite3.Connection, month: str, expected_revision: int) ->
         accounts = list(json.loads(row["account_ids_json"]))
         _coverage(conn, month, accounts, invoices)
         snapshot = _snapshot(conn, month, accounts, invoices)
-        if _hash(snapshot) != row["review_hash"]:
+        if _hash(conn, snapshot) != row["review_hash"]:
             raise api_error(
                 409, "month_changed", "Os dados do mês mudaram. Revise antes de fechar."
             )
