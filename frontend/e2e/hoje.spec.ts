@@ -383,6 +383,104 @@ test("encerramento aplica amanhã, outro dia e deixar de lado de uma vez e reabr
   await expect(main.getByRole("button", { name: "Encerrar o dia" })).toBeFocused();
 });
 
+test("humor do dia: um toque grava, outro toque apaga, sem cobrar nada (X-10)", async ({ page }, info) => {
+  const mobile = info.project.name === "celular";
+  let close = { date: "2026-10-24", state: "encerrado", decisions: [], diary: null, mood: null as string | null, closed_at: "2026-10-25T01:10:00Z", revision: 1, open_tasks: [], done_tasks: [], moved: [] };
+  const puts: Record<string, unknown>[] = [];
+  await mockDay(page, APPENDIX, "22:10");
+  await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/rituals/days/2026-10-24/close", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      puts.push(body);
+      close = { ...close, mood: body.mood, revision: close.revision + 1 };
+    }
+    await route.fulfill({ json: close });
+  });
+  await page.goto("/hoje/encerrar");
+  const main = page.locator("main");
+  const mood = main.getByRole("group", { name: "Como foi o dia, opcional" });
+  await expect(main.getByRole("heading", { level: 2, name: "Como foi o dia" })).toBeVisible();
+  await expect(mood.getByRole("button")).toHaveText(["Leve", "Normal", "Pesado"]);
+  await expect(mood.getByRole("button", { pressed: true })).toHaveCount(0);
+  await mood.getByRole("button", { name: "Pesado" }).click();
+  await expect(mood.getByRole("button", { name: "Pesado" })).toHaveAttribute("aria-pressed", "true");
+  expect(puts).toEqual([{ expected_revision: 1, decisions: [], diary: null, mood: "pesado", close: false }]);
+  await audit(page, "humor", mobile);
+  await mood.getByRole("button", { name: "Pesado" }).click();
+  await expect(mood.getByRole("button", { pressed: true })).toHaveCount(0);
+  expect(puts[1]).toMatchObject({ expected_revision: 2, mood: null });
+  // Sem nota nem média na tela do dia.
+  expect(await main.innerText()).not.toMatch(/média|nota do dia/i);
+});
+
+// Revisão do X-10: o toque vale de primeira mesmo saindo do diário, o foco fica no botão e o erro
+// aparece junto da escolha, com texto que serve para o dia já encerrado.
+async function mockMood(page: Page, state: string, answer: (body: Record<string, unknown>) => number) {
+  let close = { date: "2026-10-24", state, decisions: [], diary: null as string | null, mood: null as string | null, closed_at: state === "encerrado" ? "2026-10-25T01:10:00Z" : null, revision: 1, open_tasks: [], done_tasks: [], moved: [] };
+  const puts: Record<string, unknown>[] = [];
+  // Falhas criadas no fetch, sem o console.error de recurso do Chromium (como no diário concorrente).
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await fetch(...args);
+      const fail = response.headers.get("x-test-fail");
+      if (fail === "rede") throw new TypeError("Failed to fetch");
+      return fail ? new Response(await response.text(), { status: Number(fail), headers: { "Content-Type": "application/json" } }) : response;
+    };
+  });
+  await mockDay(page, APPENDIX, "22:10");
+  await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/rituals/days/2026-10-24/close", async (route) => {
+    if (route.request().method() !== "PUT") return route.fulfill({ json: close });
+    const body = route.request().postDataJSON();
+    puts.push(body);
+    await new Promise((done) => setTimeout(done, 300));
+    const status = answer(body);
+    if (status !== 200) return route.fulfill({ headers: { "x-test-fail": status === 0 ? "rede" : String(status) }, json: { code: "revision_conflict", message: "O dia mudou." } });
+    close = { ...close, diary: body.diary, mood: "mood" in body ? body.mood : close.mood, revision: close.revision + 1 };
+    return route.fulfill({ json: close });
+  });
+  await page.goto("/hoje/encerrar");
+  return { puts, mood: page.locator("main").getByRole("group", { name: "Como foi o dia, opcional" }) };
+}
+
+test("humor: um toque saindo do diário grava os dois de primeira (X-10)", async ({ page }) => {
+  const { puts, mood } = await mockMood(page, "rascunho", () => 200);
+  const main = page.locator("main");
+  await main.getByText("Escrever uma linha").click();
+  await main.getByLabel("Opcional. Fica guardada com o dia.").fill("Linha sintética.");
+  await mood.getByRole("button", { name: "Pesado" }).click();
+  await expect(mood.getByRole("button", { name: "Pesado" })).toHaveAttribute("aria-pressed", "true");
+  expect(puts).toEqual([{ expected_revision: 1, decisions: [], diary: "Linha sintética.", mood: "pesado", close: false }]);
+});
+
+test("humor: pelo teclado o foco fica no botão tocado (X-10)", async ({ page }) => {
+  const { puts, mood } = await mockMood(page, "encerrado", () => 200);
+  const normal = mood.getByRole("button", { name: "Normal" });
+  await normal.focus();
+  await page.keyboard.press("Enter");
+  await expect(normal).toHaveAttribute("aria-disabled", "true");
+  // Enquanto grava, outro toque não manda um segundo pedido.
+  await page.keyboard.press("Enter");
+  await expect(normal).toHaveAttribute("aria-pressed", "true");
+  await expect(normal).toBeFocused();
+  expect(puts).toHaveLength(1);
+});
+
+test("humor: erro ao gravar aparece na própria seção (X-10)", async ({ page }) => {
+  let status = 409;
+  const { mood } = await mockMood(page, "encerrado", () => status);
+  const section = page.locator("main").getByRole("region", { name: "Como foi o dia" });
+  await mood.getByRole("button", { name: "Leve" }).click();
+  await expect(section.getByRole("alert")).toHaveText("O dia mudou em outro aparelho. A tela foi atualizada; toque de novo.");
+  await expect(page.locator("main").getByRole("region", { name: "Dia encerrado" }).getByRole("alert")).toHaveCount(0);
+  status = 0;
+  await mood.getByRole("button", { name: "Leve" }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível falar com o servidor local. Nada foi mudado.");
+  await expect(mood.getByRole("button", { pressed: true })).toHaveCount(0);
+});
+
 // Salas no Hoje (WP 3.6): o resumo em cache da 3.5 é simulado; as salas nunca são chamadas.
 const example = (room: string) => JSON.parse(readFileSync(`../docs/contracts/examples/${room}.json`, "utf8"));
 const summary = (room: "reading" | "gaming", state: string, payload: unknown) => ({

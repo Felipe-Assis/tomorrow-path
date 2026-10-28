@@ -684,8 +684,15 @@
 .hoje-close .support__block h2 {
   font-size: var(--step-1);
 }
+.hoje-mood,
 .hoje-diary {
   grid-column: 1 / -1;
+}
+.hoje-mood__choice .segmented__option[aria-disabled="true"] {
+  cursor: wait;
+}
+.hoje-mood__error {
+  margin: var(--space-2) 0 0;
 }
 .hoje-diary__conflict {
   display: grid;
@@ -715,7 +722,8 @@
   }
 }
 @media (max-width: 719px) {
-  .hoje-decision__choice {
+  .hoje-decision__choice,
+  .hoje-mood__choice {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;

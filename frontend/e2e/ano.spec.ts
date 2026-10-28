@@ -133,6 +133,18 @@ test("Meses: manchete, capa, próximo passo, números e mês a mês", async ({ p
   await audit(page, info, "meses");
 });
 
+test("Humor no Ano: cor sempre com nome e dias, sem média (X-10)", async ({ page }, info) => {
+  await mockYear(page, { ...ANO, blocks: [{ key: "humor", data: { leve: 48, normal: 120, pesado: 15, sem_registro: 113 } }] });
+  await page.goto("/ano/2026");
+  const block = page.locator("section[aria-labelledby=ano-humor]");
+  await expect(block.getByRole("heading", { level: 2 })).toHaveText("Como foram os dias");
+  await expect(block.getByRole("listitem")).toHaveText(["Leve 48 dias", "Normal 120 dias", "Pesado 15 dias"]);
+  await expect(block.locator(".ano-mood__missing")).toHaveText("Sem registro em 113 dias");
+  await expect(block.locator(".ano-mood__bar span")).toHaveCount(3);
+  expect(await block.innerText()).not.toMatch(/média|nota/i);
+  await audit(page, info, "humor");
+});
+
 test("O ano em números: valores de 6 dígitos cabem na coluna (revisão de tela M6)", async ({ page }) => {
   await mockYear(page, { ...ANO, saved_cents: 12_575_000 });
   await page.goto("/ano/2026");

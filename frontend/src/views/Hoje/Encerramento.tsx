@@ -12,7 +12,7 @@ import type { components } from "../../api/types";
 import { useHabits } from "../Tempo/Habitos/api";
 import { AreaChip } from "./Glyph";
 import { refreshDay, reopenDay, saveClose, useClose, useNow, useToday, type CloseIn } from "./api";
-import { addDays, closeHeadline, formatMinutes, hm, shortDate, type CloseOut, type TodayTask } from "./model";
+import { addDays, closeHeadline, formatMinutes, hm, MOODS, shortDate, type CloseOut, type Mood, type TodayTask } from "./model";
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
 import { AgendaFoot, Loading, StaleNote, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
 import { Habits } from "./Support";
@@ -92,10 +92,12 @@ export default function Encerramento() {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState("");
+  const [moodError, setMoodError] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const laterButton = useRef<HTMLButtonElement>(null);
   const diaryField = useRef<HTMLTextAreaElement>(null);
+  const moodGroup = useRef<HTMLFieldSetElement>(null);
   const data = close.data;
   const remoteDiary = data?.diary ?? "";
   const diary = draft?.text ?? remoteDiary;
@@ -129,11 +131,12 @@ export default function Encerramento() {
     return { task_id: task.id, expected_revision: task.revision, action: choice.action, planned_on: choice.action === "outro" ? choice.date : null };
   });
 
-  async function put(body: CloseIn) {
+  async function put(body: CloseIn, fromMood = false) {
     if (diaryConflict || writing.current) return null;
     writing.current = true;
     setSaving(true);
     setError("");
+    setMoodError("");
     try {
       const result = await saveClose(date!, body);
       client.setQueryData(["ritual", "close", date], result);
@@ -141,7 +144,11 @@ export default function Encerramento() {
       setDraft((current) => current === draft ? null : current ? { ...current, base: result.diary ?? "" } : null);
       return result;
     } catch (failure) {
-      setError(failure instanceof ApiError && failure.status === 409
+      // O humor também muda com o dia encerrado: o erro fica junto da escolha e não fala em encerrar.
+      if (fromMood) setMoodError(failure instanceof ApiError && failure.status === 409
+        ? "O dia mudou em outro aparelho. A tela foi atualizada; toque de novo."
+        : failure instanceof ApiError && failure.status === 422 ? "Escolha um dia depois de amanhã em Outro dia." : "Não foi possível falar com o servidor local. Nada foi mudado.");
+      else setError(failure instanceof ApiError && failure.status === 409
         ? "Uma tarefa ou o encerramento mudou em outro lugar. A tela foi atualizada; confira e encerre de novo."
         : failure instanceof ApiError && failure.status === 422 ? "Escolha um dia depois de amanhã em Outro dia." : "Não foi possível falar com o servidor local. Nada foi mudado.");
       await refreshDay(client);
@@ -170,6 +177,11 @@ export default function Encerramento() {
     if ((diary ?? "") === (data!.diary ?? "")) return;
     const result = await put({ expected_revision: data!.revision, decisions: closed ? [] : decisions(), diary: diary || null, close: false });
     if (result) setSavedAt(new Date());
+  }
+
+  // Um toque grava; tocar de novo na opção marcada apaga. Fica opcional, mesmo depois de encerrar.
+  async function saveMood(mood: Mood) {
+    await put({ expected_revision: data!.revision, decisions: closed ? [] : decisions(), diary: diary || null, mood: data!.mood === mood ? null : mood, close: false }, true);
   }
 
   async function reopen() {
@@ -257,6 +269,21 @@ export default function Encerramento() {
             </ul>
           </section>
         </div>
+        <section className="support__block hoje-mood" aria-labelledby="h-humor">
+          <h2 id="h-humor">Como foi o dia</h2>
+          <fieldset className="segmented hoje-mood__choice" ref={moodGroup} onBlur={(event) => {
+            // O toque já leva o diário; se o foco sai daqui sem tocar, o diário pendente é guardado.
+            if (!moodGroup.current?.contains(event.relatedTarget) && event.relatedTarget !== diaryField.current) void saveDiary();
+          }}>
+            <legend className="visually-hidden">Como foi o dia, opcional</legend>
+            {MOODS.map(([mood, label]) => (
+              // aria-disabled em vez de disabled: botão desabilitado perde o foco no meio da gravação.
+              <button key={mood} type="button" className="segmented__option" aria-pressed={data.mood === mood}
+                aria-disabled={saving || diaryConflict} onClick={() => void saveMood(mood)}>{label}</button>
+            ))}
+          </fieldset>
+          {moodError && <p className="hoje-mood__error" role="alert">{moodError}</p>}
+        </section>
         <section className="support__block hoje-diary" aria-labelledby="h-diario">
           <h2 id="h-diario">Uma linha sobre hoje</h2>
           <details open={!!data.diary || diaryConflict || undefined}>
@@ -269,8 +296,9 @@ export default function Encerramento() {
                   setSavedAt(null);
                   setDraft((current) => text === remoteDiary && !writing.current ? null : { text, base: current?.base ?? remoteDiary });
                 }} onBlur={(event) => {
-                  // Essas duas ações já enviam o diário junto das decisões.
-                  if (!event.relatedTarget || (event.relatedTarget !== closeButton.current && event.relatedTarget !== laterButton.current)) void saveDiary();
+                  // Essas ações já enviam o diário junto: salvar aqui ocuparia a gravação e o toque se perderia.
+                  const next = event.relatedTarget;
+                  if (next !== closeButton.current && next !== laterButton.current && !moodGroup.current?.contains(next)) void saveDiary();
                 }} />
             </div>
             {diaryConflict && (
