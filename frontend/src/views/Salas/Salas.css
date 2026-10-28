@@ -350,6 +350,16 @@
   flex: 1 1 14rem;
 }
 
+.list-import {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--measure);
+  margin-top: var(--space-5);
+}
+.list-import__title {
+  font-size: var(--step-1);
+}
+
 /* --- Responsivo (N1 §4.3) --------------------------------------------------------------------- */
 @media (max-width: 1023px) {
   .lists {

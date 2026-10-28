@@ -329,6 +329,15 @@ class ListItem(ListItemCreate):
     list_id: int
     completed_at: datetime | None
     revision: int
+    origin: Literal["letterboxd", "imdb", "trakt"] | None = None
+    external_key: str | None = None
+
+
+class ListImportResult(Model):
+    source: Literal["letterboxd", "imdb", "trakt"]
+    created: int
+    existing: int
+    ignored: int
 
 
 class ListProgress(Model):

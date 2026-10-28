@@ -3,7 +3,8 @@
 import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, del, patchJson, postJson, request } from "../../api/client";
+import { ApiError, del, patchJson, postFile, postJson, request } from "../../api/client";
+import type { components } from "../../api/types";
 import { Icon } from "../../app/Icons";
 import Button from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
@@ -17,6 +18,7 @@ import { BADGE, DOMAINS, STATES, itemState, listKeys, type ListDetail as Detail,
 import "../Metas/Kit.css";
 import "./Salas.css";
 
+type ImportResult = components["schemas"]["ListImportResult"];
 const VERB = { filme: "viu", serie: "viu", curso: "concluiu" } as const;
 
 export default function ListDetail() {
@@ -42,6 +44,11 @@ export default function ListDetail() {
     mutationFn: ({ item, state }: { item: ListItem; state: ListItem["state"] }) =>
       patchJson<ListItem>(`/api/lists/${id}/items/${item.id}`, { expected_revision: item.revision, state }),
     onSettled: () => refresh(),
+  });
+  const [fileState, setFileState] = useState<ListItem["state"]>("quero");
+  const upload = useMutation({
+    mutationFn: (file: File) => postFile<ImportResult>(`/api/lists/${id}/import?state=${fileState}`, file),
+    onSuccess: () => refresh(),
   });
   const remove = useMutation({
     mutationFn: (item: ListItem) => del(`/api/lists/${id}/items/${item.id}?confirm_scope_change=true`),
@@ -128,6 +135,31 @@ export default function ListDetail() {
           <Button type="submit" disabled={add.isPending}>Acrescentar</Button>
           {add.isError && <p className="notice notice--attention" role="alert">Não foi possível acrescentar. Tente de novo.</p>}
         </form>
+        {data.domain !== "curso" && (
+          <section className="list-import" aria-labelledby={`${field}-import`}>
+            <h2 id={`${field}-import`} className="list-import__title">Importar de um arquivo</h2>
+            <p className="muted">CSV exportado do Letterboxd, do IMDb ou do Trakt. O que já veio do mesmo arquivo não entra de novo.</p>
+            <div className="field">
+              <label className="field__label" htmlFor={`${field}-import-estado`}>Itens sem sinal de visto entram como</label>
+              <select id={`${field}-import-estado`} className="field__control" value={fileState} onChange={(event) => setFileState(event.target.value as ListItem["state"])}>
+                <option value="quero">{STATES[data.domain].quero}</option>
+                <option value="concluido">{STATES[data.domain].concluido}</option>
+              </select>
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor={`${field}-import-arquivo`}>Arquivo CSV</label>
+              <input id={`${field}-import-arquivo`} className="field__control" type="file" accept=".csv,text/csv" disabled={upload.isPending}
+                onChange={(event) => { const file = event.target.files?.[0]; if (file) upload.mutate(file); event.target.value = ""; }} />
+            </div>
+            <div role="status">
+              {upload.isPending && <p className="muted">Importando…</p>}
+              {upload.isSuccess && (
+                <p>{`${upload.data.created} novos, ${upload.data.existing} já estavam na lista`}{upload.data.ignored > 0 ? `, ${upload.data.ignored} de outro tipo ficaram de fora.` : "."}</p>
+              )}
+            </div>
+            {upload.isError && <p className="notice notice--attention" role="alert">{upload.error instanceof ApiError ? upload.error.message : "Não foi possível importar o arquivo."}</p>}
+          </section>
+        )}
       </section>
       <Sheet open={removing !== null} title={removing ? `Tirar ${removing.title} da lista?` : "Tirar da lista?"}
         onClose={() => { setRemoving(null); remove.reset(); }}

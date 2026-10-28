@@ -120,6 +120,26 @@ test("listas com porcentagem, nova lista e página da lista", async ({ page }) =
   await expect(page.getByLabel("Estado de Os Sete Samurais")).toBeFocused();
 });
 
+test("lista de filmes importa um CSV e mostra o resumo", async ({ page }) => {
+  await mockRooms(page);
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));
+  const lists = [{ id: 51, title: "Para ver", domain: "filme", description: null, archived: false, revision: 1 }];
+  const detail = { ...lists[0], items: [], progress: { completed: 0, total: 0, abandoned: 0, percent: null } };
+  await page.route("**/api/lists", (route) => route.fulfill({ json: lists }));
+  await page.route("**/api/lists/51", (route) => route.fulfill({ json: detail }));
+  let sent: { url: string; body: string | null } | null = null;
+  await page.route("**/api/lists/51/import*", (route) => {
+    sent = { url: route.request().url(), body: route.request().postData() };
+    return route.fulfill({ json: { source: "letterboxd", created: 3, existing: 1, ignored: 2 } });
+  });
+  await page.goto("/listas/51");
+  await page.getByLabel("Itens sem sinal de visto entram como").selectOption("concluido");
+  await page.getByLabel("Arquivo CSV").setInputFiles({ name: "watchlist.csv", mimeType: "text/csv", buffer: Buffer.from("Date,Name,Year,Letterboxd URI\n") });
+  await expect(page.getByRole("region", { name: "Importar de um arquivo" }).getByRole("status")).toContainText("3 novos, 1 já estavam na lista, 2 de outro tipo ficaram de fora.");
+  expect(new URL(sent!.url).searchParams.get("state")).toBe("concluido");
+  expect(sent!.body).toContain("Letterboxd URI");
+});
+
 test("nova tentativa mantém o foco durante e depois da consulta", async ({ page }) => {
   await mockRooms(page);
   await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));
