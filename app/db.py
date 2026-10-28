@@ -29,7 +29,8 @@ _MIGRATIONS = [
     (20, _PENDING / "room_goals.sql"),
     (21, _PENDING / "weekly_review.sql"),
     (22, _PENDING / "gadgetbridge.sql"),
-    (23, _PENDING / "list_import.sql"),
+    (23, _PENDING / "month_close.sql"),
+    (24, _PENDING / "list_import.sql"),
 ]
 
 
