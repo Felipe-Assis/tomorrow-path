@@ -55,6 +55,51 @@ test("foco após tentar de novo não depende do quadro de animação", async ({ 
   await expect(section.getByRole("button", { name: "Salvar noite", exact: true })).toBeFocused();
 });
 
+test("tentativa que falha não leva o foco na recuperação automática seguinte", async ({ page }) => {
+  await page.route("**/api/settings", route => route.fulfill({ json: { ...initial, sleep_enabled: true } }));
+  let fails = true;
+  await page.route("**/api/rituals/today", route => fails
+    ? route.fulfill({ status: 503, json: { code: "unavailable", message: "Tente de novo." } })
+    : route.fulfill({ json: { date: "2026-10-24", window: null, sleep_enabled: true, night: null, margin_pct: 30, margin_offer: false, capacity: null, calendar_coverage: false } }));
+  await page.route("**/api/time/sleep?*", route => route.fulfill({ json: [] }));
+  await page.goto("/ajustes#horarios");
+  const section = page.getByRole("region", { name: "Horários", exact: true });
+  await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
+  const failedAttempt = page.waitForResponse(response => response.url().endsWith("/api/rituals/today"));
+  await section.getByRole("button", { name: "Tentar de novo", exact: true }).click();
+  await failedAttempt;
+  await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
+  await section.getByLabel("Margem do dia", { exact: true }).focus();
+  fails = false;
+  const recovery = page.waitForResponse(response => response.url().endsWith("/api/rituals/today"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  await recovery;
+  await expect(section.getByText("Nenhuma noite registrada neste dia.")).toBeVisible();
+  await expect(section.getByLabel("Margem do dia", { exact: true })).toBeFocused();
+});
+
+test("tentativa abandonada não leva o foco quando termina", async ({ page }) => {
+  await page.route("**/api/settings", route => route.fulfill({ json: { ...initial, sleep_enabled: true } }));
+  let fails = true;
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/rituals/today", async route => {
+    if (fails) { await route.fulfill({ status: 503, json: { code: "unavailable", message: "Tente de novo." } }); return; }
+    await gate;
+    await route.fulfill({ json: { date: "2026-10-24", window: null, sleep_enabled: true, night: null, margin_pct: 30, margin_offer: false, capacity: null, calendar_coverage: false } });
+  });
+  await page.route("**/api/time/sleep?*", route => route.fulfill({ json: [] }));
+  await page.goto("/ajustes#horarios");
+  const section = page.getByRole("region", { name: "Horários", exact: true });
+  await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
+  fails = false;
+  await section.getByRole("button", { name: "Tentar de novo", exact: true }).click();
+  await section.getByLabel("Margem do dia", { exact: true }).focus();
+  release();
+  await expect(section.getByText("Nenhuma noite registrada neste dia.")).toBeVisible();
+  await expect(section.getByLabel("Margem do dia", { exact: true })).toBeFocused();
+});
+
 test("validação preserva campos e conflito exige recarregar", async ({ page }) => {
   await page.goto("/ajustes#horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });

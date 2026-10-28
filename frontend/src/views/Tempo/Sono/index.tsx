@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, putJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
@@ -24,6 +24,7 @@ export default function Sono() {
   const [deleted, setDeleted] = useState<Night | null>(null);
   const bedInput = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
+  const retryButton = useRef<HTMLButtonElement | null>(null);
   const save = useMutation({
     mutationFn: (action: "save" | "delete" | "restore") => {
       if (action === "delete") return del(`/api/time/sleep/${day}`);
@@ -48,13 +49,20 @@ export default function Sono() {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(bed) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(wake) || bed === wake) { setInvalid(true); bedInput.current?.focus(); return; }
     setInvalid(false); setMessage(""); save.mutate("save");
   }
-  function retry() {
+  async function retry(event: MouseEvent<HTMLButtonElement>) {
+    retryButton.current = event.currentTarget;
     setRefocus(true);
-    void Promise.all([today.refetch(), ...(day ? [nights.refetch()] : [])]);
+    const [todayResult] = await Promise.all([today.refetch(), ...(day ? [nights.refetch()] : [])]);
+    // Tentativa que falhou não pode reservar o foco para uma recuperação automática posterior.
+    if (todayResult.isError) setRefocus(false);
   }
   // O botão só existe depois que o React monta a seção carregada; um quadro agendado no clique pode chegar antes.
   useEffect(() => {
-    if (refocus && today.data) { saveButton.current?.focus(); setRefocus(false); }
+    if (!refocus || !today.data) return;
+    // Se a pessoa foi para outro campo enquanto a tentativa corria, o foco fica onde ela o pôs.
+    const active = document.activeElement;
+    if (active === document.body || active === retryButton.current) saveButton.current?.focus();
+    setRefocus(false);
   }, [refocus, today.data]);
   if (!today.data) return <div>{today.isError ? <><p role="alert">Não foi possível carregar os horários de hoje.</p><Button onClick={retry}>Tentar de novo</Button></> : <p role="status">Carregando horários…</p>}</div>;
   return <div className="ajustes__setting">
