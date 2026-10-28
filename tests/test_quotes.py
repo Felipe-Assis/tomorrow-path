@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
+import httpcore
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +15,7 @@ from app.main import create_app
 from app.services.investments import prices
 from app.services.money.exports import export_data
 from app.settings import Settings
+from core.integrations.alpha_vantage import AlphaVantage
 from core.integrations.ptax import Ptax
 from core.integrations.secrets import Secrets
 from core.integrations.tiingo import QuoteError, Tiingo
@@ -222,6 +224,54 @@ def test_evolution_uses_same_quantities_and_multiplicative_fx(con):
     assert prices.evolution(con, on=DAY).brl_pct is None
 
 
+@pytest.mark.parametrize(
+    "suffix", [" ", "\n", "\t", "\r", "\x00"], ids=["space", "lf", "tab", "cr", "nul"]
+)
+def test_key_api_rejects_whitespace_and_controls(tmp_path, suffix):
+    app = create_app(Settings(app_db_path=tmp_path / "key.db", frontend_dist_path=tmp_path))
+    secret = "chave-sintetica-validacao"
+    with TestClient(
+        app, base_url="http://127.0.0.1:8792", headers={"X-TomorrowPath": "1"}
+    ) as client:
+        for provider in ("tiingo", "alpha_vantage"):
+            response = client.put(f"/api/quotes/keys/{provider}", json={"key": secret + suffix})
+            assert response.status_code == 422
+            assert secret not in response.text
+            assert Secrets().get(f"{provider}.api_key") is None
+
+
+@pytest.mark.parametrize("suffix", [" ", "\n"], ids=["space", "lf"])
+def test_tiingo_protocol_failure_never_logs_vault_key(caplog, suffix):
+    from httpcore._backends.mock import MockBackend
+
+    caplog.set_level("DEBUG")
+    secret = "chave-sintetica-protocolo"
+    transport = httpx.HTTPTransport()
+    transport._pool = httpcore.ConnectionPool(network_backend=MockBackend([b""]))
+    with httpx.Client(transport=transport) as client:
+        with pytest.raises(QuoteError):
+            Tiingo(client, secret + suffix).latest("ABCD", DAY)
+    assert secret not in caplog.text
+
+
+def test_alpha_redirect_protocol_never_logs_query_key(caplog):
+    from httpcore._backends.mock import MockBackend
+
+    caplog.set_level("DEBUG")
+    secret = "chave-sintetica-redirect"
+    response = (
+        "HTTP/1.1 302 Found\r\n"
+        f"Location: https://www.alphavantage.co/query?apikey={secret}\r\n"
+        "Content-Length: 0\r\n\r\n"
+    ).encode()
+    transport = httpx.HTTPTransport()
+    transport._pool = httpcore.ConnectionPool(network_backend=MockBackend([response]))
+    with httpx.Client(transport=transport) as client:
+        with pytest.raises(QuoteError):
+            AlphaVantage(client, secret).latest("ABCD", DAY)
+    assert secret not in caplog.text
+
+
 def test_fallback_only_after_primary_failure_and_secrets_stay_private(con, caplog):
     caplog.set_level("DEBUG")
     primary = "teste-cofre-tiingo-reserva"
@@ -375,3 +425,145 @@ def test_cash_in_usd_also_updates_ptax(con):
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         prices.refresh(con, client, now=NOW)
     assert prices.fx_rate(con, "USD", DAY) is not None
+
+
+def test_quote_keys_never_reach_mcp_tools(con, tmp_path, monkeypatch, caplog):
+    import asyncio
+    import json
+
+    from mcp import Client
+
+    from mcp_server.server import create_server
+
+    keys = ("teste-cofre-tiingo-mcp", "teste-cofre-alpha-mcp")
+    for provider, key in zip(("tiingo", "alpha_vantage"), keys, strict=True):
+        Secrets().set(f"{provider}.api_key", key)
+    con.execute("UPDATE settings SET mcp_enabled=1")
+    con.commit()
+    path = Path(con.execute("PRAGMA database_list").fetchone()[2])
+    reads = []
+
+    def forbidden_read(*args):
+        reads.append(args)
+        raise AssertionError("O MCP não deve abrir o cofre.")
+
+    monkeypatch.setattr(Secrets, "get", forbidden_read)
+    caplog.set_level("DEBUG")
+
+    async def run():
+        async with Client(create_server(path, tmp_path / "mcp-logs", now=lambda: NOW)) as client:
+            for tool in (await client.list_tools()).tools:
+                fields = tool.input_schema["properties"]
+                args = (
+                    {"mes": "2026-10"}
+                    if "mes" in fields
+                    else {"inicio": "2026-10-19"}
+                    if "inicio" in fields
+                    else {}
+                )
+                result = await client.call_tool(tool.name, args)
+                assert not result.is_error, tool.name
+                output = json.dumps(result.structured_content) + str(result.content)
+                assert all(key not in output for key in keys)
+
+    asyncio.run(run())
+    assert not reads
+    assert all(key not in caplog.text for key in keys)
+
+
+@pytest.fixture
+def portfolio(con):
+    con.execute(
+        "INSERT INTO account(id,name,kind,currency,custodian,opening_balance_cents,opening_date)"
+        " VALUES(100,'Conta exemplo','investimento','USD','DriveWealth',0,'2026-01-01')"
+    )
+    con.execute(
+        "INSERT INTO position(account_id,asset_id,as_of,quantity,origin,quality)"
+        " VALUES(100,100,'2026-10-01','2','manual','medida')"
+    )
+    con.executemany(
+        "INSERT INTO price(asset_id,date,price,currency,source) VALUES(?,?,?,?,?)",
+        [
+            (100, "2026-10-01", "100", "USD", "tiingo"),
+            (100, "2026-10-20", "103", "USD", "tiingo"),
+            (1, "2026-10-01", "5", "BRL", "bcb"),
+            (1, "2026-10-20", "4.95", "BRL", "bcb"),
+        ],
+    )
+    return con
+
+
+@pytest.mark.parametrize("day", [22, 23, 25], ids=["before", "local-day", "after"])
+def test_evolution_uses_summary_account_eligibility(portfolio, day):
+    from app.services.investments.valuation import summary
+
+    con = portfolio
+    con.execute(
+        "INSERT INTO asset(id,name,kind,market,symbol,quote_currency,price_source)"
+        " VALUES(101,'Outra ação','acao','eua','ABCD','USD','tiingo')"
+    )
+    con.execute(
+        "INSERT INTO account(id,name,kind,currency,custodian,opening_balance_cents,"
+        "opening_date,archived_at) VALUES(101,'Arquivada','investimento','USD',"
+        "'DriveWealth',0,'2026-01-01','2026-10-24T01:00:00+00:00')"
+    )
+    con.execute(
+        "INSERT INTO account(id,name,kind,currency,custodian,opening_balance_cents,opening_date)"
+        " VALUES(102,'Ainda não aberta','investimento','USD','DriveWealth',0,'2026-11-01')"
+    )
+    for account in (101, 102):
+        con.execute(
+            "INSERT INTO position(account_id,asset_id,as_of,quantity,origin,quality)"
+            " VALUES(?,101,'2026-10-01','2','manual','medida')",
+            (account,),
+        )
+    con.executemany(
+        "INSERT INTO price(asset_id,date,price,currency,source) VALUES(?,?,?,?,?)",
+        [
+            (101, "2026-10-01", "100", "USD", "tiingo"),
+            (101, "2026-10-20", "50", "USD", "tiingo"),
+        ],
+    )
+    on = DAY.replace(day=day)
+    result = prices.evolution(con, on=on)
+    expected_first, expected_last = (400, 306) if day == 22 else (200, 206)
+    assert result.native_start == str(expected_first)
+    assert result.native_end == str(expected_last)
+    assert result.brl_start_cents == expected_first * 500
+    assert result.brl_end_cents == expected_last * 495
+    assert result.brl_end_cents == summary(con, on=on).total.vale_hoje_cents
+    expected_pct = Decimal("-24.265") if day == 22 else Decimal("1.97")
+    assert Decimal(result.brl_pct) == expected_pct
+
+
+@pytest.mark.parametrize("stocks", [True, False], ids=["mixed", "cash-only"])
+@pytest.mark.parametrize("quantity", ["10", None], ids=["quantity", "nominal"])
+def test_evolution_values_usd_cash_without_external_price(portfolio, stocks, quantity):
+    con = portfolio
+    con.execute(
+        "INSERT INTO asset(id,name,kind,market,symbol,quote_currency,price_source)"
+        " VALUES(101,'Saldo em dólar','moeda','eua','CASH','USD','nenhuma')"
+    )
+    con.execute(
+        "INSERT INTO position(account_id,asset_id,as_of,quantity,value_native,origin,quality)"
+        " VALUES(100,101,'2026-10-01',?,'10','manual','medida')",
+        (quantity,),
+    )
+    if not stocks:
+        con.execute("DELETE FROM position WHERE asset_id=100")
+    result = prices.evolution(con, on=DAY)
+    assert result.native_start == ("210" if stocks else "10")
+    assert result.native_end == ("216" if stocks else "10")
+    assert result.brl_start_cents == (105000 if stocks else 5000)
+    assert result.brl_end_cents == (106920 if stocks else 4950)
+    assert Decimal(result.fx_pct) == Decimal("-1")
+    expected_usd = Decimal(600) / Decimal(210) if stocks else Decimal(0)
+    assert abs(Decimal(result.usd_pct) - expected_usd) < Decimal("1e-25")
+    if not stocks:
+        assert Decimal(result.brl_pct) == Decimal("-1")
+        assert result.price_start_date is None
+        assert result.price_end_date is None
+        assert result.price_sources == []
+    assert con.execute("SELECT COUNT(*) FROM price WHERE asset_id=101").fetchone()[0] == 0
+    con.execute("UPDATE position SET quantity=NULL,value_native=NULL WHERE asset_id=101")
+    assert prices.evolution(con, on=DAY).brl_pct is None

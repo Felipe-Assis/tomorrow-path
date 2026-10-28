@@ -116,7 +116,11 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
-    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(2);
+    await expect(page.getByText("Ainda não disponível", { exact: true })).toHaveCount(1);
+    await expect(page.locator("#integration-google .ajustes__state")).toHaveText("Ainda não disponível");
+    await expect(page.locator("#integration-mcp .ajustes__state")).toHaveText("Desligado");
+    await expect(page.locator("#integration-quotes .ajustes__state")).toHaveText("Desligada");
+    await expect(page.locator("#integration-band .ajustes__state")).not.toHaveText("Ainda não disponível");
     await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -152,16 +156,17 @@ test("Cotações abre pelo sumário e salva a chave sem devolvê-la", async ({ p
   await expect(page).toHaveURL(/#cotacoes$/);
   const section = page.locator("#cotacoes");
   await expect(section.getByRole("heading", { name: "Cotações", exact: true })).toBeVisible();
-  await expect(section.getByText("Sem atualização desde 23/10")).toBeVisible();
+  await expect(section.getByText("Desligada: falta a chave do Tiingo.", { exact: true })).toBeVisible();
   await section.getByLabel("Chave do Tiingo", { exact: true }).fill("chave-ficticia-cotacoes");
   await section.getByRole("button", { name: "Salvar chave do Tiingo", exact: true }).click();
   await expect(section.getByLabel("Chave do Tiingo", { exact: true })).toHaveValue("");
   await expect(section.getByRole("button", { name: "Remover chave do Tiingo", exact: true })).toBeVisible();
-  await expect(section.getByRole("button", { name: "Fonte de reserva: Alpha Vantage (desligada)", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(section.getByText("Sem atualização desde 23/10")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Usar o Alpha Vantage como reserva", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.route("**/api/quotes/keys/alpha_vantage", route => route.fulfill({ json: null }));
   await section.getByLabel("Chave do Alpha Vantage", { exact: true }).fill("chave-ficticia-reserva");
   await section.getByRole("button", { name: "Salvar chave do Alpha Vantage", exact: true }).click();
-  await expect(section.getByRole("alert")).toHaveText("Não foi possível atualizar as cotações. Tente de novo.");
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível salvar a chave do Alpha Vantage. Tente de novo.");
   await expect(section.getByLabel("Chave do Alpha Vantage", { exact: true })).toHaveValue("chave-ficticia-reserva");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -377,4 +382,90 @@ test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(section.getByRole("alert")).toHaveCount(0);
+});
+
+test("Cotações mostra a leitura atrasada no cartão de Integrações", async ({ page }) => {
+  await page.route("**/api/settings", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.integrations = data.integrations.filter((source: { name: string }) => source.name !== "quotes");
+    data.integrations.push({ name: "quotes", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null });
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/ajustes");
+  const card = page.locator("#integration-quotes");
+  await expect(card.locator(".ajustes__state")).toHaveText("Leitura atrasada");
+  await expect(card.locator(".ajustes__state use")).toHaveAttribute("href", "#i-erro");
+  await expect(card.getByText("Última leitura em 23/10 às 08:38")).toBeVisible();
+});
+
+const reviewQuotes = { tiingo_configured: true, alpha_vantage_configured: true, fallback_enabled: true, sources: [
+  { name: "tiingo", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null, position_as_of: "2026-10-23" },
+  { name: "ptax", status: "ok", last_success_at: "2026-10-23T11:38:00Z", last_error_code: null, detail: null, position_as_of: "2026-10-23" },
+  { name: "alpha_vantage", status: "erro", last_success_at: null, last_error_code: "unavailable", detail: null, position_as_of: null },
+] };
+
+for (const theme of ["Dia", "Noite"]) {
+  test(`Cotações distingue falha inicial com ícone e texto (${theme})`, async ({ page }, info) => {
+    await page.route("**/api/quotes", route => route.fulfill({ json: reviewQuotes }));
+    await page.goto("/ajustes#cotacoes");
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    const section = page.locator("#cotacoes");
+    const tiingo = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Tiingo", exact: true }) });
+    const alpha = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Alpha Vantage", exact: true }) });
+    await expect(tiingo.locator(".ajustes__state")).toHaveText("Sem atualização desde 23/10");
+    await expect(tiingo.locator(".ajustes__state use")).toHaveAttribute("href", "#i-erro");
+    await expect(alpha.locator(".ajustes__state")).toHaveText("Não foi possível atualizar");
+    await expect(alpha.locator(".ajustes__state use")).toHaveAttribute("href", "#i-erro");
+    await expect(alpha.getByText("Nenhuma leitura registrada", { exact: true })).toHaveCount(1);
+    const ptax = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Banco Central · PTAX de venda", exact: true }) });
+    await expect(ptax.locator(".ajustes__state use")).toHaveAttribute("href", "#i-ajustes");
+    expect((await new AxeBuilder({ page }).include("#cotacoes").analyze()).violations).toEqual([]);
+    await section.screenshot({ path: info.outputPath(`cotacoes-estados-${theme}.png`) });
+  });
+}
+
+for (const [provider, label] of [["tiingo", "Tiingo"], ["alpha_vantage", "Alpha Vantage"]]) {
+  test(`Cotações identifica erro ao salvar e remover a chave do ${label}`, async ({ page }) => {
+    await page.route("**/api/quotes", route => route.fulfill({ json: reviewQuotes }));
+    await page.route(`**/api/quotes/keys/${provider}`, route => route.fulfill({ json: null }));
+    await page.goto("/ajustes#cotacoes");
+    const input = page.getByLabel(`Chave do ${label}`, { exact: true });
+    const form = page.locator("form").filter({ has: input });
+    await input.fill("chave-sintetica-revisao");
+    await form.getByRole("button", { name: `Salvar chave do ${label}`, exact: true }).click();
+    await expect(form.getByRole("alert")).toHaveText(`Não foi possível salvar a chave do ${label}. Tente de novo.`);
+    await expect(input).toHaveAttribute("aria-describedby", `key-error-${provider}`);
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveValue("chave-sintetica-revisao");
+    await form.getByRole("button", { name: `Remover chave do ${label}`, exact: true }).click();
+    await expect(form.getByRole("alert")).toHaveText(`Não foi possível remover a chave do ${label}. Tente de novo.`);
+  });
+}
+
+test("Cotações identifica erro ao mudar a reserva e atualizar", async ({ page }) => {
+  await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, fallback_enabled: false } }));
+  await page.route("**/api/quotes/fallback", route => route.fulfill({ json: null }));
+  await page.route("**/api/quotes/refresh", route => route.fulfill({ json: null }));
+  await page.goto("/ajustes#cotacoes");
+  const section = page.locator("#cotacoes");
+  await section.getByRole("button", { name: /reserva/i }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível ligar a fonte de reserva. Tente de novo.");
+  await section.getByRole("button", { name: "Atualizar cotações", exact: true }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível atualizar as cotações. Tente de novo.");
+});
+
+test("Cotações deixa a chave e a reserva junto da fonte e explica a falta da chave", async ({ page }) => {
+  await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, tiingo_configured: false, alpha_vantage_configured: false, fallback_enabled: false } }));
+  await page.goto("/ajustes#cotacoes");
+  const section = page.locator("#cotacoes");
+  const tiingo = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Tiingo", exact: true }) });
+  await expect(tiingo.getByText("Desligada: falta a chave do Tiingo.", { exact: true })).toBeVisible();
+  await expect(tiingo.getByLabel("Chave do Tiingo", { exact: true })).toBeVisible();
+  const alpha = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Alpha Vantage", exact: true }) });
+  await expect(alpha.getByLabel("Chave do Alpha Vantage", { exact: true })).toBeVisible();
+  await expect(alpha.getByRole("button", { name: /reserva/i })).toHaveAttribute("aria-pressed", "false");
+  const ptax = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Banco Central · PTAX de venda", exact: true }) });
+  await expect(ptax.getByText("Sem chave.", { exact: true })).toBeVisible();
+  await expect(ptax.locator("form")).toHaveCount(0);
 });

@@ -24,7 +24,7 @@ export default function Exchange() {
         <p>Em reais, {percent(data.brl_pct)}. {movement(data.usd_pct, "O ativo")} {movement(data.fx_pct, "O dólar")}</p>
         <p>Em dólar, {percent(data.usd_pct)}.</p>
         <dl className="investments__facts"><div><dt>Início do mês em dólar</dt><dd>{dollars(data.native_start ?? null)}</dd></div><div><dt>Hoje em dólar</dt><dd>{dollars(data.native_end ?? null)}</dd></div><div><dt>Início do mês em reais</dt><dd>{money(data.brl_start_cents)}</dd></div><div><dt>Hoje em reais</dt><dd>{money(data.brl_end_cents)}</dd></div></dl>
-        <p className="investments__source">{data.price_sources?.map(name => priceNames[name] ?? name).join(", ")} · fechamento de {data.price_start_date && day(data.price_start_date, data.end)} a {data.price_end_date && day(data.price_end_date, data.end)}. PTAX de venda de {data.fx_start_date && day(data.fx_start_date, data.end)} a {data.fx_end_date && day(data.fx_end_date, data.end)}{data.estimated ? " · estimado" : ""}.</p>
+        <p className="investments__source">{!!data.price_sources?.length && <>{data.price_sources.map(name => priceNames[name] ?? name).join(", ")} · fechamento de {data.price_start_date && day(data.price_start_date, data.end)} a {data.price_end_date && day(data.price_end_date, data.end)}. </>}PTAX de venda de {data.fx_start_date && day(data.fx_start_date, data.end)} a {data.fx_end_date && day(data.fx_end_date, data.end)}{data.estimated ? " · estimado" : ""}.</p>
       </>}
       <p className="investments__source">Comparação com os mesmos ativos e quantidades atuais, do início do mês até hoje.</p>
     </>}

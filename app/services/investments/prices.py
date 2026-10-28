@@ -280,8 +280,21 @@ def evolution(conn: sqlite3.Connection, *, on: date) -> Evolution:
             "AND archived_at IS NULL"
         )
     }
-    positions = [p for p in valued_positions(conn, on=on) if p.asset_id in assets]
-    if not positions or any(p.quantity is None for p in positions):
+    accounts = {
+        row["id"]
+        for row in conn.execute(
+            "SELECT id,archived_at FROM account WHERE kind='investimento' AND opening_date<=?",
+            (on.isoformat(),),
+        )
+        if row["archived_at"] is None
+        or datetime.fromisoformat(row["archived_at"]).astimezone(TZ).date() > on
+    }
+    positions = [
+        p
+        for p in valued_positions(conn, on=on)
+        if p.asset_id in assets and p.account_id in accounts
+    ]
+    if not positions:
         return result
     first_fx, last_fx = fx_rate(conn, "USD", start), fx_rate(conn, "USD", on)
     if first_fx is None or last_fx is None:
@@ -293,6 +306,15 @@ def evolution(conn: sqlite3.Connection, *, on: date) -> Evolution:
         last_dates: list[date] = []
         sources: set[str] = set()
         for position in positions:
+            if position.kind == "moeda":
+                nominal = position.value_native or position.quantity
+                if nominal is None:
+                    return result
+                first += Decimal(nominal)
+                last += Decimal(nominal)
+                continue
+            if position.quantity is None:
+                return result
             first_price = latest_price(conn, position.asset_id, start)
             last_price = latest_price(conn, position.asset_id, on)
             if first_price is None or last_price is None:
@@ -316,8 +338,8 @@ def evolution(conn: sqlite3.Connection, *, on: date) -> Evolution:
             usd_pct=format((last / first - 1) * 100, "f"),
             brl_pct=format((last_brl / first_brl - 1) * 100, "f"),
             fx_pct=format((Decimal(last_fx.rate) / Decimal(first_fx.rate) - 1) * 100, "f"),
-            price_start_date=min(first_dates),
-            price_end_date=min(last_dates),
+            price_start_date=min(first_dates, default=None),
+            price_end_date=min(last_dates, default=None),
             price_sources=sorted(sources),
             fx_start_date=first_fx.date,
             fx_end_date=last_fx.date,

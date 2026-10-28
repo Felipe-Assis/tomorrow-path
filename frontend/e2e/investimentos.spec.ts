@@ -26,6 +26,20 @@ test("evolução separa o ativo do câmbio com fonte e data", async ({ page }, i
   await expect(page.getByText("A evolução ainda está sem dado.", { exact: true })).toBeVisible();
 });
 
+test("evolução só com saldo em dólar mostra PTAX sem inventar fechamento", async ({ page }) => {
+  await page.route("**/api/quotes/evolution", route => route.fulfill({ json: {
+    start: "2026-10-01", end: "2026-10-25", native_start: "10", native_end: "10",
+    brl_start_cents: 5000, brl_end_cents: 4950, usd_pct: "0", brl_pct: "-1", fx_pct: "-1",
+    price_start_date: null, price_end_date: null, price_sources: [],
+    fx_start_date: "2026-10-01", fx_end_date: "2026-10-23", fx_source: "ptax", estimated: true,
+  } }));
+  await page.goto("/dinheiro/investimentos");
+  const block = page.getByRole("region", { name: "Em reais e em dólar", exact: true });
+  await expect(block).toContainText("Em reais, -1%. O ativo não mudou. O dólar caiu 1%.");
+  await expect(block).toContainText("PTAX de venda de 01/10 a 23/10 · estimado.");
+  await expect(block).not.toContainText("fechamento");
+});
+
 test("carteira do dia, fontes, reserva e staking separados", async ({ page }) => {
   await page.goto("/dinheiro/investimentos");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("O que você guardou já rendeu R$ 10.684,72.");

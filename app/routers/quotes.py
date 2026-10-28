@@ -1,10 +1,11 @@
+import re
 from collections.abc import Iterator
 from datetime import datetime
 from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, Response
-from pydantic import Field, SecretStr, StrictBool
+from pydantic import Field, SecretStr, StrictBool, field_validator
 
 from app.models.money import Strict
 from app.routers.money_core import Db
@@ -24,6 +25,13 @@ def get_now() -> datetime:
 
 class KeyIn(Strict):
     key: SecretStr = Field(min_length=1, max_length=1024)
+
+    @field_validator("key")
+    @classmethod
+    def valid_key(cls, key: SecretStr) -> SecretStr:
+        if not re.fullmatch(r"[\x21-\x7e]+", key.get_secret_value()):
+            raise ValueError("A chave deve conter apenas caracteres visíveis, sem espaços.")
+        return key
 
 
 class FallbackIn(Strict):
