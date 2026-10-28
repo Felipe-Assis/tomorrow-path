@@ -32,6 +32,7 @@ from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
 from app.routers.rituals_month import router as rituals_month_router
 from app.routers.rituals_week import router as rituals_week_router
+from app.routers.rituals_year import router as rituals_year_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
 from app.routers.settings import router as settings_router
@@ -105,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(rituals_day_router)
     app.include_router(rituals_month_router)
     app.include_router(rituals_week_router)
+    app.include_router(rituals_year_router)
     app.include_router(pauses.router)
     app.include_router(goals.router)
     app.include_router(goals_fit.router)
