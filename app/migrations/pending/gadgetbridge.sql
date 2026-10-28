@@ -7,7 +7,11 @@ CREATE TABLE sleep_import_batch (
     cursor_wake_at TEXT NOT NULL,
     night_count INTEGER NOT NULL CHECK (night_count >= 0),
     created_at TEXT NOT NULL,
-    undone_at TEXT
+    undone_at TEXT,
+    -- Aparelho lido: o "depois de" é por aparelho, para uma troca de escolha não perder noites.
+    device_id INTEGER,
+    -- Versões das noites que este lote substituiu; desfazer o lote as devolve.
+    replaced TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(replaced))
 );
 
 ALTER TABLE sleep_night ADD COLUMN import_batch_id INTEGER REFERENCES sleep_import_batch(id);

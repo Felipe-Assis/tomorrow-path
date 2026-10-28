@@ -1967,6 +1967,8 @@ export interface components {
             last_error_code: string | null;
             /** Unreadable File Date */
             unreadable_file_date: string | null;
+            /** Last Night Date */
+            last_night_date: string | null;
             last_batch: components["schemas"]["app__services__time__sleep_import__BatchOut"] | null;
         };
         /** BatchPreview */

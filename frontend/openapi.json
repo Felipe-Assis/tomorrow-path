@@ -15861,6 +15861,17 @@
             ],
             "title": "Unreadable File Date"
           },
+          "last_night_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Night Date"
+          },
           "last_batch": {
             "anyOf": [
               {
@@ -15881,6 +15892,7 @@
           "last_success_at",
           "last_error_code",
           "unreadable_file_date",
+          "last_night_date",
           "last_batch"
         ],
         "title": "BandOut"

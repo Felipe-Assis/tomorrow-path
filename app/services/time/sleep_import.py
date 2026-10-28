@@ -37,6 +37,8 @@ class BandOut(BaseModel):
     last_success_at: str | None
     last_error_code: str | None
     unreadable_file_date: str | None
+    # Data da noite mais recente vinda da pulseira; a tela avisa quando ela para de chegar.
+    last_night_date: str | None
     last_batch: BatchOut | None
 
 
@@ -47,7 +49,8 @@ def valid_folder(text: str) -> str:
     if (
         not value
         or "\0" in value
-        or value.startswith(("\\\\", "//"))
+        # O Windows trata / e \ como separadores; qualquer par no início é UNC.
+        or value[:2].replace("/", "\\") == "\\\\"
         or not path.is_absolute()
         or ".." in path.parts
     ):
@@ -62,6 +65,9 @@ def status(con: sqlite3.Connection) -> BandOut:
         "SELECT id, night_count, created_at FROM sleep_import_batch WHERE state='committed'"
         " ORDER BY id DESC LIMIT 1"
     ).fetchone()
+    last_night = con.execute(
+        "SELECT max(wake_date) FROM sleep_night WHERE source='gadgetbridge'"
+    ).fetchone()[0]
     return BandOut(
         folder=state["folder"],
         device_id=state["device_id"],
@@ -70,6 +76,7 @@ def status(con: sqlite3.Connection) -> BandOut:
         last_success_at=integration["last_success_at"],
         last_error_code=integration["last_error_code"],
         unreadable_file_date=state["unreadable_file_date"],
+        last_night_date=last_night,
         last_batch=BatchOut(**dict(batch)) if batch else None,
     )
 
@@ -125,6 +132,10 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
     source = Path(state["folder"]) / DB_NAME
     stamp = now.isoformat(timespec="seconds")
 
+    def integration_error() -> str | None:
+        row = con.execute("SELECT last_error_code FROM integration_state WHERE name='band'")
+        return row.fetchone()[0]
+
     def unavailable() -> BandOut:
         with write_tx(con):
             _mark(con, "atrasada", "unavailable", now)
@@ -138,15 +149,24 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
     if (info.st_size, info.st_mtime_ns) == (state["file_size"], state["file_mtime_ns"]):
         with write_tx(con):
             con.execute("UPDATE band_import_state SET last_checked_at=? WHERE id=1", (stamp,))
+            # Mesmo arquivo já validado que voltou depois de uma indisponibilidade: volta ao
+            # estado conhecido (lido ou ilegível), sem tratar o arquivo ilegível como sucesso.
+            if integration_error() == "unavailable":
+                if state["unreadable_file_date"]:
+                    _mark(con, "erro", "invalid_response", now)
+                else:
+                    con.execute(
+                        "UPDATE integration_state SET status='ok', last_error_code=NULL"
+                        " WHERE name='band'"
+                    )
         return status(con)
     file_date = datetime.fromtimestamp(info.st_mtime, FUSO).date().isoformat()
-    cursor = con.execute("SELECT max(cursor_wake_at) FROM sleep_import_batch").fetchone()[0]
-    since = datetime.fromisoformat(cursor) if cursor else None
     try:
         with tempfile.TemporaryDirectory(prefix="tomorrowpath-gb-") as tmp:
             copy = Path(tmp) / DB_NAME
             shutil.copyfile(source, copy)
-            sessions = read_sessions(copy, since)
+            # Sem filtro: os aparelhos do arquivo valem mesmo quando suas sessões já foram lidas.
+            sessions = read_sessions(copy, None)
     except GadgetbridgeUnreadable:
         with write_tx(con):
             _mark(con, "erro", "invalid_response", now)
@@ -166,27 +186,45 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
         pending_choice = device is None and bool(devices)
         con.execute(
             "UPDATE band_import_state SET file_size=?, file_mtime_ns=?, unreadable_file_date=NULL,"
-            " devices_seen=?, last_checked_at=? WHERE id=1",
+            " devices_seen=?, device_id=?, last_checked_at=? WHERE id=1",
             (
                 # Sem escolha de aparelho, a próxima leitura olha o mesmo arquivo de novo.
                 None if pending_choice else info.st_size,
                 None if pending_choice else info.st_mtime_ns,
                 json.dumps(devices),
+                # O aparelho único fica escolhido: outro aparelho que apareça depois não entra
+                # sem a pessoa escolher.
+                device,
                 stamp,
             ),
         )
         if pending_choice:
             _mark(con, "atrasada", "unavailable", now)
             return status(con)
-        nights = _longest_per_day([s for s in sessions if s.device_id == device], now)
+        cursor = con.execute(
+            "SELECT max(cursor_wake_at) FROM sleep_import_batch WHERE device_id IS ?", (device,)
+        ).fetchone()[0]
+        since = datetime.fromisoformat(cursor) if cursor else None
+        fresh = [
+            s for s in sessions if s.device_id == device and (since is None or s.wake_at > since)
+        ]
+        nights = _longest_per_day(fresh, now)
         if nights:
             batch = con.execute(
-                "INSERT INTO sleep_import_batch(cursor_wake_at, night_count, created_at)"
-                " VALUES (?,?,?)",
-                (max(n.wake_at for n in nights).isoformat(), len(nights), stamp),
+                "INSERT INTO sleep_import_batch(cursor_wake_at, night_count, created_at, device_id)"
+                " VALUES (?,?,?,?)",
+                (max(n.wake_at for n in nights).isoformat(), len(nights), stamp, device),
             ).lastrowid
+            replaced = []
             for night in nights:
                 day = night.wake_at.astimezone(FUSO).date()
+                old = con.execute(
+                    "SELECT wake_date,bed_at,wake_at,asleep_min,recorded_at,import_batch_id"
+                    " FROM sleep_night WHERE wake_date=? AND source='gadgetbridge'",
+                    (day.isoformat(),),
+                ).fetchone()
+                if old:
+                    replaced.append(dict(old))
                 con.execute(
                     "INSERT INTO sleep_night(wake_date,bed_at,wake_at,asleep_min,source,"
                     "recorded_at,import_batch_id) VALUES (?,?,?,?,'gadgetbridge',?,?)"
@@ -203,6 +241,11 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
                     ),
                 )
                 sleep._sync_habits(con, day)
+            if replaced:
+                con.execute(
+                    "UPDATE sleep_import_batch SET replaced=? WHERE id=?",
+                    (json.dumps(replaced), batch),
+                )
         _mark(con, "ok", None, now)
     return status(con)
 
@@ -211,23 +254,45 @@ def undo_batch(con: sqlite3.Connection, batch_id: int, *, now: datetime | None =
     stamp = (now or datetime.now(UTC)).isoformat(timespec="seconds")
     with write_tx(con):
         batch = con.execute(
-            "SELECT state FROM sleep_import_batch WHERE id=?", (batch_id,)
+            "SELECT state, replaced FROM sleep_import_batch WHERE id=?", (batch_id,)
         ).fetchone()
         if batch is None:
             raise api_error(404, "band_batch_not_found", "Leitura não encontrada.")
         if batch["state"] != "committed":
             raise api_error(409, "band_batch_undone", "Essa leitura já foi desfeita.")
-        days = [
+        latest = con.execute(
+            "SELECT max(id) FROM sleep_import_batch WHERE state='committed'"
+        ).fetchone()[0]
+        # Uma leitura pode ter atualizado noites de outra: desfazer fora de ordem as perderia.
+        if batch_id != latest:
+            raise api_error(
+                409, "band_batch_not_latest", "Desfaça primeiro a leitura mais recente."
+            )
+        days = {
             date.fromisoformat(row[0])
             for row in con.execute(
                 "SELECT wake_date FROM sleep_night WHERE import_batch_id=?", (batch_id,)
             )
-        ]
+        }
         con.execute("DELETE FROM sleep_night WHERE import_batch_id=?", (batch_id,))
+        for old in json.loads(batch["replaced"]):
+            con.execute(
+                "INSERT INTO sleep_night(wake_date,bed_at,wake_at,asleep_min,source,"
+                "recorded_at,import_batch_id) VALUES (?,?,?,?,'gadgetbridge',?,?)",
+                (
+                    old["wake_date"],
+                    old["bed_at"],
+                    old["wake_at"],
+                    old["asleep_min"],
+                    old["recorded_at"],
+                    old["import_batch_id"],
+                ),
+            )
+            days.add(date.fromisoformat(old["wake_date"]))
         con.execute(
             "UPDATE sleep_import_batch SET state='undone', undone_at=? WHERE id=?",
             (stamp, batch_id),
         )
-        for day in days:
+        for day in sorted(days):
             sleep._sync_habits(con, day)
     return status(con)

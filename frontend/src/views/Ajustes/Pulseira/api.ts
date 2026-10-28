@@ -18,6 +18,9 @@ export function useBandMutation<T>(fn: (input: T) => Promise<Band>) {
       client.setQueryData(bandKey, data);
       void client.invalidateQueries({ queryKey: ["settings"] });
       void client.invalidateQueries({ queryKey: ["sleep-today"] });
+      // A leitura e o desfazer mexem nas noites e nas marcas automáticas dos hábitos.
+      void client.invalidateQueries({ queryKey: ["sleep"] });
+      void client.invalidateQueries({ queryKey: ["time", "habits"] });
     },
   });
 }

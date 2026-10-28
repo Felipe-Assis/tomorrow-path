@@ -39,8 +39,8 @@ export default function Integracoes({ settings }: { settings: Settings }) {
         {!future && !["okx", "band"].includes(item.name) && <p>{item.name === "b3" ? "Por arquivo da Área do Investidor" : "Saldo informado à mão"}</p>}
         {!future && item.name !== "band" && <p>{item.position_as_of ? `Posição de ${date(item.position_as_of)}` : "Posição sem dado"}</p>}
         <p className="muted">{lastRead(item.last_success_at)}</p>
-        {item.name === "band" && <ButtonLink to="/ajustes#pulseira">Configurar a pulseira</ButtonLink>}
         {item.name === "band" && <p>Por arquivo do Gadgetbridge</p>}
+        {item.name === "band" && <ButtonLink to="/ajustes#pulseira">Configurar a pulseira</ButtonLink>}
         {!future && item.name !== "band" && <ButtonLink to="/dinheiro/importar">Importar um arquivo {item.name === "inter" ? "do Inter" : item.name === "b3" ? "da B3" : "da OKX"}</ButtonLink>}
       </article>;
     })}
