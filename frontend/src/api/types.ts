@@ -2107,6 +2107,13 @@ export interface components {
             /** Tolerance Min */
             tolerance_min: number;
         };
+        /** B3Issue */
+        B3Issue: {
+            /** Line */
+            line: number;
+            /** Code */
+            code: string;
+        };
         /** BackupOut */
         BackupOut: {
             /** Backup Id */
@@ -3326,6 +3333,16 @@ export interface components {
              * @default []
              */
             prices: components["schemas"]["PriceRow"][];
+            /**
+             * Years
+             * @default []
+             */
+            years: number[];
+            /**
+             * Skipped Rows
+             * @default []
+             */
+            skipped_rows: components["schemas"]["B3Issue"][];
         };
         /** InvoiceCycle */
         InvoiceCycle: {

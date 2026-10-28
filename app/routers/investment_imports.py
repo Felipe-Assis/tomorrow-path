@@ -24,6 +24,7 @@ from app.services.imports.readers import ReaderError
 from app.services.investments import BatchResult
 from app.services.investments.positions import investment_account_or_422
 from core.imports.b3_consolidado import ParsedInvestmentDocument
+from core.imports.b3_movimentacao import ParsedAnnualDocument
 from core.imports.investment_rows import MovementRow, PositionRow, PriceRow
 from core.imports.okx_csv import OkxReadError, parse_okx
 from core.investments.types import AssetKind
@@ -64,6 +65,22 @@ def check_hash(expected: str, actual: str) -> None:
         )
 
 
+def b3_preview_hash(
+    content: bytes, account_id: int, month: str, document: ParsedInvestmentDocument
+) -> str:
+    # A resolução de ativos e a precedência podem mudar entre prévia e confirmação.
+    state = hashlib.sha256(
+        repr(
+            (
+                document.rows,
+                document.warnings,
+                document.skipped_rows if isinstance(document, ParsedAnnualDocument) else (),
+            )
+        ).encode()
+    ).hexdigest()
+    return preview_hash(content, f"b3:{state}", account_id, month)
+
+
 def read_b3(content: bytes, month: str, *, confirmed: bool = False) -> ParsedInvestmentDocument:
     try:
         date.fromisoformat(month + "-01")
@@ -90,10 +107,11 @@ async def preview_b3(
     content = await read_body(request, request.app.state.settings.import_max_bytes)
     check_account(con, account_id, "b3")
     document = read_b3(content, month)
+    document = b3.prepare_document(con, account_id=account_id, document=document)
     return InvestmentImportPreview(
         source="b3",
         month=month,
-        preview_sha256=preview_hash(content, "b3", account_id, month),
+        preview_sha256=b3_preview_hash(content, account_id, month, document),
         parser_version=document.parser_version,
         warnings=document.warnings,
         requires_confirmation=True,
@@ -104,6 +122,8 @@ async def preview_b3(
             if isinstance(row, MovementRow)
         ),
         prices=tuple(row for row in document.rows if isinstance(row, PriceRow)),
+        years=document.years if isinstance(document, ParsedAnnualDocument) else (),
+        skipped_rows=document.skipped_rows if isinstance(document, ParsedAnnualDocument) else (),
     )
 
 
@@ -119,13 +139,16 @@ async def confirm_b3(
 ) -> BatchResult:
     safe_display_name(filename)
     content = await read_body(request, request.app.state.settings.import_max_bytes)
-    check_hash(preview_sha256, preview_hash(content, "b3", account_id, month))
     if not month_confirmed:
         raise api_error(
             409, "b3_month_confirmation_required", "Confirme o mês do relatório antes de importar."
         )
     document = read_b3(content, month, confirmed=True)
-    return b3.commit_import(con, account_id=account_id, document=document)
+    prepared = b3.prepare_document(con, account_id=account_id, document=document)
+    check_hash(preview_sha256, b3_preview_hash(content, account_id, month, prepared))
+    return b3.commit_import(
+        con, account_id=account_id, document=document, expected_document=prepared
+    )
 
 
 @router.post("/okx/preview", openapi_extra=RAW_BODY)

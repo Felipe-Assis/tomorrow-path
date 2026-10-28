@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, StrictInt, model_validator
 
 from app.models.investments import DecimalText
 from app.models.money import Strict
+from core.imports.b3_movimentacao import B3Issue
 from core.imports.investment_rows import AssetRef, PositionRow, PriceRow
 from core.imports.pdf.drivewealth import UnknownActivity
 from core.investments.types import BrlQuality, MovementKind, QuoteCurrency
@@ -39,6 +40,8 @@ class InvestmentImportPreview(BaseModel):
     positions: tuple[PositionRow, ...] = ()
     movements: tuple[ImportMovementPreview, ...] = ()
     prices: tuple[PriceRow, ...] = ()
+    years: tuple[int, ...] = ()
+    skipped_rows: tuple[B3Issue, ...] = ()
 
 
 class OkxImportResult(BaseModel):
