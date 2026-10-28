@@ -14,10 +14,13 @@ from typing import Literal
 from pydantic import BaseModel, JsonValue
 
 from app.errors import api_error
-from app.services.investments import numeric_errors, valuation
+from app.services.investments import numeric_errors
+from app.services.money.installments import list_installments
 from app.services.rituals import month as month_service
 from app.services.rituals.calendar import list_bills
 from app.services.rooms import CachedSummary, cached_summary
+from core.investments.guardado import MovementEntry, guardado_basis, guardado_cents
+from core.investments.types import MovementKind
 from core.time.capacity import FUSO
 
 MonthState = Literal["fechado", "revisado", "importado", "sem_dado", "futuro"]
@@ -179,14 +182,43 @@ def _sum(months: list[YearMonth]) -> list[YearCategory]:
 
 
 def _saved(con: sqlite3.Connection, year: int, through: date | None) -> int | None:
+    """O que entrou nos investimentos no ano, pelos movimentos do período e não pela diferença de
+    dois resumos: arquivar uma conta no meio do ano não é retirada (revisão I1)."""
     if through is None:
         return None
-    with numeric_errors():
-        now = valuation.summary(con, on=through)
-        before = valuation.summary(con, on=date(year - 1, 12, 31))
-    if not now.accounts or now.total.guardado_cents is None:
+    start = date(year, 1, 1)
+    accounts = [
+        account
+        for account in con.execute(
+            "SELECT id,custodian,archived_at FROM account WHERE kind='investimento'"
+            " AND opening_date<=?",
+            (through.isoformat(),),
+        )
+        if account["archived_at"] is None or _local(account["archived_at"]) >= start
+    ]
+    if not accounts:
         return None
-    return now.total.guardado_cents - (before.total.guardado_cents or 0)
+    total = 0
+    for account in accounts:
+        entries = [
+            MovementEntry(
+                kind=MovementKind(row["kind"]),
+                amount_cents=row["amount_cents"],
+                posted_on=date.fromisoformat(row["posted_on"]),
+            )
+            for row in con.execute(
+                "SELECT kind,amount_cents,posted_on FROM investment_movement WHERE account_id=?",
+                (account["id"],),
+            )
+        ]
+        with numeric_errors():
+            result = guardado_cents(
+                entries, guardado_basis(account["custodian"]), since=start, until=through
+            )
+        if result.cents is None:
+            return None
+        total += result.cents
+    return total
 
 
 def _fixed_day(con: sqlite3.Connection) -> YearFixedDay | None:
@@ -290,20 +322,26 @@ def _events(con: sqlite3.Connection, year: int, through: date | None) -> list[Ye
                     list_title=row["list_title"],
                 )
             )
-    for row in con.execute(
-        "SELECT p.description,i.expected_month,i.expected_amount_cents FROM installment_purchase p"
-        " JOIN installment i ON i.purchase_id=p.id AND i.number=p.total_count"
-        " WHERE p.cancelled_at IS NULL AND i.state<>'cancelada'"
-        " AND i.expected_month BETWEEN ? AND ?",
-        (f"{year}-01", end.strftime("%Y-%m")),
-    ):
+    # Só a última parcela realizada encerra a compra; a previsão do mês não basta (revisão I2).
+    purchases = {
+        row["id"]: row
+        for row in con.execute(
+            "SELECT id,description,total_count FROM installment_purchase WHERE cancelled_at IS NULL"
+        )
+    }
+    for item in list_installments(con, f"{year}-01", end.strftime("%Y-%m")):
+        purchase = purchases.get(item.purchase_id)
+        if purchase is None or item.number != purchase["total_count"]:
+            continue
+        if item.source != "realizado":
+            continue
         events.append(
             YearEvent(
                 on=None,
-                month=row["expected_month"],
+                month=item.expected_month,
                 kind="ultima_parcela",
-                title=row["description"],
-                amount_cents=row["expected_amount_cents"],
+                title=purchase["description"],
+                amount_cents=item.obligation_cents,
             )
         )
     for row in con.execute(

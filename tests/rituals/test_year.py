@@ -279,11 +279,13 @@ def test_events_from_lists_goals_installments_and_pauses(client, db_path):
         )
         for number in range(1, 13):
             month = f"{2025 + (number + 2) // 12:04d}-{(number + 2) % 12 + 1:02d}"
-            con.execute(
+            installment = con.execute(
                 "INSERT INTO installment(purchase_id,number,expected_month,expected_amount_cents,"
                 "quality,state) VALUES(1,?,?,41000,'informado','lancada')",
                 (number, month),
-            )
+            ).lastrowid
+        paid = spend(con, "2026-03-12", -41000)
+        con.execute("UPDATE [transaction] SET installment_id=? WHERE id=?", (installment, paid))
         con.execute(
             "INSERT INTO habit(name,frequency_n,frequency_days,period_anchor,frequency_segments,"
             "start_date,created_at,updated_at) VALUES('Violão',3,7,'2026-01-05','[]',"
@@ -349,6 +351,52 @@ def test_future_last_installment_is_not_an_event_yet(client, db_path):
     assert get(client)["events"] == []
 
 
+def last_installment(con, description, month, state, *, paid=None):
+    purchase = con.execute(
+        "INSERT INTO installment_purchase(account_id,description,total_count,quality,"
+        "first_month) VALUES(1,?,1,'informado',?)",
+        (description, month),
+    ).lastrowid
+    installment = con.execute(
+        "INSERT INTO installment(purchase_id,number,expected_month,expected_amount_cents,"
+        "quality,state) VALUES(?,1,?,50000,'informado',?)",
+        (purchase, month, state),
+    ).lastrowid
+    if paid:
+        on, review = paid
+        transaction = spend(con, on, -50000, state=review)
+        con.execute(
+            "UPDATE [transaction] SET installment_id=? WHERE id=?", (installment, transaction)
+        )
+
+
+@pytest.mark.parametrize(
+    ("month", "state", "paid"),
+    [
+        ("2026-10", "prevista", None),
+        ("2026-05", "prevista", None),
+        ("2026-05", "lancada", ("2026-05-10", "pendente")),
+        ("2026-05", "lancada", ("2026-06-02", "revisado")),
+    ],
+    ids=["mes-atual", "mes-passado", "pendente", "outro-mes"],
+)
+def test_last_installment_only_counts_when_realized(client, db_path, month, state, paid):
+    # Revisão I2: previsão cujo mês chegou não prova que a compra acabou.
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        last_installment(con, "Geladeira", month, state, paid=paid)
+    assert get(client)["events"] == []
+
+
+def test_realized_last_installment_is_an_event_with_the_paid_amount(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        last_installment(con, "Geladeira", "2026-05", "lancada", paid=("2026-05-10", "revisado"))
+    assert [
+        (e["kind"], e["month"], e["title"], e["amount_cents"]) for e in get(client)["events"]
+    ] == [("ultima_parcela", "2026-05", "Geladeira", 50000)]
+
+
 def test_weekly_reviews_of_the_year(client, db_path):
     with closing(get_conn(db_path)) as con, con:
         for week, mode, finished in (
@@ -409,16 +457,17 @@ def test_log_has_no_values_or_descriptions(client, db_path, caplog):
     assert "138623" not in caplog.text and "1386,23" not in caplog.text
 
 
-def investment(con, moves):
-    con.execute(
-        "INSERT INTO account(name,kind,currency,custodian,opening_balance_cents,opening_date)"
-        " VALUES('Corretora','investimento','BRL','Inter',0,'2025-01-01')"
-    )
+def investment(con, moves, *, archived_at=None):
+    account = con.execute(
+        "INSERT INTO account(name,kind,currency,custodian,opening_balance_cents,opening_date,"
+        "archived_at) VALUES('Corretora','investimento','BRL','Inter',0,'2025-01-01',?)",
+        (archived_at,),
+    ).lastrowid
     for on, amount in moves:
         con.execute(
             "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
-            " VALUES(1,?,'entrada_de_dinheiro',?,?)",
-            (on, amount, None if amount is None else "medido"),
+            " VALUES(?,?,'entrada_de_dinheiro',?,?)",
+            (account, on, amount, None if amount is None else "medido"),
         )
 
 
@@ -428,7 +477,38 @@ def test_saved_in_year_is_what_entered_this_year(client, db_path):
     assert get(client)["saved_cents"] == 1237000
 
 
-def test_saved_in_year_is_null_when_last_year_is_unknown(client, db_path):
+def test_saved_in_year_ignores_unknown_value_of_last_year(client, db_path):
+    # Guardado no ano é o que entrou no ano; um valor desconhecido de 2025 não muda 2026.
     with closing(get_conn(db_path)) as con, con:
         investment(con, [("2025-06-10", None), ("2026-03-10", 1237000)])
+    assert get(client)["saved_cents"] == 1237000
+
+
+def test_saved_in_year_is_null_when_this_year_is_unknown(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        investment(con, [("2025-06-10", 6563000), ("2026-03-10", None), ("2026-04-10", 50000)])
+    assert get(client)["saved_cents"] is None
+
+
+def test_archiving_an_account_in_the_year_is_not_a_withdrawal(client, db_path):
+    # Revisão I1: a conta arquivada em setembro saía da soma de hoje e virava retirada fictícia.
+    with closing(get_conn(db_path)) as con, con:
+        investment(con, [("2025-06-10", 100000)], archived_at="2026-09-15T12:00:00+00:00")
+        investment(con, [])
+    assert get(client)["saved_cents"] == 0
+
+
+def test_only_account_archived_in_the_year_keeps_what_entered(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        investment(
+            con,
+            [("2025-06-10", 100000), ("2026-03-10", 40000)],
+            archived_at="2026-09-15T12:00:00+00:00",
+        )
+    assert get(client)["saved_cents"] == 40000
+
+
+def test_account_archived_before_the_year_is_left_out(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        investment(con, [("2025-06-10", 100000)], archived_at="2025-12-01T12:00:00+00:00")
     assert get(client)["saved_cents"] is None
