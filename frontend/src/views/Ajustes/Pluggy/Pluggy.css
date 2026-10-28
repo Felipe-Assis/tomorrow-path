@@ -3,3 +3,16 @@
 .pluggy select { min-width: 0; width: 100%; max-width: var(--measure); min-height: var(--target-min); padding: var(--space-2) var(--space-3); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: inherit; }
 .pluggy__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .pluggy .button { max-width: 100%; white-space: normal; }
+.pluggy [tabindex="-1"] { min-height: var(--target-min); }
+.pluggy__state { --pluggy-status: var(--status-neutral); border-left: var(--line-strong) solid var(--pluggy-status); padding: var(--space-2); background: color-mix(in srgb, var(--pluggy-status) 10%, transparent); color: var(--fg); }
+.pluggy__state--attention { --pluggy-status: var(--status-attention); }
+.pluggy__state--done { --pluggy-status: var(--status-done); }
+.pluggy__state .icon { color: var(--pluggy-status); }
+/* Aviso e fatos do draft ajustes.html, com os mesmos tokens do kit. */
+.pluggy .notice { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); max-width: var(--measure); border-left: var(--line-strong) solid var(--status-neutral); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--step--1); }
+.pluggy .notice--attention { border-left-color: var(--status-attention); }
+.pluggy .notice--attention > .icon { flex: none; color: var(--status-attention); }
+.pluggy__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--step--1); }
+.pluggy__facts dt { color: var(--fg-muted); }
+.pluggy__facts dd { margin: 0; overflow-wrap: anywhere; }
+.pluggy__disconnect { display: grid; justify-items: start; gap: var(--space-3); padding-top: var(--space-4); border-top: var(--line-width) solid var(--border); }

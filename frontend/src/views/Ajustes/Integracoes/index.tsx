@@ -24,7 +24,7 @@ export default function Integracoes({ settings }: { settings: Settings }) {
   return <section id="integracoes" className="ajustes__section" aria-labelledby="integrations-title">
     <h2 id="integrations-title">Integrações</h2>
     <div className="ajustes__map">
-      {([ ["Neste PC", ["b3", "inter"]], ["Na internet", ["google", "okx", "quotes", "band", "mcp", "weather"]] ] as const).map(([title, ids]) => <section key={title} className="ajustes__zone" aria-label={title}>
+      {([ ["Neste PC", ["b3", "inter"]], ["Na internet", ["google", "okx", "quotes", "band", "mcp", "weather", "pluggy"]] ] as const).map(([title, ids]) => <section key={title} className="ajustes__zone" aria-label={title}>
         <h3>{title}</h3><ul>{settings.integrations.filter(item => (ids as readonly string[]).includes(item.name)).map(item => <li key={item.name}><a href={`#integration-${item.name}`}>{integrationName(item.name)}</a></li>)}</ul>
       </section>)}
     </div>

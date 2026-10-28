@@ -28,6 +28,42 @@ def make_client(handler, *, clock=lambda: NOW, sleeps=None):
     )
 
 
+def test_httpx_info_never_logs_external_identifiers_or_credentials(caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="httpx")
+
+    def handler(request):
+        if request.url.path == "/auth":
+            return httpx.Response(200, json={"apiKey": "fake-log-api-key"})
+        if request.url.path.startswith("/items/"):
+            return httpx.Response(200, json={"status": "UPDATED"})
+        return httpx.Response(
+            200,
+            json={
+                "results": [],
+                "next": None
+                if "after" in request.url.params
+                else "?accountId=fake-log-account&after=fake-log-cursor",
+            },
+        )
+
+    client = make_client(handler)
+    client.item("fake-log-item")
+    client.transactions("fake-log-account", date(2026, 7, 1), date(2026, 10, 28))
+    for marker in (
+        "fake-log-item",
+        "fake-log-account",
+        "fake-log-cursor",
+        "fake-log-api-key",
+        "fake-secret",
+    ):
+        assert marker not in caplog.text
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200))) as other:
+        other.get("https://example.invalid/health")
+    assert "example.invalid/health" in caplog.text
+
+
 def test_v2_cursor_renewal_retries_same_cursor_and_never_lists_items():
     calls = []
     auth_count = 0

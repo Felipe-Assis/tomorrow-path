@@ -2,6 +2,7 @@
 
 import calendar
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -18,6 +19,16 @@ from core.money.types import TransactionKind
 
 BASE = "https://api.pluggy.ai"
 ZONE = ZoneInfo("America/Sao_Paulo")
+
+
+class _PrivateRequests(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        # O INFO do HTTPX inclui a URL completa, com IDs externos e cursores.
+        args = record.args if isinstance(record.args, tuple) else ()
+        return not any(isinstance(arg, httpx.URL) and arg.host == "api.pluggy.ai" for arg in args)
+
+
+logging.getLogger("httpx").addFilter(_PrivateRequests())
 
 
 class PluggyError(Exception):

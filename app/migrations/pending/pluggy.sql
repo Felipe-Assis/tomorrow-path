@@ -88,6 +88,8 @@ CREATE TABLE pluggy_batch (
     external_account_id TEXT NOT NULL REFERENCES pluggy_account(external_id),
     window_from TEXT NOT NULL,
     window_to TEXT NOT NULL,
+    -- A janela só reduz depois de aplicar todos os lotes da carga inicial.
+    initial_batch_ids TEXT NOT NULL DEFAULT '[]',
     bills_json TEXT NOT NULL DEFAULT '[]',
     missing_json TEXT NOT NULL DEFAULT '[]',
     before_json TEXT NOT NULL DEFAULT '{}',

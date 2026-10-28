@@ -29,7 +29,7 @@ test("Meu Pluggy mostra carregamento, erro, vazio e dados anteriores", async () 
   expect(await render("empty")).toContain("Configure até 5 bancos nos primeiros 15 dias.");
   expect(await render("stale")).toContain("Os dados do Meu Pluggy podem estar desatualizados.");
   expect(await render("connected")).toContain("Reconectar o Banco do Brasil no Meu Pluggy");
-  expect(await render("connected")).toContain("Última leitura em");
+  expect(await render("connected")).toContain("Sem atualizar desde");
   expect(await render("empty")).toContain('type="password"');
   expect(await render("empty")).not.toContain("client_secret");
 });

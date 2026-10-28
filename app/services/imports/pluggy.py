@@ -1,5 +1,6 @@
 """Meu Pluggy usa os mesmos lotes, decisões e desfazer dos arquivos (F-40)."""
 
+import calendar
 import hashlib
 import json
 import sqlite3
@@ -425,10 +426,24 @@ def synchronize(con: sqlite3.Connection, client: PluggyClient, *, force: bool) -
                 raise api_error(
                     409, "pluggy_preview_open", "Revise ou descarte a prévia antes de atualizar."
                 )
-            if account["last_fetch_at"]:
+            initial_applied = fetch_one(
+                con,
+                "SELECT 1 FROM pluggy_batch p WHERE p.external_account_id=?"
+                " AND json_array_length(p.initial_batch_ids)>0 AND NOT EXISTS ("
+                "SELECT 1 FROM json_each(p.initial_batch_ids) j LEFT JOIN import_batch b"
+                " ON b.id=j.value LEFT JOIN pluggy_batch member ON member.batch_id=b.id"
+                " WHERE b.state IS NULL OR b.state<>'committed' OR member.batch_id IS NULL"
+                " OR member.external_account_id<>p.external_account_id"
+                " OR member.initial_batch_ids<>p.initial_batch_ids)",
+                account["external_id"],
+            )
+            if initial_applied:
                 start = today - timedelta(days=90)
             else:
-                start = today.replace(year=today.year - 1, day=min(today.day, 28))
+                year = today.year - 1
+                start = today.replace(
+                    year=year, day=min(today.day, calendar.monthrange(year, today.month)[1])
+                )
             data = client.transactions(account["external_id"], start, today)
             rows = normalize_transactions(data, account["type"])
             bills = (
@@ -436,7 +451,7 @@ def synchronize(con: sqlite3.Connection, client: PluggyClient, *, force: bool) -
                 if account["type"] == "CREDIT"
                 else []
             )
-            prepared.append((account, rows, bills, start))
+            prepared.append((account, rows, bills, start, initial_applied is None))
     # Nenhuma página incompleta vira lote ou marca de desaparecimento.
     ids = []
     with write_tx(con):
@@ -449,7 +464,7 @@ def synchronize(con: sqlite3.Connection, client: PluggyClient, *, force: bool) -
             raise api_error(
                 409, "revision_conflict", "Os ajustes mudaram. Atualize antes de sincronizar."
             )
-        for account, rows, bills, start in prepared:
+        for account, rows, bills, start, initial in prepared:
             current = fetch_one(
                 con,
                 "SELECT a.account_id FROM pluggy_account a JOIN pluggy_item i "
@@ -458,7 +473,14 @@ def synchronize(con: sqlite3.Connection, client: PluggyClient, *, force: bool) -
             )
             if current is None or current["account_id"] != account["account_id"]:
                 raise api_error(409, "pluggy_mapping", "A conexão mudou. Nada foi importado.")
-            ids.extend(prepare_account(con, account, rows, bills, start, today))
+            account_batches = prepare_account(con, account, rows, bills, start, today)
+            if initial:
+                for batch_id in account_batches:
+                    con.execute(
+                        "UPDATE pluggy_batch SET initial_batch_ids=? WHERE batch_id=?",
+                        (json.dumps(account_batches), batch_id),
+                    )
+            ids.extend(account_batches)
             con.execute(
                 "UPDATE pluggy_account SET last_fetch_at=? WHERE external_id=?",
                 (now.isoformat(), account["external_id"]),
@@ -498,11 +520,12 @@ def prepare_account(
             409, "pluggy_preview_open", "Revise ou descarte a prévia antes de atualizar."
         )
     all_ids = {row.external_id for row in rows}
-    groups: dict[str | None, list[PluggyRow]] = defaultdict(list)
+    groups: dict[tuple[str | None, str | None], list[PluggyRow]] = defaultdict(list)
     for row in rows:
-        groups[row.bill_id].append(row)
+        month = row.row.posted_on.strftime("%Y-%m") if account["type"] == "BANK" else None
+        groups[row.bill_id, month].append(row)
     if not groups:
-        groups[None] = []
+        groups[None, None] = []
     missing = [
         r["transaction_id"]
         for r in con.execute(
@@ -515,7 +538,9 @@ def prepare_account(
         if r["external_id"] not in all_ids
     ]
     ids = []
-    for bill_id, entries in groups.items():
+    claimed: set[int] = set()
+    created = []
+    for (bill_id, _month), entries in groups.items():
         bill = next((bill for bill in bills if bill["id"] == bill_id), None)
         if entries and account["type"] == "CREDIT" and bill is None:
             raise PluggyError("pluggy_bill_required")
@@ -572,11 +597,19 @@ def prepare_account(
                 json.dumps(missing),
             ),
         )
-        claimed: set[int] = set()
         for number, incoming in enumerate(entries, 1):
             adjust_row(con, batch_id, number, account_id, incoming, all_ids, claimed)
         ids.append(batch_id)
-        missing = []
+        created.append(batch_id)
+    # Um substituto em outra fatura pertence à mesma rodada e continua presente.
+    for index, batch_id in enumerate(created):
+        con.execute(
+            "UPDATE pluggy_batch SET missing_json=? WHERE batch_id=?",
+            (
+                json.dumps([tx for tx in missing if tx not in claimed] if index == 0 else []),
+                batch_id,
+            ),
+        )
     return ids
 
 
@@ -668,7 +701,7 @@ def adjust_row(
             link = fetch_one(
                 con, "SELECT * FROM pluggy_link WHERE transaction_id=?", current["transaction_id"]
             )
-            if link and link["external_id"] in seen:
+            if current["transaction_id"] in claimed or (link and link["external_id"] in seen):
                 con.execute(
                     "UPDATE import_row SET "
                     "decision='nova',effect='criar',transaction_id=NULL,candidates_json='[]'"
@@ -695,6 +728,8 @@ def adjust_row(
                 "row_number=?",
                 (batch_id, number),
             )
+    if selected is not None:
+        claimed.add(selected["id"])
     batch = fetch_one(con, "SELECT competence_month FROM import_batch WHERE id=?", batch_id)
     assert batch is not None
     month = (
