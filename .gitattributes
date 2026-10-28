@@ -3,3 +3,5 @@ design-system/tomorrow-path/tokens.css text eol=lf
 design-system/tomorrow-path/fonts/*.txt text eol=lf
 frontend/src/styles/tokens.css text eol=lf
 frontend/public/fonts/*.txt text eol=lf
+# O teste da X-3 confere que o módulo do Gadgetbridge fica só com LF.
+core/integrations/gadgetbridge.py text eol=lf
