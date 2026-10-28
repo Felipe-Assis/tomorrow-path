@@ -116,8 +116,8 @@ export default function Lancamentos() {
         <Button aria-label="Próximo mês" disabled={month === "9998-12"} onClick={() => setFilters({ month: shiftMonth(month, 1) })}>›</Button>
       </div>
       <LoadState queries={[pending, everything, ledger, categories, accounts]} what="os lançamentos" staleTitle="Lançamentos desatualizados" />
-      {ready && everything.data.total === 0 && <EmptyState art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar arquivo", to: "/dinheiro/importar" }}>
-        Os lançamentos chegam pela importação do extrato ou da fatura. A leitura dos arquivos dos bancos ainda não está disponível.
+      {ready && everything.data.total === 0 && <EmptyState art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar o OFX do mês", to: `/mes/${currentMonth(new Date())}/importacao` }}>
+        O OFX do banco entra por Mês &gt; Importação.
       </EmptyState>}
       {ready && everything.data.total > 0 && <>
         {offer && <RuleOffer key={offer.key} offer={offer} names={names} onDone={(text) => {
