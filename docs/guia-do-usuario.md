@@ -4,19 +4,167 @@ Como usar o que já está pronto. O app abre em `http://127.0.0.1:8792` (como in
 [dev/rodar-e-verificar.md](dev/rodar-e-verificar.md)). Tudo fica neste PC: o banco é um arquivo local e as
 chaves ficam no cofre do Windows.
 
-Este guia cobre o tempo (Hoje, Semana, hábitos, horários e céu) e as metas e as salas. O dinheiro
-(importar extrato, fechar o mês) entra aqui com a documentação da fase 1.
+Este guia cobre o dinheiro (importar, revisar e fechar o mês, investimentos), o tempo (Hoje, Semana, hábitos,
+horários e céu), as metas e as salas.
 
 ## O que ainda não existe
 
-Duas coisas do plano ainda não estão no app. Ele funciona sem elas, e cada uma depende de um passo seu.
+Quatro coisas do plano ainda não estão no app. Ele funciona sem elas, e cada uma depende de um passo seu.
 
 | O que | Como está hoje | O que falta |
 |---|---|---|
+| CSV dos bancos | Extrato e fatura entram só em OFX. Ao importar, a tela diz "Por enquanto, só OFX. CSV e PDF dos bancos chegam com os próximos leitores." | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Os leitores de CSV por banco (WP 1.4) vêm depois, com arquivos fictícios. Você confere cada um no seu PC. |
+| Fatura do cartão em PDF | A fatura entra só em OFX, quando o banco oferece. Fatura em PDF não é lida. | O mesmo passo T-1, com as faturas em PDF. O leitor de PDF (WP 1.5) espera esses arquivos. |
 | Agenda do Google | O Hoje diz "Sem agenda conectada, o dia conta só a janela e as tarefas." Os números usam só a janela do dia e as tarefas. | Você cria o projeto no Google Cloud e o cliente OAuth desktop (passo P-G, em [04 §1.2](plan/04-integracoes.md)). Depois vem a conexão pelo app. |
-| Celular (PWA pelo Tailscale) e fila offline | O app só abre no PC. | Você instala o Tailscale no PC e no celular (passo P-T, em [dev/celular.md](dev/celular.md)). Depois vêm a instalação no celular e a fila para quando o PC estiver desligado. |
+| Celular (PWA pelo Tailscale) e fila offline | O app só abre no PC. O envio de arquivo pelo celular também espera isso. | Você instala o Tailscale no PC e no celular (passo P-T, em [dev/celular.md](dev/celular.md)). Depois vêm a instalação no celular e a fila para quando o PC estiver desligado. |
 
 Quando cada uma entrar, este guia ganha a seção dela.
+
+## Fechar o mês, passo a passo
+
+O fechamento junta tudo o que entrou no mês, deixa você conferir e guarda uma foto dos números. O alvo é fechar
+em até 15 minutos. Os arquivos reais ficam fora do repositório (em `C:/Users/Felipe/Documents/Extratos`).
+Esta seção substitui o roteiro manual de [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §1, que era só
+para medir o tempo de fechar à mão.
+
+Os caminhos abaixo são as telas do app. Mês fica na barra lateral (tecla `3`), com três abas: Calendário,
+Fechamento e Importação.
+
+1. **Baixe os arquivos do mês.** Peça sempre o mês fechado.
+
+   | Fonte | Arquivo | Como entra hoje |
+   |---|---|---|
+   | Conta e cartão do Nubank, do Inter e do Banco do Brasil | OFX do extrato, e da fatura quando o banco oferece | Mês › Importação |
+   | Conta e cartão, quando o banco só dá CSV ou PDF | CSV ou PDF | Ainda não (veja "O que ainda não existe") |
+   | B3 | Relatório Consolidado mensal, em Excel, da Área do Investidor | Dinheiro › Importar |
+   | B3, para dividendos e negociações | Relatório de Movimentação ou de Negociação, em Excel | Dinheiro › Importar |
+   | OKX | CSV de Funding History e de Trading History | Dinheiro › Importar |
+   | Inter nos EUA (DriveWealth) | Extrato mensal em PDF, que chega por e-mail | Dinheiro › Importar |
+
+   O Banco do Brasil só deixa baixar cerca de 60 dias por vez, e só no computador. Baixe todo mês para não
+   perder dias.
+
+2. **Importe o extrato ou a fatura.** Em Mês › Importação, escolha a conta, escolha o arquivo OFX e leia a
+   prévia. Nada é gravado antes de você conferir. Cada linha parecida com uma que já está no app aparece em
+   "Para conferir", e você diz "É o mesmo lançamento" ou "São lançamentos diferentes". Depois use
+   "Importar N lançamentos". Se o arquivo já foi importado, o app avisa e mostra o lote em "Últimas
+   importações". Dá para descartar a prévia ou desfazer uma importação, desde que os lançamentos dela não
+   tenham sido editados depois.
+
+3. **Importe os investimentos.** Em Dinheiro › Importar, mande o relatório da B3 (informe o mês e marque que
+   conferiu), os CSVs da OKX e o extrato da DriveWealth. Cada um tem prévia antes de gravar. Veja
+   "Investimentos" abaixo.
+
+4. **Revise os lançamentos.** Em Dinheiro › Lançamentos, a fila de revisão mostra um lançamento por vez, com a
+   categoria. Corrija a categoria quando precisar e use "Marcar como revisado", ou "Pular por agora". Ao
+   corrigir, o app oferece criar uma regra e mostra quantos lançamentos ela alcança. Em Mês › Importação, o
+   botão "Confirmar os N com categoria por regra" confirma de uma vez os que as regras já categorizaram.
+
+5. **Confira o que não é gasto.** Pagamento de fatura e transferência entre contas suas não entram nas saídas.
+   O pagamento da fatura é uma transferência, e as compras do cartão já estão na própria fatura. Estorno
+   reduz o gasto da categoria, e IOF de compra em dólar fica ligado à compra. Se o app propuser uma
+   transferência, confirme em Dinheiro › Lançamentos.
+
+6. **Veja o fechamento.** Em Mês › Fechamento, a manchete diz quanto sobrou no mês ("Sobram R$ 2.529,65 em
+   outubro."), com entradas, saídas, categorias e limites. A barra de cada categoria que passou do limite
+   mostra o excesso em texto. O que ainda falta (lançamento sem categoria, fatura sem conferir, prévia aberta)
+   aparece na lista "Falta no mês", e o botão de fechar só funciona quando ela está vazia.
+
+7. **Feche o mês.** O botão "Fechar outubro" (o nome muda com o mês) confere as contas e as faturas listadas e
+   grava o fechamento. Os números do mês passam a vir dessa foto e não mudam mais, nem quando você importa
+   outro arquivo ou o dólar muda. Se um arquivo trouxer lançamentos de um mês já fechado, eles ficam fora do
+   fechamento.
+
+8. **Reabra só se precisar.** "Reabrir" pede um motivo e libera a correção. O fechamento anterior fica no
+   histórico. Depois da correção, feche de novo.
+
+Se fechar antes do fim do mês (a fatura do Nubank fecha no dia 24), o fechamento usa só os dados conhecidos
+até aquele dia. Os investimentos entram avaliados na mesma data.
+
+## Dinheiro
+
+O dinheiro fica na barra lateral, em Dinheiro, com seis telas e Investimentos à parte.
+
+- **Contas.** Conta corrente, cartão e carteira, com o saldo e a data dele. O cartão mostra "fecha dia 24 ·
+  vence dia 1". Saldo inicial não é receita. As contas de investimento (B3, OKX, DriveWealth) ficam à parte,
+  e a importação delas exige que a conta exista antes. Arquive em vez de apagar.
+- **Lançamentos.** Todos os lançamentos do mês, com a fila de revisão e a categoria. Um lançamento novo
+  nasce "para revisar" e só entra nos totais definitivos depois de revisado. Lançar à mão é exceção, no bloco
+  "Lançar à mão" de Mês › Importação.
+- **Categorias.** Saídas e Entradas, com dois níveis (filha sob a mãe).
+- **Regras.** Uma regra põe a categoria nos lançamentos que se repetem ("Sempre que a descrição tiver "UBER",
+  usar Transporte."). Vale a primeira regra que combina, na ordem de prioridade, e nunca muda uma categoria
+  que você já revisou. A tela mostra quantos lançamentos do mês receberam categoria por regra.
+- **Limites.** Um limite por categoria e por mês. A barra diz "Restam R$ 119,78" ou "Passou R$ 212,40", com
+  ícone e texto. Defina o limite na mãe ou nas filhas do mesmo mês, nunca nos dois.
+- **Importar.** Investimentos (B3, OKX e DriveWealth). Extrato e fatura de banco entram por Mês › Importação.
+
+**Fatura, parcela e dólar.** A fatura do cartão mostra as compras, as parcelas ("3/10"), os estornos e os
+pagamentos. Parcela futura aparece como compromisso do mês, com a origem dela (informada ou estimada). Compra
+em dólar guarda o valor original, o valor em reais e a cotação. O IOF pode ser um lançamento à parte.
+
+**Contas fixas e calendário.** Em Mês › Calendário, o mês vai do dia 1 ao fim, com o ciclo da fatura marcado. A
+camada Vencimentos vem desligada. Nela você cadastra contas fixas (nome, dia do mês, valor esperado) e liga
+cada uma à saída real do mês. A conta ligada sai da cor do dia, mas continua no total gasto.
+
+**Exportar.** Em Ajustes › Exportar você baixa tudo em CSV ou XLSX. A exportação não leva chaves nem senhas.
+
+## Investimentos
+
+Investimentos mostra quanto você guardou e quanto vale hoje, mês a mês, com a origem e a data de cada
+número. O app só acompanha: não recomenda, não calcula imposto e não mostra cotação ao vivo.
+
+- **Quanto você guardou** é o dinheiro que saiu de você de verdade. Para a OKX, depósito menos saque em
+  reais. Para os EUA, os reais que saíram na remessa. Para a B3, compras menos vendas e resgates, pelo valor
+  do arquivo. Queda de preço não reduz o guardado.
+- **Quanto vale hoje** usa a posição mais recente e a cotação do último dia útil. Valor sem dado aparece como
+  "sem dado", nunca como zero. Quando a cotação é antiga, o valor vem marcado como estimado.
+- **Aplicação, resgate e remessa** são transferência entre a conta corrente e a de investimento. Nunca gasto
+  nem receita.
+- **Onde está o dinheiro.** A tela separa B3, cripto na OKX (trading, funding e staking) e a conta
+  internacional do Inter, em reais e em dólar.
+
+**B3.** Baixe na Área do Investidor o Relatório Consolidado do mês e importe em Dinheiro › Importar › Relatório
+da B3. Informe o mês e marque que conferiu: o app avisa se as datas de dentro do arquivo não batem. Reimportar
+o mesmo mês troca as posições daquele mês. Aba ausente no arquivo quer dizer "sem informação", nunca posição
+zero. O relatório de Movimentação e o de Negociação (também em Excel) trazem dividendos e compras e vendas do
+ano. A prévia diz que anos serão substituídos ("Substituir 2026"), e as posições mensais, os lançamentos
+manuais e os outros anos ficam como estão. Direito e recibo de subscrição, contrato futuro e linha sem
+cadastro correspondente não entram, e a prévia diz por quê.
+
+**OKX por arquivo.** Importe o CSV de Funding History e o de Trading History em Dinheiro › Importar. Arquivos
+que se sobrepõem não duplicam nada. Depósito ou saque de cripto muda a quantidade, mas não o guardado, com o
+aviso "entrada sem valor em reais". Rendimento de staking aparece à parte, somado por dia e moeda.
+
+**OKX pela API.** Em Ajustes › OKX você conecta uma chave só de leitura (chave, segredo e passphrase). Os três
+ficam no cofre do Windows, e o app recusa uma chave que não seja exatamente `read_only`. Depois de conectar,
+apague as linhas da OKX do `.env`. A atualização vem uma vez por dia e também pelo botão "Atualizar agora".
+Sem rede, o app mantém a última leitura e mostra "Sem atualização desde" a data. Se a soma da carteira
+diferir mais de 2% da avaliação da própria OKX, ele avisa.
+
+**Inter nos EUA (DriveWealth).** Importe o extrato mensal em PDF em Dinheiro › Importar › Extrato da
+DriveWealth. A prévia mostra o resumo do extrato, a soma das posições e a diferença, e você aceita a
+diferença antes de importar. Para cada ativo novo, a prévia pergunta se é ação, ETF ou REIT. Em Investimentos
+você informa uma vez o custo inicial das posições vindas da Apex ("Informar custo inicial"), que fica marcado
+como estimado. Sem o extrato, "Informar saldo" guarda o saldo em dólar e a PTAX de venda à mão.
+
+**Cotações.** Em Ajustes › Cotações, a chave do Tiingo (fechamento diário de ações e ETFs dos EUA) fica no
+cofre. A PTAX de venda, do Banco Central, não precisa de chave. O Alpha Vantage pode entrar como reserva. Fim de
+semana não tem pregão nem PTAX, então vale o último dia útil, sempre com a data.
+
+**Reserva de emergência.** Em Metas, a reserva se liga aos investimentos (veja "Reserva de emergência ligada
+aos investimentos"). A meta também pode ser dividida entre mais de uma fonte.
+
+## Banco pelo Meu Pluggy (opcional)
+
+Em Ajustes › Meu Pluggy você pode ligar o Meu Pluggy como fonte opcional de contas e cartões, no lugar de
+baixar o arquivo. Vem desligado. Você precisa do Client ID, do Client Secret (guardado no cofre do Windows) e
+do código da conexão de cada banco (Item ID), e dá para ligar até 5 bancos. A busca roda ao abrir o app quando
+a última passou de 12 h, e pelo botão "Atualizar pelo Meu Pluggy". O que chega entra como prévia, que você continua em
+Mês › Importação, em "Últimas importações", e só vira lançamento depois de confirmado, como num arquivo. Um lançamento que sumiu do
+banco fica marcado, e você escolhe "Manter lançamento" ou "Apagar lançamento". Se o banco parar de
+atualizar, o app diz desde quando. Os lançamentos já importados continuam no app. Por enquanto, só em reais, e o sinal de crédito do
+cartão ainda não foi conferido com dados reais.
 
 ## Hoje
 
