@@ -16,10 +16,10 @@ export type ListDetail = components["schemas"]["ListDetail"];
 export type ListItem = components["schemas"]["ListItem"];
 export type Domain = FiniteList["domain"];
 
-export const DOMAINS: Record<Domain, { label: string; icon: GoalIconName; plural: string }> = {
-  filme: { label: "Filmes", icon: "filme", plural: "filmes" },
-  serie: { label: "Séries", icon: "serie", plural: "séries" },
-  curso: { label: "Cursos", icon: "curso", plural: "cursos" },
+export const DOMAINS: Record<Domain, { label: string; icon: GoalIconName; plural: string; none: string }> = {
+  filme: { label: "Filmes", icon: "filme", plural: "filmes", none: "Nenhum filme ainda" },
+  serie: { label: "Séries", icon: "serie", plural: "séries", none: "Nenhuma série ainda" },
+  curso: { label: "Cursos", icon: "curso", plural: "cursos", none: "Nenhum curso ainda" },
 };
 
 /** O estado do item no nome de cada lista: "Visto", "Vendo", "Encerrada", "Quero ver". */

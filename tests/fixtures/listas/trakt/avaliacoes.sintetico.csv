@@ -1,0 +1,4 @@
+rated_at,type,title,year,trakt_rating,trakt_id,imdb_id
+2026-03-01T10:00:00.000Z,movie,Filme Exemplo Seis,1980,8,5001,tt0000301
+2026-03-02T10:00:00.000Z,show,Série Exemplo Três,2010,9,5002,tt0000302
+2026-03-03T10:00:00.000Z,episode,Episódio Exemplo Dois,2010,7,5003,

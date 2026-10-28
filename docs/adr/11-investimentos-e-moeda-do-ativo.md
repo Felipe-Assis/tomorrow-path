@@ -124,3 +124,12 @@ Uma mudança na data ou nos dados depois da revisão exige revisar novamente ant
 - B3: fundo sem classe clara entra como "outro" e a prévia pede a classificação.
 - B3: uma aba ausente no arquivo significa "sem informação", nunca posição zero.
 
+## Ajuste de 28/10/2026 (WP 3.9)
+
+O guardado de uma meta ligada à carteira usa o `applied_cents` do par conta–ativo quando todas as partes da
+posição o trazem. Sem ele, usa os movimentos daquele par, com as regras do item 3 acima. Depósito de conta sem
+ativo não é dividido entre ativos. Se a cobertura é incompleta, ou o valor sairia negativo por histórico
+faltando, a meta não inventa progresso zero: mantém a última observação, com a data. A comparação do mês
+exige posição do par no mês consultado e no anterior; sem as duas, o guardado do mês é `null`
+("sem dado"). Queda de preço nunca reduz o guardado. O alvo da reserva de emergência passou de uma coluna
+de Ajustes para a meta "Reserva de emergência".

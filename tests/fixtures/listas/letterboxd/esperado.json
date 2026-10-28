@@ -1,0 +1,4 @@
+{
+  "watchlist.sintetico.csv": {"source": "letterboxd", "filme": ["https://boxd.it/ex01", "https://boxd.it/ex02", "https://boxd.it/ex03"], "serie": [], "ignorados": 0, "vistos": 0},
+  "diary.sintetico.csv": {"source": "letterboxd", "filme": ["https://boxd.it/ex01", "https://boxd.it/ex02"], "serie": [], "ignorados": 0, "vistos": 2}
+}

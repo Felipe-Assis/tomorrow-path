@@ -31,6 +31,7 @@ _MIGRATIONS = [
     (22, _PENDING / "gadgetbridge.sql"),
     (23, _PENDING / "month_close.sql"),
     (24, _PENDING / "mcp.sql"),
+    (25, _PENDING / "list_import.sql"),
 ]
 
 
