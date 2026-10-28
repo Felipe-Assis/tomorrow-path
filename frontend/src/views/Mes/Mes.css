@@ -1,0 +1,96 @@
+/* Fechamento e Importação do Mês: composição dos drafts mes-fechamento.html e mes-importacao.html
+   (D7, iteração 6); segmentado de links, passos e próximo passo empilhado de ui-kit.css. */
+
+/* --- Visões do mês (ui-kit, ".segmented--nav") ---------------------------------------------- */
+.month-nav { display: inline-flex; flex-wrap: wrap; max-width: 100%; margin: 0 0 var(--space-4); padding: var(--space-1); gap: var(--space-1); border: var(--line-width) solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.month-nav .segmented__option { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); padding: 0 var(--space-3); border-radius: var(--radius-sm); color: var(--fg); text-decoration: none; }
+.month-nav .segmented__option .icon { width: 18px; height: 18px; color: var(--fg-muted); }
+.month-nav .segmented__option:hover { background: var(--surface-3); }
+.month-nav .segmented__option[aria-current="page"] { background: var(--accent-wash); box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent); font-weight: var(--weight-semibold); }
+.month-nav .segmented__option[aria-current="page"] .icon { color: var(--accent); }
+
+/* --- Fechamento ---------------------------------------------------------------------------- */
+.closing-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(290px, 1fr); gap: var(--space-5); align-items: start; }
+.closing-sheet { display: grid; gap: var(--space-2); }
+.month-banner { position: relative; height: 96px; overflow: hidden; margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-3); background: var(--surface-2); }
+.month-banner__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; filter: brightness(var(--arte-brilho)); }
+.closing-sheet__label { color: var(--fg-muted); font-size: var(--step--1); }
+.closing-sheet__surplus { font-family: var(--font-display); font-size: var(--step-6); font-weight: var(--weight-medium); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.closing-sheet__flow { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-size: var(--step--1); }
+.closing-sheet__flow b { margin-left: var(--space-1); font-weight: var(--weight-medium); }
+.category-bar { display: flex; gap: 3px; height: 42px; margin: var(--space-5) 0 var(--space-3); }
+.category-bar__seg { flex-basis: 0; min-width: 3px; background: var(--cat, var(--border-strong)); border-radius: var(--radius-sm); }
+/* Passou do limite: hachura sobre a cor, com o texto "passou do limite" na legenda (cor nunca sozinha). */
+.category-bar__seg--over { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--surface) 5px 7px), var(--cat, var(--border-strong)); box-shadow: inset 0 0 0 var(--line-width) var(--fg); }
+.category-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-5); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.category-key li { display: grid; gap: 2px; padding-left: var(--space-2); border-left: var(--space-1) solid var(--cat, var(--border-strong)); overflow-wrap: anywhere; }
+.category-key__over { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); }
+.category-key__over .icon { width: 16px; height: 16px; color: var(--status-attention); }
+.month-alerts { display: grid; gap: var(--space-2); margin: var(--space-4) 0 0; padding: var(--space-3) 0 0; list-style: none; border-top: var(--line-width) solid var(--border); }
+.month-alerts li { display: flex; align-items: flex-start; gap: var(--space-2); overflow-wrap: anywhere; }
+.month-alerts .icon { flex: none; width: 20px; height: 20px; color: var(--status-attention); }
+.closing-next { display: grid; gap: var(--space-3); }
+.closing-next.next-step--stacked { align-items: stretch; }
+.closing { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.closing__step { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2); border: var(--line-width) dashed var(--border-strong); border-radius: var(--radius-full); font-size: var(--step--1); color: var(--fg); }
+.closing__step .icon { width: 18px; height: 18px; flex: none; }
+.closing__step--done { border-style: solid; border-color: var(--fg); }
+.closing__step[aria-current="step"] { border: var(--line-strong) solid var(--accent); background: var(--accent-wash); font-weight: var(--weight-semibold); }
+.closing-pending { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.closing-pending li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.month-support { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin-top: var(--space-5); font-size: var(--step--1); }
+.month-support [data-cat] { padding-left: var(--space-2); border-left: var(--space-1) solid var(--cat, var(--border-strong)); }
+.closing-calc { margin-top: var(--space-4); font-size: var(--step--1); }
+.closing-calc p { max-width: var(--measure); margin-top: var(--space-2); }
+.closing-calc > summary .icon, .manual-entry > summary .icon, .import-read > summary .icon { width: 16px; height: 16px; }
+.closing-calc[open] > summary .icon, .manual-entry[open] > summary .icon, .import-read[open] > summary .icon { transform: rotate(90deg); }
+.closing-refresh { justify-self: start; margin-top: var(--space-4); }
+.closing-next .money-status { font-size: var(--step--1); }
+.review-sheet__title { margin: 0; font-family: var(--font-display); font-size: var(--step-2); font-weight: var(--weight-medium); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+
+/* --- Importação ---------------------------------------------------------------------------- */
+.month-import { display: grid; gap: var(--space-5); }
+.import-preview { display: grid; gap: var(--space-3); }
+.import-preview__counts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--step--1); }
+.import-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.import-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); font-size: var(--step--1); }
+.import-row--check { padding: var(--space-3); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
+.import-row__date { color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.import-row__text { overflow-wrap: anywhere; font-weight: var(--weight-medium); }
+.import-row__amount { white-space: nowrap; font-weight: var(--weight-semibold); }
+.import-row__state { color: var(--fg-muted); }
+.import-row__note, .import-row .review__actions { grid-column: 2 / -1; }
+.manual-entry > form { margin-top: var(--space-3); }
+.manual-entry__kind { display: grid; gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
+.manual-entry__kind legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--step--1); font-weight: var(--weight-medium); }
+.import-batches > ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.import-batches li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-bottom: var(--line-width) solid var(--border); }
+.import-batches__text { display: grid; gap: var(--space-1); flex: 1 1 14rem; min-width: 0; }
+.import-batches__name { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.import-batches__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.import-batches h2, .import-links h2 { font-size: var(--step-1); }
+.import-links { justify-items: start; }
+
+/* Uma coluna: o próximo passo vem antes da folha, como no Calendário. */
+@media (max-width: 1279px) {
+  .closing-layout { grid-template-columns: minmax(0, 1fr); }
+  .closing-next { order: -1; }
+}
+@media (max-width: 1023px) {
+  .month-banner { margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3); }
+}
+/* Celular: segmentado em linha de opções iguais (ui-kit), folha sem moldura e alvos de 44 px. */
+@media (max-width: 719px) {
+  .month-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  .month-nav .segmented__option { flex-direction: column; justify-content: center; gap: 2px; padding: var(--space-1) 2px; font-size: var(--step--1); text-align: center; }
+  .closing-layout { gap: var(--space-4); }
+  .closing-sheet.stage__frame { padding: var(--space-3); }
+  .month-banner { height: 72px; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-3); }
+  .closing-sheet__surplus { font-size: var(--step-5); }
+  .category-bar { height: 32px; margin: var(--space-4) 0; }
+  .category-key { grid-template-columns: minmax(0, 1fr); }
+  .closing-next .next-step__actions .button, .import-batches__actions .button { flex: 1 1 100%; }
+  .import-row { grid-template-columns: 3rem minmax(0, 1fr) auto; }
+  .import-row > .status-pill, .import-row__state { grid-column: 2 / -1; justify-self: start; }
+  .import-row__note, .import-row .review__actions { grid-column: 1 / -1; }
+}
