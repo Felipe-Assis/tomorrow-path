@@ -261,3 +261,53 @@ def test_subscription_never_infers_an_underlying_asset(product):
     assert doc.rows == ()
     assert doc.warnings == ("b3_right_ignored",)
     assert doc.skipped_rows[0].code == "b3_right_ignored"
+
+
+@pytest.mark.parametrize("kind", ["movimentacao", "negociacao"], ids=["mov", "neg"])
+@pytest.mark.parametrize("symbol", ["ABCD1", "ABCD2", "ABCD9", "ABCD10", "ABCD1F", "ABCD10F"])
+def test_traded_subscription_codes_are_skipped_independently_of_event(kind, symbol):
+    sheets = tables(kind)
+    name, rows = next(iter(sheets.items()))
+    row = list(rows[1])
+    if kind == "movimentacao":
+        row[2], row[3], row[7] = "Transferência - Liquidação", f"{symbol} - Sintética", 10
+    else:
+        row[5] = symbol
+    doc = parse(kind, {name: [rows[0], [None] * len(row), row]})
+    assert doc.rows == ()
+    assert doc.warnings == ("b3_right_ignored",)
+    assert [(issue.line, issue.code) for issue in doc.skipped_rows] == [(3, "b3_right_ignored")]
+
+
+@pytest.mark.parametrize("kind", ["movimentacao", "negociacao"], ids=["mov", "neg"])
+@pytest.mark.parametrize("symbol", ["WXYZ12", "WXYZ13F", "WXYZ30"])
+def test_ambiguous_fund_code_requires_existing_asset_before_import(con, kind, symbol):
+    sheets = tables(kind)
+    name, rows = next(iter(sheets.items()))
+    row = list(rows[1])
+    if kind == "movimentacao":
+        row[2], row[3], row[7] = "Transferência - Liquidação", f"{symbol} - Sintética", 10
+    else:
+        row[5] = symbol
+    doc = parse(kind, {name: [rows[0], row]})
+    prepared = b3.prepare_document(con, account_id=1, document=doc)
+    assert prepared.rows == ()
+    assert prepared.warnings == ("b3_asset_mapping_required",)
+    assert [(issue.line, issue.code) for issue in prepared.skipped_rows] == [
+        (2, "b3_asset_mapping_required")
+    ]
+    assert commit(con, doc).movements == 0
+    assert count(con) == 0
+    con.execute(
+        "INSERT INTO asset(name,kind,market,quote_currency,price_source,symbol)"
+        " VALUES ('Fundo já conferido','outro','b3','BRL','b3-consolidado',?)",
+        (symbol.removesuffix("F"),),
+    )
+    con.commit()
+    prepared = b3.prepare_document(con, account_id=1, document=doc)
+    assert prepared.skipped_rows == ()
+    assert prepared.rows[0].asset.name == "Fundo já conferido"
+    result = commit(con, doc)
+    assert result.assets_created == 0
+    assert result.movements == 1
+    assert count(con) == 1

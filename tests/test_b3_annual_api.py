@@ -91,6 +91,45 @@ def test_annual_negotiation_upload_warns_future_and_reimport_does_not_duplicate(
         assert confirm(client, "b3", doc, content=content).json()["movements"] == 2
 
 
+@pytest.mark.parametrize("kind", ["movimentacao", "negociacao"], ids=["mov", "neg"])
+def test_traded_right_and_receipt_warn_per_line_without_importing_assets_or_guardado(client, kind):
+    from tests.test_b3_annual import tables
+
+    workbook = Workbook()
+    sheet = workbook.active
+    name, rows = next(iter(tables(kind).items()))
+    sheet.title = name
+    sheet.append(rows[0])
+    for symbol in ("ABCD1", "ABCD10"):
+        row = list(rows[1])
+        if kind == "movimentacao":
+            row[2], row[3], row[7] = "Transferência - Liquidação", f"{symbol} - Sintética", 10
+        else:
+            row[5] = symbol
+        sheet.append(row)
+    content = BytesIO()
+    workbook.save(content)
+    workbook.close()
+    doc = upload(client, content=content.getvalue()).json()
+    assert doc["movements"] == []
+    assert doc["warnings"] == ["b3_right_ignored"]
+    assert doc["skipped_rows"] == [
+        {"line": 2, "code": "b3_right_ignored"},
+        {"line": 3, "code": "b3_right_ignored"},
+    ]
+    result = confirm(client, "b3", doc, content=content.getvalue())
+    assert result.status_code == 200
+    assert result.json()["assets_created"] == 0
+    with closing(get_conn(client.app.state.settings.app_db_path)) as con:
+        assert (
+            con.execute("SELECT count(*) FROM asset WHERE symbol IN ('ABCD1','ABCD10')").fetchone()[
+                0
+            ]
+            == 0
+        )
+        assert con.execute("SELECT count(*) FROM investment_movement").fetchone()[0] == 0
+
+
 def test_mapping_change_since_preview_requires_new_preview(client):
     content = annual_bytes("movimentacao")
     doc = upload(client, content=content).json()

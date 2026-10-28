@@ -116,6 +116,8 @@ def listed_asset(product: str) -> AssetRef | None:
     if re.fullmatch(r"[A-Z]{4}[0-9]{1,2}F?", symbol):
         symbol = symbol.removesuffix("F")
         kind = AssetKind.acao if symbol[-1] in "345678" and len(symbol) == 5 else AssetKind.outro
+        if re.fullmatch(r"[A-Z]{4}(?:[129]|10)", symbol):
+            kind = AssetKind.direito
         return AssetRef(
             product, kind, Market.b3, QuoteCurrency.BRL, PriceSource.b3_consolidado, symbol=symbol
         )
@@ -158,6 +160,10 @@ def parse_movimentacao(
                 skipped.append(B3Issue(line, "b3_right_ignored"))
                 continue
             asset = listed_asset(product)
+            if asset is not None and asset.kind == AssetKind.direito:
+                warnings.add("b3_right_ignored")
+                skipped.append(B3Issue(line, "b3_right_ignored"))
+                continue
             if asset is None:
                 warnings.add("b3_future_ignored")
                 skipped.append(B3Issue(line, "b3_future_ignored"))

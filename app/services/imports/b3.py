@@ -5,6 +5,7 @@ Nome original, Conta e Número de Contrato nunca são persistidos.
 """
 
 import posixpath
+import re
 import sqlite3
 from dataclasses import replace
 from datetime import date
@@ -215,14 +216,30 @@ def prepare_document(
             warnings.add("b3_liquidation_ignored")
             issues.append(B3Issue(line, "b3_liquidation_ignored"))
             continue
-        if row.asset is not None and row.asset.kind in {AssetKind.renda_fixa, AssetKind.tesouro}:
-            ref = row.asset
+        ref = row.asset
+        code_mapping = (
+            ref is not None
+            and ref.kind == AssetKind.outro
+            and ref.symbol is not None
+            and re.fullmatch(r"[A-Z]{4}(?:1[2-9]|2[0-9]|30)", ref.symbol) is not None
+        )
+        if ref is not None and (
+            code_mapping or ref.kind in {AssetKind.renda_fixa, AssetKind.tesouro}
+        ):
             # O anual não traz ISIN, indexador ou vencimento. Não invente esses campos.
-            candidates = con.execute(
-                "SELECT * FROM asset WHERE market='b3' AND kind=? AND quote_currency='BRL'"
-                " AND archived_at IS NULL AND (name=? OR name=?)",
-                (ref.kind, ref.name, ref.name.removeprefix("CDB - ").removeprefix("LIG - ")),
-            ).fetchall()
+            if code_mapping:
+                # Finais 12–30 podem ser cotas ou recibos; só o código já cadastrado resolve.
+                candidates = con.execute(
+                    "SELECT * FROM asset WHERE market='b3' AND quote_currency='BRL'"
+                    " AND archived_at IS NULL AND symbol=? AND kind NOT IN ('direito','futuro')",
+                    (ref.symbol,),
+                ).fetchall()
+            else:
+                candidates = con.execute(
+                    "SELECT * FROM asset WHERE market='b3' AND kind=? AND quote_currency='BRL'"
+                    " AND archived_at IS NULL AND (name=? OR name=?)",
+                    (ref.kind, ref.name, ref.name.removeprefix("CDB - ").removeprefix("LIG - ")),
+                ).fetchall()
             if len(candidates) != 1:
                 code = "b3_asset_mapping_required" if not candidates else "b3_asset_ambiguous"
                 warnings.add(code)

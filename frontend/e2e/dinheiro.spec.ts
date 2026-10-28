@@ -424,7 +424,7 @@ test("importar: bancos ainda não disponíveis, B3 com prévia, mês confirmado 
   await page.getByRole("radio", { name: /Extrato ou fatura do banco/ }).check();
   await expect(page.getByRole("region", { name: "Arquivo" })).toContainText("ainda não está disponível");
   await expect(page.getByRole("region", { name: "Arquivo" }).getByRole("button")).toHaveCount(0);
-  await page.getByRole("radio", { name: /Relatório mensal da B3/ }).check();
+  await page.getByRole("radio", { name: /Relatório da B3/ }).check();
   await page.getByLabel("Mês do relatório").fill("2026-10");
   await page.getByLabel("Arquivo do relatório").setInputFiles({ name: "relatorio.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("planilha fictícia") });
   await page.getByRole("button", { name: "Ver a prévia" }).click();
@@ -453,6 +453,82 @@ test("importar: bancos ainda não disponíveis, B3 com prévia, mês confirmado 
   await page.getByRole("button", { name: "Importar o arquivo da OKX" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Arquivo da OKX importado.");
   await expect(page.getByText("12 movimentos no histórico da OKX.")).toBeVisible();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const report of [
+    { parser: "b3-movimentacao-v1", years: [2026], period: "2026", precedence: "Os proventos do consolidado desses anos serão substituídos pelos deste relatório." },
+    { parser: "b3-negociacao-v1", years: [2022, 2026], period: "2022 e 2026", precedence: "As liquidações de compras e vendas desses anos dão lugar às negociações deste relatório." },
+  ]) {
+    test(`regressão X-1: prévia anual ${report.parser} confirma anos e linhas pendentes (${theme})`, async ({ page }, info) => {
+      const writes = await mockMoney(page);
+      await page.route("**/api/settings", (route) => route.fulfill({ json: { ...investmentSettings, theme } }));
+      await page.route("**/api/investments/imports/b3/preview?**", (route) => route.fulfill({ json: {
+        ...b3Preview, parser_version: report.parser, month: "2025-09", years: report.years,
+        positions: [], prices: [], requires_confirmation: true,
+        warnings: ["b3_asset_mapping_required", "b3_asset_ambiguous", "b3_right_ignored", "b3_future_ignored", "b3_liquidation_ignored"],
+        skipped_rows: [
+          { line: 6, code: "b3_asset_mapping_required" }, { line: 7, code: "b3_asset_ambiguous" },
+          { line: 8, code: "b3_right_ignored" }, { line: 9, code: "b3_future_ignored" },
+          { line: 10, code: "b3_liquidation_ignored" },
+        ],
+      } }));
+      await page.goto("/dinheiro/importar");
+      await page.getByLabel("Mês do relatório").fill("2025-09");
+      await page.getByLabel("Arquivo do relatório").setInputFiles({ name: "anual.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("planilha sintética") });
+      await page.getByRole("button", { name: "Ver a prévia" }).click();
+      const confirm = page.getByRole("button", { name: `Substituir ${report.period}`, exact: true });
+      await expect(confirm).toBeVisible();
+      await expect(page.getByText(report.precedence, { exact: true })).toBeVisible();
+      await expect(page.getByText("As posições mensais serão preservadas.", { exact: true })).toBeVisible();
+      const skipped = page.getByRole("table", { name: "Linhas não importadas" });
+      await expect(skipped.getByRole("row")).toHaveCount(6);
+      await expect(skipped.getByRole("row").filter({ hasText: "Sem cadastro correspondente" })).toContainText("6");
+      await expect(skipped.getByRole("row").filter({ hasText: "Mais de um cadastro" })).toContainText("7");
+      await expect(skipped).toContainText("Direito ou recibo de subscrição");
+      await expect(skipped).toContainText("Contrato futuro");
+      await expect(skipped).toContainText("Liquidação já coberta pela Negociação");
+      await expect(skipped.getByText(/Importe o consolidado mensal para cadastrar o ativo/)).toBeVisible();
+      await expect(page.getByLabel("O relatório é de setembro de 2025")).toHaveCount(0);
+      await confirm.click();
+      const checkbox = page.getByRole("checkbox", { name: `Substituir os movimentos de ${report.period} nesta conta`, exact: true });
+      await expect(checkbox).toBeFocused();
+      expect(writes.filter((w) => w.path.includes("/confirm"))).toHaveLength(0);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`b3-anual-${report.parser}-${theme}.png`), fullPage: true });
+      await checkbox.check();
+      await confirm.click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Relatório de ${report.period} importado.`);
+      const confirmed = writes.filter((w) => w.path.includes("/confirm"));
+      expect(confirmed).toHaveLength(1);
+      expect(confirmed[0].path).toContain(`preview_sha256=${"a".repeat(64)}`);
+    });
+  }
+}
+
+test("regressão X-1: nova prévia anual exige confirmar o alcance de novo", async ({ page }) => {
+  const writes = await mockMoney(page);
+  let year = 2026;
+  await page.route("**/api/investments/imports/b3/preview?**", (route) => route.fulfill({ json: {
+    ...b3Preview, parser_version: "b3-negociacao-v1", years: [year], positions: [], prices: [],
+  } }));
+  await page.route("**/api/investments/imports/b3/confirm?**", (route) => {
+    writes.push({ method: "POST", path: route.request().url(), body: null });
+    return route.fulfill({ headers: { "x-mock-status": "409" }, json: { code: "investment_preview_changed", message: "O arquivo ou os dados mudaram. Confira uma nova prévia." } });
+  });
+  await page.goto("/dinheiro/importar");
+  await page.getByLabel("Arquivo do relatório").setInputFiles({ name: "anual.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("planilha sintética") });
+  await page.getByRole("button", { name: "Ver a prévia" }).click();
+  await page.getByRole("checkbox", { name: "Substituir os movimentos de 2026 nesta conta", exact: true }).check();
+  await page.getByRole("button", { name: "Substituir 2026", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Confira uma nova prévia");
+  year = 2027;
+  await page.getByRole("button", { name: "Ver a prévia" }).click();
+  await expect(page.getByRole("checkbox", { name: "Substituir os movimentos de 2027 nesta conta", exact: true })).not.toBeChecked();
+  await page.getByRole("button", { name: "Substituir 2027", exact: true }).click();
+  await expect(page.getByText("Confirme a substituição dos movimentos de 2027 nesta conta.", { exact: true })).toBeVisible();
+  expect(writes.filter((w) => w.path.includes("/confirm"))).toHaveLength(1);
 });
 
 for (const screen of screens) {

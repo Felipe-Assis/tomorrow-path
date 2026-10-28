@@ -14,7 +14,7 @@ from core.imports.b3_movimentacao import (
     normalized_institution,
 )
 from core.imports.investment_rows import MovementRow
-from core.investments.types import BrlQuality, MovementKind
+from core.investments.types import AssetKind, BrlQuality, MovementKind
 
 HEADERS = (
     "Data do Negócio",
@@ -53,6 +53,9 @@ def parse_negociacao(sheets: Mapping[str, Sequence[Sequence[object]]]) -> Parsed
             asset = listed_asset(product)
             if asset is None or asset.symbol is None:
                 raise B3Error("b3_asset_unsupported")
+            if asset.kind == AssetKind.direito:
+                skipped.append(B3Issue(line, "b3_right_ignored"))
+                continue
             quantity = _number(row["Quantidade"])
             price = _number(row["Preço"])
             amount = _cents(row["Valor"])
@@ -96,7 +99,7 @@ def parse_negociacao(sheets: Mapping[str, Sequence[Sequence[object]]]) -> Parsed
         return ParsedAnnualDocument(
             tuple(rows),
             None,
-            ("b3_future_ignored",) if skipped else (),
+            tuple(sorted({issue.code for issue in skipped})),
             False,
             not source,
             namespace="b3-negociacao",
