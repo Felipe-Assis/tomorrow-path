@@ -171,8 +171,7 @@ def test_manual_reviewed_voided_transfer_and_closed_month_are_not_applied(client
         con.execute(
             "UPDATE [transaction] SET kind = 'transferencia' WHERE id = ?", (transfer["id"],)
         )
-        con.execute("CREATE TABLE month_close (month TEXT PRIMARY KEY, state TEXT)")
-        con.execute("INSERT INTO month_close VALUES ('2026-09', 'fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES ('2026-09', 'fechado')")
     saved = rule(client, cat)
     assert post(client, f"{URL}/preview", {"rule_id": saved["id"]}, 200)["total"] == 0
     for tx in (manual, voided, transfer, closed):

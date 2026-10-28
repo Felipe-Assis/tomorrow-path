@@ -473,8 +473,7 @@ def test_unlink_also_respects_invoice_competence_closed_month(client, db_path, i
             == 204
         )
     with closing(get_conn(db_path)) as con, con:
-        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY,state TEXT)")
-        con.execute("INSERT INTO month_close VALUES('2026-11','fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES('2026-11','fechado')")
     assert (
         client.put(
             url,
