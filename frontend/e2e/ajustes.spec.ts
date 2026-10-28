@@ -557,7 +557,6 @@ test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) 
   await expect(section.getByRole("alert")).toHaveCount(0);
 });
 
-<<<<<<< HEAD
 test("sugestão de categoria pelo modelo local aparece desligada por padrão", async ({ page }) => {
   await page.goto("/ajustes");
   const section = page.getByRole("region", { name: "Sugestão de categoria" });
@@ -575,7 +574,7 @@ test("sugestão de categoria ligada mostra endereço, modelo e que nada sai do P
   await expect(section).toContainText("http://127.0.0.1:11434");
   await expect(section).toContainText("modelo-sintetico");
   await expect(section).toContainText("Nada sai deste PC");
-=======
+
 test("Cotações mostra a leitura atrasada no cartão de Integrações", async ({ page }) => {
   await page.route("**/api/settings", async route => {
     const response = await route.fetch();
@@ -660,5 +659,4 @@ test("Cotações deixa a chave e a reserva junto da fonte e explica a falta da c
   const ptax = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Banco Central · PTAX de venda", exact: true }) });
   await expect(ptax.getByText("Sem chave.", { exact: true })).toBeVisible();
   await expect(ptax.locator("form")).toHaveCount(0);
->>>>>>> main
 });
