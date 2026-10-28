@@ -1,0 +1,18 @@
+{
+  "devices": [
+    {"id": 1, "name": "Pulseira de teste A", "identifier": "00:00:00:00:00:01"},
+    {"id": 2, "name": "Pulseira de teste B", "identifier": "00:00:00:00:00:02"}
+  ],
+  "sessions": [
+    {"device_id": 1, "bed": "2026-10-20T23:30:00-03:00", "wake": "2026-10-21T06:30:00-03:00", "total": 420, "deep": 90, "light": 250, "rem": 60, "awake": 20},
+    {"device_id": 1, "bed": "2026-10-21T23:45:00-03:00", "wake": "2026-10-22T07:00:00-03:00", "total": 435, "deep": 80, "light": 270, "rem": 70, "awake": 15},
+    {"device_id": 1, "bed": "2026-10-22T14:00:00-03:00", "wake": "2026-10-22T15:00:00-03:00", "total": 60, "deep": 10, "light": 50, "rem": 0, "awake": 0},
+    {"device_id": 1, "bed": "2026-10-24T00:30:00-03:00", "wake": "2026-10-24T05:30:00-03:00", "total": 300, "deep": 60, "light": 180, "rem": 50, "awake": 10},
+    {"device_id": 2, "bed": "2026-10-23T23:00:00-03:00", "wake": "2026-10-24T06:00:00-03:00", "total": 420, "deep": 70, "light": 260, "rem": 80, "awake": 10}
+  ],
+  "esperado_aparelho_1": [
+    {"wake_date": "2026-10-21", "bed_at": "2026-10-20T23:30:00-03:00", "wake_at": "2026-10-21T06:30:00-03:00", "asleep_min": 400},
+    {"wake_date": "2026-10-22", "bed_at": "2026-10-21T23:45:00-03:00", "wake_at": "2026-10-22T07:00:00-03:00", "asleep_min": 420},
+    {"wake_date": "2026-10-24", "bed_at": "2026-10-24T00:30:00-03:00", "wake_at": "2026-10-24T05:30:00-03:00", "asleep_min": 290}
+  ]
+}
