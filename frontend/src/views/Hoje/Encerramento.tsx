@@ -12,7 +12,7 @@ import type { components } from "../../api/types";
 import { useHabits } from "../Tempo/Habitos/api";
 import { AreaChip } from "./Glyph";
 import { refreshDay, reopenDay, saveClose, useClose, useNow, useToday, type CloseIn } from "./api";
-import { addDays, closeHeadline, formatMinutes, hm, shortDate, type CloseOut, type TodayTask } from "./model";
+import { addDays, closeHeadline, formatMinutes, hm, MOODS, shortDate, type CloseOut, type Mood, type TodayTask } from "./model";
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
 import { AgendaFoot, Loading, StaleNote, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
 import { Habits } from "./Support";
@@ -172,6 +172,11 @@ export default function Encerramento() {
     if (result) setSavedAt(new Date());
   }
 
+  // Um toque grava; tocar de novo na opção marcada apaga. Fica opcional, mesmo depois de encerrar.
+  async function saveMood(mood: Mood) {
+    await put({ expected_revision: data!.revision, decisions: closed ? [] : decisions(), diary: diary || null, mood: data!.mood === mood ? null : mood, close: false });
+  }
+
   async function reopen() {
     setNotice(null);
     try {
@@ -257,6 +262,16 @@ export default function Encerramento() {
             </ul>
           </section>
         </div>
+        <section className="support__block hoje-mood" aria-labelledby="h-humor">
+          <h2 id="h-humor">Como foi o dia</h2>
+          <fieldset className="segmented hoje-mood__choice">
+            <legend className="visually-hidden">Como foi o dia, opcional</legend>
+            {MOODS.map(([mood, label]) => (
+              <button key={mood} type="button" className="segmented__option" aria-pressed={data.mood === mood}
+                disabled={saving || diaryConflict} onClick={() => void saveMood(mood)}>{label}</button>
+            ))}
+          </fieldset>
+        </section>
         <section className="support__block hoje-diary" aria-labelledby="h-diario">
           <h2 id="h-diario">Uma linha sobre hoje</h2>
           <details open={!!data.diary || diaryConflict || undefined}>

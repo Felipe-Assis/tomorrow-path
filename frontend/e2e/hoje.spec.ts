@@ -383,6 +383,37 @@ test("encerramento aplica amanhã, outro dia e deixar de lado de uma vez e reabr
   await expect(main.getByRole("button", { name: "Encerrar o dia" })).toBeFocused();
 });
 
+test("humor do dia: um toque grava, outro toque apaga, sem cobrar nada (X-10)", async ({ page }, info) => {
+  const mobile = info.project.name === "celular";
+  let close = { date: "2026-10-24", state: "encerrado", decisions: [], diary: null, mood: null as string | null, closed_at: "2026-10-25T01:10:00Z", revision: 1, open_tasks: [], done_tasks: [], moved: [] };
+  const puts: Record<string, unknown>[] = [];
+  await mockDay(page, APPENDIX, "22:10");
+  await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/rituals/days/2026-10-24/close", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      puts.push(body);
+      close = { ...close, mood: body.mood, revision: close.revision + 1 };
+    }
+    await route.fulfill({ json: close });
+  });
+  await page.goto("/hoje/encerrar");
+  const main = page.locator("main");
+  const mood = main.getByRole("group", { name: "Como foi o dia, opcional" });
+  await expect(main.getByRole("heading", { level: 2, name: "Como foi o dia" })).toBeVisible();
+  await expect(mood.getByRole("button")).toHaveText(["Leve", "Normal", "Pesado"]);
+  await expect(mood.getByRole("button", { pressed: true })).toHaveCount(0);
+  await mood.getByRole("button", { name: "Pesado" }).click();
+  await expect(mood.getByRole("button", { name: "Pesado" })).toHaveAttribute("aria-pressed", "true");
+  expect(puts).toEqual([{ expected_revision: 1, decisions: [], diary: null, mood: "pesado", close: false }]);
+  await audit(page, "humor", mobile);
+  await mood.getByRole("button", { name: "Pesado" }).click();
+  await expect(mood.getByRole("button", { pressed: true })).toHaveCount(0);
+  expect(puts[1]).toMatchObject({ expected_revision: 2, mood: null });
+  // Sem nota nem média na tela do dia.
+  expect(await main.innerText()).not.toMatch(/média|nota do dia/i);
+});
+
 // Salas no Hoje (WP 3.6): o resumo em cache da 3.5 é simulado; as salas nunca são chamadas.
 const example = (room: string) => JSON.parse(readFileSync(`../docs/contracts/examples/${room}.json`, "utf8"));
 const summary = (room: "reading" | "gaming", state: string, payload: unknown) => ({

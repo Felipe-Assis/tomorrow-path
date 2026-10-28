@@ -8,6 +8,10 @@ export type TodayTask = components["schemas"]["TodayTask"];
 export type TodayInvoice = components["schemas"]["TodayInvoice"];
 export type AgendaEvent = components["schemas"]["AgendaEvent"];
 export type CloseOut = components["schemas"]["CloseOut"];
+export type Mood = NonNullable<CloseOut["mood"]>;
+
+/** Humor do dia (X-10): categoria de um toque, nunca nota. O Ano usa os mesmos nomes. */
+export const MOODS: [Mood, string][] = [["leve", "Leve"], ["normal", "Normal"], ["pesado", "Pesado"]];
 
 /** A linha do dia vai das 05:00 à 01:00 do dia seguinte (decisão 12). */
 export const LINE_START_HOUR = 5;
