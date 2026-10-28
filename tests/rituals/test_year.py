@@ -407,3 +407,28 @@ def test_log_has_no_values_or_descriptions(client, db_path, caplog):
         get(client)
     assert "DESCRICAO-PRIVADA-ANO" not in caplog.text
     assert "138623" not in caplog.text and "1386,23" not in caplog.text
+
+
+def investment(con, moves):
+    con.execute(
+        "INSERT INTO account(name,kind,currency,custodian,opening_balance_cents,opening_date)"
+        " VALUES('Corretora','investimento','BRL','Inter',0,'2025-01-01')"
+    )
+    for on, amount in moves:
+        con.execute(
+            "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
+            " VALUES(1,?,'entrada_de_dinheiro',?,?)",
+            (on, amount, None if amount is None else "medido"),
+        )
+
+
+def test_saved_in_year_is_what_entered_this_year(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        investment(con, [("2025-06-10", 6563000), ("2026-03-10", 1237000)])
+    assert get(client)["saved_cents"] == 1237000
+
+
+def test_saved_in_year_is_null_when_last_year_is_unknown(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        investment(con, [("2025-06-10", None), ("2026-03-10", 1237000)])
+    assert get(client)["saved_cents"] is None
