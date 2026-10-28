@@ -42,6 +42,7 @@ class PriceSource(StrEnum):
     okx = "okx"
     tiingo = "tiingo"
     alpha_vantage = "alpha-vantage"
+    coingecko = "coingecko"
     bcb = "bcb"
     # Só em `asset.price_source`: renda fixa e Tesouro não têm cotação.
     nenhuma = "nenhuma"

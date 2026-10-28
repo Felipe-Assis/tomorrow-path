@@ -8,8 +8,9 @@ from datetime import date, datetime
 import httpx
 
 from app.db import get_conn
+from app.jobs.coingecko import sync as coingecko_sync
 from app.jobs.queue import JobQueue, JobRun
-from app.services.investments import prices
+from app.services.investments import coingecko, prices
 
 
 def sync(run: JobRun) -> int | None:
@@ -41,8 +42,11 @@ class DailyPrices:
                     "SELECT 1 FROM asset WHERE market='eua' AND quote_currency='USD' "
                     "AND archived_at IS NULL"
                 ).fetchone()
+                has_coins = coingecko.candidates(conn)
             if has_assets:
                 self.queue.submit("quotes_sync", day.isoformat(), sync)
+            if has_coins:
+                self.queue.submit("coingecko_sync", day.isoformat(), coingecko_sync)
             self.last_day = day
 
     def start(self) -> None:

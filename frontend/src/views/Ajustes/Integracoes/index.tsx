@@ -3,7 +3,7 @@ import { Icon } from "../../../app/Icons";
 import { ButtonLink } from "../../../components/Button";
 import Clima from "../Clima";
 
-const names: Record<string, string> = { weather: "Clima", b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", tiingo: "Tiingo", ptax: "PTAX do Banco Central", alpha_vantage: "Alpha Vantage", band: "Pulseira", mcp: "Claude (MCP)" };
+const names: Record<string, string> = { weather: "Clima", b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", tiingo: "Tiingo", ptax: "PTAX do Banco Central", alpha_vantage: "Alpha Vantage", coingecko: "CoinGecko", band: "Pulseira", mcp: "Claude (MCP)" };
 export const integrationName = (name: string) => names[name] ?? name;
 export function date(iso: string) {
   const value = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
@@ -29,7 +29,7 @@ export default function Integracoes({ settings }: { settings: Settings }) {
     </div>
     {settings.integrations.map(item => {
       if (item.name === "weather") return <Clima key={item.name} />;
-      if (["tiingo", "ptax", "alpha_vantage"].includes(item.name)) return null;
+      if (["tiingo", "ptax", "alpha_vantage", "coingecko"].includes(item.name)) return null;
       if (item.name === "okx") return <article id="integration-okx" key={item.name} className="ajustes__integration" aria-labelledby="title-okx"><h3 id="title-okx">OKX</h3><p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{item.status === "ok" ? "Leitura concluída" : item.last_success_at ? "Leitura atrasada" : "Nenhum arquivo importado"}</p><p>Histórico por arquivo CSV · API só de leitura</p><p className="muted">{lastRead(item.last_success_at)}</p><ButtonLink to="/dinheiro/importar">Importar um arquivo da OKX</ButtonLink><ButtonLink to="#okx">Conectar e atualizar a OKX</ButtonLink></article>;
       if (item.name === "mcp") return <article id="integration-mcp" key={item.name} className="ajustes__integration" aria-labelledby="title-mcp"><h3 id="title-mcp">Claude (MCP)</h3><p className="ajustes__state"><Icon name="i-ajustes" />{settings.mcp_enabled ? "Ligado" : "Desligado"}</p><a className="button button--secondary" href="#mcp">Ver o acesso do Claude</a></article>;
       const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Nenhum arquivo importado";
