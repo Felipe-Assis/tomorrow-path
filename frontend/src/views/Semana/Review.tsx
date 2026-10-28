@@ -1,7 +1,7 @@
 // Próximo passo da Semana (draft semana.html, zona 3): a revisão em três fases com o tempo de cada
 // uma (F-24; R02 §3.2) e a versão de 5 min, que também conta (03 §4.2). Cada troca de fase grava o
 // rascunho, e a tela volta a ele ao abrir.
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -75,12 +75,15 @@ const FIELDS: Partial<Record<Screen, { key: Step; label: string }>> = {
   curta: { key: "rever", label: "Uma linha sobre a semana (opcional)" },
 };
 
-export default function Review({ view, screen, onScreen }: { view: WeekView; screen: Screen; onScreen: (screen: Screen) => void }) {
+export default function Review({ view, screen, onScreen, draftText }: { view: WeekView; screen: Screen; onScreen: (screen: Screen) => void; draftText: string | null }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const title = useRef<HTMLHeadingElement>(null);
   const [base, setBase] = useState(view.review);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (draftText !== null) setAnswers(current => ({ ...current, rever: draftText }));
+  }, [draftText]);
   const [conflicts, setConflicts] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const save = useMutation({

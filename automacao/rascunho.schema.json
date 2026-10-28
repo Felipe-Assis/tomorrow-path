@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "Number": {
+      "additionalProperties": false,
+      "properties": {
+        "ferramenta": {
+          "enum": [
+            "ficha_da_semana",
+            "agenda_da_semana",
+            "ficha_do_mes"
+          ],
+          "title": "Ferramenta",
+          "type": "string"
+        },
+        "caminho": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_.]+$",
+          "title": "Caminho",
+          "type": "string"
+        },
+        "valor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "maxLength": 200,
+              "type": "string"
+            }
+          ],
+          "title": "Valor"
+        }
+      },
+      "required": [
+        "ferramenta",
+        "caminho",
+        "valor"
+      ],
+      "title": "Number",
+      "type": "object"
+    },
+    "Suggestion": {
+      "additionalProperties": false,
+      "properties": {
+        "texto": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Texto",
+          "type": "string"
+        },
+        "acao": {
+          "anyOf": [
+            {
+              "enum": [
+                "mover_tarefa",
+                "pausar_habito"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Acao"
+        }
+      },
+      "required": [
+        "texto",
+        "acao"
+      ],
+      "title": "Suggestion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "tipo": {
+      "enum": [
+        "semana",
+        "mes"
+      ],
+      "title": "Tipo",
+      "type": "string"
+    },
+    "periodo": {
+      "pattern": "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$",
+      "title": "Periodo",
+      "type": "string"
+    },
+    "frases": {
+      "items": {
+        "maxLength": 600,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 5,
+      "minItems": 3,
+      "title": "Frases",
+      "type": "array"
+    },
+    "sugestoes": {
+      "items": {
+        "$ref": "#/$defs/Suggestion"
+      },
+      "maxItems": 3,
+      "title": "Sugestoes",
+      "type": "array"
+    },
+    "numeros": {
+      "items": {
+        "$ref": "#/$defs/Number"
+      },
+      "maxItems": 40,
+      "title": "Numeros",
+      "type": "array"
+    },
+    "gerado_em": {
+      "maxLength": 40,
+      "title": "Gerado Em",
+      "type": "string"
+    },
+    "modelo": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9_.-]+$",
+      "title": "Modelo",
+      "type": "string"
+    }
+  },
+  "required": [
+    "tipo",
+    "periodo",
+    "frases",
+    "sugestoes",
+    "numeros",
+    "gerado_em",
+    "modelo"
+  ],
+  "title": "Draft",
+  "type": "object"
+}

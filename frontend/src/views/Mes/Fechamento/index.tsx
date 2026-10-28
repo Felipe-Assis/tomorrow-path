@@ -13,6 +13,7 @@ import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useCategories, useTransactions } from "../../Dinheiro/api";
 import { money, plural, shortDate, type Transaction } from "../../Dinheiro/model";
 import { saveReview } from "../../Dinheiro/Lancamentos/parts";
+import Rascunho from "../../Semana/Rascunho";
 import { useMonth, useRefreshMonth } from "../api";
 import MesNav from "../MesNav";
 import {
@@ -114,6 +115,7 @@ export default function Fechamento({ month }: { month: string }) {
   return <>
     <PageHeader kicker={`Mês · ${label.full}`} title={title} long={Boolean(view && !empty)} sub={view && !empty ? closingSub(view.flow, view.state, counts!.transactions) : undefined} />
     <MesNav month={month} />
+    <Rascunho key={month} kind="mes" period={month} />
     {query.isPending && <div aria-busy="true"><p role="status">Carregando o fechamento…</p><div className="skeleton" aria-hidden="true"><span className="skeleton__line" /><span className="skeleton__line" /><span className="skeleton__line" /></div></div>}
     {query.isError && <ErrorState title={stale ? "Fechamento desatualizado" : "Não foi possível carregar o fechamento"} onRetry={() => void query.refetch()}>
       {stale ? "Mostrando a última consulta. Tente de novo para atualizar." : "Confira se o TomorrowPath está aberto no PC e tente de novo."}

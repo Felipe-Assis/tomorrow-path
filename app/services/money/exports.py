@@ -59,6 +59,7 @@ EXPORT_TABLES = (
     "quote_attempt",
     "quote_config",
     "room_summary_cache",
+    "review_config",
     "settings",
     "sleep_import_batch",
     "sleep_night",

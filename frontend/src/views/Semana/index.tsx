@@ -10,6 +10,7 @@ import { Loading, useNarrow } from "../Hoje/shared";
 import { useWeek } from "./api";
 import { addDays, headline, kicker, mondayOf, subline, type WeekView } from "./model";
 import Review, { type Screen } from "./Review";
+import Rascunho from "./Rascunho";
 import Stage, { type StageView } from "./Stage";
 import { Habits, LogoAli, NextWeek, Numbers } from "./Support";
 import "../Metas/Kit.css";
@@ -41,7 +42,7 @@ function savedScreen(view: WeekView): Screen {
   return review.mode === "curta" ? "curta" : review.step;
 }
 
-function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
+function Body({ view, stale, draftText }: { view: WeekView; stale: ReactNode; draftText: string | null }) {
   const [params, setParams] = useSearchParams();
   const narrow = useNarrow();
   const wide = useWide();
@@ -55,7 +56,7 @@ function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
     else next.set(key, value);
     setParams(next, { replace: true });
   }
-  const review = <Review key={view.week_start} view={view} screen={screen} onScreen={(to) => set("etapa", to === "fim" ? null : to)} />;
+  const review = <Review key={view.week_start} view={view} screen={screen} draftText={draftText} onScreen={(to) => set("etapa", to === "fim" ? null : to)} />;
   return (
     <>
       {stale}
@@ -76,6 +77,7 @@ function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
 
 export default function Semana() {
   const [params, setParams] = useSearchParams();
+  const [draft, setDraft] = useState<{ period: string; text: string } | null>(null);
   const asked = params.get("inicio");
   const start = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? mondayOf(asked) : mondayOf(localToday());
   const week = useWeek(start);
@@ -120,11 +122,12 @@ export default function Semana() {
         <Button variant="ghost" onClick={() => void week.refetch()}>Atualizar agora</Button>
       </p>
     ) : null;
-    body = <Body key={view.week_start} view={view} stale={stale} />;
+    body = <Body key={view.week_start} view={view} stale={stale} draftText={draft?.period === start ? draft.text : null} />;
   }
   return (
     <>
       {header}
+      <Rascunho key={start} kind="semana" period={start} onUse={text => setDraft({ period: start, text })} />
       {body}
     </>
   );

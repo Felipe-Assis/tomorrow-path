@@ -1,0 +1,622 @@
+"""Rascunhos locais: validação, trava compartilhada e execução explícita (07 §3)."""
+
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Annotated, Any, Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError
+
+from app.settings import ROOT
+from core.reviews.pending import Attempt, ReviewPeriod, pending_reviews
+from core.reviews.sheets import month_sheet, week_sheet
+from core.time.capacity import FUSO
+
+MAX_BYTES = 1024 * 1024
+PLACEHOLDER = re.compile(r"\{\{n([0-9]+)\}\}")
+MESSAGES = {
+    "login": "A revisão não foi preparada: o Claude pediu para entrar na conta de novo.",
+    "limite": "O limite de uso do Claude acabou por agora; a revisão tenta de novo mais tarde.",
+    "invalido": "O rascunho da revisão tinha um número que não confere. Ele foi descartado.",
+    "schema": "O rascunho da revisão não pôde ser lido. Prepare a revisão de novo.",
+    "timeout": "A revisão não terminou a tempo. Você pode preparar de novo.",
+    "indisponivel": "Não foi possível preparar a revisão. Tente de novo.",
+    "api_key": "Remova ANTHROPIC_API_KEY do ambiente do agendamento para usar a assinatura.",
+}
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+ShortText = Annotated[str, Field(min_length=1, max_length=600)]
+
+
+class Number(Strict):
+    ferramenta: Literal["ficha_da_semana", "agenda_da_semana", "ficha_do_mes"]
+    caminho: Annotated[str, Field(min_length=1, max_length=200, pattern=r"^[a-zA-Z0-9_.]+$")]
+    valor: Annotated[int, Field(strict=True)] | Annotated[str, Field(max_length=200)]
+
+
+class Suggestion(Strict):
+    texto: ShortText
+    # A ação é só uma descrição; nunca é executada a partir do JSON.
+    acao: Literal["mover_tarefa", "pausar_habito"] | None
+
+
+class Draft(Strict):
+    tipo: Literal["semana", "mes"]
+    periodo: Annotated[str, Field(pattern=r"^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$")]
+    frases: Annotated[list[ShortText], Field(min_length=3, max_length=5)]
+    sugestoes: Annotated[list[Suggestion], Field(max_length=3)]
+    numeros: Annotated[list[Number], Field(max_length=40)]
+    gerado_em: Annotated[str, Field(max_length=40)]
+    modelo: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_.-]+$")]
+
+
+class DraftView(Strict):
+    status: Literal["ausente", "pronto", "usado", "descartado", "invalido", "erro"]
+    frases: list[str] = Field(default_factory=list)
+    sugestoes: list[Suggestion] = Field(default_factory=list)
+    gerado_em: str | None = None
+    message: str | None = None
+    _digest: str | None = PrivateAttr(default=None)
+
+
+class DraftError(Exception):
+    def __init__(self, code: str):
+        self.code = code if code in MESSAGES else "indisponivel"
+        super().__init__(MESSAGES[self.code])
+
+
+class LockBusy(Exception):
+    pass
+
+
+def load_json(path: Path) -> Any:
+    return json.loads(load_bytes(path))
+
+
+def load_bytes(path: Path) -> bytes:
+    if path.is_symlink():
+        raise DraftError("schema")
+    with path.open("rb") as source:
+        raw = source.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise DraftError("schema")
+    return raw
+
+
+def atomic_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.{uuid4().hex}.tmp")
+    try:
+        with temporary.open("x", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def validate_draft(
+    data: Any, period: ReviewPeriod, conn: sqlite3.Connection, *, today: date
+) -> DraftView:
+    try:
+        draft = Draft.model_validate(data)
+        generated = datetime.fromisoformat(draft.gerado_em)
+        if generated.tzinfo is None or draft.tipo != period.kind or draft.periodo != period.period:
+            raise ValueError
+    except (ValidationError, ValueError, TypeError):
+        raise DraftError("schema") from None
+    facts: dict[str, Any]
+    if period.kind == "semana":
+        from mcp_server.queries import query
+
+        start = date.fromisoformat(period.period)
+        facts = {
+            "ficha_da_semana": week_sheet(conn, start, today=today),
+            "agenda_da_semana": query(
+                conn,
+                "agenda_da_semana",
+                {"inicio": (start + timedelta(days=7)).isoformat()},
+                datetime.combine(today, datetime.min.time(), FUSO),
+            ),
+        }
+    else:
+        from app.services.rituals.month import get_month
+
+        month = get_month(conn, period.period)
+        sheet = month_sheet(conn, period.period, today=today)
+        # Importações posteriores não podem validar números diferentes da tela fechada.
+        if month.state == "fechado":
+            sheet["fluxo"] = month.flow.model_dump(mode="json")
+            limits = {item.category_id: item for item in month.limits}
+            categories = []
+            for row in conn.execute(
+                "SELECT id,name FROM category WHERE type='despesa' ORDER BY id"
+            ):
+                ids = {row["id"]} | {
+                    item[0]
+                    for item in conn.execute(
+                        "SELECT id FROM category WHERE parent_id=?", (row["id"],)
+                    )
+                }
+                spent = sum(
+                    item.flow.saidas_cents for item in month.categories if item.category_id in ids
+                )
+                pending_cents = sum(
+                    item.flow.saidas_pendentes_cents
+                    for item in month.categories
+                    if item.category_id in ids
+                )
+                limit = limits.get(row["id"])
+                if spent or pending_cents or limit:
+                    categories.append(
+                        {
+                            "categoria": row["name"],
+                            "total_cents": spent,
+                            "pendente_cents": pending_cents,
+                            "limite_cents": limit.limit_cents if limit else None,
+                            "excedido_cents": limit.exceeded_cents if limit else None,
+                        }
+                    )
+            sheet["categorias"] = categories
+            sheet["faturas"] = [
+                {
+                    "total_cents": item.informed_total_cents,
+                    "old_installments_cents": item.old_installments_cents,
+                    "new_purchases_cents": item.new_purchases_cents,
+                    "closes_on": item.closes_on.isoformat(),
+                    "due_on": item.due_on.isoformat(),
+                }
+                for item in month.invoices
+            ]
+            sheet["parcelas"] = [
+                {
+                    "mes": item.expected_month,
+                    "valor_cents": item.obligation_cents,
+                    "fonte": item.source,
+                }
+                for item in month.installments
+                if item.expected_month == period.period
+            ]
+        facts = {"ficha_do_mes": sheet}
+    rendered = []
+    for number in draft.numeros:
+        try:
+            value: Any = facts[number.ferramenta]
+            for part in number.caminho.split("."):
+                value = value[int(part)] if isinstance(value, list) else value[part]
+            if (
+                type(value) not in (int, str)
+                or type(value) is not type(number.valor)
+                or value != number.valor
+            ):
+                raise ValueError
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise DraftError("invalido") from None
+        if number.caminho.endswith("_cents"):
+            if type(value) is not int:
+                raise DraftError("invalido")
+            integer, cents = divmod(abs(value), 100)
+            value = (
+                ("-" if value < 0 else "") + f"R$ {integer:,}".replace(",", ".") + f",{cents:02}"
+            )
+        rendered.append(str(value))
+
+    def render(text: str) -> str:
+        stripped = PLACEHOLDER.sub("", text)
+        if any(char.isnumeric() for char in stripped) or "{{" in stripped or "}}" in stripped:
+            raise DraftError("invalido")
+        try:
+            return PLACEHOLDER.sub(lambda match: rendered[int(match[1])], text)
+        except IndexError:
+            raise DraftError("invalido") from None
+
+    return DraftView(
+        status="pronto",
+        frases=[render(text) for text in draft.frases],
+        sugestoes=[
+            Suggestion(texto=render(item.texto), acao=item.acao) for item in draft.sugestoes
+        ],
+        gerado_em=draft.gerado_em,
+    )
+
+
+def read_draft(
+    root: Path, period: ReviewPeriod, conn: sqlite3.Connection, *, today: date
+) -> DraftView:
+    file = root / "caixa-de-entrada" / period.filename
+    try:
+        for decision in ("usado", "descartado"):
+            if file.with_suffix(f".{decision}.json").exists():
+                return DraftView(status=decision)
+        if file.exists():
+            raw = load_bytes(file)
+            view = validate_draft(json.loads(raw), period, conn, today=today)
+            view._digest = hashlib.sha256(raw).hexdigest()
+            return view
+        error = file.with_suffix(".erro.json")
+        if error.exists():
+            code = load_json(error).get("code", "indisponivel")
+            return DraftView(status="erro", message=MESSAGES.get(code, MESSAGES["indisponivel"]))
+    except DraftError as exc:
+        return DraftView(status="invalido", message=str(exc))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return DraftView(status="invalido", message=MESSAGES["schema"])
+    return DraftView(status="ausente")
+
+
+def is_running(root: Path, now: datetime) -> bool:
+    file = root / "revisoes.lock"
+    try:
+        try:
+            stamp = datetime.fromisoformat(load_json(file)["at"])
+        except (ValueError, KeyError, TypeError, DraftError):
+            stamp = datetime.fromtimestamp(file.stat().st_mtime, FUSO)
+        return stamp.tzinfo is None or now - stamp <= timedelta(minutes=20)
+    except OSError:
+        return False
+
+
+@contextmanager
+def _takeover_lock(path: Path) -> Iterator[None]:
+    # A trava do SO é liberada também se o processo cair durante a recuperação.
+    with path.open("a+b") as guard:
+        if not guard.tell():
+            guard.write(b"\0")
+            guard.flush()
+        guard.seek(0)
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(guard.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise LockBusy from None
+        yield
+
+
+@contextmanager
+def review_lock(root: Path, now: datetime) -> Iterator[None]:
+    root.mkdir(parents=True, exist_ok=True)
+    file = root / "revisoes.lock"
+    token = uuid4().hex
+    try:
+        stream = file.open("x", encoding="utf-8")
+    except FileExistsError:
+        # Só um concorrente pode reavaliar uma trava abandonada.
+        with _takeover_lock(root / "revisoes.takeover"):
+            try:
+                try:
+                    stamp = datetime.fromisoformat(load_json(file)["at"])
+                except (ValueError, KeyError, TypeError, DraftError):
+                    stamp = datetime.fromtimestamp(file.stat().st_mtime, FUSO)
+                if stamp.tzinfo is None or now - stamp <= timedelta(minutes=20):
+                    raise LockBusy
+                file.unlink()
+                stream = file.open("x", encoding="utf-8")
+            except (OSError, ValueError, KeyError, TypeError, DraftError):
+                raise LockBusy from None
+    with stream:
+        json.dump({"at": now.isoformat(), "token": token}, stream)
+    try:
+        yield
+    finally:
+        try:
+            if load_json(file).get("token") == token:
+                file.unlink()
+        except (OSError, ValueError, DraftError):
+            pass
+
+
+def read_state(root: Path) -> dict[str, Any]:
+    file = root / "estado.json"
+    if not file.exists():
+        return {"attempts": {}, "last_run": None}
+    try:
+        state = load_json(file)
+        for value in state["attempts"].values():
+            if type(value["failures"]) is not int or value["failures"] < 0:
+                raise ValueError
+            if datetime.fromisoformat(value["last_at"]).tzinfo is None:
+                raise ValueError
+        return dict(state)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, DraftError):
+        raise DraftError("schema") from None
+
+
+def pending(
+    conn: sqlite3.Connection, root: Path, now: datetime, *, manual: bool = False
+) -> list[ReviewPeriod]:
+    state = read_state(root)
+    existing = set()
+    for period in pending_reviews(now):
+        file = root / "caixa-de-entrada" / period.filename
+        if any(
+            file.with_suffix(suffix).exists()
+            for suffix in (".json", ".usado.json", ".descartado.json")
+        ):
+            existing.add(period.key)
+    finished = {
+        row[0]
+        for row in conn.execute(
+            "SELECT week_start FROM weekly_review WHERE finished_at IS NOT NULL"
+        )
+    }
+    attempts = {
+        key: Attempt(value["failures"], datetime.fromisoformat(value["last_at"]))
+        for key, value in state["attempts"].items()
+    }
+    return pending_reviews(
+        now, existing=existing, finished_weeks=finished, attempts=attempts, manual=manual
+    )
+
+
+def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[str, Any]:
+    if "ANTHROPIC_API_KEY" in os.environ:
+        raise DraftError("api_key")
+    working = root / "revisao"
+    config = root / "claude"
+    working.mkdir(parents=True, exist_ok=True)
+    config.mkdir(parents=True, exist_ok=True)
+    atomic_json(
+        config / "settings.json",
+        {"disableRemoteControl": True, "enableArtifact": False, "cleanupPeriodDays": 1},
+    )
+    mcp = json.loads((ROOT / "automacao" / "mcp-revisao.json").read_text(encoding="utf-8"))
+    server = mcp["mcpServers"]["tomorrowpath"]
+    server["args"] = ["--directory", str(ROOT), "run", "tomorrowpath-mcp"]
+    server["env"] = {"TOMORROW_PATH_APP_DB_PATH": str(database), "TOMORROWPATH_ORIGEM": "agendada"}
+    atomic_json(root / "mcp-revisao.json", mcp)
+    prompt_file = "revisao-semanal.md" if period.kind == "semana" else "revisao-mensal.md"
+    prompt = (ROOT / "automacao" / prompt_file).read_text(encoding="utf-8")
+    prompt += f"\nPeríodo solicitado: {period.period}. Tipo: {period.kind}."
+    argv = [
+        "claude",
+        "-p",
+        "--model",
+        "sonnet",
+        "--effort",
+        "medium",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--mcp-config",
+        str(root / "mcp-revisao.json"),
+        "--allowedTools",
+        "mcp__tomorrowpath__*",
+        "--permission-mode",
+        "dontAsk",
+        "--permission-prompts",
+        "none",
+        "--max-turns",
+        "8",
+        "--no-session-persistence",
+        "--output-format",
+        "json",
+        "--json-schema",
+        (ROOT / "automacao" / "rascunho.schema.json").read_text(encoding="utf-8"),
+        prompt,
+    ]
+    env = {
+        key: os.environ[key]
+        for key in (
+            "PATH",
+            "SystemRoot",
+            "SYSTEMROOT",
+            "COMSPEC",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "TEMP",
+            "TMP",
+        )
+        if key in os.environ
+    }
+    env.update(
+        CLAUDE_CONFIG_DIR=str(config),
+        CLAUDE_CODE_SKIP_PROMPT_HISTORY="1",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
+        TOMORROWPATH_ORIGEM="agendada",
+    )
+    try:
+        process = subprocess.Popen(
+            argv,
+            cwd=working,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        try:
+            stdout, stderr = process.communicate(timeout=300)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                subprocess.run(
+                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+            else:
+                process.kill()
+            process.communicate()
+            raise DraftError("timeout") from None
+        if process.returncode:
+            message = (stdout + stderr).decode("utf-8", errors="replace").lower()
+            code = (
+                "login"
+                if "login" in message or "auth" in message
+                else "limite"
+                if "limit" in message
+                else "indisponivel"
+            )
+            raise DraftError(code)
+        if len(stdout) > MAX_BYTES:
+            raise DraftError("schema")
+        result = json.loads(stdout)
+        if (
+            not isinstance(result, dict)
+            or result.get("is_error")
+            or result.get("mcp_server_errors")
+        ):
+            raise DraftError("indisponivel")
+        return result
+    except (OSError, ValueError):
+        raise DraftError("indisponivel") from None
+
+
+def run_reviews(
+    conn: sqlite3.Connection,
+    root: Path,
+    *,
+    now: datetime,
+    runner: Callable[..., dict[str, Any]] = launch_claude,
+    manual: bool = False,
+    database: Path | None = None,
+) -> str:
+    if not conn.execute("SELECT enabled FROM review_config WHERE id=1").fetchone()[0]:
+        return "desligado"
+    if "ANTHROPIC_API_KEY" in os.environ:
+        return "api_key"
+    if not conn.execute("SELECT mcp_enabled FROM settings WHERE id=1").fetchone()[0]:
+        return "mcp_desligado"
+    try:
+        with review_lock(root, now):
+            state = read_state(root)
+            if manual:
+                for period in pending_reviews(now, manual=True):
+                    view = read_draft(root, period, conn, today=now.astimezone(FUSO).date())
+                    file = root / "caixa-de-entrada" / period.filename
+                    if view.status == "invalido" and file.exists():
+                        file.replace(file.with_suffix(".invalido.json"))
+            for period in pending(conn, root, now, manual=manual):
+                if not conn.execute("SELECT enabled FROM review_config WHERE id=1").fetchone()[0]:
+                    break
+                file = root / "caixa-de-entrada" / period.filename
+                try:
+                    result = runner(period, root=root, database=database)
+                    if (
+                        "structured_output" not in result
+                        or result.get("is_error")
+                        or result.get("mcp_server_errors")
+                    ):
+                        raise DraftError("schema")
+                    validate_draft(
+                        result["structured_output"], period, conn, today=now.astimezone(FUSO).date()
+                    )
+                    # A revisão pode ter sido concluída à mão durante a chamada.
+                    if period not in pending(conn, root, now, manual=True):
+                        continue
+                    atomic_json(file, result["structured_output"])
+                    file.with_suffix(".erro.json").unlink(missing_ok=True)
+                except (DraftError, OSError) as exc:
+                    code = exc.code if isinstance(exc, DraftError) else "indisponivel"
+                    previous = state["attempts"].get(period.key, {}).get("failures", 0)
+                    state["attempts"][period.key] = {
+                        "failures": previous + 1,
+                        "last_at": now.isoformat(),
+                    }
+                    atomic_json(file.with_suffix(".erro.json"), {"code": code})
+                state["last_manual_run" if manual else "last_run"] = now.isoformat()
+                atomic_json(root / "estado.json", state)
+            return "ok"
+    except LockBusy:
+        return "ocupado"
+
+
+def main() -> None:
+    from contextlib import closing
+
+    from app.db import get_conn
+    from app.settings import Settings
+
+    settings = Settings()
+    root = settings.app_db_path.parent / "revisoes"
+    try:
+        with closing(get_conn(settings.app_db_path)) as conn:
+            result = run_reviews(
+                conn,
+                root,
+                now=datetime.now(FUSO),
+                manual="--manual" in sys.argv,
+                database=settings.app_db_path,
+            )
+        sys.exit(0 if result in {"ok", "desligado", "ocupado", "mcp_desligado"} else 1)
+    except (OSError, sqlite3.Error, DraftError):
+        sys.exit(1)
+
+
+def launch_script(*, database: Path, manual: bool = True) -> None:
+    if "ANTHROPIC_API_KEY" in os.environ:
+        raise DraftError("api_key")
+    env = dict(os.environ)
+    env["TOMORROW_PATH_APP_DB_PATH"] = str(database)
+    argv = [
+        "powershell.exe",
+        "-NoProfile",
+        "-WindowStyle",
+        "Hidden",
+        "-ExecutionPolicy",
+        "RemoteSigned",
+        "-File",
+        str(ROOT / "automacao" / "revisoes-pendentes.ps1"),
+    ]
+    if manual:
+        argv.append("-Manual")
+    subprocess.Popen(
+        argv,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+    )
+
+
+def test_scheduled_task() -> None:
+    if "ANTHROPIC_API_KEY" in os.environ:
+        raise DraftError("api_key")
+    try:
+        result = subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                "Start-ScheduledTask -TaskPath '\\TomorrowPath\\' "
+                "-TaskName 'Revisoes' -ErrorAction Stop",
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        if result.returncode:
+            raise DraftError("indisponivel")
+    except (OSError, subprocess.TimeoutExpired):
+        raise DraftError("indisponivel") from None
+
+
+if __name__ == "__main__":
+    main()
