@@ -2,9 +2,9 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**36 de 76 WPs integrados.**
+**36 de 77 WPs integrados.**
 
-Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude Opus só no julgamento visual de telas; Sonnet escreve docs e Haiku revisa a linguagem; Fable não é mais usado.
+Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
 | WP | Fase | O quê | Implementou | Revisou | Estado |
 |---|---|---|---|---|---|
@@ -22,7 +22,8 @@ Política de modelos desde 26/10/2026: Codex Astra implementa e revisa; Claude O
 | 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | integrado |
 | 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
 | 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | Astra | Astra | integrado |
-| 1.9 | 1 | Ritual do fechamento: estado e tela Mês (fechamento e importação) | — | — | a fazer |
+| 1.9a | 1 | Fechamento do mês: estado, serviço e rotas | — | — | a fazer |
+| 1.9b | 1 | Tela Mês: fechamento e importação | — | — | a fazer |
 | 1.10 | 1 | Telas de Dinheiro | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
 | 1.12 | 1 | Release 0.1 | — | — | a fazer |

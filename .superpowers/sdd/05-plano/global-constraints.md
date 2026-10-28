@@ -9,22 +9,20 @@ contradisser este arquivo, pergunte ao orquestrador antes de seguir.
 
 ## 1. Política de modelos
 
-Decidida pelo dono em 26/10/2026 (`docs/orquestracao/briefs/it7-consolidacao.md`).
+Em vigor desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3).
 
-| Tarefa | Modelo |
-|---|---|
-| Keystones (WPs **K**): regra de dinheiro, deduplicação, contratos consumidos por outros WPs | Claude Fable 5.1 xhigh; revisão Fable 5.1 high |
-| Telas, composição visual, texto da interface | Claude Opus 5.5 high |
-| Leitores com fixture, CRUD, cliente HTTP com spec fechado, verificação | Codex `gpt-6-astra` high |
-| Documentação (README, guias, notas de versão, ajuste de docs durante a execução) | Claude Sonnet 5.5 |
-| Revisão de linguagem e formatação de docs contra a §6 da voz | Claude Haiku 5.5 (só linguagem; conteúdo técnico é revisado por modelo maior) |
-| Mecânico: renomear, changelog, formatar | Claude Haiku 5.5 |
+| Tarefa | Implementa | Revisa |
+|---|---|---|
+| Tela ou UX | Claude Opus 5.5 (high em tela nova, medium em ajuste) | código: Codex `gpt-6.1-sol` medium; tela: outra sessão do Opus medium |
+| Código com risco: dinheiro, segredo, borda de segurança, contrato consumido por outros | Codex `gpt-6.1-sol` high | Codex `gpt-6-astra` medium; segurança: Astra high |
+| Código com especificação fechada | Claude Sonnet 5.5 medium | Codex `gpt-6.1-sol` medium |
+| Mecânico | orquestrador ou Codex `gpt-6.1-terra` low | — |
+| Documentação | Claude Sonnet 5.5 medium | Claude Haiku 5.5 low (linguagem); orquestrador (conteúdo) |
 
 - Quem implementa nunca revisa nem verifica o próprio WP. O revisor é de outro modelo.
-- Segurança da borda (Host, cabeçalho, Tailscale, fila offline, cofre) tem revisão extra de segurança
-  pelo Fable 5.1.
+- Escalada: duas falhas da mesma tarefa sobem um degrau (Sonnet → Sol high → Astra medium → Astra high).
 - Se o WP pede um julgamento que o spec não fecha (texto da interface, composição, regra sem
-  fixture), o worker Codex pergunta ao orquestrador em vez de escolher sozinho.
+  fixture), o worker pergunta ao orquestrador em vez de escolher sozinho.
 
 ## 2. Stack e execução
 

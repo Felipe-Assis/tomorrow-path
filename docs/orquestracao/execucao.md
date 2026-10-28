@@ -3,6 +3,10 @@
 Diário curto da execução do plano (`docs/plan/05-plano-de-implementacao.md`). Relatórios e revisões
 completos ficam em `.superpowers/sdd/05-plano/reports/` e `reviews/`, fora do git.
 
+## Retomada (28/10/2026)
+
+Design `docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md`; plano `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`. O dono não tem agora os extratos, o Google Cloud e o Tailscale: a execução segue em tudo que não depende deles, nas ondas A a D, e deixa essas pendências e os releases para o fim. Decisões do orquestrador aceitas com o design: até 6 workers ao mesmo tempo (portas de e2e 8801 a 8806); 1.9 dividida em 1.9a e 1.9b; OFX pela norma; X-3, X-9 e X-10 depois da V-3; V-5 depois da 1.9b; X-11 para o fim; e2e do Mês sem PDF de fatura até a 1.5; respostas de API escritas à mão pela documentação pública; nenhum worker registra tarefa no Agendador; o gerador de PDF sintético nasce na V-8; segurança revisada pelo Astra high.
+
 ## Ondas A e B (26/10/2026)
 
 | WP | Quem fez | Revisão | Estado |
