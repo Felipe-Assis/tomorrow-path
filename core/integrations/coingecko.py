@@ -4,11 +4,18 @@ Destino fixo e HTTPS, sem redirect. Quem usa o número mostra "Powered by CoinGe
 """
 
 import re
-from datetime import date
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 
 from core.integrations.tiingo import PriceQuote, QuoteError, payload, positive
+
+TZ = ZoneInfo("America/Sao_Paulo")
+
+
+class AmbiguousSymbol(QuoteError):
+    """Mais de uma moeda usa o símbolo; ninguém escolhe por ranking."""
 
 
 class CoinGecko:
@@ -16,20 +23,39 @@ class CoinGecko:
         self.client = client
 
     def price_brl(self, symbol: str, on: date) -> PriceQuote:
+        """Preço em BRL datado pelo timestamp da fonte (dia de São Paulo), nunca por `on`.
+
+        `on` só limita: timestamp depois de hoje não é aceito.
+        """
         if not re.fullmatch(r"[A-Za-z0-9]{1,20}", symbol):
             raise QuoteError()
         try:
             response = self.client.get(
                 "https://api.coingecko.com/api/v3/simple/price",
-                params={"symbols": symbol.lower(), "vs_currencies": "brl"},
+                # Sem include_tokens=all a API devolve só a moeda mais bem ranqueada do símbolo.
+                params={
+                    "symbols": symbol.lower(),
+                    "include_tokens": "all",
+                    "vs_currencies": "brl",
+                    "include_last_updated_at": "true",
+                },
                 timeout=10,
                 follow_redirects=False,
             )
             coins = payload(response)
-            # Um símbolo pode servir a mais de uma moeda: sem escolha silenciosa.
-            if not isinstance(coins, dict) or len(coins) != 1:
+            if not isinstance(coins, dict) or not coins:
                 raise QuoteError()
+            if len(coins) != 1:
+                raise AmbiguousSymbol()
             (coin,) = coins.values()
-            return PriceQuote(positive(coin["brl"]), "coingecko", on)
-        except (httpx.HTTPError, ValueError, TypeError, KeyError, ArithmeticError):
+            stamp = coin["last_updated_at"]
+            if isinstance(stamp, bool) or not isinstance(stamp, int):
+                raise QuoteError()
+            day = datetime.fromtimestamp(stamp, UTC).astimezone(TZ).date()
+            if day > on:
+                raise QuoteError()
+            return PriceQuote(positive(coin["brl"]), "coingecko", day)
+        except AmbiguousSymbol:
+            raise
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ArithmeticError, OverflowError):
             raise QuoteError() from None

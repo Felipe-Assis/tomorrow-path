@@ -675,3 +675,11 @@ test("Cotações deixa a chave e a reserva junto da fonte e explica a falta da c
   await expect(ptax.getByText("Sem chave.", { exact: true })).toBeVisible();
   await expect(ptax.locator("form")).toHaveCount(0);
 });
+
+test("Cotações avisa quando a CoinGecko não escolhe entre moedas com o mesmo símbolo", async ({ page }) => {
+  const coingecko = { name: "coingecko", status: "atrasada", last_success_at: null, last_error_code: "invalid_response", detail: null, position_as_of: null };
+  await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, sources: [...reviewQuotes.sources, coingecko] } }));
+  await page.goto("/ajustes#cotacoes");
+  const card = page.locator("#cotacoes").getByRole("article").filter({ has: page.getByRole("heading", { name: "CoinGecko", exact: true }) });
+  await expect(card.getByText("mais de uma moeda com esse símbolo", { exact: false })).toBeVisible();
+});

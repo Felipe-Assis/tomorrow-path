@@ -56,6 +56,7 @@ export default function Cotacoes() {
           {source.position_as_of && <p className="muted">Cotação de {date(source.position_as_of)}</p>}
           {(source.name === "ptax" || source.name === "coingecko") && <p>Sem chave.</p>}
           {source.name === "coingecko" && <p>Só para moeda sem par na OKX. Powered by CoinGecko.</p>}
+          {source.name === "coingecko" && source.last_error_code === "invalid_response" && <p role="status">Sem cotação para uma moeda: mais de uma moeda com esse símbolo.</p>}
           {credential && <form className="ajustes__form" noValidate onSubmit={event => { event.preventDefault(); if (credential.value.trim()) mutate(`/keys/${source.name}`, "PUT", { key: credential.value }); }}>
             <label htmlFor={`key-${source.name}`}>Chave do {label}</label>
             <input id={`key-${source.name}`} type="password" autoComplete="off" value={credential.value} onChange={event => credential.setValue(event.target.value)} maxLength={1024} aria-invalid={keyError?.method === "PUT" || undefined} aria-describedby={keyError ? `key-error-${source.name}` : undefined} />

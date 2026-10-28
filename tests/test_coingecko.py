@@ -1,5 +1,6 @@
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -41,12 +42,45 @@ def offline(request):
 
 
 def test_client_keeps_decimal_and_rejects_ambiguous_symbol():
+    from core.integrations.coingecko import AmbiguousSymbol
+
     quote = gecko(gecko_handler()).price_brl("ZZT", DAY)
     assert quote.value == "12.345678901234567"
     assert quote.source == "coingecko"
     assert quote.date == DAY
-    with pytest.raises(QuoteError):
+    with pytest.raises(AmbiguousSymbol):
         gecko(gecko_handler("ambiguous.json")).price_brl("ZZT", DAY)
+
+
+def test_client_asks_for_every_coin_with_the_symbol_and_the_source_timestamp():
+    # Sem include_tokens=all a API devolve só a moeda mais bem ranqueada e esconde a ambiguidade.
+    calls = []
+    gecko(gecko_handler(calls=calls)).price_brl("ZZT", DAY)
+    params = calls[0].url.params
+    assert params["include_tokens"] == "all"
+    assert params["include_last_updated_at"] == "true"
+
+
+def test_client_dates_the_price_by_the_source_timestamp_never_by_today():
+    stale = gecko(gecko_handler("stale.json")).price_brl("ZZT", DAY)
+    assert stale.date == date(2025, 10, 28)
+    # 2026-10-29T02:00:00Z ainda é 28/10 em São Paulo.
+    late = '{"zz-token": {"brl": 1, "last_updated_at": 1793239200}}'
+    assert gecko(lambda r: httpx.Response(200, text=late)).price_brl("ZZT", DAY).date == DAY
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"zz-token": {"brl": 1}}',
+        '{"zz-token": {"brl": 1, "last_updated_at": "ontem"}}',
+        '{"zz-token": {"brl": 1, "last_updated_at": 1793275200}}',
+    ],
+    ids=["sem-timestamp", "timestamp-texto", "timestamp-futuro"],
+)
+def test_client_rejects_missing_or_future_timestamp(body):
+    with pytest.raises(QuoteError):
+        gecko(lambda request: httpx.Response(200, text=body)).price_brl("ZZT", DAY)
 
 
 @pytest.mark.parametrize(
@@ -55,8 +89,8 @@ def test_client_keeps_decimal_and_rejects_ambiguous_symbol():
         httpx.Response(429, text="{}"),
         httpx.Response(302, headers={"Location": "https://example.invalid/"}),
         httpx.Response(200, text="{}"),
-        httpx.Response(200, text='{"zz-token": {"brl": 0}}'),
-        httpx.Response(200, text='{"zz-token": {"usd": 1}}'),
+        httpx.Response(200, text='{"zz-token": {"brl": 0, "last_updated_at": 1793188800}}'),
+        httpx.Response(200, text='{"zz-token": {"usd": 1, "last_updated_at": 1793188800}}'),
         httpx.Response(200, text="não é json"),
     ],
     ids=["429", "redirect", "vazio", "zero", "sem-brl", "texto"],
@@ -108,6 +142,16 @@ def con(tmp_path):
         )
         conn.commit()
         yield conn
+
+
+def put_usdt(conn, day, rate):
+    usdt = conn.execute("SELECT id FROM asset WHERE symbol='USDT' AND market='okx'").fetchone()
+    conn.execute(
+        "INSERT INTO price(asset_id,date,source,price,currency) VALUES (?,?,'okx',?,'BRL')"
+        " ON CONFLICT(asset_id,date,source) DO UPDATE SET price=excluded.price",
+        (usdt[0], day.isoformat(), rate),
+    )
+    conn.commit()
 
 
 def stored(conn):
@@ -214,3 +258,118 @@ def test_log_has_no_price_or_response(con, caplog):
     coingecko.refresh(con, gecko(gecko_handler()), okx_client(["BTC-USDT"]), now=NOW)
     assert "12.3456" not in caplog.text
     assert "zz-token" not in caplog.text
+
+
+def usd_quote(brl, stamp=1793188800):
+    return httpx.Response(200, json={"zz-token": {"brl": brl, "last_updated_at": stamp}})
+
+
+def gecko_state(conn):
+    return conn.execute("SELECT * FROM integration_state WHERE name='coingecko'").fetchone()
+
+
+def test_ambiguous_symbol_stays_without_price_and_warns(con):
+    ambiguous = (FIXTURES / "ambiguous.json").read_text()
+    client = gecko(lambda request: httpx.Response(200, text=ambiguous))
+    coingecko.refresh(con, client, okx_client(["BTC-USDT"]), now=NOW)
+    assert stored(con) == []
+    state = gecko_state(con)
+    # A tela de Cotações traduz este código em "mais de uma moeda com esse símbolo".
+    assert (state["status"], state["last_error_code"]) == ("atrasada", "invalid_response")
+    later = NOW + timedelta(hours=1)
+    coingecko.refresh(con, gecko(gecko_handler()), okx_client(["BTC-USDT"]), now=later)
+    assert (gecko_state(con)["status"], gecko_state(con)["last_error_code"]) == ("ok", None)
+
+
+def test_old_response_is_stored_with_its_own_date_and_marks_the_source_late(con):
+    old = date(2025, 10, 28)
+    put_usdt(con, old, "4")
+    coingecko.refresh(con, gecko(gecko_handler("stale.json")), okx_client(["BTC-USDT"]), now=NOW)
+    [(_, day, _, price, _)] = stored(con)
+    assert (day, price) == (old.isoformat(), "3.085")
+    assert gecko_state(con)["status"] == "atrasada"
+
+
+def test_price_waits_for_the_usdt_brl_of_its_own_date(con):
+    # Converter pelo câmbio de ontem gravaria um valor que o câmbio de hoje alteraria depois.
+    con.execute("DELETE FROM price WHERE source='okx'")
+    put_usdt(con, DAY - timedelta(days=1), "5")
+    client = gecko(lambda request: usd_quote(10))
+    coingecko.refresh(con, client, okx_client(["BTC-USDT"]), now=NOW)
+    assert stored(con) == []
+    assert gecko_state(con)["status"] == "atrasada"
+    put_usdt(con, DAY, "6")
+    coingecko.refresh(con, client, okx_client(["BTC-USDT"]), now=NOW + timedelta(hours=1))
+    assert [row[3] for row in stored(con)] == ["1.666666666666666667"]
+    assert gecko_state(con)["status"] == "ok"
+
+
+def test_value_in_brl_keeps_the_source_value_when_a_newer_fx_arrives(con):
+    con.execute("DELETE FROM price WHERE source='okx'")
+    put_usdt(con, DAY, "5")
+    coingecko.refresh(con, gecko(lambda r: usd_quote(10)), okx_client(["BTC-USDT"]), now=NOW)
+    tomorrow = DAY + timedelta(days=1)
+    put_usdt(con, tomorrow, "6")
+    zzt = next(p for p in valued_positions(con, on=tomorrow) if p.symbol == "ZZT")
+    # 2 unidades a R$ 10 informados pela fonte, não 2 × (10 ÷ 5) × 6.
+    assert zzt.vale_hoje_cents == 2000
+    assert zzt.quality == "estimada"
+    assert zzt.fx_date == DAY
+
+
+def test_value_from_coingecko_is_estimated_even_on_the_same_day(con):
+    coingecko.refresh(con, gecko(gecko_handler()), okx_client(["BTC-USDT"]), now=NOW)
+    zzt = next(p for p in valued_positions(con, on=DAY) if p.symbol == "ZZT")
+    assert zzt.quality == "estimada"
+
+
+def test_tiny_price_is_kept_as_decimal_not_rounded_to_zero(con):
+    client = gecko(lambda r: usd_quote("0.00000001"))
+    coingecko.refresh(con, client, okx_client(["BTC-USDT"]), now=NOW)
+    # 1e-8 BRL ÷ 5.0111 BRL por USDT
+    [(_, _, _, price, _)] = stored(con)
+    assert price.startswith("0.000000001995")
+
+
+def test_price_that_would_become_zero_is_unavailable_and_keeps_the_previous_one(con):
+    coingecko.refresh(con, gecko(gecko_handler()), okx_client(["BTC-USDT"]), now=NOW)
+    before = stored(con)
+    tiny = gecko(lambda r: usd_quote("0.000000000000000001"))
+    coingecko.refresh(con, tiny, okx_client(["BTC-USDT"]), now=NOW + timedelta(hours=25))
+    assert stored(con) == before
+    assert gecko_state(con)["status"] == "atrasada"
+
+
+def test_huge_price_does_not_abort_the_other_coins(con):
+    con.execute(
+        "INSERT INTO asset(id,name,kind,market,symbol,quote_currency,price_source)"
+        " VALUES (102,'YYT','cripto','okx','YYT','USDT','okx')"
+    )
+    con.execute(
+        "INSERT INTO position(account_id,asset_id,as_of,quantity,origin,quality)"
+        " VALUES (1,102,?,'2','api','medida')",
+        (DAY.isoformat(),),
+    )
+    con.commit()
+
+    def handler(request):
+        if request.url.params["symbols"] == "yyt":
+            return httpx.Response(
+                200, json={"yy-token": {"brl": 100000000000, "last_updated_at": 1793188800}}
+            )
+        return usd_quote(12)
+
+    coingecko.refresh(con, gecko(handler), okx_client(["BTC-USDT"]), now=NOW)
+    prices = {row[0]: Decimal(row[3]) for row in stored(con)}
+    assert set(prices) == {100, 102}
+    assert abs(prices[102] * Decimal("5.0111") - 10**11) < Decimal("0.000001")
+
+
+def test_price_beyond_the_decimal_contract_is_unavailable_for_that_coin_only(con):
+    # Câmbio abaixo de 1 faz o preço em USDT passar de 16 dígitos inteiros.
+    con.execute("DELETE FROM price WHERE source='okx'")
+    put_usdt(con, DAY, "0.001")
+    client = gecko(lambda r: usd_quote("1000000000000000"))
+    coingecko.refresh(con, client, okx_client(["BTC-USDT"]), now=NOW)
+    assert stored(con) == []
+    assert gecko_state(con)["status"] == "atrasada"
