@@ -6,7 +6,7 @@ import Button from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import { hm } from "../Hoje/model";
-import { Loading, useNarrow } from "../Hoje/shared";
+import { Loading } from "../Hoje/shared";
 import { useWeek } from "./api";
 import { addDays, headline, kicker, mondayOf, subline, type WeekView } from "./model";
 import Review, { type Screen } from "./Review";
@@ -43,7 +43,6 @@ function savedScreen(view: WeekView): Screen {
 
 function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
   const [params, setParams] = useSearchParams();
-  const narrow = useNarrow();
   const wide = useWide();
   const asked = params.get("etapa") as Screen | null;
   const saved = savedScreen(view);
@@ -59,10 +58,9 @@ function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
   return (
     <>
       {stale}
-      {narrow && review}
       <Stage view={view} mode={mode} wide={wide} onMode={(value) => set("vista", value === "janelas" ? null : value)} />
       <div className="focus-row">
-        {!narrow && review}
+        {review}
         <LogoAli view={view} />
       </div>
       <div className="semana-apoio">

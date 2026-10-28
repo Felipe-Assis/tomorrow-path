@@ -1,0 +1,404 @@
+import json
+from contextlib import closing
+from datetime import timedelta
+
+import pytest
+
+from app.db import get_conn
+from app.services.reviews import inbox
+from core.reviews.pending import ReviewPeriod
+from tests.reviews.test_pending import at
+from tests.test_money_api import db_path
+
+__all__ = ["db_path"]
+WEEK = ReviewPeriod("semana", "2026-10-26")
+MONTH = ReviewPeriod("mes", "2026-10")
+
+
+def draft(period=WEEK):
+    return {
+        "tipo": period.kind,
+        "periodo": period.period,
+        "frases": [
+            "Foram {{n0}} tarefas feitas.",
+            "A semana está reunida aqui.",
+            "Você pode rever o que vem depois.",
+        ],
+        "sugestoes": [{"texto": "Rever a próxima semana.", "acao": None}],
+        "numeros": [{"ferramenta": "ficha_da_semana", "caminho": "done_count", "valor": 0}],
+        "gerado_em": "2026-11-01T08:04:00-03:00",
+        "modelo": "sonnet",
+    }
+
+
+def test_valid_numbers_are_rendered_and_domain_is_untouched(db_path):
+    with closing(get_conn(db_path)) as conn:
+        before = list(conn.iterdump())
+        result = inbox.validate_draft(draft(), WEEK, conn, today=at("2026-11-01").date())
+        assert result.frases[0] == "Foram 0 tarefas feitas."
+        assert list(conn.iterdump()) == before
+
+
+@pytest.mark.parametrize(
+    "change", ["value", "source", "path", "free", "suggestion", "extra", "bool", "period"], ids=str
+)
+def test_invalid_draft_rejected_without_echoing_content(db_path, change):
+    data = draft()
+    if change == "value":
+        data["numeros"][0]["valor"] = 999
+    if change == "source":
+        data["numeros"][0]["ferramenta"] = "lancamentos"
+    if change == "path":
+        data["numeros"][0]["caminho"] = "private.secret"
+    if change == "free":
+        data["frases"][1] = "Você fez 999 tarefas."
+    if change == "suggestion":
+        data["sugestoes"][0]["texto"] = "Separar R$ 999."
+    if change == "extra":
+        data["payload"] = "conteudo-privado-sintetico"
+    if change == "bool":
+        data["numeros"][0]["valor"] = True
+    if change == "period":
+        data["periodo"] = "2026-10-19"
+    with closing(get_conn(db_path)) as conn, pytest.raises(inbox.DraftError) as caught:
+        inbox.validate_draft(data, WEEK, conn, today=at("2026-11-01").date())
+    assert "999" not in str(caught.value)
+    assert "privado" not in str(caught.value)
+
+
+def test_partial_schema_and_error_files_are_safe(db_path):
+    root = db_path.parent / "reviews"
+    folder = root / "caixa-de-entrada"
+    folder.mkdir(parents=True)
+    file = folder / WEEK.filename
+    with closing(get_conn(db_path)) as conn:
+        file.with_suffix(".tmp").write_text('{"frases":', encoding="utf-8")
+        assert inbox.read_draft(root, WEEK, conn, today=at("2026-11-01").date()).status == "ausente"
+        file.write_text('{"frases":', encoding="utf-8")
+        assert (
+            inbox.read_draft(root, WEEK, conn, today=at("2026-11-01").date()).status == "invalido"
+        )
+        file.unlink()
+        file.with_suffix(".erro.json").write_text(
+            json.dumps({"code": "login", "raw": "nunca-mostrar"}), encoding="utf-8"
+        )
+        result = inbox.read_draft(root, WEEK, conn, today=at("2026-11-01").date())
+        assert result.status == "erro"
+        assert "nunca-mostrar" not in result.model_dump_json()
+
+
+def enable(conn):
+    conn.execute("UPDATE review_config SET enabled=1")
+    conn.execute("UPDATE settings SET mcp_enabled=1")
+    conn.commit()
+
+
+def test_runner_week_then_month_atomic_files_and_no_duplicate(db_path):
+    root = db_path.parent / "reviews"
+    calls = []
+
+    def runner(period, **kwargs):
+        calls.append(period.key)
+        data = draft(period)
+        if period.kind == "mes":
+            data["numeros"] = []
+            data["frases"][0] = "O mês está reunido aqui."
+        return {"structured_output": data}
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        assert inbox.run_reviews(conn, root, now=at("2026-11-01"), runner=runner) == "ok"
+        assert calls == [WEEK.key, MONTH.key]
+        assert (root / "caixa-de-entrada" / WEEK.filename).exists()
+        assert not list(root.rglob("*.tmp"))
+        inbox.run_reviews(conn, root, now=at("2026-11-01", 9), runner=runner)
+        assert len(calls) == 2
+        assert inbox.read_state(root)["last_run"] == at("2026-11-01", 9).isoformat()
+        assert not (root / "revisoes.lock").exists()
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_child_output_is_bounded_while_reading(db_path, monkeypatch, stream):
+    import io
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    killed = []
+
+    class Output(io.BytesIO):
+        received = 0
+
+        def read(self, size=-1):
+            assert 0 < size <= 65536
+            result = super().read(size)
+            self.received += len(result)
+            return result
+
+    class Child:
+        pid = 12345
+        returncode = 0
+        stdout = Output(
+            b"private-synthetic-output" * inbox.MAX_BYTES if stream == "stdout" else b"{}"
+        )
+        stderr = Output(
+            b"private-synthetic-output" * inbox.MAX_BYTES if stream == "stderr" else b""
+        )
+
+        def communicate(self, timeout=None):
+            return self.stdout.getvalue(), self.stderr.getvalue()
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            killed.append(self.pid)
+
+    child = Child()
+    monkeypatch.setattr(inbox.subprocess, "Popen", lambda *a, **kw: child)
+    monkeypatch.setattr(inbox.subprocess, "run", lambda argv, **kw: killed.append(argv))
+    monkeypatch.setattr(inbox.os, "killpg", lambda *args: killed.append(args), raising=False)
+    with pytest.raises(inbox.DraftError) as caught:
+        inbox.launch_claude(WEEK, root=db_path.parent / "bounded", database=db_path)
+    assert caught.value.code == "schema"
+    assert "private" not in str(caught.value)
+    assert killed
+    assert child.stdout.received + child.stderr.received <= inbox.MAX_BYTES + 2 * 65536
+
+
+def test_lock_busy_then_abandoned(db_path):
+    root = db_path.parent / "reviews"
+    now = at("2026-11-01")
+    with inbox.review_lock(root, now):
+        with pytest.raises(inbox.LockBusy):
+            with inbox.review_lock(root, now):
+                pass
+    root.joinpath("revisoes.lock").write_text(
+        json.dumps({"at": (now - timedelta(minutes=21)).isoformat(), "token": "old"}),
+        encoding="utf-8",
+    )
+    with inbox.review_lock(root, now):
+        assert json.loads(root.joinpath("revisoes.lock").read_text())["token"] != "old"
+
+
+def test_third_failure_stops_and_manual_retry_uses_same_lock(db_path):
+    root = db_path.parent / "reviews"
+    calls = []
+
+    def fail(period, **kwargs):
+        calls.append(period)
+        raise inbox.DraftError("login")
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        for hour in [8, 8, 9, 10, 11]:
+            inbox.run_reviews(conn, root, now=at("2026-11-01", hour), runner=fail)
+        assert len(calls) == 6
+        state = json.loads(root.joinpath("estado.json").read_text())
+        assert state["attempts"][WEEK.key]["failures"] == 3
+        inbox.run_reviews(conn, root, now=at("2026-11-01", 11), runner=fail, manual=True)
+        assert len(calls) == 8
+
+
+def test_api_key_or_disabled_never_starts_process(db_path, monkeypatch):
+    root = db_path.parent / "reviews"
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("processo não deveria iniciar")
+
+    with closing(get_conn(db_path)) as conn:
+        assert inbox.run_reviews(conn, root, now=at("2026-11-01"), runner=forbidden) == "desligado"
+        enable(conn)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-blocked-key")
+        assert inbox.run_reviews(conn, root, now=at("2026-11-01"), runner=forbidden) == "api_key"
+        assert not root.exists()
+
+
+def test_subprocess_isolated_flags_stdin_and_timeout(db_path, monkeypatch):
+    import io
+
+    root = db_path.parent / "reviews"
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    captured = {}
+
+    def process(argv, **kwargs):
+        captured.update(argv=argv, **kwargs)
+
+        class Child:
+            returncode = 0
+            stdout = io.BytesIO(json.dumps({"structured_output": draft()}).encode())
+            stderr = io.BytesIO()
+
+            def wait(self, timeout=None):
+                assert timeout is not None and 0 < timeout <= 300
+                return self.returncode
+
+        return Child()
+
+    monkeypatch.setattr(inbox.subprocess, "Popen", process)
+    inbox.launch_claude(WEEK, root=root, database=db_path)
+    args = captured["argv"]
+    for flag in ["--strict-mcp-config", "--no-session-persistence", "--json-schema"]:
+        assert flag in args
+    assert args[args.index("--tools") + 1] == ""
+    assert args[args.index("--allowedTools") + 1] == "mcp__tomorrowpath__*"
+    assert captured["stdin"] == inbox.subprocess.DEVNULL
+    assert captured["cwd"] != inbox.ROOT
+    assert captured["env"]["CLAUDE_CODE_SKIP_PROMPT_HISTORY"] == "1"
+    assert captured["env"]["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] == "1"
+    assert captured["env"]["TOMORROWPATH_ORIGEM"] == "agendada"
+    config = json.loads((root / "claude" / "settings.json").read_text())
+    assert config == {"disableRemoteControl": True, "enableArtifact": False, "cleanupPeriodDays": 1}
+
+
+def test_schema_matches_runtime_contract():
+    assert (
+        json.loads((inbox.ROOT / "automacao" / "rascunho.schema.json").read_text(encoding="utf-8"))
+        == inbox.Draft.model_json_schema()
+    )
+
+
+def test_suggestion_keeps_only_validated_text_and_closed_action(db_path):
+    data = draft()
+    data["sugestoes"] = [{"texto": "Rever tarefas com {{n0}} feitas.", "acao": "mover_tarefa"}]
+    with closing(get_conn(db_path)) as conn:
+        view = inbox.validate_draft(data, WEEK, conn, today=at("2026-11-01").date())
+        assert view.sugestoes[0].texto == "Rever tarefas com 0 feitas."
+        assert view.sugestoes[0].acao == "mover_tarefa"
+
+
+def test_manual_prepare_replaces_invalid_file_under_same_lock(db_path):
+    root = db_path.parent / "reviews"
+    file = root / "caixa-de-entrada" / WEEK.filename
+    inbox.atomic_json(file, {"invalid": True})
+    calls = []
+
+    def runner(period, **kwargs):
+        calls.append(period.key)
+        data = draft(period)
+        if period.kind == "mes":
+            data["numeros"] = []
+            data["frases"][0] = "O mês está reunido aqui."
+        return {"structured_output": data}
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        inbox.run_reviews(conn, root, now=at("2026-11-01"), runner=runner, manual=True)
+        assert WEEK.key in calls
+        assert inbox.read_draft(root, WEEK, conn, today=at("2026-11-01").date()).status == "pronto"
+
+
+def test_opt_out_while_running_stops_before_next_period(db_path):
+    calls = []
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+
+        def runner(period, **kwargs):
+            calls.append(period.key)
+            conn.execute("UPDATE review_config SET enabled=0")
+            conn.commit()
+            return {"structured_output": draft(period)}
+
+        inbox.run_reviews(conn, db_path.parent / "reviews", now=at("2026-11-01"), runner=runner)
+        assert calls == [WEEK.key]
+
+
+def test_abandoned_empty_lock_and_takeover_recover(tmp_path):
+    import os
+
+    now = at("2026-11-01")
+    for name in ["revisoes.lock", "revisoes.takeover"]:
+        file = tmp_path / name
+        file.touch()
+        stamp = (now - timedelta(minutes=21)).timestamp()
+        os.utime(file, (stamp, stamp))
+    with inbox.review_lock(tmp_path, now):
+        assert json.loads((tmp_path / "revisoes.lock").read_text())["token"]
+
+
+def test_month_draft_validates_closed_snapshot_without_live_recalculation(db_path):
+    from app.services.rituals.month import MonthReviewIn, close_month, review_month
+
+    data = draft(MONTH)
+    data["frases"][0] = "Entraram {{n0}} no mês."
+    data["numeros"] = [
+        {"ferramenta": "ficha_do_mes", "caminho": "fluxo.entradas_cents", "valor": 0}
+    ]
+    with closing(get_conn(db_path)) as conn:
+        review_month(
+            conn, MONTH.period, MonthReviewIn(expected_revision=0, account_ids=[], invoice_ids=[])
+        )
+        close_month(conn, MONTH.period, 1)
+        result = inbox.validate_draft(data, MONTH, conn, today=at("2026-11-01").date())
+        assert result.frases[0] == "Entraram R$ 0,00 no mês."
+        snapshot = conn.execute("SELECT snapshot_json FROM month_close").fetchone()[0]
+        conn.execute(
+            "INSERT INTO account(name,kind,opening_date) "
+            "VALUES('Sintetica','corrente','2026-01-01')"
+        )
+        from tests.rituals.test_month import entry
+
+        entry(conn, 100, kind="receita", state="pendente")
+        conn.commit()
+        data["numeros"][0]["caminho"] = "fluxo.entradas_pendentes_cents"
+        assert (
+            inbox.validate_draft(data, MONTH, conn, today=at("2026-11-01").date()).frases[0]
+            == "Entraram R$ 0,00 no mês."
+        )
+        data["numeros"][0]["valor"] = 100
+        with pytest.raises(inbox.DraftError):
+            inbox.validate_draft(data, MONTH, conn, today=at("2026-11-01").date())
+        assert conn.execute("SELECT snapshot_json FROM month_close").fetchone()[0] == snapshot
+
+
+def test_timeout_kills_only_started_process_tree(db_path, monkeypatch):
+    import io
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    killed = []
+
+    class Child:
+        pid = 123456
+        calls = 0
+        stdout = io.BytesIO()
+        stderr = io.BytesIO()
+
+        def wait(self, timeout=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise inbox.subprocess.TimeoutExpired("claude", timeout)
+            return 0
+
+        def kill(self):
+            killed.append(self.pid)
+
+    monkeypatch.setattr(inbox.subprocess, "Popen", lambda *args, **kwargs: Child())
+    monkeypatch.setattr(inbox.subprocess, "run", lambda args, **kwargs: killed.append(args))
+    monkeypatch.setattr(inbox.os, "killpg", lambda *args: killed.append(args), raising=False)
+    with pytest.raises(inbox.DraftError) as caught:
+        inbox.launch_claude(WEEK, root=db_path.parent / "reviews", database=db_path)
+    assert caught.value.code == "timeout"
+    if inbox.os.name == "nt":
+        assert killed == [["taskkill", "/PID", "123456", "/T", "/F"]]
+    else:
+        assert killed[0][0] == 123456
+
+
+def test_shared_prompts_are_exactly_automation_text(db_path, tmp_path):
+    import asyncio
+
+    from mcp import Client
+
+    from mcp_server.server import create_server
+
+    async def check():
+        async with Client(create_server(db_path, tmp_path / "logs")) as client:
+            for name, file in [
+                ("revisao_da_semana", "revisao-semanal.md"),
+                ("revisao_do_mes", "revisao-mensal.md"),
+            ]:
+                result = await client.get_prompt(name)
+                assert result.messages[0].content.text == (
+                    inbox.ROOT / "automacao" / file
+                ).read_text(encoding="utf-8")
+                assert "{{n0}}" in result.messages[0].content.text
+
+    asyncio.run(check())

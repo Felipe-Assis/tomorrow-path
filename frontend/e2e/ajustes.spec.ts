@@ -1,6 +1,55 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures";
 
+test("Revisão agendada abre pelo sumário e começa desligada", async ({ page }, info) => {
+  let data = { enabled: false, revision: 1, last_run: null, scheduler_command: "New-ScheduledTaskTrigger -Daily -At 08:00\n# IgnoreNew PT3M 15 minutos", login_command: "$env:CLAUDE_CONFIG_DIR = 'pasta-sintetica'\nclaude auth login" };
+  await page.route("**/api/reviews/settings", async route => {
+    if (route.request().method() === "PATCH") {
+      expect(route.request().postDataJSON().expected_revision).toBe(data.revision);
+      data = { ...data, enabled: route.request().postDataJSON().enabled, revision: data.revision + 1 };
+    }
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Revisão agendada", exact: true }).click();
+  const section = page.locator("#revisao-agendada");
+  const toggle = section.getByRole("button", { name: /Preparar as revisões/ });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(section.getByLabel("Criar a tarefa no Agendador")).toHaveValue(data.scheduler_command);
+  await expect(section.getByRole("button", { name: "Testar agora", exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include("#revisao-agendada").analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await section.screenshot({ path: info.outputPath("revisao-agendada.png") });
+});
+
+test("Revisão agendada nomeia cada cópia", async ({ page }) => {
+  await page.route("**/api/reviews/settings", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), enabled: true } });
+  });
+  await page.goto("/ajustes#revisao-agendada");
+  const section = page.locator("#revisao-agendada");
+  await expect(section.getByRole("button", { name: "Copiar o comando de entrar na conta do Claude", exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Copiar o comando que cria a tarefa no Agendador", exact: true })).toBeVisible();
+});
+
+test("Revisão agendada mostra o comando longo inteiro", async ({ page }, info) => {
+  await page.route("**/api/reviews/settings", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), enabled: true } });
+  });
+  await page.goto("/ajustes#revisao-agendada");
+  const section = page.locator("#revisao-agendada");
+  const command = section.getByLabel("Criar a tarefa no Agendador", { exact: true });
+  await expect(command).toHaveAttribute("readonly", "");
+  expect((await command.inputValue()).length).toBeGreaterThan(800);
+  expect(await command.evaluate(element => element.scrollHeight <= element.clientHeight + 2)).toBe(true);
+  await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: "Noite", exact: true }).click();
+  await section.screenshot({ path: info.outputPath("revisao-agendada-noite.png") });
+});
+
 const mcpCommand = 'claude mcp add --transport stdio --scope user tomorrowpath -- uv --directory "C:\\Projetos\\TomorrowPath\\instalacao-sintetica-com-caminho-longo" run tomorrowpath-mcp';
 
 test("Meu Pluggy abre pelo sumário e salva segredo sem guardá-lo no navegador", async ({ page }, info) => {

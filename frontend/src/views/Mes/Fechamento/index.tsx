@@ -13,6 +13,7 @@ import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useCategories, useTransactions } from "../../Dinheiro/api";
 import { money, plural, shortDate, type Transaction } from "../../Dinheiro/model";
 import { saveReview } from "../../Dinheiro/Lancamentos/parts";
+import Rascunho from "../../Semana/Rascunho";
 import { useMonth, useRefreshMonth } from "../api";
 import MesNav from "../MesNav";
 import {
@@ -122,6 +123,7 @@ export default function Fechamento({ month }: { month: string }) {
       O fechamento começa com o extrato e a fatura do mês importados.
     </EmptyState>}
     {view && !empty && counts && content()}
+    {view && empty && <Rascunho key={month} kind="mes" period={month} />}
     {view && <Button className="closing-refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? "Atualizando o fechamento…" : "Atualizar o fechamento"}</Button>}
     {reviewing && <ReviewSheet items={reviewing} categories={categories.data ?? []} accounts={accounts.data ?? []} onReviewed={() => void refresh()}
       onClose={() => { setReviewing(null); void refresh(); }} />}
@@ -196,6 +198,7 @@ export default function Fechamento({ month }: { month: string }) {
           <p className="money-status" role="status">{status}</p>
         </aside>
       </div>
+      <Rascunho key={month} kind="mes" period={month} />
       {(exceeded.length > 0 || data.invoices.length > 0 || future.cents > 0) && <section className="month-support" aria-label="Limites e fatura">
         {exceeded.map((item) => <p key={item.category_id} data-cat={categorySlug(names.get(item.category_id) ?? "")}>
           <b className="category-key__name"><Icon name={categoryIcon(categorySlug(names.get(item.category_id) ?? ""))} />{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}

@@ -35,6 +35,7 @@ from app.routers.money_transfers import router as money_transfers_router
 from app.routers.okx import router as okx_router
 from app.routers.pluggy import router as pluggy_router
 from app.routers.quotes import router as quotes_router
+from app.routers.reviews import router as reviews_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
 from app.routers.rituals_month import router as rituals_month_router
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(calendar_router)
     app.include_router(settings_router)
     app.include_router(quotes_router)
+    app.include_router(reviews_router)
     app.include_router(weather_router)
     app.include_router(okx_router)
     app.include_router(lastfm_router)

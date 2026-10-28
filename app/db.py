@@ -41,6 +41,7 @@ _MIGRATIONS = [
     (32, _PENDING / "coingecko.sql"),
     (33, _PENDING / "daily_metrics.sql"),
     (34, _PENDING / "lastfm.sql"),
+    (35, _PENDING / "reviews.sql"),
 ]
 
 
