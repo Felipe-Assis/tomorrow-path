@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from core.imports.b3_movimentacao import B3Issue
 from core.imports.investment_rows import AssetRef, PositionRow, PriceRow
 from core.investments.types import BrlQuality, MovementKind, QuoteCurrency
 from core.investments.valuation import FxQuote
@@ -35,6 +36,8 @@ class InvestmentImportPreview(BaseModel):
     positions: tuple[PositionRow, ...] = ()
     movements: tuple[ImportMovementPreview, ...] = ()
     prices: tuple[PriceRow, ...] = ()
+    years: tuple[int, ...] = ()
+    skipped_rows: tuple[B3Issue, ...] = ()
 
 
 class OkxImportResult(BaseModel):

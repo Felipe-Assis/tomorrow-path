@@ -15320,6 +15320,24 @@
         "title": "AutoRule",
         "description": "Esquema fechado da R11 §3.3; quem usa é a janela de sono (2.11)."
       },
+      "B3Issue": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "code"
+        ],
+        "title": "B3Issue"
+      },
       "BackupOut": {
         "properties": {
           "backup_id": {
@@ -19235,6 +19253,22 @@
             },
             "type": "array",
             "title": "Prices",
+            "default": []
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Years",
+            "default": []
+          },
+          "skipped_rows": {
+            "items": {
+              "$ref": "#/components/schemas/B3Issue"
+            },
+            "type": "array",
+            "title": "Skipped Rows",
             "default": []
           }
         },

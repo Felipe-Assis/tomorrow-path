@@ -20,6 +20,7 @@ XML_ILLEGAL_CHARACTERS_RE = re.compile(
 EXPORT_TABLES = (
     "account",
     "asset",
+    "b3_annual_import",
     "category",
     "category_rule",
     "day_close",
