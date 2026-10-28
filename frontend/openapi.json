@@ -27074,6 +27074,13 @@
             "type": "array",
             "title": "Investment Positions"
           },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/MonthAlert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -27104,13 +27111,6 @@
             },
             "type": "array",
             "title": "Pending"
-          },
-          "alerts": {
-            "items": {
-              "$ref": "#/components/schemas/MonthAlert"
-            },
-            "type": "array",
-            "title": "Alerts"
           }
         },
         "type": "object",
