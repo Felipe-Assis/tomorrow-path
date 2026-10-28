@@ -35,6 +35,8 @@ _MIGRATIONS = [
     (26, _PENDING / "b3_annual.sql"),
     (27, _PENDING / "okx_sync.sql"),
     (28, _PENDING / "quotes.sql"),
+    (29, _PENDING / "pluggy.sql"),
+    (30, _PENDING / "goal_fractions.sql"),
 ]
 
 

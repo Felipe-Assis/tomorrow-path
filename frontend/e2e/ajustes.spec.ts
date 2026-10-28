@@ -3,6 +3,38 @@ import { test, expect } from "./fixtures";
 
 const mcpCommand = 'claude mcp add --transport stdio --scope user tomorrowpath -- uv --directory "C:\\Projetos\\TomorrowPath\\instalacao-sintetica-com-caminho-longo" run tomorrowpath-mcp';
 
+test("Meu Pluggy abre pelo sumário e salva segredo sem guardá-lo no navegador", async ({ page }, info) => {
+  let state = { enabled: false, client_id: "", revision: 1, items: [], missing: [], batch_ids: [], pending_count: 0 };
+  await page.route("**/api/pluggy", route => route.fulfill({ json: state }));
+  await page.route("**/api/pluggy/credentials", async route => {
+    const body = route.request().postDataJSON();
+    expect(body.client_secret).toBe("fake-browser-secret");
+    state = { ...state, enabled: true, client_id: body.client_id, revision: state.revision + 1 };
+    await route.fulfill({ json: state });
+  });
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Meu Pluggy", exact: true }).click();
+  const section = page.getByRole("region", { name: "Meu Pluggy", exact: true });
+  await expect(section).toBeVisible();
+  await expect(section.getByText("Fonte opcional. Os arquivos continuam disponíveis.")).toBeVisible();
+  await section.getByLabel("Client ID", { exact: true }).fill("fake-client");
+  await section.getByLabel("Client Secret", { exact: true }).fill("fake-browser-secret");
+  await section.getByRole("button", { name: "Salvar credenciais" }).click();
+  await expect(section.getByLabel("Client Secret", { exact: true })).toHaveValue("");
+  await expect(section.getByRole("button", { name: "Desligar Meu Pluggy" })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).not.toContain("fake-browser-secret");
+  expect((await new AxeBuilder({ page }).include("#pluggy").analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (info.project.name === "celular") {
+    expect(await section.locator("input, select, button, a").evaluateAll(elements => elements.filter(el => {
+      const box = el.getBoundingClientRect();
+      return el.checkVisibility() && (box.width < 44 || box.height < 44);
+    }).map(el => el.textContent))).toEqual([]);
+  }
+  await page.screenshot({ path: info.outputPath("pluggy.png") });
+});
+
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-26T12:00:00Z"));
   let settings = {
@@ -87,6 +119,7 @@ test("OKX pede a conta quando há mais de uma e mostra campos acessíveis", asyn
 
 test("OKX mantém o foco ao conectar e desconectar pelo teclado", async ({ page }) => {
   let state = { enabled: false, status: "desligada", last_success_at: null, error_code: null, warnings: [] };
+  await page.route("**/api/money/accounts", route => route.fulfill({ json: [] }));
   await page.route("**/api/okx", route => route.fulfill({ json: state }));
   await page.route("**/api/okx/credentials", async route => {
     state = { ...state, enabled: route.request().method() === "PUT", status: route.request().method() === "PUT" ? "atrasada" : "desligada" };
@@ -555,6 +588,25 @@ test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(section.getByRole("alert")).toHaveCount(0);
+});
+
+test("sugestão de categoria pelo modelo local aparece desligada por padrão", async ({ page }) => {
+  await page.goto("/ajustes");
+  const section = page.getByRole("region", { name: "Sugestão de categoria" });
+  await expect(section.getByText("Desligada")).toBeVisible();
+  await expect(section).toContainText("TOMORROW_PATH_LOCAL_LLM_URL");
+  await expect(section).toContainText("TOMORROW_PATH_LOCAL_LLM_MODEL");
+  await expect(page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Sugestão de categoria" })).toBeVisible();
+});
+
+test("sugestão de categoria ligada mostra endereço, modelo e que nada sai do PC", async ({ page }) => {
+  await page.route("**/api/money/category-suggestions/status", route => route.fulfill({ json: { enabled: true, url: "http://127.0.0.1:11434", model: "modelo-sintetico" } }));
+  await page.goto("/ajustes");
+  const section = page.getByRole("region", { name: "Sugestão de categoria" });
+  await expect(section.getByText("Ligada")).toBeVisible();
+  await expect(section).toContainText("http://127.0.0.1:11434");
+  await expect(section).toContainText("modelo-sintetico");
+  await expect(section).toContainText("Nada sai deste PC");
 });
 
 test("Cotações mostra a leitura atrasada no cartão de Integrações", async ({ page }) => {

@@ -7,7 +7,7 @@ import { investmentSettings } from "./investimentos-data";
 interface Write { method: string; path: string; body: unknown }
 
 /** API simulada com estado: as telas de Dinheiro leem e gravam sem banco real nem dado do dono. */
-async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; rows?: Transaction[] } = {}) {
+async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; rows?: Transaction[]; llm?: boolean; suggest?: "unavailable" } = {}) {
   const writes: Write[] = [];
   const state = {
     accounts: options.empty ? [] : structuredClone(accounts),
@@ -38,6 +38,8 @@ async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; 
     if (options.fail && path.startsWith(options.fail) && method === "GET") return json(route, { code: "boom", message: "Falhou." }, 500);
     const body = method === "GET" ? null : request.postDataBuffer() && request.headers()["content-type"] === "application/json" ? request.postDataJSON() : null;
     if (method !== "GET") writes.push({ method, path: `${path}${url.search}`, body });
+    if (path === "/money/category-suggestions/status") return json(route, { enabled: Boolean(options.llm), url: options.llm ? "http://127.0.0.1:11434" : null, model: options.llm ? "modelo-sintetico" : null });
+    if (path.endsWith("/suggest-category")) return options.suggest === "unavailable" ? json(route, { code: "llm_unavailable", message: "O modelo local não respondeu." }, 503) : json(route, { category_id: 5, category_name: "Restaurantes" });
     if (path === "/money/accounts" && method === "GET") return json(route, state.accounts);
     if (path === "/money/accounts" && method === "POST") {
       const created = { ...structuredClone(accounts[1]), ...(body as object), id: 50, balance_cents: 0, revision: 1, archived_at: null };
@@ -581,3 +583,98 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("X-7: sugestão do modelo local só preenche o campo; salvar é com o botão da revisão", async ({ page }, info) => {
+  test.skip(info.project.name === "celular", "no celular o botão não existe: ver o teste de IA no celular");
+  const writes = await mockMoney(page, { llm: true });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const queue = page.getByRole("region", { name: "Para revisar" });
+  await queue.getByRole("button", { name: "Sugerir categoria" }).click();
+  await expect(queue).toContainText("Sugestão do modelo local: Restaurantes. Nada foi salvo.");
+  expect(writes.filter((w) => w.method === "PATCH")).toHaveLength(0);
+  await expect(queue.getByLabel("Categoria")).toHaveValue("");
+  await queue.getByRole("button", { name: "Usar Restaurantes" }).click();
+  await expect(queue.getByLabel("Categoria")).toHaveValue("5");
+  expect(writes.filter((w) => w.method === "PATCH")).toHaveLength(0);
+  await queue.getByRole("button", { name: "Marcar como revisado" }).click();
+  await expect.poll(() => writes.filter((w) => w.method === "PATCH")).toHaveLength(1);
+  expect(writes.find((w) => w.method === "PATCH")?.body).toMatchObject({ category_id: 5 });
+});
+
+test("X-7: sem o modelo local ligado não há botão de sugestão", async ({ page }) => {
+  await mockMoney(page);
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  await expect(page.getByRole("button", { name: "Marcar como revisado" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sugerir categoria" })).toHaveCount(0);
+});
+
+const pendingRows = (...names: string[]) => names.map((name, index) => ({ ...transactions().find((row) => row.id === 11)!, id: 21 + index, description_original: name, description_normalized: name }));
+
+test("X-7: no layout de celular o botão de sugestão não aparece, mesmo com o modelo ligado", async ({ page }) => {
+  await mockMoney(page, { llm: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const status = page.waitForResponse("**/api/money/category-suggestions/status");
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  await status;
+  await expect(page.getByRole("button", { name: "Marcar como revisado" })).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(page.getByRole("button", { name: "Sugerir categoria" })).toHaveCount(0);
+});
+
+test("X-7: falha do modelo aparece como alerta com ícone e diz o que fazer", async ({ page }, info) => {
+  test.skip(info.project.name === "celular", "o botão só existe no desktop");
+  const writes = await mockMoney(page, { llm: true, suggest: "unavailable" });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const queue = page.getByRole("region", { name: "Para revisar" });
+  await queue.getByRole("button", { name: "Sugerir categoria" }).click();
+  const alert = queue.getByRole("alert");
+  await expect(alert).toHaveText("O modelo local não respondeu. Nada foi salvo. Confira se o Ollama está aberto e tente de novo.");
+  await expect(alert.locator("svg")).toHaveCount(1);
+  expect(writes.filter((w) => w.method === "PATCH")).toHaveLength(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("X-7: a sugestão não desloca o campo nem as ações da fila", async ({ page }, info) => {
+  test.skip(info.project.name === "celular", "o botão só existe no desktop");
+  await mockMoney(page, { llm: true });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const queue = page.getByRole("region", { name: "Para revisar" });
+  const geometry = async () => ({
+    field: await queue.getByLabel("Categoria").boundingBox(),
+    review: await queue.getByRole("button", { name: "Marcar como revisado" }).boundingBox(),
+    ask: await queue.getByRole("button", { name: /Sugerir categoria|Pedindo sugestão/ }).boundingBox(),
+  });
+  const before = await geometry();
+  await queue.getByRole("button", { name: "Sugerir categoria" }).click();
+  await expect(queue.getByRole("button", { name: "Usar Restaurantes" })).toBeVisible();
+  expect(await geometry()).toEqual(before);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: info.outputPath("dinheiro-sugestao.png"), fullPage: true });
+});
+
+test("X-7: resposta atrasada de um lançamento não aparece nem é aceita no seguinte", async ({ page }, info) => {
+  test.skip(info.project.name === "celular", "o botão só existe no desktop");
+  const writes = await mockMoney(page, { llm: true, rows: pendingRows("Compra A", "Compra B") });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let asked = 0;
+  await page.route("**/api/money/transactions/*/suggest-category", async (route) => {
+    asked += 1;
+    await gate;
+    await route.fulfill({ json: { category_id: 5, category_name: "Restaurantes" } });
+  });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const queue = page.getByRole("region", { name: "Para revisar" });
+  await expect(queue.getByRole("heading", { name: "Compra A" })).toBeVisible();
+  await queue.getByRole("button", { name: "Sugerir categoria" }).click();
+  await expect.poll(() => asked).toBe(1);
+  await queue.getByRole("button", { name: "Pular por agora" }).click();
+  await expect(queue.getByRole("heading", { name: "Compra B" })).toBeVisible();
+  release();
+  await page.waitForTimeout(300);
+  await expect(queue.getByRole("button", { name: "Usar Restaurantes" })).toHaveCount(0);
+  await expect(queue).not.toContainText("Sugestão do modelo local");
+  await expect(queue.getByRole("button", { name: "Sugerir categoria" })).toBeVisible();
+  await expect(queue.getByLabel("Categoria")).toHaveValue("");
+  expect(writes.filter((w) => w.method === "PATCH")).toHaveLength(0);
+});

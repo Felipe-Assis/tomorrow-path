@@ -9,11 +9,13 @@ App pessoal de planejamento de vida: junta dinheiro, tempo, metas e as salas (Re
 Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 
 **Estado: MVP quase todo integrado, ainda sem versão lançada.** Estão prontos: a casca do app e o gate,
-o dinheiro (contas, lançamentos, regras, limites, fatura e investimentos), o Hoje com plano, encerramento e
-volta, a captura rápida de tarefas, os hábitos, a Semana, os Horários (janela do dia e do sono), o céu vivo
-com clima, as Metas com listas e "cabe / não cabe", a reserva de emergência ligada à carteira e as Salas
-(resumo do Reading Room e do Gaming Room). Ainda não: a agenda do Google (precisa do passo P-G) e o celular
-com fila offline (precisa do passo P-T). A tela do fechamento do mês e as versões de lançamento ainda estão em andamento.
+o dinheiro (contas, lançamentos, regras, limites, fatura, calendário com vencimentos, importação de extrato e
+fatura em OFX e a tela do fechamento do mês), os investimentos (B3, OKX por arquivo e pela API, DriveWealth,
+cotações do Tiingo e a PTAX), o Meu Pluggy opcional, o Hoje com plano, encerramento e volta, a captura rápida de
+tarefas, os hábitos, a Semana, os Horários (janela do dia e do sono), o céu vivo com clima, as Metas com
+listas e "cabe / não cabe", a reserva de emergência ligada à carteira e as Salas (resumo do Reading Room e do
+Gaming Room). Ainda não: o CSV e o PDF dos bancos (esperam os arquivos do passo T-1), a agenda do Google
+(precisa do passo P-G) e o celular com fila offline (precisa do passo P-T). A versão 0.1.0 ainda não saiu.
 Para usar, leia o [guia do usuário](docs/guia-do-usuario.md); o que muda a cada versão sai no
 [CHANGELOG](CHANGELOG.md).
 
@@ -61,8 +63,9 @@ a origem em `x-origin`. Lockfiles e contrato OpenAPI são gerados das configura�
 
 - **Rituais, não módulos:** Hoje (plano e encerramento), Semana, Mês (fechamento da fatura) e Ano
   (almanaque).
-- **Dinheiro:** importa extrato (OFX/CSV) e fatura do cartão (PDF), entende parcela, estorno, IOF
-  e pagamento de fatura como transferência; regras de categoria que aprendem.
+- **Dinheiro:** importa extrato e fatura em OFX (CSV e PDF dos bancos ainda não), entende parcela, estorno, IOF
+  e pagamento de fatura como transferência; regras de categoria que aprendem. Acompanha os investimentos
+  da B3, da OKX e da conta dos EUA, com a origem e a data de cada número.
 - **Tempo:** lê o Google Calendar (a conexão ainda vem), calcula quanto do dia sobra de verdade,
   tarefas mínimas, hábitos sem sequência que zera.
 - **Metas:** cada meta mostra quanto custa em horas e em reais, e se cabe.

@@ -169,9 +169,12 @@ class LinkCreate(Model):
     room_year: Annotated[int, Field(strict=True, ge=2000, le=2100)] | None = None
     measure: RoomMeasure | None = None
     role: Literal["apoio", "progresso"] = "apoio"
+    fraction: Number = Decimal(1)
 
     @model_validator(mode="after")
     def one_destination(self) -> Self:
+        if not 0 < self.fraction <= 1 or (self.kind != "investimento" and self.fraction != 1):
+            raise ValueError("Fração inválida para o vínculo.")
         room_fields = (self.room, self.room_year, self.measure)
         if self.kind == "resumo_sala":
             if (
