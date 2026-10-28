@@ -72,7 +72,9 @@ def plan(
     return changes
 
 
-def apply(con: sqlite3.Connection, changes: list[Change], device: int, batch: int) -> list[dict]:
+def apply(
+    con: sqlite3.Connection, changes: list[Change], device: int, batch: int | None
+) -> list[dict]:
     """Grava as mudanças no lote e devolve as linhas que ele substituiu ou retirou."""
     replaced = []
     for day, kind, value in changes:
