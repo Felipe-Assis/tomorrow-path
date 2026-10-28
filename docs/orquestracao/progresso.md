@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**47 de 77 WPs integrados.**
+**52 de 77 WPs integrados.**
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -23,7 +23,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
 | 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | Astra | Astra | integrado |
 | 1.9a | 1 | Fechamento do mês: estado, serviço e rotas | Sol; correção Sol | Astra | integrado |
-| 1.9b | 1 | Tela Mês: fechamento e importação | — | — | a fazer |
+| 1.9b | 1 | Tela Mês: fechamento e importação | Opus; correção Opus | Sol (código) + Opus (tela) | integrado |
 | 1.10 | 1 | Telas de Dinheiro | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
 | 1.12 | 1 | Release 0.1 | — | — | a fazer |
@@ -33,7 +33,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 1.16 | 1 | Tela Investimentos | Astra | Astra (código) + Opus (design) | integrado |
 | 1.17 | 1 | Ajustes, base | Astra | Astra (código) + Opus (design) | integrado |
 | 1.18 | 1 | Calendário do mês e camada Vencimentos | Astra | Astra (código) + Opus (design) | integrado |
-| 1.19 | 1 | Docs da fase 1 | — | — | a fazer |
+| 1.19 | 1 | Docs da fase 1 | Sonnet | Haiku (linguagem) + orquestrador | integrado |
 | 1.20 | 1 | Rotas de importação de investimentos (B3 e OKX) | Astra | Astra | integrado |
 | 2.1 | 2 | Google Calendar só leitura | — | — | a fazer |
 | 2.2 | 2 | Tarefas locais e captura rápida | Astra | Opus | integrado |
@@ -57,7 +57,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 3.8 | 3 | Release do MVP | — | — | a fazer |
 | 3.9 | 3 | Meta ligada à carteira | Astra | Astra | integrado |
 | 3.10 | 3 | Docs da fase 3 e do MVP | Sonnet | Haiku (linguagem) + orquestrador | integrado |
-| V-1 | V1 | Meu Pluggy opcional | — | — | a fazer |
+| V-1 | V1 | Meu Pluggy opcional | Sol; correção Sol | Astra (código e segurança) + Opus (tela) | integrado |
 | V-2 | V1 | Blocos de tempo numa agenda própria | — | — | a fazer |
 | V-3 | V1 | Ano: almanaque com Meses, Dias, Dinheiro e Prateleira | — | — | a fazer |
 | V-4 | V1 | Servidor MCP somente leitura | Sol; correção Sol | Astra (código e segurança) + Opus (tela) | integrado |
@@ -75,13 +75,13 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | X-4 | Depois | Ferramentas MCP de proposta | — | — | a fazer |
 | X-5 | Depois | Rascunho por fatura importada | — | — | a fazer |
 | X-6 | Depois | Importar Google Tasks | — | — | a fazer |
-| X-7 | Depois | LLM local para sugerir categoria do que sobrou | — | — | a fazer |
+| X-7 | Depois | LLM local para sugerir categoria do que sobrou | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-8 | Depois | Importar CSV do Letterboxd, IMDb ou Trakt | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-9 | Depois | Last.fm | — | — | a fazer |
 | X-10 | Depois | Registro de humor de 1 toque | — | — | a fazer |
 | X-11 | Depois | Widget do Windows | — | — | a fazer |
 | X-12 | Depois | Bot de mensagem para captura | — | — | a fazer |
-| X-13 | Depois | Uma conta ou ativo dividido entre metas | — | — | a fazer |
+| X-13 | Depois | Uma conta ou ativo dividido entre metas | Sol; correção Sol | Astra (código) + Opus (tela) | integrado |
 | X-14 | Depois | CoinGecko para moeda fora da OKX | — | — | a fazer |
 | S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | Astra | integrado (no main do repo irmão, sem push) |
 | S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | Astra | Astra | integrado (no main do repo irmão, sem push) |

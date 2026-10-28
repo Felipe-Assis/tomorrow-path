@@ -91,3 +91,6 @@ Pendências abertas:
 - V-3: Ano sem livros/jogos datados (contrato das salas só traz totais), sem viagem e sem camada Agenda; 'Tudo' usa só camadas com dado. Follow-up: ampliar o contrato hub-summary para itens datados.
 - Correção do orquestrador: a falha do fix-horarios-foco no main veio de rodar o e2e sem npm run build (dist antigo). Para repetir só o e2e no main, sempre reconstruir antes.
 - Follow-up da 1.19: Dinheiro > Importar diz que banco não entra por arquivo, mas Mês > Importação lê OFX; o link Revisar do Meu Pluggy leva a /dinheiro/importar em vez de Mês > Importação. Corrigir num WP pequeno.
+- Incidente (28/10): disco C: cheio (pastas tmp de pytest/e2e nas worktrees somavam 99 GB). O gate do main deu 187 erros por isso. Removidas as pastas tmp das worktrees sem worker ativo (82,7 GB). Regra nova: o orquestrador limpa o tmp da worktree logo depois de integrar o WP.
+- 1.9b, V-1, X-13, X-7, docs da fase 1 e a correção do foco em 'Salvar noite' integrados; migrações 29 (pluggy) e 30 (goal_fractions). Gate do main: backend 1727 verde; celular falhou por carga e passou sozinho (313). Achado na integração: o filtro de log da Alpha Vantage trocava httpx.URL por texto e o filtro do Pluggy deixava a URL passar; corrigidos os dois.
+- O computador reiniciou no meio da onda C; os workers foram retomados do estado em disco, sem perda.
