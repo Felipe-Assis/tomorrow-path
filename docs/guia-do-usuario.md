@@ -36,7 +36,7 @@ Nenhum é obrigatório: sem eles, o app mostra "sem dado" ou "sem atualização"
 | Login do Claude da automação | Rascunho da revisão da semana e do mês | Veja "Revisão agendada pelo Claude". |
 | Tarefa no Agendador do Windows | A revisão rodar sozinha | Veja "Revisão agendada pelo Claude" e [dev/automacao.md](dev/automacao.md). |
 
-Até esses passos, três conferências ficam abertas: a primeira leitura real da OKX, o primeiro PDF real da
+Até lá, três conferências ficam abertas: a primeira leitura real da OKX, o primeiro PDF real da
 DriveWealth e o sinal do cartão no Meu Pluggy.
 
 ## Fechar o mês, passo a passo
@@ -90,9 +90,9 @@ Fechamento e Importação.
    outubro."), com entradas, saídas, categorias e limites. A barra de cada categoria que passou do limite
    mostra o excesso em texto. O que ainda falta (lançamento sem categoria, fatura sem conferir, prévia aberta)
    aparece na lista "Falta no mês", e o botão de fechar só funciona quando ela está vazia. Os alertas ficam
-nessa mesma tela, uma linha cada, e não impedem o fechamento: "Netflix cobrou duas vezes R$ 44,90, em 05/10 e
-07/10." (mesma conta, mesmo valor, até 3 dias de distância) e "Netflix subiu de R$ 39,90 para R$ 44,90." (uma
-cobrança no mês, igual nos dois meses anteriores, e maior agora). Parcela, estorno e transferência não geram
+   nessa mesma tela, uma linha cada, e não impedem o fechamento: "Netflix cobrou duas vezes R$ 44,90, em 05/10 e
+   07/10." (mesma conta, mesmo valor, até 3 dias de distância) e "Netflix subiu de R$ 39,90 para R$ 44,90." (uma
+   cobrança no mês, igual nos dois meses anteriores, e maior agora). Parcela, estorno e transferência não geram
 alerta. Ao fechar, os alertas entram na foto do mês e só mudam se você reabrir.
 
 7. **Feche o mês.** O botão "Fechar outubro" (o nome muda com o mês) confere as contas e as faturas listadas e

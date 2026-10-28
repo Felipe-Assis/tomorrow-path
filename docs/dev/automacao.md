@@ -4,8 +4,8 @@ Guia de quem mantém a revisão agendada (F-46). Para ligar a revisão como usu�
 pelo Claude" do [guia do usuário](../guia-do-usuario.md). O desenho e os motivos estão em
 [07](../plan/07-mcp-e-automacao.md) §3.
 
-**Estado em 28/10/2026.** O código e os testes estão prontos (WP V-6), mas nenhum worker registrou a tarefa no
-Agendador nem chamou o `claude -p` de verdade. O que está abaixo é o que o código faz. A primeira execução na
+**Estado em 28/10/2026.** O código e os testes estão prontos (WP V-6), mas a tarefa ainda não foi registrada no
+Agendador e o `claude -p` ainda não rodou de verdade. O que está abaixo é o que o código faz. A primeira execução na
 conta do dono ainda não aconteceu; quando acontecer, o resultado entra no [07](../plan/07-mcp-e-automacao.md) §3.7.
 
 ## Peças

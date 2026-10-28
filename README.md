@@ -12,8 +12,8 @@ Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 o dinheiro (contas, lançamentos, regras, limites, fatura, calendário com vencimentos, importação de extrato e
 fatura em OFX e a tela do fechamento do mês), os investimentos (B3, OKX por arquivo e pela API, DriveWealth,
 cotações do Tiingo e a PTAX, CDI e inflação), o Meu Pluggy opcional, o Ano, o servidor MCP de leitura e a
-revisão agendada pelo Claude (as duas desligadas até você ligar), o sono pela pulseira, o humor de 1 toque, o Last.fm, o Hoje com plano, encerramento e volta, a captura rápida de
-tarefas, os hábitos, a Semana, os Horários (janela do dia e do sono), o céu vivo com clima, as Metas com
+revisão agendada pelo Claude (as duas desligadas até você ligar), o sono pela pulseira, o humor de 1 toque, o Last.fm, o Hoje com plano, encerramento e volta,
+a captura rápida de tarefas, os hábitos, a Semana, os Horários (janela do dia e do sono), o céu vivo com clima, as Metas com
 listas e "cabe / não cabe", a reserva de emergência ligada à carteira e as Salas (resumo do Reading Room e do
 Gaming Room). Ainda não: o CSV e o PDF dos bancos (esperam os arquivos do passo T-1), a agenda do Google
 (precisa do passo P-G) e o celular com fila offline (precisa do passo P-T). Também faltam passos seus para ligar
