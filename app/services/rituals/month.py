@@ -24,6 +24,7 @@ from app.services.money import fetch_one, now_iso
 from app.services.money.installments import list_installments
 from app.services.money.invoices import get_invoice
 from app.services.money.limits import month_limits
+from core.money.alerts import month_alerts
 from core.money.consolidation import FlowEntry, month_totals
 from core.money.types import ReviewState, TransactionKind
 
@@ -213,6 +214,7 @@ def get_month(conn: sqlite3.Connection, month: str) -> MonthView:
         revision=row["revision"] if row else 0,
         closed_at=row["closed_at"] if row else None,
         pending=pending,
+        alerts=[MonthAlert(kind=a.kind, message=a.message) for a in month_alerts(conn, month)],
     )
 
 
