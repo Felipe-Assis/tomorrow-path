@@ -23,8 +23,16 @@ def add(con, month, day, cents, name="NETFLIX", *, account=1, kind="despesa", **
     con.execute(
         "INSERT INTO [transaction](account_id,posted_on,competence_month,amount_cents,kind,"
         "description_normalized,installment_id,voided_at) VALUES(?,?,?,?,?,?,?,?)",
-        (account, f"{month}-{day:02d}", month, -cents, kind, name,
-         extra.get("installment_id"), extra.get("voided_at")),
+        (
+            account,
+            f"{month}-{day:02d}",
+            month,
+            -cents,
+            kind,
+            name,
+            extra.get("installment_id"),
+            extra.get("voided_at"),
+        ),
     )
 
 

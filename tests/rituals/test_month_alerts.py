@@ -3,8 +3,13 @@
 from contextlib import closing
 
 from app.db import get_conn
-from tests.rituals.test_month import URL, client, db_path  # noqa: F401
 from tests.test_money_api import CORRENTE, post
+from tests.test_money_api import client as money_client
+from tests.test_money_api import db_path as money_db_path
+
+client = money_client
+db_path = money_db_path
+URL = "/api/rituals/months/2026-10"
 
 
 def charge(con, month, day, cents, name="NETFLIX"):
