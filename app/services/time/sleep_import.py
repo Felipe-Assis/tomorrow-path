@@ -277,7 +277,7 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
                     "UPDATE sleep_import_batch SET replaced=? WHERE id=?",
                     (json.dumps(replaced), batch),
                 )
-            if changes:
+            if changes and device is not None:
                 con.execute(
                     "UPDATE sleep_import_batch SET replaced_metrics=? WHERE id=?",
                     (json.dumps(daily_metrics.apply(con, changes, device, batch)), batch),
