@@ -2,6 +2,7 @@
 # factory sem domínio dos jogos e I/O no lifespan.
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -27,6 +28,7 @@ from app.routers.money_transfers import router as money_transfers_router
 from app.routers.quotes import router as quotes_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
+from app.routers.rituals_month import router as rituals_month_router
 from app.routers.rituals_week import router as rituals_week_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
@@ -36,6 +38,8 @@ from app.routers.time_tasks import router as tasks_router
 from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
 from app.settings import Settings
+from core.time.capacity import FUSO
+from mcp_server.audit import cleanup_logs
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -44,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         init_db(config.app_db_path)
+        cleanup_logs(config.app_db_path.parent / "logs", datetime.now(FUSO).date())
         jobs = JobQueue(config.app_db_path)
         app.state.jobs = jobs
         jobs.start()
@@ -91,6 +96,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(time_sleep.router)
     app.include_router(time_band_router)
     app.include_router(rituals_day_router)
+    app.include_router(rituals_month_router)
     app.include_router(rituals_week_router)
     app.include_router(pauses.router)
     app.include_router(goals.router)

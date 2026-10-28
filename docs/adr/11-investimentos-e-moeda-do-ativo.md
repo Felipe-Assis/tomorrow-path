@@ -94,6 +94,17 @@ Decididos pelo coordenador durante a implementação do modelo, para o registro 
 Também na 1.13: `position.applied_cents?` guarda o "Valor Aplicado" do Tesouro à parte (R15 §6.2) e
 `batch_key?` em posição e movimentação identifica o lote do arquivo, para reimportar substituir (item 10).
 
+## Ajuste de 28/10/2026 (WP 1.9a)
+
+O snapshot do fechamento avalia investimentos até a menor data entre hoje em São Paulo e o
+último dia do mês. Fechar outubro no dia 24 usa somente posições e cotações conhecidas até
+24/10; fechar depois do fim do mês usa 31/10. Cada valor conserva a data, a fonte e o câmbio
+usados. Se a cotação é anterior ao corte, a avaliação mantém a qualidade estimada do serviço
+de investimentos. O relógio é substituído nos testes.
+
+Decisão do coordenador durante a 1.9a: não usar dados futuros em um fechamento antecipado.
+Uma mudança na data ou nos dados depois da revisão exige revisar novamente antes de fechar.
+
 ## Referências
 
 - [Brief: F-50 a F-52, F-60 a F-62, Fontes de dados, Fora do escopo](../plan/01-product-brief.md).

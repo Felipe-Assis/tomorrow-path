@@ -75,3 +75,4 @@ Pendências abertas:
 - Instabilidade do e2e sob carga (28/10): dinheiro.spec.ts:469 (contas/desatualizado) falha com 'Route is already handled' ao trocar mocks com page.unrouteAll(ignoreErrors); regras 'erro sem dado' também falhou uma vez. Tratar à parte (follow-up do e2e).
 - 1.9a: correção do important (digest) pelo Sol xhigh, pela regra de voltar ao autor com um nível acima.
 - 1.3 integrada após corrigir 4 important (arquivo truncado, separadores, moeda, BANKID) com regressões; fixtures pela norma, conferência com arquivos reais depois da 0.2. Gate do main verde (1280 pytest, e2e 233/227).
+- V-10 integrada após corrigir 4 important e 5 médios de tela com regressões; migração 22 (gadgetbridge). Gate do main: celular falhou 1 sob carga e passou sozinho (233). Pendências: unidades do Gadgetbridge a conferir com arquivo real; snapshot do MCP quando a V-4 entrar.
