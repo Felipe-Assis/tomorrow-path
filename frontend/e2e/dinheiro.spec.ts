@@ -469,15 +469,16 @@ for (const screen of screens) {
 
 for (const screen of screens.filter((item) => item !== "importar")) {
   test(`${screen}: erro sem dado e leitura desatualizada`, async ({ page }) => {
-    await mockMoney(page, { fail: "/money/" });
+    // Uma rota só, com a falha ligada e desligada no lugar: trocar rotas com unrouteAll deixava
+    // um pedido em voo cair no guard das fixtures ("Route is already handled").
+    const options: { fail?: string } = { fail: "/money/" };
+    await mockMoney(page, options);
     await page.goto(`/dinheiro/${screen}?mes=2026-10`);
     await expect(page.getByRole("alert")).toContainText("Não foi possível carregar");
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-    await mockMoney(page);
+    options.fail = undefined;
     await page.getByRole("button", { name: "Tentar de novo" }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-    await mockMoney(page, { fail: "/money/" });
+    options.fail = "/money/";
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await expect(page.getByRole("alert")).toContainText("desatualizad");
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("");

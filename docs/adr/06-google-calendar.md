@@ -3,7 +3,7 @@
 Google continua dono dos eventos; o TomorrowPath mantém apenas um cache para os rituais.
 OAuth desktop e sincronização incremental não concedem autorização para escrever na agenda.
 
-**Registro:** 24/10/2026. **Status:** diretriz do brief; estratégia de cache proposta. **Requisito:** F-20.
+**Registro:** 24/10/2026. **Status:** diretriz do brief; estratégia de cache **ainda proposta**: a implementação (WP 2.1) não rodou, porque depende do passo P-G do dono. **Requisito:** F-20.
 
 ## Contexto
 
@@ -20,6 +20,13 @@ Esses requisitos de OAuth, escopo e cursor são **verificados** nas fontes ofici
 ## Consequências
 
 Sem agenda conectada, tarefas continuam locais. Offline mostra data do último sucesso. Fuso, recorrência, exceções e cancelamentos precisam de testes próprios. Escrever blocos só na agenda própria “TomorrowPath” pertence à F-42/V1 e requer novo consentimento específico.
+
+## Situação em 28/10/2026
+
+Nada deste ADR foi posto à prova. O app não tem a conexão com o Google: o Hoje e a Semana funcionam sem
+agenda e dizem isso na tela. Este ADR só vira "confirmado" depois de o WP 2.1 rodar na conta real e de
+`04` §1 registrar os escopos concedidos, o redirect na porta 8792 e o resultado do `singleEvents=true`
+sem `timeMax`. Se algum deles contrariar o que está escrito acima, corrigir aqui, sem apagar o motivo.
 
 ## Alternativas descartadas
 

@@ -3,7 +3,7 @@
 Livros e jogos continuam nas salas; o TomorrowPath recebe apenas as medidas necessárias.
 Sala fechada preserva o último resumo com sua data, sem transformar dado desconhecido em zero.
 
-**Registro:** 24/10/2026. **Status:** diretriz da integração; endpoints dos irmãos ainda por implementar. **Requisitos:** F-34, F-35.
+**Registro:** 24/10/2026. **Status:** confirmada pela implementação (WPs 3.4, 3.5, S-1, S-2 e 3.6, 26/10/2026), com os ajustes abaixo. **Requisitos:** F-34, F-35.
 
 ## Contexto
 
@@ -18,6 +18,27 @@ Validar identidade e versão antes de trocar cache. Usar destinos fixos `127.0.0
 ## Consequências
 
 Falha de sala não impede dinheiro, tarefas ou revisão. Metas usam observações absolutas e nunca somam snapshots. Item ausente de `now` não prova conclusão. Horas estimadas de leitura não se misturam a horas medidas de jogos sem rótulo. Preço pago registrado em jogo não vira lançamento financeiro.
+
+## Ajustes da implementação (WPs 3.4 a 3.6, S-1 e S-2)
+
+As duas salas publicam `GET /api/hub/summary` na v1 e o hub lê só essa rota. Além do que está acima:
+
+1. **Limites do cliente.** No máximo 64 KiB de bytes UTF-8 (o download é interrompido acima), sem redirect,
+   sem proxy do ambiente, com timeouts de 0,5 s, 1,5 s e 2 s. A validação segue a ordem UTF-8, JSON, versão e
+   estrutura, e a identidade (sala, ano, leitor) é conferida antes de gravar.
+2. **Cache.** Por (sala, leitor, ano). O último resumo válido fica separado da última tentativa e do último
+   erro. A leitura pela API não consulta a sala; só o refresh consulta (válido por 5 minutos, 60 s entre
+   tentativas por sala).
+3. **Leitor do Reading Room.** `reader_id` explícito, com padrão no leitor 1. O hub guarda a seleção no próprio
+   banco e não troca o leitor ativo da sala.
+4. **Horas de leitura** vão como `unknown` com valor `null` (decisão 43 em `06`); páginas vão como `estimated`.
+5. **Metas.** Cada resumo válido vira uma observação absoluta das metas ligadas à medida (`resumo_sala`), na
+   mesma transação do refresh, e o progresso é a última observação. Desligar a sala copia a última medida
+   como manual.
+6. **Fora do esperado.** Os links fixos de loopback também aparecem no celular, onde só abrem no próprio
+   aparelho. Foi decisão explícita do coordenador na 3.3.
+
+**Ainda por conferir:** as duas salas reais rodando juntas, lidas pelo hub (WP 3.8).
 
 ## Alternativas descartadas
 

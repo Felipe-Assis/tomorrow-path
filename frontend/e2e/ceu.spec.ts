@@ -4,6 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { settings } from "../tests/settings-data";
 
 const AT = (hm: string) => `2026-10-24T${hm}:00-03:00`;
 const task = (id: number, title: string, extra: Record<string, unknown> = {}) => ({
@@ -117,7 +118,10 @@ for (const [time, sky, phase, label] of MOMENTS) {
 }
 
 test("o céu não depende do tema: a Noite só escurece a janela", async ({ page }) => {
+  // O AppShell aplica o tema quando /api/settings responde; fixar a resposta evita a corrida com a troca manual.
+  await page.route("**/api/settings", route => route.fulfill({ json: settings }));
   await open(page, "12:00", "limpo");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("tp.theme"))).toBe("light");
   const read = () => page.locator(".day-line__frame").evaluate((el) => [el.getAttribute("data-phase"), el.style.getPropertyValue("--sky-top")]);
   const [dayPhase, dayTop] = await read();
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
