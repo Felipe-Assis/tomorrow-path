@@ -1,7 +1,7 @@
 // Dinheiro › Importar (F-11 a F-13, F-50, F-51; 03 §6 e §8). Entram os relatórios da B3 e
 // os CSVs da OKX pelas rotas da 1.20: o arquivo fica só na memória, a prévia vem antes de gravar e a
-// confirmação reenvia os bytes com o hash da prévia. Extrato e fatura dos bancos esperam os leitores
-// das WPs 1.3 a 1.5, e a tela diz isso em vez de oferecer um botão que não faz nada.
+// confirmação reenvia os bytes com o hash da prévia. O OFX dos bancos entra por Mês › Importação; a tela
+// manda para lá. CSV e PDF dos bancos esperam os leitores e a tela diz isso em vez de oferecer um botão que não faz nada.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, useSearchParams } from "react-router-dom";
@@ -147,7 +147,7 @@ export default function Importar() {
     <div className="money">
       <nav className="money-nav" aria-label="Telas do mês"><ul>
         <li><NavLink className="money-nav__link" to={`/mes/${today}`}>Calendário</NavLink></li>
-        <li><NavLink className="money-nav__link" to="/dinheiro/importar">Importação</NavLink></li>
+        <li><NavLink className="money-nav__link" to={`/mes/${today}/importacao`}>Importação</NavLink></li>
       </ul></nav>
       <LoadState queries={[accounts]} what="as contas" staleTitle="Contas desatualizadas" />
       {result && <section className="next-step" aria-labelledby="import-done">
@@ -164,8 +164,9 @@ export default function Importar() {
         {source === "drivewealth" ? <DriveWealth onTitleChange={setDriveWealthTitle} accounts={accounts.data.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD")} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
           {source === "banco" ? <div className="import-form">
             <h2>Extratos e faturas dos bancos</h2>
-            <p>A leitura de extratos e faturas do Nubank, do Inter e do Banco do Brasil ainda não está disponível. Ela chega com os leitores de OFX, CSV e PDF.</p>
-            <p className="money-note">Até lá, os lançamentos dos bancos não entram por arquivo.</p>
+            <p>O OFX do banco entra por Mês &gt; Importação.</p>
+            <p className="money-note">CSV e PDF dos bancos ainda não estão disponíveis.</p>
+            <ButtonLink to={`/mes/${today}/importacao`}>Importar o OFX do mês</ButtonLink>
           </div> : !usable.length ? <div className="import-form">
             <h2>{source === "b3" ? "Relatório da B3" : "Arquivo da OKX"}</h2>
             <p>{source === "b3" ? "Cadastre a conta de investimento da B3, em reais, antes de importar o relatório." : "Cadastre a conta de investimento da OKX antes de importar o arquivo."}</p>

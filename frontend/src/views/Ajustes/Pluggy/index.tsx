@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, del, postJson, putJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
 import { Icon } from "../../../app/Icons";
+import { currentMonth } from "../../../app/month";
 import Button, { ButtonLink } from "../../../components/Button";
 import { useAccounts } from "../../Dinheiro/api";
 import { money, shortDate } from "../../Dinheiro/model";
@@ -162,7 +163,7 @@ export default function Pluggy() {
           {feedbackFor("sync")}
         </div>
       </>}
-      {data.batch_ids.length > 0 && <div><p>{data.pending_count} lançamentos esperando revisão</p><ButtonLink to="/dinheiro/importar">Revisar</ButtonLink></div>}
+      {data.batch_ids.length > 0 && <div><p>{data.pending_count} lançamentos esperando revisão</p><ButtonLink to={`/mes/${currentMonth(new Date())}/importacao`}>Revisar</ButtonLink></div>}
       {data.missing.map((item, index) => <article key={item.transaction_id} className="ajustes__integration">
         <h3 id={`pluggy-missing-${item.transaction_id}`} tabIndex={-1}>Não aparece mais no banco</h3>
         <p>{shortDate(item.posted_on)} · {item.description} · {money(item.amount_cents)}</p>
