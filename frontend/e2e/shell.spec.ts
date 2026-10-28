@@ -207,7 +207,8 @@ test("atalho com o foco num controle que fica na tela nÃ£o move o foco (MASTER Â
   await expect(noite).toBeEnabled();
   await noite.focus();
   await page.keyboard.press("2");
-  await expect(page.getByRole("heading", { level: 1, name: "Semana" })).toBeVisible();
+  await expect(page).toHaveURL(/\/semana$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(noite).toBeFocused();
 });
 

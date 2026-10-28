@@ -29,6 +29,7 @@ export default function Integracoes({ settings }: { settings: Settings }) {
     </div>
     {settings.integrations.map(item => {
       if (item.name === "weather") return <Clima key={item.name} />;
+      if (item.name === "mcp") return <article id="integration-mcp" key={item.name} className="ajustes__integration" aria-labelledby="title-mcp"><h3 id="title-mcp">Claude (MCP)</h3><p className="ajustes__state"><Icon name="i-ajustes" />{settings.mcp_enabled ? "Ligado" : "Desligado"}</p><a className="button button--secondary" href="#mcp">Ver o acesso do Claude</a></article>;
       const future = !["b3", "inter", "okx", "band"].includes(item.name);
       const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Nenhum arquivo importado";
       return <article id={`integration-${item.name}`} key={item.name} className="ajustes__integration" aria-labelledby={`title-${item.name}`}>

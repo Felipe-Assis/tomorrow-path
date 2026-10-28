@@ -25711,6 +25711,15 @@
             "type": "array",
             "title": "Money Forecasts"
           },
+          "mcp_enabled": {
+            "type": "boolean",
+            "title": "Mcp Enabled"
+          },
+          "mcp_command": {
+            "type": "string",
+            "title": "Mcp Command",
+            "default": ""
+          },
           "sleep_enabled": {
             "type": "boolean",
             "title": "Sleep Enabled"
@@ -25835,6 +25844,7 @@
           "reading_reader_id",
           "revision",
           "money_forecasts",
+          "mcp_enabled",
           "sleep_enabled",
           "sleep_window",
           "day_window",
@@ -25857,6 +25867,17 @@
             "type": "integer",
             "minimum": 1.0,
             "title": "Expected Revision"
+          },
+          "mcp_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Enabled"
           },
           "money_forecasts": {
             "anyOf": [

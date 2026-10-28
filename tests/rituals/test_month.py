@@ -529,9 +529,9 @@ def test_revision_is_strict(client, revision):
 
 def test_migration_upgrades_and_enforces_append_only_events(tmp_path):
     path = tmp_path / "upgrade.db"
-    migrations = [(n, p.read_text(encoding="utf-8")) for n, p in _MIGRATIONS]
-    assert _MIGRATIONS[-1][1].name == "month_close.sql"
-    init_db(path, migrations=migrations[:-1])
+    version = next(n for n, p in _MIGRATIONS if p.name == "month_close.sql")
+    migrations = [(n, p.read_text(encoding="utf-8")) for n, p in _MIGRATIONS if n < version]
+    init_db(path, migrations=migrations)
     with closing(get_conn(path)) as con, con:
         con.execute(
             "INSERT INTO account(name,kind,opening_date)"
