@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**56 de 77 WPs integrados.**
+**58 de 77 WPs integrados.**
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -71,13 +71,13 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | V-12 | V1 | Release 1.0 | — | — | a fazer |
 | X-1 | Depois | Movimentação e Negociação da B3 | Sol; correção Sol | Astra | integrado |
 | X-2 | Depois | "No CDI, seria R$ X", inflação e percentual ponderado pelo tempo | Sol; correção Sol | Astra (código) + Opus (tela) | integrado |
-| X-3 | Depois | Passos e frequência cardíaca de repouso | — | — | a fazer |
+| X-3 | Depois | Passos e frequência cardíaca de repouso | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-4 | Depois | Ferramentas MCP de proposta | — | — | a fazer |
 | X-5 | Depois | Rascunho por fatura importada | — | — | a fazer |
 | X-6 | Depois | Importar Google Tasks | — | — | a fazer |
 | X-7 | Depois | LLM local para sugerir categoria do que sobrou | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-8 | Depois | Importar CSV do Letterboxd, IMDb ou Trakt | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
-| X-9 | Depois | Last.fm | — | — | a fazer |
+| X-9 | Depois | Last.fm | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-10 | Depois | Registro de humor de 1 toque | — | — | a fazer |
 | X-11 | Depois | Widget do Windows | — | — | a fazer |
 | X-12 | Depois | Bot de mensagem para captura | — | — | a fazer |

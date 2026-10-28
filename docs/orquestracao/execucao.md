@@ -100,3 +100,4 @@ Pendências abertas:
 - V-3 integrada (Ano). Decisões: sem livros/jogos datados, viagem e camada Agenda; destaques do Dinheiro = 3 maiores + Impostos; o guardado do ano conta só os movimentos do ano. Gate do main: backend 1838 verde; celular falhou por carga e passou sozinho (334).
 - X-10: 'sem registro' conta a partir do primeiro dia com humor registrado (decisão do orquestrador; os dias antes da função existir não contam).
 - O Sol 6.1 xhigh ficou sem capacidade no meio da correção da V-6 ('Selected model is at capacity'); retomado com uma mensagem no terminal. Um revisor do X-10 ficou com o prompt colado sem enviar; resolvido com Enter.
+- X-3 e X-9 integradas (migrações 33 daily_metrics e 34 lastfm); .gitattributes fixa LF no módulo do Gadgetbridge (o teste da X-3 lê os bytes). Gate do main verde completo.
