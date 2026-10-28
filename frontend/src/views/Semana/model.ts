@@ -28,6 +28,9 @@ function civil(iso: string): Date {
   return new Date(`${iso}T12:00:00Z`);
 }
 
+/** Dias em que a média se apoia; a média não vale pela semana ou pelo ano inteiros. */
+export const measuredDays = (days: number) => `em ${days.toLocaleString("pt-BR")} ${days === 1 ? "dia" : "dias"} com medida`;
+
 export function addDays(iso: string, days: number): string {
   const value = civil(iso);
   value.setUTCDate(value.getUTCDate() + days);

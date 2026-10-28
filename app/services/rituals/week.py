@@ -20,6 +20,7 @@ from app.services.money.invoices import get_invoice, month_date
 from app.services.money.limits import month_limits
 from app.services.rituals.calendar import bill_occurs, invoice_dates, list_bills
 from app.services.rituals.today import TodayTask, task_rows
+from app.services.time import daily_metrics
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
 from core.goals.pace import goal_pace
@@ -65,6 +66,8 @@ class WeekView(BaseModel):
     # Abertas de dias anteriores da semana: o que a etapa Limpar decide.
     left_open: list[TodayTask]
     review: ReviewOut | None
+    # Fora da ficha da semana de propósito: a ficha vai para o MCP, passos e frequência não.
+    daily_metrics: daily_metrics.DailyMetricsOut | None
 
 
 def monday(day: date) -> date:
@@ -251,6 +254,7 @@ def week_view(
             ),
         ),
         review=_review(con, start),
+        daily_metrics=daily_metrics.week_summary(con, start),
     )
 
 

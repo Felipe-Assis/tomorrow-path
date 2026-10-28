@@ -1,14 +1,17 @@
-"""Sono da Xiaomi Smart Band pelo banco exportado do Gadgetbridge (R11 §6.4).
+"""Sono, passos e frequência cardíaca de repouso da Xiaomi Smart Band pelo banco do Gadgetbridge.
 
 O esquema vem da versão 0.95.1 do Gadgetbridge (tests/fixtures/gadgetbridge/README.md). A leitura
-é só de `XIAOMI_SLEEP_TIME_SAMPLE`; fases, passos e frequência cardíaca ficam fora.
+é de `XIAOMI_SLEEP_TIME_SAMPLE` e, só para os números do dia (X-3), de
+`XIAOMI_DAILY_SUMMARY_SAMPLE`; fases do sono e a frequência minuto a minuto ficam fora (R11 §6.4).
 """
 
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+
+from core.time.capacity import FUSO
 
 # Sessões mais curtas que isso são cochilos (R11 §6.4).
 MIN_SESSION = timedelta(hours=3)
@@ -21,6 +24,8 @@ COLUMNS = {
     "LIGHT_SLEEP_DURATION",
     "REM_SLEEP_DURATION",
 }
+DAILY_TABLE = "XIAOMI_DAILY_SUMMARY_SAMPLE"
+DAILY_COLUMNS = {"TIMESTAMP", "DEVICE_ID", "STEPS", "HR_RESTING"}
 
 
 class GadgetbridgeUnreadable(Exception):
@@ -65,3 +70,42 @@ def read_sessions(path: Path, since: datetime | None) -> list[SleepSession]:
         span = int((wake - bed).total_seconds() // 60)
         sessions.append(SleepSession(device_id, bed, wake, asleep if 0 < asleep <= span else None))
     return sessions
+
+
+@dataclass(frozen=True)
+class DailyMetric:
+    device_id: int
+    day: date
+    # Zero na pulseira quer dizer "sem medida": vira None, nunca um zero na tela. O dia sem nenhuma
+    # medida continua na lista, para a importação retirar o número antigo.
+    steps: int | None
+    resting_hr: int | None
+
+
+def read_daily_metrics(path: Path) -> list[DailyMetric]:
+    """Passos e frequência de repouso por dia e aparelho.
+
+    Sem a tabela do resumo diário, nenhum (versões antigas não a têm). Tabela presente com colunas
+    diferentes é formato desconhecido: recusa, em vez de passar por "sem medidas".
+    """
+    try:
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as con:
+            columns = {row[1] for row in con.execute(f'PRAGMA table_info("{DAILY_TABLE}")')}
+            if not columns:
+                return []
+            if not DAILY_COLUMNS <= columns:
+                raise GadgetbridgeUnreadable
+            rows = con.execute(
+                f'SELECT TIMESTAMP, DEVICE_ID, STEPS, HR_RESTING FROM "{DAILY_TABLE}"'
+                " ORDER BY TIMESTAMP, DEVICE_ID"
+            ).fetchall()
+    except sqlite3.Error as exc:
+        raise GadgetbridgeUnreadable from exc
+    found = []
+    for ms, device_id, steps, resting in rows:
+        try:
+            day = _at(ms).astimezone(FUSO).date()
+        except (TypeError, ValueError, OverflowError, OSError) as exc:
+            raise GadgetbridgeUnreadable from exc
+        found.append(DailyMetric(device_id, day, steps or None, resting or None))
+    return found

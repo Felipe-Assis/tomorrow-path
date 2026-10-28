@@ -2,12 +2,12 @@
 // Fontes: R11 §6.5 ("Nenhuma noite nova desde …" após três dias), 02-voz-e-tom §6.2.
 import { expect, test } from "vitest";
 import type { Band } from "../src/views/Ajustes/Pulseira/api";
-import { readNotice, staleSince, undoNotice } from "../src/views/Ajustes/Pulseira/model";
+import { readNotice, staleSince, undoLabel, undoNotice } from "../src/views/Ajustes/Pulseira/model";
 
 function band(extra: Partial<Band> = {}): Band {
   return {
     folder: "C:/Sync/GB", device_id: 1, devices_seen: [1], status: "ok", last_success_at: "2026-10-26T12:00:00+00:00",
-    last_error_code: null, unreadable_file_date: null, last_night_date: "2026-10-25", last_batch: null, ...extra,
+    last_error_code: null, unreadable_file_date: null, last_night_date: "2026-10-25", last_batch: null, daily_metrics_enabled: false, ...extra,
   };
 }
 const batch = (id: number, night_count: number) => ({ id, night_count, created_at: "2026-10-26T12:00:00+00:00" });
@@ -41,4 +41,12 @@ test("aviso de noites paradas só a partir de três dias da última noite", () =
 test("sem leitura em ordem não há aviso de noites paradas", () => {
   expect(staleSince(band({ last_night_date: "2026-10-01", status: "atrasada" }), "2026-10-26")).toBeNull();
   expect(staleSince(band({ last_night_date: "2026-10-01", folder: null }), "2026-10-26")).toBeNull();
+});
+
+test("uma leitura que só trouxe números não conta noites", () => {
+  expect(readNotice(band({ last_batch: batch(1, 2) }), band({ last_batch: batch(2, 0) }))).toBe("Nenhuma noite nova.");
+  expect(undoNotice(0)).toBe("Leitura desfeita.");
+  expect(undoLabel(0)).toBe("Desfazer a última leitura");
+  expect(undoLabel(1)).toBe("Desfazer a última leitura (1 noite)");
+  expect(undoLabel(3)).toBe("Desfazer a última leitura (3 noites)");
 });

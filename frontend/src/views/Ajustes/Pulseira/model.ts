@@ -8,11 +8,14 @@ const STALE_DAYS = 3;
 export function readNotice(before: Band | undefined, after: Band): string | null {
   if (after.status !== "ok") return null;
   const batch = after.last_batch;
-  if (!batch || batch.id === before?.last_batch?.id) return "Nenhuma noite nova.";
+  // Um lote sem noites só mexeu nos passos e na frequência.
+  if (!batch || batch.id === before?.last_batch?.id || batch.night_count === 0) return "Nenhuma noite nova.";
   return `${batch.night_count} ${batch.night_count === 1 ? "noite nova" : "noites novas"}.`;
 }
 
-export const undoNotice = (nights: number) => `${nights} ${nights === 1 ? "noite saiu" : "noites saíram"}.`;
+export const undoNotice = (nights: number) => (nights === 0 ? "Leitura desfeita." : `${nights} ${nights === 1 ? "noite saiu" : "noites saíram"}.`);
+
+export const undoLabel = (nights: number) => `Desfazer a última leitura${nights === 0 ? "" : ` (${nights} ${nights === 1 ? "noite" : "noites"})`}`;
 
 /** Data da última noite quando a leitura está em ordem e a pulseira parou de mandar noites. */
 export function staleSince(band: Band, today: string): string | null {

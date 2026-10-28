@@ -10,6 +10,16 @@
     {"device_id": 1, "bed": "2026-10-24T00:30:00-03:00", "wake": "2026-10-24T05:30:00-03:00", "total": 300, "deep": 60, "light": 180, "rem": 50, "awake": 10},
     {"device_id": 2, "bed": "2026-10-23T23:00:00-03:00", "wake": "2026-10-24T06:00:00-03:00", "total": 420, "deep": 70, "light": 260, "rem": 80, "awake": 10}
   ],
+  "metricas": [
+    {"device_id": 1, "day": "2026-10-20", "steps": 8000, "hr_resting": 60},
+    {"device_id": 1, "day": "2026-10-21", "steps": 7000, "hr_resting": 58},
+    {"device_id": 1, "day": "2026-10-22", "steps": 9000, "hr_resting": 0},
+    {"device_id": 1, "day": "2026-10-23", "steps": 6000, "hr_resting": 62},
+    {"device_id": 1, "day": "2026-10-24", "steps": 0, "hr_resting": 0},
+    {"device_id": 1, "day": "2026-10-25", "steps": 12000, "hr_resting": 59},
+    {"device_id": 1, "day": "2026-10-26", "steps": 3000, "hr_resting": 57},
+    {"device_id": 2, "day": "2026-10-24", "steps": 5000, "hr_resting": 70}
+  ],
   "esperado_aparelho_1": [
     {"wake_date": "2026-10-21", "bed_at": "2026-10-20T23:30:00-03:00", "wake_at": "2026-10-21T06:30:00-03:00", "asleep_min": 400},
     {"wake_date": "2026-10-22", "bed_at": "2026-10-21T23:45:00-03:00", "wake_at": "2026-10-22T07:00:00-03:00", "asleep_min": 420},

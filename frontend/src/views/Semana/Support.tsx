@@ -6,7 +6,7 @@ import Glyph, { areaKey, type GlyphName } from "../Hoje/Glyph";
 import { money } from "../Dinheiro/model";
 import { formatMinutes } from "../Tempo/Tarefas/format";
 import { Icon } from "./icons";
-import { dueRows, type WeekView } from "./model";
+import { dueRows, measuredDays, type WeekView } from "./model";
 
 export function LogoAli({ view }: { view: WeekView }) {
   const rows = dueRows(view);
@@ -36,6 +36,7 @@ export function Numbers({ view }: { view: WeekView }) {
   const [top] = sheet.areas;
   const key = areaKey(top?.name);
   const current = view.week_start === view.current_week;
+  const metrics = view.daily_metrics;
   return (
     <section className="apoio__item" aria-labelledby="em-numeros">
       <h2 id="em-numeros">Em números</h2>
@@ -47,6 +48,8 @@ export function Numbers({ view }: { view: WeekView }) {
         {sheet.done_count > 0 && <li><Icon name="tempo" /><span>Minutos informados por você<br />{sheet.reported_count} de {sheet.done_count} tarefas feitas</span><span className="semana-rows__val">{sheet.reported_count ? formatMinutes(sheet.actual_min) : "Sem relato"}</span></li>}
         <li><Icon name="gasto" /><span>{current ? "Saídas até agora" : "Saídas na semana"}</span><span className="semana-rows__val">{money(sheet.spent_cents)}</span></li>
         {sheet.pending_cents > 0 && <li><Icon name="atencao" /><span>Saídas a revisar</span><span className="semana-rows__val">{money(sheet.pending_cents)}</span></li>}
+        {metrics?.steps_avg != null && <li><Icon name="forca" /><span>Passos por dia, em média<br />{measuredDays(metrics.steps_days)}</span><span className="semana-rows__val">{metrics.steps_avg.toLocaleString("pt-BR")}</span></li>}
+        {metrics?.resting_hr_avg != null && <li><Icon name="circulo" /><span>Frequência de repouso, em média<br />{measuredDays(metrics.resting_hr_days)}</span><span className="semana-rows__val">{metrics.resting_hr_avg} bpm</span></li>}
       </ul>
     </section>
   );

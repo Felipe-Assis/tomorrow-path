@@ -15,12 +15,20 @@ from pydantic import BaseModel
 
 from app.db import write_tx
 from app.errors import api_error
-from app.services.time import sleep
-from core.integrations.gadgetbridge import GadgetbridgeUnreadable, SleepSession, read_sessions
+from app.services.time import daily_metrics, sleep
+from core.integrations.gadgetbridge import (
+    GadgetbridgeUnreadable,
+    SleepSession,
+    read_daily_metrics,
+    read_sessions,
+)
 from core.time.capacity import FUSO
 
 # Nome do banco exportado pelo Gadgetbridge, sem extensão (R11 §6.2.2).
 DB_NAME = "Gadgetbridge"
+
+# Cursor de uma leitura só com números: não adianta o "depois de" das noites (o maior valor vale).
+NO_CURSOR = "1970-01-01T00:00:00+00:00"
 
 
 class BatchOut(BaseModel):
@@ -40,6 +48,7 @@ class BandOut(BaseModel):
     # Data da noite mais recente vinda da pulseira; a tela avisa quando ela para de chegar.
     last_night_date: str | None
     last_batch: BatchOut | None
+    daily_metrics_enabled: bool
 
 
 def valid_folder(text: str) -> str:
@@ -78,13 +87,21 @@ def status(con: sqlite3.Connection) -> BandOut:
         unreadable_file_date=state["unreadable_file_date"],
         last_night_date=last_night,
         last_batch=BatchOut(**dict(batch)) if batch else None,
+        daily_metrics_enabled=daily_metrics.enabled(con),
     )
 
 
-def configure(con: sqlite3.Connection, folder: str | None, device_id: int | None) -> BandOut:
+def configure(
+    con: sqlite3.Connection,
+    folder: str | None,
+    device_id: int | None,
+    daily_metrics_enabled: bool | None = None,
+) -> BandOut:
     folder = None if folder is None else valid_folder(folder)
     with write_tx(con):
-        # Pasta ou aparelho novo: a próxima leitura olha o arquivo de novo.
+        if daily_metrics_enabled is not None:
+            daily_metrics.set_enabled(con, daily_metrics_enabled)
+        # Pasta, aparelho ou opção nova: a próxima leitura olha o arquivo de novo.
         con.execute(
             "UPDATE band_import_state SET folder=?, device_id=?, file_size=NULL,"
             " file_mtime_ns=NULL, unreadable_file_date=NULL WHERE id=1",
@@ -131,6 +148,8 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
         return status(con)
     source = Path(state["folder"]) / DB_NAME
     stamp = now.isoformat(timespec="seconds")
+    today = now.astimezone(FUSO).date()
+    metrics_on = daily_metrics.enabled(con)
 
     def integration_error() -> str | None:
         row = con.execute("SELECT last_error_code FROM integration_state WHERE name='band'")
@@ -146,7 +165,10 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
         info = source.stat()
     except OSError:
         return unavailable()
-    if (info.st_size, info.st_mtime_ns) == (state["file_size"], state["file_mtime_ns"]):
+    # Com os números ligados, a passagem do dia também pede nova leitura: o dia que era "hoje"
+    # na leitura anterior passa a valer.
+    seen = (info.st_size, info.st_mtime_ns) == (state["file_size"], state["file_mtime_ns"])
+    if seen and (not metrics_on or state["metrics_day"] == today.isoformat()):
         with write_tx(con):
             con.execute("UPDATE band_import_state SET last_checked_at=? WHERE id=1", (stamp,))
             # Mesmo arquivo já validado que voltou depois de uma indisponibilidade: volta ao
@@ -167,13 +189,14 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
             shutil.copyfile(source, copy)
             # Sem filtro: os aparelhos do arquivo valem mesmo quando suas sessões já foram lidas.
             sessions = read_sessions(copy, None)
+            metrics = read_daily_metrics(copy) if metrics_on else []
     except GadgetbridgeUnreadable:
         with write_tx(con):
             _mark(con, "erro", "invalid_response", now)
             con.execute(
                 "UPDATE band_import_state SET file_size=?, file_mtime_ns=?,"
-                " unreadable_file_date=?, last_checked_at=? WHERE id=1",
-                (info.st_size, info.st_mtime_ns, file_date, stamp),
+                " unreadable_file_date=?, last_checked_at=?, metrics_day=? WHERE id=1",
+                (info.st_size, info.st_mtime_ns, file_date, stamp, today.isoformat()),
             )
         return status(con)
     except OSError:
@@ -186,7 +209,7 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
         pending_choice = device is None and bool(devices)
         con.execute(
             "UPDATE band_import_state SET file_size=?, file_mtime_ns=?, unreadable_file_date=NULL,"
-            " devices_seen=?, device_id=?, last_checked_at=? WHERE id=1",
+            " devices_seen=?, device_id=?, last_checked_at=?, metrics_day=? WHERE id=1",
             (
                 # Sem escolha de aparelho, a próxima leitura olha o mesmo arquivo de novo.
                 None if pending_choice else info.st_size,
@@ -196,6 +219,7 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
                 # sem a pessoa escolher.
                 device,
                 stamp,
+                today.isoformat(),
             ),
         )
         if pending_choice:
@@ -209,11 +233,18 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
             s for s in sessions if s.device_id == device and (since is None or s.wake_at > since)
         ]
         nights = _longest_per_day(fresh, now)
-        if nights:
+        changes = daily_metrics.plan(con, metrics, device, today) if device is not None else []
+        if nights or changes:
+            # Uma leitura que só muda números também é um lote, para poder ser desfeita.
             batch = con.execute(
                 "INSERT INTO sleep_import_batch(cursor_wake_at, night_count, created_at, device_id)"
                 " VALUES (?,?,?,?)",
-                (max(n.wake_at for n in nights).isoformat(), len(nights), stamp, device),
+                (
+                    max(n.wake_at for n in nights).isoformat() if nights else NO_CURSOR,
+                    len(nights),
+                    stamp,
+                    device,
+                ),
             ).lastrowid
             replaced = []
             for night in nights:
@@ -246,6 +277,11 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
                     "UPDATE sleep_import_batch SET replaced=? WHERE id=?",
                     (json.dumps(replaced), batch),
                 )
+            if changes and device is not None:
+                con.execute(
+                    "UPDATE sleep_import_batch SET replaced_metrics=? WHERE id=?",
+                    (json.dumps(daily_metrics.apply(con, changes, device, batch)), batch),
+                )
         _mark(con, "ok", None, now)
     return status(con)
 
@@ -254,7 +290,8 @@ def undo_batch(con: sqlite3.Connection, batch_id: int, *, now: datetime | None =
     stamp = (now or datetime.now(UTC)).isoformat(timespec="seconds")
     with write_tx(con):
         batch = con.execute(
-            "SELECT state, replaced FROM sleep_import_batch WHERE id=?", (batch_id,)
+            "SELECT state, replaced, replaced_metrics FROM sleep_import_batch WHERE id=?",
+            (batch_id,),
         ).fetchone()
         if batch is None:
             raise api_error(404, "band_batch_not_found", "Leitura não encontrada.")
@@ -289,6 +326,7 @@ def undo_batch(con: sqlite3.Connection, batch_id: int, *, now: datetime | None =
                 ),
             )
             days.add(date.fromisoformat(old["wake_date"]))
+        daily_metrics.undo(con, batch_id, json.loads(batch["replaced_metrics"]))
         con.execute(
             "UPDATE sleep_import_batch SET state='undone', undone_at=? WHERE id=?",
             (stamp, batch_id),

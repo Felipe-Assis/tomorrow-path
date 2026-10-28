@@ -379,10 +379,10 @@ test("Cotações abre pelo sumário e salva a chave sem devolvê-la", async ({ p
   await section.screenshot({ path: info.outputPath("cotacoes.png") });
 });
 
-type BandMock = { folder: string | null; device_id: number | null; devices_seen: number[]; status: string; last_success_at: string | null; last_error_code: string | null; unreadable_file_date: string | null; last_night_date: string | null; last_batch: { id: number; night_count: number; created_at: string } | null };
+type BandMock = { folder: string | null; device_id: number | null; devices_seen: number[]; status: string; last_success_at: string | null; last_error_code: string | null; unreadable_file_date: string | null; last_night_date: string | null; daily_metrics_enabled: boolean; last_batch: { id: number; night_count: number; created_at: string } | null };
 const bandMock = (extra: Partial<BandMock> = {}): BandMock => ({
   folder: "C:/Sync/Gadgetbridge-export", device_id: null, devices_seen: [], status: "ok", last_success_at: "2026-10-26T11:00:00Z", last_error_code: null,
-  unreadable_file_date: null, last_night_date: "2026-10-26", last_batch: { id: 1, night_count: 2, created_at: "2026-10-26T11:00:00Z" }, ...extra,
+  unreadable_file_date: null, last_night_date: "2026-10-26", daily_metrics_enabled: false, last_batch: { id: 1, night_count: 2, created_at: "2026-10-26T11:00:00Z" }, ...extra,
 });
 async function openPulseira(page: import("@playwright/test").Page, initial: BandMock, handle?: (method: string, url: string, body: unknown) => { status?: number; json: unknown } | undefined) {
   let band = initial;
@@ -406,6 +406,17 @@ test("Pulseira só pede o aparelho quando o arquivo tem mais de um, sem termo in
   const saved = page.waitForRequest(r => r.url().endsWith("/api/time/band") && r.method() === "PUT");
   await page.getByRole("button", { name: "Salvar pulseira" }).click();
   expect((await saved).postDataJSON()).toEqual({ folder: "C:/Sync/Gadgetbridge-export", device_id: 7 });
+});
+
+test("Pulseira: passos e frequência começam desligados e só ligam ao salvar", async ({ page }) => {
+  await openPulseira(page, bandMock({ devices_seen: [1], device_id: 1 }), (method, _url, body) => method === "PUT" ? { json: bandMock({ devices_seen: [1], device_id: 1, ...(body as object) }) } : undefined);
+  const metrics = page.getByRole("button", { name: /Passos e frequência cardíaca de repouso/ });
+  await expect(metrics).toHaveAttribute("aria-pressed", "false");
+  await metrics.click();
+  const saved = page.waitForRequest(r => r.url().endsWith("/api/time/band") && r.method() === "PUT");
+  await page.getByRole("button", { name: "Salvar pulseira" }).click();
+  expect((await saved).postDataJSON()).toEqual({ folder: "C:/Sync/Gadgetbridge-export", device_id: 1, daily_metrics_enabled: true });
+  await expect(metrics).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Pulseira com um aparelho só não mostra a escolha e guarda o aparelho que já tinha", async ({ page }) => {

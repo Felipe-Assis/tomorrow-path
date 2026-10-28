@@ -25,6 +25,6 @@ export function useBandMutation<T>(fn: (input: T) => Promise<Band>) {
   });
 }
 
-export const saveBand = (body: { folder: string | null; device_id: number | null }) => putJson<Band>("/api/time/band", body);
+export const saveBand = (body: { folder: string | null; device_id: number | null; daily_metrics_enabled?: boolean }) => putJson<Band>("/api/time/band", body);
 export const readBand = () => postJson<Band>("/api/time/band/read");
 export const undoBatch = (id: number) => postJson<Band>(`/api/time/band/batches/${id}/undo`);
