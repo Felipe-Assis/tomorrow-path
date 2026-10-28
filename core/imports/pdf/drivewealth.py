@@ -207,9 +207,20 @@ def _parse(text: str) -> DriveWealthBatch:
                 unknown.append(UnknownActivity(posted_on, activity_type, native))
                 continue
             match = re.search(rf"\b{activity_type}:([A-Z][A-Z0-9.\-]*)\(", description)
-            if match is None or match[1] not in assets:
+            if match is None or not _SYMBOL.fullmatch(match[1]):
                 raise PdfReadError("drivewealth_activity_invalid")
-            asset = assets[match[1]]
+            symbol = match[1]
+            if symbol not in assets:
+                # Activity pode pagar um ativo já vendido; não cria uma posição no fim do mês.
+                assets[symbol] = AssetRef(
+                    name=symbol,
+                    symbol=symbol,
+                    kind=AssetKind.acao,
+                    market=Market.eua,
+                    quote_currency=QuoteCurrency.USD,
+                    price_source=PriceSource.drivewealth_extrato,
+                )
+            asset = assets[symbol]
             if (activity_type == "DIV" and Decimal(native) < 0) or (
                 activity_type == "DIVNRA" and Decimal(native) > 0
             ):

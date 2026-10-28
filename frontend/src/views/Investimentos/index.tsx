@@ -48,7 +48,7 @@ export default function Investimentos() {
   const openTotal = (label: string) => { if (data) setDetail({ title: label, body: <><PositionList positions={data.positions} data={data} /><p>{data.summary.total.guardado_cents === null ? "Ainda não há dados para calcular o total guardado." : `Guardado ao todo ${money(data.summary.total.guardado_cents)}.`} Entradas menos retiradas. Na B3, compras menos vendas e resgates.</p><p className="investments__source">Movimentos até {day(data.summary.as_of, data.summary.as_of)}. Rendimento de staking fica fora do guardado.</p></> }); };
   const next = <section key="next" className="next-step investments__next" aria-labelledby="investments-next">
     <div className="next-step__body"><h2 id="investments-next" className="next-step__title">Atualizar a conta internacional do Inter</h2><p className="next-step__meta">Posições pelo extrato mensal da DriveWealth. Saldo à mão como alternativa.</p>{saved && <p role="status">Saldo salvo.</p>}</div>
-    <div className="next-step__actions"><ButtonLink variant={hasPositions ? "primary" : "secondary"} to="/dinheiro/importar">Importar extrato mensal</ButtonLink><Button onClick={() => setManual(true)}>Informar saldo</Button></div>
+    <div className="next-step__actions"><Button onClick={() => setManual(true)}>Informar saldo</Button></div>
   </section>;
   const history = data && <History key="history" points={data.history} open={point => setDetail({ title: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${point.as_of}T12:00:00Z`)).replace(/^./, c => c.toUpperCase()), body: <HistoryFacts point={point} /> })} />;
   const okxIds = data?.summary.accounts.filter(account => account.custodian === "OKX").map(account => account.account_id) ?? [];
@@ -86,7 +86,7 @@ export default function Investimentos() {
           <p className="investments__source">Arquivo da OKX{data.staking.last_on ? ` · rendimento até ${day(data.staking.last_on, data.summary.as_of)}` : " · rendimento sem data"}. Conta como rendimento, fora do guardado.</p>
         </section>
         <section aria-labelledby="us-title"><h2 id="us-title">Conta internacional do Inter</h2>
-          <div className="review__actions"><ButtonLink to="/dinheiro/importar">Importar extrato mensal</ButtonLink><Button onClick={() => setInitialCost(true)}>Informar custo inicial</Button></div>
+          <div className="review__actions"><ButtonLink to="/dinheiro/importar?origem=drivewealth">Importar extrato mensal</ButtonLink><Button onClick={() => setInitialCost(true)}>Informar custo inicial</Button></div>
           {costSaved && <p role="status">Custo inicial salvo como estimado.</p>}
           {international.length ? international.map(p => <div key={`${p.account_id}-${p.asset_id}`} className="investments__international">
             <h3>{p.name}</h3><dl className="investments__facts"><div><dt>Em dólar</dt><dd>{dollars(p.value_native)}</dd></div><div><dt>Em reais</dt><dd>{money(p.vale_hoje_cents)}</dd></div><div><dt>PTAX de venda</dt><dd>{p.fx_rate ? `R$ ${p.fx_rate.replace(".", ",")}` : "sem dado"}</dd></div></dl>

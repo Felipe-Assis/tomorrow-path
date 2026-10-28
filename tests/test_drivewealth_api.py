@@ -1,6 +1,7 @@
 """PDF só em memória, importação atômica e etiquetas confirmadas pelo dono."""
 
 from contextlib import closing
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +11,7 @@ from app.main import create_app
 from app.settings import Settings
 from tests.fixtures.pdf.gerador import gerar_pdf
 from tests.test_drivewealth_pdf import TEXT
+from tests.test_investments_api import XAAA
 
 PREFIX = "/api/investments/imports/drivewealth"
 HEADERS = {"X-TomorrowPath": "1", "Content-Type": "application/octet-stream"}
@@ -111,6 +113,193 @@ def test_preview_then_confirm_replaces_month_and_links_tax(client, content):
     assert sql(client, "PRAGMA foreign_key_check") == []
 
 
+@pytest.mark.parametrize("import_first", [False, True], ids=["manual-first", "import-first"])
+@pytest.mark.parametrize("balance_form", [False, True], ids=["position", "balance"])
+def test_import_reconciles_manual_snapshot(client, content, import_first, balance_form):
+    response = client.post("/api/investments/assets", json=XAAA, headers={"X-TomorrowPath": "1"})
+    assert response.status_code == 201
+    asset_id = response.json()["id"]
+    manual = {
+        "account_id": 1,
+        "asset_id": asset_id,
+        "as_of": "2026-09-30",
+        "quantity": "3.25000",
+        "value_native": "683.80",
+    }
+    if import_first:
+        assert confirm(client, content, upload(client, content).json()).status_code == 200
+    for body in [dict(manual, as_of="2026-08-31"), manual]:
+        response = client.put(
+            "/api/investments/positions/manual", json=body, headers={"X-TomorrowPath": "1"}
+        )
+        assert response.status_code == 200
+    if balance_form:
+        overview = client.get("/api/investments/overview?as_of=2026-09-30").json()
+        revision = next(
+            row["revision"] for row in overview["manual_balances"] if row["asset_id"] == asset_id
+        )
+        response = client.put(
+            "/api/investments/balance/manual",
+            json={
+                "account_id": 1,
+                "asset_id": asset_id,
+                "as_of": "2026-09-30",
+                "value_native": "683.80",
+                "fx_rate": "5",
+                "fx_date": "2026-09-30",
+                "expected_revision": revision,
+            },
+            headers={"X-TomorrowPath": "1"},
+        )
+        assert response.status_code == 200
+    for _ in range(2):
+        assert confirm(client, content, upload(client, content).json()).status_code == 200
+        rows = client.get("/api/investments/positions?as_of=2026-09-30&account_id=1").json()
+        position = next(row for row in rows if row["asset_id"] == asset_id)
+        assert (position["quantity"], position["value_native"]) == ("3.25000", "683.80")
+        assert len(position["parts"]) == 1
+    history = client.get(
+        f"/api/investments/positions/history?account_id=1&asset_id={asset_id}"
+    ).json()
+    assert history[0]["as_of"] == "2026-08-31"
+    assert history[0]["origin"] == "manual"
+
+
+def test_import_preserves_manual_position_in_another_situation(client, content):
+    assert confirm(client, content, upload(client, content).json()).status_code == 200
+    asset_id = sql(client, "SELECT id FROM asset WHERE symbol='XAAA'")[0]["id"]
+    response = client.put(
+        "/api/investments/positions/manual",
+        json={
+            "account_id": 1,
+            "asset_id": asset_id,
+            "as_of": "2026-09-30",
+            "quantity": "1",
+            "value_native": "210.40",
+            "situation": "emprestada",
+        },
+        headers={"X-TomorrowPath": "1"},
+    )
+    assert response.status_code == 200
+    assert confirm(client, content, upload(client, content).json()).status_code == 200
+    rows = client.get("/api/investments/positions?as_of=2026-09-30&account_id=1").json()
+    position = next(row for row in rows if row["asset_id"] == asset_id)
+    assert (position["quantity"], position["value_native"]) == ("4.25000", "894.20")
+
+
+def test_closed_month_snapshot_survives_drivewealth_import(client, content, monkeypatch):
+    from app.services.rituals import month
+
+    monkeypatch.setattr(month, "_today", lambda: date(2026, 10, 1))
+    url = "/api/rituals/months/2026-09"
+    headers = {"X-TomorrowPath": "1"}
+    response = client.post(
+        f"{url}/review",
+        json={"expected_revision": 0, "account_ids": [1], "invoice_ids": []},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    response = client.post(f"{url}/close", json={"expected_revision": 1}, headers=headers)
+    assert response.status_code == 200
+    closed = response.json()
+    frozen_close = sql(client, "SELECT snapshot_json FROM month_close WHERE month='2026-09'")
+    frozen_event = sql(client, "SELECT snapshot_json FROM month_event WHERE to_state='fechado'")
+    assert closed["investment_positions"] == []
+    for _ in range(2):
+        preview = upload(client, content).json()
+        assert confirm(client, content, preview).status_code == 200
+        assert client.get(url).json() == closed
+        assert (
+            sql(client, "SELECT snapshot_json FROM month_close WHERE month='2026-09'")
+            == frozen_close
+        )
+        assert (
+            sql(client, "SELECT snapshot_json FROM month_event WHERE to_state='fechado'")
+            == frozen_event
+        )
+    response = client.post(
+        f"{url}/reopen", json={"expected_revision": 2, "reason": ""}, headers=headers
+    )
+    assert response.status_code == 422
+    assert client.get(url).json() == closed
+    response = client.post(
+        f"{url}/reopen",
+        json={"expected_revision": 2, "reason": "Conferir extrato DriveWealth"},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert len(response.json()["investment_positions"]) == 7
+    assert (
+        sql(client, "SELECT snapshot_json FROM month_event WHERE to_state='fechado'")
+        == frozen_event
+    )
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["new", "existing"])
+def test_dividend_without_holding_resolves_asset_and_classification(client, tmp_path, existing):
+    if existing:
+        response = client.post(
+            "/api/investments/assets",
+            json={
+                **XAAA,
+                "name": "REIT vendido",
+                "symbol": "XDDD",
+                "kind": "reit",
+            },
+            headers={"X-TomorrowPath": "1"},
+        )
+        assert response.status_code == 201
+    text = "\n".join(
+        line for line in TEXT.splitlines() if not line.startswith("EXEMPLO DELTA CORP COM XDDD")
+    )
+    content = gerar_pdf(text.splitlines(), tmp_path / "sem-posicao.pdf").read_bytes()
+    response = upload(client, content)
+    assert response.status_code == 200
+    preview = response.json()
+    assert ("XDDD" in preview["classifications_required"]) is not existing
+    assert preview["classifications_required"].count("XDDD") == (0 if existing else 1)
+    assert len(preview["positions"]) == 6
+    assert len(preview["movements"]) == 4
+    if not existing:
+        before = snapshot(client)
+        labels_without_xddd = LABELS.replace(',"XDDD":"acao"', "")
+        assert (
+            confirm(client, content, preview, classifications=labels_without_xddd).status_code
+            == 409
+        )
+        assert snapshot(client) == before
+    for _ in range(2):
+        assert (
+            confirm(
+                client,
+                content,
+                preview,
+                classifications=LABELS.replace('"XDDD":"acao"', '"XDDD":"reit"'),
+            ).status_code
+            == 200
+        )
+    assert sql(client, "SELECT kind FROM asset WHERE symbol='XDDD'") == [{"kind": "reit"}]
+    assert sql(
+        client,
+        "SELECT count(*) n FROM position JOIN asset ON asset.id=position.asset_id"
+        " WHERE symbol='XDDD'",
+    ) == [{"n": 0}]
+    assert sql(
+        client,
+        "SELECT count(*) n FROM price JOIN asset ON asset.id=price.asset_id WHERE symbol='XDDD'",
+    ) == [{"n": 0}]
+    assert sql(
+        client, "SELECT count(*) n FROM investment_movement WHERE linked_movement_id IS NOT NULL"
+    ) == [{"n": 2}]
+    assert sql(
+        client,
+        "SELECT count(*) n FROM investment_movement t"
+        " JOIN investment_movement d ON d.id=t.linked_movement_id"
+        " JOIN asset a ON a.id=t.asset_id WHERE a.symbol='XDDD'"
+        " AND d.asset_id=t.asset_id AND d.posted_on=t.posted_on",
+    ) == [{"n": 1}]
+
+
 @pytest.mark.parametrize("case", ["labels", "difference", "hash", "account"], ids=str)
 def test_confirmation_missing_or_changed_data_never_writes(client, content, case):
     preview = upload(client, content).json()
@@ -151,6 +340,19 @@ def test_unknown_activity_is_visible_and_excluded(client, tmp_path):
 
 
 def test_sql_failure_rolls_back_everything(client, content, caplog):
+    response = client.post("/api/investments/assets", json=XAAA, headers={"X-TomorrowPath": "1"})
+    assert response.status_code == 201
+    response = client.put(
+        "/api/investments/positions/manual",
+        json={
+            "account_id": 1,
+            "asset_id": response.json()["id"],
+            "as_of": "2026-09-30",
+            "value_native": "683.80",
+        },
+        headers={"X-TomorrowPath": "1"},
+    )
+    assert response.status_code == 200
     preview = upload(client, content).json()
     with closing(get_conn(client.app.state.settings.app_db_path)) as con:
         con.execute(

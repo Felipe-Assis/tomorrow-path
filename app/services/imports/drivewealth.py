@@ -41,16 +41,19 @@ def classifications_required(
     con: sqlite3.Connection, document: DriveWealthBatch
 ) -> tuple[str, ...]:
     return tuple(
-        row.asset.symbol
-        for row in document.rows
-        if isinstance(row, PositionRow)
-        and row.asset.kind != AssetKind.moeda
-        and row.asset.symbol is not None
-        and con.execute(
-            "SELECT 1 FROM asset WHERE market='eua' AND symbol=? AND archived_at IS NULL",
-            (row.asset.symbol,),
-        ).fetchone()
-        is None
+        dict.fromkeys(
+            row.asset.symbol
+            for row in document.rows
+            if isinstance(row, (PositionRow, MovementRow))
+            and row.asset is not None
+            and row.asset.kind != AssetKind.moeda
+            and row.asset.symbol is not None
+            and con.execute(
+                "SELECT 1 FROM asset WHERE market='eua' AND symbol=? AND archived_at IS NULL",
+                (row.asset.symbol,),
+            ).fetchone()
+            is None
+        )
     )
 
 
@@ -123,6 +126,21 @@ def commit_import(
                         brl_quality=BrlQuality.estimado if value.value_cents is not None else None,
                     )
             rows.append(row)
+        for row in rows:
+            if isinstance(row, PositionRow) and row.situation == "livre":
+                # O saldo manual sem situação é a reserva desta foto, não outra parte dela.
+                con.execute(
+                    "DELETE FROM position WHERE account_id=? AND as_of=? AND venue=?"
+                    " AND situation='' AND origin='manual' AND asset_id IN"
+                    " (SELECT id FROM asset WHERE market=? AND symbol=? AND archived_at IS NULL)",
+                    (
+                        account_id,
+                        row.as_of.isoformat(),
+                        row.venue,
+                        row.asset.market,
+                        row.asset.symbol,
+                    ),
+                )
         result = apply_batch(
             con,
             account_id=account_id,

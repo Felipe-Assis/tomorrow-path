@@ -23,8 +23,8 @@ export function dollars(value: string | null): string {
   if (value === null) return "sem dado";
   const [integer, fraction = ""] = value.split(".");
   const whole = BigInt(integer);
-  const signed = integer.startsWith("-") && whole === 0n ? "-0" : whole.toLocaleString("pt-BR");
-  return `US$\u00a0${signed},${fraction.padEnd(2, "0")}`;
+  const absolute = whole < 0n ? -whole : whole;
+  return `${integer.startsWith("-") ? "−" : ""}US$\u00a0${absolute.toLocaleString("pt-BR")},${fraction.padEnd(2, "0")}`;
 }
 
 export function day(iso: string, today: string): string {

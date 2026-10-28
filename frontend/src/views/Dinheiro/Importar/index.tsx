@@ -4,7 +4,7 @@
 // das WPs 1.3 a 1.5, e a tela diz isso em vez de oferecer um botão que não faz nada.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { NavLink } from "react-router-dom";
+import { NavLink, useSearchParams } from "react-router-dom";
 import { ApiError, postFile } from "../../../api/client";
 import type { components } from "../../../api/types";
 import { useSettings } from "../../../api/settings";
@@ -44,7 +44,9 @@ export default function Importar() {
   const accounts = useAccounts();
   const settings = useSettings();
   const today = currentMonth(new Date());
-  const [source, setSource] = useState<Source>("b3");
+  const [searchParams] = useSearchParams();
+  const [source, setSource] = useState<Source>(() => searchParams.get("origem") === "drivewealth" ? "drivewealth" : "b3");
+  const [driveWealthTitle, setDriveWealthTitle] = useState("O extrato da DriveWealth entra por aqui.");
   const [accountId, setAccountId] = useState("");
   const [month, setMonth] = useState(shiftMonth(today, -1));
   const [file, setFile] = useState<File | null>(null);
@@ -63,7 +65,7 @@ export default function Importar() {
   const account = usable.find((item) => String(item.id) === accountId) ?? usable[0];
   const monthText = parseMonth(month) ? monthLabel(parseMonth(month)!) : null;
   const title = result?.title ?? (preview ? importHeadline({ positions: preview.positions.length, movements: preview.movements.length, prices: preview.prices.length }, source === "b3" ? "b3" : "okx")
-    : source === "drivewealth" ? "Extrato mensal da DriveWealth" : "Relatórios da B3 e arquivos da OKX entram por aqui.");
+    : source === "drivewealth" ? driveWealthTitle : "Relatórios da B3 e arquivos da OKX entram por aqui.");
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   useEffect(() => {
     if (!focusHeading.current) return;
@@ -149,7 +151,7 @@ export default function Importar() {
           {([["b3", "Relatório mensal da B3", "Excel da Área do Investidor"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["drivewealth", "Extrato mensal da DriveWealth", "PDF da conta internacional do Inter"], ["banco", "Extrato ou fatura do banco", "OFX, CSV ou PDF"]] as const).map(([value, label, hint]) =>
             <label key={value} className="money-check"><input type="radio" name="source" value={value} checked={source === value} onChange={() => { setSource(value); setAccountId(""); setFile(null); setErrors({}); setError(""); }} /><span>{label} <span className="money-note">· {hint}</span></span></label>)}
         </fieldset>
-        {source === "drivewealth" ? <DriveWealth accounts={accounts.data.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD")} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
+        {source === "drivewealth" ? <DriveWealth onTitleChange={setDriveWealthTitle} accounts={accounts.data.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD")} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
           {source === "banco" ? <div className="import-form">
             <h2>Extratos e faturas dos bancos</h2>
             <p>A leitura de extratos e faturas do Nubank, do Inter e do Banco do Brasil ainda não está disponível. Ela chega com os leitores de OFX, CSV e PDF.</p>
