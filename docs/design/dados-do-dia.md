@@ -28,7 +28,7 @@ chave só de leitura. A tabela de Investimentos da D4 foi trocada pela da D6, no
 
 | Assunto | Fato |
 |---|---|
-| Cidade | **Rio de Janeiro** (céu vivo e clima). Nascer e pôr do sol de 24/10 calculados para o Rio (lat −22,91, lon −43,17) pelo `ceu.js`. São Paulo fica só como opção do seletor de cidade em Ajustes |
+| Cidade | **Rio de Janeiro** (céu vivo e clima). Nascer e pôr do sol de 24/10 calculados para o Rio (lat −22,91, lon −43,17) pelo `ceu.js`. No app a cidade é fixa e não há seletor: a coluna `settings.sky_city` só aceita `Rio de Janeiro, RJ` (WP 2.11). São Paulo deixou de ser opção |
 | Bancos | **Nubank** (conta e cartão; a fatura do exemplo é do Nubank: fecha dia 24 e vence dia 1, então em 24/10 fecha hoje e vence 01/11), **Inter** (conta e cartão), **Banco do Brasil** (conta). Nenhuma menção ao Itaú |
 | Cripto | **OKX** (corretora): saldos, staking e lançamentos novos pela **chave só de leitura**, uma busca por dia (hoje às 08:38); histórico antigo pelo CSV em Mês › Importação (D6) |
 | Meu Pluggy (Ajustes) | Banco do Brasil sem atualizar desde 20/10 (erro); Nubank atualizado hoje às 06:10, consentimento vence em 12/11; Inter atualizado hoje às 06:12; 3 de 5 conexões |
@@ -254,3 +254,17 @@ Decisões 40 e 41 de `docs/plan/06-decisoes-pendentes.md`. Valores fictícios.
 | Camada "Vencimentos" | desligada por padrão: contas fixas e faturas só como marcas, fora da escala e sem valor de gasto no dia 10. Ligada: valor no dia e a lista 01/10 fatura de setembro R$ 3.964,10 · 10/10 aluguel e condomínio R$ 3.200,00 (R$ 2.450,00 + R$ 750,00) · 30/10 conta de luz R$ 286,40, a pagar · 01/11 fatura de outubro R$ 4.312,80 até agora. `mes-calendario.html#vencimentos` abre com a camada ligada (link "Fatura vence" da Semana) |
 | Semana às 08:40 | "Logo ali": fatura fecha hoje, vence 01/11; na "Semana que vem" a marca de vencimento fica no domingo 01 |
 | Fechamento | "Fecha hoje · vence 01/11"; ao fechar outubro, "Outubro fechado até 24/10. A fatura fecha no fim do dia." |
+
+## Onde o app já usa estes dados (28/10/2026, WPs 2.12 e 3.10)
+
+Estes dados continuam sendo a referência dos exemplos, das fixtures e dos e2e. Nem tudo que a tabela
+descreve acontece no app ainda.
+
+| Assunto | Estado |
+|---|---|
+| Agenda de 24/10 e a sincronização das 08:38 | Só nos drafts e nos testes. O app não tem a agenda do Google (WP 2.1, depende do passo P-G): o Hoje diz "Sem agenda conectada" e o teste do apêndice injeta a agenda simulada. |
+| Sono de 24/10 (acordou às 07:30, registro às 07:32) e janela de sono | No app: Ajustes › Horários guarda a janela e o registro manual (WP 2.11). A janela de sono vem desligada e sem horários até o dono preencher; os horários do exemplo não são padrão. |
+| Céu, sol e clima | O sol de 24/10 no Rio (05:13 e 18:01) é o que a SunCalc devolve no app (WP 2.10). O clima vem do Open-Meteo, com a leitura das 08:00 para as 08:40 e a das 22:00 para o Encerramento (WP 2.9). |
+| Resumo das salas (Reading Room e Gaming Room) | O app lê o resumo v1 das duas salas (WP 3.5). O Hoje mostra o que está lendo e jogando, sem inventar horas de leitura. |
+| Envio pelo celular e fila offline | Ainda não existem (WPs 1.11 e 2.6, passo P-T). |
+

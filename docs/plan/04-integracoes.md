@@ -94,6 +94,14 @@ a última sincronização com data e hora, nunca só "erro" (voz e tom: "honesta
 - **F-42 (V1):** escrever blocos de tempo de metas numa agenda secundária chamada "TomorrowPath",
   criada pelo app. Nunca escrever em outra agenda.
 
+### Estado em 28/10/2026
+
+**Ainda não conectado.** O WP 2.1 espera o passo P-G (a tabela da 1.2 abaixo). Nenhum teste foi feito na
+conta real, então nada na §1.3 (escopos), na §1.4 (redirect na porta 8792) ou na §6 itens 1 e 3 foi
+confirmado ou mudou. O Hoje e a Semana funcionam sem a agenda e dizem isso na tela. Quando o dono
+fizer o P-G e a 2.1 rodar na conta real, registrar aqui três coisas: os escopos que o Google concedeu
+de fato, se a porta fixa 8792 serviu de redirect e o que o `singleEvents=true` sem `timeMax` devolveu.
+
 ### 1.2 Configuração no Google Cloud (uma vez, feita pelo dono)
 
 | # | Onde | O que fazer | Fonte |
@@ -925,6 +933,31 @@ Nunca mostrar "0 livros" ou "0 h" quando o estado não é "Aberta" e não há ca
 "[Abrir a sala]" é um link para `http://127.0.0.1:8790/`; o TomorrowPath não inicia o processo da
 sala (I: abrir processo é outra integração).
 
+### 3.6a Estado real (28/10/2026)
+
+- **Versão publicada: 1**, nas duas salas. O Gaming Room (S-1) e o Reading Room (S-2) respondem
+  `GET /api/hub/summary` e foram integrados nos repositórios de cada uma, sem push. O esquema
+  congelado e os exemplos estão em `docs/contracts/` (`hub-summary-v1.schema.json`, `examples/`),
+  com 20 vetores em `tests/contracts/vectors/`. O arquivo do esquema neste repositório se chama
+  `hub-summary-v1.schema.json`.
+- **Rotas reais.** Gaming Room: `GET /api/hub/summary?year=`. Reading Room:
+  `GET /api/hub/summary?year=&reader_id=` (padrão: leitor 1, mesmo que o ativo seja outro). Ano
+  inválido dá `400 invalid_year` e leitor ausente dá `404 reader_not_found`, ambos com
+  `Cache-Control: no-store`. As duas leem o SQLite em `mode=ro` com `query_only` e não escrevem.
+- **Lado do hub.** `GET /api/rooms/{room}/summary` lê só o cache; `POST /api/rooms/{room}/refresh`
+  consulta a sala (válido por 5 minutos, 60 s entre tentativas por sala, `force` ignora os dois);
+  `PUT /api/rooms/reading/reader` guarda o leitor escolhido sem chamar a sala. O cache é por
+  (sala, leitor, ano), e a última tentativa e o erro ficam separados do último resumo válido.
+- **Horas de leitura.** O Reading Room manda `reading_minutes` como `unknown` com valor `null`, como
+  o contrato congelado manda (decisão 43 em `06`). As páginas são `estimated`. As horas de jogo
+  são `measured`, quando há registro de sessão, e `unknown` quando não há evidência de que a
+  sala acompanhou o ano.
+- **Medidas desconhecidas** ficam `null` e a tela diz "sem dado". Itens do Gaming Room têm no máximo oito
+  e trazem o total antes do limite.
+- **Ainda por conferir no uso real:** o resumo das duas salas rodando juntas com o banco de verdade
+  (o WP 3.8 pede isso) e a mensagem de cada estado (sala fechada, versão incompatível) com as salas
+  reais.
+
 ### 3.7 Versão
 
 - `schema_version` inteiro. O hub aceita `{1}`.
@@ -932,7 +965,7 @@ sala (I: abrir processo é outra integração).
   mandar depois que o schema publicado no TomorrowPath tiver o campo.
 - Mudança que quebra (renomear, mudar unidade, tornar obrigatório) → `schema_version: 2`. Durante
   a transição, a sala pode aceitar `?schema_version=1` (I).
-- O arquivo do schema vive em `tomorrow-path/docs/contracts/hub-summary.v1.schema.json` (I) e é
+- O arquivo do schema vive em `tomorrow-path/docs/contracts/hub-summary-v1.schema.json` e é
   **copiado** para os testes de cada sala com comentário de origem e revisão, como no restante do
   reuso.
 
@@ -985,6 +1018,13 @@ sozinhos (V, [T2]). Que o Serve está no segundo caso é inferência minha (I): 
 
 **Custo:** plano Personal gratuito, até 6 usuários, uso não comercial (V, [T5]). Funnel (público
 na internet) **nunca**.
+
+**Estado em 28/10/2026: ainda não feito.** O Tailscale não está instalado (passo P-T), então não há
+`Host` real registrado e a §4.3 continua como hipótese. O app ainda não tem o bloco do Serve em
+`app/security.py` nem as chaves `TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`
+(WP 1.11). O passo a passo do dono e o que o app vai fazer estão em `docs/dev/celular.md`. No primeiro
+dia com o Serve ligado, registrar aqui o `Host` recebido, o que `tailscale serve status` mostrou e a
+data da renovação do certificado.
 
 ### 4.3 O app continua preso ao loopback
 
@@ -1206,14 +1246,14 @@ ferramentas `ficha_da_semana`, `ficha_do_mes` e `agenda_da_semana`, três prompt
 
 | # | Assunto | Proposta |
 |---|---|---|
-| 1 | Escopo do Google | acrescentar `calendar.calendarlist.readonly` (1.3). Sem ele, só a agenda principal |
+| 1 | Escopo do Google | acrescentar `calendar.calendarlist.readonly` (1.3). Sem ele, só a agenda principal. **Em aberto até a 2.1 rodar na conta real (P-G).** |
 | 2 | Redirect na porta fixa 8792 | testar na fase 0; se falhar, listener efêmero |
 | 3 | `singleEvents=true` sem `timeMax` | medir na conta real antes de fixar (1.5) |
 | 4 | Meu Pluggy: limite e trial | configurar tudo nos primeiros 15 dias; planejar 5 conexões |
 | 5 | Pluggy v1 sai em 2026-12-31 | F-40 só com `/v2/transactions`; confirmar o nome do filtro de data |
 | 6 | Resolução Conjunta nº 21/2026 | ler o texto oficial antes da F-40 |
 | 7 | Capas no contrato das salas | fora da v1 |
-| 8 | Host via Serve | confirmar no primeiro dia |
+| 8 | Host via Serve | confirmar no primeiro dia. **Em aberto até o P-T e a 1.11.** |
 | 9 | MCP | desligado por padrão; ligar é decisão explícita do dono |
 
 Perguntas:
