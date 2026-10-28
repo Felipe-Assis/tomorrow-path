@@ -5,6 +5,7 @@ from typing import Literal
 from app.errors import api_error
 from app.models.settings import IntegrationState, SettingsOut, SettingsPatch
 from app.services.money import fetch_one, now_iso, require_revision
+from app.settings import ROOT
 
 
 def record_read(
@@ -22,6 +23,10 @@ def record_read(
 
 def get_settings(con: sqlite3.Connection) -> SettingsOut:
     row = dict(con.execute("SELECT * FROM settings WHERE id=1").fetchone())
+    row["mcp_command"] = (
+        "claude mcp add --transport stdio --scope user tomorrowpath -- "
+        f'uv --directory "{ROOT}" run tomorrowpath-mcp'
+    )
     goal = con.execute("SELECT target FROM goal WHERE id=?", (row["reserve_goal_id"],)).fetchone()
     row["reserve_target_cents"] = goal["target"] if goal else None
     row["money_forecasts"] = json.loads(row.pop("money_forecasts_json"))

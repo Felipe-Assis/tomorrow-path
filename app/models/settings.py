@@ -11,6 +11,7 @@ from app.models.sleep import Margin, SleepWindow, Weekday
 
 class SettingsPatch(Strict):
     expected_revision: Revision
+    mcp_enabled: StrictBool | None = None
     money_forecasts: list[MoneyForecast] | None = None
     theme: Literal["light", "dark"] | None = None
     keyboard_shortcuts: StrictBool | None = None
@@ -49,6 +50,8 @@ class IntegrationState(BaseModel):
 
 
 class SettingsOut(MoneySettingsOut):
+    mcp_enabled: bool
+    mcp_command: str = ""
     sleep_enabled: bool
     sleep_window: dict[Weekday, SleepWindow]
     day_window: dict[Weekday, SleepWindow]

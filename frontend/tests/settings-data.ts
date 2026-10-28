@@ -1,6 +1,8 @@
 import type { Settings } from "../src/api/settings";
 
 export const settings: Settings = {
+  mcp_enabled: false,
+  mcp_command: "uv run tomorrowpath-mcp",
   sleep_enabled: false, sleep_window: {}, day_window: {}, short_night_min: 360,
   margin_pct: 30, sky_city: "Rio de Janeiro, RJ",
   reserve_goal_id: null,
