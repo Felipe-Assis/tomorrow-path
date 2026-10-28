@@ -318,7 +318,7 @@ def mood_year_block(con: sqlite3.Connection, year: int) -> YearBlock | None:
         return None
     through = min(_today(), date(year, 12, 31))
     elapsed = (through - date(year, 1, 1)).days + 1
-    days = {mood: int(counts.get(mood, 0)) for mood in MOODS}
+    days: dict[str, int] = {mood: int(counts.get(mood, 0)) for mood in MOODS}
     data: dict[str, JsonValue] = {**days, "sem_registro": max(elapsed - sum(days.values()), 0)}
     return YearBlock(key="humor", data=data)
 
