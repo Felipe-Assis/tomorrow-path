@@ -176,6 +176,12 @@ Requisito do dono: o suporte a celular faz parte do MVP, não da V1.
 | F-62 | Cotações dos EUA pelo Tiingo (fechamento diário, chave grátis no cofre) e câmbio pela PTAX do Banco Central; evolução da carteira em reais e em dólar, com a data e a fonte de cada câmbio |
 | F-63 | Sono da Xiaomi Smart Band 8 pelo Gadgetbridge, com o banco exportado para uma pasta do PC pelo Syncthing: janela de sono real e meta de sono como hábito de horário. Só deitar e acordar entram; o registro manual vence o da pulseira (`docs/research/11-sono-e-smart-band.md` §6) |
 
+**Estado em 28/10/2026.** Entregues e integrados: F-40 (V-1), F-43 (V-3), F-44 (V-4), F-45 (V-5), F-46 (V-6, com a
+tarefa do Agendador por registrar), F-60 (V-7), F-61 (V-8), F-62 (V-9) e F-63 (V-10). O F-42 (blocos de tempo no
+Google) espera o passo P-G e a V-2: ainda não. Cada fonte entregue nasce desligada ou sem chave, e o app mostra
+"sem dado" ou "sem atualização desde" até o dono fazer o passo dele (chaves em Ajustes, Gadgetbridge com
+Syncthing, login do Claude da automação, tarefa no Agendador). O release 1.0 (V-12) e as medições da V1 vêm depois.
+
 ### Depois, se houver uso
 
 Movimentação e Negociação da B3 (proventos, compras e vendas por ativo); comparação com o CDI e a
@@ -184,6 +190,12 @@ cardíaca de repouso da pulseira, desligados por padrão; ferramentas MCP que pr
 importar Google Tasks; LLM local para sugerir categoria do que sobrou sem regra; importar CSV do
 Letterboxd/IMDb/Trakt; Last.fm; registro de humor de 1 toque; widget do Windows; bot de mensagem
 para captura.
+
+**Já entraram deste bloco (28/10/2026):** Movimentação e Negociação da B3 (X-1); CDI, inflação e percentual
+ponderado pelo tempo (X-2); passos e frequência cardíaca de repouso (X-3); LLM local para sugerir categoria
+(X-7); importar CSV de filmes do Letterboxd, IMDb e Trakt (X-8); Last.fm (X-9); humor de 1 toque (X-10); uma
+conta ou ativo dividido entre metas (X-13); CoinGecko para a moeda que a OKX não cota (X-14). Seguem fora:
+ferramentas MCP que propõem rascunhos, importar Google Tasks, widget do Windows e bot de mensagem.
 
 ### Fora do escopo
 
@@ -217,7 +229,11 @@ para captura.
 | Nascer e pôr do sol | SunCalc no aparelho, sem rede | — | MVP 2 (F-53) |
 | Google Calendar | API, só leitura | `calendar.events.readonly` | MVP 2 (F-20) |
 | Reading Room / Gaming Room | `GET /api/hub/summary` no loopback | resumo | MVP 3 (F-35) |
-| Xiaomi Smart Band 8 | Gadgetbridge exporta o banco SQLite; Syncthing leva a pasta ao PC; o app lê uma cópia | pasta local, fora do repositório | V1 (F-63) |
+| Xiaomi Smart Band 8 | Gadgetbridge exporta o banco SQLite; Syncthing leva a pasta ao PC; o app lê uma cópia | pasta local, fora do repositório | V1 (F-63). Entregue (V-10; passos e FC em X-3, desligados); falta montar a pulseira e conferir as unidades com um arquivo real |
+| CDI e IPCA (Banco Central, SGS 12 e 433) | dados abertos, uma vez por dia, depois que o dono liga em Ajustes › Cotações | sem chave | Depois (X-2). Entregue, desligado |
+| CoinGecko | API de preço em reais da moeda que a OKX não cota; uma vez por dia; "Powered by CoinGecko" | sem chave | Depois (X-14). Entregue |
+| Last.fm | API só leitura, artistas e faixas do ano; uma vez por dia | chave no cofre; usuário público | Depois (X-9). Entregue; falta a chave do dono |
+| Modelo local (Ollama) | `127.0.0.1`, só texto do lançamento e nomes de categoria; nada guardado | `TOMORROW_PATH_LOCAL_LLM_URL` e `_MODEL` | Depois (X-7). Entregue, desligado |
 | Open Finance (contas e cartões) | Meu Pluggy (API do titular) | leitura | V1 (F-40). Entregue (V-1), desligado por padrão; falta conferir o sinal do cartão com dados reais |
 
 ## Critérios de sucesso
@@ -237,6 +253,12 @@ para captura.
 | Patrimônio da OKX pela API | trading + Earn somados; diferença para a avaliação da própria OKX ≤ 2% ou aviso | V1 |
 | Rascunho da revisão agendada | pronto antes de o dono abrir a Semana em ≥ 3 de cada 4 domingos; nenhum número diferente do app | V1 |
 | Noites com sono registrado sem digitar | ≥ 5 de 7 nas semanas em que a pulseira foi usada | V1 |
+| Dado novo no MCP sem decisão | zero: sono, passos, humor, Pluggy e Last.fm não aparecem nas ferramentas nem nas fichas (teste e snapshot de `tools/list`) | V1 |
+| Fonte fora do ar | o app abre e mostra "sem atualização desde <data>", sem zero e sem erro na tela principal (um teste por fonte) | V1 |
+
+As medições de uso da V1 (rascunho pronto em ≥ 3 de 4 domingos; noites sem digitar ≥ 5 de 7; patrimônio da OKX
+conferido com a avaliação da própria OKX) só começam depois do release 1.0 e dos passos do dono. Hoje o que existe
+é o teste automatizado de cada critério.
 
 ## Stack
 

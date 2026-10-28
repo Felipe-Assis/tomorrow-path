@@ -101,3 +101,4 @@ Pendências abertas:
 - X-10: 'sem registro' conta a partir do primeiro dia com humor registrado (decisão do orquestrador; os dias antes da função existir não contam).
 - O Sol 6.1 xhigh ficou sem capacidade no meio da correção da V-6 ('Selected model is at capacity'); retomado com uma mensagem no terminal. Um revisor do X-10 ficou com o prompt colado sem enviar; resolvido com Enter.
 - X-3 e X-9 integradas (migrações 33 daily_metrics e 34 lastfm); .gitattributes fixa LF no módulo do Gadgetbridge (o teste da X-3 lê os bytes). Gate do main verde completo.
+- V-6 e X-10 integradas (migrações 35 reviews e 36 day_mood) e docs da V1 (V-11, parcial). Gate do main verde completo.

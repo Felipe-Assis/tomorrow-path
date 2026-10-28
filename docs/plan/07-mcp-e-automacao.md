@@ -16,6 +16,30 @@ o PC é desktop, a conta do Claude é usada também por outra pessoa, e o regist
 arquivo local. Mudou: a nova seção "Respostas de 26/10", 3.4 (sem ajustes de bateria), 3.7 (plano B),
 4, 6, 8.3 e 9.
 
+**Atualização da execução (V-11, 28/10/2026).** O MCP (WP V-4) e a revisão agendada (WP V-6) estão no código. O
+que a execução mudou em relação ao desenho acima:
+
+- **Quem decide é o Python.** O `revisoes-pendentes.ps1` só chama `python -m app.services.reviews.inbox`; a regra
+  de pendência, a trava, as tentativas e o botão "Preparar agora" usam o mesmo controlador (3.4.2 vale como
+  descrito). Detalhes e o passo a passo do dono em [dev/automacao.md](../dev/automacao.md).
+- **Número só com fonte.** O rascunho não traz número solto. Cada número vem em `numeros=[{ferramenta, caminho,
+  valor}]` e o texto usa marcadores `{{n0}}`. O app confere cada um contra as fichas (e, em mês fechado, contra o
+  snapshot) e formata. Qualquer dígito fora dos marcadores, inclusive data, invalida o rascunho (3.3).
+- **Configuração própria do Claude.** A execução usa `CLAUDE_CONFIG_DIR` numa pasta `claude/` ao lado do banco, e o
+  login da automação é feito nela (`claude auth login`), separado do uso diário. O molde `mcp-revisao.json` é
+  preenchido na hora com o caminho do repositório e do banco.
+- **Ligar é opção do dono.** Uma tabela `review_config` (uma linha, com revisão otimista) guarda se a revisão está
+  ligada; vem desligada. O MCP tem o seu `mcp_enabled`, também desligado. Não há chave nova de ambiente.
+- **Sem plano B por créditos de API (ainda).** O código recusa `ANTHROPIC_API_KEY` no ambiente e não tem
+  fallback. O plano B de 3.7 e a decisão 35 continuam valendo como reserva, a implementar só se o login da
+  assinatura falhar no Agendador.
+- **`--bare`.** O comando não usa `--bare`. Se ele virou padrão do `claude -p` ou se o login da assinatura funciona
+  no Agendador só se sabe na primeira execução real, que ainda não aconteceu; este arquivo não registra "o comando
+  que funcionou na conta real" até lá.
+- **Registro das chamadas do MCP** (R5): um arquivo por mês, sem conteúdo, com retenção de 12 meses, como previsto.
+- **O que não sai:** sono, passos, humor, Pluggy e Last.fm ficam fora das fichas e das ferramentas (5.4), e o
+  snapshot de `tools/list` trava a lista.
+
 ## Resumo
 
 - **O app não usa o MCP; ele oferece o MCP.** Quem usa é o Claude, que consulta o TomorrowPath.
@@ -557,7 +581,7 @@ créditos como plano B pronto, com gatilhos claros para trocar (tabela de riscos
 
 ### 5.1 Leitura (V1)
 
-As dez de 04 §5.4, mais:
+Entregue na V-4. As dez de 04 §5.4, mais:
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|

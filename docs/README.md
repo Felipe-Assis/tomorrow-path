@@ -38,6 +38,7 @@ e a galeria de telas (link no `README.md` da raiz).
 | Arquivo | O que tem |
 |---|---|
 | [dev/rodar-e-verificar.md](dev/rodar-e-verificar.md) | Como instalar, rodar, passar o gate (`check.ps1`), portas, variáveis e onde ficam os relatórios |
+| [dev/automacao.md](dev/automacao.md) | Agendador do Windows e Claude: a tarefa, a trava, o comando do `claude -p`, o que o app confere e o que falta conferir |
 
 ## Plano
 

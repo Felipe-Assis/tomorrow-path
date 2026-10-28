@@ -101,6 +101,19 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | 50 | Meu Pluggy só em reais (V-1) | outra moeda é recusada com `pluggy_currency`. O sinal das faturas do cartão (crédito inverte o sinal da API) é hipótese a conferir na primeira busca real do dono. Segue desligado por padrão |
 | 51 | OKX, DriveWealth e cotações (V-7 a V-9) | registrados como ajustes no ADR-11 (28/10/2026). Falta conferir com o PDF real, a primeira leitura da OKX e a do Tiingo e da PTAX |
 
+## Decisões tomadas na execução (28/10/2026, V1 e "Depois")
+
+| # | Assunto | Decisão |
+|---|---|---|
+| 52 | Revisão agendada e MCP (V-4, V-6) | registradas no ADR-12: MCP só de leitura e desligado, rascunho com número por referência, Python decide o que está pendente, sem chave de API e sem escrita. O plano B por créditos (35) segue só no papel |
+| 53 | Pulseira (V-10, X-3) | pasta e aparelho ficam em `band_import_state`, não em `settings` (R11 sugeria `settings`); o arquivo se chama `Gadgetbridge`, sem extensão. Unidades (minutos, milissegundos) são hipótese até haver um arquivo real. Passos e FC sem `import_batch_id` (o dado é regerável pelo arquivo); desligar apaga os números; média arredondada para inteiro |
+| 54 | Humor (X-10) | três categorias (leve, normal, pesado), sem nota nem média. "Sem registro" conta a partir do primeiro dia com humor registrado, para os dias anteriores à função não pesarem. Fora do MCP |
+| 55 | Importar listas (X-8) | o layout do CSV do Trakt é nosso (o Trakt não tem exportação oficial) e precisa ser conferido com um arquivo real. Linha com data de visto ou nota entra como concluída. Itens do mesmo filme vindos de sites diferentes não se juntam |
+| 56 | Modelo local (X-7) | só endereço de loopback; URL de outro host desliga a função. Duas chaves: `TOMORROW_PATH_LOCAL_LLM_URL` e `TOMORROW_PATH_LOCAL_LLM_MODEL`. Nada é guardado; o aceite é o PATCH de categoria que já existe |
+| 57 | Last.fm (X-9) | sem linha em `integration_state`: o estado "sem atualização desde" aparece na própria seção. Trocar a chave exige desconectar; desconectar apaga o resumo |
+| 58 | Ano com blocos de fonte (V-3, X-3, X-9, X-10) | cada fonte registra um provedor (`register_year_block`) e o frontend mapeia a chave a um componente. Provedor sem dado devolve `None` e o bloco não aparece |
+| 59 | Cotação da CoinGecko e metas divididas (X-14, X-13) | registradas no ADR-11 (28/10/2026) |
+
 ## Pendências baixas da fase 1
 
 Sem decisão do dono. Cada uma tem dono no WP que a toca.
