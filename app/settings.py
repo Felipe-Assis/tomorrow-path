@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +23,10 @@ class Settings(BaseSettings):
     import_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
     weather_contact: str = Field(default="", max_length=200, pattern=r"^[\x20-\x7e]*$")
 
+    # X-7: servidor local do modelo (Ollama). Vazio = desligado; só loopback liga.
+    local_llm_url: str = ""
+    local_llm_model: str = Field(default="", max_length=100)
+
     @field_validator("app_db_path", "frontend_dist_path", mode="before")
     @classmethod
     def local_path(cls, value: object) -> object:
@@ -29,3 +34,15 @@ class Settings(BaseSettings):
         if text.startswith(("\\\\", "//")) or not Path(text).is_absolute():
             raise ValueError("O caminho precisa ser local e absoluto.")
         return value
+
+    @field_validator("local_llm_url", mode="after")
+    @classmethod
+    def loopback_only(cls, value: str) -> str:
+        # Endereço fora do PC fica desligado: nenhum lançamento sai da máquina (R09 G13).
+        try:
+            parts = urlsplit(value)
+            host = parts.hostname
+            valid = parts.scheme in ("http", "https") and parts.username is None
+        except ValueError:
+            return ""
+        return value if valid and host in ("127.0.0.1", "localhost", "::1") else ""

@@ -7,7 +7,7 @@ import { investmentSettings } from "./investimentos-data";
 interface Write { method: string; path: string; body: unknown }
 
 /** API simulada com estado: as telas de Dinheiro leem e gravam sem banco real nem dado do dono. */
-async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; rows?: Transaction[] } = {}) {
+async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; rows?: Transaction[]; llm?: boolean } = {}) {
   const writes: Write[] = [];
   const state = {
     accounts: options.empty ? [] : structuredClone(accounts),
@@ -38,6 +38,8 @@ async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; 
     if (options.fail && path.startsWith(options.fail) && method === "GET") return json(route, { code: "boom", message: "Falhou." }, 500);
     const body = method === "GET" ? null : request.postDataBuffer() && request.headers()["content-type"] === "application/json" ? request.postDataJSON() : null;
     if (method !== "GET") writes.push({ method, path: `${path}${url.search}`, body });
+    if (path === "/money/category-suggestions/status") return json(route, { enabled: Boolean(options.llm) });
+    if (path.endsWith("/suggest-category")) return json(route, { category_id: 5, category_name: "Restaurantes" });
     if (path === "/money/accounts" && method === "GET") return json(route, state.accounts);
     if (path === "/money/accounts" && method === "POST") {
       const created = { ...structuredClone(accounts[1]), ...(body as object), id: 50, balance_cents: 0, revision: 1, archived_at: null };
@@ -504,3 +506,26 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("X-7: sugestão do modelo local só preenche o campo; salvar é com o botão da revisão", async ({ page }) => {
+  const writes = await mockMoney(page, { llm: true });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const queue = page.getByRole("region", { name: "Para revisar" });
+  await queue.getByRole("button", { name: "Sugerir categoria" }).click();
+  await expect(queue).toContainText("Sugestão do modelo local: Restaurantes. Nada foi salvo.");
+  expect(writes.filter((w) => w.method === "PATCH")).toHaveLength(0);
+  await expect(queue.getByLabel("Categoria")).toHaveValue("");
+  await queue.getByRole("button", { name: "Usar Restaurantes" }).click();
+  await expect(queue.getByLabel("Categoria")).toHaveValue("5");
+  expect(writes.filter((w) => w.method === "PATCH")).toHaveLength(0);
+  await queue.getByRole("button", { name: "Marcar como revisado" }).click();
+  await expect.poll(() => writes.filter((w) => w.method === "PATCH")).toHaveLength(1);
+  expect(writes.find((w) => w.method === "PATCH")?.body).toMatchObject({ category_id: 5 });
+});
+
+test("X-7: sem o modelo local ligado não há botão de sugestão", async ({ page }) => {
+  await mockMoney(page);
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  await expect(page.getByRole("button", { name: "Marcar como revisado" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sugerir categoria" })).toHaveCount(0);
+});

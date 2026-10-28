@@ -1,10 +1,10 @@
 // Peças da tela de lançamentos: valor com ícone e nome acessível (MASTER §5, ".ledger"), detalhes
 // da linha (parcela, câmbio, estorno), oferta de regra depois de uma correção e a folha de edição.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon, type IconName } from "../../../app/Icons";
 import Button from "../../../components/Button";
-import { applyRule, previewRule, useRefreshMoney, type RulePreview } from "../api";
+import { applyRule, previewRule, useRefreshMoney, useSuggestionStatus, type CategorySuggestion, type RulePreview } from "../api";
 import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
 import { Pill, Sheet, SheetActions } from "../shared";
 
@@ -52,6 +52,34 @@ export function categoryOptions(item: Transaction, categories: Category[]): Cate
   const type = item.kind === "receita" ? "receita" : "despesa";
   return categories.filter((category) => category.type === type && (!category.archived_at || category.id === item.category_id))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+/** Sugestão do modelo local (X-7): só aparece com o modelo ligado e só preenche o campo; salvar é com o botão da revisão. */
+export function SuggestCategory({ item, onUse }: { item: Transaction; onUse: (categoryId: number) => void }) {
+  const status = useSuggestionStatus();
+  const [suggestion, setSuggestion] = useState<CategorySuggestion | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setSuggestion(null); setMessage(""); }, [item.id, item.revision]);
+  if (!status.data?.enabled || item.review_state !== "pendente" || item.category_id !== null || item.kind === "transferencia") return null;
+  async function ask() {
+    if (busy) return;
+    setBusy(true); setSuggestion(null); setMessage("");
+    try {
+      const result = await postJson<CategorySuggestion>(`/api/money/transactions/${item.id}/suggest-category`);
+      if (result.category_id === null) setMessage("O modelo local não tem sugestão para este lançamento.");
+      else setSuggestion(result);
+    } catch (failure) {
+      setMessage(failure instanceof ApiError ? failure.message : "Não foi possível pedir a sugestão. Tente de novo.");
+    } finally { setBusy(false); }
+  }
+  return <div className="suggest">
+    <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => void ask()}>{busy ? "Pedindo sugestão…" : "Sugerir categoria"}</Button>
+    <p className="money-note" role="status">
+      {suggestion ? `Sugestão do modelo local: ${suggestion.category_name}. Nada foi salvo.` : message}
+    </p>
+    {suggestion && suggestion.category_id !== null && <Button variant="secondary" onClick={() => onUse(suggestion.category_id!)}>{`Usar ${suggestion.category_name}`}</Button>}
+  </div>;
 }
 
 export interface Offer { suggestion: RuleDraft; total: number | null; preview: RulePreview | null; key: string }
@@ -139,6 +167,7 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
           <option value="">Sem categoria</option>
           {options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select></div>}
+      <SuggestCategory item={item} onUse={(id) => setCategory(String(id))} />
       {item.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias não entra nas saídas nem nas entradas.</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
