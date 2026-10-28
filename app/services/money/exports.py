@@ -45,6 +45,8 @@ EXPORT_TABLES = (
     "life_area",
     "list_item",
     "milestone",
+    "month_close",
+    "month_event",
     "monthly_limit",
     "okx_import_record",
     "pause",
