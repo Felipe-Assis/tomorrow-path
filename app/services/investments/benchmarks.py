@@ -66,7 +66,9 @@ def set_enabled(conn: sqlite3.Connection, enabled: bool) -> BenchmarkSettings:
     return get_settings(conn)
 
 
-def cash_flows(conn: sqlite3.Connection, end: date) -> list[CashFlow]:
+def cash_flows(
+    conn: sqlite3.Connection, end: date, *, account_ids: set[int] | None = None
+) -> list[CashFlow]:
     rows = conn.execute(
         "SELECT m.*,a.custodian FROM investment_movement m JOIN account a ON a.id=m.account_id"
         " WHERE a.kind='investimento' AND m.posted_on<=? ORDER BY m.posted_on,m.id",
@@ -74,6 +76,8 @@ def cash_flows(conn: sqlite3.Connection, end: date) -> list[CashFlow]:
     )
     result = []
     for row in rows:
+        if account_ids is not None and row["account_id"] not in account_ids:
+            continue
         kinds = (
             {"compra", "venda", "vencimento"}
             if guardado_basis(row["custodian"]) is GuardadoBasis.negociacao
@@ -142,13 +146,30 @@ def refresh(conn: sqlite3.Connection, client: httpx.Client, *, now: datetime) ->
     return get_settings(conn)
 
 
-def _value(conn: sqlite3.Connection, on: date) -> tuple[int | None, list[date]]:
-    accounts = {account.account_id for account in valuation.summary(conn, on=on).accounts}
-    positions = [p for p in valuation.valued_positions(conn, on=on) if p.account_id in accounts]
-    if {p.account_id for p in positions} != accounts:
+def _value(
+    conn: sqlite3.Connection,
+    on: date,
+    account_ids: set[int],
+    *,
+    require_cash_coverage: bool = False,
+) -> tuple[int | None, list[date]]:
+    positions = [p for p in valuation.valued_positions(conn, on=on) if p.account_id in account_ids]
+    if {p.account_id for p in positions} != account_ids:
         return None, []
     if not positions:
         return None, []
+    if require_cash_coverage:
+        for account_id in account_ids:
+            flows = cash_flows(conn, on, account_ids={account_id})
+            last_flow = max((flow.on for flow in flows), default=None)
+            # Uma cotação nova não prova que a posição já contém o dinheiro adicionado.
+            if last_flow and any(
+                part.as_of < last_flow
+                for position in positions
+                if position.account_id == account_id
+                for part in position.parts
+            ):
+                return None, sorted({part.as_of for p in positions for part in p.parts})
     total = 0
     dates: set[date] = set()
     for position in positions:
@@ -181,12 +202,14 @@ def _value(conn: sqlite3.Connection, on: date) -> tuple[int | None, list[date]]:
     return exact_cents(total), sorted(dates)
 
 
-def _has_cash_history(conn: sqlite3.Connection, end: date) -> bool:
+def _has_cash_history(conn: sqlite3.Connection, end: date, account_ids: set[int]) -> bool:
     for account in conn.execute(
         "SELECT a.id,a.custodian,MIN(p.as_of) AS first_photo FROM account a"
         " JOIN position p ON p.account_id=a.id WHERE p.as_of<=? GROUP BY a.id",
         (end.isoformat(),),
     ):
+        if account["id"] not in account_ids:
+            continue
         kinds = (
             ("compra", "venda", "vencimento")
             if guardado_basis(account["custodian"]) is GuardadoBasis.negociacao
@@ -203,9 +226,13 @@ def _has_cash_history(conn: sqlite3.Connection, end: date) -> bool:
 
 
 def _twr(
-    conn: sqlite3.Connection, flows: list[CashFlow], start: date, end: date
+    conn: sqlite3.Connection,
+    flows: list[CashFlow],
+    start: date,
+    end: date,
+    account_ids: set[int],
 ) -> tuple[str | None, list[date]]:
-    opening, dates = _value(conn, start)
+    opening, dates = _value(conn, start, account_ids, require_cash_coverage=True)
     if opening is None or not dates or min(dates) < start - timedelta(days=7):
         return None, dates
     grouped: dict[date, int] = defaultdict(int)
@@ -216,13 +243,15 @@ def _twr(
             grouped[flow.on] += flow.cents
     periods = []
     for day, cents in sorted(grouped.items()):
-        before, used = _value(conn, day - timedelta(days=1))
+        before, used = _value(
+            conn, day - timedelta(days=1), account_ids, require_cash_coverage=True
+        )
         dates += used
         if before is None or not used or min(used) < day - timedelta(days=7):
             return None, sorted(set(dates))
         periods.append(ReturnPeriod(opening, before))
         opening = before + cents
-    closing, used = _value(conn, end)
+    closing, used = _value(conn, end, account_ids, require_cash_coverage=True)
     dates += used
     if closing is None or not used or min(used) < end - timedelta(days=7):
         return None, sorted(set(dates))
@@ -231,9 +260,11 @@ def _twr(
 
 
 def compare(conn: sqlite3.Connection, start: date, end: date) -> BenchmarkComparison:
-    flows = cash_flows(conn, end)
-    current, _ = _value(conn, end)
-    pct, photos = _twr(conn, flows, start, end)
+    # A comparação acompanha a carteira exibida hoje, inclusive nas avaliações anteriores.
+    account_ids = {account.account_id for account in valuation.summary(conn, on=end).accounts}
+    flows = cash_flows(conn, end, account_ids=account_ids)
+    current, _ = _value(conn, end, account_ids)
+    pct, photos = _twr(conn, flows, start, end, account_ids)
     result = BenchmarkComparison(
         start=start,
         end=end,
@@ -249,7 +280,7 @@ def compare(conn: sqlite3.Connection, start: date, end: date) -> BenchmarkCompar
     if any(flow.cents is None for flow in flows):
         result.reason = "valor_desconhecido"
         return result
-    if not _has_cash_history(conn, end):
+    if not _has_cash_history(conn, end, account_ids):
         result.reason = "historico_incompleto"
         result.time_weighted_pct = None
         result.time_weighted_approximate = False

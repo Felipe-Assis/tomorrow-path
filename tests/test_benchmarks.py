@@ -275,3 +275,50 @@ def test_older_cached_fx_does_not_replace_newer_snapshot_fx(con):
         " VALUES(1,'2026-02-01','bcb','4','BRL')"
     )
     assert benchmarks.compare(con, START, END).current_cents == 100754
+
+
+@pytest.mark.parametrize("closing", ["2026-01-01", "2026-01-04"], ids=["final", "entre"])
+def test_twr_rejects_positions_before_already_counted_cash_flows(con, closing):
+    photo(con, "2026-01-01", 100000)
+    con.execute(
+        "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
+        " VALUES(100,'2026-01-02','entrada_de_dinheiro',100000,'medido')"
+    )
+    if closing == "2026-01-04":
+        con.execute(
+            "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
+            " VALUES(100,'2026-01-03','entrada_de_dinheiro',100000,'medido')"
+        )
+        photo(con, closing, 300000)
+    result = benchmarks.compare(con, START, date(2026, 1, 4))
+    assert result.time_weighted_pct is None
+    assert result.time_weighted_approximate is False
+
+
+@pytest.mark.parametrize("archived", ["2025-12-31", "2026-01-03"], ids=["antes", "durante"])
+def test_archived_account_is_excluded_from_entire_comparison(con, archived):
+    con.execute(
+        "INSERT INTO account(id,name,kind,custodian,opening_date,archived_at)"
+        " VALUES(101,'Arquivada','investimento','OKX','2025-12-01',?)",
+        (f"{archived}T12:00:00-03:00",),
+    )
+    con.execute(
+        "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
+        " VALUES(101,'2026-01-01','entrada_de_dinheiro',100000,'medido')"
+    )
+    con.execute(
+        "INSERT INTO position(account_id,asset_id,as_of,value_cents,origin,quality)"
+        " VALUES(101,100,'2026-01-01',100000,'manual','medida')"
+    )
+    photo(con, "2026-01-01", 100000)
+    photo(con, "2026-01-04", 100000)
+    benchmarks.set_enabled(con, True)
+    refresh(con)
+    result = benchmarks.compare(con, START, date(2026, 1, 4))
+    assert result.current_cents == 100000
+    assert result.cdi_cents == 101000
+    assert result.ipca_cents == 100000
+    assert Decimal(result.time_weighted_pct) == 0
+    # An incomplete history in an excluded account cannot invalidate the active portfolio.
+    con.execute("UPDATE position SET as_of='2025-12-30' WHERE account_id=101")
+    assert benchmarks.compare(con, START, date(2026, 1, 4)).cdi_cents == 101000
