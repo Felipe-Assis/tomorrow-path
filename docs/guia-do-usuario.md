@@ -20,7 +20,7 @@ Quando cada uma entrar, este guia ganha a seção dela.
 
 ## Hoje
 
-O Hoje responde quanto do dia sobra. A manchete traz o número ("Hoje sobram 3 h 18.") e o subtítulo mostra
+O Hoje responde quanto do dia sobra. A frase principal traz o número ("Hoje sobram 3 h 18.") e o subtítulo mostra
 de onde ele vem: "Livre 4 h 43 · Planejado 1 h 25".
 
 - **Livre** é o tempo da janela do dia que não está ocupado, já descontada a margem (veja "Horários").
@@ -28,7 +28,7 @@ de onde ele vem: "Livre 4 h 43 · Planejado 1 h 25".
 - **Sobra** é Livre menos Planejado. Se passar, a tela diz "Não cabe por 30 min.", em texto.
 - Tarefa sem estimativa fica fora da conta, e a tela avisa quantas ficaram de fora.
 
-Embaixo da manchete ficam a linha do dia (do acordar ao dormir, com a hora de agora), o próximo passo e o
+Embaixo da frase principal ficam a linha do dia (do acordar ao dormir, com a hora de agora), o próximo passo e o
 resumo de tarefas, hábitos, dinheiro (a fatura que fecha hoje, por exemplo) e salas. Marque tarefa feita e
 hábito do dia direto ali.
 
@@ -66,7 +66,7 @@ uma frequência: todo dia, ou um número de vezes por período (3 vezes por sema
 - Trocar a frequência vale a partir de hoje e não reescreve o passado. O período que estava aberto no
   momento da troca fica fora da conta.
 
-A manchete conta o que foi marcado hoje ("Hoje teve Caminhada."). Os sete últimos dias aparecem de relance
+A frase principal conta o que foi marcado hoje ("Hoje teve Caminhada."). Os sete últimos dias aparecem de relance
 em cada linha.
 
 ## Semana
@@ -106,7 +106,7 @@ internet. De manhã cedo e no fim da tarde as cores mudam, e à noite aparecem e
 - **Clima.** Vem ligado. O app pergunta o tempo ao Open-Meteo, no máximo uma vez por hora, e só a cidade
   sai do PC. O clima só tira cor e luz do céu (nuvem, chuva), nunca acrescenta. Se o Open-Meteo falhar e
   houver um contato configurado em `TOMORROW_PATH_WEATHER_CONTACT`, o app usa o MET Norway no lugar.
-- **Sem clima.** Se a leitura tiver mais de 6 horas, ou o clima estiver desligado, o céu segue só a hora e o
+- **Sem clima.** Se a leitura tiver mais de 6 h, ou o clima estiver desligado, o céu segue só a hora e o
   chip do tempo some. Para desligar, vá em Ajustes › Integrações › Clima.
 - **Demonstração.** Em Ajustes › Sobre você escolhe uma hora e um tempo e vê o céu no Hoje, sem mudar nada.
 - O céu não usa imagem e as nuvens e a chuva não se mexem.
@@ -117,7 +117,7 @@ Em Metas ficam as metas por área da vida (as áreas são simples e você cria a
 unidade (item, livro, jogo, filme, página, minuto ou reais), um alvo, a data de início e um prazo opcional.
 
 - **Cabe ou não cabe.** Ao criar a meta você diz quanto ela custa em tempo e em dinheiro. A tela compara com
-  o tempo livre das suas janelas (as de Ajustes › Horários) e com o orçamento do mês. A manchete diz as duas
+  o tempo livre das suas janelas (as de Ajustes › Horários) e com o orçamento do mês. A frase principal diz as duas
   coisas, por exemplo "Cabem no dinheiro, mas faltam 2 h por semana." Quando o motivo de não caber é
   falta de dado, a tela diz qual. Sem janelas configuradas, ela pede os horários. A agenda do Google ainda
   não entra na conta.
@@ -139,8 +139,8 @@ você tirar um item, o app avisa que o total muda e pede confirmação.
 
 Uma meta em livros, páginas, jogos ou minutos de jogo, com início e prazo no mesmo ano, pode contar pelo
 resumo da sala (botões **Contar pelo Reading Room** e **Contar pelo Gaming Room**). O número vem do resumo do
-ano que a sala publica. Se a sala sair do ar, a meta mantém o último valor, com a data. Para voltar ao manual,
-é só desligar a ligação, e o app guarda a última medida.
+ano que a sala publica. Se a sala sair do ar, a meta mantém o último valor, com a data. Para voltar a preencher à mão,
+desligue a ligação com a sala. O app guarda a última medida.
 
 ### Reserva de emergência ligada aos investimentos
 
@@ -160,8 +160,8 @@ uma: o que você está lendo ou jogando e os números do ano. Os mesmos itens ap
 
 - O app só pergunta à sala o resumo, no endereço local fixo. Ele não abre o banco da sala nem inicia a
   sala por você.
-- Sala fechada mostra o último resumo com a data: "Última consulta ontem às 22:10". Dado que a sala não
-  mede aparece como "sem dado", nunca como zero.
+- Sala fechada mostra o último resumo com a data: "Última consulta ontem às 22:10". Quando a sala não mede
+  um dado, ele aparece como "sem dado", nunca como zero.
 - O app consulta uma sala no máximo a cada 5 minutos. Você pode pedir de novo, mas ele espera 60 segundos entre
   tentativas.
 - No Reading Room você escolhe qual leitor entra no resumo. Isso não muda o leitor ativo da sala.

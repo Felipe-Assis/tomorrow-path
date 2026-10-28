@@ -954,7 +954,7 @@ sala (I: abrir processo é outra integração).
   sala acompanhou o ano.
 - **Medidas desconhecidas** ficam `null` e a tela diz "sem dado". Itens do Gaming Room têm no máximo oito
   e trazem o total antes do limite.
-- **Ainda por conferir no uso real:** o resumo das duas salas rodando juntas com o banco de verdade
+- **Ainda por conferir no uso real:** o resumo das duas salas rodando juntas com os bancos reais
   (o WP 3.8 pede isso) e a mensagem de cada estado (sala fechada, versão incompatível) com as salas
   reais.
 

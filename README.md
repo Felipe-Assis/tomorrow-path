@@ -13,7 +13,7 @@ o dinheiro (contas, lançamentos, regras, limites, fatura e investimentos), o Ho
 volta, a captura rápida de tarefas, os hábitos, a Semana, os Horários (janela do dia e do sono), o céu vivo
 com clima, as Metas com listas e "cabe / não cabe", a reserva de emergência ligada à carteira e as Salas
 (resumo do Reading Room e do Gaming Room). Ainda não: a agenda do Google (precisa do passo P-G) e o celular
-com fila offline (precisa do passo P-T). A tela do fechamento do mês e as releases ainda estão em andamento.
+com fila offline (precisa do passo P-T). A tela do fechamento do mês e as versões de lançamento ainda estão em andamento.
 Para usar, leia o [guia do usuário](docs/guia-do-usuario.md); o que muda a cada versão sai no
 [CHANGELOG](CHANGELOG.md).
 
@@ -63,8 +63,8 @@ a origem em `x-origin`. Lockfiles e contrato OpenAPI são gerados das configura�
   (almanaque).
 - **Dinheiro:** importa extrato (OFX/CSV) e fatura do cartão (PDF), entende parcela, estorno, IOF
   e pagamento de fatura como transferência; regras de categoria que aprendem.
-- **Tempo:** lê o Google Calendar (a conexão ainda vem), calcula quanto do dia sobra de verdade, tarefas mínimas,
-  hábitos sem streak que zera.
+- **Tempo:** lê o Google Calendar (a conexão ainda vem), calcula quanto do dia sobra de verdade,
+  tarefas mínimas, hábitos sem sequência que zera.
 - **Metas:** cada meta mostra quanto custa em horas e em reais, e se cabe.
 - **Salas:** o Reading Room e o Gaming Room continuam apps independentes; o TomorrowPath lê um
   resumo de cada um.
