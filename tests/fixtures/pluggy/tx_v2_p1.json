@@ -1,0 +1,1 @@
+{"results":[{"id":"fake-old","accountId":"fake-bank","date":"2026-10-18T03:00:00Z","description":"Loja exemplo","descriptionRaw":"LOJA EXEMPLO","amount":-157.90,"currencyCode":"BRL","status":"POSTED","type":"DEBIT"}],"next":"?accountId=fake-bank&after=fake-cursor"}

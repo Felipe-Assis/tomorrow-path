@@ -295,7 +295,7 @@ def test_atomic_selection_revision_conflict_and_read_only_get(client):
     assert detail(client, first)["links"] == []
     response = client.put(url, json={"expected_revision": 1, "pairs": [a]})
     assert response.status_code == 200
-    assert response.json()["pairs"] == [a]
+    assert response.json()["pairs"] == [{**a, "fraction": "1"}]
     assert client.put(url, json={"expected_revision": 1, "pairs": []}).status_code == 409
     with closing(get_conn(client.app.state.settings.app_db_path)) as con:
         before = list(con.iterdump())

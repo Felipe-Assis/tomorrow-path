@@ -5,19 +5,25 @@ import type { components } from "../../api/types";
 import type { Settings } from "../../api/settings";
 import Button, { ButtonLink } from "../../components/Button";
 import { day, money } from "./model";
+import { AllocationEditor, allocationPart, allocationSource } from "./GoalAllocation";
 
 type Portfolio = components["schemas"]["PortfolioOut"];
-type Pair = components["schemas"]["Pair"];
+type Pair = Pick<Portfolio["options"][number], "account_id" | "asset_id">;
 const key = (pair: Pair) => `${pair.account_id}-${pair.asset_id}`;
 
 function Selection({ data, close }: { data: Portfolio; close: (saved?: boolean) => void }) {
   const client = useQueryClient();
   const [selected, setSelected] = useState(() => new Set(data.pairs.map(key)));
-  const [revision] = useState(data.revision);
+  const [revision, setRevision] = useState(data.revision);
+  const [splitting, setSplitting] = useState<Portfolio["options"][number] | null>(null);
+  const [divisionSaved, setDivisionSaved] = useState(false);
   const save = useMutation({
     mutationFn: () => putJson<Portfolio>(`/api/goals/${data.goal_id}/portfolio`, {
       expected_revision: revision,
-      pairs: data.options.filter(p => selected.has(key(p))).map(({ account_id, asset_id }) => ({ account_id, asset_id })),
+      pairs: data.options.filter(p => selected.has(key(p))).map(({ account_id, asset_id }) => {
+        const fraction = data.pairs.find(p => p.account_id === account_id && p.asset_id === asset_id)?.fraction;
+        return { account_id, asset_id, ...(fraction !== undefined && Number(fraction) !== 1 ? { fraction } : {}) };
+      }),
     }),
     onSuccess: result => {
       client.setQueryData(["goal-portfolio", data.goal_id], result);
@@ -26,14 +32,35 @@ function Selection({ data, close }: { data: Portfolio; close: (saved?: boolean) 
     },
   });
   const conflict = save.error instanceof ApiError && save.error.status === 409;
-  return <form className="investments__selection" onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
-    <fieldset disabled={save.isPending}><legend>Investimentos da reserva</legend>
-      {data.options.map(option => <label className="investments__choice" key={key(option)}>
-        <input type="checkbox" checked={selected.has(key(option))} disabled={option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(key(option)); else next.delete(key(option)); return next; })} />
-        <span>{option.account_name} · {option.asset_name}{option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id && " · já ligado a outra meta"}</span>
-      </label>)}
+  if (splitting) return <AllocationEditor option={splitting} close={saved => {
+    const fresh = client.getQueryData<Portfolio>(["goal-portfolio", data.goal_id]);
+    if (fresh) {
+      setRevision(fresh.revision);
+      setSelected(current => {
+        const next = new Set(current);
+        if (fresh.pairs.some(pair => key(pair) === key(splitting))) next.add(key(splitting));
+        else next.delete(key(splitting));
+        return next;
+      });
+    }
+    const openerId = `allocation-${data.goal_id}-${key(splitting)}`;
+    setSplitting(null);
+    setDivisionSaved(!!saved);
+    requestAnimationFrame(() => (document.getElementById(openerId) ?? document.getElementById(`reserve-selection-${data.goal_id}`))?.focus());
+  }} />;
+  return <form className="investments__selection" noValidate onSubmit={event => { event.preventDefault(); if (!save.isPending && !conflict) save.mutate(); }}>
+    <fieldset disabled={save.isPending}><legend id={`reserve-selection-${data.goal_id}`} tabIndex={-1}>Investimentos da reserva</legend>
+      {data.options.map(option => <div key={key(option)}>
+        <label className="investments__choice">
+          <input type="checkbox" checked={selected.has(key(option))} disabled={(option.allocations?.length ?? 0) > 1 || (option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id)} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(key(option)); else next.delete(key(option)); return next; })} />
+          <span>{option.account_name} · {option.asset_name}{option.archived && " · arquivado"}{(option.allocations?.length ?? 0) > 1 ? ` · dividido entre ${option.allocations?.length} metas, mude pela divisão` : option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id && " · já ligado a outra meta"}</span>
+        </label>
+        {data.pairs.find(p => key(p) === key(option))?.fraction !== undefined && <p>{allocationPart(data.pairs.find(p => key(p) === key(option))!.fraction)}</p>}
+        <Button id={`allocation-${data.goal_id}-${key(option)}`} variant="ghost" onClick={() => { setDivisionSaved(false); setSplitting(option); }}>Dividir entre metas<span className="visually-hidden"> · {option.account_name} · {option.asset_name}</span></Button>
+      </div>)}
       {!data.options.length && <p>Importe um arquivo ou informe um saldo para escolher os investimentos.</p>}
     </fieldset>
+    <p role="status">{divisionSaved ? "Divisão salva." : ""}</p>
     {save.isError && <p role="alert">{conflict ? "A meta ou os investimentos mudaram. Feche a seleção e atualize a reserva antes de tentar de novo." : "Não foi possível salvar os investimentos da reserva. Tente de novo."}</p>}
     <div className="investments__selection-actions"><Button type="submit" disabled={save.isPending || conflict}>Salvar investimentos da reserva</Button><Button disabled={save.isPending} onClick={() => close()}>Fechar seleção</Button></div>
   </form>;
@@ -65,7 +92,7 @@ export default function PortfolioGoal({ settings, settingsError, today }: { sett
       </>}
       {data.pairs.length ? <>
         <p>{data.vale_hoje_cents === null ? "O valor de hoje está sem dado." : `Hoje vale ${money(data.vale_hoje_cents)}.`} A meta conta o que você guardou.</p>
-        <p className="investments__source">{data.options.filter(option => data.pairs.some(pair => key(pair) === key(option))).map(option => `${option.asset_name} · ${option.account_name}`).join("; ")}</p>
+        <p className="investments__source">{data.options.filter(option => data.pairs.some(pair => key(pair) === key(option))).map(option => allocationSource(option, data.pairs.find(pair => key(pair) === key(option))?.fraction)).join("; ")}</p>
         {data.month_saved_cents !== null && <p className="investments__month">{money(data.month_saved_cents)} guardados neste mês
           {data.month_status === "no_ritmo" && <span className="status-pill status-pill--progress"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" /></svg>No ritmo</span>}
         </p>}
