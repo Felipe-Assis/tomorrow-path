@@ -57,6 +57,26 @@ Dados que já existem nas salas e alimentam o contrato (fonte: A1 §5): `GET /ap
 (`reading_now`, `finished_by_month`) no Reading Room; `GET /api/activity/now`,
 `GET /api/stats/overview` e `GET /api/stats/year/{year}` no Gaming Room.
 
+## Estado real do contrato (28/10/2026)
+
+O passo 6 da lista acima está feito para a v1, com uma diferença do desenho: as duas salas publicam a
+mesma versão, `schema_version: 1`.
+
+| Sala | Rota | Estado |
+|---|---|---|
+| Gaming Room | `GET /api/hub/summary?year=` | publicada (WP S-1), integrada no repositório da sala, sem push |
+| Reading Room | `GET /api/hub/summary?year=&reader_id=` | publicada (WP S-2), integrada no repositório da sala, sem push; sem `reader_id` usa o leitor 1 |
+
+- O esquema congelado e os exemplos estão em `docs/contracts/`. As duas salas têm uma cópia, e o teste de
+  contrato de cada uma valida contra ela (20 vetores).
+- O hub lê só essa rota (`GET`, sem redirect, no máximo 64 KiB) e guarda o último resumo válido por
+  sala, leitor e ano. Os detalhes estão em [04 §3.6a](04-integracoes.md).
+- O Reading Room manda as horas de leitura como `unknown` com valor `null`, em vez de estimar. Páginas
+  vão como `estimated`. Decisão 43 em [06](06-decisoes-pendentes.md).
+- Capas ficaram fora da v1. O passo 7 (escrita nas salas) continua fora.
+- Os riscos abertos abaixo seguem valendo. O do leitor ativo foi resolvido pelo `reader_id` explícito.
+  Falta rodar as duas salas reais juntas (WP 3.8).
+
 ## Quem é dono de quê
 
 | Dado | Dono | O hub faz |

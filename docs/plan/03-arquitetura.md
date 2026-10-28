@@ -164,12 +164,16 @@ edição ficam na folha do calendário; os GETs não gravam ocorrências.
 | `calendar_connection` — F-20 | `id`, nome exibido, referência do cofre, escopos concedidos, estado, último erro seguro | Um vínculo Google do usuário; token OAuth só no cofre. Desconectar revoga/remove segredo e permite escolher apagar cache. |
 | `calendar_sync` — F-20 | PK `(connection_id,calendar_id)`, nome, fuso, selecionada, `sync_token?`, parâmetros fixos/versionados, `generation`, último sucesso, estado | Cursor é por agenda, não por evento. Sem OAuth nesta tabela; só salvar novo cursor com o conjunto completo aplicado. |
 | `external_event` — F-20, F-22 | PK `(connection_id,calendar_id,external_id,generation)`, título?, início/fim ou datas civis, fuso, estado, transparência, resposta do próprio usuário?, `recurring_event_id?`, `original_start?`, `recurrence?`, `etag?`, `updated_at_source`, `fetched_at` | Cache mínimo; cancelamento pode vir só com ID. Série/ocorrência excepcional não podem ser contadas duas vezes. Não guardar descrição, convidados ou anexos se não necessários. Ocupado apenas quando não cancelado, não recusado e não transparente. |
-| `task` — F-21, F-22, F-24, F-30 | `id`, título, `planned_on?`, `due_on?`, estado aberta/feita/largada, `estimate_min?`, `actual_min?`, `done_at?`, `area_id?` | Data planejada difere do vencimento. Estimativa atende capacidade F-22; minutos realizados opcionais atendem revisão F-24, sempre rotulados como autorrelato. Meta/marco vêm de `goal_link`, sem FK duplicada. |
-| `habit` — F-23, F-30 | `id`, nome, gatilho, versão mínima, `frequency_n`, `frequency_days`, `period_anchor`, alvo por registro?, unidade?, início, arquivado, `area_id?` | `0<N≤D`; frequência diária ou N vezes por período explícito. Alterar frequência cria novo segmento datado em configuração JSON validada, preservando cálculo histórico. Força derivada, não verdade gravada. |
-| `habit_record` — F-23 | PK `(habit_id,local_date)`, resultado feito/mínimo/falta, valor?, minutos reais?, `recorded_at`, origem PC | Uma contribuição diária; repetir PUT não duplica. Ausência no dia aberto é desconhecida; dia encerrado sem marca vira falta somente se elegível. Correção retroativa recalcula os dias seguintes. |
-| `pause` — F-23, F-32 | `id`, `habit_id?`, `goal_id?`, início, fim exclusivo?, motivo? | Exatamente um alvo; períodos sem sobreposição no mesmo alvo. Dia pausado não entra no cálculo; pausa de meta suspende ritmo. Encerrar pausa conserva o intervalo. |
-| `day_close` — F-22 | PK `local_date`, estado rascunho/encerrado, decisões sobre pendências, linha de diário?, `closed_at?`, `revision` | Fechar e aplicar adiar/largar tarefas na mesma transação. Decisões guardam IDs, data anterior/nova e revisão; conflito não aplica metade. Reabrir é explícito. |
-| `weekly_review` — F-24 | PK `week_start`, modo completa/curta, etapa limpar/rever/planejar, respostas por etapa, `snapshot_json?`, `finished_at?`, `revision` | Semana segunda–domingo em fuso local. Retomar rascunho; versão curta é revisão válida. Snapshot registra cobertura e minutos estimados/autorrelatados, não atividade inventada. |
+| `task` — F-21, F-22, F-24, F-30 | `id`, `client_id` único (UUID do cliente), título, `planned_on?`, `due_on?`, estado aberta/feita/largada, `estimate_min?`, `actual_min?`, `done_at?`, `area_id?`, `revision` | Data planejada difere do vencimento. A captura repetida com o mesmo `client_id` devolve a mesma tarefa (idempotente; base da fila offline). Estimativa atende capacidade F-22; minutos realizados opcionais atendem revisão F-24, sempre rotulados como autorrelato. Na tela, `largada` aparece como **Deixada de lado** (voz §6). Meta/marco vêm de `goal_link`, sem FK duplicada. |
+| `habit` — F-23, F-30 | `id`, nome, gatilho, versão mínima, `frequency_n`, `frequency_days`, `period_anchor`, `frequency_segments` (JSON validado), alvo por registro?, unidade?, início, arquivado, `area_id?`, `auto_rule?` (JSON fechado: `acordar_ate`/`deitar_ate`, hora, tolerância), `revision` | `0<N≤D`; frequência diária ou N vezes por período explícito. Alterar frequência abre segmento datado de hoje, sem reescrever o passado; trocar para diário começa hoje (início no passado é 422 `before_today`). O período flexível cortado por uma troca fica fora da conta (nem pune nem premia). `period_anchor` é o início do segmento atual. Força derivada, não verdade gravada. |
+| `habit_record` — F-23 | PK `(habit_id,local_date)`, resultado feito/mínimo/falta, valor?, minutos reais?, `recorded_at`, origem pc/celular/sono | Uma contribuição diária; repetir PUT não duplica. Ausência no dia aberto é desconhecida; dia encerrado (anterior a hoje em São Paulo) sem marca vira falta somente se elegível. A tela não oferece "falta". Marca manual muda a origem para PC e vence a marca automática do sono. Correção retroativa recalcula os dias seguintes. |
+| `pause` — F-23, F-32 | `id`, `habit_id?`, `goal_id?`, início, fim exclusivo?, motivo?, `revision` | Exatamente um alvo; períodos sem sobreposição no mesmo alvo (gatilho `pause_overlap`, 409). Dia pausado não entra no cálculo e não consome dia do período; pausa de meta suspende ritmo. Encerrar pausa conserva o intervalo. |
+| `day_close` — F-22 | PK `local_date`, estado rascunho/encerrado, decisões sobre pendências (JSON), linha de diário? (até 500 caracteres), `closed_at?`, `revision` | Fechar e aplicar adiar/largar tarefas na mesma transação. Decisões guardam, por tarefa, estado e dia anteriores e novos e a revisão; conflito não aplica metade. Dia futuro é 422. Reabrir é explícito: devolve as tarefas que ninguém mexeu depois (`restored`) e lista as que mudaram (`kept`). |
+| `day_visit` — F-22 | linha única (`id=1`), `last_on`, `previous_on?` | Abertura do Hoje gravada por `POST /rituals/today/visit` (o GET não escreve). Dá a "última abertura em 18/10" da Volta. |
+| `weekly_review` — F-24 | PK `week_start`, modo completa/curta, etapa limpar/rever/planejar, respostas por etapa, `snapshot_json?`, `finished_at?`, `revision` | Semana segunda–domingo em fuso local; outra data de início é 422 `week_start`, semana futura é 422 `week_future`. Retomar rascunho; versão curta é revisão válida. O snapshot da ficha é gravado na conclusão e não muda depois; registra cobertura e minutos estimados/autorrelatados, não atividade inventada. |
+| `sleep_night` — F-25, F-54 | `id`, `wake_date`, `bed_at`, `wake_at`, `asleep_min?`, fonte manual/confirmado/gadgetbridge/garmin/google_health, `source_ref?`, `recorded_at`; único por `(wake_date, fonte)` | Data da noite é a do despertar em São Paulo. Manual e confirmado não têm `asleep_min`. Na leitura, a precedência é manual > confirmado > aparelho. Remover o manual preserva a do aparelho. |
+| `day_override` — F-22 | PK `local_date`, margem 20, 30 ou 40 | Margem gravada só para o dia. Aceitar a oferta após noite curta grava 40; recusar grava a margem atual. Uma escolha por dia. |
+| `weather_cache` — F-53, F-54 | linha única, provedor open_meteo/met_norway, payload JSON da resposta, `fetched_at`, `last_attempt_at` | Cache do clima do Rio, lido pelo Hoje e pelo Encerramento. Até 6 h inclusive pode servir a última leitura; depois, `data=null`. A tentativa é reservada antes do HTTP, e falha também espera 60 min. `settings.weather_enabled` (padrão ligado) liga e desliga. |
 
 ### 4.3 Metas, listas e salas
 
@@ -182,14 +186,14 @@ decimal exato para as demais unidades. Custos e aportes em centavos usam colunas
 | `life_area` — F-30 | `id`, nome, posição, arquivada | Lista simples de áreas, sem tipos definidos pelo usuário. |
 | `goal` — F-30–32 | `id`, `area_id`, título, motivo?, unidade, alvo, valor inicial, início, ritmo e período?, tolerância absoluta na mesma unidade, prazo?, custo restante em minutos?, custo restante BRL?, esforço min/período?, aporte BRL/período?, modo de progresso, estado ativa/pausada/concluída/desisti | Unidades iniciais fixas: item, livro, jogo, filme, página, minuto, BRL. Meta ativa exige ao menos um custo informado; zero explícito é válido, nulo é desconhecido. Prazo opcional. Não confundir aporte com despesa nem esforço com progresso. |
 | `milestone` — F-30 | `id`, `goal_id`, título, ordem, alvo parcial?, prazo?, `done_at?` | Pertence a uma meta; conclusão não acrescenta progresso automaticamente se ele já vier de outra fonte. |
-| `goal_link` — F-30, F-33, F-35 | `id`, `goal_id`, `milestone_id?`, tipo tarefa/hábito/lista/item_lista/item_sala/resumo_sala, FK correspondente ou sala+leitor+ID externo+medida+ano, papel apoio/progresso | Exatamente um destino. FK de marco deve ser da mesma meta. Uma tarefa/hábito tem no máximo uma meta principal; outras fontes podem apoiar várias metas. Item externo é referência, sem cópia de catálogo; total anual usa resumo_sala. |
-| `goal_progress` — F-30, F-32, F-35 | `id`, `goal_id`, `observed_at`, valor absoluto, unidade, origem manual/lista/sala, qualidade measured/estimated/unknown, `source_key`, `supersedes_id?` | Observações append-only, `UNIQUE(goal_id,source_key)`. Progresso atual usa última observação da fonte selecionada, não soma snapshots. Correção aponta para observação anterior. Nulo para desconhecido; não converter 41% de conquistas em jogos concluídos. |
+| `goal_link` — F-30, F-33, F-35 | `id`, `goal_id`, `milestone_id?`, tipo tarefa/hábito/lista/item_lista/investimento/resumo_sala, FK correspondente (investimento: par conta–ativo; resumo_sala: sala+leitor+ano+medida `books_finished`/`pages_read`/`games_finished`/`play_minutes`), papel apoio/progresso | Exatamente um destino. FK de marco deve ser da mesma meta. Uma tarefa/hábito tem no máximo uma meta principal; uma meta tem uma fonte de progresso só (gatilho `mixed_progress_sources`). O par conta–ativo pode estar em vários vínculos de uma meta, mas é fonte principal de uma meta só. Item de sala individual não foi implementado: o total anual usa `resumo_sala`. |
+| `goal_progress` — F-30, F-32, F-35 | `id`, `goal_id`, `observed_at`, valor absoluto, unidade, origem manual/lista/sala/carteira, qualidade measured/estimated/unknown, `source_key`, `supersedes_id?` | Observações append-only, `UNIQUE(goal_id,source_key)`. Progresso atual usa a última observação da fonte selecionada, não soma snapshots. Correção aponta para observação anterior. Nulo para desconhecido; não converter 41% de conquistas em jogos concluídos. Cada resumo de sala válido vira uma observação das metas ligadas, na mesma transação do refresh. A carteira grava o guardado do par na mesma transação da importação (falha na observação desfaz a importação). |
 | `goal_state_event` — F-30, F-32 | `id`, `goal_id`, de/para, instante, motivo?, `operation_id` único | Append-only junto à atualização do estado; desisti e pausa são estados legítimos. Reativar acrescenta evento e preserva os anteriores. |
 | `finite_list` — F-33 | `id`, título, domínio filme/série/curso, descrição?, arquivada | Finita e manual no MVP; sem regras dinâmicas nem busca de metadados. |
 | `list_item` — F-33 | `id`, `list_id`, título, posição, estado quero/em_andamento/concluído/desisti, progresso?, total?, unidade?, `completed_at?` | Curso/série pode ter contagem de aulas/episódios, sem tabela por episódio. `% concluído=concluídos/itens`; desisti permanece no denominador e é mostrado separadamente. Remover item altera o escopo da lista de forma explícita. |
 | `room_summary_cache` — F-34, F-35 | PK `(room,reader_key,year)`, `schema_version`, `generated_at`, `fetched_at`, `payload`, último erro seguro?, última tentativa | `room=reading/gaming`; `reader_key` explícito no Reading Room e vazio no Gaming Room. Payload validado antes de substituir cache. Desconhecido não vira zero; falha não apaga último sucesso. |
 
-**Contrato das salas.** O cliente só lê `GET /api/hub/summary?year=2026` e seleção explícita de leitor no Reading Room, conforme contrato a implementar no irmão. JSON v1 contém sala, ano, fuso, leitor quando aplicável, `generated_at`, `now[]` (ID, título, caminho relativo e progresso com unidade/fonte) e `year` (medidas com `measured/estimated/unknown`). `fetched_at` pertence ao TomorrowPath. Validar identidade, versão, ano e leitor antes de usar. Nunca consultar catálogo/banco para completar campo ausente. URL de item deve permanecer na origem fixa da sala. Sala incompatível, fechada e sem informação são estados distintos. Preço de jogo não gera transação.
+**Contrato das salas.** O cliente só lê `GET /api/hub/summary?year=2026` de cada sala, com seleção explícita de leitor no Reading Room. As duas salas já publicam a v1 (S-1 no Gaming Room, S-2 no Reading Room), e o esquema congelado está em `docs/contracts/hub-summary-v1.schema.json`. O JSON v1 contém sala, ano, fuso, leitor quando aplicável, `generated_at`, `now[]` (ID, título, caminho relativo e progresso com unidade/fonte) e `year` (medidas com `measured/estimated/unknown`). `fetched_at` pertence ao TomorrowPath. O cliente lê no máximo 64 KiB (bytes UTF-8, interrompe o download acima disso), sem redirect, sem proxy do ambiente e sem cookies, com timeouts de 0,5 s (conexão), 1,5 s (leitura) e 2 s (total). Valida UTF-8, JSON, versão e estrutura, nessa ordem, e confere sala, ano e leitor antes de gravar. Medida desconhecida fica `null`. Nunca consulta catálogo ou banco para completar o que o contrato não traz.
 
 **Progresso de metas.** Escolher uma fonte principal por meta: manual, lista, resumo anual ou item de sala. Links de apoio não entram na soma. Vários itens só podem ser agregados se têm a mesma unidade, IDs distintos e regra explícita; rejeitar fonte repetida. Um item que sai de `now` não se torna concluído: preservar observação anterior com data e avisar que o resumo não cobre mais o item. Se o contrato ainda não expõe uma medida, a meta fica manual ou sem atualização, sem endpoint extra escondido.
 
@@ -347,12 +351,12 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /jobs/{id}` | Progresso e resultado seguro — F-11–13, F-20, F-35. |
 | `POST /jobs/{id}/cancel` | Solicita cancelamento antes de aplicação atômica — F-11–13. |
 | `POST /jobs/{id}/retry` | Repete falha usando checkpoint/IDs, sem duplicar aplicação — F-11–13, F-20, F-35. |
-| `GET /time/calendar/status` | Conexão, agendas e última atualização — F-20. |
-| `POST /time/calendar/connect` | Inicia OAuth e retorna URL de autorização — F-20. |
-| `DELETE /time/calendar/connect` | Desconecta; opção explícita de remover cache — F-20. |
-| `PUT /time/calendar/calendars` | Seleciona `primary` e IDs adicionais, sem ampliar escopos — F-20. |
-| `POST /time/calendar/sync` | Agenda job incremental ou completo necessário — F-20. |
-| `GET /time/events?from=&to=` | Ocorrências do cache no intervalo, com atualidade — F-20. |
+| `GET /time/calendar/status` | Conexão, agendas e última atualização — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
+| `POST /time/calendar/connect` | Inicia OAuth e retorna URL de autorização — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
+| `DELETE /time/calendar/connect` | Desconecta; opção explícita de remover cache — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
+| `PUT /time/calendar/calendars` | Seleciona `primary` e IDs adicionais, sem ampliar escopos — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
+| `POST /time/calendar/sync` | Agenda job incremental ou completo necessário — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
+| `GET /time/events?from=&to=` | Ocorrências do cache no intervalo, com atualidade — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
 | `GET /time/tasks` | Tarefas por data/estado/meta — F-21. |
 | `POST /time/tasks` | Captura rápida; estimativa pode ser preenchida depois — F-21. |
 | `PATCH /time/tasks/{id}` | Agenda, conclui, larga ou corrige tarefa — F-21. |
@@ -363,6 +367,13 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `DELETE /time/habits/{id}/records/{date}` | Remove marca equivocada e recalcula — F-23. |
 | `POST /pauses` | Pausa hábito ou meta com intervalo — F-23, F-32. |
 | `PATCH /pauses/{id}` | Encerra/corrige intervalo sem perder histórico — F-23, F-32. |
+| `GET /weather` | Lê só o cache do clima do Rio; `at=` (com fuso) escolhe a hora da série; `data=null` se desligado, sem dado ou com mais de 6 h — F-53, F-54. |
+| `POST /weather/refresh` | Atualiza o clima se o cache venceu (60 min); o frontend chama ao abrir e a cada 60 min — F-53. |
+| `PUT /weather/settings` | Liga ou desliga o clima (padrão ligado) — F-53. |
+| `GET /time/sleep?from=&to=` | Noites registradas, com a precedência manual > confirmado > aparelho — F-25. |
+| `PUT /time/sleep/{wake_date}` | Registra ou corrige a noite (manual ou confirmado), idempotente — F-25. |
+| `DELETE /time/sleep/{wake_date}` | Remove a noite manual ou confirmada do dia e refaz as marcas automáticas dos hábitos — F-25. |
+| `PUT /time/sleep/{wake_date}/margin` | Aceita (40%) ou recusa a oferta de margem após noite curta; uma escolha por dia — F-22, F-25. |
 | `GET /goals/areas` | Áreas da vida — F-30. |
 | `POST /goals/areas` | Cria área simples — F-30. |
 | `PATCH /goals/areas/{id}` | Renomeia/arquiva área — F-30. |
@@ -376,7 +387,8 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `PATCH /goals/{id}/milestones/{milestone_id}` | Edita ou conclui marco — F-30. |
 | `POST /goals/{id}/links` | Liga tarefa/hábito/lista/item/medida da sala — F-30, F-35. |
 | `DELETE /goals/{id}/links/{link_id}` | Remove vínculo e recalcula cobertura, sem apagar origem — F-30, F-35. |
-| `GET /goals/{id}/fit?from=&to=` | Compara custo com tempo e orçamento no mesmo horizonte — F-31. |
+| `GET /goals/{id}/fit?from=&to=&covered_by_category=` | Compara custo com tempo e orçamento no mesmo horizonte; o tempo vem das janelas de Ajustes › Horários (sem agenda do Google, `calendar_coverage=false`); `no-store`, não escreve — F-31. |
+| `GET /goals/{id}/portfolio` e `PUT /goals/{id}/portfolio` | Lê e grava os pares conta–ativo que formam o progresso da meta ligada à carteira (gravação atômica por revisão) — F-31, F-52. |
 | `GET /lists` | Listas finitas — F-33. |
 | `POST /lists` | Cria lista manual — F-33. |
 | `GET /lists/{id}` | Itens e progresso — F-33. |
@@ -388,7 +400,9 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /rooms/{room}/summary?year=` | Resumo validado do cache com leitor configurado — F-35. |
 | `POST /rooms/{room}/refresh` | Busca apenas endpoint de resumo fixo — F-34, F-35. |
 | `PUT /rooms/reading/reader` | Seleciona ID explícito sem trocar leitor ativo da sala — F-35. |
-| `GET /rituals/today?date=` | Agenda, capacidade, tarefas, hábitos, salas e vencimento — F-22. |
+| `GET /rituals/today?date=` | Janela, noite, capacidade, tarefas, tarefas trazidas de dias anteriores, hábitos, salas e fatura; agenda só quando conectada (hoje `calendar_connected=false`); `no-store`, não escreve — F-22. |
+| `POST /rituals/today/visit` | Grava a abertura do Hoje e devolve a anterior (base da Volta) — F-22. |
+| `POST /rituals/today/tasks` | Muda estado e dia planejado de várias tarefas, todas ou nenhuma; revisão vencida é 409 e não aplica nada — F-22. |
 | `GET /rituals/days/{date}/close` | Rascunho/resultado do encerramento — F-22. |
 | `PUT /rituals/days/{date}/close` | Salva decisões ou conclui atomicamente — F-22. |
 | `POST /rituals/days/{date}/reopen` | Reabre encerramento sem desfazer tarefas silenciosamente — F-22. |
@@ -407,15 +421,15 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 |---|---|
 | `/` → `/hoje` | Hoje reúne capacidade e próximos passos; mostrar só áreas já entregues, sem números fictícios. |
 | `/hoje/encerrar` | Encerramento F-22, fase 2. |
-| `/semana` | Revisão F-24, fase 2; data/etapa na URL. |
+| `/semana` | Revisão F-24, fase 2; semana, etapa e vista (`?inicio=…&etapa=…&vista=faixas`) na URL. As faixas só aparecem a partir de 1024 px (decisão 42). |
 | `/mes/:month` | Fechamento F-17, primeira tela útil da fase 1. |
 | `/ano/:year` | Reservada ao almanaque F-43/V1; sem tela vazia navegável no MVP. |
 | `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
 | `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. |
-| `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. |
+| `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. `/tempo/agenda` ainda é a tela vazia do esqueleto: a agenda entra com a 2.1. |
 | `/metas`, `/metas/:id`, `/metas/areas`, `/listas/:id` | Metas, custos, listas finitas e marcos. |
 | `/salas` | Links desde a fase 1; resumo na fase 3; listas nativas também acessíveis aqui. |
-| `/ajustes` | Janelas disponíveis, integração, importação/exportação e preferências. |
+| `/ajustes` | Seções Geral, Horários (janela do dia, margem, sono), Integrações (inclui Clima), Exportar e Sobre (inclui a demonstração do céu). |
 
 **Estado e consultas.** TanStack Query para dados do servidor; URL para mês, data e filtros; formulário local para edição não salva. Não copiar transações nem agenda para localStorage. Cache persistente de dados financeiros no navegador e fila offline ficam fora do MVP. Atalho de captura funciona com o TomorrowPath em foco; atalho global do Windows não é requisito.
 
