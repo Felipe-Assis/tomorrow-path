@@ -24,11 +24,14 @@ type Preview = components["schemas"]["BatchPreview"];
 type Row = components["schemas"]["RowOut"];
 type Accepted = components["schemas"]["PreviewAccepted"];
 type Job = components["schemas"]["JobOut"];
+type Candidate = Row["candidates"][number];
 
 const TO_CHECK = new Set<Row["decision"]>(["revisar", "conflito"]);
 const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "arquivo.ofx";
 const todayText = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const PAGE = 500;
+const candidateText = (item: Candidate) => `${shortDate(item.posted_on)} · ${item.description_original} · ${signedMoney(item.amount_cents, item.kind)}`;
 
 /** A leitura roda num job (03 §6 `/jobs`); a prévia só existe depois que ele termina. */
 async function waitJob(id: number) {
@@ -60,6 +63,8 @@ export default function Importacao({ month }: { month: string }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [done, setDone] = useState<Batch | null>(null);
+  const [chosen, setChosen] = useState<Record<number, number>>({});
+  const [unchosen, setUnchosen] = useState<number | null>(null);
   const busyRef = useRef(false);
   const focusHeading = useRef(false);
   const form = useRef<HTMLFormElement>(null);
@@ -91,11 +96,18 @@ export default function Importacao({ month }: { month: string }) {
   }
   const refreshAll = () => Promise.all([client.invalidateQueries({ queryKey: ["imports"] }), refreshMonth()]);
   async function load(batchId: number) {
-    const data = await request<Preview>(`/api/imports/${batchId}?limit=500`);
+    const data = await request<Preview>(`/api/imports/${batchId}?limit=${PAGE}`);
     if (data.batch.state === "failed") throw new ApiError(0, data.batch.error_code ?? "failed", "Não foi possível ler este arquivo como OFX do banco. Nada foi gravado.");
     if (data.batch.state !== "preview") throw new ApiError(0, "already", "Este arquivo já foi importado. Ele aparece em Últimas importações.");
+    // A API pagina a prévia, mas a decisão e o commit valem para o lote inteiro: a tela lê todas as linhas.
+    const rows = [...data.rows];
+    while (rows.length < data.total) {
+      const next = await request<Preview>(`/api/imports/${batchId}?limit=${PAGE}&offset=${rows.length}`);
+      if (!next.rows.length) break;
+      rows.push(...next.rows);
+    }
     focusHeading.current = true;
-    setDone(null); setPreview(data);
+    setDone(null); setChosen({}); setUnchosen(null); setPreview({ ...data, rows });
   }
   function askPreview(event: FormEvent) {
     event.preventDefault();
@@ -110,10 +122,21 @@ export default function Importacao({ month }: { month: string }) {
       try { await load(accepted.batch_id); } finally { void client.invalidateQueries({ queryKey: ["imports"] }); }
     });
   }
-  const decide = (row: Row, decision: "duplicata" | "distinta") => run(async () => {
-    await patchJson(`/api/imports/${batch!.id}/rows/${row.row_number}`, { expected_revision: batch!.revision, decision, ...(decision === "duplicata" && row.candidates.length === 1 ? { transaction_id: row.candidates[0].transaction_id } : {}) });
-    await load(batch!.id);
-  });
+  function decide(row: Row, decision: "duplicata" | "distinta") {
+    const target = row.candidates.length === 1 ? row.candidates[0].transaction_id : chosen[row.row_number];
+    if (decision === "duplicata" && target === undefined) {
+      setUnchosen(row.row_number);
+      document.querySelector<HTMLInputElement>(`input[name="match-${row.row_number}"]`)?.focus();
+      return;
+    }
+    setUnchosen(null);
+    return run(async () => {
+      const saved = await patchJson<Row>(`/api/imports/${batch!.id}/rows/${row.row_number}`, { expected_revision: batch!.revision, decision, ...(decision === "duplicata" ? { transaction_id: target } : {}) });
+      // O PATCH muda só esta linha; o lote é relido para a revisão e a contagem do que falta.
+      const head = await request<Preview>(`/api/imports/${batch!.id}?limit=1`);
+      setPreview((current) => current && { ...current, batch: head.batch, rows: current.rows.map((item) => (item.row_number === saved.row_number ? saved : item)) });
+    });
+  }
   const commit = () => run(async () => {
     const result = await postJson<Batch>(`/api/imports/${batch!.id}/commit`, { expected_revision: batch!.revision });
     focusHeading.current = true;
@@ -137,7 +160,8 @@ export default function Importacao({ month }: { month: string }) {
       <LoadState queries={[accounts]} what="as contas" staleTitle="Contas desatualizadas" />
       {done && <section className="next-step" aria-labelledby="import-done">
         <div className="next-step__body"><h2 id="import-done" className="next-step__title">{`Revisar e fechar ${label.name}`}</h2>
-          <p className="next-step__meta">{plural(done.created_count, "lançamento novo entra", "lançamentos novos entram")} para revisar no Fechamento{done.linked_count ? `; ${plural(done.linked_count, "já estava", "já estavam")} no TomorrowPath` : ""}.</p></div>
+          <p className="next-step__meta">{plural(done.created_count, "lançamento novo entra", "lançamentos novos entram")} para revisar no Fechamento{done.linked_count ? `; ${plural(done.linked_count, "já estava", "já estavam")} no TomorrowPath` : ""}.</p>
+          {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}</div>
         <div className="next-step__actions"><ButtonLink variant="primary" to={`/mes/${month}/fechamento`}>Ir para o fechamento</ButtonLink><Button onClick={reset}>Importar outro arquivo</Button></div>
       </section>}
       {accounts.data && !done && !preview && <section className="stage" aria-label="Arquivo"><div className="stage__frame">
@@ -163,13 +187,23 @@ export default function Importacao({ month }: { month: string }) {
       </div></section>}
       {preview && batch && <>
         <section className="stage" aria-label="Prévia do arquivo"><div className="stage__frame import-preview">
-          {(toCheck > 0 || already > 0) && <p className="import-preview__counts"><span>{plural(batch.row_count - toCheck, "lido", "lidos")}</span>{toCheck > 0 && <span>{toCheck} para conferir</span>}{already > 0 && <span>{already} já {already === 1 ? "estava" : "estavam"} no TomorrowPath</span>}</p>}
+          {(toCheck > 0 || already > 0) && <p className="import-preview__counts">{batch.row_count > toCheck && <span>{plural(batch.row_count - toCheck, "lido", "lidos")}</span>}{toCheck > 0 && <span>{toCheck} para conferir</span>}{already > 0 && <span>{already} já {already === 1 ? "estava" : "estavam"} no TomorrowPath</span>}</p>}
           {checking.length > 0 && <ul className="import-rows">{checking.map((row) => <li key={row.row_number} className="import-row import-row--check">
             <RowLine row={row} />
             <Pill tone="attention" icon="i-atencao">Para conferir</Pill>
             <p className="import-row__note">{row.decision === "conflito" ? "O banco repetiu o código deste lançamento com outro conteúdo." : "Parece com um lançamento que já está no TomorrowPath."}</p>
+            {row.candidates.length === 1 && <p className="import-row__match tabular-nums">Já existe: {candidateText(row.candidates[0])}</p>}
+            {row.candidates.length > 1 && <fieldset className="import-row__match" aria-describedby={unchosen === row.row_number ? `match-error-${row.row_number}` : undefined}>
+              <legend>Qual lançamento é o mesmo?</legend>
+              {row.candidates.map((item) => <label key={item.transaction_id} className="import-row__choice tabular-nums">
+                <input type="radio" name={`match-${row.row_number}`} checked={chosen[row.row_number] === item.transaction_id}
+                  onChange={() => { setChosen((previous) => ({ ...previous, [row.row_number]: item.transaction_id })); setUnchosen(null); }} />
+                {candidateText(item)}
+              </label>)}
+              <FieldError id={`match-error-${row.row_number}`} message={unchosen === row.row_number ? "Escolha qual lançamento é o mesmo." : undefined} />
+            </fieldset>}
             <div className="review__actions">
-              {row.candidates.length === 1 && <Button aria-disabled={busy || undefined} onClick={() => void decide(row, "duplicata")}>É o mesmo lançamento</Button>}
+              {row.candidates.length > 0 && <Button aria-disabled={busy || undefined} onClick={() => void decide(row, "duplicata")}>É o mesmo lançamento</Button>}
               <Button aria-disabled={busy || undefined} onClick={() => void decide(row, "distinta")}>São lançamentos diferentes</Button>
             </div>
           </li>)}</ul>}
@@ -180,7 +214,6 @@ export default function Importacao({ month }: { month: string }) {
               <span className="import-row__state">{row.decision === "duplicata" ? "Já estava" : "Lido"}</span>
             </li>)}</ul>
           </details>}
-          {preview.total > preview.rows.length && <p className="money-note">Mostrando {preview.rows.length} de {preview.total} linhas.</p>}
         </div></section>
         <section className="next-step" aria-labelledby="import-next">
           <div className="next-step__body">
@@ -195,7 +228,7 @@ export default function Importacao({ month }: { month: string }) {
         </section>
       </>}
       {accounts.data && <Manual month={month} accounts={usable} today={todayText()} />}
-      {accounts.data && <Batches accounts={accounts.data} onOpen={(item) => void run(() => load(item.id))} />}
+      {accounts.data && <Batches accounts={accounts.data} openId={batch?.id} onOpen={(item) => void run(() => load(item.id))} />}
       <section className="import-links" aria-labelledby="investments-title">
         <h2 id="investments-title">Relatórios de investimentos</h2>
         <p className="money-note">O relatório mensal da B3 e os arquivos da OKX entram pela importação de investimentos.</p>

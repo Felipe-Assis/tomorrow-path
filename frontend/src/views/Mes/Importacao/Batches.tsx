@@ -52,7 +52,7 @@ function UndoSheet({ batch, plan, onDone, onClose }: { batch: Batch; plan: UndoP
   </Sheet>;
 }
 
-export default function Batches({ accounts, onOpen }: { accounts: Account[]; onOpen: (batch: Batch) => void }) {
+export default function Batches({ accounts, openId, onOpen }: { accounts: Account[]; openId?: number; onOpen: (batch: Batch) => void }) {
   const client = useQueryClient();
   const batches = useBatches();
   const refreshMonth = useRefreshMonth();
@@ -66,12 +66,14 @@ export default function Batches({ accounts, onOpen }: { accounts: Account[]; onO
     try { const text = await action(); if (text) setStatus(text); }
     catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível concluir. Tente de novo."); }
   }
-  const items = (batches.data ?? []).slice(0, 10);
+  // As dez mais recentes e toda prévia aberta, que segura o fechamento de qualquer mês (1.9a). A prévia
+  // que já está aberta acima sai da lista, para não repetir "Continuar" e "Descartar prévia".
+  const items = (batches.data ?? []).filter((item) => item.id !== openId).filter((item, index) => index < 10 || item.state === "preview");
   return <section className="import-batches" aria-labelledby="batches-title">
     <h2 id="batches-title">Últimas importações</h2>
     {batches.isPending && <p className="money-note">Carregando as importações…</p>}
     {batches.isError && <p className="notice notice--attention" role="alert">Não foi possível carregar as importações. <Button variant="ghost" onClick={() => void batches.refetch()}>Tentar de novo</Button></p>}
-    {batches.data && !items.length && <p className="money-note">Nenhum extrato ou fatura importado ainda.</p>}
+    {batches.data && !items.length && <p className="money-note">{batches.data.length ? "Nenhuma outra importação." : "Nenhum extrato ou fatura importado ainda."}</p>}
     {items.length > 0 && <ul>{items.map((batch) => <li key={batch.id}>
       <div className="import-batches__text">
         <span className="import-batches__name">{batch.display_name}</span>

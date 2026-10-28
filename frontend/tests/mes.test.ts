@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bankImportHeadline, categorySlug, closingHeadline, closingSub, closingTitle, futureInstallments, invoiceDates,
-  pendingCounts, previewFlow, stepNote,
+  exceededShare, pendingCounts, previewFlow, ruleConfirmLabel, stepNote,
 } from "../src/views/Mes/model";
 
 // Outubro do apêndice (dados-do-dia.md, "Fatos"): entradas R$ 12.400,00, saídas R$ 9.870,35.
@@ -80,5 +80,16 @@ describe("mês", () => {
     expect(futureInstallments([item("2026-10", 15790, "lancada"), item("2026-11", 98000), item("2026-12", 98000), item("2027-03", 98000)], "2026-10"))
       .toEqual({ cents: 294000, last: "2027-03" });
     expect(futureInstallments([item("2026-10", 15790)], "2026-10")).toEqual({ cents: 0, last: null });
+  });
+
+  it("botão das regras diz o objeto, no singular e no plural", () => {
+    expect(ruleConfirmLabel(1)).toBe("Confirmar 1 lançamento com categoria pela regra");
+    expect(ruleConfirmLabel(3)).toBe("Confirmar 3 lançamentos com categoria pela regra");
+  });
+
+  it("trecho da barra que passou do limite, em porcentagem do segmento", () => {
+    expect(exceededShare(81240, 21240)).toBeCloseTo(26.14, 2);
+    expect(exceededShare(10000, 0)).toBe(0);
+    expect(exceededShare(10000, 25000)).toBe(100);
   });
 });

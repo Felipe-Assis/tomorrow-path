@@ -65,6 +65,17 @@ export function stepNote(toReview: number): string {
   return toReview === 0 ? "nada para revisar" : `${toReview === 1 ? "falta" : "faltam"} ${toReview} para revisar`;
 }
 
+/** Botão secundário do próximo passo: diz o objeto, não "o 1" (voz §6.1, teste da voz alta). */
+export function ruleConfirmLabel(count: number): string {
+  return `Confirmar ${plural(count, "lançamento", "lançamentos")} com categoria pela regra`;
+}
+
+/** Quanto do segmento da categoria passou do limite (0 a 100), para hachurar só esse trecho. */
+export function exceededShare(spentCents: number, exceededCents: number): number {
+  if (spentCents <= 0 || exceededCents <= 0) return 0;
+  return Math.min(100, (exceededCents / spentCents) * 100);
+}
+
 export function bankImportHeadline(read: number, toCheck: number): string {
   if (read === 0) return "Nenhum lançamento lido.";
   const first = `${plural(read, "lançamento lido", "lançamentos lidos")}`;

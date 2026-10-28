@@ -1,7 +1,7 @@
 // Mês › Fechamento (F-17; draft mes-fechamento.html, crítica D7 iteração 6; voz, vocabulário do
 // fechamento e tabela 6.4). Lê o estado da 1.9a; o mês fechado mostra só o snapshot gravado.
 // "Fechar outubro" faz a revisão (contas e faturas cobertas, da própria MonthView) e o fechamento.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, postJson } from "../../../api/client";
 import { monthLabel, parseMonth } from "../../../app/month";
@@ -16,8 +16,8 @@ import { saveReview } from "../../Dinheiro/Lancamentos/parts";
 import { useMonth, useRefreshMonth } from "../api";
 import MesNav from "../MesNav";
 import {
-  categorySlug, closingHeadline, closingSub, closingTitle, futureInstallments, invoiceDates, pendingCounts,
-  previewFlow, stepNote, type MonthView,
+  categorySlug, closingHeadline, closingSub, closingTitle, exceededShare, futureInstallments, invoiceDates, pendingCounts,
+  previewFlow, ruleConfirmLabel, stepNote, type MonthView,
 } from "../model";
 import Alerts from "./Alerts";
 import { ReopenSheet, ReviewSheet } from "./Sheets";
@@ -28,26 +28,31 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Pa
 const clock = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const localDate = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
-interface Slice { key: string; name: string; cents: number; slug: string; over: boolean }
+interface Slice { key: string; name: string; cents: number; slug: string; over: number }
+
+// Categorias com ícone em assets/icons; as demais, "Sem categoria" e "Outros" usam o de dinheiro.
+const CATEGORY_ICONS = new Set(["assinaturas", "casa-manutencao", "educacao", "lazer", "mercado", "moradia", "presentes", "restaurantes", "saude", "transporte"]);
+const categoryIcon = (slug: string) => (CATEGORY_ICONS.has(slug) ? `categoria-${slug}` : "i-dinheiro") as IconName;
 
 /** Saídas por categoria (revisadas e para revisar), as cinco maiores e o resto em "Outros". */
 function slices(view: MonthView, names: Map<number, string>): Slice[] {
-  const over = new Set(view.limits.filter((item) => item.exceeded_cents > 0).map((item) => item.category_id));
+  const over = new Map(view.limits.filter((item) => item.exceeded_cents > 0).map((item) => [item.category_id, item.exceeded_cents]));
   const all = view.categories
     .map((item) => {
       const name = item.category_id === null ? "Sem categoria" : names.get(item.category_id) ?? "Categoria";
-      return { key: String(item.category_id), name, cents: item.flow.saidas_cents + item.flow.saidas_pendentes_cents, slug: categorySlug(name), over: item.category_id !== null && over.has(item.category_id) };
+      const cents = item.flow.saidas_cents + item.flow.saidas_pendentes_cents;
+      return { key: String(item.category_id), name, cents, slug: categorySlug(name), over: item.category_id === null ? 0 : exceededShare(cents, over.get(item.category_id) ?? 0) };
     })
     .filter((item) => item.cents > 0)
     .sort((a, b) => b.cents - a.cents);
   if (all.length <= 6) return all;
   const rest = all.slice(5).reduce((sum, item) => sum + item.cents, 0);
-  return [...all.slice(0, 5), { key: "outros", name: "Outros", cents: rest, slug: "outros", over: false }];
+  return [...all.slice(0, 5), { key: "outros", name: "Outros", cents: rest, slug: "outros", over: 0 }];
 }
 
 function Step({ label, done, current, icon }: { label: string; done: boolean; current: boolean; icon: IconName }) {
   return <li className={`closing__step${done ? " closing__step--done" : ""}`} aria-current={current ? "step" : undefined}>
-    <Icon name={done ? "i-revisado" : icon} />{label}<span className="visually-hidden">, {done ? "concluído" : current ? "passo atual" : "próximo passo"}</span>
+    <Icon name={done ? "i-concluido" : current ? icon : "i-circulo"} />{label}<span className="visually-hidden">, {done ? "concluído" : current ? "passo atual" : "próximo passo"}</span>
   </li>;
 }
 
@@ -136,7 +141,7 @@ export default function Fechamento({ month }: { month: string }) {
     const covered = data.account_ids.map(accountName);
     const stateLine = closed
       ? `${Name} fechado${data.closed_at ? ` em ${shortDate(localDate(data.closed_at))} às ${clock(data.closed_at)}` : ""}, com investimentos até ${shortDate(data.as_of)}.`
-      : c.transactions ? `${plural(c.transactions, "lançamento", "lançamentos")} para revisar. Os valores já contam com eles.`
+      : c.transactions ? `${plural(c.transactions, "lançamento", "lançamentos")} para revisar${byRule.length ? `: ${byRule.length} já ${byRule.length === 1 ? "tem" : "têm"} categoria pela regra` : ""}. Os valores já contam com eles.`
         : nothing ? "Nada para revisar." : "Resolva o que falta para fechar.";
     return <>
       <div className="closing-layout">
@@ -153,12 +158,13 @@ export default function Fechamento({ month }: { month: string }) {
             <p className="closing-sheet__flow tabular-nums"><span>Entradas <b>{money(flow.entradas)}</b></span><span>Saídas <b>{money(flow.saidas)}</b></span></p>
             {parts.length > 0 && <>
               <div className="category-bar" aria-hidden="true">
-                {parts.map((item) => <span key={item.key} data-cat={item.slug} className={item.over ? "category-bar__seg category-bar__seg--over" : "category-bar__seg"} style={{ flexGrow: item.cents / total }} />)}
+                {parts.map((item) => <span key={item.key} data-cat={item.slug} className={item.over ? "category-bar__seg category-bar__seg--over" : "category-bar__seg"}
+                  style={{ flexGrow: item.cents / total, ...(item.over ? { "--over-from": `${100 - item.over}%` } : {}) } as CSSProperties} />)}
               </div>
               <ul className="category-key" aria-label={`Saídas de ${label.name} por categoria`}>
                 {parts.map((item) => <li key={item.key} data-cat={item.slug}>
-                  <span>{item.name}</span>
-                  <span className="tabular-nums">{money(item.cents)}{item.over && <span className="category-key__over"><Icon name="i-atencao" />passou do limite</span>}</span>
+                  <span className="category-key__name"><Icon name={categoryIcon(item.slug)} />{item.name}</span>
+                  <span className="tabular-nums">{money(item.cents)}{item.over > 0 && <span className="category-key__over"><Icon name="i-atencao" />passou do limite</span>}</span>
                 </li>)}
               </ul>
             </>}
@@ -180,8 +186,8 @@ export default function Fechamento({ month }: { month: string }) {
           {!closed && c.imports > 0 && <p className="closing-pending">{plural(c.imports, "importação está", "importações estão")} com a prévia aberta. <ButtonLink to={`/mes/${month}/importacao`}>Ver a importação</ButtonLink></p>}
           {!closed && nothing && <p className="next-step__meta">Cobre {plural(covered.length, "conta", "contas")}: {covered.join(", ")}.{data.invoices.length > 0 && ` ${plural(data.invoices.length, "fatura conciliada", "faturas conciliadas")}.`}</p>}
           <div className="next-step__actions">
-            {!closed && byRule.length > 0 && <Button aria-disabled={busy || undefined} onClick={() => void confirmRules()}>{`Confirmar ${byRule.length === 1 ? "o 1" : `os ${byRule.length}`} com categoria por regra`}</Button>}
             {!closed && byHand.length > 0 && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => { if (!busyRef.current) { setStatus(""); setReviewing(byHand); } }}>{byHand.length === 1 ? "Revisar o último lançamento" : `Revisar os ${byHand.length} lançamentos`}</Button>}
+            {!closed && byRule.length > 0 && <Button className="closing-rule" variant={byHand.length ? "ghost" : "primary"} aria-disabled={busy || undefined} onClick={() => void confirmRules()}>{ruleConfirmLabel(byRule.length)}</Button>}
             {!closed && missingFromList > 0 && <ButtonLink to={`/dinheiro/lancamentos?mes=${month}&estado=revisar`}>Ver em Lançamentos</ButtonLink>}
             {!closed && nothing && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void close()}>{busy ? "Fechando…" : `Fechar ${label.name}`}</Button>}
             {closed && <Button aria-disabled={busy || undefined} onClick={() => setReopening(true)}>{`Reabrir ${label.name}`}</Button>}
@@ -192,7 +198,7 @@ export default function Fechamento({ month }: { month: string }) {
       </div>
       {(exceeded.length > 0 || data.invoices.length > 0 || future.cents > 0) && <section className="month-support" aria-label="Limites e fatura">
         {exceeded.map((item) => <p key={item.category_id} data-cat={categorySlug(names.get(item.category_id) ?? "")}>
-          <b>{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}
+          <b className="category-key__name"><Icon name={categoryIcon(categorySlug(names.get(item.category_id) ?? ""))} />{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}
         {data.invoices.map((item) => <p key={item.id}>Fatura do {accountName(item.account_id)} <b className="tabular-nums">{money(item.informed_total_cents ?? item.items_total_cents)}</b><br />
           <span className="muted">{invoiceDates(item, today())}</span></p>)}
         {future.cents > 0 && <p>Parcelas futuras <b className="tabular-nums">{money(future.cents)}</b><br />

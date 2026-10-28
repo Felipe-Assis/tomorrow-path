@@ -122,7 +122,16 @@ def test_commit_row_decisions_and_undo_through_the_api(client):
     wait_jobs(client)
     rows = client.get("/api/imports/2").json()["rows"]
     assert [r["decision"] for r in rows] == ["duplicata", "revisar"]
-    assert rows[1]["candidates"] == [{"transaction_id": 2, "match": "data"}]
+    # O candidato traz o que a tela mostra ao lado da linha para decidir (1.9b, "Para conferir").
+    candidate = {
+        "transaction_id": 2,
+        "match": "data",
+        "posted_on": "2026-10-21",
+        "description_original": "PADARIA DO BAIRRO",
+        "amount_cents": -4599,
+        "kind": "despesa",
+    }
+    assert rows[1]["candidates"] == [candidate]
     blocked = client.post("/api/imports/2/commit", json={"expected_revision": 1}, headers=HEADERS)
     assert (blocked.status_code, blocked.json()["code"]) == (409, "rows_pending")
     decided = client.patch(
@@ -135,6 +144,7 @@ def test_commit_row_decisions_and_undo_through_the_api(client):
         "criar",
         "usuario",
     )
+    assert decided["candidates"] == [candidate]
     stale = client.post("/api/imports/2/commit", json={"expected_revision": 1}, headers=HEADERS)
     assert (stale.status_code, stale.json()["code"]) == (409, "revision_conflict")
     client.post("/api/imports/2/commit", json={"expected_revision": 2}, headers=HEADERS)

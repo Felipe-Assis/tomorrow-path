@@ -9,10 +9,13 @@ import AxeBuilder from "@axe-core/playwright";
 // Falha HTTP vira console.error no navegador; os casos de 409 e 500 ficam fora do guard.
 import { test as plain, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { components } from "../src/api/types";
-import { accounts, categories } from "./dinheiro-data";
+import { accounts, categories, transactions } from "./dinheiro-data";
 import { expect, test } from "./fixtures";
 
 type MonthView = components["schemas"]["MonthView"];
+type BatchOut = components["schemas"]["BatchPreview"]["batch"];
+type RowOut = components["schemas"]["RowOut"];
+type Candidate = RowOut["candidates"][number];
 const headers = { "X-TomorrowPath": "1" };
 const root = path.resolve(import.meta.dirname, "../..");
 const NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro"];
@@ -117,7 +120,7 @@ async function closingFlow(page: Page, info: TestInfo) {
   const steps = next.getByRole("list", { name: "Etapas" });
   await expect(steps.getByRole("listitem")).toHaveText(["Importado, concluído", "Revisado: faltam 7 para revisar, passo atual", "Fechado, próximo passo"]);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await press(info, next.getByRole("button", { name: "Confirmar o 1 com categoria por regra" }));
+  await press(info, next.getByRole("button", { name: "Confirmar 1 lançamento com categoria pela regra" }));
   await expect(next.getByRole("status")).toHaveText("1 lançamento confirmado.");
   await expect(next.getByRole("heading", { level: 2 })).toHaveText(`Faltam 6 lançamentos para revisar, depois fechar ${name}`);
   await press(info, next.getByRole("button", { name: "Revisar os 6 lançamentos" }));
@@ -266,4 +269,195 @@ plain("fechamento: carregando, erro, vazio e desatualizado", async ({ page }) =>
   await page.getByRole("button", { name: "Atualizar o fechamento" }).click();
   await expect(page.getByRole("heading", { name: "Fechamento desatualizado" })).toBeVisible();
   await expect(page.locator("h1")).toHaveText(nb("Sobram R$ 2.529,65 em outubro. Restaurantes passou do limite."));
+});
+
+// Correção da revisão (1.9b): estados da Importação e do Fechamento com a API simulada.
+const batchOut = (id: number, extra: Partial<BatchOut> = {}): BatchOut => ({
+  id, account_id: 2, profile_id: null, display_name: `extrato-${id}.ofx`, format: "ofx", parser_version: "ofx-1", namespace: "ofx:260",
+  period_key: null, competence_month: null, state: "committed", job_id: null, error_code: null, row_count: 3, created_count: 3, linked_count: 0,
+  changed_count: 0, ignored_count: 0, pending_count: 0, sum_cents: -10000, can_undo: true, created_at: "2026-10-20T12:00:00Z",
+  committed_at: "2026-10-20T12:01:00Z", undo_at: null, revision: 1, ...extra,
+});
+const openBatch = (id: number, rows: number) => batchOut(id, { state: "preview", committed_at: null, row_count: rows, created_count: 0, can_undo: false });
+const rowOut = (n: number, extra: Partial<RowOut> = {}): RowOut => ({
+  category_id: null, category_source: null, category_rule_id: null, row_number: n, posted_on: "2026-10-02", amount_cents: -1000 - n, kind: "despesa",
+  description_original: `COMPRA ${n}`, description_normalized: `COMPRA ${n}`, fitid: `F${n}`, original_currency: null, original_minor_units: null,
+  original_scale: null, exchange_rate_decimal: null, installment_number: null, installment_total: null, candidates: [], decision: "nova",
+  decided_by: "sistema", effect: "criar", transaction_id: null, error_code: null, ...extra,
+});
+const candidate = (transaction_id: number, posted_on: string, description_original: string, amount_cents: number): Candidate =>
+  ({ transaction_id, match: "data", posted_on, description_original, amount_cents, kind: "despesa" });
+const toCheck = (n: number, candidates: Candidate[]) => rowOut(n, {
+  decision: "revisar", effect: null, posted_on: "2026-10-05", description_original: candidates[0].description_original, amount_cents: candidates[0].amount_cents, candidates,
+});
+
+/** /api/imports simulado: uma prévia aberta (linhas paginadas como no backend), o histórico e os pedidos recebidos. */
+async function mockImports(page: Page, open: { batch: BatchOut; rows: RowOut[] }, history: BatchOut[], fail: number[] = []) {
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  const pending = () => open.rows.filter((row) => row.decision === "revisar" || row.decision === "conflito").length;
+  const current = () => ({ ...open.batch, pending_count: pending() });
+  await page.route(/\/api\/imports(\/|\?|$)/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    calls.push({ method, path: url.pathname, body: request.postData() ? request.postDataJSON() : null });
+    if (url.pathname === "/api/imports") return route.fulfill({ json: history.map((item) => (item.id === open.batch.id ? current() : item)) });
+    const id = Number(url.pathname.split("/")[3]);
+    if (fail.includes(id)) return route.fulfill({ status: 500, json: { code: "internal", message: "Não foi possível abrir a prévia." } });
+    if (method === "GET") {
+      const limit = Number(url.searchParams.get("limit") ?? 200);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      return route.fulfill({ json: { batch: current(), rows: open.rows.slice(offset, offset + limit), total: open.rows.length, limit, offset } });
+    }
+    const decided = url.pathname.match(/\/rows\/(\d+)$/);
+    if (method === "PATCH" && decided) {
+      const body = request.postDataJSON() as { decision: "duplicata" | "distinta"; transaction_id?: number };
+      const index = open.rows.findIndex((row) => row.row_number === Number(decided[1]));
+      open.rows[index] = { ...open.rows[index], decision: body.decision, transaction_id: body.transaction_id ?? null, effect: body.decision === "duplicata" ? "vincular" : "criar" };
+      open.batch = { ...open.batch, revision: open.batch.revision + 1 };
+      return route.fulfill({ json: open.rows[index] });
+    }
+    if (method === "POST" && url.pathname.endsWith("/commit")) {
+      const linked = open.rows.filter((row) => row.decision === "duplicata").length;
+      open.batch = { ...open.batch, state: "committed", committed_at: "2026-10-28T12:00:00Z", created_count: open.rows.length - linked, linked_count: linked, can_undo: true };
+      return route.fulfill({ json: current() });
+    }
+    return route.fulfill({ status: 404, json: { code: "not_found", message: "Não encontrado." } });
+  });
+  return calls;
+}
+
+const continueBatch = (page: Page, info: TestInfo, name: string) =>
+  press(info, page.locator(".import-batches li", { hasText: name }).getByRole("button", { name: "Continuar" }));
+
+test("prévia com 501 linhas: a linha 501 pede decisão, mostra o lançamento parecido e o botão conta o lote inteiro", async ({ page }, info) => {
+  await mockMoney(page);
+  const rows = Array.from({ length: 500 }, (_, index) => rowOut(index + 1));
+  const open = { batch: openBatch(41, 501), rows: [...rows, toCheck(501, [candidate(901, "2026-10-04", "CAFE DA PRACA", -4590)])] };
+  await mockImports(page, open, [open.batch]);
+  await page.goto("/mes/2026-10/importacao");
+  await continueBatch(page, info, "extrato-41.ofx");
+  await expect(page.locator("h1")).toHaveText("501 lançamentos lidos e 1 valor para conferir.");
+  const check = page.locator(".import-row--check");
+  await expect(check).toHaveCount(1);
+  await expect(check.getByText(nb("Já existe: 04/10 · CAFE DA PRACA · −R$ 45,90"))).toBeVisible();
+  await expect(page.getByText(/^Mostrando/)).toHaveCount(0);
+  await press(info, check.getByRole("button", { name: "É o mesmo lançamento" }));
+  await expect(page.getByRole("button", { name: "Importar 500 lançamentos" })).toBeVisible();
+});
+
+test("prévia com 501 linhas novas: o botão promete as 501", async ({ page }, info) => {
+  await mockMoney(page);
+  const open = { batch: openBatch(41, 501), rows: Array.from({ length: 501 }, (_, index) => rowOut(index + 1)) };
+  await mockImports(page, open, [open.batch]);
+  await page.goto("/mes/2026-10/importacao");
+  await continueBatch(page, info, "extrato-41.ofx");
+  await expect(page.getByRole("button", { name: "Importar 501 lançamentos" })).toBeVisible();
+});
+
+test("vários candidatos: escolher qual é o mesmo envia esse lançamento e o commit não cria outro", async ({ page }, info) => {
+  await mockMoney(page);
+  const open = { batch: openBatch(41, 2), rows: [rowOut(1), toCheck(2, [candidate(901, "2026-10-04", "ACADEMIA", -12990), candidate(902, "2026-10-06", "ACADEMIA", -12990)])] };
+  const calls = await mockImports(page, open, [open.batch]);
+  await page.goto("/mes/2026-10/importacao");
+  await continueBatch(page, info, "extrato-41.ofx");
+  const check = page.locator(".import-row--check");
+  const group = check.getByRole("group", { name: "Qual lançamento é o mesmo?" });
+  await expect(group.getByRole("radio")).toHaveCount(2);
+  await noHorizontalScroll(page);
+  await page.screenshot({ path: info.outputPath("importacao-candidatos.png"), fullPage: true });
+  await press(info, check.getByRole("button", { name: "É o mesmo lançamento" }));
+  await expect(check.getByText("Escolha qual lançamento é o mesmo.")).toBeVisible();
+  expect(calls.filter((call) => call.method === "PATCH")).toEqual([]);
+  await group.getByRole("radio", { name: nb("06/10 · ACADEMIA · −R$ 129,90") }).check();
+  await press(info, check.getByRole("button", { name: "É o mesmo lançamento" }));
+  await expect(page.getByRole("button", { name: "Importar 1 lançamento" })).toBeVisible();
+  expect(calls.filter((call) => call.method === "PATCH").map((call) => call.body)).toEqual([{ expected_revision: 1, decision: "duplicata", transaction_id: 902 }]);
+  await press(info, page.getByRole("button", { name: "Importar 1 lançamento" }));
+  await expect(page.locator("h1")).toHaveText("1 lançamento importado em outubro.");
+  await expect(page.getByText("1 lançamento novo entra para revisar no Fechamento; 1 já estava no TomorrowPath.")).toBeVisible();
+});
+
+test("prévia antiga segue na lista com dez importações mais novas, e a prévia aberta sai da lista", async ({ page }, info) => {
+  await mockMoney(page);
+  const open = { batch: openBatch(40, 1), rows: [rowOut(1)] };
+  const newer = Array.from({ length: 10 }, (_, index) => batchOut(60 - index));
+  await mockImports(page, open, [...newer, open.batch]);
+  await page.goto("/mes/2026-10/importacao");
+  const list = page.locator(".import-batches li");
+  await expect(list).toHaveCount(11);
+  await continueBatch(page, info, "extrato-40.ofx");
+  await expect(page.locator("h1")).toHaveText("1 lançamento lido.");
+  await expect(list).toHaveCount(10);
+  await expect(page.getByRole("button", { name: "Descartar prévia" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
+});
+
+plain("erro ao continuar outra prévia depois de importar fica visível", async ({ page }) => {
+  await mockMoney(page);
+  const open = { batch: openBatch(41, 1), rows: [rowOut(1)] };
+  await mockImports(page, open, [openBatch(42, 1), open.batch], [42]);
+  await page.goto("/mes/2026-10/importacao");
+  await page.locator(".import-batches li", { hasText: "extrato-41.ofx" }).getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Importar 1 lançamento" }).click();
+  await expect(page.locator("h1")).toHaveText("1 lançamento importado em outubro.");
+  await page.locator(".import-batches li", { hasText: "extrato-42.ofx" }).getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Não foi possível abrir a prévia.");
+});
+
+/** Cor resolvida de uma variável no contexto do elemento (o [data-cat] troca as variáveis). */
+const resolved = (target: Locator, property: string) => target.evaluate((element, name) => {
+  const probe = document.createElement("span");
+  probe.style.color = `var(${name})`;
+  element.appendChild(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}, property);
+
+test("fechamento: confirmar pela regra numa linha depois do primário, barra em pastel e legenda com ícone", async ({ page }, info) => {
+  await mockMoney(page);
+  const items = transactions().map((item) => (item.id === 12 ? { ...item, category_id: null, category_source: null } : item));
+  await page.route("**/api/money/transactions?*", (route) => route.fulfill({ json: { items, total: items.length, limit: 500, offset: 0 } }));
+  await page.route("**/api/rituals/months/2026-10", (route) => route.fulfill({ json: octoberView() }));
+  await page.goto("/mes/2026-10/fechamento");
+  const next = page.locator(".closing-next");
+  const primary = next.getByRole("button", { name: "Revisar os 3 lançamentos" });
+  const rule = next.getByRole("button", { name: "Confirmar 1 lançamento com categoria pela regra" });
+  const [first, second] = [(await primary.boundingBox())!, (await rule.boundingBox())!];
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+  // No celular a coluna tem 358 px e o texto quebra; do desktop ao tablet, uma linha.
+  if (info.project.name === "desktop") expect(second.height).toBeLessThanOrEqual(first.height + 1);
+  await expect(next.getByText("1 já tem categoria pela regra.", { exact: false })).toBeVisible();
+
+  // Segmento em pastel com filete na cor cheia; o excedente hachurado só no trecho que passou.
+  const mercado = page.locator('.category-bar__seg[data-cat="mercado"]');
+  const style = await mercado.evaluate((element) => { const css = getComputedStyle(element); return { background: css.backgroundColor, top: css.borderTopWidth, color: css.borderTopColor }; });
+  expect(style).toEqual({ background: await resolved(mercado, "--cat-pastel"), top: "3px", color: await resolved(mercado, "--cat") });
+  const rest = page.locator('.category-bar__seg[data-cat="sem-categoria"]');
+  expect(await rest.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(await resolved(rest, "--surface-2"));
+  const over = page.locator('.category-bar__seg[data-cat="restaurantes"]');
+  const hatch = await over.evaluate((element) => {
+    const after = getComputedStyle(element, "::after");
+    return { from: parseFloat(after.left) / element.clientWidth, border: after.borderTopWidth, background: getComputedStyle(element).backgroundImage };
+  });
+  expect(hatch.from).toBeCloseTo(1 - 21240 / 81240, 1);
+  expect(hatch.border).toBe("2px");
+  expect(hatch.background).toBe("none");
+
+  // Ícone da categoria ao lado do nome; "Sem categoria" com o ícone de dinheiro.
+  const key = page.getByRole("list", { name: "Saídas de outubro por categoria" });
+  await expect(key.locator('li[data-cat="mercado"] use')).toHaveAttribute("href", "#categoria-mercado");
+  await expect(key.locator('li[data-cat="sem-categoria"] use')).toHaveAttribute("href", "#i-dinheiro");
+  await expect(page.locator('.month-support [data-cat="restaurantes"] use')).toHaveAttribute("href", "#categoria-restaurantes");
+
+  // Passos: feito com i-concluido, o que falta com i-circulo.
+  const steps = next.getByRole("list", { name: "Etapas" }).locator("use");
+  expect(await steps.evaluateAll((uses) => uses.map((use) => use.getAttribute("href")))).toEqual(["#i-concluido", "#i-atencao", "#i-circulo"]);
+  if (info.project.name === "celular") {
+    const widths = await page.getByRole("navigation", { name: "Visões do mês" }).getByRole("link").evaluateAll((links) => links.map((link) => link.getBoundingClientRect().width));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+  }
+  await noHorizontalScroll(page);
+  await page.screenshot({ path: info.outputPath("fechamento-regra.png"), fullPage: true });
 });
