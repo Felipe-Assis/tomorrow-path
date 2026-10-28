@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures";
 
+const mcpCommand = 'claude mcp add --transport stdio --scope user tomorrowpath -- uv --directory "C:\\Projetos\\TomorrowPath\\instalacao-sintetica-com-caminho-longo" run tomorrowpath-mcp';
+
 test("Meu Pluggy abre pelo sumário e salva segredo sem guardá-lo no navegador", async ({ page }, info) => {
   let state = { enabled: false, client_id: "", revision: 1, items: [], missing: [], batch_ids: [], pending_count: 0 };
   await page.route("**/api/pluggy", route => route.fulfill({ json: state }));
@@ -32,10 +34,11 @@ test("Meu Pluggy abre pelo sumário e salva segredo sem guardá-lo no navegador"
   await page.screenshot({ path: info.outputPath("pluggy.png") });
 });
 
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-26T12:00:00Z"));
   let settings = {
-    reading_reader_id: 1, revision: 1, money_forecasts: [], theme: "light",
+    reading_reader_id: 1, revision: 1, money_forecasts: [], theme: "light", mcp_enabled: false, mcp_command: mcpCommand,
     keyboard_shortcuts: true, sidebar_state: "full", sidebar_side: "left", reserve_target_cents: null,
     integrations: [
       { name: "b3", status: "ok", last_success_at: "2026-10-23T11:38:00Z", last_error_code: null, detail: "arquivo", position_as_of: "2026-10-23" },
@@ -117,6 +120,27 @@ test("trilho automático anuncia a barra recolhida em 768 px", async ({ page }, 
   await expect(collapse).toBeFocused();
 });
 
+test("Pulseira abre pelo sumário, guarda a pasta e mostra o arquivo que não deu para ler", async ({ page }) => {
+  let band = { folder: null as string | null, device_id: null as number | null, devices_seen: [] as number[], status: "desligada", last_success_at: null as string | null, last_error_code: null as string | null, unreadable_file_date: null as string | null, last_batch: null };
+  await page.route("**/api/time/band**", async route => {
+    const request = route.request();
+    if (request.method() === "PUT") band = { ...band, ...request.postDataJSON(), status: "atrasada" };
+    if (request.url().endsWith("/read")) band = { ...band, status: "erro", last_error_code: "invalid_response", unreadable_file_date: "2026-10-25" };
+    await route.fulfill({ json: band });
+  });
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Pulseira", exact: true }).click();
+  await expect(page).toHaveURL(/#pulseira$/);
+  await expect(page.getByRole("heading", { name: "Pulseira", level: 2 })).toBeVisible();
+  await page.getByLabel("Pasta do Gadgetbridge").fill("C:/Sync/Gadgetbridge-export");
+  const saved = page.waitForRequest(r => r.url().endsWith("/api/time/band") && r.method() === "PUT");
+  await page.getByRole("button", { name: "Salvar pulseira" }).click();
+  expect((await saved).postDataJSON()).toEqual({ folder: "C:/Sync/Gadgetbridge-export", device_id: null });
+  await page.getByRole("button", { name: "Ler agora" }).click();
+  await expect(page.getByText("Não consegui ler o arquivo do Gadgetbridge de 25/10. As noites continuam pelo registro manual.")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 for (const theme of ["Dia", "Noite"]) {
   test(`Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque (${theme})`, async ({ page }, info) => {
     await page.goto("/ajustes");
@@ -124,7 +148,7 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
-    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(4);
+    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(2);
     await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -141,3 +165,214 @@ for (const theme of ["Dia", "Noite"]) {
     expect(await page.locator("main").innerText()).not.toMatch(/pede atenção|com erro|\bfolga\b|\bmodo\b/i);
   });
 }
+
+type BandMock = { folder: string | null; device_id: number | null; devices_seen: number[]; status: string; last_success_at: string | null; last_error_code: string | null; unreadable_file_date: string | null; last_night_date: string | null; last_batch: { id: number; night_count: number; created_at: string } | null };
+const bandMock = (extra: Partial<BandMock> = {}): BandMock => ({
+  folder: "C:/Sync/Gadgetbridge-export", device_id: null, devices_seen: [], status: "ok", last_success_at: "2026-10-26T11:00:00Z", last_error_code: null,
+  unreadable_file_date: null, last_night_date: "2026-10-26", last_batch: { id: 1, night_count: 2, created_at: "2026-10-26T11:00:00Z" }, ...extra,
+});
+async function openPulseira(page: import("@playwright/test").Page, initial: BandMock, handle?: (method: string, url: string, body: unknown) => { status?: number; json: unknown } | undefined) {
+  let band = initial;
+  await page.route("**/api/time/band**", async route => {
+    const request = route.request();
+    const reply = handle?.(request.method(), request.url(), request.postDataJSON?.() ?? null);
+    if (reply?.status && reply.status >= 400) return route.fulfill({ status: reply.status, json: reply.json });
+    if (reply) band = reply.json as BandMock;
+    await route.fulfill({ json: band });
+  });
+  await page.goto("/ajustes#pulseira");
+  await expect(page.getByRole("heading", { name: "Pulseira", level: 2 })).toBeVisible();
+}
+
+test("Pulseira só pede o aparelho quando o arquivo tem mais de um, sem termo interno", async ({ page }) => {
+  await openPulseira(page, bandMock({ devices_seen: [3, 7] }), (method, _url, body) => method === "PUT" ? { json: bandMock({ devices_seen: [3, 7], ...(body as object) }) } : undefined);
+  await expect(page.getByText("device_id")).toHaveCount(0);
+  const group = page.getByRole("group", { name: "Qual aparelho usar" });
+  await expect(group).toBeVisible();
+  await group.getByRole("radio", { name: "Aparelho 7" }).check();
+  const saved = page.waitForRequest(r => r.url().endsWith("/api/time/band") && r.method() === "PUT");
+  await page.getByRole("button", { name: "Salvar pulseira" }).click();
+  expect((await saved).postDataJSON()).toEqual({ folder: "C:/Sync/Gadgetbridge-export", device_id: 7 });
+});
+
+test("Pulseira com um aparelho só não mostra a escolha e guarda o aparelho que já tinha", async ({ page }) => {
+  await openPulseira(page, bandMock({ devices_seen: [3], device_id: 3 }));
+  await expect(page.getByRole("group", { name: "Qual aparelho usar" })).toHaveCount(0);
+  await expect(page.getByLabel(/aparelho/i)).toHaveCount(0);
+  const saved = page.waitForRequest(r => r.url().endsWith("/api/time/band") && r.method() === "PUT");
+  await page.getByRole("button", { name: "Salvar pulseira" }).click();
+  expect((await saved).postDataJSON()).toEqual({ folder: "C:/Sync/Gadgetbridge-export", device_id: 3 });
+});
+
+test("Pulseira: no desktop, Ler agora e Desfazer têm tamanho de botão, não de barra", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1000, "No celular a largura cheia é a regra.");
+  await openPulseira(page, bandMock());
+  for (const name of [/^Ler agora$/, /^Desfazer a última leitura/]) {
+    const box = await page.getByRole("button", { name }).boundingBox();
+    expect(box!.width).toBeLessThan(400);
+  }
+});
+
+test("Pulseira: no estado de erro o ícone fica na linha do texto", async ({ page }) => {
+  await openPulseira(page, bandMock({ status: "erro", last_error_code: "invalid_response", unreadable_file_date: "2026-10-25" }));
+  const state = page.locator(".ajustes__state").filter({ hasText: "Não consegui ler o arquivo do Gadgetbridge de 25/10." });
+  const icon = await state.locator("svg.icon").boundingBox();
+  const text = await state.locator("span").first().boundingBox();
+  expect(text!.y).toBeLessThan(icon!.y + icon!.height);
+  expect(text!.x).toBeGreaterThan(icon!.x);
+});
+
+test("Pulseira diz o que a leitura trouxe e avisa quando a última noite tem três dias ou mais", async ({ page }) => {
+  await openPulseira(page, bandMock({ last_night_date: "2026-10-22" }), (method, url) => {
+    if (method === "POST" && url.endsWith("/read")) {
+      return { json: bandMock({ last_night_date: "2026-10-22", last_batch: { id: 2, night_count: 2, created_at: "2026-10-26T12:00:00Z" } }) };
+    }
+    return undefined;
+  });
+  await expect(page.getByText("Nenhuma noite nova desde 22/10.")).toBeVisible();
+  await page.getByRole("button", { name: "Ler agora" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 noites novas." })).toBeVisible();
+  await page.getByRole("button", { name: "Ler agora" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Nenhuma noite nova." })).toBeVisible();
+});
+
+test("Claude MCP abre pelo sumário e só liga por escolha explícita", async ({ page }, testInfo) => {
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Claude (MCP)" }).click();
+  const section = page.getByRole("region", { name: "Claude (MCP)", exact: true });
+  await expect(section).toBeVisible();
+  const toggle = section.getByRole("button", { name: "Deixar o Claude ler o TomorrowPath" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(section.getByLabel("Configurar no Claude Code")).toHaveCount(0);
+  await expect(section).toContainText("Ligue só se quiser isso.");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await page.screenshot({ path: testInfo.outputPath("mcp.png") });
+});
+
+test("MCP usa interruptor compacto do sistema", async ({ page }) => {
+  await page.goto("/ajustes#mcp");
+  const section = page.locator("#mcp");
+  const toggle = section.locator("button[aria-pressed]");
+  await expect(toggle).toHaveClass(/\bswitch\b/);
+  expect((await toggle.boundingBox())!.width).toBeLessThan((await section.boundingBox())!.width);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toContainText("Ligado");
+});
+
+test("MCP explica o envio sem repetir o aviso antigo", async ({ page }) => {
+  await page.goto("/ajustes#mcp");
+  const section = page.locator("#mcp");
+  await expect(section.getByText("As respostas destas ferramentas são enviadas ao Claude quando ele as usa.", { exact: false })).toHaveCount(0);
+  await expect(section).toContainText("Quando o Claude usa estas ferramentas, as respostas delas vão para a Anthropic junto com a conversa. Ligue só se quiser isso.");
+  await expect(section).toContainText("Antes de ligar, confira em claude.ai que o uso das conversas para treino está desligado.");
+});
+
+test("MCP informa o alcance e nomeia a decisão de acesso", async ({ page }) => {
+  await page.goto("/ajustes#mcp");
+  const section = page.locator("#mcp");
+  await expect(section).toContainText("Deixa o Claude ler suas fichas de semana e mês, metas e lançamentos mascarados. Nada muda seus dados. Sono, chaves e senhas ficam de fora.");
+  await expect(section.getByRole("button", { name: "Deixar o Claude ler o TomorrowPath" })).toBeVisible();
+  await expect(page.locator("#integration-mcp").getByRole("link", { name: "Ver o acesso do Claude" })).toHaveAttribute("href", "#mcp");
+});
+
+for (const theme of ["Dia", "Noite"]) {
+  test(`MCP mostra e copia o comando inteiro (${theme})`, async ({ page }, info) => {
+    await page.goto("/ajustes#mcp");
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    const section = page.locator("#mcp");
+    await section.locator("button[aria-pressed]").click();
+    const command = section.locator("#mcp-command");
+    await expect(command).toHaveValue(mcpCommand);
+    expect(await command.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copiedCommand = text; } } }));
+    await section.getByRole("button", { name: "Copiar comando" }).click();
+    await expect(section.getByRole("status")).toHaveText("Comando copiado.");
+    await expect(page.locator("html")).toHaveAttribute("data-copied-command", mcpCommand);
+    expect((await new AxeBuilder({ page }).include("#mcp").analyze()).violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (info.project.name === "celular") {
+      const small = await section.locator("a, button, input, textarea, pre[tabindex]").evaluateAll(elements => elements.filter(el => {
+        const rect = el.getBoundingClientRect();
+        return el.checkVisibility() && (rect.width < 44 || rect.height < 44);
+      }).map(el => el.textContent));
+      expect(small).toEqual([]);
+    }
+    await section.screenshot({ path: info.outputPath(`mcp-${theme}.png`) });
+  });
+}
+
+test("MCP mantém o comando selecionável se a cópia falhar", async ({ page }) => {
+  await page.goto("/ajustes#mcp");
+  const section = page.locator("#mcp");
+  await section.locator("button[aria-pressed]").click();
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new DOMException("bloqueado", "NotAllowedError"); } } }));
+  await section.getByRole("button", { name: "Copiar comando" }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível copiar o comando. Selecione o texto e copie.");
+  await expect(section.locator("#mcp-command")).toHaveValue(mcpCommand);
+  await expect(section.getByRole("status")).toBeEmpty();
+  const command = section.getByLabel("Configurar no Claude Code");
+  await command.focus();
+  expect(await command.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(mcpCommand);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } }));
+  await section.getByRole("button", { name: "Copiar comando" }).click();
+  await expect(section.getByRole("status")).toHaveText("Comando copiado.");
+  await expect(section.getByRole("alert")).toHaveCount(0);
+});
+
+test("MCP mantém o foco e bloqueia pedidos duplicados enquanto salva", async ({ page }) => {
+  let finish = () => {};
+  const saving = new Promise<void>(resolve => { finish = resolve; });
+  let patches = 0;
+  await page.route("**/api/settings", async route => {
+    if (route.request().method() === "PATCH") {
+      patches++;
+      await saving;
+    }
+    await route.fallback();
+  });
+  await page.goto("/ajustes#mcp");
+  const toggle = page.locator("#mcp button[aria-pressed]");
+  try {
+    await toggle.focus();
+    await toggle.press("Space");
+    await expect(toggle).toHaveAttribute("aria-disabled", "true");
+    await expect(toggle).toBeFocused();
+    await toggle.press("Space");
+    expect(patches).toBe(1);
+  } finally {
+    finish();
+  }
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-disabled", "false");
+  await expect(toggle).toBeFocused();
+});
+
+test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    let first = true;
+    window.fetch = async (input, init) => {
+      if (first && input === "/api/settings" && init?.method === "PATCH") {
+        first = false;
+        return new Response(JSON.stringify({ code: "unavailable", message: "Tente de novo." }), { status: 503 });
+      }
+      return fetch(input, init);
+    };
+  });
+  await page.goto("/ajustes#mcp");
+  const section = page.locator("#mcp");
+  const toggle = section.locator("button[aria-pressed]");
+  await toggle.click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível salvar o ajuste. Tente de novo.");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(section.getByRole("alert")).toHaveCount(0);
+});

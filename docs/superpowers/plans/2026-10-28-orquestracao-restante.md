@@ -120,7 +120,7 @@ Ordem de subida das primeiras seis vagas: 1.9a, V-4, V-9, V-7, V-10 e 1.3. As de
 **Linha do plano:** V-4, inteira.
 **Ajustes à linha:** `ficha_do_mes` usa `get_month` da 1.9a quando ela estiver no `main`. Se a V-4 integrar antes, `ficha_do_mes` lê só fluxo, categorias, fatura e parcelas dos serviços da 1.8, e o estado do fechamento entra na Task 20 (V-6).
 **Interfaces:**
-- Produz: `core/reviews/sheets.py` com `week_sheet(conn, start: date) -> dict` e `month_sheet(conn, month: str) -> dict`, usados pela V-6 e pela X-4. Produz também o snapshot `tests/mcp/snapshots/tools_list.json`, da Review Focus 4.
+- Produz: `core/reviews/sheets.py` com `week_sheet(conn, start: date, *, today: date) -> dict` e `month_sheet(conn, month: str, *, today: date) -> dict` (data de referência injetada; sem relógio no `core`), usados pela V-6 e pela X-4. Produz também o snapshot `tests/mcp/snapshots/tools_list.json`, da Review Focus 4.
 
 ### Task 5: V-7 — OKX por API só leitura
 

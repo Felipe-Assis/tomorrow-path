@@ -57,8 +57,7 @@ def test_reactivate_purchase_checks_affected_months_atomically(
     with closing(get_conn(db_path)) as con, con:
         before_purchase = tuple(con.execute("SELECT * FROM installment_purchase").fetchone())
         before_rows = [tuple(r) for r in con.execute("SELECT * FROM installment ORDER BY id")]
-        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY, state TEXT)")
-        con.execute("INSERT INTO month_close VALUES(?, 'fechado')", (closed_month,))
+        con.execute("INSERT INTO month_close(month,state) VALUES(?, 'fechado')", (closed_month,))
     result = patch(client, url, {"expected_revision": 3, "cancelled": False}, 409)
     assert result["code"] == "month_closed"
     with closing(get_conn(db_path)) as con:
@@ -404,8 +403,7 @@ def test_suggestions_read_only_and_transfer_validation(client, db_path):
         409,
     )
     with closing(get_conn(db_path)) as con:
-        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY, state TEXT)")
-        con.execute("INSERT INTO month_close VALUES('2026-10', 'fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES('2026-10', 'fechado')")
         con.commit()
     response = client.delete(
         f"/api/money/transfers/{linked['id']}?expected_revision=1", headers=HEADERS
@@ -489,8 +487,7 @@ def test_reconcile_rejects_unknown_total_or_difference_and_closed_month(client, 
         client, f"/api/money/invoices/{inv['id']}", {"expected_revision": 1, "reconcile": True}, 409
     )
     with closing(get_conn(db_path)) as con:
-        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY, state TEXT)")
-        con.execute("INSERT INTO month_close VALUES('2026-10', 'fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES('2026-10', 'fechado')")
         con.commit()
     patch(
         client,
@@ -566,8 +563,7 @@ def test_reconciliation_is_invalidated_by_new_item_and_closed_month_rejects_edit
     view = client.get(f"/api/money/invoices/{inv['id']}").json()
     assert view["reconciled_at"] is None
     with closing(get_conn(db_path)) as con, con:
-        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY, state TEXT)")
-        con.execute("INSERT INTO month_close VALUES('2026-10', 'fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES('2026-10', 'fechado')")
     patch(
         client,
         f"/api/money/transactions/{item['id']}",
@@ -658,8 +654,7 @@ def test_november_payment_of_closed_october_invoice_needs_no_reopening(client, d
         ),
     )["transaction"]
     with closing(get_conn(db_path)) as con, con:
-        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY, state TEXT)")
-        con.execute("INSERT INTO month_close VALUES('2026-10', 'fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES('2026-10', 'fechado')")
     linked = transfer(client, out, kind="pagamento_fatura", invoice_id=inv["id"])
     assert client.get(f"/api/money/invoices/{inv['id']}").json()["payment_status"] == "paga"
     response = client.delete(
