@@ -45,7 +45,7 @@ def test_cobranca_duplicada_dentro_de_tres_dias(con):
     add(con, "2026-10", 7, 4490)
     [alert] = month_alerts(con, "2026-10")
     assert alert.kind == "cobranca_duplicada"
-    assert alert.message == "A Netflix cobrou duas vezes R$ 44,90, em 05/10 e 07/10."
+    assert alert.message == "Netflix cobrou duas vezes R$ 44,90, em 05/10 e 07/10."
 
 
 @pytest.mark.parametrize(
@@ -72,7 +72,7 @@ def test_assinatura_que_subiu(con):
     add(con, "2026-10", 5, 4490)
     [alert] = month_alerts(con, "2026-10")
     assert alert.kind == "assinatura_subiu"
-    assert alert.message == "A Netflix subiu de R$ 39,90 para R$ 44,90."
+    assert alert.message == "Netflix subiu de R$ 39,90 para R$ 44,90."
 
 
 def test_virada_de_ano_e_milhar(con):
@@ -80,7 +80,7 @@ def test_virada_de_ano_e_milhar(con):
     add(con, "2025-12", 5, 100000, "SPOTIFY")
     add(con, "2026-01", 5, 123456, "SPOTIFY")
     [alert] = month_alerts(con, "2026-01")
-    assert alert.message == "A Spotify subiu de R$ 1.000,00 para R$ 1.234,56."
+    assert alert.message == "Spotify subiu de R$ 1.000,00 para R$ 1.234,56."
 
 
 @pytest.mark.parametrize(

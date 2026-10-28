@@ -19,8 +19,8 @@ def _brl(cents: int) -> str:
 
 
 def _name(description: str) -> str:
-    # A descrição normalizada vem em caixa alta; "NETFLIX" vira "Netflix". O artigo é sempre "A",
-    # como no texto do V§6 6.2: o gênero do nome não dá para saber.
+    # A descrição normalizada vem em caixa alta; "NETFLIX" vira "Netflix". O texto não leva artigo
+    # ("Netflix subiu..."): o gênero do nome não dá para saber.
     return description.capitalize() if description.isupper() else description
 
 
@@ -59,7 +59,7 @@ def _duplicates(charges: list[sqlite3.Row]) -> list[MonthAlert]:
             alerts.append(
                 MonthAlert(
                     "cobranca_duplicada",
-                    f"A {name} cobrou duas vezes {_brl(row['cents'])},"
+                    f"{name} cobrou duas vezes {_brl(row['cents'])},"
                     f" em {_day(before['posted_on'])} e {_day(row['posted_on'])}.",
                 )
             )
@@ -87,7 +87,7 @@ def _raised(con: sqlite3.Connection, month: str, charges: list[sqlite3.Row]) -> 
         alerts.append(
             MonthAlert(
                 "assinatura_subiu",
-                f"A {name} subiu de {_brl(old)} para {_brl(cents)}.",
+                f"{name} subiu de {_brl(old)} para {_brl(cents)}.",
             )
         )
     return alerts
