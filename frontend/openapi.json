@@ -9008,6 +9008,429 @@
         }
       }
     },
+    "/api/time/band": {
+      "get": {
+        "tags": [
+          "pulseira"
+        ],
+        "summary": "Get Band",
+        "operationId": "get_band_api_time_band_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "pulseira"
+        ],
+        "summary": "Put Band",
+        "operationId": "put_band_api_time_band_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/time/band/read": {
+      "post": {
+        "tags": [
+          "pulseira"
+        ],
+        "summary": "Read Now",
+        "operationId": "read_now_api_time_band_read_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/time/band/batches/{batch_id}/undo": {
+      "post": {
+        "tags": [
+          "pulseira"
+        ],
+        "summary": "Undo",
+        "operationId": "undo_api_time_band_batches__batch_id__undo_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/rituals/today": {
       "get": {
         "tags": [
@@ -13144,7 +13567,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/BatchOut"
+                    "$ref": "#/components/schemas/app__models__imports__BatchOut"
                   },
                   "type": "array",
                   "title": "Response List Batches Api Imports Get"
@@ -13535,7 +13958,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchOut"
+                  "$ref": "#/components/schemas/app__models__imports__BatchOut"
                 }
               }
             }
@@ -13769,7 +14192,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchOut"
+                  "$ref": "#/components/schemas/app__models__imports__BatchOut"
                 }
               }
             }
@@ -15338,17 +15761,20 @@
         ],
         "title": "BackupOut"
       },
-      "BatchOut": {
+      "BandIn": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
           },
-          "account_id": {
-            "type": "integer",
-            "title": "Account Id"
-          },
-          "profile_id": {
+          "device_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -15357,24 +15783,19 @@
                 "type": "null"
               }
             ],
-            "title": "Profile Id"
-          },
-          "display_name": {
-            "type": "string",
-            "title": "Display Name"
-          },
-          "format": {
-            "$ref": "#/components/schemas/Source"
-          },
-          "parser_version": {
-            "type": "string",
-            "title": "Parser Version"
-          },
-          "namespace": {
-            "type": "string",
-            "title": "Namespace"
-          },
-          "period_key": {
+            "title": "Device Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder"
+        ],
+        "title": "BandIn"
+      },
+      "BandOut": {
+        "properties": {
+          "folder": {
             "anyOf": [
               {
                 "type": "string"
@@ -15383,23 +15804,9 @@
                 "type": "null"
               }
             ],
-            "title": "Period Key"
+            "title": "Folder"
           },
-          "competence_month": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Competence Month"
-          },
-          "state": {
-            "$ref": "#/components/schemas/BatchState"
-          },
-          "job_id": {
+          "device_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -15408,56 +15815,20 @@
                 "type": "null"
               }
             ],
-            "title": "Job Id"
+            "title": "Device Id"
           },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
+          "devices_seen": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Devices Seen"
           },
-          "row_count": {
-            "type": "integer",
-            "title": "Row Count"
-          },
-          "created_count": {
-            "type": "integer",
-            "title": "Created Count"
-          },
-          "linked_count": {
-            "type": "integer",
-            "title": "Linked Count"
-          },
-          "changed_count": {
-            "type": "integer",
-            "title": "Changed Count"
-          },
-          "ignored_count": {
-            "type": "integer",
-            "title": "Ignored Count"
-          },
-          "pending_count": {
-            "type": "integer",
-            "title": "Pending Count"
-          },
-          "sum_cents": {
-            "type": "integer",
-            "title": "Sum Cents"
-          },
-          "can_undo": {
-            "type": "boolean",
-            "title": "Can Undo"
-          },
-          "created_at": {
+          "status": {
             "type": "string",
-            "title": "Created At"
+            "title": "Status"
           },
-          "committed_at": {
+          "last_success_at": {
             "anyOf": [
               {
                 "type": "string"
@@ -15466,9 +15837,9 @@
                 "type": "null"
               }
             ],
-            "title": "Committed At"
+            "title": "Last Success At"
           },
-          "undo_at": {
+          "last_error_code": {
             "anyOf": [
               {
                 "type": "string"
@@ -15477,46 +15848,47 @@
                 "type": "null"
               }
             ],
-            "title": "Undo At"
+            "title": "Last Error Code"
           },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
+          "unreadable_file_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreadable File Date"
+          },
+          "last_batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__services__time__sleep_import__BatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "id",
-          "account_id",
-          "profile_id",
-          "display_name",
-          "format",
-          "parser_version",
-          "namespace",
-          "period_key",
-          "competence_month",
-          "state",
-          "job_id",
-          "error_code",
-          "row_count",
-          "created_count",
-          "linked_count",
-          "changed_count",
-          "ignored_count",
-          "pending_count",
-          "sum_cents",
-          "can_undo",
-          "created_at",
-          "committed_at",
-          "undo_at",
-          "revision"
+          "folder",
+          "device_id",
+          "devices_seen",
+          "status",
+          "last_success_at",
+          "last_error_code",
+          "unreadable_file_date",
+          "last_batch"
         ],
-        "title": "BatchOut"
+        "title": "BandOut"
       },
       "BatchPreview": {
         "properties": {
           "batch": {
-            "$ref": "#/components/schemas/BatchOut"
+            "$ref": "#/components/schemas/app__models__imports__BatchOut"
           },
           "rows": {
             "items": {
@@ -27425,6 +27797,181 @@
         ],
         "title": "WeekView"
       },
+      "app__models__imports__BatchOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "format": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "parser_version": {
+            "type": "string",
+            "title": "Parser Version"
+          },
+          "namespace": {
+            "type": "string",
+            "title": "Namespace"
+          },
+          "period_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Key"
+          },
+          "competence_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competence Month"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BatchState"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "created_count": {
+            "type": "integer",
+            "title": "Created Count"
+          },
+          "linked_count": {
+            "type": "integer",
+            "title": "Linked Count"
+          },
+          "changed_count": {
+            "type": "integer",
+            "title": "Changed Count"
+          },
+          "ignored_count": {
+            "type": "integer",
+            "title": "Ignored Count"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "sum_cents": {
+            "type": "integer",
+            "title": "Sum Cents"
+          },
+          "can_undo": {
+            "type": "boolean",
+            "title": "Can Undo"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "committed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed At"
+          },
+          "undo_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo At"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "profile_id",
+          "display_name",
+          "format",
+          "parser_version",
+          "namespace",
+          "period_key",
+          "competence_month",
+          "state",
+          "job_id",
+          "error_code",
+          "row_count",
+          "created_count",
+          "linked_count",
+          "changed_count",
+          "ignored_count",
+          "pending_count",
+          "sum_cents",
+          "can_undo",
+          "created_at",
+          "committed_at",
+          "undo_at",
+          "revision"
+        ],
+        "title": "BatchOut"
+      },
       "app__services__rituals__day_close__Decision": {
         "properties": {
           "task_id": {
@@ -27469,6 +28016,29 @@
           "action"
         ],
         "title": "Decision"
+      },
+      "app__services__time__sleep_import__BatchOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "night_count": {
+            "type": "integer",
+            "title": "Night Count"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "night_count",
+          "created_at"
+        ],
+        "title": "BatchOut"
       },
       "core__imports__dedup__Decision": {
         "type": "string",

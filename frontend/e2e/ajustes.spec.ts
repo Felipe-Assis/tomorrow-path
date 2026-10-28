@@ -86,6 +86,27 @@ test("trilho automático anuncia a barra recolhida em 768 px", async ({ page }, 
   await expect(collapse).toBeFocused();
 });
 
+test("Pulseira abre pelo sumário, guarda a pasta e mostra o arquivo que não deu para ler", async ({ page }) => {
+  let band = { folder: null as string | null, device_id: null as number | null, devices_seen: [] as number[], status: "desligada", last_success_at: null as string | null, last_error_code: null as string | null, unreadable_file_date: null as string | null, last_batch: null };
+  await page.route("**/api/time/band**", async route => {
+    const request = route.request();
+    if (request.method() === "PUT") band = { ...band, ...request.postDataJSON(), status: "atrasada" };
+    if (request.url().endsWith("/read")) band = { ...band, status: "erro", last_error_code: "invalid_response", unreadable_file_date: "2026-10-25" };
+    await route.fulfill({ json: band });
+  });
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Pulseira", exact: true }).click();
+  await expect(page).toHaveURL(/#pulseira$/);
+  await expect(page.getByRole("heading", { name: "Pulseira", level: 2 })).toBeVisible();
+  await page.getByLabel("Pasta do Gadgetbridge").fill("C:/Sync/Gadgetbridge-export");
+  const saved = page.waitForRequest(r => r.url().endsWith("/api/time/band") && r.method() === "PUT");
+  await page.getByRole("button", { name: "Salvar pulseira" }).click();
+  expect((await saved).postDataJSON()).toEqual({ folder: "C:/Sync/Gadgetbridge-export", device_id: null });
+  await page.getByRole("button", { name: "Ler agora" }).click();
+  await expect(page.getByText("Não consegui ler o arquivo do Gadgetbridge de 25/10. As noites continuam pelo registro manual.")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 for (const theme of ["Dia", "Noite"]) {
   test(`Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque (${theme})`, async ({ page }, info) => {
     await page.goto("/ajustes");
@@ -93,7 +114,7 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
-    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(4);
+    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(3);
     await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
