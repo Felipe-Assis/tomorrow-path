@@ -7,16 +7,9 @@ requisitos. Adaptado em 26/10/2026 do contrato do Gaming Room (lido sem alterar)
 
 ## O que é seu e o que não é
 
-Pela política de modelos (`global-constraints.md` §1), o Codex `gpt-6-astra` high pega:
-
-- leitores de arquivo com fixture (OFX, CSV/XLSX por banco, Relatório Consolidado da B3, CSVs da OKX);
-- CRUD e regras descritas por inteiro no spec;
-- cliente HTTP com spec fechado (Open-Meteo, Tiingo, PTAX, OKX só leitura);
-- telas de área que seguem `ui-kit.html` e o `MASTER.md`, quando o spec manda;
-- verificação (rodar o gate e colar a saída), em WP que você não implementou.
-
-Não é seu, mesmo que pareça simples: texto novo da interface, composição visual de tela de ritual,
-regra de dinheiro ou deduplicação sem fixture pronta, segurança da borda. Se o WP pedir um desses
+A política de modelos em vigor é a de `global-constraints.md` §1 (28/10/2026). O spec do WP diz
+por que ele caiu com você. Mesmo assim, não é seu decidir sozinho: texto novo da interface,
+composição visual de tela de ritual, regra de dinheiro sem fixture pronta. Se o WP pedir um desses
 julgamentos, pergunte ao orquestrador.
 
 ## Leia antes de começar
@@ -30,7 +23,7 @@ julgamentos, pergunte ao orquestrador.
 
 ## Onde trabalhar
 
-- Só na worktree do spec (padrão `C:/Users/Felipe/Documents/GitHub/tomorrow-path.worktrees/wp-<id>`,
+- Só na worktree do spec (padrão `C:/Users/Felipe/Documents/GitHub/tomorrow-path-wp/<id>-<slug>`,
   branch `wp/<id>-<slug>`). Nunca edite o checkout principal, exceto o seu relatório. Nunca mexa no
   `main`, não crie tag, **não faça push**.
 - Toque só os arquivos do campo "pode tocar" do WP. Precisa de outro? Pergunte antes.
