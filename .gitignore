@@ -8,6 +8,8 @@ dados-reais/
 extratos/
 *.ofx
 *.qfx
+# Fixtures sintéticas do leitor OFX (1.3), conferidas pelo teste de privacidade.
+!tests/fixtures/ofx/*.ofx
 
 # Banco local e cópias do app (quando existir)
 *.db

@@ -1,0 +1,34 @@
+{
+  "conta-sgml-1252.ofx": {
+    "contagem": 6,
+    "soma_centavos": 381406,
+    "saldo_final_centavos": 481406,
+    "namespace": "ofx:077",
+    "primeira_descricao": "CAFÉ DA PRAÇA",
+    "primeira_data": "2026-09-02"
+  },
+  "conta-virgula-mista.ofx": {
+    "contagem": 6,
+    "soma_centavos": 341483,
+    "saldo_final_centavos": 541483,
+    "namespace": "ofx:237",
+    "primeira_descricao": "SAQUE CAIXA",
+    "primeira_data": "2026-09-03"
+  },
+  "conta-xml-utf8.ofx": {
+    "contagem": 3,
+    "soma_centavos": 1500,
+    "saldo_final_centavos": 10000,
+    "namespace": "ofx:260",
+    "primeira_descricao": "AÇAÍ",
+    "primeira_data": "2026-09-01"
+  },
+  "cartao-sgml.ofx": {
+    "contagem": 4,
+    "soma_centavos": 85000,
+    "saldo_final_centavos": -123456,
+    "namespace": "ofx:cartao",
+    "primeira_descricao": "COMPRA PARC 02/03 LOJA TESTE",
+    "primeira_data": "2026-08-05"
+  }
+}
