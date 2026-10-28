@@ -96,3 +96,4 @@ Pendências abertas:
 - O computador reiniciou no meio da onda C; os workers foram retomados do estado em disco, sem perda.
 - Para o dono apagar à mão: D:\tomorrow-path-tmp\V-3-ano (temporário de teste da V-3; a remoção automática foi bloqueada pela checagem de segurança).
 - X-2 e X-14 integradas (migrações 31 benchmarks e 32 coingecko); gate do main verde completo.
+- V-5 integrada: alertas gravados no snapshot ao fechar (mês fechado só muda ao reabrir), texto sem artigo. Gate do main verde completo. Corrigido no main o teste que achava '500' num timestamp .500Z.
