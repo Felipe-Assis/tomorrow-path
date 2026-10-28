@@ -319,6 +319,6 @@ def test_archived_account_is_excluded_from_entire_comparison(con, archived):
     assert result.cdi_cents == 101000
     assert result.ipca_cents == 100000
     assert Decimal(result.time_weighted_pct) == 0
-    # An incomplete history in an excluded account cannot invalidate the active portfolio.
+    # O histórico incompleto de uma conta excluída não invalida a carteira ativa.
     con.execute("UPDATE position SET as_of='2025-12-30' WHERE account_id=101")
     assert benchmarks.compare(con, START, date(2026, 1, 4)).cdi_cents == 101000

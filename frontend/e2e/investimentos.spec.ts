@@ -52,8 +52,9 @@ test("carteira do dia, fontes, reserva e staking separados", async ({ page }) =>
   await expect(page.getByRole("region", { name: "Cripto na OKX", exact: true })).toContainText("214,60");
   await expect(page.getByText(/arquivo da B3, posição de 23\/10/).first()).toBeVisible();
   await expect(page.getByText(/à mão, 09\/09/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Comparado com o CDI e a inflação", exact: true })).toBeVisible();
   const text = await page.locator("main").innerText();
-  expect(text).not.toMatch(/\b(aporte|rentabilidade|recomendação|rebalancear|IR|DARF|ranking|CDI|inflação)\b|cotação ao vivo/i);
+  expect(text).not.toMatch(/\b(aporte|rentabilidade|recomendação|rebalancear|IR|DARF|ranking)\b|cotação ao vivo/i);
   await page.getByText("Ver em tabela", { exact: true }).click();
   await expect(page.getByRole("table")).toContainText("65.800,00");
   await expect(page.getByRole("table")).toContainText("88.684,72");

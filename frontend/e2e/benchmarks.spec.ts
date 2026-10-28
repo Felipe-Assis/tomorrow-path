@@ -139,11 +139,20 @@ test("percentual ausente explica o que falta e quando aparece", async ({ page })
 });
 
 test("comparação carrega e permite tentar de novo depois de falha", async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await fetch(input, init);
+      return response.headers.get("x-mock-status") === "503"
+        ? new Response(await response.text(), { status: 503, headers: { "Content-Type": "application/json" } })
+        : response;
+    };
+  });
   let release!: () => void;
   const waiting = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/api/investments/benchmarks", async route => {
     await waiting;
-    await route.fulfill({ status: 503, json: { code: "unavailable", message: "Indisponível" } });
+    await route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Indisponível" } });
   });
   await page.goto("/dinheiro/investimentos");
   const card = page.getByRole("region", { name: "Comparado com o CDI e a inflação", exact: true });
