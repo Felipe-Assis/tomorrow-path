@@ -331,6 +331,7 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /money/category-rules` | Regras ordenadas — F-16. |
 | `POST /money/category-rules` | Cria regra aprovada a partir de correção — F-16. |
 | `PATCH /money/category-rules/{id}` | Altera/desativa regra — F-16. |
+| `GET /money/category-rules/coverage?month=` | Percentual de lançamentos do mês que receberam categoria por regra, sem toque — F-16. |
 | `POST /money/category-rules/preview` | Simula alcance sem gravar categoria — F-16. |
 | `POST /money/category-rules/apply` | Aplica regra aos IDs pendentes aprovados — F-16. |
 | `GET /money/limits?month=` | Limites e consumo sem transferências — F-18. |
@@ -423,6 +424,9 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `POST /lists/{id}/items` | Adiciona item ao escopo — F-33. |
 | `PATCH /lists/{id}/items/{item_id}` | Edita progresso, estado ou ordem — F-33. |
 | `DELETE /lists/{id}/items/{item_id}` | Remove item após aviso da mudança de denominador — F-33. |
+| `POST /lists/{id}/import/preview`, `POST /lists/{id}/import` e `DELETE /lists/{id}/import/{batch}` | Importa itens de lista de um arquivo do Letterboxd, do IMDb ou do Trakt, com prévia e desfazer (X-8) — F-33. |
+| `GET /time/band` e `PUT /time/band` | Pasta do Gadgetbridge e aparelho escolhido; a pasta é validada como texto local (V-10) — F-25, F-63. |
+| `POST /time/band/read` e `POST /time/band/batches/{id}/undo` | Lê as noites da cópia do banco do Gadgetbridge e desfaz um lote; o registro manual vence — F-25, F-63. |
 | `GET /rooms` | Portas, disponibilidade e última consulta — F-34. |
 | `GET /rooms/{room}/summary?year=` | Resumo validado do cache com leitor configurado — F-35. |
 | `POST /rooms/{room}/refresh` | Busca apenas endpoint de resumo fixo — F-34, F-35. |
