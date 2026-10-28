@@ -6,7 +6,7 @@ como respostas privadas da revisão e sono, entrem no contrato MCP sem uma decis
 
 import sqlite3
 from dataclasses import asdict
-from datetime import date, timedelta
+from datetime import date
 from typing import Any
 
 from app.services.money.installments import list_installments
@@ -18,9 +18,9 @@ from core.money.flow import category_consumption
 from core.money.types import ReviewState, TransactionKind
 
 
-def week_sheet(conn: sqlite3.Connection, start: date) -> dict[str, Any]:
-    sheet = build_sheet(conn, start, start + timedelta(days=6), None).model_dump(mode="json")
-    return {
+def week_sheet(conn: sqlite3.Connection, start: date, *, today: date) -> dict[str, Any]:
+    sheet = build_sheet(conn, start, today, None).model_dump(mode="json")
+    result = {
         key: sheet[key]
         for key in (
             "start",
@@ -37,12 +37,23 @@ def week_sheet(conn: sqlite3.Connection, start: date) -> dict[str, Any]:
             "over_limit",
             "habits",
             "goals",
-            "upcoming",
         )
     }
+    # Nomes de contas e de contas fixas podem conter identificação pessoal.
+    result["upcoming"] = [
+        {
+            "on": item["on"],
+            "kind": item["kind"],
+            "name": "Fatura do cartão" if item["kind"].startswith("fatura_") else "Conta fixa",
+            "amount_cents": item["amount_cents"],
+            "month": item["month"],
+        }
+        for item in sheet["upcoming"]
+    ]
+    return result
 
 
-def month_sheet(conn: sqlite3.Connection, month: str) -> dict[str, Any]:
+def month_sheet(conn: sqlite3.Connection, month: str, *, today: date) -> dict[str, Any]:
     # month_date também recusa meses impossíveis; o MCP valida antes de chegar aqui.
     month_date(month, 1)
     limits = month_limits(conn, month)
@@ -53,7 +64,8 @@ def month_sheet(conn: sqlite3.Connection, month: str) -> dict[str, Any]:
         "fluxo": limits.flow.model_dump(mode="json"),
         "categorias": category_sheet(conn, month)["categorias"],
         "metas": [
-            asdict(item) for item in _goals(conn, month_date(month, 31), month_date(month, 1, 1))
+            asdict(item)
+            for item in _goals(conn, min(today, month_date(month, 31)), month_date(month, 1, 1))
         ],
         "faturas": invoices,
         "parcelas": [
@@ -114,6 +126,7 @@ def category_sheet(conn: sqlite3.Connection, month: str) -> dict[str, Any]:
                 {
                     "categoria": row["name"],
                     "total_cents": flow.saidas_cents,
+                    "pendente_cents": flow.saidas_pendentes_cents,
                     "limite_cents": limit.limit_cents if limit else None,
                     "excedido_cents": limit.exceeded_cents if limit else None,
                 }

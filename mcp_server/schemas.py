@@ -1,6 +1,8 @@
 """Schemas de saída das consultas MCP; campos internos nunca são inferidos do SQLite."""
 
-from typing import Any, NotRequired, TypedDict
+from typing import Annotated, Any, NotRequired, TypedDict
+
+from pydantic import Field
 
 
 class Day(TypedDict):
@@ -15,9 +17,23 @@ class Tasks(TypedDict):
     tarefas: list[dict[str, Any]]
 
 
+class Category(TypedDict):
+    categoria: str
+    total_cents: Annotated[
+        int, Field(description="Saídas revisadas, sem incluir valores pendentes.")
+    ]
+    pendente_cents: int
+    limite_cents: int | None
+    excedido_cents: int | None
+    total_formatado: NotRequired[str]
+    pendente_formatado: NotRequired[str]
+    limite_formatado: NotRequired[str]
+    excedido_formatado: NotRequired[str]
+
+
 class Categories(TypedDict):
     mes: str
-    categorias: list[dict[str, Any]]
+    categorias: list[Category]
     motivo: NotRequired[str]
 
 
@@ -74,7 +90,7 @@ class Week(TypedDict):
 class Month(TypedDict):
     mes: str
     fluxo: dict[str, Any]
-    categorias: list[dict[str, Any]]
+    categorias: list[Category]
     metas: list[dict[str, Any]]
     faturas: list[dict[str, Any]]
     parcelas: list[dict[str, Any]]

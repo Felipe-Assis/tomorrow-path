@@ -186,7 +186,7 @@ def query(
     if name == "parcelas_futuras":
         return future_installments(conn, today.strftime("%Y-%m"))
     if name == "fluxo_do_mes":
-        return {"mes": args["mes"], "fluxo": month_sheet(conn, args["mes"])["fluxo"]}
+        return {"mes": args["mes"], "fluxo": month_sheet(conn, args["mes"], today=today)["fluxo"]}
     if name == "metas_ativas":
         return goals(conn, today, args.get("area"))
     if name == "habitos":
@@ -194,9 +194,9 @@ def query(
     if name == "salas_agora":
         return rooms(conn, now)
     if name == "ficha_da_semana":
-        return week_sheet(conn, date.fromisoformat(args["inicio"]))
+        return week_sheet(conn, date.fromisoformat(args["inicio"]), today=today)
     if name == "ficha_do_mes":
-        return month_sheet(conn, args["mes"])
+        return month_sheet(conn, args["mes"], today=today)
     if name == "agenda_da_semana":
         start = date.fromisoformat(args["inicio"])
         return {

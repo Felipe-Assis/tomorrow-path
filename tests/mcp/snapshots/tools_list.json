@@ -3,6 +3,7 @@
     "name": "agenda_do_dia",
     "description": "Agenda do dia e capacidade, indicando cobertura ausente.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "data": {
           "anyOf": [
@@ -17,8 +18,7 @@
           "title": "Data"
         }
       },
-      "title": "agenda_do_diaArguments",
-      "type": "object"
+      "title": "agenda_do_diaArguments"
     },
     "outputSchema": {
       "properties": {
@@ -75,6 +75,7 @@
     "name": "tarefas_abertas",
     "description": "Tarefas abertas com área, data e estimativa.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "ate": {
           "anyOf": [
@@ -89,8 +90,7 @@
           "title": "Ate"
         }
       },
-      "title": "tarefas_abertasArguments",
-      "type": "object"
+      "title": "tarefas_abertasArguments"
     },
     "outputSchema": {
       "properties": {
@@ -119,6 +119,7 @@
     "name": "gastos_por_categoria",
     "description": "Saídas por categoria, limites e excedentes em centavos BRL.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "mes": {
           "title": "Mes",
@@ -128,10 +129,75 @@
       "required": [
         "mes"
       ],
-      "title": "gastos_por_categoriaArguments",
-      "type": "object"
+      "title": "gastos_por_categoriaArguments"
     },
     "outputSchema": {
+      "$defs": {
+        "Category": {
+          "properties": {
+            "categoria": {
+              "title": "Categoria",
+              "type": "string"
+            },
+            "total_cents": {
+              "description": "Saídas revisadas, sem incluir valores pendentes.",
+              "title": "Total Cents",
+              "type": "integer"
+            },
+            "pendente_cents": {
+              "title": "Pendente Cents",
+              "type": "integer"
+            },
+            "limite_cents": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limite Cents"
+            },
+            "excedido_cents": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Excedido Cents"
+            },
+            "total_formatado": {
+              "title": "Total Formatado",
+              "type": "string"
+            },
+            "pendente_formatado": {
+              "title": "Pendente Formatado",
+              "type": "string"
+            },
+            "limite_formatado": {
+              "title": "Limite Formatado",
+              "type": "string"
+            },
+            "excedido_formatado": {
+              "title": "Excedido Formatado",
+              "type": "string"
+            }
+          },
+          "required": [
+            "categoria",
+            "total_cents",
+            "pendente_cents",
+            "limite_cents",
+            "excedido_cents"
+          ],
+          "title": "Category",
+          "type": "object"
+        }
+      },
       "properties": {
         "mes": {
           "title": "Mes",
@@ -139,8 +205,7 @@
         },
         "categorias": {
           "items": {
-            "additionalProperties": true,
-            "type": "object"
+            "$ref": "#/$defs/Category"
           },
           "title": "Categorias",
           "type": "array"
@@ -167,6 +232,7 @@
     "name": "lancamentos",
     "description": "Até 50 lançamentos mascarados; sem contas, cartões ou identificadores.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "mes": {
           "title": "Mes",
@@ -207,8 +273,7 @@
       "required": [
         "mes"
       ],
-      "title": "lancamentosArguments",
-      "type": "object"
+      "title": "lancamentosArguments"
     },
     "outputSchema": {
       "properties": {
@@ -246,6 +311,7 @@
     "name": "fatura_atual",
     "description": "Totais e datas da fatura mais recente, sem dados do cartão.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "cartao": {
           "anyOf": [
@@ -260,8 +326,7 @@
           "title": "Cartao"
         }
       },
-      "title": "fatura_atualArguments",
-      "type": "object"
+      "title": "fatura_atualArguments"
     },
     "outputSchema": {
       "properties": {
@@ -290,9 +355,9 @@
     "name": "parcelas_futuras",
     "description": "Compromissos parcelados agrupados por mês até o fim.",
     "inputSchema": {
+      "type": "object",
       "properties": {},
-      "title": "parcelas_futurasArguments",
-      "type": "object"
+      "title": "parcelas_futurasArguments"
     },
     "outputSchema": {
       "properties": {
@@ -321,6 +386,7 @@
     "name": "fluxo_do_mes",
     "description": "Entradas, saídas e sobra do mês, sem transferências próprias.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "mes": {
           "title": "Mes",
@@ -330,8 +396,7 @@
       "required": [
         "mes"
       ],
-      "title": "fluxo_do_mesArguments",
-      "type": "object"
+      "title": "fluxo_do_mesArguments"
     },
     "outputSchema": {
       "properties": {
@@ -366,6 +431,7 @@
     "name": "metas_ativas",
     "description": "Metas ativas com progresso, ritmo, unidade e custos.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "area": {
           "anyOf": [
@@ -380,8 +446,7 @@
           "title": "Area"
         }
       },
-      "title": "metas_ativasArguments",
-      "type": "object"
+      "title": "metas_ativasArguments"
     },
     "outputSchema": {
       "properties": {
@@ -410,9 +475,9 @@
     "name": "habitos",
     "description": "Força e pausa dos hábitos, sem registros privados.",
     "inputSchema": {
+      "type": "object",
       "properties": {},
-      "title": "habitosArguments",
-      "type": "object"
+      "title": "habitosArguments"
     },
     "outputSchema": {
       "properties": {
@@ -441,9 +506,9 @@
     "name": "salas_agora",
     "description": "Última leitura do cache das salas, sem chamar a rede.",
     "inputSchema": {
+      "type": "object",
       "properties": {},
-      "title": "salas_agoraArguments",
-      "type": "object"
+      "title": "salas_agoraArguments"
     },
     "outputSchema": {
       "properties": {
@@ -472,6 +537,7 @@
     "name": "ficha_da_semana",
     "description": "Ficha agregada da semana iniciada na segunda-feira.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "inicio": {
           "title": "Inicio",
@@ -481,8 +547,7 @@
       "required": [
         "inicio"
       ],
-      "title": "ficha_da_semanaArguments",
-      "type": "object"
+      "title": "ficha_da_semanaArguments"
     },
     "outputSchema": {
       "properties": {
@@ -597,6 +662,7 @@
     "name": "ficha_do_mes",
     "description": "Ficha agregada do mês, sem diário, sono ou respostas da revisão.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "mes": {
           "title": "Mes",
@@ -606,10 +672,75 @@
       "required": [
         "mes"
       ],
-      "title": "ficha_do_mesArguments",
-      "type": "object"
+      "title": "ficha_do_mesArguments"
     },
     "outputSchema": {
+      "$defs": {
+        "Category": {
+          "properties": {
+            "categoria": {
+              "title": "Categoria",
+              "type": "string"
+            },
+            "total_cents": {
+              "description": "Saídas revisadas, sem incluir valores pendentes.",
+              "title": "Total Cents",
+              "type": "integer"
+            },
+            "pendente_cents": {
+              "title": "Pendente Cents",
+              "type": "integer"
+            },
+            "limite_cents": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limite Cents"
+            },
+            "excedido_cents": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Excedido Cents"
+            },
+            "total_formatado": {
+              "title": "Total Formatado",
+              "type": "string"
+            },
+            "pendente_formatado": {
+              "title": "Pendente Formatado",
+              "type": "string"
+            },
+            "limite_formatado": {
+              "title": "Limite Formatado",
+              "type": "string"
+            },
+            "excedido_formatado": {
+              "title": "Excedido Formatado",
+              "type": "string"
+            }
+          },
+          "required": [
+            "categoria",
+            "total_cents",
+            "pendente_cents",
+            "limite_cents",
+            "excedido_cents"
+          ],
+          "title": "Category",
+          "type": "object"
+        }
+      },
       "properties": {
         "mes": {
           "title": "Mes",
@@ -622,8 +753,7 @@
         },
         "categorias": {
           "items": {
-            "additionalProperties": true,
-            "type": "object"
+            "$ref": "#/$defs/Category"
           },
           "title": "Categorias",
           "type": "array"
@@ -678,6 +808,7 @@
     "name": "agenda_da_semana",
     "description": "Agenda e tarefas de sete dias a partir da segunda-feira informada.",
     "inputSchema": {
+      "type": "object",
       "properties": {
         "inicio": {
           "title": "Inicio",
@@ -687,8 +818,7 @@
       "required": [
         "inicio"
       ],
-      "title": "agenda_da_semanaArguments",
-      "type": "object"
+      "title": "agenda_da_semanaArguments"
     },
     "outputSchema": {
       "$defs": {

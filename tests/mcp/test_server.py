@@ -76,12 +76,14 @@ def test_sheets_match_screen_without_private_fields(database):
 
     with closing(get_conn(database)) as con:
         start = date(2026, 10, 19)
-        weekly = week_sheet(con, start)
+        today = date(2026, 10, 25)
+        weekly = week_sheet(con, start, today=today)
         assert weekly["done_count"] == build_sheet(con, start, date(2026, 10, 25), None).done_count
         assert (
-            month_sheet(con, "2026-10")["fluxo"] == month_limits(con, "2026-10").flow.model_dump()
+            month_sheet(con, "2026-10", today=today)["fluxo"]
+            == month_limits(con, "2026-10").flow.model_dump()
         )
-        text = json.dumps(weekly) + json.dumps(month_sheet(con, "2026-10"))
+        text = json.dumps(weekly) + json.dumps(month_sheet(con, "2026-10", today=today))
         for forbidden in ("sleep", "night", "answers", "diary", "mood", "pluggy", "lastfm"):
             assert forbidden not in text
 
