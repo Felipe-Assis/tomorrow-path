@@ -338,9 +338,8 @@ def test_card_bill_competence_and_installment_use_common_import_path(api):
 
 def test_upgrade_keeps_previous_import_and_foreign_keys(tmp_path):
     path = tmp_path / "upgrade.db"
-    previous = [
-        (n, f.read_text(encoding="utf-8")) for n, f in _MIGRATIONS if f.name != "pluggy.sql"
-    ]
+    version = next(n for n, f in _MIGRATIONS if f.name == "pluggy.sql")
+    previous = [(n, f.read_text(encoding="utf-8")) for n, f in _MIGRATIONS if n < version]
     init_db(path, migrations=previous)
     with closing(get_conn(path)) as con, con:
         con.execute(

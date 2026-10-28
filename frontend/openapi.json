@@ -12536,6 +12536,121 @@
         }
       }
     },
+    "/api/goals/portfolio/allocation": {
+      "put": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Put Allocation",
+        "operationId": "put_allocation_api_goals_portfolio_allocation_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairAllocation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PortfolioOut"
+                  },
+                  "type": "array",
+                  "title": "Response Put Allocation Api Goals Portfolio Allocation Put"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/goals/areas": {
       "get": {
         "tags": [
@@ -18251,6 +18366,100 @@
         ],
         "title": "AgendaEvent",
         "description": "Evento com hora vindo da agenda; a 2.1 entrega os do Google já sem cancelados e recusados."
+      },
+      "Allocation-Input": {
+        "properties": {
+          "goal_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Goal Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Fraction",
+            "decimal_places": 6,
+            "gt": 0,
+            "le": 1,
+            "max_digits": 7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "goal_id",
+          "expected_revision",
+          "fraction"
+        ],
+        "title": "Allocation"
+      },
+      "Allocation-Output": {
+        "properties": {
+          "goal_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Goal Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "fraction": {
+            "type": "string",
+            "title": "Fraction",
+            "decimal_places": 6,
+            "gt": 0,
+            "le": 1,
+            "max_digits": 7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "goal_id",
+          "expected_revision",
+          "fraction"
+        ],
+        "title": "Allocation"
+      },
+      "AllocationRevision": {
+        "properties": {
+          "goal_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Goal Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "goal_id",
+          "expected_revision"
+        ],
+        "title": "AllocationRevision"
       },
       "ApiError": {
         "properties": {
@@ -24228,6 +24437,14 @@
             "title": "Role",
             "default": "apoio"
           },
+          "fraction": {
+            "type": "string",
+            "title": "Fraction",
+            "default": "1",
+            "decimal_places": 6,
+            "ge": 0,
+            "max_digits": 24
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -24415,6 +24632,21 @@
             ],
             "title": "Role",
             "default": "apoio"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Fraction",
+            "default": "1",
+            "decimal_places": 6,
+            "ge": 0,
+            "max_digits": 24
           }
         },
         "additionalProperties": false,
@@ -26889,7 +27121,7 @@
         ],
         "title": "PaceResult"
       },
-      "Pair": {
+      "PairAllocation": {
         "properties": {
           "account_id": {
             "type": "integer",
@@ -26902,15 +27134,32 @@
             "maximum": 9007199254740991.0,
             "minimum": 1.0,
             "title": "Asset Id"
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/Allocation-Input"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Allocations"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationRevision"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "account_id",
-          "asset_id"
+          "asset_id",
+          "allocations"
         ],
-        "title": "Pair"
+        "title": "PairAllocation"
       },
       "PauseCreate": {
         "properties": {
@@ -27259,6 +27508,18 @@
               }
             ],
             "title": "Primary Goal Id"
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/Allocation-Output"
+            },
+            "type": "array",
+            "title": "Allocations"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -27376,7 +27637,7 @@
           },
           "pairs": {
             "items": {
-              "$ref": "#/components/schemas/Pair"
+              "$ref": "#/components/schemas/SelectedPair-Output"
             },
             "type": "array",
             "title": "Pairs"
@@ -27419,7 +27680,7 @@
           },
           "pairs": {
             "items": {
-              "$ref": "#/components/schemas/Pair"
+              "$ref": "#/components/schemas/SelectedPair-Input"
             },
             "type": "array",
             "maxItems": 200,
@@ -29343,6 +29604,77 @@
           "offset"
         ],
         "title": "RulePreviewOut"
+      },
+      "SelectedPair-Input": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Asset Id"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Fraction",
+            "default": "1",
+            "decimal_places": 6,
+            "gt": 0,
+            "le": 1,
+            "max_digits": 7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id"
+        ],
+        "title": "SelectedPair"
+      },
+      "SelectedPair-Output": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Account Id"
+          },
+          "asset_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Asset Id"
+          },
+          "fraction": {
+            "type": "string",
+            "title": "Fraction",
+            "default": "1",
+            "decimal_places": 6,
+            "gt": 0,
+            "le": 1,
+            "max_digits": 7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "asset_id"
+        ],
+        "title": "SelectedPair"
       },
       "SettingsOut": {
         "properties": {

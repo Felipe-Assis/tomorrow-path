@@ -25,7 +25,12 @@ class _PrivateRequests(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         # O INFO do HTTPX inclui a URL completa, com IDs externos e cursores.
         args = record.args if isinstance(record.args, tuple) else ()
-        return not any(isinstance(arg, httpx.URL) and arg.host == "api.pluggy.ai" for arg in args)
+        # Outros filtros (ex.: alpha_vantage) podem ter trocado o httpx.URL por texto antes deste.
+        return not any(
+            httpx.URL(str(arg)).host == "api.pluggy.ai"
+            for arg in args
+            if isinstance(arg, (str, httpx.URL)) and "pluggy" in str(arg)
+        )
 
 
 logging.getLogger("httpx").addFilter(_PrivateRequests())

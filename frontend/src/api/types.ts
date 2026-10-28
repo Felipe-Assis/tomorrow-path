@@ -1437,6 +1437,23 @@ export interface paths {
         patch: operations["update_pause_api_pauses__pause_id__patch"];
         trace?: never;
     };
+    "/api/goals/portfolio/allocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Allocation */
+        put: operations["put_allocation_api_goals_portfolio_allocation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/goals/areas": {
         parameters: {
             query?: never;
@@ -2193,6 +2210,31 @@ export interface components {
              * @default false
              */
             transparent: boolean;
+        };
+        /** Allocation */
+        "Allocation-Input": {
+            /** Goal Id */
+            goal_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Fraction */
+            fraction: number | string;
+        };
+        /** Allocation */
+        "Allocation-Output": {
+            /** Goal Id */
+            goal_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Fraction */
+            fraction: string;
+        };
+        /** AllocationRevision */
+        AllocationRevision: {
+            /** Goal Id */
+            goal_id: number;
+            /** Expected Revision */
+            expected_revision: number;
         };
         /** ApiError */
         ApiError: {
@@ -3972,6 +4014,11 @@ export interface components {
              * @enum {string}
              */
             role: "apoio" | "progresso";
+            /**
+             * Fraction
+             * @default 1
+             */
+            fraction: string;
             /** Id */
             id: number;
             /** Goal Id */
@@ -4012,6 +4059,11 @@ export interface components {
              * @enum {string}
              */
             role: "apoio" | "progresso";
+            /**
+             * Fraction
+             * @default 1
+             */
+            fraction: number | string;
         };
         /** ListCreate */
         ListCreate: {
@@ -4716,12 +4768,16 @@ export interface components {
             /** Required Daily Pace */
             required_daily_pace?: string | null;
         };
-        /** Pair */
-        Pair: {
+        /** PairAllocation */
+        PairAllocation: {
             /** Account Id */
             account_id: number;
             /** Asset Id */
             asset_id: number;
+            /** Allocations */
+            allocations: components["schemas"]["Allocation-Input"][];
+            /** Removed */
+            removed?: components["schemas"]["AllocationRevision"][];
         };
         /** PauseCreate */
         PauseCreate: {
@@ -4828,6 +4884,13 @@ export interface components {
             asset_name: string;
             /** Primary Goal Id */
             primary_goal_id: number | null;
+            /** Allocations */
+            allocations?: components["schemas"]["Allocation-Output"][];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
         };
         /** PortfolioOut */
         PortfolioOut: {
@@ -4861,7 +4924,7 @@ export interface components {
             /** Has Crypto */
             has_crypto: boolean;
             /** Pairs */
-            pairs: components["schemas"]["Pair"][];
+            pairs: components["schemas"]["SelectedPair-Output"][];
             /** Options */
             options: components["schemas"]["PortfolioOption"][];
         };
@@ -4870,7 +4933,7 @@ export interface components {
             /** Expected Revision */
             expected_revision: number;
             /** Pairs */
-            pairs: components["schemas"]["Pair"][];
+            pairs: components["schemas"]["SelectedPair-Input"][];
         };
         /**
          * PositionOrigin
@@ -5465,6 +5528,30 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+        };
+        /** SelectedPair */
+        "SelectedPair-Input": {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * Fraction
+             * @default 1
+             */
+            fraction: number | string;
+        };
+        /** SelectedPair */
+        "SelectedPair-Output": {
+            /** Account Id */
+            account_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * Fraction
+             * @default 1
+             */
+            fraction: string;
         };
         /** SettingsOut */
         SettingsOut: {
@@ -16501,6 +16588,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PauseOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_allocation_api_goals_portfolio_allocation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairAllocation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioOut"][];
                 };
             };
             /** @description Bad Request */

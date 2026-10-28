@@ -5,12 +5,14 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.db import write_tx
 from app.errors import api_error
+from core.goals.allocation import Fraction, allocate_cents
 from core.goals.model import Identifier, Model
 from core.investments.decimals import NumericRangeError, exact_cents
 from core.investments.guardado import MovementEntry, guardado_basis, guardado_cents
@@ -23,15 +25,35 @@ class Pair(Model):
     asset_id: Identifier
 
 
+class SelectedPair(Pair):
+    fraction: Fraction = Decimal(1)
+
+
+class AllocationRevision(Model):
+    goal_id: Identifier
+    expected_revision: Identifier
+
+
+class Allocation(AllocationRevision):
+    fraction: Fraction
+
+
+class PairAllocation(Pair):
+    allocations: list[Allocation] = Field(max_length=200)
+    removed: list[AllocationRevision] = Field(default_factory=list, max_length=200)
+
+
 class PortfolioSelection(Model):
     expected_revision: Identifier
-    pairs: list[Pair] = Field(max_length=200)
+    pairs: list[SelectedPair] = Field(max_length=200)
 
 
 class PortfolioOption(Pair):
     account_name: str
     asset_name: str
     primary_goal_id: int | None
+    allocations: list[Allocation] = Field(default_factory=list)
+    archived: bool = False
 
 
 class PortfolioOut(BaseModel):
@@ -48,7 +70,7 @@ class PortfolioOut(BaseModel):
     quality: str | None
     stale: bool
     has_crypto: bool
-    pairs: list[Pair]
+    pairs: list[SelectedPair]
     options: list[PortfolioOption]
 
 
@@ -106,6 +128,35 @@ def _links(con: sqlite3.Connection, goal_id: int) -> list[sqlite3.Row]:
         "WHERE goal_id=? AND l.kind='investimento' AND role='progresso' ORDER BY l.id",
         (goal_id,),
     ).fetchall()
+
+
+def pair_allocations(con: sqlite3.Connection, pair: Pair) -> list[Allocation]:
+    return [
+        Allocation(goal_id=r["goal_id"], expected_revision=r["revision"], fraction=r["fraction"])
+        for r in con.execute(
+            "SELECT l.goal_id,l.fraction,g.revision FROM goal_link l JOIN goal g ON g.id=l.goal_id "
+            "WHERE l.account_id=? AND l.asset_id=? AND l.kind='investimento' "
+            "AND l.role='progresso' ORDER BY l.goal_id",
+            (pair.account_id, pair.asset_id),
+        )
+    ]
+
+
+def allocated_value(con: sqlite3.Connection, pair: Pair, goal_id: int, value: int) -> int:
+    shares = [(a.goal_id, a.fraction) for a in pair_allocations(con, pair)]
+    return allocate_cents(value, shares)[goal_id]
+
+
+def validate_full_link(con: sqlite3.Connection, pair: Pair, fraction: Decimal) -> None:
+    if fraction != 1:
+        raise api_error(422, "allocation_sum", "A soma precisa dar 100%.")
+    if pair_allocations(con, pair):
+        raise api_error(409, "link_conflict", "Um investimento já está ligado a outra meta.")
+
+
+def validate_unlink(con: sqlite3.Connection, pair: Pair) -> None:
+    if len(pair_allocations(con, pair)) > 1:
+        raise api_error(409, "allocation_shared", "Altere os percentuais das metas ligadas.")
 
 
 @dataclass
@@ -178,7 +229,8 @@ def _observation(con: sqlite3.Connection, goal_id: int, on: date) -> Observation
         if saved < 0:
             # Retiradas acima do histórico disponível não medem progresso acumulado.
             return None
-        total += saved
+        pair = Pair(account_id=link["account_id"], asset_id=link["asset_id"])
+        total += allocated_value(con, pair, goal_id, saved)
         if any(p["quality"] == "estimada" for p in parts) or any(
             m["brl_quality"] == "estimado" for m in movements
         ):
@@ -186,6 +238,7 @@ def _observation(con: sqlite3.Connection, goal_id: int, on: date) -> Observation
         evidence.append(
             [
                 link["id"],
+                [(a.goal_id, str(a.fraction.normalize())) for a in pair_allocations(con, pair)],
                 [
                     {k: p[k] for k in p.keys() if k not in ("created_at", "batch_key")}
                     for p in parts
@@ -305,7 +358,18 @@ def portfolio(con: sqlite3.Connection, goal_id: int, on: date) -> PortfolioOut:
     ).fetchone()
     valued = [p for p in valued_positions(con, on=on) if (p.account_id, p.asset_id) in pairs]
     value = (
-        exact_cents(sum(p.vale_hoje_cents for p in valued if p.vale_hoje_cents is not None))
+        exact_cents(
+            sum(
+                allocated_value(
+                    con,
+                    Pair(account_id=p.account_id, asset_id=p.asset_id),
+                    goal_id,
+                    p.vale_hoje_cents,
+                )
+                for p in valued
+                if p.vale_hoje_cents is not None
+            )
+        )
         if len(valued) == len(pairs)
         and pairs
         and all(p.vale_hoje_cents is not None for p in valued)
@@ -328,12 +392,23 @@ def portfolio(con: sqlite3.Connection, goal_id: int, on: date) -> PortfolioOut:
         PortfolioOption(**dict(row))
         for row in con.execute(
             "SELECT DISTINCT p.account_id,p.asset_id,a.name AS account_name,s.name AS asset_name,"
-            "l.goal_id AS primary_goal_id FROM position p JOIN account a ON a.id=p.account_id "
-            "JOIN asset s ON s.id=p.asset_id LEFT JOIN goal_link l ON l.account_id=p.account_id "
-            "AND l.asset_id=p.asset_id AND l.role='progresso' AND l.kind='investimento' "
-            "WHERE a.archived_at IS NULL AND s.archived_at IS NULL ORDER BY a.name,s.name"
+            "(SELECT min(l.goal_id) FROM goal_link l WHERE l.account_id=p.account_id "
+            "AND l.asset_id=p.asset_id AND l.role='progresso' AND l.kind='investimento') "
+            "AS primary_goal_id,(a.archived_at IS NOT NULL OR s.archived_at IS NOT NULL) "
+            "AS archived FROM (SELECT account_id,asset_id FROM position UNION "
+            "SELECT account_id,asset_id FROM goal_link WHERE goal_id=? "
+            "AND kind='investimento' AND role='progresso') p "
+            "JOIN account a ON a.id=p.account_id "
+            "JOIN asset s ON s.id=p.asset_id "
+            "WHERE (a.archived_at IS NULL AND s.archived_at IS NULL) OR EXISTS ("
+            "SELECT 1 FROM goal_link l WHERE l.goal_id=? AND l.account_id=p.account_id "
+            "AND l.asset_id=p.asset_id AND l.kind='investimento' AND l.role='progresso') "
+            "ORDER BY a.name,s.name",
+            (goal_id, goal_id),
         )
     ]
+    for option in options:
+        option.allocations = pair_allocations(con, option)
     return PortfolioOut(
         goal_id=goal_id,
         revision=goal["revision"],
@@ -358,7 +433,10 @@ def portfolio(con: sqlite3.Connection, goal_id: int, on: date) -> PortfolioOut:
                 (goal_id,),
             ).fetchone()
         ),
-        pairs=[Pair(account_id=a, asset_id=s) for a, s in sorted(pairs)],
+        pairs=[
+            SelectedPair(account_id=r["account_id"], asset_id=r["asset_id"], fraction=r["fraction"])
+            for r in links
+        ],
         options=options,
     )
 
@@ -382,8 +460,23 @@ def replace_selection(
             old = {(r["account_id"], r["asset_id"]) for r in existing}
             for row in existing:
                 if (row["account_id"], row["asset_id"]) not in wanted:
+                    validate_unlink(
+                        con, Pair(account_id=row["account_id"], asset_id=row["asset_id"])
+                    )
                     con.execute("DELETE FROM goal_link WHERE id=?", (row["id"],))
+            fractions = {(p.account_id, p.asset_id): p.fraction for p in body.pairs}
+            for row in existing:
+                pair_key = (row["account_id"], row["asset_id"])
+                if pair_key in wanted and fractions[pair_key] != Decimal(row["fraction"]):
+                    raise api_error(
+                        409, "allocation_shared", "Altere os percentuais das metas ligadas."
+                    )
             for account_id, asset_id in sorted(wanted - old):
+                validate_full_link(
+                    con,
+                    Pair(account_id=account_id, asset_id=asset_id),
+                    fractions[(account_id, asset_id)],
+                )
                 con.execute(
                     "INSERT INTO goal_link(goal_id,kind,role,account_id,asset_id) "
                     "VALUES (?,'investimento','progresso',?,?)",
@@ -395,4 +488,69 @@ def replace_selection(
     except sqlite3.IntegrityError:
         raise api_error(
             409, "link_conflict", "Um investimento já está ligado a outra meta."
+        ) from None
+
+
+def replace_allocation(
+    con: sqlite3.Connection, body: PairAllocation, on: date
+) -> list[PortfolioOut]:
+    ids = [a.goal_id for a in [*body.allocations, *body.removed]]
+    if len(set(ids)) != len(ids):
+        raise api_error(422, "duplicate_goal", "Escolha cada meta uma vez.")
+    if body.allocations and sum(a.fraction for a in body.allocations) != 1:
+        raise api_error(422, "allocation_sum", "A soma precisa dar 100%.")
+    try:
+        with write_tx(con):
+            current = pair_allocations(con, body)
+            if not {a.goal_id for a in current}.issubset(ids):
+                raise api_error(
+                    409,
+                    "allocation_conflict",
+                    "Os investimentos mudaram. Atualize antes de salvar.",
+                )
+            if not {a.goal_id for a in body.removed}.issubset({a.goal_id for a in current}):
+                raise api_error(
+                    409,
+                    "allocation_conflict",
+                    "Os investimentos mudaram. Atualize antes de salvar.",
+                )
+            for item in [*body.allocations, *body.removed]:
+                if item in body.allocations:
+                    validate_pair(con, item.goal_id, body)
+                # Os removidos já pertencem ao par; arquivar não pode impedir o desligamento.
+                revision = con.execute(
+                    "SELECT revision FROM goal WHERE id=?", (item.goal_id,)
+                ).fetchone()[0]
+                if revision != item.expected_revision:
+                    raise api_error(
+                        409, "revision_conflict", "A meta mudou. Atualize antes de salvar."
+                    )
+            old = {a.goal_id: a.fraction for a in current}
+            wanted = {a.goal_id: a.fraction for a in body.allocations}
+            if old != wanted:
+                for goal_id in old.keys() - wanted.keys():
+                    con.execute(
+                        "DELETE FROM goal_link WHERE goal_id=? AND account_id=? AND asset_id=? "
+                        "AND kind='investimento' AND role='progresso'",
+                        (goal_id, body.account_id, body.asset_id),
+                    )
+                for goal_id, fraction in wanted.items():
+                    if goal_id in old:
+                        con.execute(
+                            "UPDATE goal_link SET fraction=? WHERE goal_id=? AND account_id=? "
+                            "AND asset_id=? AND kind='investimento' AND role='progresso'",
+                            (str(fraction.normalize()), goal_id, body.account_id, body.asset_id),
+                        )
+                    else:
+                        con.execute(
+                            "INSERT INTO goal_link(goal_id,kind,role,account_id,asset_id,fraction) "
+                            "VALUES (?,'investimento','progresso',?,?,?)",
+                            (goal_id, body.account_id, body.asset_id, str(fraction.normalize())),
+                        )
+                for goal_id in sorted(set(old) | set(wanted)):
+                    select_source(con, goal_id)
+            return [portfolio(con, goal_id, on) for goal_id in sorted(ids)]
+    except sqlite3.IntegrityError:
+        raise api_error(
+            409, "link_conflict", "Este vínculo ou fonte de progresso já existe."
         ) from None
