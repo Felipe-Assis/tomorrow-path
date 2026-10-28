@@ -1,0 +1,776 @@
+[
+  {
+    "name": "agenda_do_dia",
+    "description": "Agenda do dia e capacidade, indicando cobertura ausente.",
+    "inputSchema": {
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data"
+        }
+      },
+      "title": "agenda_do_diaArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "data": {
+          "title": "Data",
+          "type": "string"
+        },
+        "eventos": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Eventos",
+          "type": "array"
+        },
+        "cobertura_agenda": {
+          "title": "Cobertura Agenda",
+          "type": "boolean"
+        },
+        "capacidade": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Capacidade"
+        },
+        "motivo": {
+          "title": "Motivo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data",
+        "eventos",
+        "cobertura_agenda",
+        "capacidade",
+        "motivo"
+      ],
+      "title": "Day",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tarefas_abertas",
+    "description": "Tarefas abertas com área, data e estimativa.",
+    "inputSchema": {
+      "properties": {
+        "ate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ate"
+        }
+      },
+      "title": "tarefas_abertasArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "tarefas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Tarefas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "tarefas"
+      ],
+      "title": "Tasks",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "gastos_por_categoria",
+    "description": "Saídas por categoria, limites e excedentes em centavos BRL.",
+    "inputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mes"
+      ],
+      "title": "gastos_por_categoriaArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        },
+        "categorias": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Categorias",
+          "type": "array"
+        },
+        "motivo": {
+          "title": "Motivo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mes",
+        "categorias"
+      ],
+      "title": "Categories",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "lancamentos",
+    "description": "Até 50 lançamentos mascarados; sem contas, cartões ou identificadores.",
+    "inputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        },
+        "categoria": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Categoria"
+        },
+        "busca": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Busca"
+        },
+        "limite": {
+          "default": 50,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limite",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mes"
+      ],
+      "title": "lancamentosArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        },
+        "lancamentos": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Lancamentos",
+          "type": "array"
+        },
+        "motivo": {
+          "title": "Motivo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mes",
+        "lancamentos"
+      ],
+      "title": "Transactions",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "fatura_atual",
+    "description": "Totais e datas da fatura mais recente, sem dados do cartão.",
+    "inputSchema": {
+      "properties": {
+        "cartao": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cartao"
+        }
+      },
+      "title": "fatura_atualArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "faturas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Faturas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "faturas"
+      ],
+      "title": "Invoices",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "parcelas_futuras",
+    "description": "Compromissos parcelados agrupados por mês até o fim.",
+    "inputSchema": {
+      "properties": {},
+      "title": "parcelas_futurasArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "parcelas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Parcelas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "parcelas"
+      ],
+      "title": "Installments",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "fluxo_do_mes",
+    "description": "Entradas, saídas e sobra do mês, sem transferências próprias.",
+    "inputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mes"
+      ],
+      "title": "fluxo_do_mesArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        },
+        "fluxo": {
+          "additionalProperties": true,
+          "title": "Fluxo",
+          "type": "object"
+        },
+        "motivo": {
+          "title": "Motivo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mes",
+        "fluxo"
+      ],
+      "title": "Flow",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "metas_ativas",
+    "description": "Metas ativas com progresso, ritmo, unidade e custos.",
+    "inputSchema": {
+      "properties": {
+        "area": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Area"
+        }
+      },
+      "title": "metas_ativasArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "metas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Metas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "metas"
+      ],
+      "title": "Goals",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "habitos",
+    "description": "Força e pausa dos hábitos, sem registros privados.",
+    "inputSchema": {
+      "properties": {},
+      "title": "habitosArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "habitos": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Habitos",
+          "type": "array"
+        }
+      },
+      "required": [
+        "habitos"
+      ],
+      "title": "Habits",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "salas_agora",
+    "description": "Última leitura do cache das salas, sem chamar a rede.",
+    "inputSchema": {
+      "properties": {},
+      "title": "salas_agoraArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "salas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Salas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "salas"
+      ],
+      "title": "Rooms",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ficha_da_semana",
+    "description": "Ficha agregada da semana iniciada na segunda-feira.",
+    "inputSchema": {
+      "properties": {
+        "inicio": {
+          "title": "Inicio",
+          "type": "string"
+        }
+      },
+      "required": [
+        "inicio"
+      ],
+      "title": "ficha_da_semanaArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "start": {
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "title": "End",
+          "type": "string"
+        },
+        "planned_min": {
+          "title": "Planned Min",
+          "type": "integer"
+        },
+        "planned_count": {
+          "title": "Planned Count",
+          "type": "integer"
+        },
+        "unestimated_count": {
+          "title": "Unestimated Count",
+          "type": "integer"
+        },
+        "actual_min": {
+          "title": "Actual Min",
+          "type": "integer"
+        },
+        "reported_count": {
+          "title": "Reported Count",
+          "type": "integer"
+        },
+        "done_count": {
+          "title": "Done Count",
+          "type": "integer"
+        },
+        "spent_cents": {
+          "title": "Spent Cents",
+          "type": "integer"
+        },
+        "pending_cents": {
+          "title": "Pending Cents",
+          "type": "integer"
+        },
+        "areas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Areas",
+          "type": "array"
+        },
+        "over_limit": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Over Limit",
+          "type": "array"
+        },
+        "habits": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Habits",
+          "type": "array"
+        },
+        "goals": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Goals",
+          "type": "array"
+        },
+        "upcoming": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Upcoming",
+          "type": "array"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "planned_min",
+        "planned_count",
+        "unestimated_count",
+        "actual_min",
+        "reported_count",
+        "done_count",
+        "spent_cents",
+        "pending_cents",
+        "areas",
+        "over_limit",
+        "habits",
+        "goals",
+        "upcoming"
+      ],
+      "title": "Week",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ficha_do_mes",
+    "description": "Ficha agregada do mês, sem diário, sono ou respostas da revisão.",
+    "inputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mes"
+      ],
+      "title": "ficha_do_mesArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        },
+        "fluxo": {
+          "additionalProperties": true,
+          "title": "Fluxo",
+          "type": "object"
+        },
+        "categorias": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Categorias",
+          "type": "array"
+        },
+        "metas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Metas",
+          "type": "array"
+        },
+        "faturas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Faturas",
+          "type": "array"
+        },
+        "parcelas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Parcelas",
+          "type": "array"
+        },
+        "motivo": {
+          "title": "Motivo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mes",
+        "fluxo",
+        "categorias",
+        "metas",
+        "faturas",
+        "parcelas"
+      ],
+      "title": "Month",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "agenda_da_semana",
+    "description": "Agenda e tarefas de sete dias a partir da segunda-feira informada.",
+    "inputSchema": {
+      "properties": {
+        "inicio": {
+          "title": "Inicio",
+          "type": "string"
+        }
+      },
+      "required": [
+        "inicio"
+      ],
+      "title": "agenda_da_semanaArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Day": {
+          "properties": {
+            "data": {
+              "title": "Data",
+              "type": "string"
+            },
+            "eventos": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Eventos",
+              "type": "array"
+            },
+            "cobertura_agenda": {
+              "title": "Cobertura Agenda",
+              "type": "boolean"
+            },
+            "capacidade": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Capacidade"
+            },
+            "motivo": {
+              "title": "Motivo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "data",
+            "eventos",
+            "cobertura_agenda",
+            "capacidade",
+            "motivo"
+          ],
+          "title": "Day",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "inicio": {
+          "title": "Inicio",
+          "type": "string"
+        },
+        "dias": {
+          "items": {
+            "$ref": "#/$defs/Day"
+          },
+          "title": "Dias",
+          "type": "array"
+        },
+        "tarefas": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Tarefas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "inicio",
+        "dias",
+        "tarefas"
+      ],
+      "title": "AgendaWeek",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  }
+]

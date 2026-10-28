@@ -4,7 +4,7 @@ import { test, expect } from "./fixtures";
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-26T12:00:00Z"));
   let settings = {
-    reading_reader_id: 1, revision: 1, money_forecasts: [], theme: "light",
+    reading_reader_id: 1, revision: 1, money_forecasts: [], theme: "light", mcp_enabled: false,
     keyboard_shortcuts: true, sidebar_state: "full", sidebar_side: "left", reserve_target_cents: null,
     integrations: [
       { name: "b3", status: "ok", last_success_at: "2026-10-23T11:38:00Z", last_error_code: null, detail: "arquivo", position_as_of: "2026-10-23" },
@@ -93,7 +93,7 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
-    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(4);
+    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(3);
     await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -110,3 +110,20 @@ for (const theme of ["Dia", "Noite"]) {
     expect(await page.locator("main").innerText()).not.toMatch(/pede atenção|com erro|\bfolga\b|\bmodo\b/i);
   });
 }
+
+test("Claude MCP abre pelo sumário e só liga por escolha explícita", async ({ page }, testInfo) => {
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Claude (MCP)" }).click();
+  const section = page.getByRole("region", { name: "Claude (MCP)", exact: true });
+  await expect(section).toBeVisible();
+  const toggle = section.getByRole("button", { name: "Servidor MCP" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(section).toContainText("Ligue só se quiser isso.");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await page.screenshot({ path: testInfo.outputPath("mcp.png") });
+});
