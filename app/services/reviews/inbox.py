@@ -11,6 +11,7 @@ import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from threading import Event, Lock, Thread
 from time import monotonic
@@ -19,7 +20,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError
 
+from app.services.time.tasks import CivilDate, Estimate, TaskCreate, Title
 from app.settings import ROOT
+from core.goals.model import Identifier
+from core.goals.model import Number as GoalNumber
 from core.reviews.pending import Attempt, ReviewPeriod, pending_reviews
 from core.reviews.sheets import month_sheet, week_sheet
 from core.time.capacity import FUSO
@@ -39,6 +43,328 @@ MESSAGES = {
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class ProposalModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class TaskProposal(ProposalModel):
+    tipo: Literal["tarefa"] = "tarefa"
+    titulo: Title
+    data: CivilDate
+    duracao_min: Estimate
+    area_id: Identifier | None = None
+
+
+class ProposedPart(ProposalModel):
+    titulo: Title
+    target: Annotated[
+        GoalNumber | None,
+        Field(description="Valor acumulado na unidade da meta; em metas BRL, centavos inteiros."),
+    ] = None
+    data: CivilDate | None = None
+
+
+class PartsProposal(ProposalModel):
+    tipo: Literal["partes_da_meta"] = "partes_da_meta"
+    meta_id: Identifier
+    partes: Annotated[list[ProposedPart], Field(min_length=1, max_length=6)]
+
+
+class CategoryProposal(ProposalModel):
+    tipo: Literal["categoria"] = "categoria"
+    mes: Annotated[str, Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
+    categoria_id: Identifier
+    descricao: Annotated[str, Field(min_length=1, max_length=500)]
+    data: CivilDate | None = None
+    valor_cents: (
+        Annotated[int, Field(strict=True, ge=-9007199254740991, le=9007199254740991)] | None
+    ) = None
+
+
+ProposalPayload = Annotated[
+    TaskProposal | PartsProposal | CategoryProposal, Field(discriminator="tipo")
+]
+ProposalKind = Literal["tarefa", "partes_da_meta", "categoria"]
+ProposalId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class StoredProposal(ProposalModel):
+    id: ProposalId
+    payload: ProposalPayload
+    fingerprint: Digest
+    criado_em: str
+
+
+class ProposalView(ProposalModel):
+    id: ProposalId
+    digest: Digest
+    tipo: ProposalKind
+    titulo: str
+    resumo: list[str]
+    quantidade: int | None
+
+
+class ProposalError(Exception):
+    pass
+
+
+def proposal_directory(root: Path) -> Path:
+    folder = root / "caixa-de-entrada" / "propostas"
+    # Verificar antes de resolver: junctions e symlinks não podem redirecionar a escrita.
+    if not folder.is_absolute() or str(folder).startswith(("\\\\", "//")):
+        raise ProposalError
+    if any(p.is_symlink() or p.is_junction() for p in (folder, *folder.parents)):
+        raise ProposalError
+    return folder
+
+
+def proposal_hash(data: Any) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def proposal_context(conn: sqlite3.Connection, payload: ProposalPayload) -> dict[str, Any]:
+    if isinstance(payload, TaskProposal):
+        area = None
+        if payload.area_id is not None:
+            row = conn.execute(
+                "SELECT * FROM life_area WHERE id=? AND archived=0", (payload.area_id,)
+            ).fetchone()
+            if row is None:
+                raise ProposalError
+            area = dict(row)
+        return {"area": area}
+    if isinstance(payload, PartsProposal):
+        row = conn.execute(
+            "SELECT * FROM goal WHERE id=? AND state='ativa'", (payload.meta_id,)
+        ).fetchone()
+        if row is None:
+            raise ProposalError
+        if row["unit"] == "BRL" and any(
+            p.target is not None
+            and (p.target != p.target.to_integral_value() or p.target > 9007199254740991)
+            for p in payload.partes
+        ):
+            raise ProposalError
+        return {
+            "goal": dict(row),
+            "milestones": [
+                dict(s)
+                for s in conn.execute(
+                    "SELECT * FROM milestone WHERE goal_id=? ORDER BY position,id",
+                    (payload.meta_id,),
+                )
+            ],
+        }
+    if payload.mes.startswith("0000"):
+        raise ProposalError
+    category = conn.execute(
+        "SELECT * FROM category WHERE id=? AND archived_at IS NULL", (payload.categoria_id,)
+    ).fetchone()
+    closed = conn.execute("SELECT state FROM month_close WHERE month=?", (payload.mes,)).fetchone()
+    if category is None or (closed is not None and closed[0] == "fechado"):
+        raise ProposalError
+    from mcp_server.privacy import mask_description
+
+    rows = [
+        dict(row)
+        for row in conn.execute(
+            "SELECT * FROM [transaction] WHERE competence_month=? "
+            "AND category_id IS NULL AND voided_at IS NULL "
+            "AND kind IN ('receita','despesa','estorno') AND (? IS NULL OR posted_on=?) "
+            "AND (? IS NULL OR amount_cents=?) ORDER BY id",
+            (
+                payload.mes,
+                payload.data.isoformat() if payload.data else None,
+                payload.data.isoformat() if payload.data else None,
+                payload.valor_cents,
+                payload.valor_cents,
+            ),
+        )
+        if mask_description(row["description_original"]) == payload.descricao
+    ]
+    if not 1 <= len(rows) <= 50 or any(
+        category["type"] != ("receita" if row["kind"] == "receita" else "despesa") for row in rows
+    ):
+        raise ProposalError
+    return {"category": dict(category), "rows": rows}
+
+
+def write_proposal(
+    root: Path, conn: sqlite3.Connection, payload: ProposalPayload, now: datetime
+) -> str:
+    folder = proposal_directory(root)
+    context = proposal_context(conn, payload)
+    with review_lock(root, now):
+        folder = proposal_directory(root)
+        if (
+            sum(1 for p in folder.glob("*.json") if re.fullmatch(r"[0-9a-f]{32}\.json", p.name))
+            >= 100
+        ):
+            raise ProposalError
+        item = StoredProposal(
+            id=uuid4().hex,
+            payload=payload,
+            fingerprint=proposal_hash(context),
+            criado_em=now.isoformat(),
+        )
+        atomic_json(folder / f"{item.id}.json", item.model_dump(mode="json"))
+    return item.id
+
+
+def load_proposal(root: Path, identifier: str) -> tuple[StoredProposal, str]:
+    if re.fullmatch(r"[0-9a-f]{32}", identifier) is None:
+        raise ProposalError
+    raw = load_bytes(proposal_directory(root) / f"{identifier}.json")
+    item = StoredProposal.model_validate_json(raw)
+    if item.id != identifier:
+        raise ProposalError
+    return item, hashlib.sha256(raw).hexdigest()
+
+
+def proposal_view(item: StoredProposal, digest: str, conn: sqlite3.Connection) -> ProposalView:
+    payload = item.payload
+    count: int | None
+    if isinstance(payload, TaskProposal):
+        area = conn.execute("SELECT name FROM life_area WHERE id=?", (payload.area_id,)).fetchone()
+        title = payload.titulo
+        summary = [
+            f"{payload.data:%d/%m/%Y} · {payload.duracao_min} min",
+            area[0] if area else "Sem área",
+        ]
+        count = 1
+    elif isinstance(payload, PartsProposal):
+        goal = conn.execute("SELECT title,unit FROM goal WHERE id=?", (payload.meta_id,)).fetchone()
+        title = goal[0] if goal else "Meta indisponível"
+        unit = goal[1] if goal else ""
+        summary = []
+        for part in payload.partes:
+            text = part.titulo
+            if part.target is not None:
+                amount = (
+                    f"R$ {part.target / 100:.2f}".replace(".", ",")
+                    if unit == "BRL"
+                    else f"{part.target} {unit}"
+                )
+                text += f" · {amount}"
+            if part.data:
+                text += f" · {part.data:%d/%m/%Y}"
+            summary.append(text)
+        count = len(payload.partes)
+    else:
+        cat = conn.execute(
+            "SELECT name FROM category WHERE id=?", (payload.categoria_id,)
+        ).fetchone()
+        title = cat[0] if cat else "Categoria indisponível"
+        # O lote é revalidado no toque; estes números descrevem a leitura atual.
+        try:
+            count = len(proposal_context(conn, payload)["rows"])
+        except ProposalError:
+            count = None
+        summary = [payload.mes, payload.descricao]
+        if count is not None:
+            label = "lançamento sem categoria" if count == 1 else "lançamentos sem categoria"
+            summary.append(f"{count} {label}")
+        if payload.data:
+            summary.append(f"{payload.data:%d/%m/%Y}")
+        if payload.valor_cents is not None:
+            summary.append(f"R$ {Decimal(payload.valor_cents) / 100:.2f}".replace(".", ","))
+    return ProposalView(
+        id=item.id, digest=digest, tipo=payload.tipo, titulo=title, resumo=summary, quantidade=count
+    )
+
+
+def list_proposals(
+    root: Path,
+    conn: sqlite3.Connection,
+    kind: ProposalKind,
+    *,
+    goal_id: int | None = None,
+    month: str | None = None,
+) -> list[ProposalView]:
+    folder = proposal_directory(root)
+    items = []
+    for file in sorted(folder.glob("*.json")):
+        if re.fullmatch(r"[0-9a-f]{32}\.json", file.name) is None:
+            continue
+        if conn.execute("SELECT 1 FROM proposal_application WHERE id=?", (file.stem,)).fetchone():
+            continue
+        try:
+            item, digest = load_proposal(root, file.stem)
+        except FileNotFoundError:
+            continue
+        if item.payload.tipo != kind:
+            continue
+        if isinstance(item.payload, PartsProposal) and item.payload.meta_id != goal_id:
+            continue
+        if isinstance(item.payload, CategoryProposal) and item.payload.mes != month:
+            continue
+        items.append(proposal_view(item, digest, conn))
+    return items
+
+
+def apply_proposal(conn: sqlite3.Connection, item: StoredProposal, now: datetime) -> None:
+    context = proposal_context(conn, item.payload)
+    if proposal_hash(context) != item.fingerprint:
+        raise ProposalError
+    payload = item.payload
+    if isinstance(payload, TaskProposal):
+        body = TaskCreate.model_validate(
+            {
+                "client_id": item.id,
+                "title": payload.titulo,
+                "planned_on": payload.data.isoformat(),
+                "estimate_min": payload.duracao_min,
+                "area_id": payload.area_id,
+            }
+        )
+        conn.execute(
+            "INSERT INTO task(client_id,title,planned_on,estimate_min,area_id,"
+            "created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (
+                str(body.client_id),
+                body.title,
+                payload.data.isoformat(),
+                body.estimate_min,
+                body.area_id,
+                now.isoformat(),
+                now.isoformat(),
+            ),
+        )
+    elif isinstance(payload, PartsProposal):
+        from app.services.goals import store
+        from core.goals.model import MilestoneCreate
+
+        position = max((m["position"] for m in context["milestones"]), default=-1) + 1
+        for index, part in enumerate(payload.partes):
+            body_part = MilestoneCreate(
+                title=part.titulo, position=position + index, target=part.target, due_date=part.data
+            )
+            store.insert(
+                conn,
+                "milestone",
+                {
+                    "goal_id": payload.meta_id,
+                    **store.measure_fields(
+                        body_part.model_dump(mode="json"), context["goal"]["unit"]
+                    ),
+                },
+            )
+    else:
+        from app.models.money import TransactionPatch
+        from app.services.money.transactions import update_transaction
+
+        for row in context["rows"]:
+            update_transaction(
+                conn,
+                row["id"],
+                TransactionPatch(
+                    expected_revision=row["revision"], category_id=payload.categoria_id
+                ),
+            )
 
 
 ShortText = Annotated[str, Field(min_length=1, max_length=600)]

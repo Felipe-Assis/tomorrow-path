@@ -306,6 +306,9 @@ def test_pluggy_does_not_expand_mcp_contract_or_expose_vault_and_metadata(api, t
             "category_id=(SELECT id FROM category LIMIT 1)"
         )
     snapshot = json.loads(Path("tests/mcp/snapshots/tools_list.json").read_text(encoding="utf-8"))
+    from tests.mcp.proposal_args import proposal_arguments
+
+    proposal_args = proposal_arguments(path)
 
     async def run():
         async with Client(
@@ -324,7 +327,7 @@ def test_pluggy_does_not_expand_mcp_contract_or_expose_vault_and_metadata(api, t
                     if "inicio" in fields
                     else {}
                 )
-                result = await mcp.call_tool(tool.name, args)
+                result = await mcp.call_tool(tool.name, proposal_args.get(tool.name, args))
                 assert not result.is_error, (tool.name, result.content)
                 assert result.structured_content is not None
                 text = result.model_dump_json()

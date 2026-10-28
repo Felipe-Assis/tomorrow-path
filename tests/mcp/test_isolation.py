@@ -42,8 +42,15 @@ def test_all_tools_without_sockets_or_keyring(database, tmp_path):
                     args = {'mes': '2026-10'} if 'mes' in fields else (
                         {'inicio': '2026-10-19'} if 'inicio' in fields else {}
                     )
+                    if tool.name == 'propor_tarefa':
+                        args = {
+                            'titulo': 'Tarefa sintética', 'data': '2026-10-28', 'duracao_min': 30
+                        }
                     result = await client.call_tool(tool.name, args)
-                    assert not result.is_error, tool.name
+                    if tool.name in {'propor_partes_da_meta', 'propor_categoria'}:
+                        assert result.is_error, tool.name
+                    else:
+                        assert not result.is_error, tool.name
             assert 'keyring' not in sys.modules
 
         asyncio.run(run())

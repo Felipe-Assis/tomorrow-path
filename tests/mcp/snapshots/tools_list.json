@@ -902,5 +902,268 @@
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "propor_tarefa",
+    "description": "Propõe uma tarefa em arquivo; só o toque do dono no app cria a tarefa.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "titulo": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Titulo",
+          "type": "string"
+        },
+        "data": {
+          "title": "Data",
+          "type": "string"
+        },
+        "duracao_min": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Duracao Min",
+          "type": "integer"
+        },
+        "area_id": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Area Id"
+        }
+      },
+      "required": [
+        "titulo",
+        "data",
+        "duracao_min"
+      ],
+      "title": "propor_tarefaArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "title": "Proposal",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "anthropic/requiresUserInteraction": true
+    }
+  },
+  {
+    "name": "propor_partes_da_meta",
+    "description": "Propõe etapas para acrescentar à meta, preservando as existentes.",
+    "inputSchema": {
+      "type": "object",
+      "$defs": {
+        "ProposedPart": {
+          "additionalProperties": false,
+          "properties": {
+            "titulo": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Titulo",
+              "type": "string"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "decimal_places": 6,
+                  "ge": 0,
+                  "max_digits": 24
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Valor acumulado na unidade da meta; em metas BRL, centavos inteiros.",
+              "title": "Target"
+            },
+            "data": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data"
+            }
+          },
+          "required": [
+            "titulo"
+          ],
+          "title": "ProposedPart",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "meta_id": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Meta Id",
+          "type": "integer"
+        },
+        "partes": {
+          "items": {
+            "$ref": "#/$defs/ProposedPart"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Partes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "meta_id",
+        "partes"
+      ],
+      "title": "propor_partes_da_metaArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "title": "Proposal",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "anthropic/requiresUserInteraction": true
+    }
+  },
+  {
+    "name": "propor_categoria",
+    "description": "Propõe categoria para até 50 lançamentos sem categoria com descrição mascarada exata.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "mes": {
+          "title": "Mes",
+          "type": "string"
+        },
+        "categoria_id": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Categoria Id",
+          "type": "integer"
+        },
+        "descricao": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Descricao",
+          "type": "string"
+        },
+        "data": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data"
+        },
+        "valor_cents": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valor Cents"
+        }
+      },
+      "required": [
+        "mes",
+        "categoria_id",
+        "descricao"
+      ],
+      "title": "propor_categoriaArguments"
+    },
+    "outputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "title": "Proposal",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "anthropic/requiresUserInteraction": true
+    }
   }
 ]

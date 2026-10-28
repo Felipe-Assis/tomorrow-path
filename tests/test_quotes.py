@@ -449,6 +449,10 @@ def test_quote_keys_never_reach_mcp_tools(con, tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(Secrets, "get", forbidden_read)
     caplog.set_level("DEBUG")
 
+    from tests.mcp.proposal_args import proposal_arguments
+
+    proposal_args = proposal_arguments(path)
+
     async def run():
         async with Client(create_server(path, tmp_path / "mcp-logs", now=lambda: NOW)) as client:
             for tool in (await client.list_tools()).tools:
@@ -460,7 +464,7 @@ def test_quote_keys_never_reach_mcp_tools(con, tmp_path, monkeypatch, caplog):
                     if "inicio" in fields
                     else {}
                 )
-                result = await client.call_tool(tool.name, args)
+                result = await client.call_tool(tool.name, proposal_args.get(tool.name, args))
                 assert not result.is_error, tool.name
                 output = json.dumps(result.structured_content) + str(result.content)
                 assert all(key not in output for key in keys)
