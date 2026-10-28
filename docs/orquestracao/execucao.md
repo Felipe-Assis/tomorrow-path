@@ -98,3 +98,5 @@ Pendências abertas:
 - X-2 e X-14 integradas (migrações 31 benchmarks e 32 coingecko); gate do main verde completo.
 - V-5 integrada: alertas gravados no snapshot ao fechar (mês fechado só muda ao reabrir), texto sem artigo. Gate do main verde completo. Corrigido no main o teste que achava '500' num timestamp .500Z.
 - V-3 integrada (Ano). Decisões: sem livros/jogos datados, viagem e camada Agenda; destaques do Dinheiro = 3 maiores + Impostos; o guardado do ano conta só os movimentos do ano. Gate do main: backend 1838 verde; celular falhou por carga e passou sozinho (334).
+- X-10: 'sem registro' conta a partir do primeiro dia com humor registrado (decisão do orquestrador; os dias antes da função existir não contam).
+- O Sol 6.1 xhigh ficou sem capacidade no meio da correção da V-6 ('Selected model is at capacity'); retomado com uma mensagem no terminal. Um revisor do X-10 ficou com o prompt colado sem enviar; resolvido com Enter.
