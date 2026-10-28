@@ -2593,11 +2593,24 @@ export interface components {
              */
             basis: "posted_on";
         };
-        /** CandidateOut */
+        /**
+         * CandidateOut
+         * @description Lançamento existente parecido com a linha, com o que a prévia mostra para a decisão.
+         */
         CandidateOut: {
             /** Transaction Id */
             transaction_id: number;
             match: components["schemas"]["MatchKind"];
+            /**
+             * Posted On
+             * Format: date
+             */
+            posted_on: string;
+            /** Description Original */
+            description_original: string;
+            /** Amount Cents */
+            amount_cents: number;
+            kind: components["schemas"]["TransactionKind"];
         };
         /** CapacityOut */
         CapacityOut: {

@@ -122,7 +122,16 @@ def test_commit_row_decisions_and_undo_through_the_api(client):
     wait_jobs(client)
     rows = client.get("/api/imports/2").json()["rows"]
     assert [r["decision"] for r in rows] == ["duplicata", "revisar"]
-    assert rows[1]["candidates"] == [{"transaction_id": 2, "match": "data"}]
+    # O candidato traz o que a tela mostra ao lado da linha para decidir (1.9b, "Para conferir").
+    candidate = {
+        "transaction_id": 2,
+        "match": "data",
+        "posted_on": "2026-10-21",
+        "description_original": "PADARIA DO BAIRRO",
+        "amount_cents": -4599,
+        "kind": "despesa",
+    }
+    assert rows[1]["candidates"] == [candidate]
     blocked = client.post("/api/imports/2/commit", json={"expected_revision": 1}, headers=HEADERS)
     assert (blocked.status_code, blocked.json()["code"]) == (409, "rows_pending")
     decided = client.patch(
@@ -135,6 +144,7 @@ def test_commit_row_decisions_and_undo_through_the_api(client):
         "criar",
         "usuario",
     )
+    assert decided["candidates"] == [candidate]
     stale = client.post("/api/imports/2/commit", json={"expected_revision": 1}, headers=HEADERS)
     assert (stale.status_code, stale.json()["code"]) == (409, "revision_conflict")
     client.post("/api/imports/2/commit", json={"expected_revision": 2}, headers=HEADERS)
@@ -149,6 +159,38 @@ def test_commit_row_decisions_and_undo_through_the_api(client):
     assert client.get("/api/money/transactions").json()["total"] == 2
     refused = client.post("/api/imports/1/undo", json={"expected_revision": 3}, headers=HEADERS)
     assert (refused.status_code, refused.json()["code"]) == (409, "batch_state")
+
+
+def test_choosing_one_of_two_candidates_links_it_and_creates_nothing(client):
+    """Revisão da 1.9b (I2): com dois parecidos, a linha escolhe um e o commit não cria outro."""
+    upload(client, b"2026-10-19;-12990;ACADEMIA\n2026-10-25;-12990;ACADEMIA\n")
+    wait_jobs(client)
+    client.post("/api/imports/1/commit", json={"expected_revision": 1}, headers=HEADERS)
+    upload(client, b"2026-10-22;-12990;ACADEMIA\n", filename="b.ofx")
+    wait_jobs(client)
+    row = client.get("/api/imports/2").json()["rows"][0]
+    assert row["decision"] == "revisar"
+    assert [(c["transaction_id"], c["posted_on"]) for c in row["candidates"]] == [
+        (1, "2026-10-19"),
+        (2, "2026-10-25"),
+    ]
+    blind = client.patch(
+        "/api/imports/2/rows/1",
+        json={"expected_revision": 1, "decision": "duplicata"},
+        headers=HEADERS,
+    )
+    assert (blind.status_code, blind.json()["code"]) == (422, "candidate_required")
+    chosen = client.patch(
+        "/api/imports/2/rows/1",
+        json={"expected_revision": 1, "decision": "duplicata", "transaction_id": 2},
+        headers=HEADERS,
+    ).json()
+    assert (chosen["decision"], chosen["transaction_id"]) == ("duplicata", 2)
+    committed = client.post(
+        "/api/imports/2/commit", json={"expected_revision": 2}, headers=HEADERS
+    ).json()
+    assert (committed["created_count"], committed["linked_count"]) == (0, 1)
+    assert client.get("/api/money/transactions").json()["total"] == 2
 
 
 def test_discard_preview_removes_the_batch(client):
