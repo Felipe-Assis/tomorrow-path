@@ -45,3 +45,26 @@ def test_timezone_is_sao_paulo_even_with_utc_clock():
 
     now = datetime(2026, 10, 25, 10, tzinfo=UTC)
     assert pending_reviews(now)[0].period == "2026-10-12"
+
+
+def test_imported_invoice_is_pending_until_a_file_exists():
+    now = at("2026-11-03", 10)
+    base = pending_reviews(now, imported_invoices=["7"])
+    assert [(p.kind, p.period) for p in base][-1] == ("fatura", "7")
+    assert base[-1].filename == "revisao-fatura-7.json"
+    assert pending_reviews(now, imported_invoices=["7"], existing={"fatura:7"})[-1].kind != "fatura"
+
+
+def test_invoice_shares_attempt_limits_and_manual_retry():
+    now = at("2026-11-03", 10)
+    exhausted = {"fatura:7": Attempt(3, at("2026-11-03", 8))}
+    recent = {"fatura:7": Attempt(1, now)}
+    for attempts in (exhausted, recent):
+        auto = pending_reviews(now, imported_invoices=["7"], attempts=attempts)
+        assert "fatura:7" not in [p.key for p in auto]
+        manual = pending_reviews(now, imported_invoices=["7"], attempts=attempts, manual=True)
+        assert "fatura:7" in [p.key for p in manual]
+
+
+def test_no_invoice_means_week_and_month_only():
+    assert [p.kind for p in pending_reviews(at("2026-11-03"))] == ["semana", "mes"]

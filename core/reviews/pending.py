@@ -1,6 +1,6 @@
 """Períodos mais recentes disponíveis; nenhuma leitura de arquivo ou relógio (07 §3.4)."""
 
-from collections.abc import Mapping, Set
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from typing import Literal
@@ -16,7 +16,8 @@ class Attempt:
 
 @dataclass(frozen=True)
 class ReviewPeriod:
-    kind: Literal["semana", "mes"]
+    kind: Literal["semana", "mes", "fatura"]
+    # Fatura: o período é o id da fatura importada.
     period: str
 
     @property
@@ -35,6 +36,7 @@ def pending_reviews(
     finished_weeks: Set[str] = frozenset(),
     attempts: Mapping[str, Attempt] | None = None,
     manual: bool = False,
+    imported_invoices: Sequence[str] = (),
 ) -> list[ReviewPeriod]:
     if now.tzinfo is None:
         raise ValueError("O relógio precisa informar o fuso.")
@@ -49,6 +51,7 @@ def pending_reviews(
     latest = [
         ReviewPeriod("semana", (sunday - timedelta(days=6)).isoformat()),
         ReviewPeriod("mes", (boundary - timedelta(days=1)).strftime("%Y-%m")),
+        *(ReviewPeriod("fatura", invoice) for invoice in imported_invoices),
     ]
     result = []
     for item in latest:

@@ -402,3 +402,141 @@ def test_shared_prompts_are_exactly_automation_text(db_path, tmp_path):
                 assert "{{n0}}" in result.messages[0].content.text
 
     asyncio.run(check())
+
+
+def seed_invoice(conn, *, kind="cartao", state="committed", month="2026-10", account=None):
+    """Cartão com fatura sintética e um lote de importação (qualquer leitor)."""
+    account = (
+        account
+        or conn.execute(
+            "INSERT INTO account(name,kind,opening_date) VALUES('Cartão sintético',?,'2026-01-01')",
+            (kind,),
+        ).lastrowid
+    )
+    invoice = conn.execute(
+        "INSERT INTO invoice(account_id,competence_month,closes_on,due_on,informed_total_cents,"
+        "statement_status) VALUES(?,?,'2026-10-24','2026-11-01',12345,'fechada')",
+        (account, month),
+    ).lastrowid
+    conn.execute(
+        "INSERT INTO import_batch(account_id,file_sha256,display_name,format,parser_version,"
+        "namespace,state,competence_month) VALUES(?,?,'Sintético','ofx','1','ofx',?,?)",
+        (account, f"{invoice:x}".rjust(64, "c"), state, month),
+    )
+    conn.commit()
+    return account, invoice
+
+
+def invoice_draft(invoice, numbers=True):
+    data = draft(ReviewPeriod("fatura", str(invoice)))
+    data["frases"][0] = "O total da fatura é {{n0}}."
+    data["numeros"] = (
+        [{"ferramenta": "ficha_do_mes", "caminho": "faturas.0.total_cents", "valor": 12345}]
+        if numbers
+        else []
+    )
+    if not numbers:
+        data["frases"][0] = "A fatura chegou."
+    return data
+
+
+def test_imported_card_invoice_is_pending_for_any_reader(db_path):
+    root = db_path.parent / "reviews"
+    with closing(get_conn(db_path)) as conn:
+        _, invoice = seed_invoice(conn)
+        seed_invoice(conn, kind="corrente", month="2026-10")
+        found = inbox.pending(conn, root, at("2026-11-03", 10))
+        assert [(p.kind, p.period) for p in found if p.kind == "fatura"] == [
+            ("fatura", str(invoice))
+        ]
+        conn.execute("UPDATE import_batch SET state='undone'")
+        found = inbox.pending(conn, root, at("2026-11-03", 10))
+        assert not [p for p in found if p.kind == "fatura"]
+
+
+def test_only_latest_imported_invoice_per_card_is_pending(db_path):
+    root = db_path.parent / "reviews"
+    with closing(get_conn(db_path)) as conn:
+        account, _ = seed_invoice(conn, month="2026-09")
+        _, latest = seed_invoice(conn, month="2026-10", account=account)
+        found = [p for p in inbox.pending(conn, root, at("2026-11-03", 10)) if p.kind == "fatura"]
+        assert [p.period for p in found] == [str(latest)]
+
+
+def test_invoice_draft_written_once_with_validated_number(db_path):
+    root = db_path.parent / "reviews"
+    calls = []
+
+    def runner(period, **kwargs):
+        calls.append(period.key)
+        if period.kind == "fatura":
+            return {"structured_output": invoice_draft(period.period)}
+        data = draft(period)
+        data["numeros"] = []
+        data["frases"][0] = "Este período está reunido aqui."
+        return {"structured_output": data}
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        _, invoice = seed_invoice(conn)
+        now = at("2026-11-03", 10)
+        assert inbox.run_reviews(conn, root, now=now, runner=runner) == "ok"
+        key = f"fatura:{invoice}"
+        assert key in calls
+        file = root / "caixa-de-entrada" / f"revisao-fatura-{invoice}.json"
+        assert file.exists()
+        view = inbox.read_draft(root, ReviewPeriod("fatura", str(invoice)), conn, today=now.date())
+        assert view.frases[0] == "O total da fatura é R$ 123,45."
+        total = len(calls)
+        inbox.run_reviews(conn, root, now=at("2026-11-03", 12), runner=runner)
+        assert len(calls) == total
+
+
+def test_invoice_wrong_number_or_unknown_invoice_is_rejected(db_path):
+    with closing(get_conn(db_path)) as conn:
+        _, invoice = seed_invoice(conn)
+        period = ReviewPeriod("fatura", str(invoice))
+        wrong = invoice_draft(invoice)
+        wrong["numeros"][0]["valor"] = 999
+        with pytest.raises(inbox.DraftError) as error:
+            inbox.validate_draft(wrong, period, conn, today=at("2026-11-03").date())
+        assert error.value.code == "invalido"
+        ghost = ReviewPeriod("fatura", "999")
+        with pytest.raises(inbox.DraftError) as error:
+            inbox.validate_draft(
+                invoice_draft(999, numbers=False), ghost, conn, today=at("2026-11-03").date()
+            )
+        assert error.value.code == "schema"
+
+
+def test_invoice_failures_use_the_same_attempts_and_lock(db_path):
+    root = db_path.parent / "reviews"
+    calls = []
+
+    def fail(period, **kwargs):
+        calls.append(period.key)
+        raise inbox.DraftError("login")
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        _, invoice = seed_invoice(conn)
+        key = f"fatura:{invoice}"
+        for hour in [10, 10, 12, 14, 16]:
+            inbox.run_reviews(conn, root, now=at("2026-11-03", hour), runner=fail)
+        assert calls.count(key) == 3
+        assert inbox.read_state(root)["attempts"][key]["failures"] == 3
+        inbox.run_reviews(conn, root, now=at("2026-11-03", 17), runner=fail, manual=True)
+        assert calls.count(key) == 4
+        with inbox.review_lock(root, at("2026-11-03", 18)):
+            result = inbox.run_reviews(conn, root, now=at("2026-11-03", 18), runner=fail)
+        assert result == "ocupado"
+        assert calls.count(key) == 4
+
+
+def test_invoice_prompt_names_month_and_due_date_without_values(db_path):
+    with closing(get_conn(db_path)) as conn:
+        _, invoice = seed_invoice(conn)
+    text = inbox.review_prompt(ReviewPeriod("fatura", str(invoice)), db_path)
+    assert "ficha_do_mes" in text
+    assert "mês 2026-10" in text and "vencimento 2026-11-01" in text
+    assert "12345" not in text

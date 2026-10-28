@@ -9,7 +9,7 @@ import sqlite3
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -57,8 +57,8 @@ class Suggestion(Strict):
 
 
 class Draft(Strict):
-    tipo: Literal["semana", "mes"]
-    periodo: Annotated[str, Field(pattern=r"^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$")]
+    tipo: Literal["semana", "mes", "fatura"]
+    periodo: Annotated[str, Field(pattern=r"^([0-9]{4}-[0-9]{2}(-[0-9]{2})?|[0-9]+)$")]
     frases: Annotated[list[ShortText], Field(min_length=3, max_length=5)]
     sugestoes: Annotated[list[Suggestion], Field(max_length=3)]
     numeros: Annotated[list[Number], Field(max_length=40)]
@@ -137,6 +137,13 @@ def validate_draft(
                 datetime.combine(today, datetime.min.time(), FUSO),
             ),
         }
+    elif period.kind == "fatura":
+        row = conn.execute(
+            "SELECT competence_month FROM invoice WHERE id=?", (int(period.period),)
+        ).fetchone()
+        if row is None:
+            raise DraftError("schema")
+        facts = {"ficha_do_mes": month_sheet(conn, row[0], today=today)}
     else:
         from app.services.rituals.month import get_month
 
@@ -361,12 +368,27 @@ def read_state(root: Path) -> dict[str, Any]:
         raise DraftError("schema") from None
 
 
+def imported_invoices(conn: sqlite3.Connection) -> list[str]:
+    # Fatura do último lote confirmado de cada cartão, de qualquer leitor (OFX, manual, PDF).
+    return [
+        str(row[0])
+        for row in conn.execute(
+            "SELECT i.id FROM import_batch b JOIN account a ON a.id=b.account_id"
+            " JOIN invoice i ON i.account_id=b.account_id AND i.competence_month=b.competence_month"
+            " WHERE b.state='committed' AND a.kind='cartao' AND b.id=(SELECT MAX(id)"
+            " FROM import_batch WHERE account_id=b.account_id AND state='committed'"
+            " AND competence_month IS NOT NULL) ORDER BY i.id"
+        )
+    ]
+
+
 def pending(
     conn: sqlite3.Connection, root: Path, now: datetime, *, manual: bool = False
 ) -> list[ReviewPeriod]:
     state = read_state(root)
+    invoices = imported_invoices(conn)
     existing = set()
-    for period in pending_reviews(now):
+    for period in pending_reviews(now, imported_invoices=invoices):
         file = root / "caixa-de-entrada" / period.filename
         if any(
             file.with_suffix(suffix).exists()
@@ -384,7 +406,12 @@ def pending(
         for key, value in state["attempts"].items()
     }
     return pending_reviews(
-        now, existing=existing, finished_weeks=finished, attempts=attempts, manual=manual
+        now,
+        existing=existing,
+        finished_weeks=finished,
+        attempts=attempts,
+        manual=manual,
+        imported_invoices=invoices,
     )
 
 
@@ -458,6 +485,28 @@ def _bounded_output(
             if source is not None:
                 source.close()
     return bytes(outputs[0]), bytes(outputs[1])
+
+
+def review_prompt(period: ReviewPeriod, database: Path) -> str:
+    prompt_file = {
+        "semana": "revisao-semanal.md",
+        "mes": "revisao-mensal.md",
+        "fatura": "revisao-fatura.md",
+    }[period.kind]
+    prompt = (ROOT / "automacao" / prompt_file).read_text(encoding="utf-8")
+    if period.kind == "fatura":
+        # O Claude não vê o id; mês e vencimento bastam para achar a fatura na ficha do mês.
+        with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as conn:
+            row = conn.execute(
+                "SELECT competence_month,due_on FROM invoice WHERE id=?", (int(period.period),)
+            ).fetchone()
+        if row is None:
+            raise DraftError("schema")
+        return (
+            prompt + f"\nPeríodo solicitado: {period.period}. Tipo: fatura."
+            f" Fatura do mês {row[0]}, com vencimento {row[1]}."
+        )
+    return prompt + f"\nPeríodo solicitado: {period.period}. Tipo: {period.kind}."
 
 
 def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[str, Any]:
@@ -580,7 +629,9 @@ def run_reviews(
         with review_lock(root, now):
             state = read_state(root)
             if manual:
-                for period in pending_reviews(now, manual=True):
+                for period in pending_reviews(
+                    now, manual=True, imported_invoices=imported_invoices(conn)
+                ):
                     view = read_draft(root, period, conn, today=now.astimezone(FUSO).date())
                     file = root / "caixa-de-entrada" / period.filename
                     if view.status == "invalido" and file.exists():
@@ -623,8 +674,6 @@ def run_reviews(
 
 
 def main() -> None:
-    from contextlib import closing
-
     from app.db import get_conn
     from app.settings import Settings
 
