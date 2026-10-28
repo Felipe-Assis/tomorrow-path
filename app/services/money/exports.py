@@ -47,6 +47,8 @@ EXPORT_TABLES = (
     "milestone",
     "monthly_limit",
     "okx_import_record",
+    "okx_connection",
+    "okx_api_event",
     "pause",
     "position",
     "price",

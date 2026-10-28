@@ -21,6 +21,67 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("OKX abre pelo sumário, guarda a chave e preserva a data sem rede", async ({ page }, info) => {
+  let state = { enabled: false, status: "desligada", last_success_at: null as string | null, error_code: null as string | null, warnings: [] };
+  await page.route("**/api/okx", route => route.fulfill({ json: state }));
+  await page.route("**/api/okx/credentials", async route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual({ api_key: "fake-key", secret_key: "fake-secret", passphrase: "fake-phrase" });
+      state = { ...state, enabled: true, status: "atrasada" };
+    } else state = { ...state, enabled: false, status: "desligada" };
+    await route.fulfill({ json: state });
+  });
+  await page.route("**/api/okx/sync", async route => {
+    state = { ...state, status: "atrasada", last_success_at: "2026-10-25T11:38:00Z", error_code: "okx_unavailable" };
+    await route.fulfill({ status: 202, json: { job_id: 765 } });
+  });
+  await page.route("**/api/jobs/765", route => route.fulfill({ json: { id: 765, kind: "okx_sync", status: "succeeded" } }));
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "OKX", exact: true }).click();
+  await expect(page).toHaveURL(/#okx$/);
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  for (const label of ["Chave da API", "Segredo da API", "Passphrase"]) await expect(section.getByLabel(label, { exact: true })).toHaveAttribute("type", "password");
+  await section.getByLabel("Chave da API", { exact: true }).fill("fake-key");
+  await section.getByLabel("Segredo da API", { exact: true }).fill("fake-secret");
+  await section.getByLabel("Passphrase", { exact: true }).fill("fake-phrase");
+  await section.getByRole("button", { name: "Conectar OKX", exact: true }).click();
+  await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toBeVisible();
+  await section.getByRole("button", { name: "Atualizar agora", exact: true }).click();
+  await expect(section.getByText("Sem atualização desde 25/10 às 08:38.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("fake-");
+  await expect(section.locator('input[type="password"]')).toHaveCount(0);
+  for (const theme of ["Dia", "Noite"]) {
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await section.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`okx-${theme}.png`) });
+  }
+  await section.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(section.getByLabel("Chave da API", { exact: true })).toHaveValue("");
+});
+
+test("OKX pede a conta quando há mais de uma e mostra campos acessíveis", async ({ page }, info) => {
+  await page.route("**/api/okx", route => route.fulfill({ json: { enabled: false, status: "desligada", last_success_at: null, error_code: null, warnings: [] } }));
+  await page.route("**/api/money/accounts", route => route.fulfill({ json: [1, 2].map(id => ({ id, name: `OKX ${id}`, kind: "investimento", custodian: "OKX", archived_at: null })) }));
+  await page.goto("/ajustes#okx");
+  const section = page.getByRole("region", { name: "OKX", exact: true });
+  await expect(section.getByLabel("Conta da OKX")).toBeVisible();
+  await section.getByLabel("Conta da OKX").selectOption("2");
+  for (const theme of ["Dia", "Noite"]) {
+    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await section.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`okx-campos-${theme}.png`) });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (info.project.name !== "celular") return;
+  const small = await section.locator("button,input,select").evaluateAll(elements => elements.filter(el => {
+    const box = el.getBoundingClientRect();
+    return el.checkVisibility() && (box.width < 44 || box.height < 44);
+  }).map(el => el.tagName));
+  expect(small).toEqual([]);
+});
+
 test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
   await page.goto("/ajustes");
@@ -94,7 +155,7 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
     expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(4);
-    await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Histórico por arquivo CSV · API só de leitura", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

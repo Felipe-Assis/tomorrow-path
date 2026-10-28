@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 
 from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
+from app.jobs.okx_sync import DailyOkx, open_client
 from app.jobs.queue import JobQueue
 from app.routers import goals, goals_fit, goals_portfolio, lists, pauses, time_habits, time_sleep
 from app.routers.backups import router as backups_router
@@ -22,6 +23,7 @@ from app.routers.money_invoices import router as money_invoices_router
 from app.routers.money_limits import router as money_limits_router
 from app.routers.money_rules import router as money_rules_router
 from app.routers.money_transfers import router as money_transfers_router
+from app.routers.okx import router as okx_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
 from app.routers.rituals_week import router as rituals_week_router
@@ -43,9 +45,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         jobs = JobQueue(config.app_db_path)
         app.state.jobs = jobs
         jobs.start()
+        daily_okx = DailyOkx(app)
+        daily_okx.start()
         try:
             yield
         finally:
+            daily_okx.stop()
             jobs.stop()
 
     app = FastAPI(
@@ -58,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses=ERROR_RESPONSES,
     )
     app.state.settings = config
+    app.state.okx_client_factory = open_client
     install_error_handlers(app)
     app.add_middleware(LocalOnlyMiddleware, port=config.port)
     app.include_router(router)
@@ -72,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(calendar_router)
     app.include_router(settings_router)
     app.include_router(weather_router)
+    app.include_router(okx_router)
     app.include_router(money_transfers_router)
     app.include_router(money_rules_router)
     app.include_router(investments_router)
