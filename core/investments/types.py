@@ -41,6 +41,7 @@ class PriceSource(StrEnum):
     drivewealth_extrato = "drivewealth-extrato"
     okx = "okx"
     tiingo = "tiingo"
+    alpha_vantage = "alpha-vantage"
     bcb = "bcb"
     # Só em `asset.price_source`: renda fixa e Tesouro não têm cotação.
     nenhuma = "nenhuma"

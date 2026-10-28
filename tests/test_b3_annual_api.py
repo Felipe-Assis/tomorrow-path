@@ -148,11 +148,8 @@ def test_mapping_change_since_preview_requires_new_preview(client):
 
 def test_new_table_is_exported_and_migration_keeps_existing_data(tmp_path):
     path = tmp_path / "upgrade.db"
-    previous = [
-        (n, file.read_text(encoding="utf-8"))
-        for n, file in _MIGRATIONS
-        if file.name != "b3_annual.sql"
-    ]
+    version = next(n for n, file in _MIGRATIONS if file.name == "b3_annual.sql")
+    previous = [(n, file.read_text(encoding="utf-8")) for n, file in _MIGRATIONS if n < version]
     init_db(path, migrations=previous)
     with closing(get_conn(path)) as con:
         con.execute(
