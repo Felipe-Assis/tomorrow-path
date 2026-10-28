@@ -19,8 +19,14 @@ TOP = 5
 
 class _HideKey(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = re.sub(r"api_key=[^&\s\"]*", "api_key=***", record.getMessage())
-        record.args = ()
+        # Só troca o argumento da URL; outros filtros do httpx leem `args` para decidir.
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                re.sub(r"api_key=[^&\s\"]*", "api_key=***", str(arg))
+                if "api_key=" in str(arg)
+                else arg
+                for arg in record.args
+            )
         return True
 
 
