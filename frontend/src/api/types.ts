@@ -5218,7 +5218,7 @@ export interface components {
          * @description Fonte de cotação do ativo (ADR-11 item 2) e de uma cotação gravada (item 8).
          * @enum {string}
          */
-        PriceSource: "b3-consolidado" | "drivewealth-extrato" | "okx" | "tiingo" | "alpha-vantage" | "bcb" | "nenhuma" | "manual";
+        PriceSource: "b3-consolidado" | "drivewealth-extrato" | "okx" | "tiingo" | "alpha-vantage" | "coingecko" | "bcb" | "nenhuma" | "manual";
         /** Progress */
         Progress: {
             /**

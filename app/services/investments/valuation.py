@@ -210,7 +210,10 @@ def value_position(
         else:
             valuation = _stored(current, on)
     else:
-        fx = fx_quote(con, currency, on)
+        # Preço da CoinGecko vem em BRL e foi gravado em USDT pelo câmbio da sua data: convertê-lo
+        # de volta por esse câmbio devolve o valor da fonte, e a conta nunca passa de estimada.
+        converted = price_used and price is not None and price["source"] == "coingecko"
+        fx = fx_quote(con, currency, price_date if converted and price_date else on)
         stored_fx = max((p.fx_date for p in current.parts if p.fx_date), default=None)
         fresher = fx is not None and (stored_fx is None or fx.date >= stored_fx)
         if value_native is not None and (price_used or current.value_cents is None or fresher):
@@ -219,6 +222,7 @@ def value_position(
                 currency=currency,
                 fx=fx,
                 estimated=estimated
+                or converted
                 or (not price_used and current.as_of != on)
                 or (fx is not None and fx.date != on),
             )

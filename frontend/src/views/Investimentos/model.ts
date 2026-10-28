@@ -4,7 +4,7 @@ export type Overview = components["schemas"]["OverviewOut"];
 export type Position = components["schemas"]["CurrentPositionOut"];
 export type HistoryPoint = components["schemas"]["HistoryPoint"];
 export type Asset = components["schemas"]["AssetOut"];
-export const priceNames: Record<string, string> = { "b3-consolidado": "arquivo da B3", "drivewealth-extrato": "extrato da conta internacional do Inter", okx: "OKX", tiingo: "Tiingo", "alpha-vantage": "Alpha Vantage", bcb: "Banco Central", manual: "à mão", nenhuma: "sem fonte" };
+export const priceNames: Record<string, string> = { "b3-consolidado": "arquivo da B3", "drivewealth-extrato": "extrato da conta internacional do Inter", okx: "OKX", tiingo: "Tiingo", "alpha-vantage": "Alpha Vantage", coingecko: "Powered by CoinGecko", bcb: "Banco Central", manual: "à mão", nenhuma: "sem fonte" };
 
 export function money(cents: number | null | undefined): string {
   if (cents == null) return "sem dado";
