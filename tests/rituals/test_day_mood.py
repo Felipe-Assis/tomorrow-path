@@ -128,14 +128,26 @@ def test_past_year_counts_until_december(db_path):
         mark(con, "2025-02-01", "normal")
         con.commit()
         block = day_close.mood_year_block(con, 2025)
-    assert block is not None and block.data["sem_registro"] == 364
+    # De 1/2 (primeiro registro) a 31/12/2025: 334 dias, 1 com humor.
+    assert block is not None and block.data["sem_registro"] == 333
+
+
+def test_days_before_the_first_mood_do_not_count_as_missing(db_path):
+    # Decisão do orquestrador: "sem registro" conta a partir do primeiro humor do ano, não de 1/1.
+    with closing(get_conn(db_path)) as con:
+        mark(con, "2026-10-01", None)
+        mark(con, "2026-10-20", "leve")
+        mark(con, "2026-10-24", "normal")
+        con.commit()
+        block = day_close.mood_year_block(con, 2026)
+    assert block is not None and block.data["sem_registro"] == 3
 
 
 def test_year_view_carries_the_mood_block(client):
     assert year_service._providers.get("humor") is day_close.mood_year_block
     put(client, 0, mood="leve")
     blocks = client.get("/api/rituals/years/2026").json()["blocks"]
-    assert {"key": "humor", "data": {"leve": 1, "normal": 0, "pesado": 0, "sem_registro": 296}} in (
+    assert {"key": "humor", "data": {"leve": 1, "normal": 0, "pesado": 0, "sem_registro": 0}} in (
         blocks
     )
 

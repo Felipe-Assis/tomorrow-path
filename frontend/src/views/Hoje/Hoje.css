@@ -688,6 +688,12 @@
 .hoje-diary {
   grid-column: 1 / -1;
 }
+.hoje-mood__choice .segmented__option[aria-disabled="true"] {
+  cursor: wait;
+}
+.hoje-mood__error {
+  margin: var(--space-2) 0 0;
+}
 .hoje-diary__conflict {
   display: grid;
   gap: var(--space-3);

@@ -306,18 +306,19 @@ def _today() -> date:
 
 
 def mood_year_block(con: sqlite3.Connection, year: int) -> YearBlock | None:
-    """Quantos dias de cada humor no ano e quantos ficaram sem registro, até hoje."""
-    counts = dict(
-        con.execute(
-            "SELECT mood,count(*) FROM day_close WHERE mood IS NOT NULL"
-            " AND local_date BETWEEN ? AND ? GROUP BY mood",
-            (f"{year}-01-01", f"{year}-12-31"),
-        ).fetchall()
-    )
-    if not counts:
+    """Quantos dias de cada humor no ano e quantos ficaram sem registro, do primeiro até hoje."""
+    rows = con.execute(
+        "SELECT mood,count(*),min(local_date) FROM day_close WHERE mood IS NOT NULL"
+        " AND local_date BETWEEN ? AND ? GROUP BY mood",
+        (f"{year}-01-01", f"{year}-12-31"),
+    ).fetchall()
+    if not rows:
         return None
+    counts = {row[0]: row[1] for row in rows}
+    # Os dias antes do primeiro registro não contam como falta: seria cobrança no primeiro ano.
+    first = date.fromisoformat(min(row[2] for row in rows))
     through = min(_today(), date(year, 12, 31))
-    elapsed = (through - date(year, 1, 1)).days + 1
+    elapsed = (through - first).days + 1
     days: dict[str, int] = {mood: int(counts.get(mood, 0)) for mood in MOODS}
     data: dict[str, JsonValue] = {**days, "sem_registro": max(elapsed - sum(days.values()), 0)}
     return YearBlock(key="humor", data=data)
