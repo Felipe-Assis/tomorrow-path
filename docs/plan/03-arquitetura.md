@@ -56,7 +56,7 @@ Google: OAuth desktop com PKCE S256, `state` de uso único, navegador do sistema
 
 Para cada agenda, guardar um `syncToken` e um conjunto fixo de parâmetros. Sync completo usa `singleEvents=false`, conservando séries e exceções; instâncias são expandidas localmente apenas para o intervalo solicitado pela tela. Sync incremental inclui cancelamentos e só avança o cursor depois da última página aplicada. Não combinar `syncToken` com `timeMin`, `timeMax` ou `orderBy` [S1, S2]. Em 410, invalidar cursor/cache corrente dessa agenda, reconstruir em uma nova geração e só publicar a geração completa; a anterior pode aparecer como desatualizada, nunca como agenda atual. Testar RRULE, exceções e fusos antes de aceitar a fase 2.
 
-Meu Pluggy é exclusivamente F-40/V1: reaproveitará o caminho de importação, revisão e deduplicação, mas o MVP não cria tabelas nem autenticação para ele. A página do fornecedor descreve o conector pessoal gratuito limitado a cinco conexões [S8]; elegibilidade e condições devem ser verificadas novamente na implementação.
+Meu Pluggy é F-40/V1 e já existe (V-1, desligado por padrão): reaproveita o caminho de importação, revisão e deduplicação, com tabelas próprias (§4.1) e o Client Secret só no cofre. A página do fornecedor descreve o conector pessoal gratuito limitado a cinco conexões [S8]; elegibilidade e condições devem ser verificadas novamente na implementação.
 
 ## 3. Repositório e origem das cópias
 
@@ -122,7 +122,7 @@ Fontes locais: A1 §2–4 e ADRs do Gaming Room, consultados em 24/10/2026. O en
 | Entidade / F-xx | Campos principais e chaves | Regras |
 |---|---|---|
 | `account` — F-10, F-14, F-15 | `id`, nome, instituição?, `kind` corrente/cartão/carteira, `currency=BRL`, `opening_balance_cents`, `opening_date`, `closing_day?`, `due_day?`, `archived_at?` | Conta própria; saldo inicial não é receita. Cartão usa saldo negativo para dívida. Dia de fechamento/vencimento é previsão; datas reais pertencem à fatura. |
-| `import_profile` — F-12, F-13 | `id`, nome, banco, formato, `parser_version`, encoding, separador, mapa de colunas, formato de data/número, convenção de sinal, `revision` | Perfil CSV/XLSX e identificação do leitor PDF por banco. Uma alteração exige nova prévia; não guardar senha do PDF. |
+| `import_profile` — F-12, F-13 | `id`, nome, banco, formato, `parser_version`, encoding, separador, mapa de colunas, formato de data/número, convenção de sinal, `revision` | **Ainda não existe** (WP 1.4 e 1.5, esperam os arquivos dos bancos do passo T-1). Perfil CSV/XLSX e identificação do leitor PDF por banco. Uma alteração exige nova prévia; não guardar senha do PDF. |
 | `import_batch` — F-11–13, F-19 | `id`, `account_id`, `profile_id?`, hash SHA-256, nome exibido sanitizado, formato, versão do parser/perfil, estado, contagens, datas, `undo_at?`, `revision` | Estados `preview/committed/undone/failed`. Mesmo hash+conta em lote ativo é reapresentado, não reaplicado; lote desfeito pode ser reimportado explicitamente. Upload bruto temporário, apagado após aplicação/cancelamento/expiração. |
 | `import_row` — F-11–14, F-19 | PK `(batch_id,row_number)`, dados normalizados, hash de conteúdo, FITID?, candidatos, decisão, `transaction_id?`, `effect` criar/vincular/alterar/ignorar, `before_json?`, `after_revision?` | Proveniência por linha para deduplicação e undo. Snapshot só dos campos/registros alterados pelo lote. Dados financeiros protegidos como o banco; nenhum payload bruto em log. |
 | `transaction` — F-10–19 | `id`, `account_id`, `posted_on`, `competence_month`, `amount_cents` com sinal, `kind` receita/despesa/estorno/transferência, descrição original e normalizada, `category_id?`, categoria origem/manual?, `review_state`, `invoice_id?`, `installment_id?`, `reversal_of_id?`, `iof_of_id?`, `source`, `external_namespace?`, `fitid?`, `content_key`, `original_currency?`, `original_minor_units?`, `original_scale?`, `exchange_rate_decimal?`, `iof_cents?`, `iof_mode?`, `voided_at?` | Débito negativo, crédito positivo também no cartão. BRL do documento é autoridade. `review_state` pendente/revisado; pendente não compõe totais definitivos. Categoria não decide se é transferência. `UNIQUE(account_id,external_namespace,fitid)` para FITID ativo não nulo; conteúdo é índice de candidatos, não UNIQUE. |
@@ -135,6 +135,11 @@ Fontes locais: A1 §2–4 e ADRs do Gaming Room, consultados em 24/10/2026. O en
 | `monthly_limit` — F-18 | PK `(month,category_id)`, `limit_cents≥0` | Só despesa. Não somar limites de pai e filho: aceitar limite no pai ou nos filhos no mesmo mês, nunca ambos. |
 | `month_close` — F-17 | PK `month`, estado importado/revisado/fechado, `revision`, data do fechamento? | Fechar exige resolver pendências, conciliar faturas escolhidas e confirmar cobertura das contas. Corrigir mês fechado exige reabertura explícita. |
 | `month_event` — F-17, F-19 | `id`, mês, de/para, instante, motivo, `snapshot_json`, `operation_id` único | Append-only; fechamento guarda totais, limites, contas/faturas cobertas e versão da fórmula. Reabrir acrescenta evento; não reescreve fechamento anterior. |
+| `asset` — F-50–52 (ADR-11) | `id`, nome, `kind` (ação, FII, ETF, REIT, Tesouro, renda fixa, cripto, moeda, outro; `futuro` e `direito` só para recusar), `market` (B3, EUA, OKX, nenhum), `symbol?`, `quote_currency` BRL/USD/USDT, `price_source`, `price_asset_id?`, emissor/indexador/vencimento/taxa contratada (texto), `archived_at?`, `revision` | Índice único de (mercado, símbolo) entre os ativos ativos. Nascem dois ativos de moeda: dólar (PTAX de venda) e USDT em reais. Renda fixa e Tesouro não têm cotação: o valor vem do arquivo. A taxa contratada é texto, nunca rentabilidade medida. |
+| `position` — F-50–52 (ADR-11) | PK `(account_id, asset_id, as_of, venue, situation)`, quantidade?, valor nativo?, `value_cents?`, `applied_cents?`, `fx_rate?`, `fx_source?`, `fx_date?`, origem arquivo/manual/api/calculada, qualidade medida/estimada/desconhecida, `batch_key?`, `value_source?` | Foto datada e append-only. `venue` (trading, funding, earn; vazio fora da OKX) e `situation` (livre, emprestada, staking) fazem parte da chave. A posição atual é a mais recente de cada par conta–ativo, somando as partes. Câmbio vem junto com fonte e data, ou nenhum dos três. |
+| `investment_movement` — F-50, F-51 (ADR-11) | `id`, `account_id`, `asset_id?`, `posted_on`, `kind` fechado (entrada de dinheiro, retirada, compra, venda, conversão, rendimento, imposto retido, taxa, vencimento, câmbio, evento, aplicação interna), quantidade?, `amount_cents?`, valor e moeda nativos?, `fee_cents?`, câmbio?, `brl_quality?` medido/estimado, `linked_movement_id?`, `transfer_id?`, `external_namespace?`, `external_id?`, `batch_key?` | Só entrada de dinheiro e retirada mexem no guardado, e a B3 usa compra, venda e vencimento (ADR-11, ajuste da 1.13). `UNIQUE(account_id, external_namespace, external_id)` quando há ID. Reimportar o mesmo lote substitui, não soma. |
+| `price` — F-52, F-62 (ADR-11) | PK `(asset_id, date, source)`, preço como texto decimal, moeda, `fetched_at` | Uma cotação de fechamento por dia e fonte. `source` aceita `manual` (PTAX e saldo digitados) e `alpha-vantage` (reserva). |
+| `okx_import_record`, `b3_annual_import` — F-50, F-51 | `okx_import_record`: PK `(account_id, source, external_id)` e o payload normalizado. `b3_annual_import`: PK `(account_id, source, year)` | Apoio da deduplicação: a OKX une CSVs sobrepostos pelos IDs de origem; a B3 registra os anos que a Movimentação ou a Negociação já cobre, para a reimportação substituir o ano. |
 
 **Competência e saldo.** Para cartão, a competência é o mês da fatura; para débito/crédito em conta ou carteira, o mês de lançamento. Essa convenção alimenta Mês, categorias e limites. Saldo da conta usa data de lançamento e inclui transferências; fluxo consolidado de consumo exclui transferências. Mostrar o rótulo “por mês da fatura” para não vender esse total como movimento de caixa bancário.
 
@@ -156,6 +161,10 @@ a uma saída revisada do mês, com `transaction_id` único. O vínculo tira essa
 do calendário, mas conserva o total gasto. Desativar preserva os vínculos já feitos. Faturas vêm
 de `invoice`; pagamentos confirmados continuam transferências, sem nova despesa. Cadastro e
 edição ficam na folha do calendário; os GETs não gravam ocorrências.
+
+**Investimentos e fechamento.** O snapshot do fechamento guarda o valor por conta de investimento, por classe e por moeda, com o câmbio do dia, e o mês fechado não muda quando o dólar muda (ADR-11, itens 8 e 9 e o ajuste da 1.9a). Guardado em reais, valor de hoje e a regra de dedupe estão no ADR-11. A exportação completa inclui as tabelas desta seção.
+
+**Fontes da V1 que já estão no código** (`pending/okx_sync.sql`, `quotes.sql`, `pluggy.sql`). `okx_connection` (singleton com a conta, os cursores e o último erro seguro) e `okx_api_event` (eventos normalizados da API, só leitura) servem à OKX por API (V-7); a foto diária entra em `position` com origem `api`. `quote_config` e `quote_attempt` controlam a reserva do Alpha Vantage e uma tentativa por fonte, ativo e dia (V-9). `pluggy_config`, `pluggy_item`, `pluggy_account`, `pluggy_link`, `pluggy_batch` e `pluggy_row` guardam a ligação do Meu Pluggy com as contas, os identificadores de origem e o lote de prévia, que usa `import_batch` com `format='api'` (V-1). Nenhuma delas guarda segredo: as chaves ficam só no cofre do Windows.
 
 ### 4.2 Tempo
 
@@ -203,8 +212,9 @@ decimal exato para as demais unidades. Custos e aportes em centavos usam colunas
 |---|---|---|
 | `job` — F-11–13, F-20, F-35 | `id`, tipo, chave em voo, estado, etapa, contagens, IDs de parâmetros/resultado, erro seguro?, início/fim | Sem transações, títulos, tokens ou arquivos completos no campo de erro. Cancelamento cooperativo antes da aplicação; commit atômico não é interrompido pela metade. |
 | `settings` — F-00, F-22, F-31 | PK singleton, fuso, janelas disponíveis por dia da semana, folga padrão 30%, previsões por mês (entrada, reserva e despesa por categoria)?, `revision` | Previsões são uma lista JSON de esquema fechado com mês único e IDs de categoria válidos; sem chave arbitrária. Capacidade e orçamento exigem essas entradas; sem cobertura, resposta é “faltam dados”. Hosts/portas e diretório do banco são configuração de inicialização, não editáveis pela UI. |
+| `integration_state` — F-54 | `name` (PK), `status` desligada/ok/atrasada/precisa_entrar/erro, `last_success_at?`, `last_error_code?` (unavailable, unauthorized, invalid_response, timeout), `detail?` | Uma linha por integração (b3, inter, google, okx, quotes, band, mcp, tiingo, ptax e outras). B3, OKX por arquivo e a posição manual dos EUA atualizam a linha na mesma transação dos dados. GET não grava. Mostra "sem atualização desde" a data, sem zero e sem erro na tela principal. |
 
-Não há tabela de usuário, sessão de mídia, domínio genérico, carteira de investimentos, fila offline ou conector Pluggy no MVP. Exportação F-19 inclui todas as tabelas de domínio e suas relações em arquivos CSV por entidade ou abas XLSX, com manifesto de versão/unidades; exclui segredos e uploads temporários. Escape de fórmulas de planilha protege títulos/descrições que começam por `=`, `+`, `-` ou `@`. Exportação e backup são operações distintas: o backup consistente do SQLite preserva o banco para restauração.
+Não há tabela de usuário, sessão de mídia, domínio genérico ou fila offline. Investimentos e o Meu Pluggy têm tabelas próprias (§4.1). Exportação F-19 inclui todas as tabelas de domínio e suas relações em arquivos CSV por entidade ou abas XLSX, com manifesto de versão/unidades; exclui segredos e uploads temporários. Escape de fórmulas de planilha protege títulos/descrições que começam por `=`, `+`, `-` ou `@`. Exportação e backup são operações distintas: o backup consistente do SQLite preserva o banco para restauração.
 
 ## 5. Cálculos e exemplos do apêndice
 
@@ -335,9 +345,9 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /money/transfer-suggestions` | Candidatos próprios/fatura sem casamento automático — F-15. |
 | `POST /money/transfers` | Confirma par ou ponta identificada aguardando extrato — F-14, F-15. |
 | `DELETE /money/transfers/{id}` | Desfaz vínculo em período aberto e devolve pontas à revisão — F-15. |
-| `GET /imports/profiles` | Perfis por banco/formato — F-12, F-13. |
-| `POST /imports/profiles` | Salva mapeamento validado — F-12. |
-| `PATCH /imports/profiles/{id}` | Nova revisão do perfil, exigindo nova prévia — F-12. |
+| `GET /imports/profiles` | Perfis por banco/formato — F-12, F-13. **Ainda não existe** (WP 1.4, espera os arquivos do T-1). |
+| `POST /imports/profiles` | Salva mapeamento validado — F-12. **Ainda não existe** (WP 1.4, espera os arquivos do T-1). |
+| `PATCH /imports/profiles/{id}` | Nova revisão do perfil, exigindo nova prévia — F-12. **Ainda não existe** (WP 1.4, espera os arquivos do T-1). |
 | `GET /imports` | Histórico dos lotes e possibilidade de undo — F-19. |
 | `POST /imports/preview` | Recebe upload e conta/perfil; retorna job de parsing, sem lançar valores — F-11–13. |
 | `GET /imports/{id}` | Prévia paginada, totais, duplicatas e erros por linha — F-11–13. |
@@ -348,9 +358,26 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `DELETE /imports/{id}/preview` | Descarta prévia não aplicada e upload temporário — F-19. |
 | `GET /exports?format=csv` ou `format=xlsx` | Download completo das entidades de domínio, sem segredo — F-19. |
 | `POST /backups` | Produz backup consistente no diretório próprio — F-00, F-19. |
+| `GET /money/fixed-bills` e `POST /money/fixed-bills` | Lista e cadastra conta fixa recorrente (dia do mês, valor esperado, categoria opcional) — F-55 (WP 1.18). |
+| `PATCH /money/fixed-bills/{id}` e `DELETE /money/fixed-bills/{id}?expected_revision=` | Edita, ou desativa preservando os vínculos já feitos — F-55. |
+| `PUT /money/fixed-bills/{id}/links/{month}` | Liga a conta do mês a uma saída revisada, ou desliga; não grava ocorrência por GET — F-55. |
+| `GET /rituals/months/{month}/calendar` | Dias do mês, ciclo da fatura, intensidade do gasto e vencimentos; só leitura — F-55. |
+| `GET /investments/overview?as_of=` | Tela Investimentos: guardado, valor de hoje, onde está o dinheiro, histórico e o token `expected_revision` do saldo manual — F-52 (WP 1.16). |
+| `GET /investments/summary?as_of=` | Totais por conta, classe e moeda, com origem e data — F-52. |
+| `GET /investments/positions?as_of=&account_id=` e `GET /investments/positions/history` | Posição atual e histórico por par conta–ativo — F-50–52. |
+| `PUT /investments/positions/manual` e `PUT /investments/balance/manual` | Posição à mão e saldo da conta dos EUA com a PTAX, na mesma transação — F-52. |
+| `GET /investments/movements` e `POST /investments/movements` | Movimentações por conta, mês e tipo (paginado), e lançamento manual — F-50, F-51. |
+| `GET /investments/assets`, `POST /investments/assets` e `PATCH /investments/assets/{id}` | Cadastro de ativos, com revisão esperada — F-50–52. |
+| `GET /investments/prices?asset_id=` e `PUT /investments/prices` | Cotações de fechamento e cotação à mão — F-52, F-62. |
+| `POST /investments/imports/{b3,okx,drivewealth}/{preview,confirm}` | Prévia e confirmação por fonte, descritas acima. A DriveWealth (V-8) exige `difference_confirmed` quando o resumo do extrato difere da soma das posições, e as classes dos ativos novos. B3 também lê Movimentação e Negociação (X-1) — F-50, F-51, F-61. |
+| `POST /investments/imports/drivewealth/initial-cost` | Custo inicial de um par conta–ativo, uma vez, como `entrada_de_dinheiro` estimada — F-61. |
+| `GET /okx`, `PUT` e `DELETE /okx/credentials`, `POST /okx/sync` | OKX por API só de leitura: estado, conexão (segredos só no cofre), desconexão que preserva o histórico e atualização — F-60 (V-7). |
+| `GET /pluggy`, `PUT /pluggy/credentials`, `POST /pluggy/items`, `DELETE /pluggy/items/{id}`, `PUT /pluggy/accounts/{external_id}`, `POST /pluggy/sync`, `POST /pluggy/disconnect`, `POST /pluggy/missing/{transaction_id}` | Meu Pluggy: configuração, itens, mapa conta–conta, busca que monta uma prévia em `/imports`, e a decisão sobre lançamento que sumiu da origem — F-40 (V-1). |
+| `GET /quotes`, `PUT` e `DELETE /quotes/keys/{provider}`, `PATCH /quotes/fallback`, `POST /quotes/refresh`, `GET /quotes/evolution` | Cotações do Tiingo e PTAX, reserva do Alpha Vantage, atualização e evolução da carteira — F-62 (V-9). |
+| `PUT /goals/portfolio/allocation` | Divide um par conta–ativo entre metas — F-31, F-52. |
 | `GET /jobs/{id}` | Progresso e resultado seguro — F-11–13, F-20, F-35. |
-| `POST /jobs/{id}/cancel` | Solicita cancelamento antes de aplicação atômica — F-11–13. |
-| `POST /jobs/{id}/retry` | Repete falha usando checkpoint/IDs, sem duplicar aplicação — F-11–13, F-20, F-35. |
+| `POST /jobs/{id}/cancel` | Solicita cancelamento antes de aplicação atômica — F-11–13. **Ainda não existe**: só `GET /jobs/{id}`. |
+| `POST /jobs/{id}/retry` | Repete falha usando checkpoint/IDs, sem duplicar aplicação — F-11–13, F-20, F-35. **Ainda não existe.** |
 | `GET /time/calendar/status` | Conexão, agendas e última atualização — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
 | `POST /time/calendar/connect` | Inicia OAuth e retorna URL de autorização — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
 | `DELETE /time/calendar/connect` | Desconecta; opção explícita de remover cache — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
@@ -413,7 +440,7 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `POST /rituals/months/{month}/close` | Grava fechamento e snapshot imutável — F-17. |
 | `POST /rituals/months/{month}/reopen` | Reabre com motivo e evento, liberando correção — F-17. |
 
-Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` e fora da SPA. É a única exceção intencional ao GET sem efeito: consome `state` válido de uso único e troca o código; não aceita mutação financeira. Não há endpoints de Ano, Pluggy, escrita no Google, PWA offline ou MCP no MVP.
+Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` e fora da SPA. É a única exceção intencional ao GET sem efeito: consome `state` válido de uso único e troca o código; não aceita mutação financeira. Não há endpoints de Ano, escrita no Google nem PWA offline. O servidor MCP (V-4) é um processo à parte, fora de `/api`.
 
 ## 7. Frontend, rotas e tokens
 
@@ -422,14 +449,14 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 | `/` → `/hoje` | Hoje reúne capacidade e próximos passos; mostrar só áreas já entregues, sem números fictícios. |
 | `/hoje/encerrar` | Encerramento F-22, fase 2. |
 | `/semana` | Revisão F-24, fase 2; semana, etapa e vista (`?inicio=…&etapa=…&vista=faixas`) na URL. As faixas só aparecem a partir de 1024 px (decisão 42). |
-| `/mes/:month` | Fechamento F-17, primeira tela útil da fase 1. |
+| `/mes/:month`, `/mes/:month/fechamento`, `/mes/:month/importacao` | Calendário F-55, Fechamento F-17 e Importação de extrato e fatura em OFX (WP 1.9b), ligados por um segmentado de links. |
 | `/ano/:year` | Reservada ao almanaque F-43/V1; sem tela vazia navegável no MVP. |
 | `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
 | `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. |
 | `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. `/tempo/agenda` ainda é a tela vazia do esqueleto: a agenda entra com a 2.1. |
 | `/metas`, `/metas/:id`, `/metas/areas`, `/listas/:id` | Metas, custos, listas finitas e marcos. |
 | `/salas` | Links desde a fase 1; resumo na fase 3; listas nativas também acessíveis aqui. |
-| `/ajustes` | Seções Geral, Horários (janela do dia, margem, sono), Integrações (inclui Clima), Exportar e Sobre (inclui a demonstração do céu). |
+| `/ajustes` | Seções Integrações (inclui Clima), Meu Pluggy, OKX, Cotações, Claude (MCP), Horários (janela do dia, margem, sono), Pulseira, Aparência (Geral), Exportar e Sobre (inclui a demonstração do céu). |
 
 **Estado e consultas.** TanStack Query para dados do servidor; URL para mês, data e filtros; formulário local para edição não salva. Não copiar transações nem agenda para localStorage. Cache persistente de dados financeiros no navegador e fila offline ficam fora do MVP. Atalho de captura funciona com o TomorrowPath em foco; atalho global do Windows não é requisito.
 
