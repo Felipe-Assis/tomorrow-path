@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -11,6 +12,8 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from threading import Event, Lock, Thread
+from time import monotonic
 from typing import Annotated, Any, Literal
 from uuid import uuid4
 
@@ -69,6 +72,7 @@ class DraftView(Strict):
     sugestoes: list[Suggestion] = Field(default_factory=list)
     gerado_em: str | None = None
     message: str | None = None
+    texto: str | None = None
     _digest: str | None = PrivateAttr(default=None)
 
 
@@ -241,6 +245,22 @@ def read_draft(
     try:
         for decision in ("usado", "descartado"):
             if file.with_suffix(f".{decision}.json").exists():
+                if decision == "usado" and period.kind == "mes":
+                    text_file = file.with_suffix(".texto.json")
+                    if text_file.exists():
+                        raw = load_bytes(text_file)
+                        text = json.loads(raw)["text"]
+                    else:
+                        # Recupera também os aceites feitos antes de existir edição persistente.
+                        raw = load_bytes(file.with_suffix(".usado.json"))
+                        text = "\n\n".join(
+                            validate_draft(json.loads(raw), period, conn, today=today).frases
+                        )
+                    if not isinstance(text, str):
+                        raise DraftError("schema")
+                    view = DraftView(status="usado", texto=text)
+                    view._digest = hashlib.sha256(raw).hexdigest()
+                    return view
                 return DraftView(status=decision)
         if file.exists():
             raw = load_bytes(file)
@@ -368,6 +388,78 @@ def pending(
     )
 
 
+def _stop_child(process: subprocess.Popen[bytes]) -> None:
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+
+
+def _bounded_output(
+    process: subprocess.Popen[bytes], *, timeout: float = 300
+) -> tuple[bytes, bytes]:
+    # Os dois pipes são drenados juntos para não bloquear o filho por stderr cheio.
+    outputs = [bytearray(), bytearray()]
+    guard = Lock()
+    done = Event()
+    count = 0
+    finished = 0
+    failure: str | None = None
+    deadline = monotonic() + timeout
+
+    def read(index: int) -> None:
+        nonlocal count, finished, failure
+        source = process.stdout if index == 0 else process.stderr
+        assert source is not None
+        try:
+            while not done.is_set():
+                chunk = source.read(65536)
+                if not chunk:
+                    break
+                with guard:
+                    count += len(chunk)
+                    if count > MAX_BYTES:
+                        failure = "schema"
+                        done.set()
+                        return
+                    outputs[index].extend(chunk)
+        except OSError:
+            with guard:
+                failure = "indisponivel"
+                done.set()
+        finally:
+            with guard:
+                finished += 1
+                if finished == 2:
+                    done.set()
+
+    readers = [Thread(target=read, args=(index,), daemon=True) for index in range(2)]
+    for reader in readers:
+        reader.start()
+    try:
+        if not done.wait(timeout):
+            raise DraftError("timeout")
+        if failure:
+            raise DraftError(failure)
+        process.wait(timeout=max(0, deadline - monotonic()))
+    except (DraftError, subprocess.TimeoutExpired) as exc:
+        _stop_child(process)
+        process.wait()
+        raise DraftError(exc.code if isinstance(exc, DraftError) else "timeout") from None
+    finally:
+        for reader in readers:
+            reader.join(timeout=1)
+        for source in (process.stdout, process.stderr):
+            if source is not None:
+                source.close()
+    return bytes(outputs[0]), bytes(outputs[1])
+
+
 def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[str, Any]:
     if "ANTHROPIC_API_KEY" in os.environ:
         raise DraftError("api_key")
@@ -444,21 +536,9 @@ def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[s
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            start_new_session=os.name != "nt",
         )
-        try:
-            stdout, stderr = process.communicate(timeout=300)
-        except subprocess.TimeoutExpired:
-            if os.name == "nt":
-                subprocess.run(
-                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=False,
-                )
-            else:
-                process.kill()
-            process.communicate()
-            raise DraftError("timeout") from None
+        stdout, stderr = _bounded_output(process)
         if process.returncode:
             message = (stdout + stderr).decode("utf-8", errors="replace").lower()
             code = (
@@ -469,8 +549,6 @@ def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[s
                 else "indisponivel"
             )
             raise DraftError(code)
-        if len(stdout) > MAX_BYTES:
-            raise DraftError("schema")
         result = json.loads(stdout)
         if (
             not isinstance(result, dict)
@@ -537,6 +615,8 @@ def run_reviews(
                     atomic_json(file.with_suffix(".erro.json"), {"code": code})
                 state["last_manual_run" if manual else "last_run"] = now.isoformat()
                 atomic_json(root / "estado.json", state)
+            state["last_manual_run" if manual else "last_run"] = now.isoformat()
+            atomic_json(root / "estado.json", state)
             return "ok"
     except LockBusy:
         return "ocupado"

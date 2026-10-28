@@ -24,6 +24,32 @@ test("Revisão agendada abre pelo sumário e começa desligada", async ({ page }
   await section.screenshot({ path: info.outputPath("revisao-agendada.png") });
 });
 
+test("Revisão agendada nomeia cada cópia", async ({ page }) => {
+  await page.route("**/api/reviews/settings", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), enabled: true } });
+  });
+  await page.goto("/ajustes#revisao-agendada");
+  const section = page.locator("#revisao-agendada");
+  await expect(section.getByRole("button", { name: "Copiar o comando de entrar na conta do Claude", exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Copiar o comando que cria a tarefa no Agendador", exact: true })).toBeVisible();
+});
+
+test("Revisão agendada mostra o comando longo inteiro", async ({ page }, info) => {
+  await page.route("**/api/reviews/settings", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), enabled: true } });
+  });
+  await page.goto("/ajustes#revisao-agendada");
+  const section = page.locator("#revisao-agendada");
+  const command = section.getByLabel("Criar a tarefa no Agendador", { exact: true });
+  await expect(command).toHaveAttribute("readonly", "");
+  expect((await command.inputValue()).length).toBeGreaterThan(800);
+  expect(await command.evaluate(element => element.scrollHeight <= element.clientHeight + 2)).toBe(true);
+  await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: "Noite", exact: true }).click();
+  await section.screenshot({ path: info.outputPath("revisao-agendada-noite.png") });
+});
+
 const mcpCommand = 'claude mcp add --transport stdio --scope user tomorrowpath -- uv --directory "C:\\Projetos\\TomorrowPath\\instalacao-sintetica-com-caminho-longo" run tomorrowpath-mcp';
 
 test.beforeEach(async ({ page }) => {

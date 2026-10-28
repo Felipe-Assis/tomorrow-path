@@ -113,7 +113,55 @@ def test_runner_week_then_month_atomic_files_and_no_duplicate(db_path):
         assert not list(root.rglob("*.tmp"))
         inbox.run_reviews(conn, root, now=at("2026-11-01", 9), runner=runner)
         assert len(calls) == 2
+        assert inbox.read_state(root)["last_run"] == at("2026-11-01", 9).isoformat()
         assert not (root / "revisoes.lock").exists()
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_child_output_is_bounded_while_reading(db_path, monkeypatch, stream):
+    import io
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    killed = []
+
+    class Output(io.BytesIO):
+        received = 0
+
+        def read(self, size=-1):
+            assert 0 < size <= 65536
+            result = super().read(size)
+            self.received += len(result)
+            return result
+
+    class Child:
+        pid = 12345
+        returncode = 0
+        stdout = Output(
+            b"private-synthetic-output" * inbox.MAX_BYTES if stream == "stdout" else b"{}"
+        )
+        stderr = Output(
+            b"private-synthetic-output" * inbox.MAX_BYTES if stream == "stderr" else b""
+        )
+
+        def communicate(self, timeout=None):
+            return self.stdout.getvalue(), self.stderr.getvalue()
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            killed.append(self.pid)
+
+    child = Child()
+    monkeypatch.setattr(inbox.subprocess, "Popen", lambda *a, **kw: child)
+    monkeypatch.setattr(inbox.subprocess, "run", lambda argv, **kw: killed.append(argv))
+    monkeypatch.setattr(inbox.os, "killpg", lambda *args: killed.append(args), raising=False)
+    with pytest.raises(inbox.DraftError) as caught:
+        inbox.launch_claude(WEEK, root=db_path.parent / "bounded", database=db_path)
+    assert caught.value.code == "schema"
+    assert "private" not in str(caught.value)
+    assert killed
+    assert child.stdout.received + child.stderr.received <= inbox.MAX_BYTES + 2 * 65536
 
 
 def test_lock_busy_then_abandoned(db_path):
@@ -165,6 +213,8 @@ def test_api_key_or_disabled_never_starts_process(db_path, monkeypatch):
 
 
 def test_subprocess_isolated_flags_stdin_and_timeout(db_path, monkeypatch):
+    import io
+
     root = db_path.parent / "reviews"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     captured = {}
@@ -174,10 +224,12 @@ def test_subprocess_isolated_flags_stdin_and_timeout(db_path, monkeypatch):
 
         class Child:
             returncode = 0
+            stdout = io.BytesIO(json.dumps({"structured_output": draft()}).encode())
+            stderr = io.BytesIO()
 
-            def communicate(self, timeout):
-                assert timeout == 300
-                return json.dumps({"structured_output": draft()}).encode(), b""
+            def wait(self, timeout=None):
+                assert timeout is not None and 0 < timeout <= 300
+                return self.returncode
 
         return Child()
 
@@ -298,31 +350,36 @@ def test_month_draft_validates_closed_snapshot_without_live_recalculation(db_pat
 
 
 def test_timeout_kills_only_started_process_tree(db_path, monkeypatch):
+    import io
+
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     killed = []
 
     class Child:
         pid = 123456
         calls = 0
+        stdout = io.BytesIO()
+        stderr = io.BytesIO()
 
-        def communicate(self, timeout=None):
+        def wait(self, timeout=None):
             self.calls += 1
             if self.calls == 1:
                 raise inbox.subprocess.TimeoutExpired("claude", timeout)
-            return b"", b""
+            return 0
 
         def kill(self):
             killed.append(self.pid)
 
     monkeypatch.setattr(inbox.subprocess, "Popen", lambda *args, **kwargs: Child())
     monkeypatch.setattr(inbox.subprocess, "run", lambda args, **kwargs: killed.append(args))
+    monkeypatch.setattr(inbox.os, "killpg", lambda *args: killed.append(args), raising=False)
     with pytest.raises(inbox.DraftError) as caught:
         inbox.launch_claude(WEEK, root=db_path.parent / "reviews", database=db_path)
     assert caught.value.code == "timeout"
     if inbox.os.name == "nt":
         assert killed == [["taskkill", "/PID", "123456", "/T", "/F"]]
     else:
-        assert killed == [123456]
+        assert killed[0][0] == 123456
 
 
 def test_shared_prompts_are_exactly_automation_text(db_path, tmp_path):

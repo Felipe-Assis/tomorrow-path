@@ -6,11 +6,10 @@ import Button from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import { hm } from "../Hoje/model";
-import { Loading, useNarrow } from "../Hoje/shared";
+import { Loading } from "../Hoje/shared";
 import { useWeek } from "./api";
 import { addDays, headline, kicker, mondayOf, subline, type WeekView } from "./model";
 import Review, { type Screen } from "./Review";
-import Rascunho from "./Rascunho";
 import Stage, { type StageView } from "./Stage";
 import { Habits, LogoAli, NextWeek, Numbers } from "./Support";
 import "../Metas/Kit.css";
@@ -42,9 +41,8 @@ function savedScreen(view: WeekView): Screen {
   return review.mode === "curta" ? "curta" : review.step;
 }
 
-function Body({ view, stale, draftText }: { view: WeekView; stale: ReactNode; draftText: string | null }) {
+function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
   const [params, setParams] = useSearchParams();
-  const narrow = useNarrow();
   const wide = useWide();
   const asked = params.get("etapa") as Screen | null;
   const saved = savedScreen(view);
@@ -56,14 +54,13 @@ function Body({ view, stale, draftText }: { view: WeekView; stale: ReactNode; dr
     else next.set(key, value);
     setParams(next, { replace: true });
   }
-  const review = <Review key={view.week_start} view={view} screen={screen} draftText={draftText} onScreen={(to) => set("etapa", to === "fim" ? null : to)} />;
+  const review = <Review key={view.week_start} view={view} screen={screen} onScreen={(to) => set("etapa", to === "fim" ? null : to)} />;
   return (
     <>
       {stale}
-      {narrow && review}
       <Stage view={view} mode={mode} wide={wide} onMode={(value) => set("vista", value === "janelas" ? null : value)} />
       <div className="focus-row">
-        {!narrow && review}
+        {review}
         <LogoAli view={view} />
       </div>
       <div className="semana-apoio">
@@ -77,7 +74,6 @@ function Body({ view, stale, draftText }: { view: WeekView; stale: ReactNode; dr
 
 export default function Semana() {
   const [params, setParams] = useSearchParams();
-  const [draft, setDraft] = useState<{ period: string; text: string } | null>(null);
   const asked = params.get("inicio");
   const start = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? mondayOf(asked) : mondayOf(localToday());
   const week = useWeek(start);
@@ -122,12 +118,11 @@ export default function Semana() {
         <Button variant="ghost" onClick={() => void week.refetch()}>Atualizar agora</Button>
       </p>
     ) : null;
-    body = <Body key={view.week_start} view={view} stale={stale} draftText={draft?.period === start ? draft.text : null} />;
+    body = <Body key={view.week_start} view={view} stale={stale} />;
   }
   return (
     <>
       {header}
-      <Rascunho key={start} kind="semana" period={start} onUse={text => setDraft({ period: start, text })} />
       {body}
     </>
   );

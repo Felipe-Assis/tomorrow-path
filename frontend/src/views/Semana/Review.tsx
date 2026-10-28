@@ -4,12 +4,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/client";
+import { ApiError, postJson } from "../../api/client";
 import Button, { ButtonLink } from "../../components/Button";
 import { hm } from "../Hoje/model";
 import { changeTasks, getWeek, refreshWeek, saveReview, weekKey } from "./api";
 import { Icon } from "./icons";
 import { addDays, dayLong, STEPS, stepCard, type ReviewIn, type Step, type WeekView } from "./model";
+import Rascunho from "./Rascunho";
 
 export type Screen = Step | "curta" | "fim";
 
@@ -75,15 +76,15 @@ const FIELDS: Partial<Record<Screen, { key: Step; label: string }>> = {
   curta: { key: "rever", label: "Uma linha sobre a semana (opcional)" },
 };
 
-export default function Review({ view, screen, onScreen, draftText }: { view: WeekView; screen: Screen; onScreen: (screen: Screen) => void; draftText: string | null }) {
+export default function Review({ view, screen, onScreen }: { view: WeekView; screen: Screen; onScreen: (screen: Screen) => void }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const title = useRef<HTMLHeadingElement>(null);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const draftDigest = useRef<string | null>(null);
+  const focusField = useRef(false);
   const [base, setBase] = useState(view.review);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (draftText !== null) setAnswers(current => ({ ...current, rever: draftText }));
-  }, [draftText]);
   const [conflicts, setConflicts] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const save = useMutation({
@@ -92,12 +93,22 @@ export default function Review({ view, screen, onScreen, draftText }: { view: We
       setBase(saved);
       setAnswers({});
       setConflicts([]);
+      if (draftDigest.current) {
+        try {
+          await postJson(`/api/reviews/semana/${view.week_start}/use`, { digest: draftDigest.current });
+          draftDigest.current = null;
+          await client.invalidateQueries({ queryKey: ["reviews", "semana", view.week_start] });
+        } catch {
+          setNotice("O texto foi salvo. O rascunho continua disponível para conferir.");
+        }
+      }
       await client.invalidateQueries({ queryKey: weekKey(view.week_start) });
       if (limits) { navigate("/dinheiro/limites"); return; }
       onScreen(to);
-      setNotice(to === "fim" ? "Revisão da semana concluída." : "");
+      if (to === "fim") setNotice("Revisão da semana concluída.");
       // O botão que tinha o foco pode sumir com a troca de fase: o foco vai para o título do cartão.
-      requestAnimationFrame(() => title.current?.focus());
+      if (to === "rever") focusField.current = true;
+      else requestAnimationFrame(() => title.current?.focus());
     },
     onError: async (error) => {
       if (!(error instanceof ApiError) || error.status !== 409) return;
@@ -112,9 +123,15 @@ export default function Review({ view, screen, onScreen, draftText }: { view: We
       } catch { /* A revisão base permanece antiga; tentar novamente continua protegido pelo 409. */ }
     },
   });
+  useEffect(() => {
+    if (focusField.current && !save.isPending && screen === "rever") {
+      focusField.current = false;
+      fieldRef.current?.focus();
+    }
+  }, [save.isPending, screen]);
 
   function go(to: Screen, finish = false, limits = false) {
-    if (save.isPending || conflicts.length) return;
+    if (save.isPending || conflicts.length || Object.values(answers).some(text => text.length > 500)) return;
     const mode = to === "curta" || (screen === "curta" && finish) ? "curta" : "completa";
     const step: Step = to === "curta" || to === "fim" ? (screen === "curta" || screen === "fim" ? "rever" : screen) : to;
     const kept = Object.fromEntries(Object.entries(answers).filter(([key]) => key === "limpar" || key === "rever" || key === "planejar")) as ReviewIn["answers"];
@@ -154,11 +171,20 @@ export default function Review({ view, screen, onScreen, draftText }: { view: We
         {!future && screen !== "curta" && <Steps screen={screen} />}
         <h2 className="next-step__title" id="next-titulo" ref={title} tabIndex={-1}>{card.title}</h2>
         {card.meta && <p className="next-step__meta tabular-nums">{card.meta}</p>}
+        {!future && screen !== "fim" && <Rascunho kind="semana" period={view.week_start} onUse={(text, digest) => {
+          if (save.isPending) return;
+          draftDigest.current = digest;
+          setAnswers(current => ({ ...current, rever: text }));
+          onScreen("rever");
+          requestAnimationFrame(() => fieldRef.current?.focus());
+          if (text.length <= 500) save.mutate({ body: { expected_revision: base?.revision ?? 0, mode: "completa", step: "rever", answers: { ...answers, rever: text }, finish: false }, to: "rever", limits: false });
+        }} />}
         {screen === "limpar" && !future && <Leftovers view={view} onNotice={setNotice} />}
         {field && !future && (
           <label className="field semana-field">
             <span className="field__label">{field.label}</span>
-            <textarea className="field__control" rows={2} maxLength={500} disabled={save.isPending} value={answers[field.key] ?? base?.answers[field.key] ?? ""}
+            <textarea ref={fieldRef} className="field__control" rows={2} maxLength={500} disabled={save.isPending} value={answers[field.key] ?? base?.answers[field.key] ?? ""}
+              aria-invalid={(answers[field.key]?.length ?? 0) > 500 || undefined} aria-describedby={(answers[field.key]?.length ?? 0) > 500 ? "review-text-limit" : undefined}
               onChange={(event) => setAnswers((current) => {
                 const next = { ...current };
                 if (event.target.value === (base?.answers[field.key] ?? "")) delete next[field.key];
@@ -167,6 +193,8 @@ export default function Review({ view, screen, onScreen, draftText }: { view: We
               })} />
           </label>
         )}
+        {Object.values(answers).some(text => text.length > 500) && <p id="review-text-limit" role="alert">O texto passa de 500 caracteres. Encurte antes de salvar. O rascunho continua disponível.</p>}
+        {field && !future && answers[field.key] !== undefined && <Button disabled={save.isPending || conflicts.length > 0 || Object.values(answers).some(text => text.length > 500)} onClick={() => go(screen)}>Salvar texto</Button>}
         {save.isError && (
           <p className="next-step__meta" role="alert">
             {conflict ? "A revisão mudou em outra tela. Confira as respostas antes de tentar de novo." : "A revisão não foi gravada. Tente de novo."}

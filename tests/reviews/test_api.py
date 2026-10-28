@@ -1,5 +1,7 @@
 from contextlib import closing
 
+import pytest
+
 from app.db import _MIGRATIONS, get_conn, init_db
 from app.services.reviews import inbox
 from tests.reviews.test_inbox import WEEK, draft
@@ -9,6 +11,49 @@ from tests.test_money_api import db_path as money_db_path
 
 client = money_client
 db_path = money_db_path
+
+
+def test_month_used_text_can_be_edited_and_reopened(client, db_path, caplog):
+    from tests.reviews.test_inbox import MONTH
+
+    data = draft(MONTH)
+    data["numeros"] = []
+    data["frases"][0] = "O mês está reunido aqui."
+    inbox.atomic_json(db_path.parent / "revisoes" / "caixa-de-entrada" / MONTH.filename, data)
+    url = "/api/reviews/mes/2026-10"
+    initial = client.get(url).json()
+    used = client.post(url + "/use", headers=HEADERS, json={"digest": initial["digest"]})
+    assert used.status_code == 200
+    assert used.json()["draft"]["texto"] == "\n\n".join(data["frases"])
+    digest = used.json()["digest"]
+    edited = "Minha reflexão sintética editada."
+    body = {"digest": digest, "text": edited}
+    assert client.put(url + "/text", json=body).status_code == 403
+    saved = client.put(url + "/text", headers=HEADERS, json=body)
+    assert saved.status_code == 200
+    assert client.get(url).json()["draft"]["texto"] == edited
+    assert client.put(url + "/text", headers=HEADERS, json=body).status_code == 409
+    assert edited not in caplog.text
+
+
+@pytest.mark.parametrize("action", ["use", "discard"])
+def test_week_is_not_consumed_before_text_is_saved(client, db_path, action):
+    file = db_path.parent / "revisoes" / "caixa-de-entrada" / WEEK.filename
+    inbox.atomic_json(file, draft())
+    url = "/api/reviews/semana/2026-10-26"
+    initial = client.get(url).json()
+    if action == "use":
+        # O aceite semanal só pode consumir depois que a resposta foi gravada.
+        response = client.post(url + "/use", headers=HEADERS, json={"digest": initial["digest"]})
+        assert response.status_code == 409
+        assert client.get(url).json()["draft"]["status"] == "pronto"
+    else:
+        assert (
+            client.post(
+                url + "/discard", headers=HEADERS, json={"digest": initial["digest"]}
+            ).status_code
+            == 200
+        )
 
 
 def test_defaults_revision_and_mutation_security(client, db_path):
@@ -34,6 +79,19 @@ def test_draft_accept_discard_revalidate_and_no_domain_change(client, db_path):
     file = root / "caixa-de-entrada" / WEEK.filename
     inbox.atomic_json(file, draft())
     url = "/api/reviews/semana/2026-10-26"
+    assert (
+        client.put(
+            "/api/rituals/weeks/2026-10-26",
+            headers=HEADERS,
+            json={
+                "expected_revision": 0,
+                "mode": "completa",
+                "step": "rever",
+                "answers": {"rever": "Meu texto salvo."},
+            },
+        ).status_code
+        == 200
+    )
     with closing(get_conn(db_path)) as conn:
         before = list(conn.iterdump())
     response = client.get(url)

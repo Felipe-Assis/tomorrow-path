@@ -1,6 +1,7 @@
 """Leitura de rascunhos e disparo só por ação explícita do dono."""
 
 import hashlib
+import json
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
@@ -58,6 +59,10 @@ class ReviewStatus(inbox.Strict):
 
 class DraftDecision(inbox.Strict):
     digest: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class DraftText(DraftDecision):
+    text: Annotated[str, Field(max_length=100000)]
 
 
 class Prepared(inbox.Strict):
@@ -214,6 +219,21 @@ def decide(
                 raise api_error(
                     409, "draft_changed", "O rascunho mudou. Atualize antes de continuar."
                 )
+            if action == "use":
+                if kind == "semana":
+                    saved = conn.execute(
+                        "SELECT answers FROM weekly_review WHERE week_start=?", (period,)
+                    ).fetchone()
+                    if not saved or not json.loads(saved[0]).get("rever"):
+                        raise api_error(
+                            409,
+                            "review_unsaved",
+                            "Salve o texto na revisão antes de usar o rascunho.",
+                        )
+                else:
+                    inbox.atomic_json(
+                        file.with_suffix(".texto.json"), {"text": "\n\n".join(view.frases)}
+                    )
             file.replace(file.with_suffix(".usado.json" if action == "use" else ".descartado.json"))
     except inbox.LockBusy:
         raise api_error(
@@ -224,3 +244,26 @@ def decide(
             503, "review_file", "Não foi possível salvar a escolha. Tente de novo."
         ) from None
     return get_draft(kind, period, conn, folder, now)
+
+
+@router.put("/mes/{period}/text")
+def save_month_text(
+    period: str, body: DraftText, conn: Db, folder: Root, now: Clock
+) -> ReviewStatus:
+    item = _period("mes", period)
+    try:
+        with inbox.review_lock(folder, now):
+            view = inbox.read_draft(folder, item, conn, today=now.date())
+            if view.status != "usado" or view._digest != body.digest:
+                raise api_error(409, "draft_changed", "O texto mudou. Atualize antes de salvar.")
+            file = folder / "caixa-de-entrada" / item.filename
+            inbox.atomic_json(file.with_suffix(".texto.json"), {"text": body.text})
+    except inbox.LockBusy:
+        raise api_error(
+            409, "review_busy", "A revisão está sendo preparada. Aguarde e atualize."
+        ) from None
+    except (OSError, inbox.DraftError):
+        raise api_error(
+            503, "review_file", "Não foi possível salvar o texto. Tente de novo."
+        ) from None
+    return get_draft("mes", period, conn, folder, now)

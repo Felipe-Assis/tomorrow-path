@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, patchJson, postJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
@@ -7,10 +7,25 @@ import "./RevisaoAgendada.css";
 
 type ReviewSettings = components["schemas"]["ReviewSettings"];
 
-function Command({ label, value, id }: { label: string; value: string; id: string }) {
+function Command({ label, copyLabel, value, id }: { label: string; copyLabel: string; value: string; id: string }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const text = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = text.current;
+    if (!element) return;
+    let width = 0;
+    const resize = () => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      element.style.height = "auto";
+      element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    resize();
+    return () => observer.disconnect();
+  }, [value]);
   async function copy() {
     setNotice(""); setError("");
     try { await navigator.clipboard.writeText(value); setNotice("Comando copiado."); }
@@ -18,8 +33,8 @@ function Command({ label, value, id }: { label: string; value: string; id: strin
   }
   return <div className="ajustes__form">
     <label htmlFor={id}>{label}</label>
-    <textarea ref={text} className="revisao-agendada__command" id={id} readOnly rows={Math.min(value.split("\n").length + 1, 12)} value={value} onFocus={event => event.currentTarget.select()} />
-    <Button onClick={() => void copy()}>Copiar {label.toLowerCase()}</Button>
+    <textarea ref={text} className="revisao-agendada__command" id={id} readOnly rows={1} value={value} onFocus={event => event.currentTarget.select()} />
+    <Button onClick={() => void copy()}>{copyLabel}</Button>
     <p role="status">{notice}</p>
     {error && <p role="alert">{error}</p>}
   </div>;
@@ -60,8 +75,8 @@ export default function RevisaoAgendada() {
       <p>Domingo às 08:00 para a semana; dia 1 às 08:00 para o mês. Se o PC estiver desligado ou dormindo nesse horário, a revisão é preparada uns 10 minutos depois de você ligar.</p>
       <p>{data.last_run ? `Última revisão automática: ${new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(data.last_run))}.` : "Nenhuma revisão automática registrada."}</p>
       {data.enabled && <>
-        <Command id="review-login" label="Entrar na conta do Claude" value={data.login_command} />
-        <Command id="review-scheduler" label="Criar a tarefa no Agendador" value={data.scheduler_command} />
+        <Command id="review-login" label="Entrar na conta do Claude" copyLabel="Copiar o comando de entrar na conta do Claude" value={data.login_command} />
+        <Command id="review-scheduler" label="Criar a tarefa no Agendador" copyLabel="Copiar o comando que cria a tarefa no Agendador" value={data.scheduler_command} />
         <Button disabled={change.isPending || test.isPending || query.isError} onClick={() => {
           if (busy.current) return;
           busy.current = true; setError(""); setNotice(""); test.mutate();

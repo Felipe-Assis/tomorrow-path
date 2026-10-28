@@ -115,7 +115,6 @@ export default function Fechamento({ month }: { month: string }) {
   return <>
     <PageHeader kicker={`Mês · ${label.full}`} title={title} long={Boolean(view && !empty)} sub={view && !empty ? closingSub(view.flow, view.state, counts!.transactions) : undefined} />
     <MesNav month={month} />
-    <Rascunho key={month} kind="mes" period={month} />
     {query.isPending && <div aria-busy="true"><p role="status">Carregando o fechamento…</p><div className="skeleton" aria-hidden="true"><span className="skeleton__line" /><span className="skeleton__line" /><span className="skeleton__line" /></div></div>}
     {query.isError && <ErrorState title={stale ? "Fechamento desatualizado" : "Não foi possível carregar o fechamento"} onRetry={() => void query.refetch()}>
       {stale ? "Mostrando a última consulta. Tente de novo para atualizar." : "Confira se o TomorrowPath está aberto no PC e tente de novo."}
@@ -124,6 +123,7 @@ export default function Fechamento({ month }: { month: string }) {
       O fechamento começa com o extrato e a fatura do mês importados.
     </EmptyState>}
     {view && !empty && counts && content()}
+    {view && empty && <Rascunho key={month} kind="mes" period={month} />}
     {view && <Button className="closing-refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? "Atualizando o fechamento…" : "Atualizar o fechamento"}</Button>}
     {reviewing && <ReviewSheet items={reviewing} categories={categories.data ?? []} accounts={accounts.data ?? []} onReviewed={() => void refresh()}
       onClose={() => { setReviewing(null); void refresh(); }} />}
@@ -198,6 +198,7 @@ export default function Fechamento({ month }: { month: string }) {
           <p className="money-status" role="status">{status}</p>
         </aside>
       </div>
+      <Rascunho key={month} kind="mes" period={month} />
       {(exceeded.length > 0 || data.invoices.length > 0 || future.cents > 0) && <section className="month-support" aria-label="Limites e fatura">
         {exceeded.map((item) => <p key={item.category_id} data-cat={categorySlug(names.get(item.category_id) ?? "")}>
           <b className="category-key__name"><Icon name={categoryIcon(categorySlug(names.get(item.category_id) ?? ""))} />{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}
