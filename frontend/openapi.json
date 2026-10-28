@@ -21199,6 +21199,22 @@
             ],
             "title": "Diary"
           },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "leve",
+                  "normal",
+                  "pesado"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
           "close": {
             "type": "boolean",
             "title": "Close",
@@ -21246,6 +21262,22 @@
             ],
             "title": "Diary"
           },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "leve",
+                  "normal",
+                  "pesado"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
           "closed_at": {
             "anyOf": [
               {
@@ -21290,6 +21322,7 @@
           "state",
           "decisions",
           "diary",
+          "mood",
           "closed_at",
           "revision",
           "open_tasks",

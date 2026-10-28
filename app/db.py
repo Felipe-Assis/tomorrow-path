@@ -39,6 +39,7 @@ _MIGRATIONS = [
     (30, _PENDING / "goal_fractions.sql"),
     (31, _PENDING / "benchmarks.sql"),
     (32, _PENDING / "coingecko.sql"),
+    (33, _PENDING / "day_mood.sql"),
 ]
 
 

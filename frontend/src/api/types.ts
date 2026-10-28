@@ -2938,6 +2938,8 @@ export interface components {
             decisions: components["schemas"]["Decision-Input"][];
             /** Diary */
             diary?: string | null;
+            /** Mood */
+            mood?: ("leve" | "normal" | "pesado") | null;
             /**
              * Close
              * @default false
@@ -2960,6 +2962,8 @@ export interface components {
             decisions: components["schemas"]["app__services__rituals__day_close__Decision"][];
             /** Diary */
             diary: string | null;
+            /** Mood */
+            mood: ("leve" | "normal" | "pesado") | null;
             /** Closed At */
             closed_at: string | null;
             /** Revision */

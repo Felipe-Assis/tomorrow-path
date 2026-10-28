@@ -2,7 +2,7 @@
 
 Tudo o que muda tarefas aqui roda numa transação só: uma revisão vencida devolve 409 e nada é
 aplicado. Reabrir devolve as tarefas que ninguém mexeu depois e conta as outras, sem desfazer em
-silêncio (03 §6).
+silêncio (03 §6). O humor do dia (X-10) é um toque opcional, sem nota nem média, e só sai no Ano.
 """
 
 import json
@@ -10,15 +10,19 @@ import sqlite3
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
 from app.db import write_tx
 from app.errors import api_error
 from app.services.rituals.today import TodayTask, task_rows
+from app.services.rituals.year import YearBlock, register_year_block
+from core.time.capacity import FUSO
 
 MAX_INTEGER = 9007199254740991
 Revision = Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
 TaskId = Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
+Mood = Literal["leve", "normal", "pesado"]
+MOODS: tuple[Mood, ...] = ("leve", "normal", "pesado")
 
 
 class TaskChange(BaseModel):
@@ -59,6 +63,8 @@ class CloseIn(BaseModel):
     expected_revision: Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
     decisions: Annotated[list[Decision], Field(max_length=100)] = []
     diary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+    # Ausente mantém o que está gravado; null apaga.
+    mood: Mood | None = None
     close: bool = False
 
     @model_validator(mode="after")
@@ -85,6 +91,7 @@ class CloseOut(BaseModel):
     state: Literal["aberto", "rascunho", "encerrado"]
     decisions: list[Decision]
     diary: str | None
+    mood: Mood | None
     closed_at: datetime | None
     revision: int
     open_tasks: list[TodayTask]
@@ -177,6 +184,7 @@ def get_close(con: sqlite3.Connection, day: date) -> CloseOut:
             for d in stored
         ],
         diary=row["diary"] if row else None,
+        mood=row["mood"] if row else None,
         closed_at=row["closed_at"] if row else None,
         revision=row["revision"] if row else 0,
         open_tasks=task_rows(con, "t.planned_on=? AND t.state='aberta'", (day.isoformat(),)),
@@ -248,12 +256,13 @@ def put_close(con: sqlite3.Connection, day: date, body: CloseIn, today: date) ->
         else:
             for decision in body.decisions:
                 _target(day, decision)
+        mood = body.mood if "mood" in body.model_fields_set else (row["mood"] if row else None)
         con.execute(
-            "INSERT INTO day_close(local_date,state,decisions,diary,closed_at,revision)"
-            " VALUES (?,?,?,?,?,1) ON CONFLICT(local_date) DO UPDATE SET state=excluded.state,"
-            " decisions=excluded.decisions, diary=excluded.diary, closed_at=excluded.closed_at,"
-            " revision=day_close.revision+1",
-            (day.isoformat(), state, json.dumps(decisions), body.diary, closed_at),
+            "INSERT INTO day_close(local_date,state,decisions,diary,mood,closed_at,revision)"
+            " VALUES (?,?,?,?,?,?,1) ON CONFLICT(local_date) DO UPDATE SET state=excluded.state,"
+            " decisions=excluded.decisions, diary=excluded.diary, mood=excluded.mood,"
+            " closed_at=excluded.closed_at, revision=day_close.revision+1",
+            (day.isoformat(), state, json.dumps(decisions), body.diary, mood, closed_at),
         )
         return get_close(con, day)
 
@@ -290,3 +299,28 @@ def reopen(con: sqlite3.Connection, day: date, body: ReopenIn) -> ReopenOut:
             (json.dumps(drafts), day.isoformat()),
         )
         return ReopenOut(close=get_close(con, day), restored=restored, kept=kept)
+
+
+def _today() -> date:
+    return datetime.now(FUSO).date()
+
+
+def mood_year_block(con: sqlite3.Connection, year: int) -> YearBlock | None:
+    """Quantos dias de cada humor no ano e quantos ficaram sem registro, até hoje."""
+    counts = dict(
+        con.execute(
+            "SELECT mood,count(*) FROM day_close WHERE mood IS NOT NULL"
+            " AND local_date BETWEEN ? AND ? GROUP BY mood",
+            (f"{year}-01-01", f"{year}-12-31"),
+        ).fetchall()
+    )
+    if not counts:
+        return None
+    through = min(_today(), date(year, 12, 31))
+    elapsed = (through - date(year, 1, 1)).days + 1
+    days = {mood: int(counts.get(mood, 0)) for mood in MOODS}
+    data: dict[str, JsonValue] = {**days, "sem_registro": max(elapsed - sum(days.values()), 0)}
+    return YearBlock(key="humor", data=data)
+
+
+register_year_block("humor", mood_year_block)
