@@ -9,6 +9,7 @@ import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
 import EmptyState from "../../../components/EmptyState";
 import ErrorState from "../../../components/ErrorState";
+import MesNav from "../MesNav";
 import BillDialog from "./BillDialog";
 import { dayLabel, money, shortDate } from "./format";
 import "./Calendario.css";
@@ -103,6 +104,7 @@ export default function Calendario({ month }: { month: string }) {
   </section>;
   return <>
     <PageHeader kicker={`Mês · ${label.full}`} title={pageTitle} long sub={data ? `Saídas revisadas ${money(data.total_spent_cents)} · ${data.pending_count} para revisar` : undefined} />
+    <MesNav month={month} />
     {query.isPending && <p role="status">Carregando o calendário…</p>}
     {query.isError && <ErrorState title={data ? "Calendário desatualizado" : "Não foi possível carregar o calendário"} action={<Button onClick={() => void query.refetch()}>Tentar de novo</Button>}>{data ? "Mostrando a última consulta. Tente de novo para atualizar." : "Tente de novo para consultar os dias e os vencimentos."}</ErrorState>}
     {data && <>

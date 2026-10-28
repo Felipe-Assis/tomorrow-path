@@ -73,7 +73,7 @@ def list_rows(con: sqlite3.Connection, batch_id: int, *, limit: int, offset: int
     )
     return BatchPreview(
         batch=batch,
-        rows=[to_row_out(row) for row in rows],
+        rows=[to_row_out(con, row) for row in rows],
         total=batch.row_count,
         limit=limit,
         offset=offset,
@@ -96,9 +96,19 @@ def to_batch_out(row: sqlite3.Row) -> BatchOut:
     return BatchOut.model_validate(data)
 
 
-def to_row_out(row: sqlite3.Row) -> RowOut:
+CANDIDATE_SQL = (
+    "SELECT posted_on, description_original, amount_cents, kind FROM [transaction] WHERE id = ?"
+)
+
+
+def to_row_out(con: sqlite3.Connection, row: sqlite3.Row) -> RowOut:
     data = dict(row)
-    data["candidates"] = [CandidateOut(**item) for item in json.loads(data.pop("candidates_json"))]
+    candidates = []
+    # Lançamentos não são apagados (anular só marca voided_at), então o candidato sempre existe.
+    for item in json.loads(data.pop("candidates_json")):
+        found = con.execute(CANDIDATE_SQL, (item["transaction_id"],)).fetchone()
+        candidates.append(CandidateOut(**item, **dict(found)))
+    data["candidates"] = candidates
     return RowOut.model_validate(data)
 
 
@@ -457,7 +467,7 @@ def decide_row(
         con, "SELECT * FROM import_row WHERE batch_id = ? AND row_number = ?", batch_id, row_number
     )
     assert updated is not None
-    return to_row_out(updated)
+    return to_row_out(con, updated)
 
 
 # Aplicação

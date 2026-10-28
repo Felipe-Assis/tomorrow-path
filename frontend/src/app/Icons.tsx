@@ -27,6 +27,18 @@ const SYMBOLS = [
   "<symbol id=\"i-arquivo\" viewBox=\"0 0 24 24\"><path d=\"M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3.5V8h4.5\"/></symbol>",
   "<symbol id=\"i-banco\" viewBox=\"0 0 24 24\"><path d=\"M3 9.5 12 4l9 5.5M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7M3 20.5h18\"/></symbol>",
   "<symbol id=\"i-chevron\" viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/></symbol>",
+  "<symbol id=\"categoria-assinaturas\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"15\" height=\"14\" rx=\"2\"/><path d=\"M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4\"/></symbol>",
+  "<symbol id=\"categoria-casa-manutencao\" viewBox=\"0 0 24 24\"><path d=\"M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z\"/></symbol>",
+  "<symbol id=\"categoria-educacao\" viewBox=\"0 0 24 24\"><path d=\"m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8\"/></symbol>",
+  "<symbol id=\"categoria-lazer\" viewBox=\"0 0 24 24\"><path d=\"M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3M15 12v.01M15 16v3\"/></symbol>",
+  "<symbol id=\"categoria-mercado\" viewBox=\"0 0 24 24\"><path d=\"m3 10 3 11h12l3-11ZM7 10l3-7M17 10l-3-7M9 14v3M15 14v3\"/></symbol>",
+  "<symbol id=\"categoria-moradia\" viewBox=\"0 0 24 24\"><path d=\"M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7\"/></symbol>",
+  "<symbol id=\"categoria-presentes\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"5\" rx=\"1\"/><path d=\"M5 13v8h14v-8M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5s2-5 4-5c3-1 4 5-4 5Z\"/></symbol>",
+  "<symbol id=\"categoria-restaurantes\" viewBox=\"0 0 24 24\"><path d=\"M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18\"/></symbol>",
+  "<symbol id=\"categoria-saude\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M8 7V3h8v4M12 11v6M9 14h6\"/></symbol>",
+  "<symbol id=\"categoria-transporte\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"16\" rx=\"3\"/><path d=\"M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2\"/></symbol>",
+  "<symbol id=\"i-concluido\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"m8 12.5 2.8 2.8L16 9.5\"/></symbol>",
+  "<symbol id=\"i-circulo\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/></symbol>",
 ].join("");
 
 export type IconName =
@@ -53,7 +65,19 @@ export type IconName =
   | "i-importado"
   | "i-arquivo"
   | "i-banco"
-  | "i-chevron";
+  | "i-chevron"
+  | "categoria-assinaturas"
+  | "categoria-casa-manutencao"
+  | "categoria-educacao"
+  | "categoria-lazer"
+  | "categoria-mercado"
+  | "categoria-moradia"
+  | "categoria-presentes"
+  | "categoria-restaurantes"
+  | "categoria-saude"
+  | "categoria-transporte"
+  | "i-concluido"
+  | "i-circulo";
 
 /** Folha de símbolos, uma vez por página, no topo da casca. O HTML injetado é só a constante
  *  acima, escrita neste arquivo; nenhum dado de fora entra aqui. */

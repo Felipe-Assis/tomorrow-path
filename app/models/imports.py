@@ -38,8 +38,14 @@ class Strict(BaseModel):
 
 
 class CandidateOut(BaseModel):
+    """Lançamento existente parecido com a linha, com o que a prévia mostra para a decisão."""
+
     transaction_id: int
     match: MatchKind
+    posted_on: date
+    description_original: str
+    amount_cents: int
+    kind: TransactionKind
 
 
 class RowOut(BaseModel):
