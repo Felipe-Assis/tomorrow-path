@@ -4643,6 +4643,11 @@ export interface components {
             primary_goal_id: number | null;
             /** Allocations */
             allocations?: components["schemas"]["Allocation-Output"][];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
         };
         /** PortfolioOut */
         PortfolioOut: {

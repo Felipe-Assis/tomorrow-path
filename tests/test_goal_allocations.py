@@ -254,3 +254,63 @@ def test_shares_keep_unknown_and_last_observation(client):
     assert data["guardado_cents"] == 40
     assert data["vale_hoje_cents"] is None
     assert detail(client, second)["current_progress"] == last
+
+
+@pytest.mark.parametrize("archived", ["asset", "account"], ids=["asset", "account"])
+@pytest.mark.parametrize("has_position", [True, False], ids=["position", "no-position"])
+def test_archived_shared_pair_can_be_removed_with_revisions_and_rollback(
+    client, archived, has_position
+):
+    first, second, unrelated = reserve(client), reserve(client), reserve(client)
+    pair = investment(client)
+    if has_position:
+        position(client, pair, 101, 103)
+    assert allocation(client, pair, [(first, "0.6"), (second, "0.4")]).status_code == 200
+    with closing(get_conn(client.app.state.settings.app_db_path)) as con:
+        con.execute(
+            f"UPDATE {archived} SET archived_at='2026-10-24T12:00:00Z' WHERE id=?",
+            (pair[f"{archived}_id"],),
+        )
+        con.commit()
+        before = list(con.iterdump())
+        # Retirar só parte dos vínculos não deixa uma soma incompleta.
+        assert allocation(client, pair, [], removed=[first]).status_code == 409
+        assert allocation(client, pair, [], removed=[first, unrelated]).status_code == 409
+        assert list(con.iterdump()) == before
+        for plan in (first, second):
+            options = portfolio(client, plan)["options"]
+            assert len(options) == 1
+            assert options[0]["archived"] is True
+        assert portfolio(client, unrelated)["options"] == []
+        stale = client.put(
+            URL,
+            json={
+                **pair,
+                "allocations": [],
+                "removed": [
+                    {"goal_id": p["id"], "expected_revision": p["revision"]}
+                    for p in (first, second)
+                ],
+            },
+        )
+        assert stale.status_code == 409
+        assert stale.json()["code"] == "revision_conflict"
+        assert list(con.iterdump()) == before
+        # Arquivar não autoriza novas ligações nem manter parte do rateio.
+        assert allocation(client, pair, [(first, "1")], removed=[second]).status_code == 422
+        assert list(con.iterdump()) == before
+        con.execute(
+            "CREATE TRIGGER synthetic_unlink_failure BEFORE UPDATE ON goal "
+            "BEGIN SELECT RAISE(ABORT,'synthetic'); END"
+        )
+        con.commit()
+        before_failure = list(con.iterdump())
+        assert allocation(client, pair, [], removed=[first, second]).status_code == 409
+        assert list(con.iterdump()) == before_failure
+        con.execute("DROP TRIGGER synthetic_unlink_failure")
+        con.commit()
+    assert allocation(client, pair, [], removed=[first, second]).status_code == 200
+    for plan in (first, second):
+        assert portfolio(client, plan)["pairs"] == []
+        assert portfolio(client, plan)["options"] == []
+        assert detail(client, plan)["progress_source"] == "manual"

@@ -200,7 +200,7 @@ function GoalDetailView({ id }: { id: number }) {
 
   const source = data.progress_source === "sala"
     ? <><span className="room-dot" data-room={room ?? undefined} aria-hidden="true" />{room === "gaming-room" ? "Gaming Room" : "Reading Room"}</>
-    : data.progress_source === "carteira" ? <Link to="/dinheiro/investimentos">Ver os investimentos</Link>
+    : data.progress_source === "carteira" ? <>Investimentos · <Link to="/dinheiro/investimentos">Ver os investimentos</Link></>
       : data.progress_source === "lista" ? "Lista ligada" : "Você registra";
 
   return (
@@ -295,7 +295,7 @@ function GoalDetailView({ id }: { id: number }) {
             <div><dt>Conta como no ritmo</dt><dd>{Number(data.tolerance) ? `até ${amountText(data.tolerance, data.unit)} ${unitWord(data.unit, Number(data.tolerance))} para cada lado`.trim() : "só no valor esperado"}</dd></div>
             <div><dt>Começou</dt><dd>{shortDate(data.start_date, today)}</dd></div>
           </dl>
-          {data.unit === "BRL" && <GoalAllocations goalId={data.id} />}
+          {data.unit === "BRL" && <GoalAllocations goalId={data.id} canLink={data.state === "ativa" || data.state === "pausada"} />}
           {canLinkRoom && countable && (
             <Button variant="ghost" aria-disabled={linkRoom.isPending || undefined}
               onClick={() => { if (!linkRoom.isPending) linkRoom.mutate({ ...countable, year: startYear }); }}>

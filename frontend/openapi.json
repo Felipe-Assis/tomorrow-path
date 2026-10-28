@@ -26312,6 +26312,11 @@
             },
             "type": "array",
             "title": "Allocations"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
           }
         },
         "additionalProperties": false,

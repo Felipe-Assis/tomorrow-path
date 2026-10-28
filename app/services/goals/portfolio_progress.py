@@ -53,6 +53,7 @@ class PortfolioOption(Pair):
     asset_name: str
     primary_goal_id: int | None
     allocations: list[Allocation] = Field(default_factory=list)
+    archived: bool = False
 
 
 class PortfolioOut(BaseModel):
@@ -393,9 +394,17 @@ def portfolio(con: sqlite3.Connection, goal_id: int, on: date) -> PortfolioOut:
             "SELECT DISTINCT p.account_id,p.asset_id,a.name AS account_name,s.name AS asset_name,"
             "(SELECT min(l.goal_id) FROM goal_link l WHERE l.account_id=p.account_id "
             "AND l.asset_id=p.asset_id AND l.role='progresso' AND l.kind='investimento') "
-            "AS primary_goal_id FROM position p JOIN account a ON a.id=p.account_id "
+            "AS primary_goal_id,(a.archived_at IS NOT NULL OR s.archived_at IS NOT NULL) "
+            "AS archived FROM (SELECT account_id,asset_id FROM position UNION "
+            "SELECT account_id,asset_id FROM goal_link WHERE goal_id=? "
+            "AND kind='investimento' AND role='progresso') p "
+            "JOIN account a ON a.id=p.account_id "
             "JOIN asset s ON s.id=p.asset_id "
-            "WHERE a.archived_at IS NULL AND s.archived_at IS NULL ORDER BY a.name,s.name"
+            "WHERE (a.archived_at IS NULL AND s.archived_at IS NULL) OR EXISTS ("
+            "SELECT 1 FROM goal_link l WHERE l.goal_id=? AND l.account_id=p.account_id "
+            "AND l.asset_id=p.asset_id AND l.kind='investimento' AND l.role='progresso') "
+            "ORDER BY a.name,s.name",
+            (goal_id, goal_id),
         )
     ]
     for option in options:
@@ -506,7 +515,9 @@ def replace_allocation(
                     "Os investimentos mudaram. Atualize antes de salvar.",
                 )
             for item in [*body.allocations, *body.removed]:
-                validate_pair(con, item.goal_id, body)
+                if item in body.allocations:
+                    validate_pair(con, item.goal_id, body)
+                # Os removidos já pertencem ao par; arquivar não pode impedir o desligamento.
                 revision = con.execute(
                     "SELECT revision FROM goal WHERE id=?", (item.goal_id,)
                 ).fetchone()[0]

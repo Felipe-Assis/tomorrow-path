@@ -52,6 +52,8 @@
 .investments__choice:hover { background: var(--surface-2); }
 .investments__choice input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
 .investments__selection-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.investments__choices { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.investments__choices .button { width: 100%; justify-content: flex-start; text-align: left; }
 .investments__allocation-row, .investments__allocation-field { display: grid; gap: var(--space-2); min-width: 0; }
 .investments__allocation-field input { box-sizing: border-box; width: 100%; min-height: var(--target-min); padding: var(--space-2); border: var(--line-width) solid var(--border); border-radius: var(--radius-sm); color: var(--fg); background: var(--surface); font: inherit; }
 .investments__allocation-field input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
