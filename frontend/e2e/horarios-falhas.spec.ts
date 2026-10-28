@@ -37,6 +37,24 @@ test("erro ao carregar o registro permite tentar de novo com foco", async ({ pag
   await expect(section.getByRole("button", { name: "Salvar noite", exact: true })).toBeFocused();
 });
 
+test("foco após tentar de novo não depende do quadro de animação", async ({ page }) => {
+  // Quadro que dispara antes de o React montar a seção: o foco não pode depender dele.
+  await page.addInitScript(() => { window.requestAnimationFrame = cb => { cb(0); return 0; }; });
+  await page.route("**/api/settings", route => route.fulfill({ json: { ...initial, sleep_enabled: true } }));
+  let fails = true;
+  await page.route("**/api/rituals/today", route => fails
+    ? route.fulfill({ status: 503, json: { code: "unavailable", message: "Tente de novo." } })
+    : route.fulfill({ json: { date: "2026-10-24", window: null, sleep_enabled: true, night: null, margin_pct: 30, margin_offer: false, capacity: null, calendar_coverage: false } }));
+  await page.route("**/api/time/sleep?*", route => route.fulfill({ json: [] }));
+  await page.goto("/ajustes#horarios");
+  const section = page.getByRole("region", { name: "Horários", exact: true });
+  await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
+  fails = false;
+  await section.getByRole("button", { name: "Tentar de novo", exact: true }).click();
+  await expect(section.getByText("Nenhuma noite registrada neste dia.")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Salvar noite", exact: true })).toBeFocused();
+});
+
 test("validação preserva campos e conflito exige recarregar", async ({ page }) => {
   await page.goto("/ajustes#horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });

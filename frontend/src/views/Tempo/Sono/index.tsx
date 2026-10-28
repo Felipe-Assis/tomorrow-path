@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, putJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
@@ -20,6 +20,7 @@ export default function Sono() {
   const wake = draft?.wake ?? (night ? hours(night.wake_at) : "");
   const [invalid, setInvalid] = useState(false);
   const [message, setMessage] = useState("");
+  const [refocus, setRefocus] = useState(false);
   const [deleted, setDeleted] = useState<Night | null>(null);
   const bedInput = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
@@ -48,10 +49,13 @@ export default function Sono() {
     setInvalid(false); setMessage(""); save.mutate("save");
   }
   function retry() {
-    void Promise.all([today.refetch(), ...(day ? [nights.refetch()] : [])]).then(() => {
-      requestAnimationFrame(() => saveButton.current?.focus());
-    });
+    setRefocus(true);
+    void Promise.all([today.refetch(), ...(day ? [nights.refetch()] : [])]);
   }
+  // O botão só existe depois que o React monta a seção carregada; um quadro agendado no clique pode chegar antes.
+  useEffect(() => {
+    if (refocus && today.data) { saveButton.current?.focus(); setRefocus(false); }
+  }, [refocus, today.data]);
   if (!today.data) return <div>{today.isError ? <><p role="alert">Não foi possível carregar os horários de hoje.</p><Button onClick={retry}>Tentar de novo</Button></> : <p role="status">Carregando horários…</p>}</div>;
   return <div className="ajustes__setting">
     <h3>Registrar noite</h3>
