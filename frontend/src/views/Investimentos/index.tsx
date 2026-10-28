@@ -13,6 +13,7 @@ import ManualBalance from "./ManualBalance";
 import InitialCost from "./InitialCost";
 import PortfolioGoal from "./PortfolioGoal";
 import Exchange from "./Exchange";
+import Benchmarks from "./Benchmarks";
 import { allocation, day, dollars, money, source, type Overview, type Position } from "./model";
 import "./Investimentos.css";
 
@@ -66,6 +67,7 @@ export default function Investimentos() {
     {data && !hasPositions && <><EmptyState art="02-dinheiro-sem-importacao" title="Nenhum investimento informado" action={{ to: "/dinheiro/importar", label: "Importar arquivo" }}>Importe um arquivo da B3, da OKX ou da DriveWealth para ver os investimentos.</EmptyState>{next}</>}
     {data && hasPositions && <div className="investments">
       <p className="investments__source">Posição mais antiga de {day(data.positions.map(p => p.as_of).sort()[0], data.summary.as_of)}. Fontes e datas em cada tipo.</p>
+      <Button onClick={() => setDetail({ title: "Comparado com o CDI e a inflação", body: <Benchmarks /> })}>Comparar investimentos</Button>
       <div className="investments__main">{small ? [next, history] : [history, next]}</div>
       <div className="investments__support">
         <section aria-labelledby="allocation-title" className="investments__allocation">

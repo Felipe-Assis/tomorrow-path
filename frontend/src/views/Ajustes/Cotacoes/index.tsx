@@ -5,6 +5,7 @@ import type { components } from "../../../api/types";
 import Button from "../../../components/Button";
 import { Icon } from "../../../app/Icons";
 import { date, lastRead } from "../Integracoes";
+import Benchmarks from "./Benchmarks";
 
 type Quotes = components["schemas"]["QuotesSettings"];
 const names: Record<string, string> = { tiingo: "Tiingo", ptax: "Banco Central · PTAX de venda", alpha_vantage: "Alpha Vantage" };
@@ -74,5 +75,6 @@ export default function Cotacoes() {
     </>}
     <p role="status">{change.isPending ? "Atualizando cotações…" : notice}</p>
     {error && !error.path.startsWith("/keys/") && <p role="alert">{error.message}</p>}
+    <Benchmarks />
   </section>;
 }
