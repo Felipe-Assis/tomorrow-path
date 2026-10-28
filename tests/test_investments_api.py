@@ -1,7 +1,8 @@
 """API de investimentos (`/api/investments/*`): ativos, posições, movimentações e resumo."""
 
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -859,7 +860,9 @@ def test_review_a4_archived_account_is_excluded_from_all_aggregates(client):
         },
     )
     patch(client, "/api/money/accounts/1", {"expected_revision": 1, "archived": True})
-    summary = get(client, f"/api/investments/summary?as_of={REVIEW_DAY}")
+    # Arquivar vale a partir de hoje; consultar uma data fixa vira bomba-relógio.
+    archived_on = datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
+    summary = get(client, f"/api/investments/summary?as_of={archived_on}")
     assert summary["accounts"] == []
     assert summary["kinds"] == []
     assert summary["total"]["vale_hoje_cents"] is None
