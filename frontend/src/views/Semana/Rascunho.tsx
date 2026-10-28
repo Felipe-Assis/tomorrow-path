@@ -91,7 +91,7 @@ export default function Rascunho({ kind, period, onUse }: Props) {
     {used && kind === "semana" && <p>O rascunho foi para a sua revisão.</p>}
     {used && kind === "mes" && <>
       <label htmlFor={`${id}-text`}>Seu ponto de partida</label>
-      <textarea ref={field} id={`${id}-text`} rows={6} maxLength={100000} value={working ?? data.draft.texto ?? ""} onChange={event => setWorking(event.target.value)} />
+      <textarea ref={field} id={`${id}-text`} rows={6} maxLength={100000} disabled={change.isPending && change.variables === "save"} value={working ?? data.draft.texto ?? ""} onChange={event => setWorking(event.target.value)} />
       <Button disabled={change.isPending || working === null || query.isError} onClick={() => act("save")}>Salvar texto</Button>
       <p>Nenhuma sugestão muda seus dados sozinha.</p>
     </>}

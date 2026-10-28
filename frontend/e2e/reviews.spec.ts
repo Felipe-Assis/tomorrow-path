@@ -138,6 +138,30 @@ test("Mês guarda a edição usada ao sair e voltar", async ({ page }) => {
   await expect(page.getByLabel("Seu ponto de partida")).toHaveValue("Texto mensal editado e salvo.");
 });
 
+test("Mês protege a edição enquanto o texto está sendo salvo", async ({ page }) => {
+  let state = { ...ready, draft: { status: "usado", texto: "Texto já salvo." } };
+  let release: (() => void) | undefined;
+  await page.route("**/api/reviews/mes/2026-10", route => route.fulfill({ json: state }));
+  await page.route("**/api/reviews/mes/2026-10/text", async route => {
+    const text = route.request().postDataJSON().text;
+    await new Promise<void>(resolve => { release = resolve; });
+    state = { ...state, draft: { status: "usado", texto: text } };
+    await route.fulfill({ json: state });
+  });
+  await page.goto("/mes/2026-10/fechamento");
+  const field = page.getByLabel("Seu ponto de partida");
+  await field.fill("Texto mensal conferido.");
+  await page.getByRole("button", { name: "Salvar texto", exact: true }).click();
+  await expect.poll(() => Boolean(release)).toBe(true);
+  try {
+    await expect(field).toBeDisabled();
+    await expect(field).toHaveValue("Texto mensal conferido.");
+  } finally { release?.(); }
+  await expect(field).toBeEnabled();
+  await page.reload();
+  await expect(field).toHaveValue("Texto mensal conferido.");
+});
+
 for (const [route, api] of [["/semana?inicio=2026-10-19", "semana/2026-10-19"], ["/mes/2026-10/fechamento", "mes/2026-10"]]) {
   test(`Descartar mantém o foco no aviso (${route})`, async ({ page }) => {
     let discarded = false;

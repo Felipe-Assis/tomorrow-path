@@ -90,6 +90,7 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
   const save = useMutation({
     mutationFn: ({ body }: { body: ReviewIn; to: Screen; limits: boolean }) => saveReview(view.week_start, body),
     onSuccess: async (saved, { to, limits }) => {
+      const usedDraft = draftDigest.current !== null;
       setBase(saved);
       setAnswers({});
       setConflicts([]);
@@ -107,7 +108,7 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
       onScreen(to);
       if (to === "fim") setNotice("Revisão da semana concluída.");
       // O botão que tinha o foco pode sumir com a troca de fase: o foco vai para o título do cartão.
-      if (to === "rever") focusField.current = true;
+      if (to === "rever" && usedDraft) focusField.current = true;
       else requestAnimationFrame(() => title.current?.focus());
     },
     onError: async (error) => {
