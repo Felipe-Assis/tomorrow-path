@@ -5,19 +5,24 @@ import type { components } from "../../api/types";
 import type { Settings } from "../../api/settings";
 import Button, { ButtonLink } from "../../components/Button";
 import { day, money } from "./model";
+import { AllocationEditor, allocationPercent } from "./GoalAllocation";
 
 type Portfolio = components["schemas"]["PortfolioOut"];
-type Pair = components["schemas"]["Pair"];
+type Pair = Pick<Portfolio["options"][number], "account_id" | "asset_id">;
 const key = (pair: Pair) => `${pair.account_id}-${pair.asset_id}`;
 
 function Selection({ data, close }: { data: Portfolio; close: (saved?: boolean) => void }) {
   const client = useQueryClient();
   const [selected, setSelected] = useState(() => new Set(data.pairs.map(key)));
   const [revision] = useState(data.revision);
+  const [splitting, setSplitting] = useState<Portfolio["options"][number] | null>(null);
   const save = useMutation({
     mutationFn: () => putJson<Portfolio>(`/api/goals/${data.goal_id}/portfolio`, {
       expected_revision: revision,
-      pairs: data.options.filter(p => selected.has(key(p))).map(({ account_id, asset_id }) => ({ account_id, asset_id })),
+      pairs: data.options.filter(p => selected.has(key(p))).map(({ account_id, asset_id }) => {
+        const fraction = data.pairs.find(p => p.account_id === account_id && p.asset_id === asset_id)?.fraction;
+        return { account_id, asset_id, ...(fraction !== undefined && Number(fraction) !== 1 ? { fraction } : {}) };
+      }),
     }),
     onSuccess: result => {
       client.setQueryData(["goal-portfolio", data.goal_id], result);
@@ -26,12 +31,24 @@ function Selection({ data, close }: { data: Portfolio; close: (saved?: boolean) 
     },
   });
   const conflict = save.error instanceof ApiError && save.error.status === 409;
+  if (splitting) return <AllocationEditor option={splitting} close={saved => {
+    if (saved) close(true);
+    else {
+      const openerId = `allocation-${data.goal_id}-${key(splitting)}`;
+      setSplitting(null);
+      requestAnimationFrame(() => document.getElementById(openerId)?.focus());
+    }
+  }} />;
   return <form className="investments__selection" onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
     <fieldset disabled={save.isPending}><legend>Investimentos da reserva</legend>
-      {data.options.map(option => <label className="investments__choice" key={key(option)}>
-        <input type="checkbox" checked={selected.has(key(option))} disabled={option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(key(option)); else next.delete(key(option)); return next; })} />
-        <span>{option.account_name} · {option.asset_name}{option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id && " · já ligado a outra meta"}</span>
-      </label>)}
+      {data.options.map(option => <div key={key(option)}>
+        <label className="investments__choice">
+          <input type="checkbox" checked={selected.has(key(option))} disabled={(option.allocations?.length ?? 0) > 1 || (option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id)} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(key(option)); else next.delete(key(option)); return next; })} />
+          <span>{option.account_name} · {option.asset_name}{option.primary_goal_id !== null && option.primary_goal_id !== data.goal_id && " · já ligado a outra meta"}</span>
+        </label>
+        {data.pairs.find(p => key(p) === key(option))?.fraction !== undefined && <p>Percentual (%) · {allocationPercent(data.pairs.find(p => key(p) === key(option))!.fraction)}</p>}
+        <Button id={`allocation-${data.goal_id}-${key(option)}`} variant="ghost" onClick={() => setSplitting(option)}>Dividir entre metas<span className="visually-hidden"> · {option.account_name} · {option.asset_name}</span></Button>
+      </div>)}
       {!data.options.length && <p>Importe um arquivo ou informe um saldo para escolher os investimentos.</p>}
     </fieldset>
     {save.isError && <p role="alert">{conflict ? "A meta ou os investimentos mudaram. Feche a seleção e atualize a reserva antes de tentar de novo." : "Não foi possível salvar os investimentos da reserva. Tente de novo."}</p>}

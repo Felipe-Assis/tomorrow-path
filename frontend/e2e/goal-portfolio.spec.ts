@@ -51,7 +51,7 @@ for (const theme of ["light", "dark"]) {
       await route.fulfill({ json: { ...linked, revision: 3 } });
     });
     await region.getByRole("button", { name: "Salvar investimentos da reserva" }).click();
-    await expect(region.getByRole("status")).toContainText("Investimentos da reserva salvos.");
+    await expect(region.getByRole("status").filter({ hasText: "Investimentos da reserva salvos." })).toBeVisible();
     expect(saved).toBe(true);
     await page.screenshot({ path: info.outputPath(`goal-portfolio-${theme}.png`), fullPage: true });
   });
@@ -93,6 +93,99 @@ test("conflito mantém a seleção e não anuncia salvamento", async ({ page }) 
   await expect(region.getByRole("button", { name: "Escolher os investimentos da reserva" })).toBeFocused();
 });
 
+for (const theme of ["light", "dark"]) {
+  test(`divide um par entre metas e valida a soma (${theme})`, async ({ page }, info) => {
+    await page.route("**/api/settings", route => route.fulfill({ json: { ...investmentSettings, reserve_goal_id: 1, theme } }));
+    await page.route("**/api/goals", route => route.fulfill({ json: [
+      { id: 1, title: "Reserva de emergência", unit: "BRL", revision: 2 },
+      { id: 2, title: "Curso", unit: "BRL", revision: 1 },
+    ] }));
+    await page.route("**/api/goals/1/portfolio*", route => route.fulfill({ json: {
+      ...linked,
+      options: [{ ...linked.options[0], allocations: [{ goal_id: 1, expected_revision: 2, fraction: "1" }] }],
+    } }));
+    await page.goto("/dinheiro/investimentos");
+    const region = page.getByRole("region", { name: "Reserva de emergência", exact: true });
+    await region.getByRole("button", { name: "Escolher os investimentos da reserva" }).click();
+    await region.getByRole("button", { name: /Dividir entre metas/ }).click();
+    await region.getByRole("checkbox", { name: "Curso", exact: true }).check();
+    const reservePercent = region.getByLabel("Percentual (%) · Reserva de emergência", { exact: true });
+    const coursePercent = region.getByLabel("Percentual (%) · Curso", { exact: true });
+    await reservePercent.fill("60");
+    await coursePercent.fill("30");
+    await region.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(region.getByRole("alert")).toHaveText("A soma precisa dar 100%.");
+    await expect(reservePercent).toBeFocused();
+    await coursePercent.fill("40");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (info.project.name === "celular") {
+      for (const control of await region.locator("input,button,a").all()) {
+        const box = await control.boundingBox();
+        if (box) { expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44); }
+      }
+    }
+    let saved = false;
+    await page.route("**/api/goals/portfolio/allocation", async route => {
+      expect(route.request().postDataJSON()).toEqual({
+        account_id: 1, asset_id: 3,
+        allocations: [
+          { goal_id: 1, expected_revision: 2, fraction: "0.600000" },
+          { goal_id: 2, expected_revision: 1, fraction: "0.400000" },
+        ], removed: [],
+      });
+      saved = true;
+      await route.fulfill({ json: [] });
+    });
+    await page.screenshot({ path: info.outputPath(`goal-allocation-editor-${theme}.png`), fullPage: true });
+    await region.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(region.getByRole("status").filter({ hasText: "Investimentos da reserva salvos." })).toBeVisible();
+    expect(saved).toBe(true);
+    await page.screenshot({ path: info.outputPath(`goal-allocation-${theme}.png`), fullPage: true });
+  });
+}
+
+test("conflito no rateio preserva percentuais e exige atualizar", async ({ page }) => {
+  await page.route("**/api/goals", route => route.fulfill({ json: [{ id: 1, title: "Reserva de emergência", unit: "BRL", revision: 2 }] }));
+  await page.route("**/api/goals/1/portfolio*", route => route.fulfill({ json: {
+    ...linked, options: [{ ...linked.options[0], allocations: [{ goal_id: 1, expected_revision: 2, fraction: "1" }] }],
+  } }));
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => input === "/api/goals/portfolio/allocation" && init?.method === "PUT"
+      ? new Response(JSON.stringify({ code: "revision_conflict", message: "A meta mudou." }), { status: 409 })
+      : fetch(input, init);
+  });
+  await page.goto("/dinheiro/investimentos");
+  const region = page.getByRole("region", { name: "Reserva de emergência", exact: true });
+  await region.getByRole("button", { name: "Escolher os investimentos da reserva" }).click();
+  await region.getByRole("button", { name: /Dividir entre metas/ }).click();
+  await region.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(region.getByRole("alert")).toContainText("A meta ou os investimentos mudaram");
+  await expect(region.getByLabel("Percentual (%) · Reserva de emergência", { exact: true })).toHaveValue("100");
+  await expect(region.getByRole("button", { name: "Salvar", exact: true })).toBeDisabled();
+});
+
+test("percentuais decimais existentes continuam editáveis", async ({ page }) => {
+  await page.route("**/api/goals", route => route.fulfill({ json: [
+    { id: 1, title: "Reserva de emergência", unit: "BRL", revision: 2 },
+    { id: 2, title: "Curso", unit: "BRL", revision: 1 },
+  ] }));
+  await page.route("**/api/goals/1/portfolio*", route => route.fulfill({ json: {
+    ...linked, options: [{ ...linked.options[0], allocations: [
+      { goal_id: 1, expected_revision: 2, fraction: "0.07" },
+      { goal_id: 2, expected_revision: 1, fraction: "0.93" },
+    ] }],
+  } }));
+  await page.goto("/dinheiro/investimentos");
+  const region = page.getByRole("region", { name: "Reserva de emergência", exact: true });
+  await region.getByRole("button", { name: "Escolher os investimentos da reserva" }).click();
+  await region.getByRole("button", { name: /Dividir entre metas/ }).click();
+  await expect(region.locator("legend")).toBeFocused();
+  await expect(region.getByLabel("Percentual (%) · Reserva de emergência", { exact: true })).toHaveValue("7");
+  await expect(region.getByLabel("Percentual (%) · Curso", { exact: true })).toHaveValue("93");
+});
+
 test("seleção na tela grava o progresso no banco descartável", async ({ page }, info) => {
   // O banco do e2e é compartilhado entre projetos e repetições: nomes únicos evitam itens duplicados.
   const tag = `${info.project.name}-${Date.now()}`;
@@ -122,4 +215,30 @@ test("seleção na tela grava o progresso no banco descartável", async ({ page 
   const goal = await (await page.request.get(`/api/goals/${goalId}`)).json();
   expect(goal.current_progress.source).toBe("carteira");
   expect(goal.current_progress.value).toBe("3840000");
+
+  const other = await page.request.post("/api/goals", { headers, data: {
+    area_id: goal.area_id, title: `Curso ${tag}`, unit: "BRL", target: 1000000,
+    start_date: "2026-01-01", remaining_minutes: 0,
+  } });
+  expect(other.ok()).toBe(true);
+  const otherId = (await other.json()).id;
+  await region.getByRole("button", { name: "Escolher os investimentos da reserva" }).click();
+  await region.getByRole("button", { name: `Dividir entre metas · B3 sintética ${tag} · Tesouro sintético ${tag}`, exact: true }).click();
+  await region.getByRole("checkbox", { name: `Curso ${tag}`, exact: true }).check();
+  await region.getByLabel("Percentual (%) · Reserva de emergência", { exact: true }).fill("60");
+  await region.getByLabel(`Percentual (%) · Curso ${tag}`, { exact: true }).fill("40");
+  await region.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(region.getByRole("status").filter({ hasText: "Investimentos da reserva salvos." })).toBeVisible();
+  await expect(region).toContainText("23.040,00");
+  const firstAfter = await (await page.request.get(`/api/goals/${goalId}`)).json();
+  const secondAfter = await (await page.request.get(`/api/goals/${otherId}`)).json();
+  expect(firstAfter.current_progress.value).toBe("2304000");
+  expect(secondAfter.current_progress.value).toBe("1536000");
+  await page.goto(`/metas/${otherId}`);
+  await expect(page.getByRole("heading", { name: "De onde vem", exact: true })).toBeVisible();
+  await expect(page.getByText(`B3 sintética ${tag} · Tesouro sintético ${tag} · 40%`, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: `Dividir entre metas · B3 sintética ${tag} · Tesouro sintético ${tag}`, exact: true }).click();
+  await expect(page.getByLabel(`Percentual (%) · Curso ${tag}`, { exact: true })).toHaveValue("40");
+  await page.getByRole("button", { name: "Fechar seleção", exact: true }).click();
+  await expect(page.getByRole("button", { name: `Dividir entre metas · B3 sintética ${tag} · Tesouro sintético ${tag}`, exact: true })).toBeFocused();
 });
