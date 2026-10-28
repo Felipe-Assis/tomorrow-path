@@ -50,6 +50,8 @@ EXPORT_TABLES = (
     "pause",
     "position",
     "price",
+    "quote_attempt",
+    "quote_config",
     "room_summary_cache",
     "settings",
     "sleep_night",

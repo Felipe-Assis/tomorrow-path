@@ -3,7 +3,7 @@ import { Icon } from "../../../app/Icons";
 import { ButtonLink } from "../../../components/Button";
 import Clima from "../Clima";
 
-const names: Record<string, string> = { weather: "Clima", b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", band: "Pulseira", mcp: "Claude (MCP)" };
+const names: Record<string, string> = { weather: "Clima", b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", tiingo: "Tiingo", ptax: "PTAX do Banco Central", alpha_vantage: "Alpha Vantage", band: "Pulseira", mcp: "Claude (MCP)" };
 export const integrationName = (name: string) => names[name] ?? name;
 export function date(iso: string) {
   const value = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
@@ -29,6 +29,8 @@ export default function Integracoes({ settings }: { settings: Settings }) {
     </div>
     {settings.integrations.map(item => {
       if (item.name === "weather") return <Clima key={item.name} />;
+      if (["tiingo", "ptax", "alpha_vantage"].includes(item.name)) return null;
+      if (item.name === "quotes") return <article id="integration-quotes" key={item.name} className="ajustes__integration"><h3>Cotações</h3><p className="muted">{lastRead(item.last_success_at)}</p><a className="button button--secondary" href="#cotacoes">Ver as cotações</a></article>;
       const future = !["b3", "inter", "okx"].includes(item.name);
       const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Nenhum arquivo importado";
       return <article id={`integration-${item.name}`} key={item.name} className="ajustes__integration" aria-labelledby={`title-${item.name}`}>

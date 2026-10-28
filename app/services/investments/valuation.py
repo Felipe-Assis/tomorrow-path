@@ -138,6 +138,8 @@ def fx_quote(con: sqlite3.Connection, currency: QuoteCurrency, on: date) -> FxQu
     row = latest_price(con, int(asset["id"]), on, QuoteCurrency.BRL)
     if row is None:
         return None
+    if row["source"] not in {"bcb", "okx", "manual"}:
+        return None
     return FxQuote(
         rate=str(row["price"]),
         source=FX_FOR_CURRENCY[currency],

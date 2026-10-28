@@ -8,6 +8,24 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/investments/overview*", route => route.fulfill({ json: portfolio() }));
 });
 
+test("evolução separa o ativo do câmbio com fonte e data", async ({ page }, info) => {
+  await page.route("**/api/quotes/evolution", route => route.fulfill({ json: {
+    start: "2026-10-01", end: "2026-10-24", native_start: "200", native_end: "206",
+    brl_start_cents: 100000, brl_end_cents: 101970, usd_pct: "3", brl_pct: "1.97", fx_pct: "-1",
+    price_start_date: "2026-10-01", price_end_date: "2026-10-23", price_sources: ["tiingo"],
+    fx_start_date: "2026-10-01", fx_end_date: "2026-10-23", fx_source: "ptax", estimated: true,
+  } }));
+  await page.goto("/dinheiro/investimentos");
+  const block = page.locator("section").filter({ has: page.getByRole("heading", { name: "Em reais e em dólar", exact: true }) }).last();
+  await expect(block).toContainText("Em reais, +1,97%. O ativo subiu 3%. O dólar caiu 1%.");
+  await expect(block).toContainText("Em dólar, +3%.");
+  await expect(block).toContainText("PTAX de venda de 01/10 a 23/10 · estimado");
+  await block.screenshot({ path: info.outputPath("evolucao-cambio.png") });
+  await page.route("**/api/quotes/evolution", route => route.fulfill({ json: { start: "2026-10-01", end: "2026-10-24", brl_pct: null } }));
+  await page.reload();
+  await expect(page.getByText("A evolução ainda está sem dado.", { exact: true })).toBeVisible();
+});
+
 test("carteira do dia, fontes, reserva e staking separados", async ({ page }) => {
   await page.goto("/dinheiro/investimentos");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("O que você guardou já rendeu R$ 10.684,72.");

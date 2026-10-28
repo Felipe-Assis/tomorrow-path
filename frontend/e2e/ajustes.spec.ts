@@ -93,7 +93,7 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
-    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(4);
+    expect(await page.getByText("Ainda não disponível", { exact: true }).count()).toBe(3);
     await expect(page.getByText("Atualização automática: ainda não disponível.", { exact: true })).toBeVisible();
     await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -110,3 +110,37 @@ for (const theme of ["Dia", "Noite"]) {
     expect(await page.locator("main").innerText()).not.toMatch(/pede atenção|com erro|\bfolga\b|\bmodo\b/i);
   });
 }
+
+test("Cotações abre pelo sumário e salva a chave sem devolvê-la", async ({ page }, info) => {
+  let quotes = { tiingo_configured: false, alpha_vantage_configured: false, fallback_enabled: false, sources: [
+    { name: "tiingo", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null },
+    { name: "ptax", status: "ok", last_success_at: "2026-10-23T11:38:00Z", last_error_code: null, detail: null },
+    { name: "alpha_vantage", status: "desligada", last_success_at: null, last_error_code: null, detail: null },
+  ] };
+  await page.route("**/api/quotes", route => route.fulfill({ json: quotes }));
+  await page.route("**/api/quotes/keys/tiingo", async route => {
+    expect(route.request().method()).toBe("PUT");
+    expect(route.request().postDataJSON()).toEqual({ key: "chave-ficticia-cotacoes" });
+    quotes = { ...quotes, tiingo_configured: true };
+    await route.fulfill({ json: quotes });
+  });
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Cotações", exact: true }).click();
+  await expect(page).toHaveURL(/#cotacoes$/);
+  const section = page.locator("#cotacoes");
+  await expect(section.getByRole("heading", { name: "Cotações", exact: true })).toBeVisible();
+  await expect(section.getByText("Sem atualização desde 23/10")).toBeVisible();
+  await section.getByLabel("Chave do Tiingo", { exact: true }).fill("chave-ficticia-cotacoes");
+  await section.getByRole("button", { name: "Salvar chave do Tiingo", exact: true }).click();
+  await expect(section.getByLabel("Chave do Tiingo", { exact: true })).toHaveValue("");
+  await expect(section.getByRole("button", { name: "Remover chave do Tiingo", exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Fonte de reserva: Alpha Vantage (desligada)", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.route("**/api/quotes/keys/alpha_vantage", route => route.fulfill({ json: null }));
+  await section.getByLabel("Chave do Alpha Vantage", { exact: true }).fill("chave-ficticia-reserva");
+  await section.getByRole("button", { name: "Salvar chave do Alpha Vantage", exact: true }).click();
+  await expect(section.getByRole("alert")).toHaveText("Não foi possível atualizar as cotações. Tente de novo.");
+  await expect(section.getByLabel("Chave do Alpha Vantage", { exact: true })).toHaveValue("chave-ficticia-reserva");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await section.screenshot({ path: info.outputPath("cotacoes.png") });
+});

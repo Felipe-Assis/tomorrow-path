@@ -11,6 +11,7 @@ import Detail from "./Detail";
 import History, { HistoryFacts } from "./History";
 import ManualBalance from "./ManualBalance";
 import PortfolioGoal from "./PortfolioGoal";
+import Exchange from "./Exchange";
 import { allocation, day, dollars, money, source, type Overview, type Position } from "./model";
 import "./Investimentos.css";
 
@@ -88,6 +89,7 @@ export default function Investimentos() {
             <p className="investments__source">{source(p, data)}</p>
           </div>) : <p>Ainda não há saldo informado.</p>}
           <p className="investments__source">O guardado vem dos reais enviados nas remessas.</p>
+          <Exchange />
         </section>
         <section aria-labelledby="sources-title" className="investments__sources"><h2 id="sources-title">De onde vêm os números</h2>
           {sourceList.map(line => <p key={line}>{line}</p>)}

@@ -4,6 +4,7 @@ export type Overview = components["schemas"]["OverviewOut"];
 export type Position = components["schemas"]["CurrentPositionOut"];
 export type HistoryPoint = components["schemas"]["HistoryPoint"];
 export type Asset = components["schemas"]["AssetOut"];
+export const priceNames: Record<string, string> = { "b3-consolidado": "arquivo da B3", "drivewealth-extrato": "extrato da conta internacional do Inter", okx: "OKX", tiingo: "Tiingo", "alpha-vantage": "Alpha Vantage", bcb: "Banco Central", manual: "à mão", nenhuma: "sem fonte" };
 
 export function money(cents: number | null | undefined): string {
   if (cents == null) return "sem dado";
@@ -40,8 +41,7 @@ export function source(position: Position, data: Overview): string {
   const date = day(position.as_of, data.summary.as_of);
   const file = account?.custodian === "DriveWealth" ? "extrato da conta internacional do Inter" : account?.custodian === "B3" ? "arquivo da B3" : account?.custodian === "OKX" ? "arquivo da OKX" : "arquivo da conta";
   const origin = position.origin === "manual" ? `à mão, ${date}` : position.origin === "arquivo" ? `${file}, posição de ${date}` : position.origin === "api" ? `leitura da ${account?.custodian ?? "conta"}, posição de ${date}` : `calculado pelos movimentos até ${date}`;
-  const prices = { "b3-consolidado": "arquivo da B3", "drivewealth-extrato": "extrato da conta internacional do Inter", okx: "OKX", tiingo: "Tiingo", bcb: "Banco Central", manual: "à mão", nenhuma: "sem fonte" };
-  const price = position.price_date ? ` · preço de ${day(position.price_date, data.summary.as_of)} (${position.price_source ? prices[position.price_source] : "sem fonte"})` : "";
+  const price = position.price_date ? ` · preço de ${day(position.price_date, data.summary.as_of)} (${position.price_source ? priceNames[position.price_source] : "sem fonte"})` : "";
   const fx = position.fx_date ? ` · ${position.fx_source === "ptax" ? "PTAX" : "USDT-BRL"} de ${day(position.fx_date, data.summary.as_of)}` : "";
   return `${origin}${price}${fx}${position.quality === "estimada" ? " · estimado" : ""}`;
 }
