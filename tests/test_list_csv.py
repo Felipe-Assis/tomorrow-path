@@ -74,3 +74,31 @@ def test_refuses_more_rows_than_the_limit():
     with pytest.raises(ListReadError) as error:
         parse_film_list(("Date,Name,Year,Letterboxd URI\n" + rows).encode())
     assert error.value.code == "list_too_large"
+
+
+TRAKT_HEADER = b"type,title,year,trakt_id,rated_at\n"
+
+
+def test_trakt_same_id_for_movie_and_show_keeps_both_in_either_order():
+    movie, show = b"movie,Filme Exemplo,2000,1,\n", b"show,Serie Exemplo,2010,1,2026-01-01\n"
+    for rows in (movie + show, show + movie):
+        document = parse_film_list(TRAKT_HEADER + rows)
+        assert sorted((r.domain, r.watched) for r in document.records) == [
+            ("filme", False),
+            ("serie", True),
+        ]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"x" * 131073 + b"\n",
+        b"Const,Title,Title Type,Year\n" + b'tt1,Exemplo,movie,2000,"' + b"x" * 200 + b"\n",
+        b'Const,Title,Title Type,Year\ntt1,Exemplo,movie,"2000\n',
+    ],
+    ids=["cabecalho-enorme", "aspas-abertas-no-fim", "aspas-abertas"],
+)
+def test_structural_csv_errors_become_a_safe_code(data):
+    with pytest.raises(ListReadError) as error:
+        parse_film_list(data)
+    assert error.value.code == "list_csv_invalid"

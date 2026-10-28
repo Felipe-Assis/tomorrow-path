@@ -101,15 +101,16 @@ def parse_film_list(data: bytes) -> FilmListDocument:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise ListReadError("list_encoding") from None
-    reader = csv.DictReader(io.StringIO(text, newline=""))
-    header = set(reader.fieldnames or ())
-    layout = next((item for item in _LAYOUTS if item[1] <= header), None)
-    if layout is None:
-        raise ListReadError("list_layout_unknown")
-    site, _, read = layout
-    records: dict[str, FilmRecord] = {}
+    # strict recusa aspas abertas; a leitura do cabeçalho também pode levantar csv.Error.
+    reader = csv.DictReader(io.StringIO(text, newline=""), strict=True)
+    records: dict[tuple[Domain, str], FilmRecord] = {}
     ignored = 0
     try:
+        header = set(reader.fieldnames or ())
+        layout = next((item for item in _LAYOUTS if item[1] <= header), None)
+        if layout is None:
+            raise ListReadError("list_layout_unknown")
+        site, _, read = layout
         for count, raw in enumerate(reader, 1):
             if count > MAX_ROWS:
                 raise ListReadError("list_too_large")
@@ -117,14 +118,17 @@ def parse_film_list(data: bytes) -> FilmListDocument:
             record = read(row)
             if record is None:
                 ignored += 1
-            elif record.external_key in records:
+                continue
+            # O id do Trakt só vale dentro do tipo: filme e série podem ter o mesmo número.
+            identity = (record.domain, record.external_key)
+            if identity in records:
                 # Revisão no diário: a mesma entrada vale uma vez, e vista se qualquer linha for.
-                old = records[record.external_key]
-                records[record.external_key] = FilmRecord(
+                old = records[identity]
+                records[identity] = FilmRecord(
                     old.external_key, old.title, old.domain, old.watched or record.watched
                 )
             else:
-                records[record.external_key] = record
+                records[identity] = record
     except csv.Error:
         raise ListReadError("list_csv_invalid") from None
     return FilmListDocument(site, tuple(records.values()), ignored)

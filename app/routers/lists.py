@@ -57,3 +57,14 @@ async def import_file(
 ) -> m.ListImportResult:
     content = await read_body(request, request.app.state.settings.import_max_bytes)
     return list_import.import_csv(con, list_id, content, state)
+
+
+@router.post("/{list_id}/import/preview", openapi_extra=RAW_BODY)
+async def preview_import(list_id: Id, request: Request, con: Database) -> m.ListImportPreview:
+    content = await read_body(request, request.app.state.settings.import_max_bytes)
+    return list_import.preview_csv(con, list_id, content)
+
+
+@router.delete("/{list_id}/import/{batch}")
+def undo_import(list_id: Id, batch: str, con: Database) -> m.ListImportUndo:
+    return list_import.undo_import(con, list_id, batch)

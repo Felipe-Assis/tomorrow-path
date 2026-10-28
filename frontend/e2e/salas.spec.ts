@@ -120,24 +120,57 @@ test("listas com porcentagem, nova lista e página da lista", async ({ page }) =
   await expect(page.getByLabel("Estado de Os Sete Samurais")).toBeFocused();
 });
 
-test("lista de filmes importa um CSV e mostra o resumo", async ({ page }) => {
+async function mockImportList(page: Page, preview: object | { status: number; json: object }) {
   await mockRooms(page);
   await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));
   const lists = [{ id: 51, title: "Para ver", domain: "filme", description: null, archived: false, revision: 1 }];
   const detail = { ...lists[0], items: [], progress: { completed: 0, total: 0, abandoned: 0, percent: null } };
   await page.route("**/api/lists", (route) => route.fulfill({ json: lists }));
   await page.route("**/api/lists/51", (route) => route.fulfill({ json: detail }));
-  let sent: { url: string; body: string | null } | null = null;
-  await page.route("**/api/lists/51/import*", (route) => {
-    sent = { url: route.request().url(), body: route.request().postData() };
-    return route.fulfill({ json: { source: "letterboxd", created: 3, existing: 1, ignored: 2 } });
+  const calls: { method: string; path: string; search: string; body: string | null }[] = [];
+  await page.route("**/api/lists/51/import**", (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    calls.push({ method: request.method(), path: url.pathname, search: url.search, body: request.postData() });
+    if (url.pathname.endsWith("/preview")) return "status" in preview ? route.fulfill(preview) : route.fulfill({ json: preview });
+    if (request.method() === "DELETE") return route.fulfill({ json: { removed: 3 } });
+    return route.fulfill({ json: { source: "letterboxd", created: 3, existing: 2, ignored: 0, batch: "lote1" } });
   });
+  return calls;
+}
+const csv = { name: "watchlist.csv", mimeType: "text/csv", buffer: Buffer.from("Date,Name,Year,Letterboxd URI" + String.fromCharCode(10)) };
+
+test("importar CSV mostra a prévia antes de gravar, e a importação pode ser desfeita", async ({ page }) => {
+  const calls = await mockImportList(page, { source: "letterboxd", new: 3, existing: 2, ignored: 0 });
   await page.goto("/listas/51");
-  await page.getByLabel("Itens sem sinal de visto entram como").selectOption("concluido");
-  await page.getByLabel("Arquivo CSV").setInputFiles({ name: "watchlist.csv", mimeType: "text/csv", buffer: Buffer.from("Date,Name,Year,Letterboxd URI\n") });
-  await expect(page.getByRole("region", { name: "Importar de um arquivo" }).getByRole("status")).toContainText("3 novos, 1 já estavam na lista, 2 de outro tipo ficaram de fora.");
-  expect(new URL(sent!.url).searchParams.get("state")).toBe("concluido");
-  expect(sent!.body).toContain("Letterboxd URI");
+  const section = page.getByRole("region", { name: "Importar de um arquivo" });
+  await section.getByLabel("Filmes sem data de visto entram como").selectOption("concluido");
+  await section.getByLabel("Arquivo CSV").setInputFiles(csv);
+  await expect(section.getByRole("status")).toContainText("watchlist.csv · 3 filmes novos do Letterboxd. 2 já estavam na lista.");
+  // Escolher o arquivo só lê: nada foi gravado.
+  expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["POST /api/lists/51/import/preview"]);
+  expect(calls[0].body).toContain("Letterboxd URI");
+  await section.getByRole("button", { name: "Importar" }).click();
+  await expect(section.getByRole("status")).toContainText("3 filmes importados do Letterboxd.");
+  const write = calls[1];
+  expect(`${write.method} ${write.path}`).toBe("POST /api/lists/51/import");
+  expect(new URLSearchParams(write.search).get("state")).toBe("concluido");
+  await section.getByRole("button", { name: "Desfazer importação" }).click();
+  await expect(section.getByRole("status")).toContainText("Importação desfeita.");
+  expect(`${calls[2].method} ${calls[2].path}`).toBe("DELETE /api/lists/51/import/lote1");
+  await expect(section.getByRole("button", { name: "Desfazer importação" })).toHaveCount(0);
+});
+
+test("importar CSV: cancelar a prévia não grava nada", async ({ page }) => {
+  const calls = await mockImportList(page, { source: "letterboxd", new: 1, existing: 0, ignored: 0 });
+  await page.goto("/listas/51");
+  const section = page.getByRole("region", { name: "Importar de um arquivo" });
+  await section.getByLabel("Arquivo CSV").setInputFiles(csv);
+  await expect(section.getByRole("status")).toContainText("1 filme novo do Letterboxd.");
+  await section.getByRole("button", { name: "Cancelar" }).click();
+  await expect(section.getByRole("button", { name: "Importar" })).toHaveCount(0);
+  await expect(section.getByRole("status")).not.toContainText("Letterboxd");
+  expect(calls).toHaveLength(1);
 });
 
 test("nova tentativa mantém o foco durante e depois da consulta", async ({ page }) => {
