@@ -990,6 +990,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/time/band": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Band */
+        get: operations["get_band_api_time_band_get"];
+        /** Put Band */
+        put: operations["put_band_api_time_band_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/time/band/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Now */
+        post: operations["read_now_api_time_band_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/time/band/batches/{batch_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undo_api_time_band_batches__batch_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals/today": {
         parameters: {
             query?: never;
@@ -1892,58 +1944,36 @@ export interface components {
             /** Schema Version */
             schema_version: number;
         };
-        /** BatchOut */
-        BatchOut: {
-            /** Id */
-            id: number;
-            /** Account Id */
-            account_id: number;
-            /** Profile Id */
-            profile_id: number | null;
-            /** Display Name */
-            display_name: string;
-            format: components["schemas"]["Source"];
-            /** Parser Version */
-            parser_version: string;
-            /** Namespace */
-            namespace: string;
-            /** Period Key */
-            period_key: string | null;
-            /** Competence Month */
-            competence_month: string | null;
-            state: components["schemas"]["BatchState"];
-            /** Job Id */
-            job_id: number | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Row Count */
-            row_count: number;
-            /** Created Count */
-            created_count: number;
-            /** Linked Count */
-            linked_count: number;
-            /** Changed Count */
-            changed_count: number;
-            /** Ignored Count */
-            ignored_count: number;
-            /** Pending Count */
-            pending_count: number;
-            /** Sum Cents */
-            sum_cents: number;
-            /** Can Undo */
-            can_undo: boolean;
-            /** Created At */
-            created_at: string;
-            /** Committed At */
-            committed_at: string | null;
-            /** Undo At */
-            undo_at: string | null;
-            /** Revision */
-            revision: number;
+        /** BandIn */
+        BandIn: {
+            /** Folder */
+            folder: string | null;
+            /** Device Id */
+            device_id?: number | null;
+        };
+        /** BandOut */
+        BandOut: {
+            /** Folder */
+            folder: string | null;
+            /** Device Id */
+            device_id: number | null;
+            /** Devices Seen */
+            devices_seen: number[];
+            /** Status */
+            status: string;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Last Error Code */
+            last_error_code: string | null;
+            /** Unreadable File Date */
+            unreadable_file_date: string | null;
+            /** Last Night Date */
+            last_night_date: string | null;
+            last_batch: components["schemas"]["app__services__time__sleep_import__BatchOut"] | null;
         };
         /** BatchPreview */
         BatchPreview: {
-            batch: components["schemas"]["BatchOut"];
+            batch: components["schemas"]["app__models__imports__BatchOut"];
             /** Rows */
             rows: components["schemas"]["RowOut"][];
             /** Total */
@@ -5446,6 +5476,55 @@ export interface components {
             left_open: components["schemas"]["TodayTask"][];
             review: components["schemas"]["ReviewOut"] | null;
         };
+        /** BatchOut */
+        app__models__imports__BatchOut: {
+            /** Id */
+            id: number;
+            /** Account Id */
+            account_id: number;
+            /** Profile Id */
+            profile_id: number | null;
+            /** Display Name */
+            display_name: string;
+            format: components["schemas"]["Source"];
+            /** Parser Version */
+            parser_version: string;
+            /** Namespace */
+            namespace: string;
+            /** Period Key */
+            period_key: string | null;
+            /** Competence Month */
+            competence_month: string | null;
+            state: components["schemas"]["BatchState"];
+            /** Job Id */
+            job_id: number | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Row Count */
+            row_count: number;
+            /** Created Count */
+            created_count: number;
+            /** Linked Count */
+            linked_count: number;
+            /** Changed Count */
+            changed_count: number;
+            /** Ignored Count */
+            ignored_count: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Sum Cents */
+            sum_cents: number;
+            /** Can Undo */
+            can_undo: boolean;
+            /** Created At */
+            created_at: string;
+            /** Committed At */
+            committed_at: string | null;
+            /** Undo At */
+            undo_at: string | null;
+            /** Revision */
+            revision: number;
+        };
         /** Decision */
         app__services__rituals__day_close__Decision: {
             /** Task Id */
@@ -5459,6 +5538,15 @@ export interface components {
             action: "amanha" | "outro" | "largar";
             /** Planned On */
             planned_on?: string | null;
+        };
+        /** BatchOut */
+        app__services__time__sleep_import__BatchOut: {
+            /** Id */
+            id: number;
+            /** Night Count */
+            night_count: number;
+            /** Created At */
+            created_at: string;
         };
         /**
          * Decision
@@ -12609,6 +12697,380 @@ export interface operations {
             };
         };
     };
+    get_band_api_time_band_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    put_band_api_time_band_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    read_now_api_time_band_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    undo_api_time_band_batches__batch_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     get_today_api_rituals_today_get: {
         parameters: {
             query?: never;
@@ -15912,7 +16374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BatchOut"][];
+                    "application/json": components["schemas"]["app__models__imports__BatchOut"][];
                 };
             };
             /** @description Bad Request */
@@ -16206,7 +16668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BatchOut"];
+                    "application/json": components["schemas"]["app__models__imports__BatchOut"];
                 };
             };
             /** @description Bad Request */
@@ -16398,7 +16860,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BatchOut"];
+                    "application/json": components["schemas"]["app__models__imports__BatchOut"];
                 };
             };
             /** @description Bad Request */

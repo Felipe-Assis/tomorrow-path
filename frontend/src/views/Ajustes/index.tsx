@@ -8,6 +8,7 @@ import Integracoes, { date, integrationName } from "./Integracoes";
 import Exportar from "./Exportar";
 import Sobre from "./Sobre";
 import Horarios from "./Horarios";
+import Pulseira from "./Pulseira";
 import "./Ajustes.css";
 
 export default function Ajustes() {
@@ -26,10 +27,11 @@ export default function Ajustes() {
     <PageHeader kicker="Ajustes" title={title} sub={subtitle} long />
     {query.isError && <ErrorState title="Os ajustes podem estar desatualizados" onRetry={() => void query.refetch()}>A última leitura continua na tela. Atualize antes de fazer outra mudança.</ErrorState>}
     <div className="ajustes">
-      <nav className="ajustes__toc" aria-label="Seções de Ajustes"><a href="#integracoes">Integrações</a><a href="#horarios">Horários</a><a href="#geral">Aparência</a><a href="#exportar">Exportar</a><a href="#sobre">Sobre</a></nav>
+      <nav className="ajustes__toc" aria-label="Seções de Ajustes"><a href="#integracoes">Integrações</a><a href="#horarios">Horários</a><a href="#pulseira">Pulseira</a><a href="#geral">Aparência</a><a href="#exportar">Exportar</a><a href="#sobre">Sobre</a></nav>
       <div className="ajustes__groups">
         <Integracoes settings={settings} />
         <Horarios settings={settings} />
+        <Pulseira />
         <Geral settings={settings} />
         <Exportar /><Sobre />
         <Button onClick={() => void query.refetch()} disabled={query.isFetching}>Atualizar ajustes</Button>
