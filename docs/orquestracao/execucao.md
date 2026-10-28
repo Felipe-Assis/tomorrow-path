@@ -94,3 +94,5 @@ Pendências abertas:
 - Incidente (28/10): disco C: cheio (pastas tmp de pytest/e2e nas worktrees somavam 99 GB). O gate do main deu 187 erros por isso. Removidas as pastas tmp das worktrees sem worker ativo (82,7 GB). Regra nova: o orquestrador limpa o tmp da worktree logo depois de integrar o WP.
 - 1.9b, V-1, X-13, X-7, docs da fase 1 e a correção do foco em 'Salvar noite' integrados; migrações 29 (pluggy) e 30 (goal_fractions). Gate do main: backend 1727 verde; celular falhou por carga e passou sozinho (313). Achado na integração: o filtro de log da Alpha Vantage trocava httpx.URL por texto e o filtro do Pluggy deixava a URL passar; corrigidos os dois.
 - O computador reiniciou no meio da onda C; os workers foram retomados do estado em disco, sem perda.
+- Para o dono apagar à mão: D:\tomorrow-path-tmp\V-3-ano (temporário de teste da V-3; a remoção automática foi bloqueada pela checagem de segurança).
+- X-2 e X-14 integradas (migrações 31 benchmarks e 32 coingecko); gate do main verde completo.

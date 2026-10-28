@@ -1,5 +1,6 @@
 """Aceites do WP 1.6 com números sintéticos do apêndice (03 §5.5–6)."""
 
+import re
 from contextlib import closing
 from datetime import date
 
@@ -247,7 +248,8 @@ def test_invalid_reader_sign_returns_safe_failed_batch(client, monkeypatch, capl
     assert (batch["state"], batch["error_code"]) == ("failed", "reader_failed")
     assert client.get(f"/api/jobs/{accepted['job_id']}").json()["status"] == "succeeded"
     assert "LINHA SINTÉTICA RESERVADA" not in response.text + caplog.text
-    assert str(amount) not in response.text + caplog.text
+    # O valor não pode vazar; o número isolado evita casar com milissegundos (".500Z").
+    assert not re.search(rf"(?<![\d.]){amount}(?![\d])", response.text + caplog.text)
 
 
 def test_link_errors_do_not_echo_values_or_descriptions(client, caplog):

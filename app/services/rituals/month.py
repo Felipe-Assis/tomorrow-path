@@ -24,6 +24,7 @@ from app.services.money import fetch_one, now_iso
 from app.services.money.installments import list_installments
 from app.services.money.invoices import get_invoice
 from app.services.money.limits import month_limits
+from core.money.alerts import month_alerts
 from core.money.consolidation import FlowEntry, month_totals
 from core.money.types import ReviewState, TransactionKind
 
@@ -77,6 +78,8 @@ class MonthSnapshot(BaseModel):
     investments: SummaryOut
     # Cada par conserva classe, moeda, valor nativo e câmbio com fonte e data.
     investment_positions: list[CurrentPositionOut]
+    # Gravados só no fechamento; snapshots anteriores a F-45 não têm o campo e leem como vazio.
+    alerts: list[MonthAlert] = Field(default_factory=list)
 
 
 class MonthView(MonthSnapshot):
@@ -84,7 +87,6 @@ class MonthView(MonthSnapshot):
     revision: int
     closed_at: str | None
     pending: list[MonthPending]
-    alerts: list[MonthAlert] = Field(default_factory=list)
 
 
 def _today() -> date:
@@ -197,6 +199,10 @@ def _snapshot(
     )
 
 
+def _alerts(con: sqlite3.Connection, month: str) -> list[MonthAlert]:
+    return [MonthAlert(kind=a.kind, message=a.message) for a in month_alerts(con, month)]
+
+
 def get_month(conn: sqlite3.Connection, month: str) -> MonthView:
     _end(month)
     row = _row(conn, month)
@@ -207,6 +213,7 @@ def get_month(conn: sqlite3.Connection, month: str) -> MonthView:
         invoices = _selection(conn, month, row)
         snapshot = _snapshot(conn, month, _accounts(conn, month), invoices)
         pending = _pending(conn, month, invoices)
+        snapshot.alerts = _alerts(conn, month)
     return MonthView(
         **snapshot.model_dump(),
         state=row["state"] if row else "importado",
@@ -270,7 +277,11 @@ def _hash(con: sqlite3.Connection, snapshot: MonthSnapshot) -> str:
             (snapshot.month,),
         )
     ]
-    content = {"snapshot": snapshot.model_dump(mode="json"), "transactions": transactions}
+    # Sem alertas: não existiam quando os meses já revisados foram hashados.
+    content = {
+        "snapshot": snapshot.model_dump(mode="json", exclude={"alerts"}),
+        "transactions": transactions,
+    }
     return hashlib.sha256(json.dumps(content, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -313,6 +324,8 @@ def close_month(conn: sqlite3.Connection, month: str, expected_revision: int) ->
             raise api_error(
                 409, "month_changed", "Os dados do mês mudaram. Revise antes de fechar."
             )
+        # Fora do hash da revisão: os alertas também dependem de meses anteriores.
+        snapshot.alerts = _alerts(conn, month)
         encoded = snapshot.model_dump_json()
         timestamp = now_iso()
         conn.execute(
