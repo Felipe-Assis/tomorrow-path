@@ -55,12 +55,12 @@ def category_id(client, name):
     return next(c["id"] for c in client.get("/api/money/categories").json() if c["name"] == name)
 
 
-def test_status_is_off_without_client(client):
-    assert client.get("/api/money/category-suggestions/status").json() == {"enabled": False}
-
-
-def test_status_is_on_with_client(client, fake):
-    assert client.get("/api/money/category-suggestions/status").json() == {"enabled": True}
+def test_status_is_off_without_url_and_model(client):
+    assert client.get("/api/money/category-suggestions/status").json() == {
+        "enabled": False,
+        "url": None,
+        "model": None,
+    }
 
 
 def test_off_by_default_answers_503_and_writes_nothing(client):
@@ -211,8 +211,9 @@ def test_only_loopback_urls_enable_the_model(url, expected):
 def test_default_wiring_needs_url_and_model():
     def wire(**values):
         state = SimpleNamespace(settings=Settings(**values))
-        return llm_client(SimpleNamespace(app=SimpleNamespace(state=state)))
+        return next(llm_client(SimpleNamespace(app=SimpleNamespace(state=state))))
 
     assert wire() is None
     assert wire(local_llm_url=LOCAL) is None
+    assert wire(local_llm_model="m") is None
     assert isinstance(wire(local_llm_url=LOCAL, local_llm_model="m"), OllamaClient)

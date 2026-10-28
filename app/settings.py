@@ -8,6 +8,19 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[1]
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def is_loopback_url(value: str) -> bool:
+    try:
+        parts = urlsplit(value)
+        return (
+            parts.scheme in ("http", "https")
+            and parts.username is None
+            and parts.hostname in LOOPBACK_HOSTS
+        )
+    except ValueError:
+        return False
 
 
 class Settings(BaseSettings):
@@ -39,10 +52,4 @@ class Settings(BaseSettings):
     @classmethod
     def loopback_only(cls, value: str) -> str:
         # Endereço fora do PC fica desligado: nenhum lançamento sai da máquina (R09 G13).
-        try:
-            parts = urlsplit(value)
-            host = parts.hostname
-            valid = parts.scheme in ("http", "https") and parts.username is None
-        except ValueError:
-            return ""
-        return value if valid and host in ("127.0.0.1", "localhost", "::1") else ""
+        return value if is_loopback_url(value) else ""

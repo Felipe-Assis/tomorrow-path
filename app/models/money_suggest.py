@@ -8,3 +8,6 @@ class CategorySuggestion(BaseModel):
 
 class SuggestionStatus(BaseModel):
     enabled: bool
+    # Só preenchidos com o modelo ligado; o endereço é sempre de loopback.
+    url: str | None
+    model: str | None

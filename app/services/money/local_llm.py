@@ -4,6 +4,7 @@ import json
 
 import httpx
 
+from app.settings import is_loopback_url
 from core.money.suggest import NAO_SEI, LocalLlmError
 
 
@@ -16,9 +17,17 @@ class OllamaClient:
         transport: httpx.BaseTransport | None = None,
         timeout: float = 60.0,
     ) -> None:
+        if not is_loopback_url(url):
+            raise LocalLlmError("O modelo local só aceita endereço deste PC.")
         self.url, self.model = url.rstrip("/"), model
-        # Sem redirect: a resposta nunca leva a chamada para fora do endereço configurado.
-        self.http = httpx.Client(transport=transport, timeout=timeout, follow_redirects=False)
+        # trust_env=False: HTTP_PROXY/ALL_PROXY do ambiente mandariam o POST (com a descrição
+        # do lançamento) a um proxy, mesmo com URL de loopback. Sem redirect, pelo mesmo motivo.
+        self.http = httpx.Client(
+            transport=transport, timeout=timeout, follow_redirects=False, trust_env=False
+        )
+
+    def close(self) -> None:
+        self.http.close()
 
     def choose(self, prompt: str, options: list[str]) -> str:
         # G13: modelo na nuvem do Ollama mandaria o texto para fora do PC.

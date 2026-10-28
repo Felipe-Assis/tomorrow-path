@@ -9,6 +9,7 @@ export type TransactionPage = components["schemas"]["TransactionPage"];
 export type Coverage = components["schemas"]["CategoryCoverage"];
 export type RulePreview = components["schemas"]["RulePreviewOut"];
 export type CategorySuggestion = components["schemas"]["CategorySuggestion"];
+export type SuggestionStatus = components["schemas"]["SuggestionStatus"];
 
 export const useAccounts = () => useQuery({ queryKey: ["money", "accounts"], queryFn: () => request<Account[]>("/api/money/accounts"), retry: false });
 export const useCategories = () => useQuery({ queryKey: ["money", "categories"], queryFn: () => request<Category[]>("/api/money/categories"), retry: false });
@@ -18,7 +19,7 @@ export const useCoverage = (month: string) => useQuery({ queryKey: ["money", "co
 
 export const useSuggestionStatus = () => useQuery({
   queryKey: ["money", "suggestion-status"],
-  queryFn: () => request<{ enabled: boolean }>("/api/money/category-suggestions/status"),
+  queryFn: () => request<SuggestionStatus>("/api/money/category-suggestions/status"),
   retry: false,
 });
 

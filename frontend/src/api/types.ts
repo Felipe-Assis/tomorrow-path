@@ -5024,6 +5024,10 @@ export interface components {
         SuggestionStatus: {
             /** Enabled */
             enabled: boolean;
+            /** Url */
+            url: string | null;
+            /** Model */
+            model: string | null;
         };
         /** SummaryOut */
         SummaryOut: {

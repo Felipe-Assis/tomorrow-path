@@ -26545,11 +26545,35 @@
           "enabled": {
             "type": "boolean",
             "title": "Enabled"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
           }
         },
         "type": "object",
         "required": [
-          "enabled"
+          "enabled",
+          "url",
+          "model"
         ],
         "title": "SuggestionStatus"
       },
