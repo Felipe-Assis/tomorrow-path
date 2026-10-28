@@ -4,11 +4,12 @@
 import type { ComponentType } from "react";
 import type { components } from "../../api/types";
 import PassosFc from "./PassosFc";
+import LastFmBlock from "../Ajustes/LastFm/Bloco";
 
 export type YearBlock = components["schemas"]["YearBlock"];
 export type BlockProps = { block: YearBlock; year: number };
 
-export const BLOCKS: Record<string, ComponentType<BlockProps>> = { passos_fc: PassosFc };
+export const BLOCKS: Record<string, ComponentType<BlockProps>> = { passos_fc: PassosFc, lastfm: LastFmBlock };
 
 export function YearBlocks({ blocks, year }: { blocks: YearBlock[]; year: number }) {
   const known = blocks.filter((block) => BLOCKS[block.key]);

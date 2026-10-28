@@ -1,0 +1,4 @@
+{"weeklyartistchart":{"artist":[
+  {"name":"Artista Um","mbid":"","url":"https://www.last.fm/music/Artista+Um","@attr":{"rank":"1"},"playcount":"120"},
+  {"name":"Artista Dois","mbid":"","url":"https://www.last.fm/music/Artista+Dois","@attr":{"rank":"2"},"playcount":"80"}
+ ],"@attr":{"from":"1767236400","to":"1793188800","user":"usuario-teste"}}}

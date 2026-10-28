@@ -1,0 +1,10 @@
+.lastfm__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.lastfm__dialog { width: min(var(--measure), calc(100% - var(--gutter) * 2)); max-height: var(--sheet-max-height); padding: var(--space-5); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--fg); box-shadow: var(--shadow-lg); }
+.lastfm__dialog::backdrop { background: color-mix(in srgb, var(--fg) 35%, transparent); }
+.lastfm__confirmation { display: grid; gap: var(--space-4); }
+.ajustes__form > .muted, .ajustes__form > [role="alert"] { margin: 0; }
+.ano-lastfm { display: grid; gap: var(--space-3); min-width: 0; }
+.ano-lastfm__total { margin: 0; font-size: var(--step-1); }
+.ano-lastfm__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-5); }
+.ano-lastfm h3 { margin: 0 0 var(--space-2); font-size: var(--step-0); font-weight: var(--weight-semibold); }
+.ano-lastfm ol { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
