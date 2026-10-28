@@ -2,8 +2,9 @@ import type { Settings } from "../../../api/settings";
 import { Icon } from "../../../app/Icons";
 import { ButtonLink } from "../../../components/Button";
 import Clima from "../Clima";
+import { PluggyCard } from "../Pluggy";
 
-const names: Record<string, string> = { weather: "Clima", b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", band: "Pulseira", mcp: "Claude (MCP)" };
+const names: Record<string, string> = { pluggy: "Meu Pluggy", weather: "Clima", b3: "B3", inter: "Conta internacional do Inter", google: "Google Agenda", okx: "OKX", quotes: "Cotações", band: "Pulseira", mcp: "Claude (MCP)" };
 export const integrationName = (name: string) => names[name] ?? name;
 export function date(iso: string) {
   const value = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
@@ -29,6 +30,7 @@ export default function Integracoes({ settings }: { settings: Settings }) {
     </div>
     {settings.integrations.map(item => {
       if (item.name === "weather") return <Clima key={item.name} />;
+      if (item.name === "pluggy") return <PluggyCard key={item.name} />;
       const future = !["b3", "inter", "okx"].includes(item.name);
       const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Nenhum arquivo importado";
       return <article id={`integration-${item.name}`} key={item.name} className="ajustes__integration" aria-labelledby={`title-${item.name}`}>

@@ -22,6 +22,7 @@ from app.routers.money_invoices import router as money_invoices_router
 from app.routers.money_limits import router as money_limits_router
 from app.routers.money_rules import router as money_rules_router
 from app.routers.money_transfers import router as money_transfers_router
+from app.routers.pluggy import router as pluggy_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
 from app.routers.rituals_week import router as rituals_week_router
@@ -31,6 +32,7 @@ from app.routers.settings import router as settings_router
 from app.routers.time_tasks import router as tasks_router
 from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
+from app.services.imports.pluggy import enqueue_if_due as enqueue_pluggy
 from app.settings import Settings
 
 
@@ -44,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.jobs = jobs
         jobs.start()
         try:
+            enqueue_pluggy(config, jobs)
             yield
         finally:
             jobs.stop()
@@ -86,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(goals_portfolio.router)
     app.include_router(lists.router)
     app.include_router(imports_router)
+    app.include_router(pluggy_router)
     app.include_router(jobs_router)
 
     @app.get("/{path:path}", include_in_schema=False)

@@ -453,6 +453,15 @@ def decide_row(
     )
     # O PATCH devolve só esta linha; as demais mantêm a prévia já vista pelo usuário.
     category_rules.categorize_preview(con, batch_id, row_number=row_number)
+    if batch["namespace"] == "pluggy":
+        from app.services.imports.pluggy import remember_decision
+
+        remember_decision(
+            con,
+            batch_id,
+            row_number,
+            transaction_id if choice is UserDecision.duplicata else None,
+        )
     updated = fetch_one(
         con, "SELECT * FROM import_row WHERE batch_id = ? AND row_number = ?", batch_id, row_number
     )
@@ -485,6 +494,10 @@ def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: i
         raise api_error(
             409, "rows_pending", f"{plural(pending, 'linha aguarda', 'linhas aguardam')} decisão."
         )
+    if batch["namespace"] == "pluggy":
+        from app.services.imports.pluggy import before_commit
+
+        before_commit(con, batch)
     if batch["period_key"] is not None:
         previous = fetch_one(
             con,
@@ -503,6 +516,10 @@ def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: i
         "SELECT * FROM import_row WHERE batch_id = ? ORDER BY row_number", (batch_id,)
     ).fetchall():
         counts[apply_row(con, batch, row, now)] += 1
+    if batch["namespace"] == "pluggy":
+        from app.services.imports.pluggy import after_commit
+
+        after_commit(con, batch_id)
     con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
     con.execute(
         "UPDATE import_batch SET state = 'committed', committed_at = ?, updated_at = ?,"
@@ -770,6 +787,10 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
             tuple(changed_ids),
         ).fetchone()[0]
         plan.dependent += int(closed_statements)
+    if batch["namespace"] == "pluggy":
+        from app.services.imports.pluggy import undo_dependencies
+
+        plan.dependent += undo_dependencies(con, batch_id)
     return plan
 
 
@@ -853,6 +874,10 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
         " revision = revision + 1 WHERE id = ?",
         (now, now, batch_id),
     )
+    if batch["namespace"] == "pluggy":
+        from app.services.imports.pluggy import after_undo
+
+        after_undo(con, batch_id)
     logger.info(
         "Lote desfeito.",
         extra={
@@ -894,11 +919,14 @@ def undo_dependency_message(plan: UndoPlan) -> str:
 
 
 def discard_preview(con: sqlite3.Connection, batch_id: int) -> None:
-    batch = fetch_one(con, "SELECT state FROM import_batch WHERE id = ?", batch_id)
+    batch = fetch_one(con, "SELECT state,namespace FROM import_batch WHERE id = ?", batch_id)
     if batch is None:
         raise api_error(404, "not_found", "Lote de importação não encontrado.")
     if batch["state"] not in (BatchState.preview, BatchState.failed):
         raise api_error(409, "batch_state", "Só uma prévia pode ser descartada.")
+    if batch["namespace"] == "pluggy":
+        con.execute("DELETE FROM pluggy_row WHERE batch_id = ?", (batch_id,))
+        con.execute("DELETE FROM pluggy_batch WHERE batch_id = ?", (batch_id,))
     con.execute("DELETE FROM import_row WHERE batch_id = ?", (batch_id,))
     con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
     con.execute("DELETE FROM import_batch WHERE id = ?", (batch_id,))

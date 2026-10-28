@@ -1,6 +1,37 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures";
 
+test("Meu Pluggy abre pelo sumário e salva segredo sem guardá-lo no navegador", async ({ page }, info) => {
+  let state = { enabled: false, client_id: "", revision: 1, items: [], missing: [], batch_ids: [], pending_count: 0 };
+  await page.route("**/api/pluggy", route => route.fulfill({ json: state }));
+  await page.route("**/api/pluggy/credentials", async route => {
+    const body = route.request().postDataJSON();
+    expect(body.client_secret).toBe("fake-browser-secret");
+    state = { ...state, enabled: true, client_id: body.client_id, revision: state.revision + 1 };
+    await route.fulfill({ json: state });
+  });
+  await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Meu Pluggy", exact: true }).click();
+  const section = page.getByRole("region", { name: "Meu Pluggy", exact: true });
+  await expect(section).toBeVisible();
+  await expect(section.getByText("Fonte opcional. Os arquivos continuam disponíveis.")).toBeVisible();
+  await section.getByLabel("Client ID", { exact: true }).fill("fake-client");
+  await section.getByLabel("Client Secret", { exact: true }).fill("fake-browser-secret");
+  await section.getByRole("button", { name: "Salvar credenciais" }).click();
+  await expect(section.getByLabel("Client Secret", { exact: true })).toHaveValue("");
+  await expect(section.getByRole("button", { name: "Desligar Meu Pluggy" })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).not.toContain("fake-browser-secret");
+  expect((await new AxeBuilder({ page }).include("#pluggy").analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (info.project.name === "celular") {
+    expect(await section.locator("input, select, button, a").evaluateAll(elements => elements.filter(el => {
+      const box = el.getBoundingClientRect();
+      return el.checkVisibility() && (box.width < 44 || box.height < 44);
+    }).map(el => el.textContent))).toEqual([]);
+  }
+  await page.screenshot({ path: info.outputPath("pluggy.png") });
+});
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-26T12:00:00Z"));
   let settings = {
