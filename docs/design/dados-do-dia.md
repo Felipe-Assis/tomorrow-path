@@ -279,4 +279,10 @@ descreve acontece no app ainda.
 | OKX | Por arquivo (CSVs, WP 1.15) e pela API só de leitura (V-7, Ajustes › OKX). A chave fica no cofre. A primeira leitura real ainda não foi conferida pelo dono. |
 | Conta internacional do Inter (DriveWealth) | Por extrato em PDF (V-8) ou por saldo à mão. O PDF real ainda não foi conferido pelo dono. |
 | Cotações | Tiingo e PTAX de venda (V-9, Ajustes › Cotações), com Alpha Vantage como reserva. Sem chave ou sem rede, o valor mantém a última cotação, com a data. |
-| Integrações em Ajustes (D6) | No app: Integrações, Meu Pluggy, OKX e Cotações mostram o estado e a última leitura de cada fonte (WPs 1.17, V-1, V-7 e V-9). |
+| Meu Pluggy | Opcional e desligado (V-1, Ajustes › Meu Pluggy): a busca entra como prévia em Mês › Importação. O sinal do cartão ainda não foi conferido com dados reais. |
+| Ano | No app (V-3), com Meses, Dias, Dinheiro e Prateleira. Os números do apêndice servem de exemplo e de fixture; o Ano mostra o que o banco tem. |
+| Sono pela pulseira | Pelo Gadgetbridge (V-10, Ajustes › Pulseira), com passos e frequência de repouso opcionais (X-3). Nenhum dado de sono sai do PC nem vai ao MCP. A pulseira do dono ainda não foi ligada. |
+| Humor | Três toques no Encerramento (X-10) e um bloco no Ano. Sem nota. |
+| Last.fm | Artistas e faixas do ano no Ano (X-9), com a chave do dono no cofre. |
+| Claude | MCP de leitura (V-4) e revisão agendada (V-6), ambos desligados até o dono ligar em Ajustes. Os números do rascunho vêm das fichas do app. |
+| Integrações em Ajustes (D6) | No app: Integrações, Meu Pluggy, OKX e Cotações mostram o estado e a última leitura de cada fonte (WPs 1.17, V-1, V-7, V-9, V-10 e X-9). |
