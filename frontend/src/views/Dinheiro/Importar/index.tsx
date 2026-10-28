@@ -1,10 +1,10 @@
-// Dinheiro › Importar (F-11 a F-13, F-50, F-51; 03 §6 e §8). Hoje entram o relatório mensal da B3 e
+// Dinheiro › Importar (F-11 a F-13, F-50, F-51; 03 §6 e §8). Entram os relatórios da B3 e
 // os CSVs da OKX pelas rotas da 1.20: o arquivo fica só na memória, a prévia vem antes de gravar e a
 // confirmação reenvia os bytes com o hash da prévia. Extrato e fatura dos bancos esperam os leitores
 // das WPs 1.3 a 1.5, e a tela diz isso em vez de oferecer um botão que não faz nada.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { NavLink } from "react-router-dom";
+import { NavLink, useSearchParams } from "react-router-dom";
 import { ApiError, postFile } from "../../../api/client";
 import type { components } from "../../../api/types";
 import { useSettings } from "../../../api/settings";
@@ -15,11 +15,12 @@ import PageHeader from "../../../components/PageHeader";
 import { useAccounts } from "../api";
 import { importHeadline, money, plural, shiftMonth, shortDate, type Account } from "../model";
 import { FieldError, LoadState } from "../shared";
+import DriveWealth from "./DriveWealth";
 
 type Preview = components["schemas"]["InvestmentImportPreview"];
 type B3Result = components["schemas"]["BatchResult"];
 type OkxResult = components["schemas"]["OkxImportResult"];
-type Source = "b3" | "okx" | "banco";
+type Source = "b3" | "okx" | "banco" | "drivewealth";
 
 const movementText: Record<components["schemas"]["MovementKind"], string> = {
   entrada_de_dinheiro: "Entrada de dinheiro", retirada: "Retirada", compra: "Compra", venda: "Venda", conversao: "Conversão",
@@ -31,6 +32,11 @@ const warningText: Record<string, string> = {
   b3_no_position: "O relatório não tem posições.",
   b3_month_required: "Informe o mês do relatório.",
   b3_fund_classification_required: "Há fundos sem tipo definido no relatório. Eles entram como “outro”.",
+  b3_asset_mapping_required: "Sem cadastro correspondente. Importe o consolidado mensal para cadastrar o ativo e envie este relatório de novo.",
+  b3_asset_ambiguous: "Mais de um cadastro corresponde ao ativo. O relatório anual não distingue os investimentos. Esta linha não será importada.",
+  b3_right_ignored: "Direito ou recibo de subscrição. Esta linha não será importada.",
+  b3_future_ignored: "Contrato futuro. Esta linha não será importada.",
+  b3_liquidation_ignored: "Liquidação já coberta pela Negociação. Esta linha não será importada de novo.",
   amount_brl_missing: "Há entradas sem valor em reais. Elas mudam a posição, mas não contam no guardado.",
   "entrada sem valor em reais": "Há entradas sem valor em reais. Elas mudam a posição, mas não contam no guardado.",
 };
@@ -43,7 +49,9 @@ export default function Importar() {
   const accounts = useAccounts();
   const settings = useSettings();
   const today = currentMonth(new Date());
-  const [source, setSource] = useState<Source>("b3");
+  const [searchParams] = useSearchParams();
+  const [source, setSource] = useState<Source>(() => searchParams.get("origem") === "drivewealth" ? "drivewealth" : "b3");
+  const [driveWealthTitle, setDriveWealthTitle] = useState("O extrato da DriveWealth entra por aqui.");
   const [accountId, setAccountId] = useState("");
   const [month, setMonth] = useState(shiftMonth(today, -1));
   const [file, setFile] = useState<File | null>(null);
@@ -51,7 +59,7 @@ export default function Importar() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [monthChecked, setMonthChecked] = useState(false);
+  const [periodChecked, setPeriodChecked] = useState(false);
   const [result, setResult] = useState<{ title: string; text: string } | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const focusHeading = useRef(false);
@@ -61,8 +69,12 @@ export default function Importar() {
     && (source === "b3" ? item.custodian === "B3" && item.currency === "BRL" : item.custodian === "OKX"));
   const account = usable.find((item) => String(item.id) === accountId) ?? usable[0];
   const monthText = parseMonth(month) ? monthLabel(parseMonth(month)!) : null;
+  const annual = source === "b3" && /^b3-(movimentacao|negociacao)-/.test(preview?.parser_version ?? "");
+  const yearsText = new Intl.ListFormat("pt-BR").format((preview?.years ?? []).map(String));
+  const confirmLabel = annual ? `Substituir os movimentos de ${yearsText} nesta conta` : `O relatório é de ${monthText?.full}`;
+  const confirmAction = source === "okx" ? "Importar o arquivo da OKX" : annual ? `Substituir ${yearsText}` : `Importar o relatório de ${monthText?.name}`;
   const title = result?.title ?? (preview ? importHeadline({ positions: preview.positions.length, movements: preview.movements.length, prices: preview.prices.length }, source === "b3" ? "b3" : "okx")
-    : "Relatórios da B3 e arquivos da OKX entram por aqui.");
+    : source === "drivewealth" ? driveWealthTitle : "Relatórios da B3 e arquivos da OKX entram por aqui.");
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   useEffect(() => {
     if (!focusHeading.current) return;
@@ -73,7 +85,7 @@ export default function Importar() {
   }, [title]);
 
   function reset() {
-    setPreview(null); setResult(null); setFile(null); setMonthChecked(false); setError(""); setErrors({});
+    setPreview(null); setResult(null); setFile(null); setPeriodChecked(false); setError(""); setErrors({});
     focusHeading.current = true;
   }
   const query = () => {
@@ -100,12 +112,13 @@ export default function Importar() {
     void run(async () => {
       const data = await postFile<Preview>(`/api/investments/imports/${source}/preview?${query()}`, file!);
       focusHeading.current = true;
+      setPeriodChecked(false);
       setPreview(data);
     });
   }
   function confirm() {
-    if (!preview || !file) return;
-    if (source === "b3" && !monthChecked) { setErrors({ confirm: `Confirme que o relatório é de ${monthText!.full}.` }); document.getElementById("import-confirm-month")?.focus(); return; }
+    if (!preview || !file || (annual && !preview.years.length)) return;
+    if (source === "b3" && !periodChecked) { setErrors({ confirm: annual ? `Confirme a substituição dos movimentos de ${yearsText} nesta conta.` : `Confirme que o relatório é de ${monthText!.full}.` }); document.getElementById("import-confirm-period")?.focus(); return; }
     setErrors({});
     void run(async () => {
       const params = query();
@@ -113,7 +126,7 @@ export default function Importar() {
       if (source === "b3") params.set("month_confirmed", "true");
       if (source === "b3") {
         const done = await postFile<B3Result>(`/api/investments/imports/b3/confirm?${params}`, file);
-        setResult({ title: `Relatório de ${monthText!.name} importado.`, text: `${plural(done.positions, "posição", "posições")} e ${plural(done.movements, "movimento", "movimentos")} gravados${done.assets_created ? `, com ${plural(done.assets_created, "investimento novo", "investimentos novos")}` : ""}.` });
+        setResult({ title: `Relatório de ${annual ? yearsText : monthText!.name} importado.`, text: `${plural(done.positions, "posição", "posições")} e ${plural(done.movements, "movimento", "movimentos")} gravados${done.assets_created ? `, com ${plural(done.assets_created, "investimento novo", "investimentos novos")}` : ""}.` });
       } else {
         const done = await postFile<OkxResult>(`/api/investments/imports/okx/confirm?${params}`, file);
         setResult({ title: "Arquivo da OKX importado.", text: `${plural(done.movements, "movimento", "movimentos")} no histórico da OKX.` });
@@ -145,20 +158,20 @@ export default function Importar() {
       {accounts.data && !result && !preview && <>
         <fieldset className="import-kinds" disabled={busy}>
           <legend>O que você vai importar</legend>
-          {([["b3", "Relatório mensal da B3", "Excel da Área do Investidor"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["banco", "Extrato ou fatura do banco", "OFX, CSV ou PDF"]] as const).map(([value, label, hint]) =>
+          {([["b3", "Relatório da B3", "Consolidado mensal, Movimentação ou Negociação em Excel"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["drivewealth", "Extrato mensal da DriveWealth", "PDF da conta internacional do Inter"], ["banco", "Extrato ou fatura do banco", "OFX, CSV ou PDF"]] as const).map(([value, label, hint]) =>
             <label key={value} className="money-check"><input type="radio" name="source" value={value} checked={source === value} onChange={() => { setSource(value); setAccountId(""); setFile(null); setErrors({}); setError(""); }} /><span>{label} <span className="money-note">· {hint}</span></span></label>)}
         </fieldset>
-        <section className="stage" aria-label="Arquivo"><div className="stage__frame">
+        {source === "drivewealth" ? <DriveWealth onTitleChange={setDriveWealthTitle} accounts={accounts.data.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD")} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
           {source === "banco" ? <div className="import-form">
             <h2>Extratos e faturas dos bancos</h2>
             <p>A leitura de extratos e faturas do Nubank, do Inter e do Banco do Brasil ainda não está disponível. Ela chega com os leitores de OFX, CSV e PDF.</p>
             <p className="money-note">Até lá, os lançamentos dos bancos não entram por arquivo.</p>
           </div> : !usable.length ? <div className="import-form">
-            <h2>{source === "b3" ? "Relatório mensal da B3" : "Arquivo da OKX"}</h2>
+            <h2>{source === "b3" ? "Relatório da B3" : "Arquivo da OKX"}</h2>
             <p>{source === "b3" ? "Cadastre a conta de investimento da B3, em reais, antes de importar o relatório." : "Cadastre a conta de investimento da OKX antes de importar o arquivo."}</p>
             <ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink>
           </div> : <form ref={form} className="import-form" onSubmit={askPreview} noValidate aria-busy={busy}>
-            <h2>{source === "b3" ? "Relatório mensal da B3" : "Arquivo da OKX"}</h2>
+            <h2>{source === "b3" ? "Relatório da B3" : "Arquivo da OKX"}</h2>
             {usable.length > 1 && <div className="field"><label className="field__label" htmlFor="import-account">Conta</label>
               <select id="import-account" disabled={busy} className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
                 {usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -166,7 +179,7 @@ export default function Importar() {
             {usable.length === 1 && <p className="money-note">Vai para a conta {account!.name}.</p>}
             {source === "b3" && <div className="field"><label className="field__label" htmlFor="import-month">Mês do relatório</label>
               <input id="import-month" disabled={busy} name="month" className="field__control" type="month" value={month} max={today} aria-invalid={Boolean(errors.month) || undefined} aria-describedby={errors.month ? "import-month-error" : "import-month-hint"} onChange={(event) => setMonth(event.target.value)} />
-              <p id="import-month-hint" className="field__hint">O relatório consolidado chega no começo do mês seguinte.</p>
+              <p id="import-month-hint" className="field__hint">Vale para o consolidado mensal, que chega no começo do mês seguinte. Em Movimentação e Negociação, os anos serão lidos do arquivo.</p>
               <FieldError id="import-month-error" message={errors.month} /></div>}
             <div className="field"><label className="field__label" htmlFor="import-file">{source === "b3" ? "Arquivo do relatório" : "Arquivo CSV"}</label>
               <input id="import-file" disabled={busy} name="file" className="field__control" type="file" accept={source === "b3" ? ".xlsx" : ".csv"} aria-invalid={Boolean(errors.file) || undefined} aria-describedby={errors.file ? "import-file-error" : undefined} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
@@ -175,21 +188,21 @@ export default function Importar() {
             {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
             <div className="review__actions"><Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Lendo o arquivo…" : "Ver a prévia"}</Button></div>
           </form>}
-        </div></section>
+        </div></section>}
       </>}
       {preview && <>
-        <p className="money-note">{file && `${fileName(file)} · `}{account?.name}{source === "b3" && monthText ? ` · ${monthText.full}` : ""}</p>
+        <p className="money-note">{file && `${fileName(file)} · `}{account?.name}{source === "b3" ? ` · ${annual ? yearsText || "Sem ano identificado" : monthText!.full}` : ""}</p>
         {preview.warnings.length > 0 && <ul className="import-warnings" aria-label="Avisos da leitura">{[...new Set(preview.warnings.map((code) => warningText[code] ?? "O arquivo tem um trecho que o leitor não reconheceu. Confira a prévia."))].map((text) =>
           <li key={text} className="notice notice--attention"><Icon name="i-atencao" />{text}</li>)}</ul>}
         <section className="stage" aria-label="Prévia"><div className="stage__frame money">
-          {preview.positions.length > 0 && <div className="import-table"><table>
+          {preview.positions.length > 0 && <div className="import-table" role="region" aria-label="Tabela de posições" tabIndex={0}><table>
             <caption>Posições</caption>
             <thead><tr><th scope="col">Investimento</th><th scope="col">Data</th><th scope="col" className="num">Quantidade</th><th scope="col" className="num">Valor</th></tr></thead>
             <tbody>{preview.positions.map((row, index) => <tr key={index}>
               <td>{row.asset.name}</td><td>{shortDate(row.as_of)}</td><td className="num">{quantity(row.quantity)}</td>
               <td className="num">{row.value_cents == null ? "Valor não informado" : money(row.value_cents)}</td>
             </tr>)}</tbody></table></div>}
-          {preview.movements.length > 0 && <div className="import-table"><table>
+          {preview.movements.length > 0 && <div className="import-table" role="region" aria-label="Tabela de movimentos" tabIndex={0}><table>
             <caption>Movimentos</caption>
             <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Investimento</th><th scope="col" className="num">Quantidade</th><th scope="col" className="num">Valor em reais</th></tr></thead>
             <tbody>{preview.movements.map((row, index) => <tr key={index}>
@@ -197,16 +210,28 @@ export default function Importar() {
               <td className="num">{quantity(row.quantity)}</td><td className="num">{row.amount_cents == null ? "Sem valor em reais" : money(row.amount_cents)}</td>
             </tr>)}</tbody></table></div>}
           {!preview.positions.length && !preview.movements.length && <p>O arquivo não trouxe nada para importar.</p>}
+          {preview.skipped_rows.length > 0 && <div className="import-table" role="region" aria-label="Tabela de linhas não importadas" tabIndex={0}><table>
+            <caption>Linhas não importadas</caption>
+            <thead><tr><th scope="col">Linha no arquivo</th><th scope="col">Motivo</th></tr></thead>
+            <tbody>{preview.skipped_rows.map((row) => <tr key={`${row.line}-${row.code}`}>
+              <td>{row.line}</td><td>{warningText[row.code] ?? "Linha não reconhecida. Confira o arquivo antes de tentar de novo."}</td>
+            </tr>)}</tbody>
+          </table></div>}
         </div></section>
         <section className="next-step" aria-labelledby="import-next">
-          <div className="next-step__body"><h2 id="import-next" className="next-step__title">{source === "b3" ? `Conferir e importar o relatório de ${monthText!.name}` : "Conferir e importar o arquivo da OKX"}</h2>
-            <p className="next-step__meta">{source === "okx" ? "Registros que já estavam no TomorrowPath não entram de novo." : "Reimportar o mesmo mês troca as posições daquele mês."}</p>
-            {source === "b3" && <><label className="money-check"><input id="import-confirm-month" type="checkbox" checked={monthChecked} aria-invalid={Boolean(errors.confirm) || undefined} aria-describedby={errors.confirm ? "import-confirm-error" : undefined} onChange={(event) => { setMonthChecked(event.target.checked); setErrors({}); }} /><span>{`O relatório é de ${monthText!.full}`}</span></label>
+          <div className="next-step__body"><h2 id="import-next" className="next-step__title">{annual ? `Substituir os movimentos de ${yearsText}` : source === "b3" ? `Conferir e importar o relatório de ${monthText!.name}` : "Conferir e importar o arquivo da OKX"}</h2>
+            <p className="next-step__meta">{source === "okx" ? "Registros que já estavam no TomorrowPath não entram de novo." : annual ? `Os movimentos de ${yearsText} importados antes por este tipo de relatório serão substituídos nesta conta, inclusive os que não aparecem neste arquivo. Movimentos manuais e de outros anos serão preservados.` : "Reimportar o mesmo mês troca as posições daquele mês."}</p>
+            {annual && <>
+              <p className="next-step__meta">{preview.parser_version.startsWith("b3-movimentacao-") ? "Os proventos do consolidado desses anos serão substituídos pelos deste relatório." : "As liquidações de compras e vendas desses anos dão lugar às negociações deste relatório."}</p>
+              <p className="next-step__meta">As posições mensais serão preservadas.</p>
+              {!preview.years.length && <p className="notice notice--attention">Não foi possível identificar um ano no arquivo. Escolha outro relatório.</p>}
+            </>}
+            {source === "b3" && <><label className="money-check"><input id="import-confirm-period" type="checkbox" checked={periodChecked} aria-invalid={Boolean(errors.confirm) || undefined} aria-describedby={errors.confirm ? "import-confirm-error" : undefined} onChange={(event) => { setPeriodChecked(event.target.checked); setErrors({}); }} /><span>{confirmLabel}</span></label>
               <FieldError id="import-confirm-error" message={errors.confirm} /></>}
             {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
           </div>
           <div className="next-step__actions">
-            <Button variant="primary" aria-disabled={busy || undefined} onClick={confirm}>{busy ? "Importando…" : source === "b3" ? `Importar o relatório de ${monthText!.name}` : "Importar o arquivo da OKX"}</Button>
+            <Button variant="primary" aria-disabled={busy || (annual && !preview.years.length) || undefined} onClick={confirm}>{busy ? "Importando…" : confirmAction}</Button>
             <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) reset(); }}>Escolher outro arquivo</Button>
           </div>
         </section>

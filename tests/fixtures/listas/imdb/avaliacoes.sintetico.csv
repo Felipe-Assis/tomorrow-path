@@ -1,0 +1,5 @@
+Const,Your Rating,Date Rated,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors
+tt0000101,8,2026-01-10,Filme Exemplo Um,Filme Exemplo Um,https://www.imdb.com/title/tt0000101/,Movie,7.9,110,1950,Drama,1200,1950-05-01,Diretor Inventado
+tt0000102,9,2026-01-11,Série Exemplo,Série Exemplo,https://www.imdb.com/title/tt0000102/,TV Series,8.1,45,1999,Drama,3400,1999-09-01,
+tt0000103,7,2026-01-12,Episódio Exemplo,Episódio Exemplo,https://www.imdb.com/title/tt0000103/,TV Episode,7.0,45,2001,Drama,90,2001-01-01,
+tt0000104,6,2026-01-13,Filme Exemplo Quatro,Filme Exemplo Quatro,https://www.imdb.com/title/tt0000104/,TV Movie,6.5,90,1988,Comedy,300,1988-03-01,

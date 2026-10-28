@@ -3,7 +3,8 @@
 import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, del, patchJson, postJson, request } from "../../api/client";
+import { ApiError, del, patchJson, postFile, postJson, request } from "../../api/client";
+import type { components } from "../../api/types";
 import { Icon } from "../../app/Icons";
 import Button from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
@@ -14,9 +15,12 @@ import { GoalIcon } from "../Metas/icons";
 import { listCount } from "../Metas/model";
 import Sheet, { closeSheet } from "../Metas/Sheet";
 import { BADGE, DOMAINS, STATES, itemState, listKeys, type ListDetail as Detail, type FiniteList, type ListItem } from "./Lists";
+import { doneText, importErrorText, previewText } from "./importText";
 import "../Metas/Kit.css";
 import "./Salas.css";
 
+type ImportResult = components["schemas"]["ListImportResult"];
+type ImportPreview = components["schemas"]["ListImportPreview"];
 const VERB = { filme: "viu", serie: "viu", curso: "concluiu" } as const;
 
 export default function ListDetail() {
@@ -43,6 +47,24 @@ export default function ListDetail() {
       patchJson<ListItem>(`/api/lists/${id}/items/${item.id}`, { expected_revision: item.revision, state }),
     onSettled: () => refresh(),
   });
+  const [fileState, setFileState] = useState<ListItem["state"]>("quero");
+  const [file, setFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Escolher o arquivo só lê e mostra a prévia; gravar é o botão "Importar". Desfazer apaga o lote.
+  const inspect = useMutation({
+    mutationFn: (chosen: File) => postFile<ImportPreview>(`/api/lists/${id}/import/preview`, chosen),
+  });
+  const upload = useMutation({
+    mutationFn: (chosen: File) => postFile<ImportResult>(`/api/lists/${id}/import?state=${fileState}`, chosen),
+    onSuccess: () => { setFile(null); void refresh(); },
+  });
+  const undo = useMutation({
+    mutationFn: (batch: string) => del(`/api/lists/${id}/import/${batch}`),
+    onSuccess: () => refresh(),
+  });
+  const resetImport = () => { inspect.reset(); upload.reset(); undo.reset(); };
+  const leaveImport = () => { setFile(null); if (fileInput.current) fileInput.current.value = ""; requestAnimationFrame(() => fileInput.current?.focus()); };
+  const importError = [inspect, upload, undo].find((action) => action.isError)?.error;
   const remove = useMutation({
     mutationFn: (item: ListItem) => del(`/api/lists/${id}/items/${item.id}?confirm_scope_change=true`),
     // Espera a lista nova antes de fechar a folha: o foco só sai quando o item já sumiu.
@@ -96,7 +118,7 @@ export default function ListDetail() {
       <section className="list-page" aria-labelledby={`${field}-itens`}>
         <h2 id={`${field}-itens`} className="visually-hidden">Itens da lista</h2>
         {data.items.length === 0
-          ? <EmptyState art="03-metas-sem-meta" title={`Nenhum ${domain.plural.slice(0, -1)} ainda`}>Acrescente o primeiro abaixo. O percentual aparece com o primeiro item.</EmptyState>
+          ? <EmptyState art="03-metas-sem-meta" title={domain.none}>{data.domain === "curso" ? "Acrescente o primeiro abaixo." : "Acrescente o primeiro abaixo ou importe o CSV do Letterboxd, do IMDb ou do Trakt."} O percentual aparece com o primeiro item.</EmptyState>
           : (
             <ul className="list-items" ref={rows}>
               {data.items.map((item) => (
@@ -128,6 +150,53 @@ export default function ListDetail() {
           <Button type="submit" disabled={add.isPending}>Acrescentar</Button>
           {add.isError && <p className="notice notice--attention" role="alert">Não foi possível acrescentar. Tente de novo.</p>}
         </form>
+        {data.domain !== "curso" && (
+          <section className="list-import" aria-labelledby={`${field}-import`} aria-busy={inspect.isPending || upload.isPending || undo.isPending}>
+            <h2 id={`${field}-import`} className="list-import__title">Importar de um arquivo</h2>
+            <p className="muted">CSV exportado do Letterboxd, do IMDb ou do Trakt. O que já veio do mesmo site não entra de novo.</p>
+            <div className="field">
+              <label className="field__label" htmlFor={`${field}-import-estado`}>{`${domain.label} sem data de visto entram como`}</label>
+              <select id={`${field}-import-estado`} className="field__control" value={fileState} aria-describedby={`${field}-import-dica`} onChange={(event) => setFileState(event.target.value as ListItem["state"])}>
+                <option value="quero">{STATES[data.domain].quero}</option>
+                <option value="concluido">{STATES[data.domain].concluido}</option>
+              </select>
+              <p id={`${field}-import-dica`} className="field__hint">{`O que tem data ou nota no arquivo entra como ${STATES[data.domain].concluido.toLowerCase()}.`}</p>
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor={`${field}-import-arquivo`}>Arquivo CSV</label>
+              <input ref={fileInput} id={`${field}-import-arquivo`} className="field__control" type="file" accept=".csv,text/csv" disabled={inspect.isPending || upload.isPending}
+                onChange={(event) => {
+                  const chosen = event.target.files?.[0] ?? null;
+                  resetImport();
+                  setFile(chosen);
+                  if (chosen) inspect.mutate(chosen);
+                }} />
+            </div>
+            <div role="status">
+              {inspect.isPending && <p className="muted">Lendo o arquivo…</p>}
+              {file && inspect.data && !upload.isPending && <p>{`${file.name} · ${previewText(data.domain as "filme" | "serie", inspect.data)}`}</p>}
+              {upload.isPending && <p className="muted">Importando…</p>}
+              {upload.data && <p>{doneText(data.domain as "filme" | "serie", upload.data)}</p>}
+              {undo.isSuccess && <p>Importação desfeita.</p>}
+            </div>
+            {file && inspect.data && !upload.isPending && (
+              <div className="list-import__actions">
+                {inspect.data.new > 0 && <Button variant="primary" onClick={() => upload.mutate(file, { onSuccess: leaveImport })}>Importar</Button>}
+                <Button variant="ghost" onClick={() => { resetImport(); leaveImport(); }}>Cancelar</Button>
+              </div>
+            )}
+            {upload.data?.batch && !undo.isSuccess && (
+              <div className="list-import__actions">
+                <Button disabled={undo.isPending} onClick={() => undo.mutate(upload.data!.batch!, { onSuccess: leaveImport })}>Desfazer importação</Button>
+              </div>
+            )}
+            {importError && (
+              <p className="notice notice--attention" role="alert">
+                <Icon name="i-atencao" />{importError instanceof ApiError ? importErrorText(importError.code) : "Não foi possível ler o arquivo. Nada foi gravado."}
+              </p>
+            )}
+          </section>
+        )}
       </section>
       <Sheet open={removing !== null} title={removing ? `Tirar ${removing.title} da lista?` : "Tirar da lista?"}
         onClose={() => { setRemoving(null); remove.reset(); }}

@@ -11,6 +11,7 @@ from datetime import date
 
 from app.errors import api_error
 from app.services.investments import apply_batch, checked_write
+from app.services.investments.okx_sync import reconcile_csv
 from app.services.investments.positions import investment_account_or_422
 from app.services.settings import record_read
 from core.imports.okx_csv import (
@@ -73,5 +74,6 @@ def import_okx(con: sqlite3.Connection, *, account_id: int, content: bytes) -> P
             external_namespace=namespace,
             manage_transaction=False,
         )
+        reconcile_csv(con, account_id)
         record_read(con, "okx", "arquivo")
     return document

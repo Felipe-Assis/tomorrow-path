@@ -1,0 +1,4 @@
+{
+  "avaliacoes.sintetico.csv": {"source": "trakt", "filme": ["5001"], "serie": ["5002"], "ignorados": 1, "vistos": 2},
+  "watchlist.sintetico.csv": {"source": "trakt", "filme": ["5004"], "serie": ["5005"], "ignorados": 0, "vistos": 0}
+}
