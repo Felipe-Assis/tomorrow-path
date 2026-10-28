@@ -590,6 +590,25 @@ test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) 
   await expect(section.getByRole("alert")).toHaveCount(0);
 });
 
+test("sugestão de categoria pelo modelo local aparece desligada por padrão", async ({ page }) => {
+  await page.goto("/ajustes");
+  const section = page.getByRole("region", { name: "Sugestão de categoria" });
+  await expect(section.getByText("Desligada")).toBeVisible();
+  await expect(section).toContainText("TOMORROW_PATH_LOCAL_LLM_URL");
+  await expect(section).toContainText("TOMORROW_PATH_LOCAL_LLM_MODEL");
+  await expect(page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Sugestão de categoria" })).toBeVisible();
+});
+
+test("sugestão de categoria ligada mostra endereço, modelo e que nada sai do PC", async ({ page }) => {
+  await page.route("**/api/money/category-suggestions/status", route => route.fulfill({ json: { enabled: true, url: "http://127.0.0.1:11434", model: "modelo-sintetico" } }));
+  await page.goto("/ajustes");
+  const section = page.getByRole("region", { name: "Sugestão de categoria" });
+  await expect(section.getByText("Ligada")).toBeVisible();
+  await expect(section).toContainText("http://127.0.0.1:11434");
+  await expect(section).toContainText("modelo-sintetico");
+  await expect(section).toContainText("Nada sai deste PC");
+});
+
 test("Cotações mostra a leitura atrasada no cartão de Integrações", async ({ page }) => {
   await page.route("**/api/settings", async route => {
     const response = await route.fetch();

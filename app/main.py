@@ -25,6 +25,7 @@ from app.routers.money_core import router as money_core_router
 from app.routers.money_invoices import router as money_invoices_router
 from app.routers.money_limits import router as money_limits_router
 from app.routers.money_rules import router as money_rules_router
+from app.routers.money_suggest import router as money_suggest_router
 from app.routers.money_transfers import router as money_transfers_router
 from app.routers.okx import router as okx_router
 from app.routers.pluggy import router as pluggy_router
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(okx_router)
     app.include_router(money_transfers_router)
     app.include_router(money_rules_router)
+    app.include_router(money_suggest_router)
     app.include_router(investments_router)
     app.include_router(investment_imports_router)
     app.include_router(time_habits.router)

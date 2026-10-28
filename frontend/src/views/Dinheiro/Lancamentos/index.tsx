@@ -12,7 +12,7 @@ import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useCategories, useLimits, useRefreshMoney, useTransactions, useTransactionPages, type RulePreview } from "../api";
 import { ledgerFilters, ledgerSearch, money, shiftMonth, shortDate, transactionsHeadline, type LedgerFilters, type Transaction } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
-import { Amount, categoryOptions, Details, RuleOffer, saveReview, State, TransactionSheet, type Offer } from "./parts";
+import { Amount, categoryOptions, Details, RuleOffer, saveReview, State, SuggestCategory, TransactionSheet, type Offer } from "./parts";
 
 export default function Lancamentos() {
   const location = useLocation();
@@ -144,6 +144,7 @@ export default function Lancamentos() {
                     <option value="">Sem categoria</option>
                     {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select></div>}
+                <SuggestCategory item={current} onUse={(id) => setChoice((previous) => ({ ...previous, [current.id]: String(id) }))} />
                 <div className="review__actions">
                   <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void review()}>{busy ? "Salvando…" : "Marcar como revisado"}</Button>
                   {pendingCount > 1 && <Button variant="ghost" onClick={skip}>Pular por agora</Button>}
