@@ -9,6 +9,8 @@ import PageHeader from "../components/PageHeader";
 import Habitos from "../views/Tempo/Habitos";
 import Salas from "../views/Salas";
 import Calendario from "../views/Mes/Calendario";
+import Fechamento from "../views/Mes/Fechamento";
+import Importacao from "../views/Mes/Importacao";
 import { currentMonth, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
 import Ajustes from "../views/Ajustes";
@@ -134,10 +136,12 @@ function PlaceholderView({ item, children }: { item: Placeholder; children?: Rea
   );
 }
 
-function MonthView() {
+function MonthView({ view = "calendario" }: { view?: "calendario" | "fechamento" | "importacao" }) {
   const value = useParams().month;
   const month = parseMonth(value);
   if (!month || month.year < 2 || month.year > 9998) return <NotFound />;
+  if (view === "fechamento") return <Fechamento key={value} month={value!} />;
+  if (view === "importacao") return <Importacao key={value} month={value!} />;
   return <Calendario key={value} month={value!} />;
 }
 
@@ -162,6 +166,8 @@ export default function AppRoutes() {
       <Route path="/" element={<Navigate to="/hoje" replace />} />
       <Route path="/mes" element={<CurrentMonth />} />
       <Route path="/mes/:month" element={<MonthView />} />
+      <Route path="/mes/:month/fechamento" element={<MonthView view="fechamento" />} />
+      <Route path="/mes/:month/importacao" element={<MonthView view="importacao" />} />
       <Route path="/hoje" element={<Hoje />} />
       <Route path="/hoje/encerrar" element={<Encerramento />} />
       <Route path="/semana" element={<Semana />} />
