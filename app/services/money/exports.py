@@ -20,6 +20,7 @@ XML_ILLEGAL_CHARACTERS_RE = re.compile(
 EXPORT_TABLES = (
     "account",
     "asset",
+    "b3_annual_import",
     "category",
     "band_import_state",
     "category_rule",
@@ -50,6 +51,8 @@ EXPORT_TABLES = (
     "month_event",
     "monthly_limit",
     "okx_import_record",
+    "okx_connection",
+    "okx_api_event",
     "pause",
     "position",
     "price",

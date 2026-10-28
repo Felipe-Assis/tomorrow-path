@@ -196,7 +196,7 @@ def value_position(
     value_native = current.value_native
     price_used = False
     if current.quantity is not None and price is not None and price_date is not None:
-        if value_native is None or price_date > current.as_of:
+        if (value_native is None and current.value_cents is None) or price_date > current.as_of:
             value_native = native_value(current.quantity, str(price["price"]))
             price_used = True
     estimated = price_used and price_date != on
