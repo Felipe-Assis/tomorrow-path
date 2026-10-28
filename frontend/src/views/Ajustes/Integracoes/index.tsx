@@ -30,15 +30,17 @@ export default function Integracoes({ settings }: { settings: Settings }) {
     {settings.integrations.map(item => {
       if (item.name === "weather") return <Clima key={item.name} />;
       if (item.name === "okx") return <article id="integration-okx" key={item.name} className="ajustes__integration" aria-labelledby="title-okx"><h3 id="title-okx">OKX</h3><p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{item.status === "ok" ? "Leitura concluída" : item.last_success_at ? "Leitura atrasada" : "Nenhum arquivo importado"}</p><p>Histórico por arquivo CSV · API só de leitura</p><p className="muted">{lastRead(item.last_success_at)}</p><ButtonLink to="/dinheiro/importar">Importar um arquivo da OKX</ButtonLink><ButtonLink to="#okx">Conectar e atualizar a OKX</ButtonLink></article>;
-      const future = !["b3", "inter", "okx"].includes(item.name);
+      const future = !["b3", "inter", "okx", "band"].includes(item.name);
       const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Nenhum arquivo importado";
       return <article id={`integration-${item.name}`} key={item.name} className="ajustes__integration" aria-labelledby={`title-${item.name}`}>
         <h3 id={`title-${item.name}`}>{integrationName(item.name)}</h3>
         <p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{future ? "Ainda não disponível" : status}</p>
-        {!future && item.name !== "okx" && <p>{item.name === "b3" ? "Por arquivo da Área do Investidor" : "Saldo informado à mão"}</p>}
-        {!future && <p>{item.position_as_of ? `Posição de ${date(item.position_as_of)}` : "Posição sem dado"}</p>}
+        {!future && !["okx", "band"].includes(item.name) && <p>{item.name === "b3" ? "Por arquivo da Área do Investidor" : "Saldo informado à mão"}</p>}
+        {!future && item.name !== "band" && <p>{item.position_as_of ? `Posição de ${date(item.position_as_of)}` : "Posição sem dado"}</p>}
         <p className="muted">{lastRead(item.last_success_at)}</p>
-        {!future && <ButtonLink to="/dinheiro/importar">Importar um arquivo {item.name === "inter" ? "do Inter" : item.name === "b3" ? "da B3" : "da OKX"}</ButtonLink>}
+        {item.name === "band" && <p>Por arquivo do Gadgetbridge</p>}
+        {item.name === "band" && <ButtonLink to="/ajustes#pulseira">Configurar a pulseira</ButtonLink>}
+        {!future && item.name !== "band" && <ButtonLink to="/dinheiro/importar">Importar um arquivo {item.name === "inter" ? "do Inter" : item.name === "b3" ? "da B3" : "da OKX"}</ButtonLink>}
       </article>;
     })}
   </section>;

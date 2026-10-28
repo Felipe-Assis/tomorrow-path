@@ -101,9 +101,8 @@ def test_closed_snapshot_wins_over_later_corrections(client, db_path):
     frozen = get(client, "/api/investments/summary?as_of=2026-09-30")
     frozen["total"]["vale_hoje_cents"] = 12345
     with closing(get_conn(db_path)) as con:
-        con.execute("CREATE TABLE month_close (month TEXT, state TEXT, snapshot_json TEXT)")
         con.execute(
-            "INSERT INTO month_close VALUES (?, ?, ?)",
+            "INSERT INTO month_close(month,state,snapshot_json) VALUES (?, ?, ?)",
             (
                 "2026-09",
                 "fechado",

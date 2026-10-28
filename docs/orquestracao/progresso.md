@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**36 de 77 WPs integrados.**
+**38 de 77 WPs integrados.**
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -16,7 +16,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 0.5 | 0 | Docs da fase 0 | Sonnet | Haiku (linguagem) | integrado |
 | 1.1 | 1 | Modelo de dados de dinheiro | Fable | Fable | integrado |
 | 1.2 | 1 | Importação, deduplicação e desfazer | Fable; correção Astra | Fable; Astra | integrado |
-| 1.3 | 1 | Leitor OFX | — | — | bloqueado pela 0.2 |
+| 1.3 | 1 | Leitor OFX | Sonnet; correção Sonnet | Sol | integrado |
 | 1.4 | 1 | Perfis CSV/XLSX por banco | — | — | bloqueado pela 0.2 |
 | 1.5 | 1 | Leitor de fatura PDF | — | — | bloqueado pela 0.2 |
 | 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | integrado |
@@ -66,7 +66,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | V-7 | V1 | OKX por API só leitura | — | — | a fazer |
 | V-8 | V1 | Extrato mensal da DriveWealth | — | — | a fazer |
 | V-9 | V1 | Cotações dos EUA pelo Tiingo e câmbio pela PTAX | — | — | a fazer |
-| V-10 | V1 | Sono da Xiaomi Smart Band 8 pelo Gadgetbridge | — | — | a fazer |
+| V-10 | V1 | Sono da Xiaomi Smart Band 8 pelo Gadgetbridge | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | V-11 | V1 | Docs da V1 | — | — | a fazer |
 | V-12 | V1 | Release 1.0 | — | — | a fazer |
 | X-1 | Depois | Movimentação e Negociação da B3 | — | — | a fazer |

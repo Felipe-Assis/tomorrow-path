@@ -395,10 +395,8 @@ def test_undo_with_later_edit_is_refused_with_explanation(path):
 def test_undo_with_closed_month_is_refused(path):
     batch_id = preview(path, OUTUBRO)
     commit(path, batch_id)
-    # `month_close` nasce no WP do fechamento (F-17); o undo só a consulta quando ela existir.
     with closing(get_conn(path)) as con, con:
-        con.execute("CREATE TABLE month_close (month TEXT PRIMARY KEY, state TEXT NOT NULL)")
-        con.execute("INSERT INTO month_close VALUES ('2026-10', 'fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES ('2026-10', 'fechado')")
     with closing(get_conn(path)) as con:
         assert batches.undo_preview(con, batch_id).closed_months == ["2026-10"]
         status, code, message = error(
