@@ -22,8 +22,9 @@ Arquivos bancários (OFX, CSV, PDF) ficam com o R4 e não aparecem aqui.
   cache com "última consulta em…".
 - **Tailscale Serve (F-41):** `tailscale serve --bg 8792`, nome de máquina neutro antes de ligar o
   HTTPS, app continua em `127.0.0.1`, identidade conferida por `Tailscale-User-Login`, fila offline.
-- **MCP (F-44):** SDK oficial `mcp` 2.x (`MCPServer`), stdio, banco aberto só para leitura, 10
-  ferramentas de consulta, nenhuma de escrita, desligado por padrão.
+- **MCP (F-44):** SDK oficial `mcp` 2.x (`MCPServer`), stdio, banco aberto só para leitura, 13
+  ferramentas de consulta (as 10 daqui mais as 3 fichas do `07`), nenhuma de escrita, desligado por padrão.
+  Entregue na V-4 (§5, "Estado").
 
 Legenda: **(V)** verificado na fonte citada, com acesso em 2026-10-24; **(I)** inferido por mim.
 As fontes estão na seção 8 com código (G1, P1, T1, M1…).
@@ -59,6 +60,9 @@ Biblioteca `keyring`, backend "Windows Credential Locker" (V, [X2]). Serviço ú
 | `clientSecret` da Pluggy | keyring | `pluggy.client_secret` | dá acesso a todos os dados bancários conectados |
 | `apiKey` da Pluggy | **só memória** | — | vale 2 h (V, [P2]) |
 | IDs dos itens da Pluggy | SQLite | — | não dão acesso sozinhos (I) |
+| Chave, segredo e passphrase da OKX | keyring | `okx.api_key`, `okx.secret_key`, `okx.passphrase` | só leitura; o app recusa `perm` diferente de `read_only` (V-7) |
+| Chave do Tiingo | keyring | `tiingo.api_key` | cotação dos EUA (V-9). O Alpha Vantage reserva usa a sua chave do mesmo jeito |
+| Chave do Last.fm | keyring | `lastfm.api_key` | o usuário do Last.fm é público e fica no SQLite (X-9) |
 | Login do Tailscale permitido | settings | — | `TP_TAILSCALE_OWNER=felipe@…` |
 
 Limite honesto: qualquer processo rodando com o mesmo usuário do Windows consegue ler o keyring.
@@ -402,6 +406,20 @@ Cálculo de capacidade testado à parte, com eventos sobrepostos.
 ---
 
 ## 2. Meu Pluggy — F-40 (V1)
+
+### Estado em 28/10/2026
+
+**Entregue (WP V-1), desligado por padrão.** Cliente em `core/integrations/pluggy.py` (destino fixo
+`https://api.pluggy.ai`, sem redirect, timeout de 10 s, até 5 tentativas), só `POST /auth` e leitura de item,
+contas, faturas e `GET /v2/transactions` com cursor (cursor ausente, repetido ou de outro host é recusado). O
+`clientSecret` mora no keyring (`pluggy.client_secret`); o `apiKey` fica na memória e se renova após 110 minutos.
+A busca monta um lote de importação na mesma prévia dos arquivos: nada é aplicado antes da confirmação. Roda ao
+abrir o app quando a última passou de 12 h e pelo botão; a primeira janela é de até 12 meses, e depois 90 dias.
+Até 5 conexões ativas. A regra de identidade de §2.6 vale como descrita (ID atual, depois valor igual com data em
+±7 dias). O que desapareceu do banco vira marca para revisão, com "Manter lançamento" ou "Apagar lançamento".
+Só em reais: outra moeda é recusada com `pluggy_currency`. Fica por conferir, na primeira busca real, o sinal do
+cartão: o código inverte o de `CREDIT`, por hipótese (decisão 50 de `06`). A Resolução Conjunta nº 21/2026 foi
+lida (§2.8) e não se presumiu dispensa; a F-40 continua desligável sem perda.
 
 ### 2.1 O que é
 
@@ -1093,6 +1111,18 @@ construção).
 
 ## 5. Servidor MCP somente leitura — F-44 (V1)
 
+### Estado em 28/10/2026
+
+**Entregue (WP V-4).** Entrada `tomorrowpath-mcp` e `python -m mcp_server` (SDK `MCPServer` 2.3, stdio), com as 13
+ferramentas de §5.4 e do `07` §5.1, todas com `readOnlyHint` e `openWorldHint: false`, e 3 prompts. A conexão
+SQLite é `mode=ro` e `query_only`, sem migrar nem inicializar. Cada chamada confere `settings.mcp_enabled`
+(desligado por padrão). Há um registro mensal de chamadas em arquivo local (ferramenta, período, contagem, tamanho,
+duração, origem e hash, sem conteúdo; falha de escrita recusa a resposta; retenção de 12 meses). Descrição de
+lançamento sai mascarada. Sono, passos, humor, Pluggy e Last.fm ficam de fora (§5.5), e um teste confere que as
+fichas não trazem esses campos. O snapshot `tests/mcp/snapshots/tools_list.json` trava a lista de ferramentas:
+mudar uma ferramenta exige mudar o snapshot de propósito. A agenda do Google ainda não existe, então a cobertura
+da agenda vem como ausente. Em Ajustes › Claude (MCP) o comando de configuração aparece com a pasta real.
+
 ### 5.1 Objetivo
 
 Perguntar ao Claude sobre os próprios dados ("quanto gastei com restaurante em outubro?", "como
@@ -1152,6 +1182,7 @@ datas ISO e no fuso local.
 | `metas_ativas` | `area?` | meta, progresso, ritmo (no ritmo / à frente / atrás, com a medida), custo em horas e reais |
 | `habitos` | — | hábito, força, pausado ou não; sem "sequência" |
 | `salas_agora` | — | o que está lendo e jogando, com "última consulta em…" e o estado da sala |
+| `ficha_da_semana`, `ficha_do_mes`, `agenda_da_semana` | `inicio` / `mes` | fichas da revisão (`07` §5.1): só números do app, sem diário nem respostas da revisão |
 
 Intervalo máximo de 13 meses por consulta; respostas pequenas porque o Claude Code avisa acima de
 10.000 tokens de saída e corta em 25.000 por padrão (V, [M7]).

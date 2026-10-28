@@ -8,14 +8,18 @@
 App pessoal de planejamento de vida: junta dinheiro, tempo, metas e as salas (Reading Room e
 Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 
-**Estado: MVP quase todo integrado, ainda sem versão lançada.** Estão prontos: a casca do app e o gate,
+**Estado: MVP e V1 quase todos integrados, ainda sem versão lançada.** Estão prontos: a casca do app e o gate,
 o dinheiro (contas, lançamentos, regras, limites, fatura, calendário com vencimentos, importação de extrato e
 fatura em OFX e a tela do fechamento do mês), os investimentos (B3, OKX por arquivo e pela API, DriveWealth,
-cotações do Tiingo e a PTAX), o Meu Pluggy opcional, o Hoje com plano, encerramento e volta, a captura rápida de
+cotações do Tiingo e a PTAX, CDI e inflação), o Meu Pluggy opcional, o Ano, o servidor MCP de leitura e a
+revisão agendada pelo Claude (as duas desligadas até você ligar), o sono pela pulseira, o humor de 1 toque, o Last.fm, o Hoje com plano, encerramento e volta, a captura rápida de
 tarefas, os hábitos, a Semana, os Horários (janela do dia e do sono), o céu vivo com clima, as Metas com
 listas e "cabe / não cabe", a reserva de emergência ligada à carteira e as Salas (resumo do Reading Room e do
 Gaming Room). Ainda não: o CSV e o PDF dos bancos (esperam os arquivos do passo T-1), a agenda do Google
-(precisa do passo P-G) e o celular com fila offline (precisa do passo P-T). A versão 0.1.0 ainda não saiu.
+(precisa do passo P-G) e o celular com fila offline (precisa do passo P-T). Também faltam passos seus para ligar
+o que já está pronto: as chaves da OKX, do Tiingo e do Last.fm, o Gadgetbridge com o Syncthing, o login do
+Claude da automação e a tarefa no Agendador (veja "Passos que dependem de você" no guia). A versão 0.1.0 ainda
+não saiu.
 Para usar, leia o [guia do usuário](docs/guia-do-usuario.md); o que muda a cada versão sai no
 [CHANGELOG](CHANGELOG.md).
 
@@ -64,8 +68,9 @@ a origem em `x-origin`. Lockfiles e contrato OpenAPI são gerados das configura�
 - **Rituais, não módulos:** Hoje (plano e encerramento), Semana, Mês (fechamento da fatura) e Ano
   (almanaque).
 - **Dinheiro:** importa extrato e fatura em OFX (CSV e PDF dos bancos ainda não), entende parcela, estorno, IOF
-  e pagamento de fatura como transferência; regras de categoria que aprendem. Acompanha os investimentos
-  da B3, da OKX e da conta dos EUA, com a origem e a data de cada número.
+  e pagamento de fatura como transferência; regras de categoria que aprendem; alertas de cobrança em dobro e de
+  assinatura que subiu. Acompanha os investimentos da B3, da OKX e da conta dos EUA, com a origem e a data de
+  cada número.
 - **Tempo:** lê o Google Calendar (a conexão ainda vem), calcula quanto do dia sobra de verdade,
   tarefas mínimas, hábitos sem sequência que zera.
 - **Metas:** cada meta mostra quanto custa em horas e em reais, e se cabe.
@@ -73,6 +78,8 @@ a origem em `x-origin`. Lockfiles e contrato OpenAPI são gerados das configura�
   resumo de cada um.
 - **Celular:** PWA pela tailnet (Tailscale Serve), a caminho; os passos estão em [docs/dev/celular.md](docs/dev/celular.md).
 - **Céu vivo:** o céu do Hoje segue a hora (sol calculado no PC) e, se quiser, o clima (Open-Meteo).
+- **Claude, só se você ligar:** um servidor MCP de leitura e um rascunho da revisão da semana e do mês, que o
+  app confere antes de mostrar ([guia do desenvolvedor](docs/dev/automacao.md)). Nada disso escreve no app.
 - **Local-first:** SQLite no PC, segredos no cofre do Windows, nada de nuvem obrigatória.
 
 ## Por onde ler
