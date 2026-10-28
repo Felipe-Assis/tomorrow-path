@@ -18809,14 +18809,35 @@
           },
           "match": {
             "$ref": "#/components/schemas/MatchKind"
+          },
+          "posted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Posted On"
+          },
+          "description_original": {
+            "type": "string",
+            "title": "Description Original"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransactionKind"
           }
         },
         "type": "object",
         "required": [
           "transaction_id",
-          "match"
+          "match",
+          "posted_on",
+          "description_original",
+          "amount_cents",
+          "kind"
         ],
-        "title": "CandidateOut"
+        "title": "CandidateOut",
+        "description": "Lançamento existente parecido com a linha, com o que a prévia mostra para a decisão."
       },
       "CapacityOut": {
         "properties": {
