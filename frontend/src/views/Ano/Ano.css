@@ -30,7 +30,9 @@
 .ano-cover__tag { margin: 0 0 var(--space-1); font-family: var(--font-display); font-size: var(--step-1); color: var(--fg-muted); font-style: normal; }
 .ano-cover__art { width: 360px; max-width: 45%; height: 112px; margin-left: auto; object-fit: cover; object-position: center 35%; border-radius: var(--radius-full) var(--radius-full) var(--radius) var(--radius); }
 .ano-cover__figure { margin: 0; min-width: 0; }
-.ano-hill { display: block; width: 100%; height: 230px; }
+/* O SVG estica na largura; sol, postes e valores ficam em HTML por cima, pela mesma escala (--x, --y). */
+.ano-hill { position: relative; height: 230px; }
+.ano-hill > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .ano-hill__sky--verao { fill: var(--sky-verao); }
 .ano-hill__sky--outono { fill: var(--sky-outono); }
 .ano-hill__sky--inverno { fill: var(--sky-inverno); }
@@ -38,10 +40,15 @@
 .ano-hill__ground { fill: var(--surface-2); }
 .ano-hill__line { fill: none; stroke: var(--fg); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .ano-hill__ahead { fill: none; stroke: var(--fg-muted); stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
-.ano-hill__today { stroke: var(--fg-muted); stroke-width: 1.5; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
-.ano-hill__sun { fill: var(--horizon-sun); }
-.ano-hill__pole { stroke: var(--fg); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.ano-hill__value { fill: var(--fg); font-family: var(--font-sans); font-size: 15px; font-weight: var(--weight-semibold); }
+.ano-hill__today { position: absolute; left: var(--x); top: 6px; bottom: 0; width: 0; border-left: var(--line-width) dashed var(--aurora); }
+.ano-hill__sun { position: absolute; top: -6px; left: -12px; width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--horizon-sun); box-shadow: 0 0 0 2px var(--surface); }
+.ano-hill__now { position: absolute; top: -2px; left: 18px; color: var(--fg); font-size: var(--step--1); white-space: nowrap; }
+.ano-hill__today--end .ano-hill__now { left: auto; right: 18px; }
+.ano-hill__pole { position: absolute; left: var(--x); bottom: calc(100% - var(--y)); width: var(--line-width); height: var(--pole); background: var(--fg); }
+.ano-hill__flag { position: absolute; left: -9px; bottom: 100%; display: flex; align-items: center; gap: 3px; color: var(--fg); font-size: var(--step--1); line-height: 18px; white-space: nowrap; }
+.ano-hill__flag .icon { flex: none; width: 18px; height: 18px; }
+.ano-hill__pole--end .ano-hill__flag { left: auto; right: -9px; flex-direction: row-reverse; }
+.ano-hill__value { position: absolute; left: var(--x); top: calc(var(--y) + 10px); transform: translateX(-50%); color: var(--fg); font-size: var(--step--1); font-weight: var(--weight-semibold); white-space: nowrap; }
 .ano-cover__months, .ano-cover__seasons { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: var(--space-1) 0 0; list-style: none; color: var(--fg-muted); font-size: var(--step--1); text-align: center; border-top: var(--line-width) solid var(--border-strong); }
 .ano-cover__seasons { border-top: 0; padding-top: 0; text-align: left; }
 .ano-cover__seasons li { padding-left: var(--space-1); border-left: var(--line-width) solid var(--border); }
@@ -65,10 +72,12 @@
 
 /* --- números do ano ---------------------------------------------------------------------- */
 .ano-facts__list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.ano-fact { display: grid; align-content: start; gap: var(--space-1); padding-top: var(--space-2); border-top: var(--line-width) solid var(--border-strong); }
+.ano-fact { container-type: inline-size; display: grid; align-content: start; gap: var(--space-1); min-width: 0; padding-top: var(--space-2); border-top: var(--line-width) solid var(--border-strong); }
 .ano-fact__label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--fg-muted); font-size: var(--step--1); }
 .ano-fact__label .icon { width: 16px; height: 16px; }
-.ano-fact__value { font-family: var(--font-display); font-size: var(--step-4); line-height: 1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+/* O valor acompanha a largura da coluna e o "R$" fica menor, como no draft (revisão de tela M6). */
+.ano-fact__value { font-family: var(--font-display); font-size: clamp(var(--step-2), 19cqi, var(--step-4)); line-height: 1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.ano-fact__unit { font-size: var(--step-1); }
 .ano-fact__none { color: var(--fg-muted); font-family: var(--font-sans); font-size: var(--step-0); }
 .ano-fact__note { color: var(--fg-muted); font-size: var(--step--1); }
 .ano-facts__more { margin-top: var(--space-3); }
@@ -141,8 +150,13 @@
   .ano-heat__mo { grid-column: 1; grid-row: calc(var(--m) + 1); align-self: center; }
   .ano-heat__wd { display: none; }
 }
+/* Celular: célula de 9 px e linha com a altura do rótulo, para os meses não se cobrirem (revisão de tela M4).
+   A grade ocupa também a margem interna do painel para caber sem rolar. */
 @media (max-width: 719px) {
-  .ano-heat__grid { --cell: 8px; --gap: 2px; grid-template-columns: 28px repeat(31, var(--cell)); }
+  .ano-heat__grid { --cell: 9px; --gap: 1px; grid-template-columns: 24px repeat(31, var(--cell)); grid-template-rows: 18px repeat(12, var(--step--1)); }
+  .ano-heat__cell { align-self: center; border-radius: 1px; }
+  .ano-heat__mo { line-height: 1; }
+  .ano-heat__scroll { margin-inline: calc(-1 * var(--space-3)); }
 }
 
 /* --- Dinheiro ----------------------------------------------------------------------------- */
@@ -150,15 +164,24 @@
 .ano-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 36px; padding: 0 var(--space-3); border: var(--line-width) solid var(--edge, var(--border-strong)); border-radius: var(--radius-full); background: var(--tone, var(--surface)); font-size: var(--step--1); }
 .ano-chip .icon { width: 16px; height: 16px; }
 .ano-chip--rest { background: var(--surface); }
-.ano-chart svg { display: block; width: 100%; height: auto; }
+/* Desktop: o gráfico não encolhe abaixo de um tamanho legível; se faltar largura, rola dentro de si (MASTER §7). */
+.ano-chart { min-width: 0; overflow-x: auto; }
+.ano-chart svg { display: block; width: 100%; min-width: 780px; height: auto; }
 .ano-chart__grid { stroke: var(--data-grid); stroke-width: 1; }
-.ano-chart__axis { fill: var(--fg-muted); font-family: var(--font-sans); font-size: 14px; }
+.ano-chart__axis { fill: var(--fg-muted); font-family: var(--font-sans); font-size: 15px; }
+.ano-chart__label { fill: var(--fg-muted); font-family: var(--font-sans); font-size: 15px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .ano-chart__area { fill: var(--tone); stroke: var(--edge); stroke-width: 1; }
-.ano-chart__area--rest { fill: var(--surface-2); stroke: var(--border-strong); }
+/* Celular: uma barra por mês, pastel com filete, e o total escrito (draft ano-dinheiro, 390 px). */
+.ano-bars { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.ano-bars li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); font-size: var(--step--1); }
+.ano-bars .class-bar { height: var(--space-4); }
+.ano-bars .class-bar__seg { flex: 0 1 calc(var(--share) * 1%); }
 .ano-month-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: 0; padding: 0; list-style: none; }
 .ano-month-links a { display: inline-flex; align-items: center; gap: 2px; min-height: var(--target-min); min-width: var(--target-min); color: var(--fg); font-size: var(--step--1); font-weight: var(--weight-semibold); }
 .ano-month-links .icon { width: 14px; height: 14px; }
 .ano-changes { margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.ano-room-note { margin: var(--space-2) 0 0; font-size: var(--step--1); }
+.ano-room-note .status-pill { font-weight: var(--weight-semibold); }
 .ano-changes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); padding: var(--space-3) 0; border-bottom: var(--line-width) solid var(--border); }
 .ano-changes__diff { text-align: right; }
 .ano-changes__detail { grid-column: 1 / -1; color: var(--fg-muted); font-size: var(--step--1); }
@@ -188,13 +211,17 @@
 }
 @media (max-width: 719px) {
   .ano-cover, .ano-panel { padding: var(--space-4); }
+  /* Quatro colunas iguais, ícone sobre o texto (revisão de tela M3). */
+  .ano-views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-self: stretch; }
+  .ano-views .segmented__option { flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: var(--space-1); font-size: var(--step--1); }
+  .ano-hill__value, .ano-hill__flag-name { display: none; }
+  .ano-hill__pole { height: 14px; }
   .ano-cover__year { font-size: var(--step-5); }
   .ano-cover__tag { display: none; }
   .ano-cover__art { width: 150px; height: 64px; }
   .ano-hill { height: 170px; }
   .ano-cover__seasons { display: none; }
   .ano-facts__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-  .ano-fact__value { font-size: var(--step-2); }
   .ano-months__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ano-shelf__months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ano-shelf__month:nth-child(6n) { border-right: var(--line-width) solid var(--border); }

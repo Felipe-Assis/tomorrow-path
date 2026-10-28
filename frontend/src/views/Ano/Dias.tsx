@@ -20,7 +20,8 @@ const NOTES: Record<Layer, string> = {
   agenda: "A agenda entra aqui quando o Google Agenda estiver conectado em Ajustes. Por enquanto, nenhum dia tem esse dado.",
   feito: "Tarefas registradas como feitas em cada dia.",
   habitos: "Quantidade de hábitos registrados em cada dia.",
-  tudo: "Dia escuro é dia cheio: muito gasto ou muita coisa feita. Junta gastos, feito e hábitos; a agenda fica de fora até ser conectada.",
+  // Sem "escuro" ou "claro": na Noite a escala inverte e o dia cheio é o mais claro.
+  tudo: "Quanto mais forte a cor, mais cheio o dia. Junta gastos, feito e hábitos. A agenda fica de fora até ser conectada.",
 };
 
 const WEEKDAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];

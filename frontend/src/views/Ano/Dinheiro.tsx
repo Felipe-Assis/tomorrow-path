@@ -4,12 +4,18 @@ import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Icon as AppIcon, type IconName as AppIconName } from "../../app/Icons";
 import { money } from "../Dinheiro/model";
+import { useNarrow } from "../Hoje/shared";
 import { Icon } from "./icons";
-import { capital, monthName, monthStateText, moneyRound, topCategories, type YearCategory, type YearView } from "./model";
+import {
+  areaLabels, capital, monthName, monthStateText, moneyRound, moneyStacks, type MoneyStacks, type YearCategory, type YearView,
+} from "./model";
 
-const TOP = 4;
-const W = 1000;
+// Área do gráfico: 720 de largura útil, eixo à esquerda e os nomes das áreas à direita (rótulo direto).
+const W = 720;
 const H = 200;
+const LEFT = 60;
+const RIGHT = 190;
+const LABEL_GAP = 21;
 
 const SLUGS: Record<string, string> = {
   Moradia: "moradia", Mercado: "mercado", "Casa e manutenção": "casa-manutencao", Educação: "educacao", Lazer: "lazer",
@@ -20,61 +26,102 @@ function slug(item: YearCategory): string | null {
   return item.name ? SLUGS[item.name] ?? null : null;
 }
 
-function tone(item: YearCategory, index: number): CSSProperties {
-  const key = slug(item);
-  return { "--tone": key ? `var(--cat-${key}-pastel)` : `var(--cat-${index + 1}-pastel)`, "--edge": key ? `var(--cat-${key})` : `var(--cat-${index + 1})` } as CSSProperties;
+function colors(item: YearCategory | undefined, index: number): { pastel: string; edge: string } {
+  if (!item) return { pastel: "var(--surface-3)", edge: "var(--border-strong)" };
+  const key = slug(item) ?? String(index + 1);
+  return { pastel: `var(--cat-${key}-pastel)`, edge: `var(--cat-${key})` };
 }
 
-function Chart({ view }: { view: YearView }) {
-  const { top } = topCategories(view.categories, TOP);
-  const months = view.months.filter((month) => month.saidas_cents !== null);
-  if (!months.length) return <p className="ano-muted">Nenhuma saída revisada ainda.</p>;
-  const peak = Math.max(...months.map((month) => month.saidas_cents ?? 0), 1);
+function tone(item: YearCategory | undefined, index: number): CSSProperties {
+  const { pastel, edge } = colors(item, index);
+  return { "--tone": pastel, "--edge": edge } as CSSProperties;
+}
+
+/** O eixo sobe de 1 mil ou 4 mil em 4 mil, como no draft. */
+function ceiling(stacks: MoneyStacks): { ceil: number; step: number } {
+  const peak = Math.max(...stacks.months.map((month) => month.total), 1);
   const step = peak > 400_000 ? 400_000 : 100_000;
-  const ceil = Math.ceil(peak / step) * step;
+  return { ceil: Math.ceil(peak / step) * step, step };
+}
+
+/** Desktop: áreas empilhadas, com o nome de cada área no fim. Se faltar largura, rola dentro de si (MASTER §7). */
+function Chart({ stacks }: { stacks: MoneyStacks }) {
+  const { top, months } = stacks;
+  const { ceil, step } = ceiling(stacks);
   const x = (index: number) => months.length === 1 ? W / 2 : (index / (months.length - 1)) * W;
   const y = (cents: number) => H - (cents / ceil) * H;
-  const layers = [...top.map((item) => item.category_id), "outras" as const];
-  const stacks = months.map((month) => {
+  const bands = months.map((month) => {
     let sum = 0;
-    return layers.map((key) => {
-      const value = key === "outras"
-        ? month.categories.filter((item) => !top.some((each) => each.category_id === item.category_id)).reduce((total, item) => total + item.saidas_cents, 0)
-        : month.categories.find((item) => item.category_id === key)?.saidas_cents ?? 0;
+    return month.values.map((value) => {
       sum += value;
       return [sum - value, sum] as const;
     });
   });
   const ticks = Array.from({ length: Math.round(ceil / step) + 1 }, (_, i) => i * step);
+  // Nome no meio da faixa do último mês; de baixo para cima, um nome não encosta no outro.
+  const last = bands.at(-1)!;
+  const labels = areaLabels(stacks).reduce<{ text: string; y: number }[]>((placed, text, layer) => {
+    const [low, high] = last[layer];
+    const wanted = y((low + high) / 2) + 5;
+    const below = placed.at(-1);
+    return [...placed, { text, y: below ? Math.min(wanted, below.y - LABEL_GAP) : wanted }];
+  }, []);
   return (
-    <div className="ano-chart">
-      <svg viewBox={`-60 -10 ${W + 70} ${H + 34}`} role="img" aria-label="Saídas por mês, empilhadas por categoria. Os valores estão em Tudo em tabela." focusable="false">
+    <div className="ano-chart" tabIndex={0} role="region" aria-label="Gráfico das saídas por mês">
+      <svg viewBox={`${-LEFT} -10 ${LEFT + W + RIGHT} ${H + 34}`} role="img" aria-label="Saídas por mês, empilhadas por categoria. Os valores estão em Tudo em tabela." focusable="false">
         {ticks.map((tick) => (
           <g key={tick}>
             <line className="ano-chart__grid" x1={0} x2={W} y1={y(tick)} y2={y(tick)} />
-            <text className="ano-chart__axis" x={-10} y={y(tick) + 4} textAnchor="end">{tick / 100_000} mil</text>
+            <text className="ano-chart__axis" x={-10} y={y(tick) + 5} textAnchor="end">{tick / 100_000} mil</text>
           </g>
         ))}
-        {layers.map((key, layer) => {
-          const upper = stacks.map((stack, i) => `${x(i)},${y(stack[layer][1])}`).join(" ");
-          const lower = stacks.map((stack, i) => `${x(i)},${y(stack[layer][0])}`).reverse().join(" ");
-          const style = key === "outras" ? undefined : tone(top[layer], layer);
-          return <polygon key={String(key)} className={`ano-chart__area${key === "outras" ? " ano-chart__area--rest" : ""}`} style={style} points={`${upper} ${lower}`} />;
+        {stacks.months[0].values.map((_, layer) => {
+          const upper = bands.map((band, i) => `${x(i)},${y(band[layer][1])}`).join(" ");
+          const lower = bands.map((band, i) => `${x(i)},${y(band[layer][0])}`).reverse().join(" ");
+          return <polygon key={layer} className="ano-chart__area" style={tone(top[layer], layer)} points={`${upper} ${lower}`} />;
         })}
+        {labels.map((label) => <text key={label.text} className="ano-chart__label" x={W + 12} y={label.y}>{label.text}</text>)}
         {months.map((month, i) => (
-          <text key={month.month} className="ano-chart__axis" x={x(i)} y={H + 22} textAnchor="middle">{monthName(month.month).slice(0, 3)}</text>
+          <text key={month.month} className="ano-chart__axis" x={x(i)} y={H + 24} textAnchor="middle">{monthName(month.month).slice(0, 3)}</text>
         ))}
       </svg>
     </div>
   );
 }
 
+/** Celular: uma barra por mês com o total escrito, como o draft de 390 px (revisão de tela A1). */
+function Bars({ stacks }: { stacks: MoneyStacks }) {
+  const { ceil } = ceiling(stacks);
+  return (
+    <ol className="ano-bars" aria-label="Saídas por mês">
+      {stacks.months.map((month) => (
+        <li key={month.month}>
+          <span>{monthName(month.month).slice(0, 3)}</span>
+          <span className="class-bar" aria-hidden="true">
+            {month.values.map((value, layer) => {
+              if (!value) return null;
+              const { pastel, edge } = colors(stacks.top[layer], layer);
+              const style = { "--share": (value / ceil) * 100, "--cat-pastel": pastel, "--cat": edge } as CSSProperties;
+              return <span key={layer} className="class-bar__seg" style={style} />;
+            })}
+          </span>
+          <span className="tabular-nums">{money(month.total)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function Money({ view }: { view: YearView }) {
-  const { top, rest } = topCategories(view.categories, TOP);
+  const narrow = useNarrow();
+  const stacks = moneyStacks(view);
+  const { top, rest } = stacks;
   const months = view.months.filter((month) => month.saidas_cents !== null);
   const closed = months.filter((month) => month.state === "fechado");
   const open = months.filter((month) => month.state !== "fechado");
   const total = months.reduce((sum, month) => sum + (month.saidas_cents ?? 0), 0);
+  let stage = <p className="ano-muted">Nenhuma saída revisada ainda.</p>;
+  if (stacks.months.length) stage = narrow ? <Bars stacks={stacks} /> : <Chart stacks={stacks} />;
   return (
     <section className="ano-panel" aria-labelledby="ano-para-onde">
       <div className="ano-section-head">
@@ -95,7 +142,7 @@ export function Money({ view }: { view: YearView }) {
           <li className="ano-chip ano-chip--rest"><Icon name="circulo" />{rest.count === 1 ? "Outra 1" : `Outras ${rest.count}`} <b className="tabular-nums">{moneyRound(rest.saidas_cents)}</b></li>
         )}
       </ul>
-      <Chart view={view} />
+      {stage}
       <ul className="ano-month-links">
         {months.map((month) => (
           <li key={month.month}><Link to={`/mes/${month.month}`}>{capital(monthName(month.month))}<Icon name="chevron" /></Link></li>

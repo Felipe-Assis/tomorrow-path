@@ -68,6 +68,24 @@ async function audit(page: Page, info: TestInfo, label: string) {
   expect(small, `${label}: alvo menor que 44 × 44`).toEqual([]);
 }
 
+/** No celular, o próximo passo vem logo depois da manchete, antes do palco (MASTER §5.2, regra 2; revisão de tela M1). */
+async function stepBefore(page: Page, stage: string) {
+  const order = await page.evaluate((selector) => {
+    const step = document.querySelector("section[aria-labelledby=ano-proximo]");
+    const panel = document.querySelector(selector);
+    return step && panel ? step.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING : null;
+  }, stage);
+  expect(order, `próximo passo antes de ${stage}`).toBeTruthy();
+}
+
+/** Seletor de visão em uma linha, quatro colunas iguais no celular (revisão de tela M3). */
+async function selectorInOneRow(page: Page) {
+  const boxes = await page.getByRole("navigation", { name: "Visão do ano" }).getByRole("link")
+    .evaluateAll((links) => links.map((link) => link.getBoundingClientRect()));
+  expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(1);
+  expect(new Set(boxes.map((box) => Math.round(box.width))).size).toBe(1);
+}
+
 test("Meses: manchete, capa, próximo passo, números e mês a mês", async ({ page }, info) => {
   await mockYear(page);
   await page.goto("/ano");
@@ -91,7 +109,45 @@ test("Meses: manchete, capa, próximo passo, números e mês a mês", async ({ p
   await expect(page.getByRole("row", { name: /Até agora/ })).toContainText("R$ 21.095,25");
   await expect(page.getByRole("heading", { name: "Metas" })).toBeVisible();
   await expect(page.locator("section[aria-labelledby=ano-habitos]")).toContainText("Pausado desde 02/10");
+  // Revisão I4: o Gaming Room está fechado e o número de jogos vem da última consulta.
+  await expect(numbers.locator(".ano-fact", { hasText: "Jogos zerados" })).toContainText("sala fechada, última consulta ontem às 22:10");
+  // Revisão de tela M2: sol redondo, poste com ícone e valores fora da escala distorcida do SVG.
+  const sun = await page.locator(".ano-hill__sun").boundingBox();
+  expect(sun && Math.round(sun.width) === Math.round(sun.height)).toBe(true);
+  await expect(page.locator(".ano-hill__pole .icon")).toHaveCount(3);
+  await expect(page.locator(".ano-hill > svg text")).toHaveCount(0);
+  // O ícone do poste fica ao lado do nome, não por cima dele.
+  const flag = page.locator(".ano-hill__flag").first();
+  const [icon, name] = [await flag.locator(".icon").boundingBox(), await flag.locator(".ano-hill__flag-name").boundingBox()];
+  if (await flag.locator(".ano-hill__flag-name").isVisible()) expect(name!.x).toBeGreaterThanOrEqual(icon!.x + icon!.width);
+  if (info.project.name === "celular") {
+    await expect(page.locator(".ano-hill__value").first()).toBeHidden();
+    await stepBefore(page, ".ano-cover");
+    await selectorInOneRow(page);
+  } else {
+    await expect(page.locator(".ano-hill__now")).toHaveText("hoje, 24/10");
+    await expect(page.locator(".ano-hill__pole", { hasText: "Sofá" })).toBeVisible();
+    const value = await page.locator(".ano-hill__value").first().boundingBox();
+    expect(value!.height).toBeGreaterThanOrEqual(14);
+  }
   await audit(page, info, "meses");
+});
+
+test("O ano em números: valores de 6 dígitos cabem na coluna (revisão de tela M6)", async ({ page }) => {
+  await mockYear(page, { ...ANO, saved_cents: 12_575_000 });
+  await page.goto("/ano/2026");
+  const facts = page.locator("section[aria-labelledby=ano-numeros] > .ano-facts__list .ano-fact");
+  await expect(facts.first()).toBeVisible();
+  const boxes = await facts.evaluateAll((items) => items.map((item) => {
+    const value = item.querySelector<HTMLElement>(".ano-fact__value")!;
+    const own = item.getBoundingClientRect();
+    const box = value.getBoundingClientRect();
+    return { fits: value.scrollWidth <= value.clientWidth + 1 && box.right <= own.right + 1, left: box.left, right: box.right, top: Math.round(box.top) };
+  }));
+  expect(boxes.every((box) => box.fits)).toBe(true);
+  const rows = boxes.filter((box) => box.top === boxes[0].top);
+  rows.slice(1).forEach((box, i) => expect(box.left).toBeGreaterThanOrEqual(rows[i].right));
+  await expect(facts.filter({ hasText: "Guardado em 2026" }).locator(".ano-fact__value")).toHaveText("R$ 125.750");
 });
 
 test("Dias: contas fixas na manchete, camadas e consulta de um dia", async ({ page }, info) => {
@@ -108,12 +164,24 @@ test("Dias: contas fixas na manchete, camadas e consulta de um dia", async ({ pa
   await expect(page.locator(".ano-heat__note")).toContainText("quando o Google Agenda estiver conectado");
   await page.getByRole("button", { name: "Tudo" }).click();
   await expect(page.locator(".ano-heat__note")).not.toContainText(/nota|produtividade/);
+  // Revisão de tela M5: a escala da Noite é invertida, então a nota não fala em "escuro".
+  await expect(page.locator(".ano-heat__note")).toContainText("Quanto mais forte a cor, mais cheio o dia.");
+  await expect(page.locator(".ano-heat__note")).not.toContainText(/escur|clar/);
   await page.getByLabel("Mês", { exact: true }).selectOption("2");
   await page.getByLabel("Dia", { exact: true }).selectOption("6");
   await page.getByRole("button", { name: "Consultar um dia" }).click();
   await expect(page.getByRole("status").filter({ hasText: "06/02" })).toHaveText("06/02, sexta: R$ 1.630,00 · 3 tarefas feitas · 2 hábitos");
   await expect(page.getByRole("link", { name: "Abrir o calendário de outubro" })).toHaveAttribute("href", "/mes/2026-10");
   await page.getByRole("button", { name: "Gastos" }).click();
+  if (info.project.name === "celular") {
+    await stepBefore(page, ".ano-heat");
+    await selectorInOneRow(page);
+    // Revisão de tela M4: os nomes dos meses não se cobrem na grade mês por linha.
+    const labels = await page.locator(".ano-heat__mo").evaluateAll((items) => items.map((item) => item.getBoundingClientRect()));
+    labels.slice(1).forEach((box, i) => expect(box.top, "rótulo de mês sobreposto").toBeGreaterThanOrEqual(labels[i].bottom - 0.5));
+    const cell = await page.locator(".ano-heat__cell").first().boundingBox();
+    expect(cell!.width).toBeGreaterThanOrEqual(9);
+  }
   await audit(page, info, "dias");
 });
 
@@ -121,8 +189,9 @@ test("Dinheiro: para onde foi o dinheiro, guardado e o que mudou desde 2025", as
   await mockYear(page);
   await page.goto("/ano/2026?visao=dinheiro");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moradia levou R$ 32.000 dos R$ 105 mil que saíram.");
-  await expect(page.locator(".headline__sub")).toHaveText("Entradas R$ 125.750 · Guardado em 2026 R$ 12.370");
-  await expect(page.locator(".ano-chip")).toHaveText(["Moradia R$ 32.000", "Mercado R$ 13.946", "Casa e manutenção R$ 12.809", "Educação R$ 8.900", "Outras 7 R$ 37.000"]);
+  await expect(page.locator(".headline__sub")).toHaveText("Entradas R$ 125.750 · Guardado em 2026 R$ 12.370 · Impostos R$ 3.636");
+  // Revisão I3: os destaques do DD, com Impostos no lugar de Educação.
+  await expect(page.locator(".ano-chip")).toHaveText(["Moradia R$ 32.000", "Mercado R$ 13.946", "Casa e manutenção R$ 12.809", "Impostos R$ 3.636", "Outras 7 R$ 42.264"]);
   await expect(page.locator(".ano-panel")).toContainText("Saídas de R$ 104.654,75");
   await expect(page.locator(".ano-panel")).toContainText("Janeiro a setembro fechados · outubro importado, 4 para revisar, ainda incompleto.");
   const changed = page.locator("section[aria-labelledby=ano-mudou]");
@@ -132,6 +201,22 @@ test("Dinheiro: para onde foi o dinheiro, guardado e o que mudou desde 2025", as
   await page.getByText("Tudo em tabela").click();
   await page.locator(".ano-days-month > summary", { hasText: "Fevereiro" }).click();
   await expect(page.getByRole("row", { name: /Impostos/ }).first()).toContainText("R$ 2.136,00");
+  if (info.project.name === "celular") {
+    // Revisão de tela A1: no celular, uma barra por mês com o total escrito, como o draft de 390 px.
+    await expect(page.locator(".ano-chart svg")).toHaveCount(0);
+    const bars = page.locator(".ano-bars > li");
+    await expect(bars).toHaveCount(10);
+    await expect(bars.first()).toHaveText("janR$ 11.730,40");
+    await expect(bars.nth(1).locator(".class-bar__seg")).toHaveCount(5);
+    await stepBefore(page, ".ano-panel");
+    await selectorInOneRow(page);
+  } else {
+    // A1 e M8: no desktop o eixo fica legível e cada área tem o nome escrito ao lado.
+    const axis = await page.locator(".ano-chart__axis").first().boundingBox();
+    expect(axis!.height).toBeGreaterThanOrEqual(12);
+    await expect(page.locator(".ano-chart__label")).toHaveText(["Moradia", "Mercado", "Casa e manutenção", "Impostos, jan a mar", "Outras 7"]);
+    await expect(page.locator(".ano-bars")).toHaveCount(0);
+  }
   await audit(page, info, "dinheiro");
 });
 
@@ -141,14 +226,26 @@ test("Prateleira: livros, filmes e jogos pelo nome, sem termo interno", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Já são 19 livros, 4 filmes e 2 jogos.");
   await expect(page.locator(".headline__sub")).toHaveText("Sofá, última parcela · Notebook novo (R$ 10.000), meta concluída · Violão em pausa");
   await expect(page.locator(".headline__kicker")).not.toContainText("Prateleira");
-  await expect(page.locator(".ano-shelf__month").first()).toContainText("1 item de lista");
+  // Revisão de tela M7: a estante conta pelo nome da coisa.
+  await expect(page.locator(".ano-shelf__month").first()).toContainText("1 filme visto");
+  await expect(page.locator(".ano-shelf__month").nth(2)).toContainText("1 compra quitada · 1 meta concluída");
+  await expect(page.locator(".ano-shelf")).not.toContainText(/item de lista|acontecimento/);
+  await expect(page.locator(".ano-shelf__legend")).toContainText("filme");
+  await expect(page.locator(".ano-shelf__legend")).toContainText("série");
   await expect(page.locator(".ano-shelf__month").last()).toContainText("ainda não chegou");
   const step = page.locator("section[aria-labelledby=ano-proximo]");
   await expect(step.getByRole("heading")).toHaveText("Grande Sertão: Veredas em 62% e Hollow Knight: Silksong em 18 h.");
+  // Revisão I4: o GET do Ano respondeu, mas o jogo vem do cache de ontem com a sala fechada.
+  await expect(step).toContainText("Sala fechada");
+  await expect(step).toContainText("O Gaming Room não está rodando. Estes dados são da última consulta, ontem às 22:10.");
+  await expect(page.locator("section[aria-labelledby=ano-contagem] .ano-fact", { hasText: "Jogos zerados" }))
+    .toContainText("sala fechada, última consulta ontem às 22:10");
+  if (info.project.name === "celular") await stepBefore(page, ".ano-shelf");
   await expect(page.locator("section[aria-labelledby=ano-contagem]")).toContainText("Livros terminados196.672 páginas, estimadas");
   await page.getByText("Tudo em lista").click();
   await expect(page.getByRole("table", { name: "O que aconteceu em 2026" }).getByRole("row")).toHaveCount(8);
   await expect(page.getByRole("row", { name: /Rashomon/ })).toContainText("filme visto");
+  await expect(page.getByRole("table", { name: "O que aconteceu em 2026" })).not.toContainText("item de lista");
   await audit(page, info, "prateleira");
 });
 
@@ -170,7 +267,7 @@ test("atalho 4 e o item Ano da navegação levam ao ano atual", async ({ page },
   await expect(page).toHaveURL(/\/ano\/2026$/);
 });
 
-test("erro sem dado e aviso de desatualizado com dado antigo", async ({ page }) => {
+async function failingYear(page: Page) {
   await page.clock.setFixedTime(new Date("2026-10-24T11:40:00Z"));
   await page.route("**/api/goals", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/time/habits", (route) => route.fulfill({ json: { date: "2026-10-24", habits: [] } }));
@@ -183,10 +280,33 @@ test("erro sem dado e aviso de desatualizado com dado antigo", async ({ page }) 
       return status ? new Response(await response.text(), { status: Number(status), headers: { "content-type": "application/json" } }) : response;
     };
   });
-  await page.route(/\/api\/rituals\/years\/\d+$/, (route) => route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Indisponível." } }));
+}
+
+const unavailable = { headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Indisponível." } };
+
+test("erro sem dado: o ano não abre e oferece tentar de novo", async ({ page }) => {
+  await failingYear(page);
+  await page.route(/\/api\/rituals\/years\/\d+$/, (route) => route.fulfill(unavailable));
   await page.goto("/ano/2026");
   await expect(page.getByRole("alert")).toContainText("Não foi possível abrir o ano", { timeout: 10_000 });
   await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
+});
+
+test("desatualizado: depois de carregar, a falha mantém os números e diz o horário", async ({ page }) => {
+  // Revisão, minor 1: sucesso primeiro, falha depois, com o conteúdo preservado.
+  await failingYear(page);
+  let fail = false;
+  await page.route(/\/api\/rituals\/years\/\d+$/, (route) => route.fulfill(fail ? unavailable : { json: ANO }));
+  await page.goto("/ano/2026");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("19 livros lidos e R$ 12.370 guardados em 2026. Faltam 68 dias.");
+  fail = true;
+  // O React Query escuta a volta da aba no window; o evento no document não sobe até lá.
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.locator(".hoje-stale")).toContainText("Não foi possível atualizar. Os números são das 08:40.", { timeout: 10_000 });
+  await expect(title).toHaveText("19 livros lidos e R$ 12.370 guardados em 2026. Faltam 68 dias.");
+  await expect(page.locator(".ano-month").filter({ hasText: "Julho" })).toContainText("sobra R$ 3.390");
+  await expect(page.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
 });
 
 test("ano inválido mostra a página inexistente", async ({ page }) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayLevel, headline, moneyRound, monthsTotals, nextStep, seasonOf, shelfCounts, subline, topCategories, type YearView,
+  areaLabels, dayLevel, headline, moneyHighlights, moneyRound, moneyStacks, monthsTotals, nextStep, roomSource, seasonOf,
+  shelfCounts, shelfMonthLine, subline, type YearView,
 } from "../src/views/Ano/model";
 import { ANO } from "../e2e/ano-data";
 
@@ -31,7 +32,8 @@ describe("manchetes do Ano (V§6 6.4; DD revisão 10)", () => {
 
   it("Dinheiro: a categoria que mais levou, sem artigo que dependa do gênero", () => {
     expect(headline(view, "dinheiro")).toBe("Moradia levou R$ 32.000 dos R$ 105 mil que saíram.");
-    expect(subline(view, "dinheiro")).toEqual([["Entradas", "R$ 125.750"], ["Guardado em 2026", "R$ 12.370"]]);
+    // O imposto não some em "Outras" (DD; revisão I3): o subtítulo diz quanto foi.
+    expect(subline(view, "dinheiro")).toEqual([["Entradas", "R$ 125.750"], ["Guardado em 2026", "R$ 12.370"], ["Impostos", "R$ 3.636"]]);
   });
 
   it("Prateleira: livros, filmes e jogos; o resto pelo nome no subtítulo, sem 'marco' nem 'modo'", () => {
@@ -56,14 +58,52 @@ describe("números", () => {
     });
   });
 
-  it("destaca quatro categorias e junta o resto", () => {
-    const { top, rest } = topCategories(view.categories, 4);
-    expect(top.map((item) => item.name)).toEqual(["Moradia", "Mercado", "Casa e manutenção", "Educação"]);
-    expect(rest).toEqual({ count: 7, saidas_cents: 3699990 });
+  it("destaca as três maiores e Impostos, e junta o resto em Outras 7 (DD; revisão I3)", () => {
+    const { top, rest } = moneyHighlights(view.categories);
+    expect(top.map((item) => item.name)).toEqual(["Moradia", "Mercado", "Casa e manutenção", "Impostos"]);
+    expect(rest).toEqual({ count: 7, saidas_cents: 4226390 });
+  });
+
+  it("sem Impostos no ano, a quarta maior entra no lugar", () => {
+    const categories = view.categories.filter((item) => item.name !== "Impostos");
+    expect(moneyHighlights(categories).top.map((item) => item.name)).toEqual(["Moradia", "Mercado", "Casa e manutenção", "Educação"]);
+    const big = view.categories.map((item) => item.name === "Impostos" ? { ...item, saidas_cents: 5_000_000 } : item);
+    expect(moneyHighlights([...big].sort((a, b) => b.saidas_cents - a.saidas_cents)).top.map((item) => item.name))
+      .toEqual(["Impostos", "Moradia", "Mercado", "Casa e manutenção"]);
+  });
+
+  it("empilha cada mês pelos mesmos destaques; Outras fecha o total do mês", () => {
+    const { months } = moneyStacks(view);
+    expect(months).toHaveLength(10);
+    expect(months[1]).toEqual({ month: "2026-02", total: 1135110, values: [320000, 141080, 98000, 213600, 362430] });
+    expect(months.every((month) => month.values.reduce((a, b) => a + b, 0) === month.total)).toBe(true);
+  });
+
+  it("rótulo direto de cada área, com o período quando a categoria não aparece todo mês (revisão de tela M8)", () => {
+    expect(areaLabels(moneyStacks(view))).toEqual(["Moradia", "Mercado", "Casa e manutenção", "Impostos, jan a mar", "Outras 7"]);
   });
 
   it("conta a prateleira pelas salas e pelas listas", () => {
     expect(shelfCounts(view)).toEqual({ books: 19, pages: 6672, games: 2, playMinutes: 4140, films: 4, goals: 1, installments: 1 });
+  });
+
+  it("sala com cache antigo diz o estado e a última consulta (revisão I4)", () => {
+    expect(roomSource(view, "reading")).toBeNull();
+    expect(roomSource(view, "gaming")).toBe("sala fechada, última consulta ontem às 22:10");
+    const stale = view.rooms.map((room) => room.room === "reading" ? { ...room, stale: true, last_consultation: "última consulta em 20/10" } : room);
+    expect(roomSource({ ...view, rooms: stale }, "reading")).toBe("dados antigos, última consulta em 20/10");
+  });
+
+  it("a estante conta pelo nome da coisa, não 'item de lista' (revisão de tela M7)", () => {
+    const of = (month: string) => view.events.filter((event) => event.month === month);
+    expect(shelfMonthLine(of("2026-01"))).toBe("1 filme visto");
+    expect(shelfMonthLine(of("2026-03"))).toBe("1 compra quitada · 1 meta concluída");
+    expect(shelfMonthLine(of("2026-10"))).toBe("1 hábito pausado");
+    expect(shelfMonthLine(of("2026-02"))).toBe("nada com data");
+    const two = [...of("2026-01"), { ...of("2026-01")[0], title: "Ran" }, { ...of("2026-01")[0], title: "Ozark", domain: "serie" }];
+    expect(shelfMonthLine(two)).toBe("2 filmes vistos · 1 série vista");
+    const goals = [...of("2026-03"), { ...of("2026-03")[1], title: "Reserva" }].filter((event) => event.kind === "meta_concluida");
+    expect(shelfMonthLine(goals)).toBe("2 metas concluídas");
   });
 
   it("estação do Rio por mês", () => {

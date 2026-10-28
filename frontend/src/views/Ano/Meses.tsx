@@ -1,13 +1,13 @@
 // Ano › Meses (draft ano.html; narrativa §3.9): a capa do almanaque com a colina do ano, os números
 // do ano e o mês a mês. A colina é neutra (decisão 16); a altura é a sobra do mês e a tabela
 // "Ver em tabela" diz o mesmo em texto (GC §8).
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { money } from "../Dinheiro/model";
 import { formatMinutes } from "../Tempo/Tarefas/format";
 import { Icon, type IconName } from "./icons";
 import {
-  SEASON_NAMES, capital, ddmm, monthName, monthStateText, monthsTotals, moneyRound, plural, seasonOf, shelfCounts,
+  SEASON_NAMES, capital, ddmm, monthName, monthStateText, monthsTotals, moneyRound, plural, roomSource, seasonOf, shelfCounts,
   type YearEvent, type YearMonth, type YearView,
 } from "./model";
 
@@ -40,7 +40,10 @@ function yearDays(year: number) {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 366 : 365;
 }
 
-/** Colina: um ponto por mês no meio da coluna, curva suave entre eles. */
+const at = (x: number, y?: number) => ({ "--x": `${(x / W) * 100}%`, ...(y === undefined ? {} : { "--y": `${(y / H) * 100}%` }) }) as CSSProperties;
+
+/** Colina: um ponto por mês no meio da coluna, curva suave entre eles. O SVG estica na largura, então
+ *  sol, postes e valores ficam em HTML por cima, posicionados pela mesma escala (revisão de tela M2). */
 function Hill({ view }: { view: YearView }) {
   const col = W / 12;
   const values = view.months.map((month) => month.sobra_cents);
@@ -64,29 +67,41 @@ function Hill({ view }: { view: YearView }) {
   const area = end ? `${line} L${todayX ?? W} ${BASE} L0 ${BASE} Z` : "";
   const highest = known.length ? view.months.findIndex((month) => month.sobra_cents === Math.max(...known)) : -1;
   const lowest = known.length ? view.months.findIndex((month) => month.sobra_cents === Math.min(...known)) : -1;
-  const label = (index: number, text: string) => {
+  const label = (index: number) => {
     const [x, py] = points[index] ?? [0, BASE];
-    return <text key={`l${index}`} className="ano-hill__value" x={x} y={Math.min(py + 26, BASE - 8)} textAnchor="middle">{text}</text>;
+    return <span key={`l${index}`} className="ano-hill__value tabular-nums" style={at(x, py)}>{moneyRound(view.months[index].sobra_cents!)}</span>;
   };
+  const events = view.events.filter((event) => event.kind !== "item_lista");
   return (
-    <svg className="ano-hill" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      {view.months.map((month, i) => (
-        <rect key={month.month} className={`ano-hill__sky ano-hill__sky--${seasonOf(month.month)}`} x={col * i} y={0} width={col + 0.5} height={BASE} />
-      ))}
-      {area && <path className="ano-hill__ground" d={area} />}
-      {line && <path className="ano-hill__line" d={line} />}
-      {end && todayX !== null && <path className="ano-hill__ahead" d={`M${todayX} ${end[1]} L${W} ${end[1]}`} />}
-      {todayX !== null && <path className="ano-hill__today" d={`M${todayX} ${TOP - 18} V${BASE}`} />}
-      {todayX !== null && <circle className="ano-hill__sun" cx={todayX} cy={TOP - 22} r={11} />}
-      {view.events.filter((event) => event.kind !== "item_lista").map((event) => {
+    <div className="ano-hill" aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" focusable="false">
+        {view.months.map((month, i) => (
+          <rect key={month.month} className={`ano-hill__sky ano-hill__sky--${seasonOf(month.month)}`} x={col * i} y={0} width={col + 0.5} height={BASE} />
+        ))}
+        {area && <path className="ano-hill__ground" d={area} />}
+        {line && <path className="ano-hill__line" d={line} />}
+        {end && todayX !== null && <path className="ano-hill__ahead" d={`M${todayX} ${end[1]} L${W} ${end[1]}`} />}
+      </svg>
+      {events.map((event, i) => {
         const x = ((event.on ? dayOfYear(event.on) : dayOfYear(`${event.month}-01`)) + 0.5) / yearDays(view.year) * W;
-        const index = Number(event.month.slice(5, 7)) - 1;
-        const py = points[index]?.[1] ?? BASE;
-        return <path key={`${event.kind}-${event.title}-${event.month}`} className="ano-hill__pole" d={`M${x} ${py} V${Math.max(8, py - 34)}`} />;
+        const py = points[Number(event.month.slice(5, 7)) - 1]?.[1] ?? BASE;
+        // Postes vizinhos alternam a altura para os nomes não se cobrirem; perto do fim, o nome vai à esquerda.
+        const style = { ...at(x, py), "--pole": i % 2 ? "58px" : "34px" } as CSSProperties;
+        return (
+          <span key={`${event.kind}-${event.title}-${event.month}`} className={`ano-hill__pole${x > W * 0.8 ? " ano-hill__pole--end" : ""}`} style={style}>
+            <span className="ano-hill__flag"><Icon name={eventIcon(event)} /><span className="ano-hill__flag-name">{event.title}</span></span>
+          </span>
+        );
       })}
-      {highest >= 0 && label(highest, moneyRound(view.months[highest].sobra_cents!))}
-      {lowest >= 0 && lowest !== highest && label(lowest, moneyRound(view.months[lowest].sobra_cents!))}
-    </svg>
+      {todayX !== null && (
+        <span className={`ano-hill__today${todayX > W * 0.7 ? " ano-hill__today--end" : ""}`} style={at(todayX)}>
+          <span className="ano-hill__sun" />
+          <span className="ano-hill__now">hoje, {ddmm(view.through!)}</span>
+        </span>
+      )}
+      {highest >= 0 && label(highest)}
+      {lowest >= 0 && lowest !== highest && label(lowest)}
+    </div>
   );
 }
 
@@ -135,6 +150,13 @@ export function Cover({ view }: { view: YearView }) {
 
 interface Fact { label: string; value: ReactNode; note: string }
 
+/** "R$" menor que o número, como no draft: o valor de 6 dígitos cabe na coluna (revisão de tela M6). */
+function Figure({ cents }: { cents: number }) {
+  const text = moneyRound(cents);
+  const negative = text.startsWith("−");
+  return <>{negative && "−"}<small className="ano-fact__unit">R$</small> {text.slice(negative ? 4 : 3)}</>;
+}
+
 function facts(view: YearView): Fact[] {
   const totals = monthsTotals(view);
   const counts = shelfCounts(view);
@@ -143,19 +165,19 @@ function facts(view: YearView): Fact[] {
   return [
     {
       label: "Livros lidos", value: counts.books ?? none,
-      note: counts.books === null ? "o Reading Room ainda não mandou o ano" : `pelo Reading Room${counts.pages !== null ? `, ${counts.pages.toLocaleString("pt-BR")} páginas, estimadas` : ""}`,
+      note: counts.books === null ? "o Reading Room ainda não mandou o ano" : [`pelo Reading Room${counts.pages !== null ? `, ${counts.pages.toLocaleString("pt-BR")} páginas, estimadas` : ""}`, roomSource(view, "reading")].filter(Boolean).join(" · "),
     },
     {
-      label: `Guardado em ${view.year}`, value: view.saved_cents === null ? none : moneyRound(view.saved_cents),
+      label: `Guardado em ${view.year}`, value: view.saved_cents === null ? none : <Figure cents={view.saved_cents} />,
       note: view.saved_cents === null ? "sem conta de investimento com posição" : "nos investimentos, sem o rendimento",
     },
     {
-      label: "Sobra do ano", value: totals.counted ? moneyRound(totals.sobra) : none,
+      label: "Sobra do ano", value: totals.counted ? <Figure cents={totals.sobra} /> : none,
       note: totals.counted ? `de ${moneyRound(totals.entradas)} que entraram` : "nenhum mês com lançamentos",
     },
     {
       label: "Jogos zerados", value: counts.games ?? none,
-      note: counts.games === null ? "o Gaming Room ainda não mandou o ano" : `pelo Gaming Room${counts.playMinutes !== null ? `, ${formatMinutes(counts.playMinutes)} de jogo` : ""}`,
+      note: counts.games === null ? "o Gaming Room ainda não mandou o ano" : [`pelo Gaming Room${counts.playMinutes !== null ? `, ${formatMinutes(counts.playMinutes)} de jogo` : ""}`, roomSource(view, "gaming")].filter(Boolean).join(" · "),
     },
     {
       label: "Meses fechados", value: totals.closed,

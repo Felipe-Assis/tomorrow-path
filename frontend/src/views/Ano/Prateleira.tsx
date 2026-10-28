@@ -3,11 +3,12 @@
 // (filmes e itens de lista, metas, última parcela, hábito em pausa). Decisão 47.
 import { Link } from "react-router-dom";
 import { ButtonLink } from "../../components/Button";
+import Glyph from "../Hoje/Glyph";
 import { roomCard } from "../Hoje/model";
 import { formatMinutes } from "../Tempo/Tarefas/format";
 import { Icon } from "./icons";
 import { eventIcon } from "./Meses";
-import { ddmm, monthName, plural, shelfCounts, type YearEvent, type YearView } from "./model";
+import { ddmm, monthName, roomSource, shelfCounts, shelfMonthLine, type YearEvent, type YearView } from "./model";
 
 const KIND_TEXT: Record<YearEvent["kind"], string> = {
   item_lista: "item de lista", ultima_parcela: "última parcela", meta_concluida: "meta concluída", habito_pausado: "hábito em pausa",
@@ -15,7 +16,7 @@ const KIND_TEXT: Record<YearEvent["kind"], string> = {
 
 function kindText(event: YearEvent): string {
   if (event.kind !== "item_lista") return KIND_TEXT[event.kind];
-  return event.domain === "filme" ? "filme visto" : event.domain === "serie" ? "série vista" : event.domain === "curso" ? "curso feito" : "item de lista";
+  return event.domain === "serie" ? "série vista" : event.domain === "curso" ? "curso feito" : "filme visto";
 }
 
 function whenText(event: YearEvent): string {
@@ -23,13 +24,6 @@ function whenText(event: YearEvent): string {
   if (event.kind === "ultima_parcela") return `${monthName(event.month)}${event.amount_cents != null ? `, R$ ${(event.amount_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : ""}`;
   if (event.kind === "meta_concluida") return `concluída em ${ddmm(event.on!)}`;
   return `desde ${ddmm(event.on!)}, o histórico fica guardado`;
-}
-
-function monthLine(events: YearEvent[]): string {
-  const films = events.filter((event) => event.kind === "item_lista").length;
-  const others = events.length - films;
-  const parts = [films ? plural(films, "item de lista", "itens de lista") : null, others ? plural(others, "acontecimento", "acontecimentos") : null];
-  return parts.filter(Boolean).join(" · ") || "nada com data";
 }
 
 export function Shelf({ view }: { view: YearView }) {
@@ -48,18 +42,20 @@ export function Shelf({ view }: { view: YearView }) {
                   <span key={`${event.kind}-${event.title}`} className={`ano-shelf__item ano-shelf__item--${event.kind}`} title={event.title}><Icon name={eventIcon(event)} /></span>
                 ))}
               </span>
-              <span className="ano-shelf__count">{future ? "ainda não chegou" : monthLine(events)}</span>
+              <span className="ano-shelf__count">{future ? "ainda não chegou" : shelfMonthLine(events)}</span>
             </li>
           );
         })}
       </ol>
       <ul className="ano-shelf__legend" aria-hidden="true">
-        <li><Icon name="filme" />filme ou item de lista</li>
-        <li><Icon name="parcela" />última parcela</li>
+        <li><Icon name="filme" />filme</li>
+        <li><Icon name="serie" />série</li>
+        <li><Icon name="curso" />curso</li>
+        <li><Icon name="parcela" />compra quitada</li>
         <li><Icon name="bandeira" />meta concluída</li>
-        <li><Icon name="pausa" />hábito em pausa</li>
+        <li><Icon name="pausa" />hábito pausado</li>
       </ul>
-      <p className="ano-muted">Livros e jogos aparecem na contagem do ano: as salas ainda não mandam a data de cada um.</p>
+      <p className="ano-muted">Livros e jogos aparecem na contagem do ano, porque as salas ainda não mandam a data de cada um.</p>
     </section>
   );
 }
@@ -74,6 +70,15 @@ export function ShelfStep({ view }: { view: YearView }) {
       <div className="next-step__body">
         <h2 className="next-step__title" id="ano-proximo">{parts.length ? `${parts.join(" e ")}.` : "Nenhum livro ou jogo em andamento nas salas."}</h2>
         <p className="next-step__meta">O que terminar entra na contagem do ano, pelas salas.</p>
+        {/* Os números de uma sala fechada são da última consulta (04 §3.6): título em negrito e o texto da sala. */}
+        {view.rooms.filter((summary) => roomSource(view, summary.room)).map((summary) => (
+          <p key={summary.room} className="ano-room-note">
+            <span className="status-pill status-pill--neutral">
+              <Glyph name={summary.state === "closed" ? "sala-fechada" : "atencao"} />{summary.title ?? "Dados antigos"}
+            </span>
+            {" "}{summary.message ?? `Os números são da ${summary.last_consultation}.`}
+          </p>
+        ))}
       </div>
       <div className="next-step__actions"><ButtonLink variant="primary" to="/salas">Ver as salas</ButtonLink></div>
     </section>
@@ -85,9 +90,10 @@ export function ShelfCounts({ view }: { view: YearView }) {
   const goals = view.events.filter((event) => event.kind === "meta_concluida");
   const parcels = view.events.filter((event) => event.kind === "ultima_parcela");
   const none = <span className="ano-fact__none">sem dado</span>;
+  const from = (room: "reading" | "gaming", note: string) => [note, roomSource(view, room)].filter(Boolean).join(" · ");
   const items = [
-    { icon: "livro" as const, label: "Livros terminados", value: counts.books ?? none, note: counts.books === null ? "o Reading Room ainda não mandou o ano" : counts.pages !== null ? `${counts.pages.toLocaleString("pt-BR")} páginas, estimadas` : "pelo Reading Room" },
-    { icon: "jogo" as const, label: "Jogos zerados", value: counts.games ?? none, note: counts.games === null ? "o Gaming Room ainda não mandou o ano" : counts.playMinutes !== null ? `${formatMinutes(counts.playMinutes)} de jogo, pela sala` : "pelo Gaming Room" },
+    { icon: "livro" as const, label: "Livros terminados", value: counts.books ?? none, note: counts.books === null ? "o Reading Room ainda não mandou o ano" : from("reading", counts.pages !== null ? `${counts.pages.toLocaleString("pt-BR")} páginas, estimadas` : "pelo Reading Room") },
+    { icon: "jogo" as const, label: "Jogos zerados", value: counts.games ?? none, note: counts.games === null ? "o Gaming Room ainda não mandou o ano" : from("gaming", counts.playMinutes !== null ? `${formatMinutes(counts.playMinutes)} de jogo, pela sala` : "pelo Gaming Room") },
     { icon: "filme" as const, label: "Filmes vistos", value: counts.films, note: "pelas listas" },
     { icon: "bandeira" as const, label: "Metas concluídas", value: counts.goals, note: goals.map((event) => event.title).join(", ") || "nenhuma ainda" },
     { icon: "parcela" as const, label: "Parcelas encerradas", value: counts.installments, note: parcels.map((event) => `${event.title}, em ${monthName(event.month)}`).join(", ") || "nenhuma ainda" },

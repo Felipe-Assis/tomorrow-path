@@ -60,14 +60,18 @@ function Body({ view, visao, goals }: { view: YearView; visao: Visao; goals: Ret
       <Habits />
     </div>
   );
+  // No celular o próximo passo sobe para logo depois da manchete, no DOM e não por `order` (MASTER §5.2, regra 2).
   if (visao === "dias") {
-    return <>{selector}<Days view={view} /><Step view={view} /><div className="ano-support"><DaysSupport view={view} /></div><DaysTable view={view} /></>;
+    const step = <Step view={view} />;
+    return <>{narrow && step}{selector}<Days view={view} />{!narrow && step}<div className="ano-support"><DaysSupport view={view} /></div><DaysTable view={view} /></>;
   }
   if (visao === "dinheiro") {
-    return <>{selector}<Money view={view} /><Step view={view} /><div className="ano-support"><MoneySupport view={view} /></div><MoneyTable view={view} /></>;
+    const step = <Step view={view} />;
+    return <>{narrow && step}{selector}<Money view={view} />{!narrow && step}<div className="ano-support"><MoneySupport view={view} /></div><MoneyTable view={view} /></>;
   }
   if (visao === "prateleira") {
-    return <><Shelf view={view} />{selector}<ShelfStep view={view} /><ShelfCounts view={view} /><ShelfList view={view} />{support}</>;
+    const step = <ShelfStep view={view} />;
+    return <>{narrow && step}<Shelf view={view} />{selector}{!narrow && step}<ShelfCounts view={view} /><ShelfList view={view} />{support}</>;
   }
   const empty = monthsTotals(view).counted === 0 && view.through !== null;
   return (
