@@ -147,7 +147,7 @@ export default function Importar() {
     <div className="money">
       <nav className="money-nav" aria-label="Telas do mês"><ul>
         <li><NavLink className="money-nav__link" to={`/mes/${today}`}>Calendário</NavLink></li>
-        <li><NavLink className="money-nav__link" to="/dinheiro/importar">Importação</NavLink></li>
+        <li><NavLink className="money-nav__link" to={`/mes/${today}/importacao`}>Importação</NavLink></li>
       </ul></nav>
       <LoadState queries={[accounts]} what="as contas" staleTitle="Contas desatualizadas" />
       {result && <section className="next-step" aria-labelledby="import-done">

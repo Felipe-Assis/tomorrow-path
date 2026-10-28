@@ -268,7 +268,7 @@ test("design: importação usa navegação do mês", async ({ page }) => {
   await page.goto("/dinheiro/importar");
   await expect(page.getByRole("navigation", { name: "Telas de dinheiro" })).toHaveCount(0);
   const nav = page.getByRole("navigation", { name: "Telas do mês" });
-  await expect(nav.getByRole("link", { name: "Importação" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Importação" })).toHaveAttribute("href", "/mes/2026-10/importacao");
   await expect(nav.getByRole("link", { name: "Calendário" })).toHaveAttribute("href", "/mes/2026-10");
 });
 const FORBIDDEN = /\b(marcos?|modo|rituais?|folga|coube|couberam|palco|protagonista|manchete|próximo passo|pede atenção|com erro|esperaram|transaç(ão|ões)|despesas?|receitas?|pendentes?|sem dado|undefined|null|NaN)\b/i;
@@ -534,6 +534,15 @@ test("regressão X-1: nova prévia anual exige confirmar o alcance de novo", asy
   await page.getByRole("button", { name: "Substituir 2027", exact: true }).click();
   await expect(page.getByText("Confirme a substituição dos movimentos de 2027 nesta conta.", { exact: true })).toBeVisible();
   expect(writes.filter((w) => w.path.includes("/confirm"))).toHaveLength(1);
+});
+
+test("lançamentos vazio: o OFX entra por Mês > Importação", async ({ page }) => {
+  await mockMoney(page, { empty: true });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  const empty = page.locator(".empty-state");
+  await expect(empty).toContainText("O OFX do banco entra por Mês > Importação.");
+  await expect(empty).not.toContainText("ainda não está disponível");
+  await expect(empty.getByRole("link", { name: "Importar o OFX do mês" })).toHaveAttribute("href", /^\/mes\/\d{4}-\d{2}\/importacao$/);
 });
 
 for (const screen of screens) {
