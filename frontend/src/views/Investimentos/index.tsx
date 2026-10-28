@@ -10,6 +10,7 @@ import PageHeader from "../../components/PageHeader";
 import Detail from "./Detail";
 import History, { HistoryFacts } from "./History";
 import ManualBalance from "./ManualBalance";
+import InitialCost from "./InitialCost";
 import PortfolioGoal from "./PortfolioGoal";
 import { allocation, day, dollars, money, source, type Overview, type Position } from "./model";
 import "./Investimentos.css";
@@ -28,6 +29,8 @@ export default function Investimentos() {
   const [small, setSmall] = useState(() => window.matchMedia("(max-width: 719px)").matches);
   const [detail, setDetail] = useState<{ title: string; body: ReactNode } | null>(null);
   const [manual, setManual] = useState(false);
+  const [initialCost, setInitialCost] = useState(false);
+  const [costSaved, setCostSaved] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 719px)");
@@ -44,8 +47,8 @@ export default function Investimentos() {
   const sourceList = data ? [...new Set(data.positions.map(p => `${data.summary.accounts.find(account => account.account_id === p.account_id)?.name} · ${source(p, data)}`))] : [];
   const openTotal = (label: string) => { if (data) setDetail({ title: label, body: <><PositionList positions={data.positions} data={data} /><p>{data.summary.total.guardado_cents === null ? "Ainda não há dados para calcular o total guardado." : `Guardado ao todo ${money(data.summary.total.guardado_cents)}.`} Entradas menos retiradas. Na B3, compras menos vendas e resgates.</p><p className="investments__source">Movimentos até {day(data.summary.as_of, data.summary.as_of)}. Rendimento de staking fica fora do guardado.</p></> }); };
   const next = <section key="next" className="next-step investments__next" aria-labelledby="investments-next">
-    <div className="next-step__body"><h2 id="investments-next" className="next-step__title">Atualizar o saldo da conta internacional</h2><p className="next-step__meta">Conta internacional do Inter · saldo e data informados à mão.</p>{saved && <p role="status">Saldo salvo.</p>}</div>
-    <div className="next-step__actions"><Button variant={hasPositions ? "primary" : "secondary"} onClick={() => setManual(true)}>Informar saldo</Button></div>
+    <div className="next-step__body"><h2 id="investments-next" className="next-step__title">Atualizar a conta internacional do Inter</h2><p className="next-step__meta">Posições pelo extrato mensal da DriveWealth. Saldo à mão como alternativa.</p>{saved && <p role="status">Saldo salvo.</p>}</div>
+    <div className="next-step__actions"><Button onClick={() => setManual(true)}>Informar saldo</Button></div>
   </section>;
   const history = data && <History key="history" points={data.history} open={point => setDetail({ title: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${point.as_of}T12:00:00Z`)).replace(/^./, c => c.toUpperCase()), body: <HistoryFacts point={point} /> })} />;
   const okxIds = data?.summary.accounts.filter(account => account.custodian === "OKX").map(account => account.account_id) ?? [];
@@ -59,7 +62,7 @@ export default function Investimentos() {
     </>} />
     <div className="investments__refresh">{refresh}<span role="status">{query.isFetching ? "Carregando investimentos…" : stale ? "Não foi possível atualizar. Mostrando a última leitura." : ""}</span></div>
     {query.isError && <ErrorState title={stale ? "Investimentos desatualizados" : "Não foi possível carregar os investimentos"}>Tente atualizar os investimentos de novo.</ErrorState>}
-    {data && !hasPositions && <><EmptyState art="02-dinheiro-sem-importacao" title="Nenhum investimento informado" action={{ to: "/dinheiro/importar", label: "Importar arquivo" }}>Importe um arquivo da B3 ou da OKX para ver os investimentos.</EmptyState>{next}</>}
+    {data && !hasPositions && <><EmptyState art="02-dinheiro-sem-importacao" title="Nenhum investimento informado" action={{ to: "/dinheiro/importar", label: "Importar arquivo" }}>Importe um arquivo da B3, da OKX ou da DriveWealth para ver os investimentos.</EmptyState>{next}</>}
     {data && hasPositions && <div className="investments">
       <p className="investments__source">Posição mais antiga de {day(data.positions.map(p => p.as_of).sort()[0], data.summary.as_of)}. Fontes e datas em cada tipo.</p>
       <div className="investments__main">{small ? [next, history] : [history, next]}</div>
@@ -83,6 +86,8 @@ export default function Investimentos() {
           <p className="investments__source">Arquivo da OKX{data.staking.last_on ? ` · rendimento até ${day(data.staking.last_on, data.summary.as_of)}` : " · rendimento sem data"}. Conta como rendimento, fora do guardado.</p>
         </section>
         <section aria-labelledby="us-title"><h2 id="us-title">Conta internacional do Inter</h2>
+          <div className="review__actions"><ButtonLink to="/dinheiro/importar?origem=drivewealth">Importar extrato mensal</ButtonLink><Button onClick={() => setInitialCost(true)}>Informar custo inicial</Button></div>
+          {costSaved && <p role="status">Custo inicial salvo como estimado.</p>}
           {international.length ? international.map(p => <div key={`${p.account_id}-${p.asset_id}`} className="investments__international">
             <h3>{p.name}</h3><dl className="investments__facts"><div><dt>Em dólar</dt><dd>{dollars(p.value_native)}</dd></div><div><dt>Em reais</dt><dd>{money(p.vale_hoje_cents)}</dd></div><div><dt>PTAX de venda</dt><dd>{p.fx_rate ? `R$ ${p.fx_rate.replace(".", ",")}` : "sem dado"}</dd></div></dl>
             <p className="investments__source">{source(p, data)}</p>
@@ -99,5 +104,6 @@ export default function Investimentos() {
     </div>}
     {detail && <Detail title={detail.title} close={() => setDetail(null)}>{detail.body}</Detail>}
     {manual && data && <ManualBalance data={data} close={() => setManual(false)} saved={() => { setSaved(true); void client.invalidateQueries({ queryKey: ["investments"] }); void client.invalidateQueries({ queryKey: ["settings"] }); }} />}
+    {initialCost && data && <InitialCost data={data} close={() => setInitialCost(false)} saved={() => { setCostSaved(true); void client.invalidateQueries({ queryKey: ["investments"] }); }} />}
   </>;
 }
