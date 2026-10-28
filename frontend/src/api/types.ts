@@ -4871,6 +4871,13 @@ export interface components {
             revision: number;
             /** Money Forecasts */
             money_forecasts: components["schemas"]["MoneyForecast"][];
+            /** Mcp Enabled */
+            mcp_enabled: boolean;
+            /**
+             * Mcp Command
+             * @default
+             */
+            mcp_command: string;
             /** Sleep Enabled */
             sleep_enabled: boolean;
             /** Sleep Window */
@@ -4921,6 +4928,8 @@ export interface components {
         SettingsPatch: {
             /** Expected Revision */
             expected_revision: number;
+            /** Mcp Enabled */
+            mcp_enabled?: boolean | null;
             /** Money Forecasts */
             money_forecasts?: components["schemas"]["MoneyForecast"][] | null;
             /** Theme */
