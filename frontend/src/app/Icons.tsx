@@ -22,6 +22,7 @@ const SYMBOLS = [
   "<symbol id=\"i-estorno\" viewBox=\"0 0 24 24\"><path d=\"m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-4\"/></symbol>",
   "<symbol id=\"i-cambio\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 9h8l-3-3M16 15H8l3 3\"/></symbol>",
   "<symbol id=\"i-atencao\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5v5.5M12 16.4v.1\"/></symbol>",
+  "<symbol id=\"i-concluido\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"m8 12.5 2.8 2.8L16 9.5\"/></symbol>",
   "<symbol id=\"i-revisado\" viewBox=\"0 0 24 24\"><path d=\"M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M9 16h4m-1-9 3 3 6-6\"/></symbol>",
   "<symbol id=\"i-importado\" viewBox=\"0 0 24 24\"><path d=\"M12 3v10l-4-4M12 13l4-4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4\"/></symbol>",
   "<symbol id=\"i-arquivo\" viewBox=\"0 0 24 24\"><path d=\"M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3.5V8h4.5\"/></symbol>",
@@ -61,6 +62,7 @@ export type IconName =
   | "i-estorno"
   | "i-cambio"
   | "i-atencao"
+  | "i-concluido"
   | "i-revisado"
   | "i-importado"
   | "i-arquivo"
