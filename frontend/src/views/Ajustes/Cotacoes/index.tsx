@@ -5,9 +5,10 @@ import type { components } from "../../../api/types";
 import Button from "../../../components/Button";
 import { Icon } from "../../../app/Icons";
 import { date, lastRead } from "../Integracoes";
+import Benchmarks from "./Benchmarks";
 
 type Quotes = components["schemas"]["QuotesSettings"];
-const names: Record<string, string> = { tiingo: "Tiingo", ptax: "Banco Central · PTAX de venda", alpha_vantage: "Alpha Vantage" };
+const names: Record<string, string> = { tiingo: "Tiingo", ptax: "Banco Central · PTAX de venda", alpha_vantage: "Alpha Vantage", coingecko: "CoinGecko" };
 
 export default function Cotacoes() {
   const client = useQueryClient();
@@ -54,7 +55,9 @@ export default function Cotacoes() {
           <p className="ajustes__state"><Icon name={(!credential || credential.configured) && (source.status === "erro" || source.status === "atrasada") ? "i-erro" : "i-ajustes"} />{status}</p>
           {status !== lastRead(source.last_success_at) && <p className="muted">{lastRead(source.last_success_at)}</p>}
           {source.position_as_of && <p className="muted">Cotação de {date(source.position_as_of)}</p>}
-          {source.name === "ptax" && <p>Sem chave.</p>}
+          {(source.name === "ptax" || source.name === "coingecko") && <p>Sem chave.</p>}
+          {source.name === "coingecko" && <p>Só para moeda sem par na OKX. Powered by CoinGecko.</p>}
+          {source.name === "coingecko" && source.last_error_code === "invalid_response" && <p role="status">Sem cotação para uma moeda: mais de uma moeda com esse símbolo.</p>}
           {credential && <form className="ajustes__form" noValidate onSubmit={event => { event.preventDefault(); if (credential.value.trim()) mutate(`/keys/${source.name}`, "PUT", { key: credential.value }); }}>
             <label htmlFor={`key-${source.name}`}>Chave do {label}</label>
             <input id={`key-${source.name}`} type="password" autoComplete="off" value={credential.value} onChange={event => credential.setValue(event.target.value)} maxLength={1024} aria-invalid={keyError?.method === "PUT" || undefined} aria-describedby={keyError ? `key-error-${source.name}` : undefined} />
@@ -74,5 +77,6 @@ export default function Cotacoes() {
     </>}
     <p role="status">{change.isPending ? "Atualizando cotações…" : notice}</p>
     {error && !error.path.startsWith("/keys/") && <p role="alert">{error.message}</p>}
+    <Benchmarks />
   </section>;
 }

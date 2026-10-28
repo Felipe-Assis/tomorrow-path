@@ -116,10 +116,13 @@ bancário (F-11 a F-13) esperam os arquivos do dono.
 Notas da fase 1:
 
 - Até a F-61 e a F-62, a conta dos EUA (Inter, custódia DriveWealth) entra na carteira com saldo
-  informado à mão e a data (`docs/research/12-investimentos.md` §8.6).
-- A meta ligada da F-52 depende das metas (F-30, fase 3). O plano (`05`) decide se uma F-30 mínima
-  sobe para a fase 1 ou se a ligação aparece só na fase 3. Até lá, a tela já mostra os ativos da
-  reserva.
+  informado à mão e a data (`docs/research/12-investimentos.md` §8.6). Hoje a V-8 lê o extrato em PDF e a V-9
+  traz as cotações, mas o saldo à mão continua valendo como alternativa.
+- A meta ligada da F-52 entrou na fase 3 (WP 3.9): a reserva de emergência é uma meta, ligada aos pares
+  conta–ativo que você escolhe, e conta o guardado.
+- Estado da fase 1 em 28/10/2026: entregues F-10, F-14 a F-19 (com OFX), F-50 a F-52, F-54 e F-55, e na V1 a
+  OKX por API, as cotações, o Meu Pluggy e a B3 anual. Ainda não: o CSV dos bancos (F-12) e o PDF da fatura
+  (F-13), que esperam os arquivos do passo T-1, e o envio pelo celular (F-03, F-04), que espera o passo P-T.
 - Pesquisas: `docs/research/12-investimentos.md`, `14-okx-api.md` e `15-extratos-do-dono.md`. As
   fixtures da F-50 e da F-51 são sintéticas (`docs/research/fixtures-extratos/`).
 
@@ -201,21 +204,21 @@ para captura.
 
 | Fonte | Como entra | Escopo ou chave | Fase |
 |---|---|---|---|
-| Extrato da conta (Inter, BB, Nubank) | arquivo OFX/CSV | — | MVP 1 (F-11, F-12) |
-| Fatura do cartão (Nubank, Inter, BB) | PDF (leitor por banco) ou CSV | senha do PDF só em memória | MVP 1 (F-13) |
+| Extrato da conta (Inter, BB, Nubank) | arquivo OFX/CSV | — | MVP 1 (F-11, F-12). OFX entregue; CSV ainda não, espera o T-1 |
+| Fatura do cartão (Nubank, Inter, BB) | PDF (leitor por banco) ou CSV | senha do PDF só em memória | MVP 1 (F-13). Ainda não: espera o T-1. Hoje entra em OFX, quando o banco oferece |
 | Planilhas antigas | CSV/XLSX com mapeamento | — | MVP 1 |
-| B3, Área do Investidor | Relatório Consolidado mensal (Excel), baixado pelo dono | — | MVP 1 (F-50) |
-| OKX, histórico | CSVs de Funding History e Trading History, baixados pelo dono | — | MVP 1 (F-51) |
-| OKX, dia a dia | API só leitura, uma vez por dia | chave `read_only` no cofre | V1 (F-60) |
-| Inter EUA (custódia DriveWealth) | extrato mensal em PDF, por e-mail; relatório anual de IR para o custo | — | MVP 1 à mão; V1 (F-61) |
-| Tiingo | API, fechamento diário de ações e ETFs dos EUA | chave grátis, uso pessoal, no cofre | V1 (F-62) |
-| PTAX (Banco Central) | dados abertos, cotação de venda do dia útil | sem chave | V1 (F-62) |
+| B3, Área do Investidor | Relatório Consolidado mensal (Excel), baixado pelo dono; Movimentação e Negociação do ano (X-1) | — | MVP 1 (F-50). Entregue |
+| OKX, histórico | CSVs de Funding History e Trading History, baixados pelo dono | — | MVP 1 (F-51). Entregue |
+| OKX, dia a dia | API só leitura, uma vez por dia | chave `read_only` no cofre | V1 (F-60). Entregue (V-7); falta a primeira leitura real |
+| Inter EUA (custódia DriveWealth) | extrato mensal em PDF, por e-mail; relatório anual de IR para o custo | — | MVP 1 à mão; V1 (F-61). Extrato em PDF entregue (V-8); falta conferir um PDF real |
+| Tiingo | API, fechamento diário de ações e ETFs dos EUA | chave grátis, uso pessoal, no cofre | V1 (F-62). Entregue (V-9); Alpha Vantage como reserva, desligada |
+| PTAX (Banco Central) | dados abertos, cotação de venda do dia útil | sem chave | V1 (F-62). Entregue (V-9) |
 | Open-Meteo (reserva: MET Norway) | API pelo backend; só a cidade sai; cache de 60 min | sem chave; atribuição CC BY 4.0 | MVP 2 (F-53) |
 | Nascer e pôr do sol | SunCalc no aparelho, sem rede | — | MVP 2 (F-53) |
 | Google Calendar | API, só leitura | `calendar.events.readonly` | MVP 2 (F-20) |
 | Reading Room / Gaming Room | `GET /api/hub/summary` no loopback | resumo | MVP 3 (F-35) |
 | Xiaomi Smart Band 8 | Gadgetbridge exporta o banco SQLite; Syncthing leva a pasta ao PC; o app lê uma cópia | pasta local, fora do repositório | V1 (F-63) |
-| Open Finance (contas e cartões) | Meu Pluggy (API do titular) | leitura | V1 (F-40) |
+| Open Finance (contas e cartões) | Meu Pluggy (API do titular) | leitura | V1 (F-40). Entregue (V-1), desligado por padrão; falta conferir o sinal do cartão com dados reais |
 
 ## Critérios de sucesso
 

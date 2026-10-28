@@ -1,0 +1,418 @@
+"""F-43: o Ano junta o que os outros rituais já gravaram, sem escrever nada (V-3).
+
+Mês fechado vem do snapshot da 1.9a; mês aberto, do cálculo ao vivo do mesmo serviço. Livros e
+jogos chegam só como totais do ano pelo contrato das salas; viagem e agenda ficam de fora até
+existirem os dados (decisão 47 de `06`).
+"""
+
+import sqlite3
+from collections import defaultdict
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from typing import Literal
+
+from pydantic import BaseModel, JsonValue
+
+from app.errors import api_error
+from app.services.investments import numeric_errors
+from app.services.money.installments import list_installments
+from app.services.rituals import month as month_service
+from app.services.rituals.calendar import list_bills
+from app.services.rooms import CachedSummary, cached_summary
+from core.investments.guardado import MovementEntry, guardado_basis, guardado_cents
+from core.investments.types import MovementKind
+from core.time.capacity import FUSO
+
+MonthState = Literal["fechado", "revisado", "importado", "sem_dado", "futuro"]
+
+
+class YearCategory(BaseModel):
+    category_id: int | None
+    name: str | None
+    saidas_cents: int
+
+
+class YearMonth(BaseModel):
+    month: str
+    state: MonthState
+    entradas_cents: int | None
+    saidas_cents: int | None
+    sobra_cents: int | None
+    pending_count: int
+    categories: list[YearCategory]
+
+
+class YearDay(BaseModel):
+    date: date
+    # Nulo nos dias que ainda não chegaram; zero é dia sem registro.
+    saidas_cents: int | None
+    done_count: int | None
+    habit_count: int | None
+
+
+class YearEvent(BaseModel):
+    on: date | None
+    month: str
+    kind: Literal["item_lista", "ultima_parcela", "meta_concluida", "habito_pausado"]
+    title: str
+    domain: str | None = None
+    list_title: str | None = None
+    amount_cents: int | None = None
+
+
+class YearFixedDay(BaseModel):
+    day: int
+    amount_cents: int
+
+
+class YearOutflow(BaseModel):
+    on: date
+    description: str
+    amount_cents: int
+
+
+class YearReviews(BaseModel):
+    done: int
+    short: int
+    weeks: int
+
+
+class YearBlock(BaseModel):
+    key: str
+    data: dict[str, JsonValue]
+
+
+class YearView(BaseModel):
+    year: int
+    today: date
+    through: date | None
+    days_left: int
+    months: list[YearMonth]
+    categories: list[YearCategory]
+    previous_categories: list[YearCategory]
+    previous_months: int
+    saved_cents: int | None
+    fixed_day: YearFixedDay | None
+    largest_outflow: YearOutflow | None
+    days: list[YearDay]
+    events: list[YearEvent]
+    reviews: YearReviews
+    rooms: list[CachedSummary]
+    blocks: list[YearBlock]
+
+
+Provider = Callable[[sqlite3.Connection, int], YearBlock | None]
+
+# Ponto de extensão de X-3, X-9 e X-10: cada área registra o seu bloco ao importar o módulo.
+_providers: dict[str, Provider] = {}
+
+
+def register_year_block(key: str, provider: Provider) -> None:
+    _providers[key] = provider
+
+
+def check_year(year: int) -> None:
+    if not 2000 <= year <= 2100:
+        raise api_error(422, "invalid_year", "Informe um ano entre 2000 e 2100.")
+
+
+def _local(value: str) -> date:
+    return datetime.fromisoformat(value).astimezone(FUSO).date()
+
+
+def _names(con: sqlite3.Connection) -> dict[int, str]:
+    return dict(con.execute("SELECT id,name FROM category").fetchall())
+
+
+def _has_data(con: sqlite3.Connection, month: str) -> bool:
+    return (
+        con.execute(
+            "SELECT 1 FROM month_close WHERE month=? UNION ALL SELECT 1 FROM [transaction]"
+            " WHERE competence_month=? AND voided_at IS NULL LIMIT 1",
+            (month, month),
+        ).fetchone()
+        is not None
+    )
+
+
+def _categories(
+    items: list[month_service.CategoryTotal], names: dict[int, str]
+) -> list[YearCategory]:
+    result = [
+        YearCategory(
+            category_id=item.category_id,
+            name=names.get(item.category_id) if item.category_id is not None else None,
+            saidas_cents=item.flow.saidas_cents,
+        )
+        for item in items
+        if item.flow.saidas_cents
+    ]
+    return sorted(result, key=lambda item: (-item.saidas_cents, item.category_id or 0))
+
+
+def _month(con: sqlite3.Connection, month: str, future: bool, names: dict[int, str]) -> YearMonth:
+    if future or not _has_data(con, month):
+        return YearMonth(
+            month=month,
+            state="futuro" if future else "sem_dado",
+            entradas_cents=None,
+            saidas_cents=None,
+            sobra_cents=None,
+            pending_count=0,
+            categories=[],
+        )
+    view = month_service.get_month(con, month)
+    return YearMonth(
+        month=month,
+        state=view.state,
+        entradas_cents=view.flow.entradas_cents,
+        saidas_cents=view.flow.saidas_cents,
+        sobra_cents=view.flow.fluxo_cents,
+        pending_count=len(view.pending),
+        categories=_categories(view.categories, names),
+    )
+
+
+def _sum(months: list[YearMonth]) -> list[YearCategory]:
+    totals: dict[int | None, YearCategory] = {}
+    for item in (category for month in months for category in month.categories):
+        found = totals.setdefault(item.category_id, item.model_copy(update={"saidas_cents": 0}))
+        found.saidas_cents += item.saidas_cents
+    return sorted(totals.values(), key=lambda item: (-item.saidas_cents, item.category_id or 0))
+
+
+def _saved(con: sqlite3.Connection, year: int, through: date | None) -> int | None:
+    """O que entrou nos investimentos no ano, pelos movimentos do período e não pela diferença de
+    dois resumos: arquivar uma conta no meio do ano não é retirada (revisão I1)."""
+    if through is None:
+        return None
+    start = date(year, 1, 1)
+    accounts = [
+        account
+        for account in con.execute(
+            "SELECT id,custodian,archived_at FROM account WHERE kind='investimento'"
+            " AND opening_date<=?",
+            (through.isoformat(),),
+        )
+        if account["archived_at"] is None or _local(account["archived_at"]) >= start
+    ]
+    if not accounts:
+        return None
+    total = 0
+    for account in accounts:
+        entries = [
+            MovementEntry(
+                kind=MovementKind(row["kind"]),
+                amount_cents=row["amount_cents"],
+                posted_on=date.fromisoformat(row["posted_on"]),
+            )
+            for row in con.execute(
+                "SELECT kind,amount_cents,posted_on FROM investment_movement WHERE account_id=?",
+                (account["id"],),
+            )
+        ]
+        with numeric_errors():
+            result = guardado_cents(
+                entries, guardado_basis(account["custodian"]), since=start, until=through
+            )
+        if result.cents is None:
+            return None
+        total += result.cents
+    return total
+
+
+def _fixed_day(con: sqlite3.Connection) -> YearFixedDay | None:
+    by_day: dict[int, int] = defaultdict(int)
+    for bill in list_bills(con):
+        if bill.active:
+            by_day[bill.day_of_month] += bill.amount_cents
+    if not by_day:
+        return None
+    day = max(by_day, key=lambda key: (by_day[key], -key))
+    return YearFixedDay(day=day, amount_cents=by_day[day])
+
+
+def _largest(con: sqlite3.Connection, year: int, through: date | None) -> YearOutflow | None:
+    if through is None:
+        return None
+    row = con.execute(
+        "SELECT t.posted_on,t.description_original,t.amount_cents FROM [transaction] t"
+        " JOIN account a ON a.id=t.account_id"
+        " LEFT JOIN fixed_bill_link l ON l.transaction_id=t.id"
+        " WHERE t.voided_at IS NULL AND a.currency='BRL' AND t.kind='despesa'"
+        " AND t.review_state='revisado' AND l.transaction_id IS NULL"
+        " AND t.posted_on BETWEEN ? AND ? ORDER BY t.amount_cents,t.posted_on,t.id LIMIT 1",
+        (f"{year}-01-01", through.isoformat()),
+    ).fetchone()
+    if row is None:
+        return None
+    return YearOutflow(
+        on=row["posted_on"],
+        description=row["description_original"],
+        amount_cents=-row["amount_cents"],
+    )
+
+
+def _days(con: sqlite3.Connection, year: int, through: date | None) -> list[YearDay]:
+    first, last = date(year, 1, 1), date(year, 12, 31)
+    spent: dict[str, int] = defaultdict(int)
+    done: dict[date, int] = defaultdict(int)
+    habits: dict[str, int] = {}
+    if through is not None:
+        # Mesma base do calendário do mês: saídas revisadas, sem transferência, estorno devolve.
+        for row in con.execute(
+            "SELECT t.posted_on,sum(t.amount_cents) FROM [transaction] t"
+            " JOIN account a ON a.id=t.account_id WHERE t.voided_at IS NULL"
+            " AND a.currency='BRL' AND t.kind IN ('despesa','estorno')"
+            " AND t.review_state='revisado' AND t.posted_on BETWEEN ? AND ? GROUP BY t.posted_on",
+            (first.isoformat(), through.isoformat()),
+        ):
+            spent[row[0]] = -row[1]
+        for (value,) in con.execute(
+            "SELECT done_at FROM task WHERE state='feita' AND done_at IS NOT NULL"
+            " AND done_at>=? AND done_at<?",
+            ((first - timedelta(days=1)).isoformat(), (through + timedelta(days=2)).isoformat()),
+        ):
+            done[_local(value)] += 1
+        habits = dict(
+            con.execute(
+                "SELECT local_date,count(DISTINCT habit_id) FROM habit_record"
+                " WHERE result IN ('feito','minimo') AND local_date BETWEEN ? AND ?"
+                " GROUP BY local_date",
+                (first.isoformat(), through.isoformat()),
+            ).fetchall()
+        )
+    result = []
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        if through is None or day > through:
+            result.append(YearDay(date=day, saidas_cents=None, done_count=None, habit_count=None))
+            continue
+        key = day.isoformat()
+        result.append(
+            YearDay(
+                date=day,
+                saidas_cents=spent.get(key, 0),
+                done_count=done.get(day, 0),
+                habit_count=habits.get(key, 0),
+            )
+        )
+    return result
+
+
+def _events(con: sqlite3.Connection, year: int, through: date | None) -> list[YearEvent]:
+    if through is None:
+        return []
+    start, end = date(year, 1, 1), through
+    events: list[YearEvent] = []
+    for row in con.execute(
+        "SELECT i.title,i.completed_at,l.title AS list_title,l.domain FROM list_item i"
+        " JOIN finite_list l ON l.id=i.list_id"
+        " WHERE i.state='concluido' AND i.completed_at IS NOT NULL"
+    ):
+        on = _local(row["completed_at"])
+        if start <= on <= end:
+            events.append(
+                YearEvent(
+                    on=on,
+                    month=on.strftime("%Y-%m"),
+                    kind="item_lista",
+                    title=row["title"],
+                    domain=row["domain"],
+                    list_title=row["list_title"],
+                )
+            )
+    # Só a última parcela realizada encerra a compra; a previsão do mês não basta (revisão I2).
+    purchases = {
+        row["id"]: row
+        for row in con.execute(
+            "SELECT id,description,total_count FROM installment_purchase WHERE cancelled_at IS NULL"
+        )
+    }
+    for item in list_installments(con, f"{year}-01", end.strftime("%Y-%m")):
+        purchase = purchases.get(item.purchase_id)
+        if purchase is None or item.number != purchase["total_count"]:
+            continue
+        if item.source != "realizado":
+            continue
+        events.append(
+            YearEvent(
+                on=None,
+                month=item.expected_month,
+                kind="ultima_parcela",
+                title=purchase["description"],
+                amount_cents=item.obligation_cents,
+            )
+        )
+    for row in con.execute(
+        "SELECT g.title,max(e.happened_at) AS happened_at FROM goal g"
+        " JOIN goal_state_event e ON e.goal_id=g.id AND e.to_state='concluida'"
+        " WHERE g.state='concluida' GROUP BY g.id"
+    ):
+        on = _local(row["happened_at"])
+        if start <= on <= end:
+            events.append(
+                YearEvent(
+                    on=on, month=on.strftime("%Y-%m"), kind="meta_concluida", title=row["title"]
+                )
+            )
+    for row in con.execute(
+        "SELECT h.name,p.start_date FROM pause p JOIN habit h ON h.id=p.habit_id"
+        " WHERE p.start_date BETWEEN ? AND ?",
+        (start.isoformat(), end.isoformat()),
+    ):
+        on = date.fromisoformat(row["start_date"])
+        events.append(
+            YearEvent(on=on, month=on.strftime("%Y-%m"), kind="habito_pausado", title=row["name"])
+        )
+    # Parcela sem dia exato fica no começo do mês, antes dos fatos datados do mesmo mês.
+    return sorted(events, key=lambda e: (e.month, e.on or date.fromisoformat(f"{e.month}-01")))
+
+
+def _reviews(con: sqlite3.Connection, year: int, through: date | None) -> YearReviews:
+    first_monday = date(year, 1, 1) + timedelta(days=(7 - date(year, 1, 1).weekday()) % 7)
+    weeks = (
+        0 if through is None or through < first_monday else (through - first_monday).days // 7 + 1
+    )
+    done, short = con.execute(
+        "SELECT count(*),coalesce(sum(mode='curta'),0) FROM weekly_review"
+        " WHERE finished_at IS NOT NULL AND week_start BETWEEN ? AND ?",
+        (f"{year}-01-01", f"{year}-12-31"),
+    ).fetchone()
+    return YearReviews(done=done, short=short, weeks=weeks)
+
+
+def year_view(con: sqlite3.Connection, year: int, today: date) -> YearView:
+    check_year(year)
+    last = date(year, 12, 31)
+    through = None if today < date(year, 1, 1) else min(today, last)
+    days_left = (last - through).days if through else (last - date(year, 1, 1)).days + 1
+    names = _names(con)
+    months = [
+        _month(con, f"{year}-{number:02d}", through is None or number > through.month, names)
+        for number in range(1, 13)
+    ]
+    counted = through.month if through else 0
+    previous = [
+        _month(con, f"{year - 1}-{number:02d}", False, names) for number in range(1, counted + 1)
+    ]
+    blocks = [block for provider in list(_providers.values()) if (block := provider(con, year))]
+    now = datetime.now(UTC)
+    return YearView(
+        year=year,
+        today=today,
+        through=through,
+        days_left=days_left,
+        months=months,
+        categories=_sum(months),
+        previous_categories=_sum(previous),
+        previous_months=counted,
+        saved_cents=_saved(con, year, through),
+        fixed_day=_fixed_day(con),
+        largest_outflow=_largest(con, year, through),
+        days=_days(con, year, through),
+        events=_events(con, year, through),
+        reviews=_reviews(con, year, through),
+        rooms=[cached_summary(con, room, year, now=now) for room in ("reading", "gaming")],
+        blocks=blocks,
+    )

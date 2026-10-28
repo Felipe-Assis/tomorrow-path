@@ -1,0 +1,1 @@
+{"results":[{"id":"fake-pending","accountId":"fake-bank","date":"2026-10-18T03:00:00Z","description":"Loja exemplo","amount":-20,"currencyCode":"BRL","status":"PENDING","type":"DEBIT"},{"id":"fake-posted","accountId":"fake-bank","date":"2026-10-18T03:00:00Z","description":"Loja exemplo","amount":-20,"currencyCode":"BRL","status":"POSTED","type":"DEBIT"}],"next":null}

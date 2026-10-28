@@ -2,11 +2,25 @@
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[1]
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def is_loopback_url(value: str) -> bool:
+    try:
+        parts = urlsplit(value)
+        return (
+            parts.scheme in ("http", "https")
+            and parts.username is None
+            and parts.hostname in LOOPBACK_HOSTS
+        )
+    except ValueError:
+        return False
 
 
 class Settings(BaseSettings):
@@ -21,6 +35,11 @@ class Settings(BaseSettings):
     # WP 1.2: tamanho máximo do upload de importação (03 §8 "Arquivos").
     import_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
     weather_contact: str = Field(default="", max_length=200, pattern=r"^[\x20-\x7e]*$")
+    pluggy_client_id: str = Field(default="", max_length=200, pattern=r"^[\x20-\x7e]*$")
+
+    # X-7: servidor local do modelo (Ollama). Vazio = desligado; só loopback liga.
+    local_llm_url: str = ""
+    local_llm_model: str = Field(default="", max_length=100)
 
     @field_validator("app_db_path", "frontend_dist_path", mode="before")
     @classmethod
@@ -29,3 +48,9 @@ class Settings(BaseSettings):
         if text.startswith(("\\\\", "//")) or not Path(text).is_absolute():
             raise ValueError("O caminho precisa ser local e absoluto.")
         return value
+
+    @field_validator("local_llm_url", mode="after")
+    @classmethod
+    def loopback_only(cls, value: str) -> str:
+        # Endereço fora do PC fica desligado: nenhum lançamento sai da máquina (R09 G13).
+        return value if is_loopback_url(value) else ""

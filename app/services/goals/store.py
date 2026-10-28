@@ -315,6 +315,12 @@ def create_link(con: sqlite3.Connection, goal_id: int, body: m.LinkCreate) -> m.
                     goal_id,
                     portfolio_progress.Pair(account_id=body.account_id, asset_id=body.asset_id),
                 )
+                if body.role == "progresso":
+                    portfolio_progress.validate_full_link(
+                        con,
+                        portfolio_progress.Pair(account_id=body.account_id, asset_id=body.asset_id),
+                        body.fraction,
+                    )
             elif body.role == "progresso":
                 if body.kind not in ("lista", "item_lista") or plan["unit"] not in (
                     "item",
@@ -355,6 +361,11 @@ def create_link(con: sqlite3.Connection, goal_id: int, body: m.LinkCreate) -> m.
 def delete_link(con: sqlite3.Connection, goal_id: int, identifier: int) -> None:
     with write_tx(con):
         link = child(con, "goal_link", identifier, "goal_id", goal_id)
+        if link["kind"] == "investimento" and link["role"] == "progresso":
+            portfolio_progress.validate_unlink(
+                con,
+                portfolio_progress.Pair(account_id=link["account_id"], asset_id=link["asset_id"]),
+            )
         con.execute("DELETE FROM goal_link WHERE id=?", (identifier,))
         if link["kind"] == "investimento" and link["role"] == "progresso":
             portfolio_progress.select_source(con, goal_id)

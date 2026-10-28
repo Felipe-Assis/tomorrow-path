@@ -268,3 +268,15 @@ descreve acontece no app ainda.
 | Resumo das salas (Reading Room e Gaming Room) | O app lê o resumo v1 das duas salas (WP 3.5). O Hoje mostra o que está lendo e jogando, sem inventar horas de leitura. |
 | Envio pelo celular e fila offline | Ainda não existem (WPs 1.11 e 2.6, passo P-T). |
 
+## Onde o app já usa estes dados (fase 1, 28/10/2026, WP 1.19)
+
+| Assunto | Estado |
+|---|---|
+| Fatura do Nubank (fecha dia 24, vence dia 1), parcelas, limites e saídas por dia | No app: contas, fatura, parcelas e limites (WPs 1.1, 1.6 e 1.8), telas de Dinheiro (1.10) e calendário com o ciclo da fatura e as contas fixas (1.18). Os valores deste arquivo são só de exemplo e de teste. |
+| Revisão e fechamento de outubro | No app: Mês › Fechamento e Mês › Importação (WP 1.9b). Extrato e fatura entram só em OFX. CSV e PDF dos bancos ainda não são lidos (WPs 1.4 e 1.5 esperam os arquivos do passo T-1). |
+| Carteira de exemplo (Tesouro, B3, CDB, EUA, cripto) | No app: Dinheiro › Investimentos (WP 1.16) lê a posição, o guardado e o valor de hoje do banco, com origem e data. Os números da tabela D6 aparecem só nas fixtures e nos testes. |
+| B3 | Por arquivo: Relatório Consolidado mensal (WP 1.14) e Movimentação e Negociação do ano (X-1), em Dinheiro › Importar. |
+| OKX | Por arquivo (CSVs, WP 1.15) e pela API só de leitura (V-7, Ajustes › OKX). A chave fica no cofre. A primeira leitura real ainda não foi conferida pelo dono. |
+| Conta internacional do Inter (DriveWealth) | Por extrato em PDF (V-8) ou por saldo à mão. O PDF real ainda não foi conferido pelo dono. |
+| Cotações | Tiingo e PTAX de venda (V-9, Ajustes › Cotações), com Alpha Vantage como reserva. Sem chave ou sem rede, o valor mantém a última cotação, com a data. |
+| Integrações em Ajustes (D6) | No app: Integrações, Meu Pluggy, OKX e Cotações mostram o estado e a última leitura de cada fonte (WPs 1.17, V-1, V-7 e V-9). |

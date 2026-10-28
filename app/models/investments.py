@@ -45,6 +45,8 @@ def not_manual(source: PriceSource) -> PriceSource:
         raise ValueError("A fonte de cotação do ativo não pode ser manual.")
     if source is PriceSource.alpha_vantage:
         raise ValueError("A fonte de reserva é configurada em Cotações.")
+    if source is PriceSource.coingecko:
+        raise ValueError("A CoinGecko só cota moeda sem par na OKX, sem escolha do ativo.")
     return source
 
 
