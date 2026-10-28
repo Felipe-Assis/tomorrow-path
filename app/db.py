@@ -37,6 +37,7 @@ _MIGRATIONS = [
     (28, _PENDING / "quotes.sql"),
     (29, _PENDING / "pluggy.sql"),
     (30, _PENDING / "goal_fractions.sql"),
+    (31, _PENDING / "benchmarks.sql"),
 ]
 
 

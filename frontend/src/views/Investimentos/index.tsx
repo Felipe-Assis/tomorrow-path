@@ -13,6 +13,7 @@ import ManualBalance from "./ManualBalance";
 import InitialCost from "./InitialCost";
 import PortfolioGoal from "./PortfolioGoal";
 import Exchange from "./Exchange";
+import Benchmarks from "./Benchmarks";
 import { allocation, day, dollars, money, source, type Overview, type Position } from "./model";
 import "./Investimentos.css";
 
@@ -77,6 +78,7 @@ export default function Investimentos() {
           </li>)}</ul>
         </section>
         <PortfolioGoal settings={settings.data} settingsError={settings.isError} today={data.summary.as_of} />
+        <Benchmarks open={body => setDetail({ title: "Percentual ponderado pelo tempo", body })} />
         <section aria-labelledby="crypto-title"><h2 id="crypto-title">Cripto na OKX</h2>
           <h3>Na conta de trading</h3><PositionList positions={crypto.filter(p => p.parts.every(part => part.venue !== "earn" && part.situation !== "staking"))} data={data} />
           <h3>Em staking</h3><PositionList positions={crypto.filter(p => p.parts.every(part => part.venue === "earn" || part.situation === "staking"))} data={data} />

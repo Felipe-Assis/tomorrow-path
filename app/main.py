@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.band_watch import BandWatch
+from app.jobs.benchmarks import DailyBenchmarks
 from app.jobs.okx_sync import DailyOkx, open_client
 from app.jobs.prices import DailyPrices
 from app.jobs.queue import JobQueue
@@ -18,6 +19,7 @@ from app.routers.backups import router as backups_router
 from app.routers.exports import router as exports_router
 from app.routers.health import router
 from app.routers.imports import router as imports_router
+from app.routers.investment_benchmarks import router as investment_benchmarks_router
 from app.routers.investment_imports import router as investment_imports_router
 from app.routers.investments import router as investments_router
 from app.routers.jobs import router as jobs_router
@@ -61,6 +63,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         daily_okx.start()
         daily_prices = DailyPrices(jobs)
         daily_prices.start()
+        daily_benchmarks = DailyBenchmarks(jobs)
+        daily_benchmarks.start()
         band = BandWatch(config.app_db_path)
         band.start()
         try:
@@ -70,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             band.stop()
             daily_okx.stop()
             daily_prices.stop()
+            daily_benchmarks.stop()
             jobs.stop()
 
     app = FastAPI(
@@ -104,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(money_suggest_router)
     app.include_router(investments_router)
     app.include_router(investment_imports_router)
+    app.include_router(investment_benchmarks_router)
     app.include_router(time_habits.router)
     app.include_router(time_sleep.router)
     app.include_router(time_band_router)

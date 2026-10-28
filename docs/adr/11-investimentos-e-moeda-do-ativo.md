@@ -162,3 +162,32 @@ faltando, a meta não inventa progresso zero: mantém a última observação, co
 exige posição do par no mês consultado e no anterior; sem as duas, o guardado do mês é `null`
 ("sem dado"). Queda de preço nunca reduz o guardado. O alvo da reserva de emergência passou de uma coluna
 de Ajustes para a meta "Reserva de emergência".
+
+## Ajuste de 28/10/2026 (WP X-2)
+
+Decisões do coordenador durante a implementação:
+
+- CDI e IPCA vêm das séries SGS 12 (percentual diário) e 433 (percentual mensal),
+  desligadas por padrão. Depois de ligar em Ajustes › Cotações, um job consulta uma
+  vez por dia. Falha conserva as séries e a última leitura com data.
+- A comparação aplica todos os movimentos que compõem o guardado até o fim escolhido,
+  nas datas originais, inclusive os anteriores ao início do período do percentual.
+  B3 usa compras, vendas e vencimentos; OKX e EUA usam entradas de dinheiro e retiradas.
+  Rendimento e aplicação interna ficam fora. Real desconhecido ou histórico incompleto
+  deixa a comparação sem dado; nunca se converte remessa antiga pela PTAX de hoje.
+- CDI compõe somente taxas publicadas em `data do fluxo < data da taxa <= fim`.
+  IPCA aplica os meses posteriores ao mês do fluxo até o último mês publicado, sem
+  interpolação diária. A tela informa esse mês. O cálculo conserva Decimal e arredonda
+  só a soma final para centavos, com meio par.
+- O percentual ponderado pelo tempo fica no detalhe, com o nome escrito e sem
+  anualização. Antes de cada dia com fluxo usa-se a última foto de um dia anterior,
+  com até sete dias de idade. A comparação encadeia os períodos entre fluxos, somando
+  o dinheiro do fluxo à base do período seguinte. Também exige fotos de início e fim
+  com até sete dias; falta de valor ou base zero devolve nulo.
+- Esse percentual tem o rótulo “aproximado” e lista as datas das fotos. Uma foto de
+  fechamento anterior não mede o instante anterior ao fluxo; essa aproximação foi
+  autorizada para aproveitar as posições datadas existentes. Cotações e câmbio usam
+  `latest_price` e `fx_rate` da V-9, sem consulta de rede durante o GET.
+
+Os números de demonstração do draft não são um histórico diário reproduzível. Eles
+servem de exemplo visual; os testes financeiros usam fluxos e taxas sintéticos explícitos.
