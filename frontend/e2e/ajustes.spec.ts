@@ -574,6 +574,7 @@ test("sugestão de categoria ligada mostra endereço, modelo e que nada sai do P
   await expect(section).toContainText("http://127.0.0.1:11434");
   await expect(section).toContainText("modelo-sintetico");
   await expect(section).toContainText("Nada sai deste PC");
+});
 
 test("Cotações mostra a leitura atrasada no cartão de Integrações", async ({ page }) => {
   await page.route("**/api/settings", async route => {
