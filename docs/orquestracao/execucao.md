@@ -89,3 +89,5 @@ Pendências abertas:
 - Erro do orquestrador (28/10): um git reset --hard no main para desfazer um merge descartou edições não commitadas de relatórios em andamento (1.9b e V-1); os workers foram avisados para reescrever. Para desfazer merge, usar git revert ou commit dos relatórios antes.
 - Codex passou a abrir o aviso de atualização ao iniciar; a V-6 falhou duas vezes no despacho até escolher 'Skip until next version'. Se um worker Codex falhar em agent_readiness/dispatch_input, olhar o terminal antes de repetir.
 - V-3: Ano sem livros/jogos datados (contrato das salas só traz totais), sem viagem e sem camada Agenda; 'Tudo' usa só camadas com dado. Follow-up: ampliar o contrato hub-summary para itens datados.
+- Correção do orquestrador: a falha do fix-horarios-foco no main veio de rodar o e2e sem npm run build (dist antigo). Para repetir só o e2e no main, sempre reconstruir antes.
+- Follow-up da 1.19: Dinheiro > Importar diz que banco não entra por arquivo, mas Mês > Importação lê OFX; o link Revisar do Meu Pluggy leva a /dinheiro/importar em vez de Mês > Importação. Corrigir num WP pequeno.

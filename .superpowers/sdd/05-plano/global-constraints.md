@@ -41,6 +41,7 @@ Em vigor desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-resta
 - Configuração por `app/settings.py`, prefixo `TOMORROW_PATH_` (03 §3), uma chave nova por WP, com
   padrão e teste. Onde 04 ou 05 escrevem `TP_` (ex.: `TP_TAILSCALE_OWNER`), leia
   `TOMORROW_PATH_`.
+- Teste de upgrade de migração localiza a própria migração pelo nome e sobe até a versão anterior (`version = next(n for n, p in _MIGRATIONS if p.name == "x.sql")`), nunca supõe que ela é a última nem remove só ela da lista.
 - Não use `git stash`: ele é compartilhado entre todas as worktrees do repositório. Para guardar trabalho, faça commit na sua branch.
 - A máquina é compartilhada com outras sessões: não encerre processo que você não iniciou. Se a
   porta estiver presa por outra worktree, espere ou peça outra porta ao orquestrador.
