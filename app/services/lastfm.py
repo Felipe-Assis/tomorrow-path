@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.db import write_tx
 from app.services.rituals.year import YearBlock, register_year_block
 from core.integrations.lastfm import LastFm, LastFmError
 from core.time.capacity import FUSO
@@ -21,24 +22,35 @@ class LastFmStatus(BaseModel):
 
 
 def status(conn: sqlite3.Connection) -> LastFmStatus:
-    row = conn.execute("SELECT * FROM lastfm_config WHERE id=1").fetchone()
+    row = conn.execute(
+        "SELECT c.username,s.status,s.last_error_code,s.last_success_at FROM lastfm_config c,"
+        " integration_state s WHERE c.id=1 AND s.name='lastfm'"
+    ).fetchone()
     if row is None:
         return LastFmStatus(enabled=False)
     return LastFmStatus(
         enabled=True,
         username=row["username"],
         status=row["status"],
-        error_code=row["error_code"],
+        error_code=row["last_error_code"],
         last_success_at=row["last_success_at"],
     )
 
 
-def record_failure(conn: sqlite3.Connection, code: str) -> None:
-    with conn:
-        conn.execute(
-            "UPDATE lastfm_config SET status=?,error_code=? WHERE id=1",
-            ("precisa_entrar" if code == "unauthorized" else "atrasada", code),
-        )
+def _current(conn: sqlite3.Connection, connection: str) -> bool:
+    return (
+        conn.execute("SELECT 1 FROM lastfm_config WHERE connection=?", (connection,)).fetchone()
+        is not None
+    )
+
+
+def record_failure(conn: sqlite3.Connection, connection: str, code: str) -> None:
+    with write_tx(conn):
+        if _current(conn, connection):
+            conn.execute(
+                "UPDATE integration_state SET status=?,last_error_code=? WHERE name='lastfm'",
+                ("precisa_entrar" if code == "unauthorized" else "atrasada", code),
+            )
 
 
 def _years(conn: sqlite3.Connection, now: datetime) -> list[tuple[int, datetime]]:
@@ -54,7 +66,10 @@ def _years(conn: sqlite3.Connection, now: datetime) -> list[tuple[int, datetime]
     return result
 
 
-def sync(conn: sqlite3.Connection, lastfm: LastFm, username: str, *, now: datetime) -> None:
+def sync(
+    conn: sqlite3.Connection, lastfm: LastFm, username: str, connection: str, *, now: datetime
+) -> None:
+    """Grava só enquanto `connection` é a conexão atual; a consulta HTTP roda sem transação."""
     stamp = now.astimezone(UTC).isoformat()
     try:
         for year, end in _years(conn, now):
@@ -63,7 +78,9 @@ def sync(conn: sqlite3.Connection, lastfm: LastFm, username: str, *, now: dateti
             tracks = [
                 {"name": t.name, "artist": t.artist, "plays": t.plays} for t in summary.tracks
             ]
-            with conn:
+            with write_tx(conn):
+                if not _current(conn, connection):
+                    return
                 conn.execute(
                     "INSERT INTO lastfm_year(year,scrobbles,artists_json,tracks_json,fetched_at)"
                     " VALUES(?,?,?,?,?) ON CONFLICT(year) DO UPDATE SET"
@@ -72,19 +89,21 @@ def sync(conn: sqlite3.Connection, lastfm: LastFm, username: str, *, now: dateti
                     (year, summary.scrobbles, json.dumps(artists), json.dumps(tracks), stamp),
                 )
     except LastFmError as error:
-        record_failure(conn, error.code)
+        record_failure(conn, connection, error.code)
         return
-    with conn:
-        conn.execute(
-            "UPDATE lastfm_config SET status='ok',error_code=NULL,last_success_at=? WHERE id=1",
-            (stamp,),
-        )
+    with write_tx(conn):
+        if _current(conn, connection):
+            conn.execute(
+                "UPDATE integration_state SET status='ok',last_error_code=NULL,last_success_at=?"
+                " WHERE name='lastfm'",
+                (stamp,),
+            )
 
 
 def _year_block(conn: sqlite3.Connection, year: int) -> YearBlock | None:
-    config = conn.execute("SELECT status FROM lastfm_config WHERE id=1").fetchone()
+    config = conn.execute("SELECT status FROM integration_state WHERE name='lastfm'").fetchone()
     row = conn.execute("SELECT * FROM lastfm_year WHERE year=?", (year,)).fetchone()
-    if config is None or row is None:
+    if config is None or config["status"] == "desligada" or row is None:
         return None
     return YearBlock(
         key="lastfm",

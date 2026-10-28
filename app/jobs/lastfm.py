@@ -25,7 +25,9 @@ def open_client() -> Iterator[httpx.Client]:
 def make_work(app: FastAPI) -> Callable[[JobRun], None]:
     def work(job: JobRun) -> None:
         with closing(get_conn(job.path)) as conn:
-            config = conn.execute("SELECT username FROM lastfm_config WHERE id=1").fetchone()
+            config = conn.execute(
+                "SELECT username,connection FROM lastfm_config WHERE id=1"
+            ).fetchone()
             if config is None:
                 return
             try:
@@ -37,10 +39,14 @@ def make_work(app: FastAPI) -> Callable[[JobRun], None]:
                     raise LastFmError("unauthorized")
                 with app.state.lastfm_client_factory() as http:
                     service.sync(
-                        conn, LastFm(http, key), config["username"], now=app.state.lastfm_now()
+                        conn,
+                        LastFm(http, key),
+                        config["username"],
+                        config["connection"],
+                        now=app.state.lastfm_now(),
                     )
             except LastFmError as error:
-                service.record_failure(conn, error.code)
+                service.record_failure(conn, config["connection"], error.code)
 
     return work
 

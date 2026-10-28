@@ -1,6 +1,7 @@
 import asyncio
 import io
 import logging
+import threading
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -350,3 +351,72 @@ def test_migration_upgrade_creates_the_tables_off_by_default(tmp_path):
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("SELECT count(*) FROM lastfm_config").fetchone()[0] == 0
         assert conn.execute("SELECT count(*) FROM lastfm_year").fetchone()[0] == 0
+        state = conn.execute("SELECT status FROM integration_state WHERE name='lastfm'").fetchone()
+        assert state["status"] == "desligada"
+
+
+def gated(state, *, fail=False):
+    """Segura a primeira chamada HTTP até o teste liberar, para desconectar no meio da leitura."""
+    started, release = threading.Event(), threading.Event()
+    inner = state["handler"]
+
+    def handle(request):
+        started.set()
+        assert release.wait(10)
+        if fail:
+            raise httpx.ConnectError("sem rede")
+        return inner(request)
+
+    state["handler"] = handle
+    return started, release
+
+
+def lastfm_rows(db_path):
+    with closing(get_conn(db_path)) as con:
+        years = con.execute("SELECT year FROM lastfm_year").fetchall()
+        state = con.execute(
+            "SELECT status,last_success_at,last_error_code FROM integration_state"
+            " WHERE name='lastfm'"
+        ).fetchone()
+    return len(years), tuple(state)
+
+
+@pytest.mark.parametrize("fail", [False, True], ids=["resumo", "falha"])
+@pytest.mark.parametrize(
+    ("then", "username"),
+    [("desconectar", None), ("outra-conta", "outro-usuario"), ("mesmo-usuario", "usuario-teste")],
+)
+def test_a_read_started_before_disconnecting_never_touches_the_new_state(
+    injected, db_path, then, username, fail
+):
+    injected.put("/api/lastfm/credentials", headers=HEADERS, json=BODY)
+    started, release = gated(injected.state, fail=fail)
+    assert injected.post("/api/lastfm/sync", headers=HEADERS).status_code == 202
+    assert started.wait(10)
+    injected.delete("/api/lastfm/credentials", headers=HEADERS)
+    if username:
+        injected.put(
+            "/api/lastfm/credentials", headers=HEADERS, json={**BODY, "username": username}
+        )
+    release.set()
+    injected.app.state.jobs.join()
+    assert lastfm_rows(db_path) == (0, ("atrasada" if username else "desligada", None, None))
+    assert [b["key"] for b in year_view(injected)["blocks"]] == []
+
+
+def test_lastfm_has_a_row_in_the_common_integration_state(injected):
+    def entry():
+        found = [i for i in injected.get("/api/settings").json()["integrations"]]
+        return next(i for i in found if i["name"] == "lastfm")
+
+    assert entry()["status"] == "desligada"
+    injected.put("/api/lastfm/credentials", headers=HEADERS, json=BODY)
+    assert entry()["status"] == "atrasada"
+    sync(injected)
+    assert entry()["status"] == "ok"
+    assert entry()["last_success_at"].startswith("2026-10-28")
+    injected.state["handler"] = handler(name="invalid_key.json")
+    sync(injected)
+    assert (entry()["status"], entry()["last_error_code"]) == ("precisa_entrar", "unauthorized")
+    injected.delete("/api/lastfm/credentials", headers=HEADERS)
+    assert (entry()["status"], entry()["last_success_at"]) == ("desligada", None)

@@ -1,4 +1,5 @@
 import re
+import secrets
 
 import keyring
 from fastapi import APIRouter, Request, Response
@@ -50,7 +51,14 @@ def connect(body: Credentials, conn: Db, response: Response) -> LastFmStatus:
             try:
                 keyring.set_password("tomorrowpath", VAULT_NAME, body.api_key.get_secret_value())
                 stored = True
-                conn.execute("INSERT INTO lastfm_config(id,username) VALUES(1,?)", (body.username,))
+                conn.execute(
+                    "INSERT INTO lastfm_config(id,username,connection) VALUES(1,?,?)",
+                    (body.username, secrets.token_hex(8)),
+                )
+                conn.execute(
+                    "UPDATE integration_state SET status='atrasada',last_success_at=NULL,"
+                    "last_error_code=NULL WHERE name='lastfm'"
+                )
             except Exception:
                 if stored:
                     try:
@@ -73,6 +81,10 @@ def disconnect(conn: Db, response: Response) -> LastFmStatus:
     with write_tx(conn):
         conn.execute("DELETE FROM lastfm_config")
         conn.execute("DELETE FROM lastfm_year")
+        conn.execute(
+            "UPDATE integration_state SET status='desligada',last_success_at=NULL,"
+            "last_error_code=NULL WHERE name='lastfm'"
+        )
     try:
         if keyring.get_password("tomorrowpath", VAULT_NAME) is not None:
             keyring.delete_password("tomorrowpath", VAULT_NAME)

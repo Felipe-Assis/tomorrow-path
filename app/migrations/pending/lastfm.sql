@@ -1,11 +1,11 @@
 -- X-9: Last.fm só leitura. A chave fica no cofre (`lastfm.api_key`); aqui entram o usuário público,
--- o estado da última leitura e um resumo por ano. Sem linha em `lastfm_config` a fonte está desligada.
+-- um resumo por ano e, em `integration_state`, o estado da última leitura como nas outras integrações.
+-- Sem linha em `lastfm_config` a fonte está desligada. `connection` muda a cada conexão, mesmo com o
+-- mesmo usuário: uma leitura iniciada antes de desconectar não grava nada na conexão seguinte.
 CREATE TABLE lastfm_config (
     id INTEGER PRIMARY KEY CHECK (id=1),
     username TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'atrasada' CHECK (status IN ('ok','atrasada','precisa_entrar')),
-    last_success_at TEXT,
-    error_code TEXT CHECK (error_code IS NULL OR error_code IN ('unavailable','unauthorized','invalid_response'))
+    connection TEXT NOT NULL
 );
 CREATE TABLE lastfm_year (
     year INTEGER PRIMARY KEY CHECK (year BETWEEN 2000 AND 2100),
@@ -14,3 +14,4 @@ CREATE TABLE lastfm_year (
     tracks_json TEXT NOT NULL CHECK (json_valid(tracks_json)),
     fetched_at TEXT NOT NULL
 );
+INSERT INTO integration_state(name,status) VALUES ('lastfm','desligada');
