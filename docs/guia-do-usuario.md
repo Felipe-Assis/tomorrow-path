@@ -5,7 +5,8 @@ Como usar o que já está pronto. O app abre em `http://127.0.0.1:8792` (como in
 chaves ficam no cofre do Windows.
 
 Este guia cobre o dinheiro (importar, revisar e fechar o mês, investimentos), o tempo (Hoje, Semana, hábitos,
-horários e céu), as metas e as salas.
+horários, sono e céu), o Ano, as metas, as salas e a ligação com o Claude (ferramentas de leitura e revisão
+agendada). Os passos que só você pode fazer estão em "Passos que dependem de você".
 
 ## O que ainda não existe
 
@@ -19,6 +20,24 @@ Quatro coisas do plano ainda não estão no app. Ele funciona sem elas, e cada u
 | Celular (PWA pelo Tailscale) e fila offline | O app só abre no PC. O envio de arquivo pelo celular também espera isso. | Você instala o Tailscale no PC e no celular (passo P-T, em [dev/celular.md](dev/celular.md)). Depois vêm a instalação no celular e a fila para quando o PC estiver desligado. |
 
 Quando cada uma entrar, este guia ganha a seção dela.
+
+## Passos que dependem de você
+
+O app já tem tudo isto pronto, mas nada disto foi feito ainda na sua conta. Cada item diz o que ele destrava.
+Nenhum é obrigatório: sem eles, o app mostra "sem dado" ou "sem atualização" em vez de inventar número.
+
+| Passo | O que destrava | Como |
+|---|---|---|
+| Chave da OKX | Saldos e rendimentos todo dia, sem baixar CSV | Crie na OKX uma chave só de leitura (sem Trade e sem Withdraw). Em Ajustes › OKX, cole a chave, o segredo e a passphrase. Depois apague essas linhas do `.env`. O app recusa uma chave que não seja exatamente `read_only`. Se um dia deixar de usar o app, apague a chave na OKX. |
+| Chave do Tiingo | Cotação dos ativos americanos | Crie a chave grátis em tiingo.com e cole em Ajustes › Cotações. Depois apague a linha do `.env`. A PTAX não precisa de chave. |
+| Chave do Last.fm | Músicas mais ouvidas no Ano | Crie a chave em last.fm/api/account/create e cole em Ajustes › Last.fm, com o seu usuário. |
+| Os 12 extratos da DriveWealth | Posição e dividendos dos EUA mês a mês | Baixe pelo app do Inter os extratos mensais em PDF dos últimos 12 meses. Importe um por vez em Dinheiro › Importar. Só o de setembro de 2026 foi visto até agora, então um mês com compra, venda ou remessa pode trazer um tipo de linha que o app ainda não conhece; ele aparece na prévia, sem importar. |
+| Gadgetbridge com Syncthing | Hora de dormir e de acordar sem digitar | Veja "Sono pela pulseira". |
+| Login do Claude da automação | Rascunho da revisão da semana e do mês | Veja "Revisão agendada pelo Claude". |
+| Tarefa no Agendador do Windows | A revisão rodar sozinha | Veja "Revisão agendada pelo Claude" e [dev/automacao.md](dev/automacao.md). |
+
+Até esses passos, três conferências ficam abertas: a primeira leitura real da OKX, o primeiro PDF real da
+DriveWealth e o sinal do cartão no Meu Pluggy.
 
 ## Fechar o mês, passo a passo
 
@@ -59,6 +78,8 @@ Fechamento e Importação.
    categoria. Corrija a categoria quando precisar e use "Marcar como revisado", ou "Pular por agora". Ao
    corrigir, o app oferece criar uma regra e mostra quantos lançamentos ela alcança. Em Mês › Importação, o
    botão "Confirmar os N com categoria por regra" confirma de uma vez os que as regras já categorizaram.
+   Se você rodar um modelo local (veja "Sugestão de categoria por um modelo local"), um lançamento sem
+   categoria e sem regra ganha o botão "Sugerir categoria".
 
 5. **Confira o que não é gasto.** Pagamento de fatura e transferência entre contas suas não entram nas saídas.
    O pagamento da fatura é uma transferência, e as compras do cartão já estão na própria fatura. Estorno
@@ -68,7 +89,11 @@ Fechamento e Importação.
 6. **Veja o fechamento.** Em Mês › Fechamento, a manchete diz quanto sobrou no mês ("Sobram R$ 2.529,65 em
    outubro."), com entradas, saídas, categorias e limites. A barra de cada categoria que passou do limite
    mostra o excesso em texto. O que ainda falta (lançamento sem categoria, fatura sem conferir, prévia aberta)
-   aparece na lista "Falta no mês", e o botão de fechar só funciona quando ela está vazia.
+   aparece na lista "Falta no mês", e o botão de fechar só funciona quando ela está vazia. Os alertas ficam
+nessa mesma tela, uma linha cada, e não impedem o fechamento: "Netflix cobrou duas vezes R$ 44,90, em 05/10 e
+07/10." (mesma conta, mesmo valor, até 3 dias de distância) e "Netflix subiu de R$ 39,90 para R$ 44,90." (uma
+cobrança no mês, igual nos dois meses anteriores, e maior agora). Parcela, estorno e transferência não geram
+alerta. Ao fechar, os alertas entram na foto do mês e só mudam se você reabrir.
 
 7. **Feche o mês.** O botão "Fechar outubro" (o nome muda com o mês) confere as contas e as faturas listadas e
    grava o fechamento. Os números do mês passam a vir dessa foto e não mudam mais, nem quando você importa
@@ -152,8 +177,24 @@ como estimado. Sem o extrato, "Informar saldo" guarda o saldo em dólar e a PTAX
 cofre. A PTAX de venda, do Banco Central, não precisa de chave. O Alpha Vantage pode entrar como reserva. Fim de
 semana não tem pregão nem PTAX, então vale o último dia útil, sempre com a data.
 
+**CDI e inflação.** Em Ajustes › Cotações você pode ligar "CDI e inflação" (vem desligado). O app busca as
+séries do Banco Central uma vez por dia. No detalhe de um investimento, "Comparado com o CDI e a inflação" diz
+quanto os mesmos aportes e retiradas teriam rendido no CDI e quanto precisariam render para acompanhar o IPCA.
+Cada aporte conta na data em que aconteceu. O IPCA vai até o último mês publicado, e a tela diz qual. Se faltar
+dado (aporte em real sem valor, histórico incompleto), a comparação fica "sem dado". O percentual ponderado
+pelo tempo aparece só no detalhe, escrito por extenso, sem anualizar, com o rótulo "aproximado" e as datas das
+fotos usadas.
+
+**Moeda que a OKX não cota.** Para uma moeda sem par em reais nem em USDT na OKX, o app busca o preço na
+CoinGecko (sem chave, uma vez por dia). O preço aparece como estimado e com o aviso "Powered by CoinGecko". Se
+o símbolo servir a mais de uma moeda, o app não grava preço e avisa em Ajustes › Cotações.
+
+**Uma conta ou ativo dividido entre metas.** Em Investimentos, o mesmo ativo pode alimentar mais de uma meta
+(a reserva e uma viagem, por exemplo). Você dá um percentual a cada meta e a soma precisa ser 100%. Os centavos
+são repartidos sem sobra nem falta, e o guardado de cada meta é a sua parte.
+
 **Reserva de emergência.** Em Metas, a reserva se liga aos investimentos (veja "Reserva de emergência ligada
-aos investimentos"). A meta também pode ser dividida entre mais de uma fonte.
+aos investimentos").
 
 ## Banco pelo Meu Pluggy (opcional)
 
@@ -186,7 +227,9 @@ desfazer a escolha.
 
 **Encerrar o dia.** Depois do fim da janela, o próximo passo vira "Encerrar o dia". A tela mostra o que ficou
 aberto e você decide, tarefa por tarefa: amanhã, outro dia ou deixar de lado. Uma linha de diário é opcional.
-Tudo é aplicado de uma vez. Se alguma tarefa mudou enquanto você decidia, nada é aplicado pela metade. Um
+Antes disso, "Como foi o dia" tem três botões: Leve, Normal e Pesado. Um toque grava, e tocar de novo na
+opção marcada apaga. É uma categoria, sem nota nem média, e nada cobra você. Você pode mudar depois de
+encerrar. Tudo é aplicado de uma vez. Se alguma tarefa mudou enquanto você decidia, nada é aplicado pela metade. Um
 dia encerrado pode ser reaberto. As tarefas que você não mexeu depois voltam ao que eram, e a tela lista as
 que ficaram como estavam.
 
@@ -246,6 +289,33 @@ base das contas do Hoje e da Semana.
 
 Os horários de sono não saem do PC e não ficam no navegador.
 
+## Sono pela pulseira (Gadgetbridge)
+
+Com uma Xiaomi Smart Band 8, 9 ou 10, o Gadgetbridge (app livre de Android) pode preencher a hora de deitar e a
+de acordar sozinho. O celular exporta o banco do Gadgetbridge, o Syncthing leva a pasta ao PC e o TomorrowPath
+lê uma cópia, só para leitura. **Isto ainda não foi montado na sua conta.** Os passos são seus:
+
+1. Instale o Gadgetbridge e o Syncthing-Fork (F-Droid) no celular, e o Syncthing no PC.
+2. Tire a chave da pulseira no Mi Fitness, desinstale o Mi Fitness e pareie a pulseira no Gadgetbridge. Não
+   desfaça o pareamento no Mi Fitness antes de tirar a chave: ela deixa de valer.
+3. No Gadgetbridge, ligue a busca de dados ao desbloquear o celular e a exportação automática do **banco**
+   para uma pasta (por exemplo `Gadgetbridge-export`).
+4. No Syncthing, compartilhe essa pasta só no sentido celular para PC, para uma pasta fora do repositório e fora
+   de qualquer nuvem.
+5. Em Ajustes › Pulseira, informe o caminho completo dessa pasta no PC (o arquivo se chama `Gadgetbridge`, sem
+   extensão) e, se houver mais de um aparelho, escolha qual usar.
+
+Depois disso, o app lê ao abrir e a cada hora. Cada noite com 3 h ou mais vira um registro de sono na data em
+que você acordou; sessões menores são cochilos e ficam fora. O registro à mão vence o da pulseira. "Ler agora"
+força a leitura e "Desfazer a última leitura" apaga só as noites daquele lote. Se a pasta sumir ou o arquivo
+mudar de formato, o app mantém as noites que já tem e diz "sem atualização desde" a data, sem apagar nada. As
+unidades do arquivo (minutos e milissegundos) vêm da documentação do Gadgetbridge e ainda não foram conferidas
+com um arquivo real.
+
+Em Ajustes › Pulseira, "Passos e frequência cardíaca de repouso" vem desligado. Ligado, o app guarda um número
+por dia (dias anteriores a hoje), mostra a média na Semana e um bloco no Ano, sem meta, cor ou alerta. Desligar
+apaga esses números; ligar de novo lê o arquivo outra vez. Zero vira "sem medida".
+
 ## Céu e clima
 
 O fundo do Hoje é um céu que segue a hora: sol e lua são calculados neste PC para o Rio de Janeiro, sem
@@ -283,6 +353,12 @@ Uma lista finita (filmes, séries, cursos) tem itens que passam por "quero", "em
 "desisti". O percentual é concluídos sobre o total. Quem desistiu continua no total e aparece à parte. Se
 você tirar um item, o app avisa que o total muda e pede confirmação.
 
+**Importar de um arquivo.** Em uma lista de filmes ou séries, "Importar de um arquivo" lê o CSV exportado do
+Letterboxd, do IMDb ou do Trakt (até 5.000 linhas). Linha com data de visto ou nota entra como concluída; as
+outras entram como "quero" ou como você escolher. Importar de novo não duplica nem desfaz o que você mudou.
+Itens do mesmo filme vindos de sites diferentes não se juntam. O layout do Trakt é suposição nossa (ele não
+tem exportação oficial) e ainda precisa ser conferido com um arquivo real. Lista de cursos não aceita importação.
+
 ### Meta de leitura e de jogo
 
 Uma meta em livros, páginas, jogos ou minutos de jogo, com início e prazo no mesmo ano, pode contar pelo
@@ -317,6 +393,80 @@ uma: o que você está lendo ou jogando e os números do ano. Os mesmos itens ap
 - Horas de leitura do Reading Room não são medidas e vêm como "sem dado". As horas de jogo são medidas.
 - Cada sala precisa estar na versão que publica o resumo para o app lê-lo. Versão que o app não conhece
   aparece como "sala com versão incompatível".
+
+## Ano
+
+O Ano (tecla `4`) é um almanaque com quatro visões na URL: **Meses**, **Dias**, **Dinheiro** e **Prateleira**.
+Ele usa só o que o app já tem, sem pedir dado novo.
+
+- **Meses.** Cada mês até hoje, com a sobra, o céu da estação e os acontecimentos. Mês fechado vem da foto do
+  fechamento e não muda. Mês aberto é calculado na hora. Mês sem lançamento fica "sem dado", nunca zero.
+- **Dias.** Uma célula por dia, em camadas: Gastos, Agenda, Feito, Hábitos e Tudo. Há também a tabela
+  equivalente. A camada Agenda espera a conexão com o Google.
+- **Dinheiro.** Categorias do ano, saídas por mês, o guardado de 2026 e o que mudou desde o ano anterior,
+  contado com o mesmo número de meses.
+- **Prateleira.** O que tem data: itens de lista concluídos, última parcela, meta concluída, hábito pausado,
+  e o resumo das duas salas (que só trazem totais, sem livros ou jogos por data).
+
+Outros blocos aparecem aqui quando a fonte está ligada: "Como foram os dias" (humor, só se houver registro no
+ano), a média de passos e de frequência de repouso (pulseira, se ligada) e as músicas mais ouvidas (Last.fm).
+
+## Last.fm
+
+Em Ajustes › Last.fm você informa o seu usuário público e cola a chave da API (guardada no cofre do Windows).
+O app busca uma vez por dia os artistas e as faixas mais ouvidos do ano, e relê o ano anterior uma vez depois
+da virada. Aparece no Ano como "Artistas mais ouvidos" e "Faixas mais ouvidas". Sem rede ou com a chave
+recusada, o último resumo continua na tela, com a data. Para trocar a chave, desconecte primeiro; desconectar
+apaga o resumo guardado.
+
+## Sugestão de categoria por um modelo local
+
+Opcional e desligada. Se você roda o Ollama neste PC, aponte `TOMORROW_PATH_LOCAL_LLM_URL` (só endereço local) e
+`TOMORROW_PATH_LOCAL_LLM_MODEL` no `.env`. Ajustes › Sugestão de categoria mostra se está ligada. Então um
+lançamento sem categoria e sem regra ganha "Sugerir categoria": só o texto do lançamento e os nomes das
+categorias vão ao modelo, nunca valor, conta ou data. A resposta aparece como "Sugestão do modelo local: X.
+Nada foi salvo." e "Usar X" só preenche o campo; salvar continua no botão da revisão. Um modelo "cloud" é
+recusado.
+
+## Claude (ferramentas de leitura)
+
+O app oferece ao Claude um servidor MCP **somente leitura**, desligado por padrão. Quando o Claude usa uma
+ferramenta, a resposta dela vai para a Anthropic junto com a conversa. Antes de ligar, confira em claude.ai que
+o uso das conversas para treino está desligado.
+
+1. Em Ajustes › Claude (MCP), ligue "Deixar o Claude ler o TomorrowPath".
+2. Copie o comando de "Configurar no Claude Code" e rode no PowerShell. Ele registra o servidor para o seu
+   usuário, com o caminho desta instalação.
+3. No Claude, pergunte, por exemplo, "quanto gastei com restaurante em outubro?".
+
+São 13 ferramentas de leitura (agenda do dia, tarefas, gastos por categoria, lançamentos, fatura, parcelas,
+fluxo do mês, metas, hábitos, salas, ficha da semana, ficha do mês e agenda da semana). Nenhuma escreve. Ficam
+de fora o sono, os passos, o humor, o Pluggy, o Last.fm, o diário, as chaves, os números de conta e os
+arquivos importados. A descrição dos lançamentos sai mascarada. O app guarda um registro mensal de cada
+chamada (qual ferramenta, período, tamanho e duração, sem o conteúdo) e apaga os de mais de 12 meses.
+
+## Revisão agendada pelo Claude
+
+Domingo às 08:00 para a semana e dia 1 às 08:00 para o mês, o Agendador do Windows pode rodar o Claude Code
+com a sua assinatura para preparar um **rascunho** da revisão. O Claude só vê o servidor MCP do TomorrowPath e
+não escreve nada: ele devolve um arquivo que o app confere. Se o PC estava desligado, a revisão é preparada uns
+10 minutos depois de você ligar. **Isto ainda não foi ligado na sua conta.** Os passos são seus:
+
+1. Em Ajustes › Revisão agendada, ligue "Preparar as revisões da semana e do mês".
+2. Rode no PowerShell o comando de "Entrar na conta do Claude". Ele usa uma pasta de configuração só da
+   automação e abre o login da sua assinatura.
+3. Rode o comando de "Criar a tarefa no Agendador". Ele cria a tarefa `\TomorrowPath\Revisoes` com dois
+   gatilhos (todo dia às 08:00 e no logon, com 3 minutos de espera), sem senha guardada. O app nunca cria a
+   tarefa sozinho.
+4. Use "Testar agora" para conferir.
+
+O que aparece depois: na Semana (fase Rever) e em Mês › Fechamento, um rascunho com os números conferidos
+contra o app. Número que não bate, ou dígito fora dos marcadores, invalida o rascunho. "Usar como ponto de
+partida" é uma escolha sua: o texto vai para o campo da revisão, e só o fluxo normal da revisão o salva.
+Sugestões com ação apenas abrem Tarefas ou Hábitos. Se o rascunho atrasar, a tela mostra "Preparar agora".
+Falha (sem internet, limite de uso, login vencido) conta uma tentativa; depois de três, só pelo botão. O app
+não usa chave de API: se existir `ANTHROPIC_API_KEY` no ambiente, a execução é bloqueada. Detalhes técnicos em
+[dev/automacao.md](dev/automacao.md).
 
 ## Se algo parecer errado
 
