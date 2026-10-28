@@ -22,7 +22,9 @@ export function decimalInput(value: string, places: number): string | null {
 export function dollars(value: string | null): string {
   if (value === null) return "sem dado";
   const [integer, fraction = ""] = value.split(".");
-  return `US$\u00a0${BigInt(integer).toLocaleString("pt-BR")},${fraction.padEnd(2, "0")}`;
+  const whole = BigInt(integer);
+  const signed = integer.startsWith("-") && whole === 0n ? "-0" : whole.toLocaleString("pt-BR");
+  return `US$\u00a0${signed},${fraction.padEnd(2, "0")}`;
 }
 
 export function day(iso: string, today: string): string {
