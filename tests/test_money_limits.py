@@ -186,8 +186,7 @@ def test_expense_only_and_closed_month(client, db_path):
     cat = category(client)
     assert put_limit(client, cat, 100).status_code == 200
     with closing(get_conn(db_path)) as con, con:
-        con.execute("CREATE TABLE month_close(month TEXT PRIMARY KEY, state TEXT)")
-        con.execute("INSERT INTO month_close VALUES('2026-10','fechado')")
+        con.execute("INSERT INTO month_close(month,state) VALUES('2026-10','fechado')")
     assert put_limit(client, cat, 200, 1).status_code == 409
     assert (
         client.delete(

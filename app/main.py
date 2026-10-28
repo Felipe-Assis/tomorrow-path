@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 
 from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
+from app.jobs.band_watch import BandWatch
 from app.jobs.queue import JobQueue
 from app.routers import goals, goals_fit, goals_portfolio, lists, pauses, time_habits, time_sleep
 from app.routers.backups import router as backups_router
@@ -24,10 +25,12 @@ from app.routers.money_rules import router as money_rules_router
 from app.routers.money_transfers import router as money_transfers_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
+from app.routers.rituals_month import router as rituals_month_router
 from app.routers.rituals_week import router as rituals_week_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
 from app.routers.settings import router as settings_router
+from app.routers.time_band import router as time_band_router
 from app.routers.time_tasks import router as tasks_router
 from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
@@ -43,9 +46,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         jobs = JobQueue(config.app_db_path)
         app.state.jobs = jobs
         jobs.start()
+        band = BandWatch(config.app_db_path)
+        band.start()
         try:
             yield
         finally:
+            band.stop()
             jobs.stop()
 
     app = FastAPI(
@@ -78,7 +84,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(investment_imports_router)
     app.include_router(time_habits.router)
     app.include_router(time_sleep.router)
+    app.include_router(time_band_router)
     app.include_router(rituals_day_router)
+    app.include_router(rituals_month_router)
     app.include_router(rituals_week_router)
     app.include_router(pauses.router)
     app.include_router(goals.router)
