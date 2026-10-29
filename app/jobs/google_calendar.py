@@ -12,8 +12,9 @@ from fastapi import FastAPI
 
 from app.db import get_conn, write_tx
 from app.oauth import GoogleOAuth
-from app.services.time import calendar
+from app.services.time import calendar, google_tasks
 from core.integrations.google_calendar import EVENTS_SCOPE, SCOPES, GoogleCalendar, GoogleError
+from core.integrations.google_tasks import TASKS_SCOPE
 from core.integrations.secrets import Secrets
 
 
@@ -70,11 +71,25 @@ class GoogleRuntime:
         except Exception:
             raise GoogleError("vault") from None
 
-    def begin(self):
+    def begin(self, *, extra_scopes: list[str] | None = None):
         old = self.app.state.google_oauth
         if old:
             old.close()
         with self.lock:
+            with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+                connection = conn.execute("SELECT scopes FROM calendar_connection").fetchone()
+                config = conn.execute(
+                    "SELECT enabled FROM google_tasks_config WHERE id=1"
+                ).fetchone()
+            requested_extras = list(
+                dict.fromkeys(
+                    [
+                        *(json.loads(connection["scopes"]) if connection else []),
+                        *(extra_scopes or []),
+                    ]
+                )
+            )
+            enable_tasks = TASKS_SCOPE in (extra_scopes or []) or bool(config and config["enabled"])
             self.revision += 1
             revision = self.revision
 
@@ -84,12 +99,19 @@ class GoogleRuntime:
                         raise GoogleError("expired_login")
                     with self.client(publish=False) as client:
                         token = client.exchange(code, verifier, redirect)
-                        granted = set(str(token.get("scope", "")).split()) & set(SCOPES)
+                        granted = set(str(token.get("scope", "")).split()) & set(
+                            [*SCOPES, *requested_extras]
+                        )
                         if EVENTS_SCOPE not in granted:
                             raise GoogleError("forbidden")
                         refresh = token.get("refresh_token")
                         if not isinstance(refresh, str) or not refresh:
                             raise GoogleError("unauthorized")
+                        tasks_account = (
+                            google_tasks.account_key(client, granted)
+                            if enable_tasks and TASKS_SCOPE in granted
+                            else None
+                        )
                         previous = client.refresh_token
                         try:
                             with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
@@ -117,6 +139,13 @@ class GoogleRuntime:
                                     "INSERT INTO calendar_connection(id,scopes) VALUES(1,?)",
                                     (json.dumps(sorted(granted)),),
                                 )
+                                if tasks_account:
+                                    conn.execute(
+                                        "INSERT INTO google_tasks_config"
+                                        "(id,connection_id,account_key,enabled) "
+                                        "VALUES(1,1,?,1)",
+                                        (tasks_account,),
+                                    )
                                 conn.execute(
                                     "UPDATE integration_state SET status='atrasada',"
                                     "last_success_at=NULL,"
@@ -161,7 +190,7 @@ class GoogleRuntime:
                 cid = self.vault.get("google.client_id")
                 if not cid or not self.configured():
                     raise GoogleError("not_configured")
-                return flow.start(cid)
+                return flow.start(cid, extra_scopes=requested_extras)
             except GoogleError:
                 raise
             except Exception:

@@ -141,6 +141,7 @@ export default function TasksView() {
         {query.data.items.map((task) => <li key={task.id} className="tasks__item" id={`task-${task.id}`} tabIndex={-1}>
           <div className="tasks__summary"><h2>{task.title}</h2><span className="tasks__state"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d={task.state === "feita" ? "m7 12 3 3 7-7" : task.state === "largada" ? "M9 8v8M15 8v8" : "M12 7v5l3 2"} /></svg>{states[task.state]}</span></div>
           <dl className="tasks__facts">
+            {task.source === "google_tasks" && <div><dt>Origem</dt><dd>Google Tasks</dd></div>}
             <div><dt>Planejada para</dt><dd>{task.planned_on ? formatDate(task.planned_on) : "Sem data"}</dd></div>
             <div><dt>Vencimento</dt><dd>{task.due_on ? formatDate(task.due_on) : "Sem data"}</dd></div>
             <div><dt>Quanto tempo</dt><dd>{task.estimate_min === null ? "Não sei" : formatMinutes(task.estimate_min)}</dd></div>
