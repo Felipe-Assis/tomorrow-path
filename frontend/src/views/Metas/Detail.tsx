@@ -11,6 +11,7 @@ import Button, { ButtonLink } from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
+import Propostas from "../Propostas";
 import { goalKeys, lastEvent, useAreas, useGoal, useGoals, useHistory, useWeekFit } from "./api";
 import DocTitle from "./DocTitle";
 import GoalForm, { parseNumber } from "./GoalForm";
@@ -258,6 +259,7 @@ function GoalDetailView({ id }: { id: number }) {
         </div>
       </section>
       {!narrow && nextStep}
+      <Propostas kind="partes_da_meta" goalId={id} />
       <div className="apoio">
         {now && (
           <section className="apoio__item reading-now" aria-labelledby="agora">

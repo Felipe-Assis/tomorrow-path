@@ -246,6 +246,9 @@ def test_secret_never_reaches_db_export_log_api_or_mcp(injected, db_path, tmp_pa
         )
     assert "Artista Um" in exported_text
     api = response.text + injected.get("/api/lastfm").text + injected.get("/api/settings").text
+    from tests.mcp.proposal_args import proposal_arguments
+
+    proposal_args = proposal_arguments(db_path)
 
     async def outputs():
         collected = []
@@ -257,7 +260,7 @@ def test_secret_never_reaches_db_export_log_api_or_mcp(injected, db_path, tmp_pa
                     if "mes" in fields
                     else ({"inicio": "2026-10-19"} if "inicio" in fields else {})
                 )
-                result = await mcp.call_tool(tool.name, args)
+                result = await mcp.call_tool(tool.name, proposal_args.get(tool.name, args))
                 assert not result.is_error, tool.name
                 collected.append(result.model_dump_json())
         return "\n".join(collected)

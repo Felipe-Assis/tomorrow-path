@@ -83,6 +83,9 @@ def test_okx_secrets_never_reach_mcp_tools(injected, db_path, tmp_path, caplog):
         conn.execute("UPDATE settings SET mcp_enabled=1")
 
     async def check_tools():
+        from tests.mcp.proposal_args import proposal_arguments
+
+        proposal_args = proposal_arguments(db_path)
         outputs = []
         async with Client(
             create_server(db_path, tmp_path / "mcp-audit", now=lambda: NOW)
@@ -94,7 +97,7 @@ def test_okx_secrets_never_reach_mcp_tools(injected, db_path, tmp_path, caplog):
                     if "mes" in fields
                     else ({"inicio": "2026-10-19"} if "inicio" in fields else {})
                 )
-                result = await client.call_tool(tool.name, args)
+                result = await client.call_tool(tool.name, proposal_args.get(tool.name, args))
                 assert not result.is_error, tool.name
                 outputs.append(result.model_dump_json())
         return "\n".join(outputs)

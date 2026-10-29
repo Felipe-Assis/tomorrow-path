@@ -1,6 +1,7 @@
 """Contrato MCP com banco e textos sintéticos, sem rede ou cofre real."""
 
 import asyncio
+import hashlib
 import json
 import sqlite3
 import sys
@@ -46,8 +47,25 @@ def test_contract_snapshot_and_opt_in(database, tmp_path):
                 (Path(__file__).parent / "snapshots/tools_list.json").read_text(encoding="utf-8")
             )
             assert actual == expected
-            assert len(actual) == 13
-            for tool in actual:
+            # X-4 só acrescenta três ferramentas; o contrato das 13 anteriores é fixo.
+            assert hashlib.sha256(json.dumps(actual[:13], sort_keys=True).encode()).hexdigest() == (
+                "2e0bcbd5e90d84e865807e782d0bc2e9f21371ddc4adec7703604b2e1eb8ad9e"
+            )
+            assert len(actual) == 16
+            assert {tool["name"] for tool in actual[13:]} == {
+                "propor_tarefa",
+                "propor_partes_da_meta",
+                "propor_categoria",
+            }
+            # Revisão I1: só os alvos das três propostas passam a aceitar nome ou ID.
+            for tool, field in zip(
+                actual[13:], ("area_id", "meta_id", "categoria_id"), strict=True
+            ):
+                target = tool["inputSchema"]["properties"][field]
+                if field == "area_id":
+                    target = target["anyOf"][0]
+                assert {choice["type"] for choice in target["anyOf"]} == {"integer", "string"}
+            for tool in actual[:13]:
                 assert tool["annotations"]["readOnlyHint"] is True
                 assert tool["annotations"]["openWorldHint"] is False
                 assert tool["outputSchema"]
@@ -147,6 +165,8 @@ def test_all_tools_and_audit_without_content(database, tmp_path, caplog):
         )
         async with Client(server) as client:
             for tool in (await client.list_tools()).tools:
+                if tool.name.startswith("propor_"):
+                    continue
                 args = (
                     {"mes": "2026-10"}
                     if "mes" in tool.input_schema["properties"]
@@ -211,7 +231,7 @@ def test_stdio_sdk_roundtrip(database, tmp_path):
             env={"TOMORROW_PATH_APP_DB_PATH": str(database), "LOCALAPPDATA": str(tmp_path)},
         )
         async with Client(params) as client:
-            assert len((await client.list_tools()).tools) == 13
+            assert len((await client.list_tools()).tools) == 16
             result = await client.call_tool("fluxo_do_mes", {"mes": "2026-10"})
             assert not result.is_error
 

@@ -5,6 +5,11 @@ from typing import Annotated, Any, NotRequired, TypedDict
 from pydantic import Field
 
 
+class Proposal(TypedDict):
+    id: str
+    status: str
+
+
 class Day(TypedDict):
     data: str
     eventos: list[dict[str, Any]]
