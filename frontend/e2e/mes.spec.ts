@@ -311,6 +311,54 @@ test("fatura descartada continua dizendo qual é, e preparar é uma ação só",
   await expect.poll(() => prepared).toBe(1);
 });
 
+// Dois cartões do mesmo banco (revisão da correção, achado alto): o nome da conta, que guarda os
+// últimos dígitos, separa as faturas; quando o nome também se repete, entra o vencimento.
+test("dois cartões do mesmo banco têm faturas com nomes únicos", async ({ page }) => {
+  const twins = [
+    { ...accounts[0], name: "Nubank final 1234" }, { ...accounts[0], id: 9, name: "Nubank final 5678" },
+    { ...accounts[0], id: 10, name: "Cartão Inter", institution: "Inter" }, { ...accounts[0], id: 11, name: "Cartão Inter", institution: "Inter" },
+  ];
+  const list = [nubank, { ...nubank, id: 79, account_id: 9 }, { ...inter, account_id: 10 }, { ...inter, id: 80, account_id: 11, due_on: "2026-11-10" }];
+  await invoiceMonth(page, "light", {
+    "mes/2026-10": readyDraft(["Outubro fechou com sobra."], "a".repeat(64)),
+    "fatura/77": readyDraft(["Fatura do final 1234."], "b".repeat(64)),
+    "fatura/79": waiting, "fatura/78": readyDraft(["Inter de 05/11."], "c".repeat(64)), "fatura/80": waiting,
+  });
+  await page.route("**/api/money/accounts", (route) => route.fulfill({ json: twins }));
+  await page.route("**/api/rituals/months/2026-10", (route) => route.fulfill({ json: octoberView({ invoices: list, invoice_ids: [77, 79, 78, 80] } as Partial<MonthView>) }));
+  await page.goto("/mes/2026-10/fechamento");
+  const names = ["Rascunho do Claude: fatura do Nubank final 1234", "Rascunho do Claude: fatura do Nubank final 5678",
+    "Rascunho do Claude: fatura do Cartão Inter que vence 05/11", "Rascunho do Claude: fatura do Cartão Inter que vence 10/11"];
+  const items = page.locator(".month-invoice");
+  await expect(items).toHaveCount(4);
+  for (const [index, name] of names.entries()) await expect(items.nth(index).getByRole("region")).toHaveAccessibleName(name);
+  await expect(items.nth(1)).toContainText("Fatura do Nubank final 5678 que vence 01/11");
+  await expect(page.getByRole("region", { name: names[0], exact: true })).toContainText("Fatura do final 1234.");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+// Mês pronto e só a fatura a preparar (revisão da correção, achado médio): o preparo termina sem que
+// nenhuma consulta veja busy, e a tela acompanha pelo estado das revisões, sem esperar o tempo limite.
+test("preparar só a fatura termina quando ela fica pronta, mesmo sem ver busy", async ({ page }) => {
+  let preparedAt = 0;
+  const done = () => preparedAt > 0 && Date.now() - preparedAt > 1500;
+  await invoiceMonth(page, "light", {
+    "mes/2026-10": readyDraft(["Outubro fechou com sobra."], "a".repeat(64)),
+    "fatura/77": readyDraft(["A fatura chegou com 4 lançamentos."], "b".repeat(64)),
+    "fatura/78": () => (done() ? readyDraft(["A fatura do Inter ficou pronta."], "d".repeat(64)) : waiting),
+  });
+  await page.route("**/api/reviews/prepare", (route) => { preparedAt = Date.now(); return route.fulfill({ status: 202, json: { status: "iniciado" } }); });
+  await page.goto("/mes/2026-10/fechamento");
+  const month = page.getByRole("region", { name: "Rascunho do Claude: outubro", exact: true });
+  await month.getByRole("button", { name: "Preparar agora" }).click();
+  await expect(month).toContainText("Preparando a revisão…");
+  const second = page.getByRole("region", { name: "Rascunho do Claude: fatura do Inter", exact: true });
+  await expect(second).toContainText("A fatura do Inter ficou pronta.", { timeout: 10_000 });
+  await expect(month).not.toContainText("Preparando a revisão…");
+  await expect(page.getByRole("button", { name: "Preparar agora" })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("alertas do fechamento: uma linha cada", async ({ page }) => {
   await mockMoney(page);
   const alerts = [{ kind: "assinatura_subiu", message: "A Netflix subiu de R$ 39,90 para R$ 44,90." }, { kind: "cobranca_duplicada", message: "A academia cobrou duas vezes em 05/10." }];

@@ -21,7 +21,7 @@ export default function Rascunho({ kind, period, name, label, others = [], onUse
   const url = `/api/reviews/${kind}/${period}`;
   const [preparing, setPreparing] = useState(false);
   const sawBusy = useRef(false);
-  const query = useQuery({ queryKey: key, queryFn: () => request<Status>(url), retry: false, refetchInterval: q => preparing || q.state.data?.busy ? 3000 : false });
+  const query = useQuery({ queryKey: key, queryFn: () => request<Status>(url), retry: false, refetchInterval: q => !preparing && q.state.data?.busy ? 3000 : false });
   const [working, setWorking] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -29,22 +29,27 @@ export default function Rascunho({ kind, period, name, label, others = [], onUse
   const field = useRef<HTMLTextAreaElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null);
   const data = query.data;
+  // O preparo vale para todas as revisões e a trava (busy) pode durar menos que uma consulta. Por isso,
+  // enquanto ele corre, todas as revisões são atualizadas, e termina quando nenhuma espera mais.
   useEffect(() => {
     if (!preparing) return;
     if (data?.busy) sawBusy.current = true;
-    if ((data?.draft.status === "pronto" && !others.length) || (sawBusy.current && !data?.busy)) {
+    const settled = !!data && !data.busy && (!data.pending || data.draft.status === "pronto");
+    if ((settled && !others.length) || (sawBusy.current && !data?.busy)) {
       setPreparing(false);
       void client.invalidateQueries({ queryKey: ["reviews"] });
     }
   }, [data, preparing, others.length, client]);
   useEffect(() => {
     if (!preparing) return;
+    const poll = window.setInterval(() => void client.invalidateQueries({ queryKey: ["reviews"] }), 3000);
     const timer = window.setTimeout(() => {
       setPreparing(false);
       setError("A revisão não terminou a tempo. Você pode preparar de novo.");
+      void client.invalidateQueries({ queryKey: ["reviews"] });
     }, 360000);
-    return () => window.clearTimeout(timer);
-  }, [preparing]);
+    return () => { window.clearInterval(poll); window.clearTimeout(timer); };
+  }, [preparing, client]);
   const change = useMutation({
     mutationFn: (action: "use" | "discard" | "prepare" | "save") => action === "prepare"
       ? postJson("/api/reviews/prepare")

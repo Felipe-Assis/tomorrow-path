@@ -77,13 +77,18 @@ export default function Fechamento({ month }: { month: string }) {
   const names = new Map((categories.data ?? []).map((item) => [item.id, item.name]));
   const accountName = (id: number) => (accounts.data ?? []).find((item) => item.id === id)?.name ?? "Conta";
   // A fatura leva o nome do banco do cartão ("Fatura do Nubank"), como no Hoje e no Calendário.
-  const bank = (id: number) => {
-    const account = (accounts.data ?? []).find((item) => item.id === id);
-    return account ? account.institution ?? account.name : null;
-  };
-  const invoices = (query.data?.invoices ?? []).map((item) => {
-    const owner = bank(item.account_id);
-    return { item, owner, name: owner ? `fatura do ${owner}` : `fatura que vence ${shortDate(item.due_on)}`, label: `Fatura${owner ? ` do ${owner}` : ""} que vence ${shortDate(item.due_on)}` };
+  // Dois cartões do mesmo banco passam ao nome da conta, que guarda os últimos dígitos; se o nome
+  // também se repete, entra o vencimento e, por fim, um número, para as regiões terem nomes únicos.
+  const repeated = (keys: string[], index: number) => keys.indexOf(keys[index]) !== keys.lastIndexOf(keys[index]);
+  const list = query.data?.invoices ?? [];
+  const owned = list.map((item) => (accounts.data ?? []).find((entry) => entry.id === item.account_id));
+  const banks = owned.map((account) => (account ? account.institution ?? account.name : ""));
+  const owners = banks.map((bank, index) => (repeated(banks, index) ? owned[index]?.name ?? bank : bank));
+  const baseNames = owners.map((owner, index) => `fatura${owner ? ` do ${owner}` : ""}${!owner || repeated(owners, index) ? ` que vence ${shortDate(list[index].due_on)}` : ""}`);
+  const invoices = list.map((item, index) => {
+    const owner = owners[index] || null;
+    const extra = repeated(baseNames, index) ? ` (${baseNames.slice(0, index + 1).filter((name) => name === baseNames[index]).length})` : "";
+    return { item, owner, name: baseNames[index] + extra, label: `Fatura${owner ? ` do ${owner}` : ""} que vence ${shortDate(item.due_on)}${extra}` };
   });
   // Mesma chave do Rascunho: lê do cache para o rascunho do mês saber quais faturas esperam o preparo.
   const invoiceReviews = useQueries({ queries: invoices.map(({ item }) => ({
@@ -199,8 +204,7 @@ export default function Fechamento({ month }: { month: string }) {
           </ol>
           <p className="next-step__meta">{stateLine}</p>
           {!closed && c.invoices > 0 && <ul className="closing-pending">{data.pending.filter((item) => item.kind === "fatura_sem_conciliar").map((item) => {
-            const invoice = data.invoices.find((entry) => entry.id === item.invoice_id);
-            const owner = invoice ? bank(invoice.account_id) : null;
+            const owner = invoices.find((entry) => entry.item.id === item.invoice_id)?.owner;
             return <li key={item.invoice_id}><span>{owner ? `Fatura do ${owner}` : "Fatura"} sem conciliar</span><ButtonLink to={`/dinheiro/faturas/${item.invoice_id}`}>Ver a fatura</ButtonLink></li>;
           })}</ul>}
           {!closed && c.imports > 0 && <p className="closing-pending">{plural(c.imports, "importação está", "importações estão")} com a prévia aberta. <ButtonLink to={`/mes/${month}/importacao`}>Ver a importação</ButtonLink></p>}
