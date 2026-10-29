@@ -1,0 +1,143 @@
+import { test, expect } from "./fixtures";
+import AxeBuilder from "@axe-core/playwright";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+
+test.use({ serviceWorkers: "allow" });
+
+test("Hoje offline sobrevive à recarga e envia tarefa e hábito uma vez", async ({ page, context, request }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const habit = await request.post("/api/time/habits", { headers: { "X-TomorrowPath": "1" }, data: { name: "Hábito offline sintético", start_date: day } });
+  expect(habit.status()).toBe(201);
+  const id = (await habit.json()).id;
+  try {
+    await page.goto("/m/hoje");
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Página não encontrada");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Marcar feito · Hábito offline sintético", exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(async () => !!await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))).toBe(true);
+    const readAt = await page.evaluate(async () => (await (await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))!.json()).read_at);
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    await page.getByLabel("Tarefa", { exact: true }).fill("Captura offline sintética");
+    await page.getByRole("button", { name: "Guardar tarefa", exact: true }).click();
+    await page.getByRole("button", { name: "Marcar feito · Hábito offline sintético", exact: true }).click();
+    const pending = page.getByRole("region", { name: "1 pendente de envio", exact: true });
+    const task = page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByRole("listitem").filter({ hasText: "Captura offline sintética" });
+    await expect(pending.getByRole("listitem")).toHaveCount(1);
+    await expect(task.getByText("◷ Pendente de envio", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/Sem conexão com o PC. Mostrando o Hoje das/)).toBeVisible();
+    await expect(pending.getByRole("listitem")).toHaveCount(1);
+    await expect(task.getByText("◷ Pendente de envio", { exact: true })).toBeVisible();
+    expect(await page.evaluate(async () => (await (await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))!.json()).read_at)).toBe(readAt);
+    await page.getByRole("button", { name: "Enviar arquivo", exact: true }).click();
+    await expect(page.getByText("Sem conexão com o PC.", { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("offline-390.png"), fullPage: true });
+    await context.setOffline(false);
+    await expect(page.getByText("2 marcações do celular entraram.", { exact: true })).toBeVisible();
+    const tasks = await (await request.get("/api/time/tasks")).json();
+    expect(tasks.items.filter((t: { title: string }) => t.title === "Captura offline sintética")).toHaveLength(1);
+    const habits = await (await request.get("/api/time/habits")).json();
+    expect(habits.habits.find((h: { id: number }) => h.id === id).days.at(-1).result).toBe("feito");
+  } finally {
+    // O banco e2e é compartilhado: o teste de estado vazio não pode herdar este hábito.
+    const remaining = await (await request.get("/api/time/habits")).json();
+    const created = remaining.habits.find((h: { id: number }) => h.id === id);
+    if (created) {
+      const archived = await request.patch(`/api/time/habits/${id}`, {
+        headers: { "X-TomorrowPath": "1" }, data: { expected_revision: created.revision, archived: true },
+      });
+      expect(archived.status()).toBe(200);
+    }
+  }
+});
+
+test("upload só online e nenhum dado financeiro nos caches ou na fila", async ({ page, request }, testInfo) => {
+  const accountName = `Destino privado sintético ${testInfo.project.name}`;
+  const account = await request.post("/api/money/accounts", { headers: { "X-TomorrowPath": "1" }, data: { name: accountName, kind: "corrente", currency: "BRL", opening_date: "2025-01-01" } });
+  expect(account.status()).toBe(201);
+  await page.goto("/m/hoje");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.getByRole("button", { name: "Enviar arquivo", exact: true }).click();
+  await page.getByRole("combobox", { name: "Conta", exact: true }).selectOption(String((await account.json()).id));
+  await page.getByLabel("Arquivo", { exact: true }).setInputFiles(path.resolve(import.meta.dirname, "../../tests/fixtures/ofx/conta-xml-utf8.ofx"));
+  const uploaded = page.waitForResponse(r => new URL(r.url()).pathname === "/api/imports/preview");
+  await page.getByRole("button", { name: "Ver a prévia", exact: true }).click();
+  expect((await uploaded).status()).toBe(202);
+  await expect(page.getByText("Arquivo recebido. Confira a prévia e confirme no PC.", { exact: true })).toBeVisible();
+  const storage = await page.evaluate(async () => {
+    const cachesFound = [];
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) cachesFound.push({ path: new URL(req.url).pathname, text: await (await cache.match(req))!.text() });
+    }
+    const databases = [];
+    for (const item of await indexedDB.databases()) {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => { const req = indexedDB.open(item.name!); req.onsuccess = () => resolve(req.result); req.onerror = reject; });
+      const stores = [];
+      for (const name of Array.from(db.objectStoreNames)) {
+        const values = await new Promise((resolve, reject) => { const req = db.transaction(name).objectStore(name).getAll(); req.onsuccess = () => resolve(req.result); req.onerror = reject; });
+        stores.push({ name, values });
+      }
+      databases.push({ name: db.name, stores }); db.close();
+    }
+    return { cachesFound, databases, local: { ...localStorage } };
+  });
+  expect(storage.cachesFound.some(c => c.path.startsWith("/api/"))).toBe(false);
+  const snapshot = JSON.parse(storage.cachesFound.find(c => c.path === "/m/__today")!.text);
+  expect(Object.keys(snapshot).sort()).toEqual(["date", "events", "habits", "read_at", "tasks"]);
+  expect(JSON.stringify(storage)).not.toContain(accountName);
+  expect(storage.databases.map(d => d.name)).toEqual(["tomorrowpath-mobile"]);
+  expect(storage.databases[0].stores.map(s => s.name)).toEqual(["queue"]);
+  await page.screenshot({ path: testInfo.outputPath("upload-390.png"), fullPage: true });
+});
+
+test("tela móvel usa só rotas permitidas e mantém alvos e contraste", async ({ page }, testInfo) => {
+  const calls: string[] = [];
+  page.on("request", req => { const p = new URL(req.url()).pathname; if (p.startsWith("/api/")) calls.push(p); });
+  await page.goto("/m/hoje");
+  await expect(page.getByRole("button", { name: "Anotar", exact: true })).toBeVisible();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+    expect((await new AxeBuilder({ page }).analyze()).violations.filter(v => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    await expect(page.getByLabel("Tarefa", { exact: true })).toBeFocused();
+    expect((await new AxeBuilder({ page }).analyze()).violations.filter(v => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Anotar", exact: true })).toBeFocused();
+  }
+  expect(calls.every(p => ["/api/rituals/today", "/api/mobile/sync"].includes(p))).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  if (testInfo.project.name === "celular") {
+    for (const button of await page.locator("button:visible, a:visible, summary:visible").all()) {
+      const box = await button.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await page.screenshot({ path: testInfo.outputPath("mobile-hoje.png"), fullPage: true });
+});
+
+test("PDF sintético também chega pela tela móvel sem ação de confirmação", async ({ page, request }, testInfo) => {
+  const pdf = testInfo.outputPath("mobile-sintetico.pdf");
+  const root = path.resolve(import.meta.dirname, "../..");
+  const python = path.join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+  execFileSync(python, ["-c", "from pathlib import Path; import sys; from tests.fixtures.pdf.gerador import gerar_pdf; from tests.test_drivewealth_pdf import TEXT; gerar_pdf(TEXT.splitlines(), Path(sys.argv[1]))", pdf], { cwd: root, windowsHide: true });
+  const response = await request.post("/api/money/accounts", { headers: { "X-TomorrowPath": "1" }, data: { name: `PDF celular ${testInfo.project.name}`, kind: "investimento", custodian: "DriveWealth", currency: "USD", opening_date: "2025-01-01" } });
+  expect(response.status()).toBe(201);
+  const account = await response.json();
+  await page.goto("/m/hoje");
+  await page.getByRole("button", { name: "Enviar arquivo", exact: true }).click();
+  await page.getByRole("combobox", { name: "Conta", exact: true }).selectOption(String(account.id));
+  await page.getByRole("combobox", { name: "Formato", exact: true }).selectOption("drivewealth");
+  await page.getByLabel("Arquivo", { exact: true }).setInputFiles(pdf);
+  const preview = page.waitForResponse(r => new URL(r.url()).pathname === "/api/investments/imports/drivewealth/preview");
+  await page.getByRole("button", { name: "Ver a prévia", exact: true }).click();
+  expect((await preview).status()).toBe(200);
+  await expect(page.getByText("Prévia pronta. Confira e confirme a importação no PC.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Confirmar/ })).toHaveCount(0);
+});

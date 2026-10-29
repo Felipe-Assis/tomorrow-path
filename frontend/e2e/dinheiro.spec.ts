@@ -584,6 +584,8 @@ for (const screen of screens.filter((item) => item !== "importar")) {
     options.fail = undefined;
     await page.getByRole("button", { name: "Tentar de novo" }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
+    // O alerta some durante a carga; a leitura válida precisa terminar antes da nova falha.
+    await expect(page.locator("main [aria-busy='true']")).toHaveCount(0);
     options.fail = "/money/";
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await expect(page.getByRole("alert")).toContainText("desatualizad");
@@ -669,6 +671,9 @@ test("X-7: a sugestão não desloca o campo nem as ações da fila", async ({ pa
   await mockMoney(page, { llm: true });
   await page.goto("/dinheiro/lancamentos?mes=2026-10");
   const queue = page.getByRole("region", { name: "Para revisar" });
+  await expect(queue.getByLabel("Categoria")).toBeVisible();
+  // A troca da fonte após a primeira medida não é um deslocamento causado pela sugestão.
+  await page.evaluate(() => document.fonts.ready);
   const geometry = async () => ({
     field: await queue.getByLabel("Categoria").boundingBox(),
     review: await queue.getByRole("button", { name: "Marcar como revisado" }).boundingBox(),

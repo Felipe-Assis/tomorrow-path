@@ -8,12 +8,13 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field
 
 from app.db import write_tx
 from app.models.sleep import TodayOut
 from app.services.money.invoices import get_invoice
 from app.services.time.calendar import CalendarIssue
+from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
 from core.time.capacity import AllDayEvent, Event
 
@@ -51,6 +52,21 @@ class TodayInvoice(BaseModel):
     payment_status: Literal["desconhecido", "em_aberto", "parcial", "paga"]
 
 
+class TodayHabit(BaseModel):
+    id: int
+    name: str
+    minimum: str | None
+    result: Literal["feito", "minimo", "falta"] | None
+    paused: bool
+
+
+class UploadDestination(BaseModel):
+    id: int
+    name: str
+    kind: Literal["corrente", "cartao", "carteira", "investimento"]
+    currency: Literal["BRL", "USD"]
+
+
 class TodayView(TodayOut):
     calendar_connected: bool
     calendar_status: str = "desligada"
@@ -63,6 +79,8 @@ class TodayView(TodayOut):
     invoices: list[TodayInvoice]
     previous_open_on: date | None
     close_state: Literal["rascunho", "encerrado"] | None
+    habits: list[TodayHabit] = Field(default_factory=list)
+    upload_destinations: list[UploadDestination] = Field(default_factory=list)
 
 
 TASK_SELECT = (
@@ -160,4 +178,22 @@ def today_view(
         invoices=_invoices(con, day),
         previous_open_on=previous_open(con, day),
         close_state=close_row["state"] if close_row else None,
+        habits=[
+            TodayHabit(
+                id=h["id"],
+                name=h["name"],
+                minimum=h["minimum"],
+                result=h["days"][-1]["result"],
+                paused=h["paused"],
+            )
+            for h in list_habits(con, day)
+            if h["start_date"] <= day.isoformat()
+        ],
+        upload_destinations=[
+            UploadDestination.model_validate(dict(row))
+            for row in con.execute(
+                "SELECT id,name,kind,currency FROM account"
+                " WHERE archived_at IS NULL ORDER BY name,id"
+            )
+        ],
     )

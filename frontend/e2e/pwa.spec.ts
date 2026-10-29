@@ -43,7 +43,7 @@ test("manifesto instalável e worker ativo guardam só estáticos", async ({ pag
     return keys.flat().map(request => new URL(request.url).pathname);
   });
   expect(cached.length).toBeGreaterThan(0);
-  expect(cached.every(url => /^\/(icons|fonts|assets)\//.test(url) || url === "/preferencias.js")).toBe(true);
+  expect(cached.every(url => /^\/(icons|fonts|assets)\//.test(url) || ["/preferencias.js", "/m/hoje", "/ilustracoes/01-hoje-dia-livre.png"].includes(url))).toBe(true);
   expect(cached.some(url => url.startsWith("/api/"))).toBe(false);
   expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
 });
