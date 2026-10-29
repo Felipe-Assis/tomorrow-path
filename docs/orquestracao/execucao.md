@@ -104,3 +104,5 @@ Pendências abertas:
 - V-6 e X-10 integradas (migrações 35 reviews e 36 day_mood) e docs da V1 (V-11, parcial). Gate do main verde completo.
 - Achado na integração de X-4 com X-7: o bloco 'Proposta do Claude' mostrava 'Carregando propostas…' e sumia quando vinha vazio, empurrando a fila de Lançamentos (o e2e do X-7 pegou). Corrigido no main: o bloco só aparece quando há proposta, aviso ou erro.
 - Mesmo padrão no 'Rascunho do Claude' da Semana (V-6): mostrava 'Carregando o rascunho…' e sumia, empurrando a Semana (e2e semana.spec.ts:116 pegou sob carga). Corrigido no main. Integrada a correção de tela do X-5 (nomes únicos por cartão, um 'Preparar agora' por mês).
+- X-4 e X-5 integradas (migração 37 review_proposals), com a correção de tela do X-5. Gate final do main verde completo: pytest 1990, e2e desktop 403 e celular 392.
+- Fim da retomada de 28/10: 63 de 77 WPs integrados. Os 14 restantes dependem do dono; lista em `docs/orquestracao/pendencias-do-dono.md`.

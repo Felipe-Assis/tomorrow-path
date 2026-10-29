@@ -1,0 +1,33 @@
+# Pendências do dono
+
+O que falta no plano depende de um passo seu. Cada item diz o que fazer, onde está explicado e o que ele destrava. Quando um item estiver pronto, avise e a execução retoma daquele ponto (plano `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`, Task 29).
+
+## Destravam pacotes de código
+
+| # | Passo | Onde está explicado | Destrava |
+|---|---|---|---|
+| 1 | Pôr os extratos e faturas de Inter, BB e Nubank (OFX, CSV e o PDF da fatura) em `C:\Users\Felipe\Documents\Extratos`. Ninguém além de um script local lê esses arquivos, e só a estrutura vira fixture. | `docs/plan/09-fase-menos-1.md`, `docs/research/15-extratos-do-dono.md` | 0.2, depois 1.4 (CSV por banco) e 1.5 (fatura em PDF); conferência do leitor OFX com arquivo real |
+| 2 | Criar o projeto no Google Cloud e o cliente OAuth desktop. | `docs/plan/04-integracoes.md` §1.2 | 2.1 (Google Agenda), depois V-2 (blocos de tempo) e X-6 (Google Tasks) |
+| 3 | Instalar o Tailscale no PC e no celular, dar um nome neutro à máquina e ligar o HTTPS. | `docs/dev/celular.md`, `docs/plan/04-integracoes.md` §4.2 | 1.11 (app no celular), depois 2.6 (modo offline), X-11 (widget) e X-12 (bot de captura) |
+
+## Verificações com as suas chaves e arquivos reais
+
+O código já está pronto e testado com dados fictícios. Esses passos conferem o formato real.
+
+| # | Passo | Onde |
+|---|---|---|
+| 4 | Digitar em Ajustes a chave da OKX (só leitura) e apagar as linhas da OKX do `.env` | Ajustes › OKX; `docs/guia-do-usuario.md` |
+| 5 | Digitar em Ajustes a chave do Tiingo (e, se quiser, ligar a PTAX e o CDI/IPCA) | Ajustes › Cotações |
+| 6 | Importar um extrato mensal da DriveWealth e conferir o dividendo líquido | Dinheiro › Importar |
+| 7 | Importar a Movimentação e a Negociação anuais da B3 | Dinheiro › Importar |
+| 8 | Se quiser, ligar o Meu Pluggy (Client ID e Secret) e conferir o sinal das compras no cartão | Ajustes › Meu Pluggy |
+| 9 | Se quiser, ligar o Last.fm (chave e usuário) | Ajustes › Last.fm |
+| 10 | Montar o Gadgetbridge e o Syncthing no celular e no PC, e conferir sono, passos e frequência de repouso | `docs/guia-do-usuario.md`; Ajustes › Pulseira |
+| 11 | Entrar na conta do Claude da automação e registrar a tarefa no Agendador do Windows (o comando está pronto em Ajustes) | `docs/dev/automacao.md`; Ajustes › Revisão agendada |
+| 12 | Se quiser a sugestão de categoria, apontar um modelo local (endereço e nome do modelo) | Ajustes › Sugestão de categoria |
+| 13 | Exportar uma lista do Trakt e conferir o cabeçalho (o formato foi deduzido) | Salas › lista |
+| 14 | Apagar à mão a pasta `D:\tomorrow-path-tmp\V-3-ano` (temporário de teste; a remoção automática foi bloqueada) | — |
+
+## Uso real
+
+Os releases (1.12, 2.8, 3.8 e V-12) pedem o gate verde duas vezes e uso de verdade: o primeiro fechamento do mês cronometrado e uma semana de uso. Ficam para quando os itens acima estiverem prontos.
