@@ -51,6 +51,8 @@ EXPORT_TABLES = (
     "life_area",
     "list_item",
     "milestone",
+    "mobile_receipt",
+    "mobile_habit_deleted",
     "month_close",
     "month_event",
     "monthly_limit",

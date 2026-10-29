@@ -7,6 +7,7 @@ import EmptyState, { type EmptyArt, type EmptyStateAction } from "../components/
 import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
 import Habitos from "../views/Tempo/Habitos";
+import Mobile from "../views/Mobile";
 import Salas from "../views/Salas";
 import Calendario from "../views/Mes/Calendario";
 import Fechamento from "../views/Mes/Fechamento";
@@ -175,6 +176,8 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/hoje" replace />} />
+      <Route path="/m" element={<Navigate to="/m/hoje" replace />} />
+      <Route path="/m/*" element={<Mobile />} />
       <Route path="/mes" element={<CurrentMonth />} />
       <Route path="/mes/:month" element={<MonthView />} />
       <Route path="/mes/:month/fechamento" element={<MonthView view="fechamento" />} />

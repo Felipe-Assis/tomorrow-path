@@ -1082,14 +1082,19 @@ Middleware implementado na 1.11; caminhos conferidos com as rotas atuais em 29/1
 | Marcar hábito existente | `PUT /api/time/habits/{id}/records/{day}` |
 | Enviar arquivo para prévia | `POST /api/imports/preview`, `POST /api/investments/imports/b3/preview`, `POST /api/investments/imports/okx/preview`, `POST /api/investments/imports/drivewealth/preview` |
 | Ler estado e linhas da prévia | `GET /api/imports/{id}`; as prévias de investimento vêm na resposta do upload |
-| Sincronizar fila | `POST /api/mobile/sync`, reservado à 2.6; ainda não tem handler |
+| Sincronizar fila | `POST /api/mobile/sync`, implementado na 2.6, apenas captura e marca de hábito |
 | Abrir interface e estáticos | `GET /m`, `GET /m/*`, `/manifest.webmanifest`, `/sw.js`, `/preferencias.js`; arquivos JS/CSS em `/assets/`, WOFF2 em `/fonts/`, PNG em `/icons/` e `/ilustracoes/`, sem subpastas ou travessia |
 | Demais caminhos e métodos | `403 {code: "not_on_mobile"}`; inclusive confirmação de importação, lista de lotes, lançamentos, contas, jobs e Ajustes |
 | Mutação vinda do celular | exige `X-TomorrowPath: 1` e Origin HTTPS do próprio Host, ou Referer da mesma origem; se os dois vierem, ambos precisam ser válidos. Cabeçalhos duplicados são recusados |
 
 IDs são inteiros positivos; `day` usa `AAAA-MM-DD`. Não há liberação genérica de prefixos de API.
-Todas as respostas da entrada do Serve usam `Cache-Control: no-store`, inclusive recusas. O worker desta base só guarda
-os ícones; nenhum HTML, API ou upload. Confirmar a importação continua sendo tarefa do PC.
+Na 2.6, o Hoje inclui os hábitos do dia e `upload_destinations` (só id, nome, tipo e moeda).
+Os destinos alimentam o seletor de conta apenas online: não entram na projeção offline nem no
+IndexedDB ou CacheStorage. O celular não precisa consultar uma rota nova para escolher a conta.
+Todas as respostas da entrada do Serve usam `Cache-Control: no-store`, inclusive recusas. Na 2.6,
+o worker guarda explicitamente o shell estático de `/m/hoje`, seus recursos locais e a projeção
+do Hoje descrita na §4.5. Nenhuma resposta completa da API ou upload é guardado.
+Confirmar a importação continua sendo tarefa do PC.
 
 Limite honesto: um processo local pode acessar a entrada local ou chamar `127.0.0.1:8794` com
 `Host` e `Tailscale-User-Login` falsos, porque o Serve só remove os cabeçalhos do que passa por ele. Isso não piora o modelo atual
@@ -1106,6 +1111,13 @@ construção).
   (UUID) gerado no celular.
 - Ao voltar, `POST /api/mobile/sync` manda a fila; o servidor ignora `client_id` já visto
   (idempotente). Hábito é por (hábito, dia), então duas marcações viram uma; tarefa é só acréscimo.
+- Conflito (decisão do coordenador, 29/10/2026): a captura nunca altera uma tarefa existente.
+  Uma marca offline só preenche um dia sem marca; marca, correção ou exclusão feita no PC vence.
+  A exclusão deixa um registro por hábito e dia para impedir que um envio atrasado ressuscite a
+  marca. O servidor reconhece o UUID repetido sem gravar de novo; recibo e efeito são atômicos.
+- O Hoje guardado é uma projeção explícita de eventos, tarefas e hábitos com data e hora da leitura.
+  Faturas, destinos de upload, capacidade, sono e respostas de `/api/money` e `/api/imports`
+  não são persistidos no navegador. Arquivo enviado e resposta de prévia ficam só na memória.
 - Texto: "Sem conexão com o PC. Mostrando o Hoje das 07:40. O que você marcar aqui fica guardado e
   vai quando o PC voltar." · Depois: "3 marcações do celular entraram."
 - Sem notificação push na V1 (I: exige assinatura e servidor sempre ligado).

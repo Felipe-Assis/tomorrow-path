@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from starlette.datastructures import Headers
+from starlette.responses import RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.errors import error_response
@@ -169,6 +170,8 @@ class LocalOnlyMiddleware:
                 "not_owner",
                 "Este endereço só abre para a conta do Tailscale do dono do TomorrowPath.",
             )(scope, receive, secure_send)
+        elif via_serve and scope["method"] == "GET" and scope["path"] == "/":
+            await RedirectResponse("/m/hoje")(scope, receive, secure_send)
         elif via_serve and not mobile_route(scope["method"], scope["path"]):
             await error_response(403, "not_on_mobile", "Este recurso só abre no PC.")(
                 scope, receive, secure_send

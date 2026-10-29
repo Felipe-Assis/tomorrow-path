@@ -283,8 +283,8 @@ def test_today_task_static_and_reserved_sync(mobile_client):
         )
         assert response.status_code == 201
         assert response.json()["title"] == "Tarefa sintética"
-    # A 2.6 fornecerá o handler; já atravessa a borda, sem habilitar métodos vizinhos.
-    assert mobile_client.post("/api/mobile/sync", headers=WRITE).status_code == 405
+    response = mobile_client.post("/api/mobile/sync", headers=WRITE, json={"items": []})
+    assert response.status_code == 200
 
 
 def test_pdf_preview_does_not_enable_confirmation(mobile_client, local_client, tmp_path):

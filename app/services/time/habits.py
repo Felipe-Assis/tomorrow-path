@@ -269,6 +269,11 @@ def put_record(
 def delete_record(con: sqlite3.Connection, habit_id: int, day: date, today: date) -> dict[str, Any]:
     with write_tx(con):
         _row(con, habit_id)
+        # Mesmo sem marca atual, a exclusão do PC vence uma fila ainda não recebida.
+        con.execute(
+            "INSERT OR IGNORE INTO mobile_habit_deleted(habit_id, local_date) VALUES (?, ?)",
+            (habit_id, day.isoformat()),
+        )
         con.execute(
             "DELETE FROM habit_record WHERE habit_id = ? AND local_date = ?",
             (habit_id, day.isoformat()),
