@@ -9,7 +9,7 @@ import sqlite3
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -57,8 +57,8 @@ class Suggestion(Strict):
 
 
 class Draft(Strict):
-    tipo: Literal["semana", "mes"]
-    periodo: Annotated[str, Field(pattern=r"^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$")]
+    tipo: Literal["semana", "mes", "fatura"]
+    periodo: Annotated[str, Field(pattern=r"^([0-9]{4}-[0-9]{2}(-[0-9]{2})?|[0-9]+)$")]
     frases: Annotated[list[ShortText], Field(min_length=3, max_length=5)]
     sugestoes: Annotated[list[Suggestion], Field(max_length=3)]
     numeros: Annotated[list[Number], Field(max_length=40)]
@@ -137,6 +137,13 @@ def validate_draft(
                 datetime.combine(today, datetime.min.time(), FUSO),
             ),
         }
+    elif period.kind == "fatura":
+        row = conn.execute(
+            "SELECT competence_month FROM invoice WHERE id=?", (int(period.period),)
+        ).fetchone()
+        if row is None:
+            raise DraftError("schema")
+        facts = {"ficha_do_mes": month_sheet(conn, row[0], today=today)}
     else:
         from app.services.rituals.month import get_month
 
@@ -361,12 +368,34 @@ def read_state(root: Path) -> dict[str, Any]:
         raise DraftError("schema") from None
 
 
+def imported_invoices(conn: sqlite3.Connection) -> list[str]:
+    # Fatura mais recente de cada cartão que chegou: ligada a lançamentos de um lote confirmado
+    # (o OFX não preenche a competência do lote) ou sem nenhum lançamento importado (cadastro
+    # manual). Quem só tem lançamentos de lote que não está confirmado não conta.
+    return [
+        str(row[0])
+        for row in conn.execute(
+            "WITH arrived AS (SELECT i.id, i.account_id, i.competence_month FROM invoice i"
+            " JOIN account a ON a.id=i.account_id WHERE a.kind='cartao' AND ("
+            " EXISTS (SELECT 1 FROM import_row r JOIN import_batch b ON b.id=r.batch_id"
+            "  JOIN [transaction] t ON t.id=r.transaction_id WHERE t.invoice_id=i.id"
+            "  AND t.voided_at IS NULL AND b.state='committed')"
+            " OR NOT EXISTS (SELECT 1 FROM import_row r JOIN [transaction] t"
+            "  ON t.id=r.transaction_id WHERE t.invoice_id=i.id)))"
+            " SELECT id FROM arrived x WHERE id=(SELECT id FROM arrived WHERE"
+            " account_id=x.account_id ORDER BY competence_month DESC, id DESC LIMIT 1)"
+            " ORDER BY id"
+        )
+    ]
+
+
 def pending(
     conn: sqlite3.Connection, root: Path, now: datetime, *, manual: bool = False
 ) -> list[ReviewPeriod]:
     state = read_state(root)
+    invoices = imported_invoices(conn)
     existing = set()
-    for period in pending_reviews(now):
+    for period in pending_reviews(now, imported_invoices=invoices):
         file = root / "caixa-de-entrada" / period.filename
         if any(
             file.with_suffix(suffix).exists()
@@ -384,7 +413,12 @@ def pending(
         for key, value in state["attempts"].items()
     }
     return pending_reviews(
-        now, existing=existing, finished_weeks=finished, attempts=attempts, manual=manual
+        now,
+        existing=existing,
+        finished_weeks=finished,
+        attempts=attempts,
+        manual=manual,
+        imported_invoices=invoices,
     )
 
 
@@ -460,6 +494,28 @@ def _bounded_output(
     return bytes(outputs[0]), bytes(outputs[1])
 
 
+def review_prompt(period: ReviewPeriod, database: Path) -> str:
+    prompt_file = {
+        "semana": "revisao-semanal.md",
+        "mes": "revisao-mensal.md",
+        "fatura": "revisao-fatura.md",
+    }[period.kind]
+    prompt = (ROOT / "automacao" / prompt_file).read_text(encoding="utf-8")
+    if period.kind == "fatura":
+        # O Claude não vê o id; mês e vencimento bastam para achar a fatura na ficha do mês.
+        with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as conn:
+            row = conn.execute(
+                "SELECT competence_month,due_on FROM invoice WHERE id=?", (int(period.period),)
+            ).fetchone()
+        if row is None:
+            raise DraftError("schema")
+        return (
+            prompt + f"\nPeríodo solicitado: {period.period}. Tipo: fatura."
+            f" Fatura do mês {row[0]}, com vencimento {row[1]}."
+        )
+    return prompt + f"\nPeríodo solicitado: {period.period}. Tipo: {period.kind}."
+
+
 def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[str, Any]:
     if "ANTHROPIC_API_KEY" in os.environ:
         raise DraftError("api_key")
@@ -476,9 +532,7 @@ def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[s
     server["args"] = ["--directory", str(ROOT), "run", "tomorrowpath-mcp"]
     server["env"] = {"TOMORROW_PATH_APP_DB_PATH": str(database), "TOMORROWPATH_ORIGEM": "agendada"}
     atomic_json(root / "mcp-revisao.json", mcp)
-    prompt_file = "revisao-semanal.md" if period.kind == "semana" else "revisao-mensal.md"
-    prompt = (ROOT / "automacao" / prompt_file).read_text(encoding="utf-8")
-    prompt += f"\nPeríodo solicitado: {period.period}. Tipo: {period.kind}."
+    prompt = review_prompt(period, database)
     argv = [
         "claude",
         "-p",
@@ -580,7 +634,9 @@ def run_reviews(
         with review_lock(root, now):
             state = read_state(root)
             if manual:
-                for period in pending_reviews(now, manual=True):
+                for period in pending_reviews(
+                    now, manual=True, imported_invoices=imported_invoices(conn)
+                ):
                     view = read_draft(root, period, conn, today=now.astimezone(FUSO).date())
                     file = root / "caixa-de-entrada" / period.filename
                     if view.status == "invalido" and file.exists():
@@ -623,8 +679,6 @@ def run_reviews(
 
 
 def main() -> None:
-    from contextlib import closing
-
     from app.db import get_conn
     from app.settings import Settings
 

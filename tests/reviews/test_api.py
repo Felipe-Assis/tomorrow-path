@@ -224,3 +224,34 @@ def test_get_keeps_content_and_digest_from_same_file_read(client, db_path, monke
     response = client.get("/api/reviews/semana/2026-10-26")
     assert response.status_code == 200
     assert response.json()["digest"] == expected
+
+
+def test_invoice_draft_is_read_pending_and_only_discarded(client, db_path):
+    from app.routers.reviews import clock
+    from core.reviews.pending import ReviewPeriod
+    from tests.reviews.test_inbox import enable, invoice_draft, seed_invoice
+    from tests.reviews.test_pending import at
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        _, invoice = seed_invoice(conn)
+    client.app.dependency_overrides[clock] = lambda: at("2026-11-03", 10)
+    url = f"/api/reviews/fatura/{invoice}"
+    waiting = client.get(url).json()
+    assert waiting["draft"]["status"] == "ausente" and waiting["pending"] is True
+    file = (
+        db_path.parent
+        / "revisoes"
+        / "caixa-de-entrada"
+        / ReviewPeriod("fatura", str(invoice)).filename
+    )
+    inbox.atomic_json(file, invoice_draft(invoice))
+    ready = client.get(url).json()
+    assert ready["draft"]["status"] == "pronto" and ready["pending"] is False
+    assert ready["draft"]["frases"][0] == "O total da fatura é R$ 123,45."
+    body = {"digest": ready["digest"]}
+    # Sem texto para guardar: a fatura só pode ser descartada.
+    assert client.post(url + "/use", headers=HEADERS, json=body).status_code == 422
+    assert client.post(url + "/discard", headers=HEADERS, json=body).status_code == 200
+    assert file.with_suffix(".descartado.json").exists()
+    assert client.get("/api/reviews/fatura/abc").status_code == 422

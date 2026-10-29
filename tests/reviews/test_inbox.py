@@ -4,7 +4,10 @@ from datetime import timedelta
 
 import pytest
 
-from app.db import get_conn
+from app.db import get_conn, write_tx
+from app.models.money_links import InvoiceIn
+from app.services.imports import batches
+from app.services.money.invoices import create_invoice
 from app.services.reviews import inbox
 from core.reviews.pending import ReviewPeriod
 from tests.reviews.test_pending import at
@@ -402,3 +405,212 @@ def test_shared_prompts_are_exactly_automation_text(db_path, tmp_path):
                 assert "{{n0}}" in result.messages[0].content.text
 
     asyncio.run(check())
+
+
+def seed_invoice(conn, *, month="2026-10", account=None):
+    """Fatura de cartão cadastrada pelo serviço público (sem lote de importação)."""
+    if account is None:
+        account = conn.execute(
+            "INSERT INTO account(name,kind,opening_date) VALUES('Cartão sintético','cartao',"
+            "'2026-01-01')"
+        ).lastrowid
+        conn.commit()
+    year, number = int(month[:4]), int(month[5:])
+    due = f"{year + number // 12}-{number % 12 + 1:02d}-01"
+    with write_tx(conn):
+        created = create_invoice(
+            conn,
+            InvoiceIn(
+                account_id=account,
+                competence_month=month,
+                closes_on=f"{month}-24",
+                due_on=due,
+                informed_total_cents=12345,
+                statement_status="fechada",
+            ),
+        )
+    return account, created.id
+
+
+def import_ofx(db_path, account):
+    """Importa o OFX de cartão pelo leitor e pelo commit reais (o lote fica sem competência)."""
+    content = (inbox.ROOT / "tests" / "fixtures" / "ofx" / "cartao-sgml.ofx").read_bytes()
+    with closing(get_conn(db_path)) as conn:
+        with write_tx(conn):
+            created = batches.create_preview(
+                conn, account_id=account, fmt="ofx", display_name="cartao.ofx", content=content
+            )
+        batches.parse_batch(db_path, created.batch_id)
+        with write_tx(conn):
+            batch = batches.get_batch(conn, created.batch_id)
+            batches.commit_batch(conn, created.batch_id, expected_revision=batch.revision)
+        assert (
+            conn.execute(
+                "SELECT competence_month FROM import_batch WHERE id=?", (created.batch_id,)
+            ).fetchone()[0]
+            is None
+        )
+
+
+def invoice_draft(invoice, numbers=True):
+    data = draft(ReviewPeriod("fatura", str(invoice)))
+    data["frases"][0] = "O total da fatura é {{n0}}."
+    data["numeros"] = (
+        [{"ferramenta": "ficha_do_mes", "caminho": "faturas.0.total_cents", "valor": 12345}]
+        if numbers
+        else []
+    )
+    if not numbers:
+        data["frases"][0] = "A fatura chegou."
+    return data
+
+
+def fatura_periods(conn, root):
+    return [p.period for p in inbox.pending(conn, root, at("2026-11-03", 10)) if p.kind == "fatura"]
+
+
+def test_manual_invoice_without_batch_is_pending_but_not_other_accounts(db_path):
+    root = db_path.parent / "reviews"
+    with closing(get_conn(db_path)) as conn:
+        _, invoice = seed_invoice(conn)
+        checking = conn.execute(
+            "INSERT INTO account(name,kind,opening_date) VALUES('Conta sintética','corrente',"
+            "'2026-01-01')"
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO invoice(account_id,competence_month,closes_on,due_on,statement_status)"
+            " VALUES(?,'2026-10','2026-10-24','2026-11-01','fechada')",
+            (checking,),
+        )
+        conn.commit()
+        assert fatura_periods(conn, root) == [str(invoice)]
+
+
+def test_ofx_invoice_with_null_batch_month_is_pending(db_path):
+    root = db_path.parent / "reviews"
+    with closing(get_conn(db_path)) as conn:
+        account, invoice = seed_invoice(conn, month="2026-08")
+    import_ofx(db_path, account)
+    with closing(get_conn(db_path)) as conn:
+        linked = conn.execute("SELECT COUNT(*) FROM [transaction] WHERE invoice_id=?", (invoice,))
+        assert linked.fetchone()[0] == 4
+        assert fatura_periods(conn, root) == [str(invoice)]
+
+
+def test_only_latest_imported_invoice_per_card_is_pending(db_path):
+    root = db_path.parent / "reviews"
+    with closing(get_conn(db_path)) as conn:
+        account, _ = seed_invoice(conn, month="2026-09")
+        _, latest = seed_invoice(conn, month="2026-10", account=account)
+        found = [p for p in inbox.pending(conn, root, at("2026-11-03", 10)) if p.kind == "fatura"]
+        assert [p.period for p in found] == [str(latest)]
+
+
+def test_invoice_draft_written_once_with_validated_number(db_path):
+    root = db_path.parent / "reviews"
+    calls = []
+
+    def runner(period, **kwargs):
+        calls.append(period.key)
+        if period.kind == "fatura":
+            return {"structured_output": invoice_draft(period.period)}
+        data = draft(period)
+        data["numeros"] = []
+        data["frases"][0] = "Este período está reunido aqui."
+        return {"structured_output": data}
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        _, invoice = seed_invoice(conn)
+        now = at("2026-11-03", 10)
+        assert inbox.run_reviews(conn, root, now=now, runner=runner) == "ok"
+        key = f"fatura:{invoice}"
+        assert key in calls
+        file = root / "caixa-de-entrada" / f"revisao-fatura-{invoice}.json"
+        assert file.exists()
+        view = inbox.read_draft(root, ReviewPeriod("fatura", str(invoice)), conn, today=now.date())
+        assert view.frases[0] == "O total da fatura é R$ 123,45."
+        total = len(calls)
+        inbox.run_reviews(conn, root, now=at("2026-11-03", 12), runner=runner)
+        assert len(calls) == total
+
+
+def test_invoice_wrong_number_or_unknown_invoice_is_rejected(db_path):
+    with closing(get_conn(db_path)) as conn:
+        _, invoice = seed_invoice(conn)
+        period = ReviewPeriod("fatura", str(invoice))
+        wrong = invoice_draft(invoice)
+        wrong["numeros"][0]["valor"] = 999
+        with pytest.raises(inbox.DraftError) as error:
+            inbox.validate_draft(wrong, period, conn, today=at("2026-11-03").date())
+        assert error.value.code == "invalido"
+        ghost = ReviewPeriod("fatura", "999")
+        with pytest.raises(inbox.DraftError) as error:
+            inbox.validate_draft(
+                invoice_draft(999, numbers=False), ghost, conn, today=at("2026-11-03").date()
+            )
+        assert error.value.code == "schema"
+
+
+def test_invoice_failures_use_the_same_attempts_and_lock(db_path):
+    root = db_path.parent / "reviews"
+    calls = []
+
+    def fail(period, **kwargs):
+        calls.append(period.key)
+        raise inbox.DraftError("login")
+
+    with closing(get_conn(db_path)) as conn:
+        enable(conn)
+        _, invoice = seed_invoice(conn)
+        key = f"fatura:{invoice}"
+        for hour in [10, 10, 12, 14, 16]:
+            inbox.run_reviews(conn, root, now=at("2026-11-03", hour), runner=fail)
+        assert calls.count(key) == 3
+        assert inbox.read_state(root)["attempts"][key]["failures"] == 3
+        inbox.run_reviews(conn, root, now=at("2026-11-03", 17), runner=fail, manual=True)
+        assert calls.count(key) == 4
+        with inbox.review_lock(root, at("2026-11-03", 18)):
+            result = inbox.run_reviews(conn, root, now=at("2026-11-03", 18), runner=fail)
+        assert result == "ocupado"
+        assert calls.count(key) == 4
+
+
+def test_invoice_prompt_names_month_and_due_date_without_values(db_path):
+    with closing(get_conn(db_path)) as conn:
+        _, invoice = seed_invoice(conn)
+    text = inbox.review_prompt(ReviewPeriod("fatura", str(invoice)), db_path)
+    assert "ficha_do_mes" in text
+    assert "mês 2026-10" in text and "vencimento 2026-11-01" in text
+    assert "12345" not in text
+
+
+def test_launch_claude_sends_the_invoice_prompt_with_month_and_due_date(db_path, monkeypatch):
+    import io
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with closing(get_conn(db_path)) as conn:
+        _, invoice = seed_invoice(conn)
+    captured = {}
+
+    def process(argv, **kwargs):
+        captured["argv"] = argv
+
+        class Child:
+            returncode = 0
+            stdout = io.BytesIO(json.dumps({"structured_output": {}}).encode())
+            stderr = io.BytesIO()
+
+            def wait(self, timeout=None):
+                return 0
+
+        return Child()
+
+    monkeypatch.setattr(inbox.subprocess, "Popen", process)
+    inbox.launch_claude(
+        ReviewPeriod("fatura", str(invoice)), root=db_path.parent / "reviews", database=db_path
+    )
+    prompt = captured["argv"][-1]
+    assert "mês 2026-10" in prompt and "vencimento 2026-11-01" in prompt
+    assert f"Período solicitado: {invoice}." in prompt
+    assert "AAAA-MM" not in prompt

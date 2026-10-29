@@ -224,6 +224,37 @@ test("manchete e subtítulo do fechamento iguais à tabela 6.4", async ({ page }
   await noHorizontalScroll(page);
 });
 
+test("rascunho da fatura aparece no Fechamento do mês e só pode ser descartado", async ({ page }, info) => {
+  await mockMoney(page);
+  const invoice = { id: 77, account_id: 2, closes_on: "2026-10-24", due_on: "2026-11-01", informed_total_cents: 123450, items_total_cents: 123450 };
+  const ready = {
+    draft: { status: "pronto", frases: ["A fatura chegou com 4 lançamentos.", "O total ficou perto do informado.", "Nada a fazer por enquanto."], sugestoes: [], gerado_em: "2026-11-02T08:04:00-03:00", message: null },
+    enabled: true, digest: "b".repeat(64), pending: false, busy: false,
+  };
+  const gone = { ...ready, digest: null, draft: { status: "descartado", frases: [], sugestoes: [], gerado_em: null, message: null } };
+  let discarded = 0;
+  await page.route("**/api/rituals/months/2026-10", (route) => route.fulfill({ json: octoberView({ invoices: [invoice], invoice_ids: [77] } as Partial<MonthView>) }));
+  await page.route("**/api/reviews/fatura/77", (route) => route.fulfill({ json: discarded ? gone : ready }));
+  await page.route("**/api/reviews/fatura/77/discard", (route) => {
+    discarded++;
+    expect(route.request().postDataJSON()).toEqual({ digest: ready.digest });
+    return route.fulfill({ json: gone });
+  });
+  await page.goto("/mes/2026-10/fechamento");
+  const section = page.getByRole("region", { name: "Rascunho do Claude", exact: true });
+  await expect(section).toContainText("Os números foram conferidos.");
+  await expect(section).toContainText("Fatura do");
+  await expect(section).toContainText("A fatura chegou com 4 lançamentos.");
+  await expect(section.getByRole("button", { name: "Usar como ponto de partida" })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).include(".rascunho").analyze()).violations).toEqual([]);
+  await noHorizontalScroll(page);
+  await section.screenshot({ path: info.outputPath("rascunho-fatura.png") });
+  expect(discarded).toBe(0);
+  await section.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect.poll(() => discarded).toBe(1);
+  await expect(page.getByText("Rascunho descartado.")).toBeVisible();
+});
+
 test("alertas do fechamento: uma linha cada", async ({ page }) => {
   await mockMoney(page);
   const alerts = [{ kind: "assinatura_subiu", message: "A Netflix subiu de R$ 39,90 para R$ 44,90." }, { kind: "cobranca_duplicada", message: "A academia cobrou duas vezes em 05/10." }];

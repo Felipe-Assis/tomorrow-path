@@ -5422,7 +5422,8 @@
             "schema": {
               "enum": [
                 "semana",
-                "mes"
+                "mes",
+                "fatura"
               ],
               "type": "string",
               "title": "Kind"
@@ -5547,7 +5548,8 @@
             "schema": {
               "enum": [
                 "semana",
-                "mes"
+                "mes",
+                "fatura"
               ],
               "type": "string",
               "title": "Kind"
