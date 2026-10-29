@@ -12,6 +12,32 @@ function notice(code: string | null, last = "2026-10-29T12:00:00+00:00") {
 }
 
 describe("causa da atualização atrasada do Google", () => {
+  for (const [permanent, expected] of [
+    ["invalid_request", "Isso é um defeito do TomorrowPath"],
+    ["not_found", "não está mais acessível"],
+    ["forbidden", "não está mais acessível"],
+    ["unauthorized", "O Google pediu para entrar de novo"],
+  ]) {
+    it.each([false, true])(`mostra ${permanent} junto de cota recente em qualquer ordem (%s)`, reverse => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-10-29T12:30:00Z"));
+      try {
+        const last = "2026-10-29T12:00:00Z";
+        const issues = [
+          { calendar_id: "a", name: "Principal", code: permanent, last_success_at: last },
+          { calendar_id: "b", name: "Outra", code: "quota", last_success_at: last },
+        ];
+        if (reverse) issues.reverse();
+        const html = renderToStaticMarkup(createElement(MemoryRouter, {}, createElement(GoogleFreshness, {
+          status: "atrasada", last, code: issues[1].code, issues,
+        })));
+        expect(html).toContain(expected);
+        expect(html).not.toContain("tenta de novo sozinho");
+        expect(html).toContain("Última sincronização");
+      } finally { vi.useRealTimers(); }
+    });
+  }
+
   it.each([
     ["unavailable", "Sem conexão com o Google"],
     ["quota", "O TomorrowPath tenta de novo sozinho"],

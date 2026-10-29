@@ -225,7 +225,8 @@ def build_sheet(
         dues=_dues(con, today),
     )
     incomplete = con.execute(
-        "SELECT 1 FROM calendar_connection WHERE status<>'ok' OR EXISTS"
+        "SELECT 1 FROM calendar_connection WHERE status<>'ok' OR NOT EXISTS"
+        " (SELECT 1 FROM calendar_sync WHERE selected=1) OR EXISTS"
         " (SELECT 1 FROM calendar_sync WHERE selected=1 AND status<>'ok')"
     ).fetchone()
     if incomplete:

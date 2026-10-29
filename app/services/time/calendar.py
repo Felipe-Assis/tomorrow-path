@@ -70,7 +70,9 @@ def status(conn: sqlite3.Connection, *, configured: bool) -> GoogleStatus:
     return GoogleStatus(
         configured=configured,
         connected=connection is not None,
-        status=state["status"],
+        status="precisa_entrar"
+        if connection and connection["status"] == "precisa_entrar"
+        else state["status"],
         last_success_at=state["last_success_at"],
         last_error_code=connection["last_error_code"] if connection else None,
         calendar_errors=calendar_errors(conn),

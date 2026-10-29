@@ -91,6 +91,18 @@ class GoogleRuntime:
                         if not isinstance(refresh, str) or not refresh:
                             raise GoogleError("unauthorized")
                         previous = client.refresh_token
+                        try:
+                            with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+                                old_connection = conn.execute(
+                                    "SELECT status FROM calendar_connection"
+                                ).fetchone()
+                                with write_tx(conn):
+                                    # Gravar o bloqueio antes do cofre protege também após reinício.
+                                    conn.execute(
+                                        "UPDATE calendar_connection SET status='precisa_entrar'"
+                                    )
+                        except Exception:
+                            raise GoogleError("persistence") from None
                         failure_code = "vault"
                         try:
                             self.vault.set("google.refresh_token", refresh)
@@ -123,6 +135,15 @@ class GoogleRuntime:
                                 with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
                                     calendar.record_failure(conn, "unauthorized")
                                 raise GoogleError("vault") from None
+                            if old_connection:
+                                with (
+                                    closing(get_conn(self.app.state.settings.app_db_path)) as conn,
+                                    write_tx(conn),
+                                ):
+                                    conn.execute(
+                                        "UPDATE calendar_connection SET status=?",
+                                        (old_connection["status"],),
+                                    )
                             raise GoogleError(failure_code) from None
                         self.access_token, self.expires_at = client.access_token, client.expires_at
                         self.requires_login = False

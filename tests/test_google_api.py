@@ -249,7 +249,19 @@ def test_today_uses_cached_busy_events(client, google):
 
 
 @pytest.mark.parametrize(
-    "mode", ["vault", "vault_after", "missing", "scope", "db", "db_restore", "commit", "success"]
+    "mode",
+    [
+        "vault",
+        "vault_after",
+        "missing",
+        "scope",
+        "mark",
+        "db",
+        "db_restore",
+        "db_chain",
+        "commit",
+        "success",
+    ],
 )
 def test_reconnect_keeps_one_consistent_account(client, db_path, google, monkeypatch, mode):
     from core.integrations.google_calendar import EVENTS_SCOPE, LIST_SCOPE
@@ -295,7 +307,14 @@ def test_reconnect_keeps_one_consistent_account(client, db_path, google, monkeyp
 
     def save(name, value):
         writes.append(value)
-        if mode == "db_restore" and value == "fake-refresh-a":
+        if mode in ("db_restore", "db_chain") and value == "fake-refresh-a":
+            if mode == "db_chain":
+                with closing(get_conn(db_path)) as conn:
+                    conn.execute(
+                        "CREATE TRIGGER fail_mark BEFORE UPDATE ON calendar_connection"
+                        " BEGIN SELECT RAISE(ABORT, 'synthetic invalidation failure'); END"
+                    )
+                    conn.commit()
             raise RuntimeError("synthetic vault recovery failure")
         if mode == "vault" and value == "fake-refresh-b":
             raise RuntimeError("synthetic vault failure")
@@ -311,20 +330,30 @@ def test_reconnect_keeps_one_consistent_account(client, db_path, google, monkeyp
         from app.jobs import google_calendar
 
         transaction = google_calendar.write_tx
+        attempts = 0
 
         @contextmanager
         def failed_commit(conn):
+            nonlocal attempts
+            attempts += 1
             with transaction(conn):
                 yield
-                raise OperationalError("synthetic commit failure")
+                if attempts == 2:
+                    raise OperationalError("synthetic commit failure")
 
         monkeypatch.setattr(google_calendar, "write_tx", failed_commit)
     with closing(get_conn(db_path)) as conn:
         before = "\n".join(conn.iterdump())
-        if mode in ("db", "db_restore"):
+        if mode in ("db", "db_restore", "db_chain"):
             conn.execute(
                 "CREATE TRIGGER fail_connection BEFORE INSERT ON calendar_connection"
                 " BEGIN SELECT RAISE(ABORT, 'synthetic database failure'); END"
+            )
+            conn.commit()
+        if mode == "mark":
+            conn.execute(
+                "CREATE TRIGGER fail_connection BEFORE UPDATE ON calendar_connection"
+                " BEGIN SELECT RAISE(ABORT, 'synthetic invalidation failure'); END"
             )
             conn.commit()
     replacement = True
@@ -332,17 +361,25 @@ def test_reconnect_keeps_one_consistent_account(client, db_path, google, monkeyp
     started = client.post("/api/time/calendar/connect", headers=HEADERS)
     state = parse_qs(urlsplit(started.json()["authorization_url"]).query)["state"][0]
     assert runtime.app.state.google_oauth.complete(state, "synthetic-code") is (mode == "success")
-    if mode == "db_restore":
+    if mode in ("db_restore", "db_chain"):
         from app.jobs.google_calendar import GoogleRuntime
 
         assert runtime.access_token is None
+        assert not runtime.app.state.google_oauth.complete(state, "synthetic-code")
         assert client.get("/api/time/calendar/status").json()["status"] == "precisa_entrar"
+        # O banco volta a aceitar escritas antes do reinício, sem reparar o vínculo salvo.
+        with closing(get_conn(db_path)) as conn:
+            conn.execute("DROP TRIGGER fail_connection")
+            if mode == "db_chain":
+                conn.execute("DROP TRIGGER fail_mark")
+            conn.commit()
         requests.clear()
-        for active in (runtime, GoogleRuntime(client.app)):
+        for active in (GoogleRuntime(client.app), runtime):
             with monkeypatch.context() as replacement:
                 replacement.setattr(client.app.state, "google", active)
                 assert client.post("/api/time/calendar/sync", headers=HEADERS).status_code == 503
         assert requests == []
+        assert client.get("/api/time/calendar/status").json()["status"] == "precisa_entrar"
         found = client.get("/api/time/calendar?from=2026-10-29&to=2026-10-30").json()
         assert {e["calendar_id"] for e in found["events"]} == {"a"}
         return
@@ -350,8 +387,8 @@ def test_reconnect_keeps_one_consistent_account(client, db_path, google, monkeyp
     assert runtime.access_token == "fake-access-" + account
     assert runtime.vault.get("google.refresh_token") == "fake-refresh-" + account
     with closing(get_conn(db_path)) as conn:
-        if mode == "db":
-            assert "fake-refresh-b" in writes
+        if mode in ("db", "mark"):
+            assert ("fake-refresh-b" in writes) is (mode == "db")
             conn.execute("DROP TRIGGER fail_connection")
             conn.commit()
         if mode != "success":
@@ -450,6 +487,41 @@ def test_week_retains_cached_minutes_after_sync_failure(client, db_path, google)
         sheet = build_sheet(conn, date(2026, 10, 26), date(2026, 10, 29), minutes)
         assert sheet.days[3].agenda_min == 60
         assert sheet.sunday_without_agenda is False
+
+
+def test_week_without_selected_calendars_does_not_claim_sunday_is_free(client, db_path, google):
+    import json
+
+    from app.routers.time_habits import get_today
+
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 29)
+    connect(client)
+    assert (
+        client.put(
+            "/api/time/calendar/calendars", headers=HEADERS, json={"calendar_ids": []}
+        ).status_code
+        == 200
+    )
+    week_url = "/api/rituals/weeks/2026-10-26"
+    found = client.get(week_url).json()
+    assert found["calendar_status"] == "atrasada"
+    assert found["sheet"]["calendar_connected"] is True
+    assert found["sheet"]["sunday_without_agenda"] is False
+    saved = client.put(
+        week_url,
+        headers=HEADERS,
+        json={
+            "mode": "curta",
+            "step": "planejar",
+            "answers": {},
+            "finish": True,
+            "expected_revision": 0,
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    with closing(get_conn(db_path)) as conn:
+        snapshot = json.loads(conn.execute("SELECT snapshot_json FROM weekly_review").fetchone()[0])
+    assert snapshot["sunday_without_agenda"] is False
 
 
 def test_today_includes_next_midnight_but_not_tomorrows_day_events(client, db_path):

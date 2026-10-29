@@ -16,21 +16,25 @@ export function GoogleFreshness({ status, last, code, issues = [], onRemove, bus
 }) {
   const when = last ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(last)) : null;
   const inaccessible = issues.filter(issue => ["not_found", "forbidden"].includes(issue.code));
-  const message = code === "unavailable" ? "Sem conexão com o Google. Mostrando os eventos da última sincronização."
-    : code === "quota" ? (!last || Date.now() - Date.parse(last) > 3600000 ? "Agenda atrasada. O TomorrowPath tenta de novo sozinho." : null)
-    : code === "invalid_request" ? "Não deu para buscar a agenda. Isso é um defeito do TomorrowPath. Os eventos de antes continuam aqui."
+  // Uma falha transitória de outra agenda não pode esconder o que precisa de ação.
+  const cause = ["unauthorized", "invalid_request", "forbidden", "not_found", "unavailable", "quota"]
+    .find(candidate => candidate === code || issues.some(issue => issue.code === candidate)) ?? code;
+  const needsLogin = status === "precisa_entrar" || cause === "unauthorized";
+  const message = cause === "invalid_request" ? "Não deu para buscar a agenda. Isso é um defeito do TomorrowPath. Os eventos de antes continuam aqui."
     : inaccessible.length ? null
-    : code === "not_found" ? "Uma agenda não está mais acessível. Os eventos de antes continuam aqui."
-    : code === "forbidden" ? "O Google não deu acesso à agenda. Confira as permissões em Ajustes."
+    : cause === "not_found" ? "Uma agenda não está mais acessível. Os eventos de antes continuam aqui."
+    : cause === "forbidden" ? "O Google não deu acesso à agenda. Confira as permissões em Ajustes."
+    : cause === "unavailable" ? "Sem conexão com o Google. Mostrando os eventos da última sincronização."
+    : cause === "quota" ? (!last || Date.now() - Date.parse(last) > 3600000 ? "Agenda atrasada. O TomorrowPath tenta de novo sozinho." : null)
     : "A agenda está atrasada. Os eventos de antes continuam aqui.";
   return <div className="google__freshness">
-    {status === "precisa_entrar" ? <p><Icon name="i-erro" /> O Google pediu para entrar de novo. A agenda mostra os eventos até a última sincronização.</p>
+    {needsLogin ? <p><Icon name="i-erro" /> O Google pediu para entrar de novo. A agenda mostra os eventos até a última sincronização.</p>
       : status === "atrasada" && message ? <p><Icon name="i-erro" /> {message}</p> : null}
     {status === "atrasada" && inaccessible.map(issue => <p key={issue.calendar_id}><Icon name="i-erro" />
       A agenda “{issue.name}” não está mais acessível. {issue.last_success_at ? `Os eventos mostrados são de ${new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(issue.last_success_at))}.` : "Nenhuma sincronização dessa agenda foi concluída."}
       {onRemove ? <Button disabled={busy} onClick={() => onRemove(issue.calendar_id)}>Tirar da lista</Button> : <ButtonLink to="/ajustes#google">Tirar da lista</ButtonLink>}
     </p>)}
-    {status === "precisa_entrar" && !onRemove && <ButtonLink to="/ajustes#google">Entrar no Google</ButtonLink>}
+    {needsLogin && !onRemove && <ButtonLink to="/ajustes#google">Entrar no Google</ButtonLink>}
     <p className="muted">{when ? `Última sincronização em ${when}.` : "Nenhuma sincronização concluída."}</p>
   </div>;
 }
