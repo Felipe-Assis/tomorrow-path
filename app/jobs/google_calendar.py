@@ -13,7 +13,14 @@ from fastapi import FastAPI
 from app.db import get_conn, write_tx
 from app.oauth import GoogleOAuth
 from app.services.time import calendar
-from core.integrations.google_calendar import EVENTS_SCOPE, SCOPES, GoogleCalendar, GoogleError
+from core.integrations.google_calendar import (
+    BLOCKS_SCOPE,
+    EVENTS_SCOPE,
+    EXTRA_SCOPES,
+    SCOPES,
+    GoogleCalendar,
+    GoogleError,
+)
 from core.integrations.secrets import Secrets
 
 
@@ -70,11 +77,35 @@ class GoogleRuntime:
         except Exception:
             raise GoogleError("vault") from None
 
-    def begin(self):
+    def begin(self, *, extra_scopes: list[str] | None = None):
         old = self.app.state.google_oauth
         if old:
             old.close()
         with self.lock:
+            with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+                pending = conn.execute(
+                    "SELECT revocation_pending FROM block_calendar WHERE id=1"
+                ).fetchone()
+                if pending and pending[0]:
+                    # O bloqueio foi confirmado antes desta chamada e sobrevive a reinícios.
+                    with self.client(publish=False) as client:
+                        client.revoke()
+                    with write_tx(conn):
+                        conn.execute("UPDATE block_calendar SET revocation_pending=0 WHERE id=1")
+                    self.access_token = self.expires_at = None
+                    self.requires_login = True
+            if extra_scopes is None:
+                with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+                    current = conn.execute("SELECT scopes FROM calendar_connection").fetchone()
+                    extra_scopes = (
+                        [scope for scope in json.loads(current[0]) if scope in EXTRA_SCOPES]
+                        if current
+                        else []
+                    )
+            extra_scopes = list(dict.fromkeys(extra_scopes))
+            if set(extra_scopes) - set(EXTRA_SCOPES):
+                raise GoogleError("forbidden")
+            requested = {*SCOPES, *extra_scopes}
             self.revision += 1
             revision = self.revision
 
@@ -84,7 +115,10 @@ class GoogleRuntime:
                         raise GoogleError("expired_login")
                     with self.client(publish=False) as client:
                         token = client.exchange(code, verifier, redirect)
-                        granted = set(str(token.get("scope", "")).split()) & set(SCOPES)
+                        actual = set(str(token.get("scope", "")).split())
+                        granted = actual & requested
+                        if (actual & set(EXTRA_SCOPES)) - requested:
+                            raise GoogleError("forbidden")
                         if EVENTS_SCOPE not in granted:
                             raise GoogleError("forbidden")
                         refresh = token.get("refresh_token")
@@ -116,6 +150,11 @@ class GoogleRuntime:
                                 conn.execute(
                                     "INSERT INTO calendar_connection(id,scopes) VALUES(1,?)",
                                     (json.dumps(sorted(granted)),),
+                                )
+                                conn.execute(
+                                    "INSERT INTO block_calendar(id,connection_id,enabled)"
+                                    " VALUES(1,1,?)",
+                                    (BLOCKS_SCOPE in granted,),
                                 )
                                 conn.execute(
                                     "UPDATE integration_state SET status='atrasada',"
@@ -161,7 +200,7 @@ class GoogleRuntime:
                 cid = self.vault.get("google.client_id")
                 if not cid or not self.configured():
                     raise GoogleError("not_configured")
-                return flow.start(cid)
+                return flow.start(cid, extra_scopes=extra_scopes)
             except GoogleError:
                 raise
             except Exception:

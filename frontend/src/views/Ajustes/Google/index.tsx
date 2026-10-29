@@ -4,6 +4,7 @@ import { ApiError, del, postJson, putJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
 import Button, { ButtonLink } from "../../../components/Button";
 import { Icon } from "../../../app/Icons";
+import GoogleBlocks, { useBlocksStatus } from "./Blocks";
 import "./Google.css";
 
 type Status = components["schemas"]["GoogleStatus"];
@@ -49,12 +50,13 @@ export default function Google() {
   const connectButton = useRef<HTMLButtonElement>(null);
   const disconnectButton = useRef<HTMLButtonElement>(null);
   const data = query.data;
+  const blocks = useBlocksStatus();
   async function act(action: () => Promise<Status>) {
     if (busy) return false;
     setBusy(true); setError("");
     try {
       cache.setQueryData(queryKey, await action());
-      await Promise.all([cache.invalidateQueries({ queryKey: ["time", "events"] }), cache.invalidateQueries({ queryKey: ["ritual"] }), cache.invalidateQueries({ queryKey: ["settings"] })]);
+      await Promise.all([cache.invalidateQueries({ queryKey: ["time", "events"] }), cache.invalidateQueries({ queryKey: ["ritual"] }), cache.invalidateQueries({ queryKey: ["settings"] }), cache.invalidateQueries({ queryKey: ["google", "blocks"] })]);
       return true;
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : "Não foi possível atualizar o Google. Tente de novo.");
@@ -112,6 +114,7 @@ export default function Google() {
         {data.configured && (!data.connected || data.status === "precisa_entrar" || !data.list_allowed) && <Button ref={connectButton} disabled={busy} onClick={() => permission.current?.showModal()}>{data.connected ? "Entrar no Google" : "Conectar o Google Agenda"}</Button>}
         {data.connected && <><Button disabled={busy} onClick={() => void act(() => postJson<Status>("/api/time/calendar/sync"))}>Buscar eventos agora</Button><Button ref={disconnectButton} disabled={busy} onClick={() => removal.current?.showModal()}>Desconectar o Google</Button></>}
       </div>
+      <GoogleBlocks connected={data.connected} />
     </>}
     {busy && <p role="status">Atualizando o Google…</p>}
     {error && <p role="alert">{error}</p>}
@@ -119,8 +122,8 @@ export default function Google() {
       <div className="sheet google__dialog-body">
         <span className="sheet__handle" aria-hidden="true" />
         <h3 id="google-permission-title" className="sheet__title">Conectar o Google Agenda</h3>
-        <p>O TomorrowPath vai pedir ao Google permissão só para <strong>ler os eventos</strong> e <strong>ver a lista das suas agendas</strong>, para mostrar reuniões e o tempo livre na tela Hoje.</p>
-        <ul><li>Não cria, não muda e não apaga eventos.</li><li>Não lê e-mails.</li><li>A chave de acesso fica no cofre do Windows, neste PC.</li></ul>
+        <p>O TomorrowPath vai pedir ao Google permissão {blocks.data?.enabled ? "para" : "só para"} <strong>ler os eventos</strong> e <strong>ver a lista das suas agendas</strong>, para mostrar reuniões e o tempo livre na tela Hoje.</p>
+        <ul><li>{blocks.data?.enabled ? "Cria e edita eventos só na agenda TomorrowPath, que o próprio app cria." : "Não cria, não muda e não apaga eventos."}</li><li>Não lê e-mails.</li><li>A chave de acesso fica no cofre do Windows, neste PC.</li></ul>
         <p>O Google vai mostrar o aviso de app não verificado. É esperado: este app é de uso pessoal. Para continuar, abra "Avançado" e escolha seguir para o app.</p>
         <div className="sheet__actions"><Button onClick={() => permission.current?.close()}>Deixar para depois</Button><Button variant="primary" disabled={busy} onClick={() => void start()}>Continuar no Google</Button></div>
       </div>

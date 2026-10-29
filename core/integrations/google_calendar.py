@@ -1,4 +1,4 @@
-"""Google Agenda só leitura; transporte, relógio e espera são injetados (F-20)."""
+"""Leitura de agendas e escrita só na agenda própria (F-20 e F-42)."""
 
 import logging
 from collections.abc import Callable
@@ -17,6 +17,8 @@ from core.time.capacity import FUSO
 EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
 LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 SCOPES = (EVENTS_SCOPE, LIST_SCOPE)
+BLOCKS_SCOPE = "https://www.googleapis.com/auth/calendar.app.created"
+EXTRA_SCOPES = [BLOCKS_SCOPE]
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 API_URL = "https://www.googleapis.com/calendar/v3"
 
@@ -62,6 +64,7 @@ class GoogleCalendar:
         self.jitter = jitter
         self.access_token: str | None = None
         self.expires_at: datetime | None = None
+        self.blocks_calendar_id: str | None = None
 
     def _request(
         self,
@@ -71,6 +74,8 @@ class GoogleCalendar:
         data: dict[str, str] | None = None,
         params: dict[str, str] | None = None,
         authorized: bool = False,
+        json_body: dict[str, Any] | None = None,
+        retryable: bool = True,
     ) -> httpx.Response:
         for attempt in range(5):
             response = None
@@ -79,13 +84,15 @@ class GoogleCalendar:
                     method,
                     url,
                     data=data,
+                    json=json_body,
                     params=params,
                     headers={"Authorization": f"Bearer {self.access_token}"} if authorized else {},
                     timeout=10,
                     follow_redirects=False,
                 )
             except httpx.RequestError:
-                pass
+                if not retryable:
+                    raise GoogleError("unavailable") from None
             if response is not None:
                 if response.status_code == 403:
                     try:
@@ -95,7 +102,7 @@ class GoogleCalendar:
                     retry = bool(set(reasons) & {"rateLimitExceeded", "userRateLimitExceeded"})
                 else:
                     retry = response.status_code == 429 or response.status_code >= 500
-                if not retry:
+                if not retryable or not retry:
                     return response
             if attempt < 4:
                 self.sleep(min(2**attempt + self.jitter(), 32))
@@ -205,6 +212,67 @@ class GoogleCalendar:
         if cursor:
             params["syncToken"] = cursor
         return self.pages(f"/calendars/{quote(calendar_id, safe='')}/events", params)
+
+    def _write(self, method: str, path: str, body: dict[str, Any] | None = None) -> httpx.Response:
+        if self.expires_at is None or self.expires_at <= self.clock() + timedelta(minutes=5):
+            self._refresh()
+        # calendars.insert não tem chave idempotente: não repetir POST após resposta incerta.
+        response = self._request(
+            method, API_URL + path, json_body=body, authorized=True, retryable=False
+        )
+        if response.status_code == 401:
+            self._refresh()
+            response = self._request(
+                method, API_URL + path, json_body=body, authorized=True, retryable=False
+            )
+        if response.status_code == 404 and method == "DELETE":
+            return response
+        if response.status_code not in (200, 201, 204, 409):
+            raise GoogleError(
+                {
+                    400: "invalid_request",
+                    401: "unauthorized",
+                    403: "forbidden",
+                    404: "not_found",
+                }.get(response.status_code, "unavailable")
+            )
+        return response
+
+    def create_blocks_calendar(self) -> str:
+        response = self._write(
+            "POST", "/calendars", {"summary": "TomorrowPath", "timeZone": "America/Sao_Paulo"}
+        )
+        if response.status_code not in (200, 201):
+            raise GoogleError("invalid_response")
+        identifier = self._json(response).get("id")
+        if not isinstance(identifier, str) or not identifier or identifier == "primary":
+            raise GoogleError("invalid_response")
+        self.blocks_calendar_id = identifier
+        return identifier
+
+    def _blocks_path(self, event_id: str) -> str:
+        if not self.blocks_calendar_id or self.blocks_calendar_id == "primary":
+            raise GoogleError("forbidden")
+        return (
+            f"/calendars/{quote(self.blocks_calendar_id, safe='')}"
+            f"/events/{quote(event_id, safe='')}"
+        )
+
+    def save_block(self, event_id: str, body: dict[str, Any], *, create: bool) -> None:
+        path = self._blocks_path(event_id)
+        if create:
+            response = self._write("POST", path.rsplit("/", 1)[0], {**body, "id": event_id})
+            if response.status_code == 409:
+                response = self._write("PUT", path, body)
+        else:
+            response = self._write("PUT", path, body)
+        if response.status_code not in (200, 201):
+            raise GoogleError("invalid_response")
+
+    def delete_block(self, event_id: str) -> None:
+        response = self._write("DELETE", self._blocks_path(event_id))
+        if response.status_code not in (200, 204, 404):
+            raise GoogleError("invalid_response")
 
     def revoke(self) -> None:
         if not self.refresh_token:

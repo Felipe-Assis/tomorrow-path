@@ -147,7 +147,7 @@ def disconnect(conn: Db, request: Request) -> calendar.GoogleStatus:
     with runtime.lock:
         runtime.revision += 1
         try:
-            with runtime.client() as client:
+            with runtime.client(publish=False) as client:
                 client.revoke()
             runtime.vault.delete("google.refresh_token")
         except GoogleError as error:
