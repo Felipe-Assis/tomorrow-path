@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**64 de 77 WPs integrados.** A 1.11 entrou antecipada, sem o Tailscale real; os outros 13 dependem do dono ou estão em andamento (ver `pendencias-do-dono.md`).
+**65 de 77 WPs integrados.** A 1.11 e a 2.1 entraram antecipadas, sem o Tailscale e a conta Google reais; os outros 12 dependem do dono ou estão em andamento (ver `pendencias-do-dono.md`).
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -35,7 +35,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 1.18 | 1 | Calendário do mês e camada Vencimentos | Astra | Astra (código) + Opus (design) | integrado |
 | 1.19 | 1 | Docs da fase 1 | Sonnet | Haiku (linguagem) + orquestrador | integrado |
 | 1.20 | 1 | Rotas de importação de investimentos (B3 e OKX) | Astra | Astra | integrado |
-| 2.1 | 2 | Google Calendar só leitura | — | — | a fazer |
+| 2.1 | 2 | Google Calendar só leitura | Astra high; correções Astra xhigh e Sol xhigh | três rodadas: código e tela (Astra high, Terra high), segurança (Astra xhigh, Sol xhigh) | integrado com a API simulada; falta conectar a conta real |
 | 2.2 | 2 | Tarefas locais e captura rápida | Astra | Opus | integrado |
 | 2.3 | 2 | Cálculo de capacidade do dia | Fable | Fable | integrado |
 | 2.4 | 2 | Hábitos com força e pausa | Opus | Fable | integrado |
