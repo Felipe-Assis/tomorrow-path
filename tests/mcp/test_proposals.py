@@ -336,7 +336,7 @@ def test_stale_category_proposal_does_not_invent_zero_count(client, db_path):
         con.execute("INSERT INTO month_close(month,state) VALUES('2026-10','fechado')")
     item = proposals(client, "categoria", month="2026-10")[0]
     assert item["quantidade"] is None
-    assert not any("0 lançamentos" in line for line in item["resumo"])
+    assert item["aplicavel"] is False
 
 
 def test_money_parts_use_integer_cents_and_show_reais(client, db_path):
@@ -348,7 +348,8 @@ def test_money_parts_use_integer_cents_and_show_reais(client, db_path):
     args["partes"][0]["target"] = "10915"
     assert not call(db_path, "propor_partes_da_meta", args).is_error
     item = proposals(client, "partes_da_meta", goal_id=identifier)[0]
-    assert "R$ 109,15" in item["resumo"][0]
+    assert item["payload"]["partes"][0]["target"] == "10915"
+    assert item["unidade"] == "BRL"
     assert decide(client, item).status_code == 200
     with closing(get_conn(db_path)) as con:
         row = con.execute("SELECT target,typeof(target) FROM milestone ORDER BY id DESC").fetchone()
@@ -370,3 +371,113 @@ def test_invalid_proposal_fields_never_echo_or_write(client, db_path, argument, 
     assert result.is_error
     assert "PRIVATE_SENTINEL" not in str(result.content) + caplog.text
     assert proposals(client) == []
+
+
+def test_conversation_queries_then_proposes_with_returned_names(client, db_path):
+    enable(db_path)
+    with closing(get_conn(db_path)) as con, con:
+        con.execute("INSERT INTO life_area(id,name) VALUES(81,'Outra área sintética')")
+        con.execute("INSERT INTO category(id,name,type) VALUES(212,'Outra categoria','despesa')")
+        con.execute(
+            "INSERT INTO goal(id,area_id,title,unit,target,initial_value,start_date,tolerance,"
+            "remaining_minutes,state) VALUES(143,81,'Outra meta sintética','item','1','0',"
+            "'2026-10-01','0',30,'pausada')"
+        )
+    goal_id = goal_setup(client)
+    category_id, _ = category_setup(client)
+    assert goal_id > 143 and category_id > 212
+    client.post(
+        "/api/money/transactions",
+        json={**STEAM, "posted_on": "2026-10-21", "category_id": category_id},
+        headers=HEADERS,
+    )
+
+    async def conversation():
+        async with Client(create_server(db_path, db_path.parent / "logs")) as mcp:
+            goals = await mcp.call_tool("metas_ativas", {})
+            categories = await mcp.call_tool("gastos_por_categoria", {"mes": "2026-10"})
+            transactions = await mcp.call_tool("lancamentos", {"mes": "2026-10"})
+            assert not any(r.is_error for r in (goals, categories, transactions))
+            goal = goals.structured_content["metas"][0]
+            category = next(
+                c
+                for c in categories.structured_content["categorias"]
+                if c["categoria"] == "Lazer sintético"
+            )
+            transaction = next(
+                t for t in transactions.structured_content["lancamentos"] if t["categoria"] is None
+            )
+            arguments = {
+                "propor_tarefa": {**TASK, "area_id": goal["area"]},
+                "propor_partes_da_meta": {
+                    "meta_id": goal["meta"],
+                    "partes": [{"titulo": "Etapa pela conversa"}],
+                },
+                "propor_categoria": {
+                    "mes": "2026-10",
+                    "categoria_id": category["categoria"],
+                    "descricao": transaction["descricao"],
+                },
+            }
+            with closing(get_conn(db_path)) as con:
+                before = list(con.iterdump())
+            for name, args in arguments.items():
+                result = await mcp.call_tool(name, args)
+                assert not result.is_error, (name, result.content)
+            with closing(get_conn(db_path)) as con:
+                assert list(con.iterdump()) == before
+
+    asyncio.run(conversation())
+    assert proposals(client)[0]["payload"]["area_id"] > 81
+    assert proposals(client, "partes_da_meta", goal_id=goal_id)[0]["payload"]["meta_id"] == goal_id
+    assert (
+        proposals(client, "categoria", month="2026-10")[0]["payload"]["categoria_id"] == category_id
+    )
+
+
+@pytest.mark.parametrize("case", ["missing", "ambiguous"], ids=["missing", "ambiguous"])
+def test_named_goal_must_be_exact_and_unambiguous(client, db_path, case, caplog):
+    enable(db_path)
+    goal_id = goal_setup(client)
+    if case == "ambiguous":
+        with closing(get_conn(db_path)) as con, con:
+            con.execute(
+                "INSERT INTO goal(area_id,title,unit,target,initial_value,start_date,tolerance,"
+                "remaining_minutes) SELECT area_id,title,unit,target,initial_value,start_date,"
+                "tolerance,remaining_minutes FROM goal WHERE id=?",
+                (goal_id,),
+            )
+    name = "PRIVATE_SENTINEL" if case == "missing" else "Curso sintético"
+    result = call(
+        db_path,
+        "propor_partes_da_meta",
+        {
+            "meta_id": name,
+            "partes": [{"titulo": "Etapa pela conversa"}],
+        },
+    )
+    assert result.is_error
+    assert "nome exato e único" in str(result.content)
+    assert "PRIVATE_SENTINEL" not in str(result.content) + caplog.text
+    assert proposals(client, "partes_da_meta", goal_id=goal_id) == []
+
+
+def test_refresh_keeps_changed_proposal_inapplicable_and_digest_unchanged(client, db_path):
+    enable(db_path)
+    goal_id = goal_setup(client)
+    assert not call(
+        db_path,
+        "propor_partes_da_meta",
+        {
+            "meta_id": goal_id,
+            "partes": [{"titulo": "Etapa pela conversa"}],
+        },
+    ).is_error
+    item = proposals(client, "partes_da_meta", goal_id=goal_id)[0]
+    assert item["aplicavel"] is True
+    client.post(f"/api/goals/{goal_id}/milestones", json={"title": "Etapa manual"}, headers=HEADERS)
+    assert decide(client, item).status_code == 409
+    refreshed = proposals(client, "partes_da_meta", goal_id=goal_id)[0]
+    assert refreshed["aplicavel"] is False
+    assert refreshed["digest"] == item["digest"]
+    assert decide(client, refreshed).status_code == 409

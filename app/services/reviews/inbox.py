@@ -11,7 +11,6 @@ import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
-from decimal import Decimal
 from pathlib import Path
 from threading import Event, Lock, Thread
 from time import monotonic
@@ -22,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError
 
 from app.services.time.tasks import CivilDate, Estimate, TaskCreate, Title
 from app.settings import ROOT
-from core.goals.model import Identifier
+from core.goals.model import Identifier, Unit
 from core.goals.model import Number as GoalNumber
 from core.reviews.pending import Attempt, ReviewPeriod, pending_reviews
 from core.reviews.sheets import month_sheet, week_sheet
@@ -103,8 +102,11 @@ class ProposalView(ProposalModel):
     digest: Digest
     tipo: ProposalKind
     titulo: str
-    resumo: list[str]
     quantidade: int | None
+    payload: ProposalPayload
+    unidade: Unit | None
+    area: str | None
+    aplicavel: bool
 
 
 class ProposalError(Exception):
@@ -226,53 +228,41 @@ def load_proposal(root: Path, identifier: str) -> tuple[StoredProposal, str]:
 
 def proposal_view(item: StoredProposal, digest: str, conn: sqlite3.Connection) -> ProposalView:
     payload = item.payload
+    try:
+        context = proposal_context(conn, payload)
+        applicable = proposal_hash(context) == item.fingerprint
+    except ProposalError:
+        context = None
+        applicable = False
+    unit: Unit | None = None
+    area_name = None
     count: int | None
     if isinstance(payload, TaskProposal):
         area = conn.execute("SELECT name FROM life_area WHERE id=?", (payload.area_id,)).fetchone()
         title = payload.titulo
-        summary = [
-            f"{payload.data:%d/%m/%Y} · {payload.duracao_min} min",
-            area[0] if area else "Sem área",
-        ]
+        area_name = area[0] if area else None
         count = 1
     elif isinstance(payload, PartsProposal):
         goal = conn.execute("SELECT title,unit FROM goal WHERE id=?", (payload.meta_id,)).fetchone()
         title = goal[0] if goal else "Meta indisponível"
-        unit = goal[1] if goal else ""
-        summary = []
-        for part in payload.partes:
-            text = part.titulo
-            if part.target is not None:
-                amount = (
-                    f"R$ {part.target / 100:.2f}".replace(".", ",")
-                    if unit == "BRL"
-                    else f"{part.target} {unit}"
-                )
-                text += f" · {amount}"
-            if part.data:
-                text += f" · {part.data:%d/%m/%Y}"
-            summary.append(text)
+        unit = goal[1] if goal else None
         count = len(payload.partes)
     else:
         cat = conn.execute(
             "SELECT name FROM category WHERE id=?", (payload.categoria_id,)
         ).fetchone()
         title = cat[0] if cat else "Categoria indisponível"
-        # O lote é revalidado no toque; estes números descrevem a leitura atual.
-        try:
-            count = len(proposal_context(conn, payload)["rows"])
-        except ProposalError:
-            count = None
-        summary = [payload.mes, payload.descricao]
-        if count is not None:
-            label = "lançamento sem categoria" if count == 1 else "lançamentos sem categoria"
-            summary.append(f"{count} {label}")
-        if payload.data:
-            summary.append(f"{payload.data:%d/%m/%Y}")
-        if payload.valor_cents is not None:
-            summary.append(f"R$ {Decimal(payload.valor_cents) / 100:.2f}".replace(".", ","))
+        count = len(context["rows"]) if context is not None else None
     return ProposalView(
-        id=item.id, digest=digest, tipo=payload.tipo, titulo=title, resumo=summary, quantidade=count
+        id=item.id,
+        digest=digest,
+        tipo=payload.tipo,
+        titulo=title,
+        quantidade=count,
+        payload=payload,
+        unidade=unit,
+        area=area_name,
+        aplicavel=applicable,
     )
 
 

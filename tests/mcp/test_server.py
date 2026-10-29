@@ -57,6 +57,14 @@ def test_contract_snapshot_and_opt_in(database, tmp_path):
                 "propor_partes_da_meta",
                 "propor_categoria",
             }
+            # Revisão I1: só os alvos das três propostas passam a aceitar nome ou ID.
+            for tool, field in zip(
+                actual[13:], ("area_id", "meta_id", "categoria_id"), strict=True
+            ):
+                target = tool["inputSchema"]["properties"][field]
+                if field == "area_id":
+                    target = target["anyOf"][0]
+                assert {choice["type"] for choice in target["anyOf"]} == {"integer", "string"}
             for tool in actual[:13]:
                 assert tool["annotations"]["readOnlyHint"] is True
                 assert tool["annotations"]["openWorldHint"] is False

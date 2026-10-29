@@ -3097,6 +3097,24 @@ export interface components {
             /** Archived */
             archived?: boolean | null;
         };
+        /** CategoryProposal */
+        CategoryProposal: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            tipo: "categoria";
+            /** Mes */
+            mes: string;
+            /** Categoria Id */
+            categoria_id: number;
+            /** Descricao */
+            descricao: string;
+            /** Data */
+            data?: string | null;
+            /** Valor Cents */
+            valor_cents?: number | null;
+        };
         /**
          * CategorySource
          * @enum {string}
@@ -5190,6 +5208,18 @@ export interface components {
             /** Removed */
             removed?: components["schemas"]["AllocationRevision"][];
         };
+        /** PartsProposal */
+        PartsProposal: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            tipo: "partes_da_meta";
+            /** Meta Id */
+            meta_id: number;
+            /** Partes */
+            partes: components["schemas"]["ProposedPart"][];
+        };
         /** PauseCreate */
         PauseCreate: {
             /** Habit Id */
@@ -5569,10 +5599,28 @@ export interface components {
             tipo: "tarefa" | "partes_da_meta" | "categoria";
             /** Titulo */
             titulo: string;
-            /** Resumo */
-            resumo: string[];
             /** Quantidade */
             quantidade: number | null;
+            /** Payload */
+            payload: components["schemas"]["TaskProposal"] | components["schemas"]["PartsProposal"] | components["schemas"]["CategoryProposal"];
+            /** Unidade */
+            unidade: ("item" | "livro" | "jogo" | "filme" | "pagina" | "minuto" | "BRL") | null;
+            /** Area */
+            area: string | null;
+            /** Aplicavel */
+            aplicavel: boolean;
+        };
+        /** ProposedPart */
+        ProposedPart: {
+            /** Titulo */
+            titulo: string;
+            /**
+             * Target
+             * @description Valor acumulado na unidade da meta; em metas BRL, centavos inteiros.
+             */
+            target?: string | null;
+            /** Data */
+            data?: string | null;
         };
         /** PurchaseOut */
         PurchaseOut: {
@@ -6411,6 +6459,25 @@ export interface components {
             estimate_min?: number | null;
             /** Actual Min */
             actual_min?: number | null;
+        };
+        /** TaskProposal */
+        TaskProposal: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            tipo: "tarefa";
+            /** Titulo */
+            titulo: string;
+            /**
+             * Data
+             * Format: date
+             */
+            data: string;
+            /** Duracao Min */
+            duracao_min: number;
+            /** Area Id */
+            area_id?: number | null;
         };
         /** TodayInvoice */
         TodayInvoice: {

@@ -928,9 +928,19 @@
         "area_id": {
           "anyOf": [
             {
-              "maximum": 9007199254740991,
-              "minimum": 1,
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "maxLength": 500,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ],
+              "description": "ID existente ou nome exato e único devolvido pelas consultas MCP."
             },
             {
               "type": "null"
@@ -1035,10 +1045,20 @@
       },
       "properties": {
         "meta_id": {
-          "maximum": 9007199254740991,
-          "minimum": 1,
-          "title": "Meta Id",
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            }
+          ],
+          "description": "ID existente ou nome exato e único devolvido pelas consultas MCP.",
+          "title": "Meta Id"
         },
         "partes": {
           "items": {
@@ -1094,10 +1114,20 @@
           "type": "string"
         },
         "categoria_id": {
-          "maximum": 9007199254740991,
-          "minimum": 1,
-          "title": "Categoria Id",
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            }
+          ],
+          "description": "ID existente ou nome exato e único devolvido pelas consultas MCP.",
+          "title": "Categoria Id"
         },
         "descricao": {
           "maxLength": 500,
