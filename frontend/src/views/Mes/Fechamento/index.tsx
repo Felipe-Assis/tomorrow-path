@@ -2,8 +2,9 @@
 // fechamento e tabela 6.4). Lê o estado da 1.9a; o mês fechado mostra só o snapshot gravado.
 // "Fechar outubro" faz a revisão (contas e faturas cobertas, da própria MonthView) e o fechamento.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, postJson } from "../../../api/client";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { ApiError, postJson, request } from "../../../api/client";
+import type { components } from "../../../api/types";
 import { monthLabel, parseMonth } from "../../../app/month";
 import { Icon, type IconName } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
@@ -75,6 +76,27 @@ export default function Fechamento({ month }: { month: string }) {
   const view = query.data;
   const names = new Map((categories.data ?? []).map((item) => [item.id, item.name]));
   const accountName = (id: number) => (accounts.data ?? []).find((item) => item.id === id)?.name ?? "Conta";
+  // A fatura leva o nome do banco do cartão ("Fatura do Nubank"), como no Hoje e no Calendário.
+  // Dois cartões do mesmo banco passam ao nome da conta, que guarda os últimos dígitos; se o nome
+  // também se repete, entra o vencimento e, por fim, um número, para as regiões terem nomes únicos.
+  const repeated = (keys: string[], index: number) => keys.indexOf(keys[index]) !== keys.lastIndexOf(keys[index]);
+  const list = query.data?.invoices ?? [];
+  const owned = list.map((item) => (accounts.data ?? []).find((entry) => entry.id === item.account_id));
+  const banks = owned.map((account) => (account ? account.institution ?? account.name : ""));
+  const owners = banks.map((bank, index) => (repeated(banks, index) ? owned[index]?.name ?? bank : bank));
+  const baseNames = owners.map((owner, index) => `fatura${owner ? ` do ${owner}` : ""}${!owner || repeated(owners, index) ? ` que vence ${shortDate(list[index].due_on)}` : ""}`);
+  const invoices = list.map((item, index) => {
+    const owner = owners[index] || null;
+    const extra = repeated(baseNames, index) ? ` (${baseNames.slice(0, index + 1).filter((name) => name === baseNames[index]).length})` : "";
+    return { item, owner, name: baseNames[index] + extra, label: `Fatura${owner ? ` do ${owner}` : ""} que vence ${shortDate(item.due_on)}${extra}` };
+  });
+  // Mesma chave do Rascunho: lê do cache para o rascunho do mês saber quais faturas esperam o preparo.
+  const invoiceReviews = useQueries({ queries: invoices.map(({ item }) => ({
+    queryKey: ["reviews", "fatura", String(item.id)],
+    queryFn: () => request<components["schemas"]["ReviewStatus"]>(`/api/reviews/fatura/${item.id}`),
+    retry: false,
+  })) });
+  const waitingInvoices = invoices.filter((_, index) => invoiceReviews[index]?.data?.pending).map((entry) => entry.name);
   const counts = view ? pendingCounts(view.pending) : null;
   const empty = !!view && view.state === "importado" && !view.categories.length && !view.pending.length;
   const title = view && !empty ? closingHeadline(view.flow, view.limits, names, label.name) : `Fechamento de ${label.name}`;
@@ -123,7 +145,7 @@ export default function Fechamento({ month }: { month: string }) {
       O fechamento começa com o extrato e a fatura do mês importados.
     </EmptyState>}
     {view && !empty && counts && content()}
-    {view && empty && <Rascunho key={month} kind="mes" period={month} />}
+    {view && empty && <Rascunho key={month} kind="mes" period={month} name={label.name} />}
     {view && <Button className="closing-refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? "Atualizando o fechamento…" : "Atualizar o fechamento"}</Button>}
     {reviewing && <ReviewSheet items={reviewing} categories={categories.data ?? []} accounts={accounts.data ?? []} onReviewed={() => void refresh()}
       onClose={() => { setReviewing(null); void refresh(); }} />}
@@ -182,8 +204,8 @@ export default function Fechamento({ month }: { month: string }) {
           </ol>
           <p className="next-step__meta">{stateLine}</p>
           {!closed && c.invoices > 0 && <ul className="closing-pending">{data.pending.filter((item) => item.kind === "fatura_sem_conciliar").map((item) => {
-            const invoice = data.invoices.find((entry) => entry.id === item.invoice_id);
-            return <li key={item.invoice_id}><span>{invoice ? `Fatura do ${accountName(invoice.account_id)}` : "Fatura"} sem conciliar</span><ButtonLink to={`/dinheiro/faturas/${item.invoice_id}`}>Ver a fatura</ButtonLink></li>;
+            const owner = invoices.find((entry) => entry.item.id === item.invoice_id)?.owner;
+            return <li key={item.invoice_id}><span>{owner ? `Fatura do ${owner}` : "Fatura"} sem conciliar</span><ButtonLink to={`/dinheiro/faturas/${item.invoice_id}`}>Ver a fatura</ButtonLink></li>;
           })}</ul>}
           {!closed && c.imports > 0 && <p className="closing-pending">{plural(c.imports, "importação está", "importações estão")} com a prévia aberta. <ButtonLink to={`/mes/${month}/importacao`}>Ver a importação</ButtonLink></p>}
           {!closed && nothing && <p className="next-step__meta">Cobre {plural(covered.length, "conta", "contas")}: {covered.join(", ")}.{data.invoices.length > 0 && ` ${plural(data.invoices.length, "fatura conciliada", "faturas conciliadas")}.`}</p>}
@@ -198,13 +220,17 @@ export default function Fechamento({ month }: { month: string }) {
           <p className="money-status" role="status">{status}</p>
         </aside>
       </div>
-      <Rascunho key={month} kind="mes" period={month} />
-      {data.invoices.map((item) => <Rascunho key={`fatura-${item.id}`} kind="fatura" period={String(item.id)} label={`Fatura do ${accountName(item.account_id)}`} />)}
-      {(exceeded.length > 0 || data.invoices.length > 0 || future.cents > 0) && <section className="month-support" aria-label="Limites e fatura">
+      <Rascunho key={month} kind="mes" period={month} name={label.name} others={waitingInvoices} />
+      {invoices.length > 0 && <div className="month-invoices">
+        {invoices.map(({ item, owner, name, label: which }) => <div key={item.id} className="month-invoice">
+          <p>{owner ? `Fatura do ${owner}` : "Fatura"} <b className="tabular-nums">{money(item.informed_total_cents ?? item.items_total_cents)}</b><br />
+            <span className="muted">{invoiceDates(item, today())}</span></p>
+          <Rascunho kind="fatura" period={String(item.id)} name={name} label={which} />
+        </div>)}
+      </div>}
+      {(exceeded.length > 0 || future.cents > 0) && <section className="month-support" aria-label="Limites e parcelas">
         {exceeded.map((item) => <p key={item.category_id} data-cat={categorySlug(names.get(item.category_id) ?? "")}>
           <b className="category-key__name"><Icon name={categoryIcon(categorySlug(names.get(item.category_id) ?? ""))} />{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}
-        {data.invoices.map((item) => <p key={item.id}>Fatura do {accountName(item.account_id)} <b className="tabular-nums">{money(item.informed_total_cents ?? item.items_total_cents)}</b><br />
-          <span className="muted">{invoiceDates(item, today())}</span></p>)}
         {future.cents > 0 && <p>Parcelas futuras <b className="tabular-nums">{money(future.cents)}</b><br />
           <span className="muted">Até {future.last!.slice(0, 4) === month.slice(0, 4) ? monthLabel(parseMonth(future.last!)!).name : monthLabel(parseMonth(future.last!)!).full}</span></p>}
       </section>}

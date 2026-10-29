@@ -224,35 +224,139 @@ test("manchete e subtítulo do fechamento iguais à tabela 6.4", async ({ page }
   await noHorizontalScroll(page);
 });
 
-test("rascunho da fatura aparece no Fechamento do mês e só pode ser descartado", async ({ page }, info) => {
+// Mês + 2 faturas (crítica de tela X-5, A1/A2/M2/M3): cartões de verdade, nomes únicos nas regiões,
+// um só "Preparar agora", rascunho de fatura junto da linha da fatura e axe na página inteira.
+const cards = [...accounts, { ...accounts[0], id: 8, name: "Cartão Inter", institution: "Inter", due_day: 5 }];
+const nubank = { id: 77, account_id: 1, closes_on: "2026-10-24", due_on: "2026-11-01", informed_total_cents: 123450, items_total_cents: 123450 };
+const inter = { id: 78, account_id: 8, closes_on: "2026-10-28", due_on: "2026-11-05", informed_total_cents: 45600, items_total_cents: 45600 };
+const readyDraft = (frases: string[], digest: string) => ({
+  draft: { status: "pronto", frases, sugestoes: [], gerado_em: "2026-11-02T08:04:00-03:00", message: null }, enabled: true, digest, pending: false, busy: false,
+});
+const waiting = { draft: { status: "ausente", frases: [], sugestoes: [], gerado_em: null, message: null }, enabled: true, digest: null, pending: true, busy: false };
+const gone = { draft: { status: "descartado", frases: [], sugestoes: [], gerado_em: null, message: null }, enabled: true, digest: null, pending: false, busy: false };
+
+async function invoiceMonth(page: Page, theme: string, reviews: Record<string, unknown>) {
   await mockMoney(page);
-  const invoice = { id: 77, account_id: 2, closes_on: "2026-10-24", due_on: "2026-11-01", informed_total_cents: 123450, items_total_cents: 123450 };
-  const ready = {
-    draft: { status: "pronto", frases: ["A fatura chegou com 4 lançamentos.", "O total ficou perto do informado.", "Nada a fazer por enquanto."], sugestoes: [], gerado_em: "2026-11-02T08:04:00-03:00", message: null },
-    enabled: true, digest: "b".repeat(64), pending: false, busy: false,
-  };
-  const gone = { ...ready, digest: null, draft: { status: "descartado", frases: [], sugestoes: [], gerado_em: null, message: null } };
+  await page.route("**/api/money/accounts", (route) => route.fulfill({ json: cards }));
+  await page.route("**/api/settings", async (route) => route.fulfill({ json: { ...await (await route.fetch()).json(), theme } }));
+  await page.route("**/api/rituals/months/2026-10", (route) => route.fulfill({ json: octoberView({ invoices: [nubank, inter], invoice_ids: [77, 78] } as Partial<MonthView>) }));
+  for (const [api, body] of Object.entries(reviews)) {
+    await page.route(`**/api/reviews/${api}`, (route) => route.fulfill({ json: typeof body === "function" ? body() : body }));
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`rascunhos do mês e das faturas juntos, com nomes únicos e um só preparo (${theme})`, async ({ page }, info) => {
+    await invoiceMonth(page, theme, {
+      "mes/2026-10": readyDraft(["Outubro fechou com sobra."], "a".repeat(64)),
+      "fatura/77": readyDraft(["A fatura chegou com 4 lançamentos."], "b".repeat(64)),
+      "fatura/78": waiting,
+    });
+    await page.goto("/mes/2026-10/fechamento");
+    const month = page.getByRole("region", { name: "Rascunho do Claude: outubro", exact: true });
+    const first = page.getByRole("region", { name: "Rascunho do Claude: fatura do Nubank", exact: true });
+    const second = page.getByRole("region", { name: "Rascunho do Claude: fatura do Inter", exact: true });
+    await expect(month).toContainText("Outubro fechou com sobra.");
+    await expect(first).toContainText("A fatura chegou com 4 lançamentos.");
+    await expect(first.getByRole("button", { name: "Usar como ponto de partida" })).toHaveCount(0);
+    await expect(second).toContainText("Fatura do Inter que vence 05/11");
+    await expect(second).toContainText("A revisão desta fatura ainda não foi preparada.");
+    // O preparo é um só para tudo: o botão fica no rascunho do mês e diz que falta a fatura.
+    await expect(page.getByRole("button", { name: "Preparar agora" })).toHaveCount(1);
+    await expect(month.getByRole("button", { name: "Preparar agora" })).toBeVisible();
+    await expect(month).toContainText("A revisão da fatura do Inter ainda não foi preparada.");
+    // As faturas vêm abaixo do rascunho do mês, cada rascunho junto da linha da sua fatura.
+    const items = page.locator(".month-invoice");
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toContainText(nb("Fatura do Nubank R$ 1.234,50"));
+    await expect(items.nth(0).getByRole("region")).toHaveAccessibleName("Rascunho do Claude: fatura do Nubank");
+    await expect(items.nth(1).getByRole("region")).toHaveAccessibleName("Rascunho do Claude: fatura do Inter");
+    expect(await page.evaluate(() => {
+      const draft = document.querySelector(".rascunho")!;
+      return Boolean(draft.compareDocumentPosition(document.querySelector(".month-invoice")!) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })).toBe(true);
+    await expect(page.locator(".month-support")).not.toContainText("Fatura");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await noHorizontalScroll(page);
+    await page.screenshot({ path: info.outputPath(`fechamento-faturas-${theme}.png`), fullPage: true });
+  });
+}
+
+test("fatura descartada continua dizendo qual é, e preparar é uma ação só", async ({ page }, info) => {
   let discarded = 0;
-  await page.route("**/api/rituals/months/2026-10", (route) => route.fulfill({ json: octoberView({ invoices: [invoice], invoice_ids: [77] } as Partial<MonthView>) }));
-  await page.route("**/api/reviews/fatura/77", (route) => route.fulfill({ json: discarded ? gone : ready }));
+  let prepared = 0;
+  await invoiceMonth(page, "light", {
+    "mes/2026-10": waiting,
+    "fatura/77": () => (discarded ? gone : readyDraft(["A fatura chegou com 4 lançamentos."], "b".repeat(64))),
+    "fatura/78": waiting,
+  });
   await page.route("**/api/reviews/fatura/77/discard", (route) => {
     discarded++;
-    expect(route.request().postDataJSON()).toEqual({ digest: ready.digest });
+    expect(route.request().postDataJSON()).toEqual({ digest: "b".repeat(64) });
     return route.fulfill({ json: gone });
   });
+  await page.route("**/api/reviews/prepare", (route) => { prepared++; return route.fulfill({ status: 202, json: { status: "iniciado" } }); });
   await page.goto("/mes/2026-10/fechamento");
-  const section = page.getByRole("region", { name: "Rascunho do Claude", exact: true });
-  await expect(section).toContainText("Os números foram conferidos.");
-  await expect(section).toContainText("Fatura do");
-  await expect(section).toContainText("A fatura chegou com 4 lançamentos.");
-  await expect(section.getByRole("button", { name: "Usar como ponto de partida" })).toHaveCount(0);
-  expect((await new AxeBuilder({ page }).include(".rascunho").analyze()).violations).toEqual([]);
-  await noHorizontalScroll(page);
-  await section.screenshot({ path: info.outputPath("rascunho-fatura.png") });
-  expect(discarded).toBe(0);
-  await section.getByRole("button", { name: "Descartar", exact: true }).click();
+  const month = page.getByRole("region", { name: "Rascunho do Claude: outubro", exact: true });
+  await expect(month).toContainText("As revisões do mês e de 1 fatura ainda não foram preparadas.");
+  const first = page.getByRole("region", { name: "Rascunho do Claude: fatura do Nubank", exact: true });
+  await first.getByRole("button", { name: "Descartar", exact: true }).click();
   await expect.poll(() => discarded).toBe(1);
-  await expect(page.getByText("Rascunho descartado.")).toBeVisible();
+  await expect(first).toContainText("Fatura do Nubank que vence 01/11");
+  await expect(first.getByText("Rascunho descartado.", { exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Preparar agora" })).toHaveCount(1);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: info.outputPath("fechamento-fatura-descartada.png"), fullPage: true });
+  await month.getByRole("button", { name: "Preparar agora" }).click();
+  await expect.poll(() => prepared).toBe(1);
+});
+
+// Dois cartões do mesmo banco (revisão da correção, achado alto): o nome da conta, que guarda os
+// últimos dígitos, separa as faturas; quando o nome também se repete, entra o vencimento.
+test("dois cartões do mesmo banco têm faturas com nomes únicos", async ({ page }) => {
+  const twins = [
+    { ...accounts[0], name: "Nubank final 1234" }, { ...accounts[0], id: 9, name: "Nubank final 5678" },
+    { ...accounts[0], id: 10, name: "Cartão Inter", institution: "Inter" }, { ...accounts[0], id: 11, name: "Cartão Inter", institution: "Inter" },
+  ];
+  const list = [nubank, { ...nubank, id: 79, account_id: 9 }, { ...inter, account_id: 10 }, { ...inter, id: 80, account_id: 11, due_on: "2026-11-10" }];
+  await invoiceMonth(page, "light", {
+    "mes/2026-10": readyDraft(["Outubro fechou com sobra."], "a".repeat(64)),
+    "fatura/77": readyDraft(["Fatura do final 1234."], "b".repeat(64)),
+    "fatura/79": waiting, "fatura/78": readyDraft(["Inter de 05/11."], "c".repeat(64)), "fatura/80": waiting,
+  });
+  await page.route("**/api/money/accounts", (route) => route.fulfill({ json: twins }));
+  await page.route("**/api/rituals/months/2026-10", (route) => route.fulfill({ json: octoberView({ invoices: list, invoice_ids: [77, 79, 78, 80] } as Partial<MonthView>) }));
+  await page.goto("/mes/2026-10/fechamento");
+  const names = ["Rascunho do Claude: fatura do Nubank final 1234", "Rascunho do Claude: fatura do Nubank final 5678",
+    "Rascunho do Claude: fatura do Cartão Inter que vence 05/11", "Rascunho do Claude: fatura do Cartão Inter que vence 10/11"];
+  const items = page.locator(".month-invoice");
+  await expect(items).toHaveCount(4);
+  for (const [index, name] of names.entries()) await expect(items.nth(index).getByRole("region")).toHaveAccessibleName(name);
+  await expect(items.nth(1)).toContainText("Fatura do Nubank final 5678 que vence 01/11");
+  await expect(page.getByRole("region", { name: names[0], exact: true })).toContainText("Fatura do final 1234.");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+// Mês pronto e só a fatura a preparar (revisão da correção, achado médio): o preparo termina sem que
+// nenhuma consulta veja busy, e a tela acompanha pelo estado das revisões, sem esperar o tempo limite.
+test("preparar só a fatura termina quando ela fica pronta, mesmo sem ver busy", async ({ page }) => {
+  let preparedAt = 0;
+  const done = () => preparedAt > 0 && Date.now() - preparedAt > 1500;
+  await invoiceMonth(page, "light", {
+    "mes/2026-10": readyDraft(["Outubro fechou com sobra."], "a".repeat(64)),
+    "fatura/77": readyDraft(["A fatura chegou com 4 lançamentos."], "b".repeat(64)),
+    "fatura/78": () => (done() ? readyDraft(["A fatura do Inter ficou pronta."], "d".repeat(64)) : waiting),
+  });
+  await page.route("**/api/reviews/prepare", (route) => { preparedAt = Date.now(); return route.fulfill({ status: 202, json: { status: "iniciado" } }); });
+  await page.goto("/mes/2026-10/fechamento");
+  const month = page.getByRole("region", { name: "Rascunho do Claude: outubro", exact: true });
+  await month.getByRole("button", { name: "Preparar agora" }).click();
+  await expect(month).toContainText("Preparando a revisão…");
+  const second = page.getByRole("region", { name: "Rascunho do Claude: fatura do Inter", exact: true });
+  await expect(second).toContainText("A fatura do Inter ficou pronta.", { timeout: 10_000 });
+  await expect(month).not.toContainText("Preparando a revisão…");
+  await expect(page.getByRole("button", { name: "Preparar agora" })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("alertas do fechamento: uma linha cada", async ({ page }) => {

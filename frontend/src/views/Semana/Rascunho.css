@@ -7,6 +7,9 @@
   overflow-wrap: anywhere;
 }
 .rascunho h2 { font-size: var(--step-1); }
+/* Aviso de fatura: o rótulo diz qual fatura é, em cima da frase (crítica X-5, A1). */
+.rascunho__label { margin: 0; font-weight: var(--weight-medium); }
+.notice:has(> .rascunho__label) { flex-direction: column; gap: var(--space-1); }
 .rascunho__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .rascunho textarea {
   box-sizing: border-box;
