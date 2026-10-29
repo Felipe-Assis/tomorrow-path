@@ -1,0 +1,145 @@
+[WebServer] INFO:     Started server process [53388]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8801 (Press CTRL+C to quit)
+
+Running 10 tests using 2 workers
+
+  ok  1 [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.5s)
+  x   2 [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.6s)
+  ok  4 [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (833ms)
+  x   3 [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.1s)
+  ok  5 [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (972ms)
+  ok  6 [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.0s)
+  ok  7 [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (895ms)
+  x   8 [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (908ms)
+  ok 10 [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (739ms)
+  x   9 [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (841ms)
+
+
+  1) [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 8258.484375
+    Received:   8887.484375
+
+      492 |   const icon = await state.locator("svg.icon").boundingBox();
+      493 |   const text = await state.locator("span").first().boundingBox();
+    > 494 |   expect(text!.y).toBeLessThan(icon!.y + icon!.height);
+          |                   ^
+      495 |   expect(text!.x).toBeGreaterThan(icon!.x);
+      496 | });
+      497 |
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-dinheiro-coerencia\frontend\e2e\ajustes.spec.ts:494:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 8703.484375
+    Received:   8887.484375
+
+      492 |   const icon = await state.locator("svg.icon").boundingBox();
+      493 |   const text = await state.locator("span").first().boundingBox();
+    > 494 |   expect(text!.y).toBeLessThan(icon!.y + icon!.height);
+          |                   ^
+      495 |   expect(text!.x).toBeGreaterThan(icon!.x);
+      496 | });
+      497 |
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-dinheiro-coerencia\frontend\e2e\ajustes.spec.ts:494:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-desktop-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 7530.875
+    Received:   10505.9375
+
+      492 |   const icon = await state.locator("svg.icon").boundingBox();
+      493 |   const text = await state.locator("span").first().boundingBox();
+    > 494 |   expect(text!.y).toBeLessThan(icon!.y + icon!.height);
+          |                   ^
+      495 |   expect(text!.x).toBeGreaterThan(icon!.x);
+      496 | });
+      497 |
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-dinheiro-coerencia\frontend\e2e\ajustes.spec.ts:494:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 9878.9375
+    Received:   10505.9375
+
+      492 |   const icon = await state.locator("svg.icon").boundingBox();
+      493 |   const text = await state.locator("span").first().boundingBox();
+    > 494 |   expect(text!.y).toBeLessThan(icon!.y + icon!.height);
+          |                   ^
+      495 |   expect(text!.x).toBeGreaterThan(icon!.x);
+      496 | });
+      497 |
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-dinheiro-coerencia\frontend\e2e\ajustes.spec.ts:494:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat3\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat3\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat3\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular-repeat3\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+    [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+    [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+    [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+  6 passed (19.4s)

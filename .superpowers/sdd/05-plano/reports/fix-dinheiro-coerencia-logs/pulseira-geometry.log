@@ -1,0 +1,54 @@
+[WebServer] INFO:     Started server process [55548]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8801 (Press CTRL+C to quit)
+
+Running 6 tests using 2 workers
+
+PULSEIRA_GEOMETRY {"serial":{"icon":{"x":504,"y":8901.484375,"width":20,"height":20},"text":{"x":532,"y":8887.484375,"width":658.375,"height":48}},"together":{"icon":{"x":504,"y":8901.484375,"height":20},"text":{"x":532,"y":8887.484375,"height":48}}}
+PULSEIRA_GEOMETRY {"serial":{"icon":{"x":504,"y":8901.484375,"width":20,"height":20},"text":{"x":532,"y":8887.484375,"width":658.375,"height":48}},"together":{"icon":{"x":504,"y":8901.484375,"height":20},"text":{"x":532,"y":8887.484375,"height":48}}}
+  ok 1 [desktop] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.4s)
+  ok 2 [desktop] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.3s)
+PULSEIRA_GEOMETRY {"serial":{"icon":{"x":16,"y":7842.875,"width":20,"height":20},"text":{"x":44,"y":9671.9375,"width":330,"height":72}},"together":{"icon":{"x":16,"y":9858.9375,"height":20},"text":{"x":44,"y":9832.9375,"height":72}}}
+PULSEIRA_GEOMETRY {"serial":{"icon":{"x":504,"y":5866.234375,"width":20,"height":20},"text":{"x":532,"y":5852.234375,"width":658.375,"height":48}},"together":{"icon":{"x":504,"y":6890.484375,"height":20},"text":{"x":532,"y":6876.484375,"height":48}}}
+  ok 3 [desktop] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.1s)
+  x  4 [celular] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.3s)
+PULSEIRA_GEOMETRY {"serial":{"icon":{"x":16,"y":10531.9375,"width":20,"height":20},"text":{"x":44,"y":10505.9375,"width":330,"height":72}},"together":{"icon":{"x":16,"y":10531.9375,"height":20},"text":{"x":44,"y":10505.9375,"height":72}}}
+  ok 5 [celular] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto (903ms)
+PULSEIRA_GEOMETRY {"serial":{"icon":{"x":16,"y":10531.9375,"width":20,"height":20},"text":{"x":44,"y":10505.9375,"width":330,"height":72}},"together":{"icon":{"x":16,"y":10531.9375,"height":20},"text":{"x":44,"y":10505.9375,"height":72}}}
+  ok 6 [celular] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto (879ms)
+
+
+  1) [celular] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 7862.875
+    Received:   9671.9375
+
+      990 |     return { icon: { x: icon.x, y: icon.y, height: icon.height }, text: { x: text.x, y: text.y, height: text.height } };
+      991 |   }) }));
+    > 992 |   expect(text!.y).toBeLessThan(icon!.y + icon!.height);
+          |                   ^
+      993 |
+      994 |   expect(text!.x).toBeGreaterThan(icon!.x);
+      995 |
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-dinheiro-coerencia\frontend\e2e\ajustes.spec.ts:992:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-Pulseira-no-estado-41cfe-cone-fica-na-linha-do-texto-celular\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [celular] › e2e\ajustes.spec.ts:977:1 › Pulseira: no estado de erro o ícone fica na linha do texto 
+  5 passed (16.6s)

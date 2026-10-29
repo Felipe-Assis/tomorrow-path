@@ -1,0 +1,11 @@
+[WebServer] INFO:     Started server process [2880]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8801 (Press CTRL+C to quit)
+
+Running 2 tests using 2 workers
+
+  ok 2 [desktop] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.4s)
+  ok 1 [celular] › e2e\ajustes.spec.ts:489:1 › Pulseira: no estado de erro o ícone fica na linha do texto (1.5s)
+
+  2 passed (8.5s)
