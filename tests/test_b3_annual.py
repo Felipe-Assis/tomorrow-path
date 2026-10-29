@@ -245,7 +245,10 @@ def test_corporate_event_does_not_create_position_or_guardado(con):
     doc = parse("movimentacao", {"Movimentação": [sheets["Movimentação"][0], row]})
     commit(con, doc)
     assert con.execute("SELECT count(*) FROM position").fetchone()[0] == 0
-    assert valuation.summary(con, on=date(2026, 10, 31)).total.guardado_cents == 0
+    total = valuation.summary(con, on=date(2026, 10, 31)).total
+    assert total.guardado_cents is None
+    assert total.guardado_reason == "sem_movimentacao"
+    assert total.rendeu_cents is None
 
 
 @pytest.mark.parametrize(

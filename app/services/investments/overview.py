@@ -17,32 +17,10 @@ from app.models.investments import (
 )
 from app.services.investments import assets, balance, valuation
 from core.investments.decimals import exact_cents
-from core.investments.guardado import guardado_basis
-from core.investments.types import GuardadoBasis
 
 
 def _summary(con: sqlite3.Connection, on: date) -> SummaryOut:
-    result = valuation.summary(con, on=on)
-    missing = not result.accounts
-    for account in result.accounts:
-        kinds = (
-            ("compra", "venda", "vencimento")
-            if guardado_basis(account.custodian) is GuardadoBasis.negociacao
-            else ("entrada_de_dinheiro", "retirada")
-        )
-        eligible = con.execute(
-            "SELECT 1 FROM investment_movement WHERE account_id = ?"
-            f" AND posted_on <= ? AND kind IN ({','.join('?' for _ in kinds)}) LIMIT 1",
-            (account.account_id, on.isoformat(), *kinds),
-        ).fetchone()
-        if not eligible:
-            account.guardado_cents = account.rendeu_cents = None
-            account.guardado_reason = "sem_movimentacao"
-            missing = True
-    if missing:
-        result.total.guardado_cents = result.total.rendeu_cents = None
-        result.total.guardado_reason = "sem_movimentacao"
-    return result
+    return valuation.summary(con, on=on)
 
 
 def _closed(con: sqlite3.Connection) -> dict[str, SummaryOut]:

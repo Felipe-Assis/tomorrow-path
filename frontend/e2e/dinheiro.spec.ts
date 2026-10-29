@@ -125,6 +125,24 @@ async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; 
 
 const screens = ["contas", "lancamentos", "categorias", "regras", "limites", "importar"] as const;
 
+test("estorno ligado segue a compra na fila e na folha", async ({ page }) => {
+  const reversal = { ...transactions()[1], reversal_of_id: 99, category_id: null };
+  const writes = await mockMoney(page, { rows: [reversal], llm: true });
+  await page.goto("/dinheiro/lancamentos?mes=2026-10");
+  await expect(page.getByText("O estorno segue a categoria da compra.", { exact: true })).toBeVisible();
+  await expect(page.locator("#queue-category")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sugerir categoria" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Revisar ESTORNO MERCADO LIVRE" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("O estorno segue a categoria da compra.", { exact: true })).toBeVisible();
+  await expect(dialog.locator("#tx-category")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Marcar como revisado" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes.filter(write => write.method === "PATCH").map(write => write.body)).toEqual([
+    { expected_revision: 1, review_state: "revisado" },
+  ]);
+});
+
 async function correctionOffer(page: Page) {
   await page.goto("/dinheiro/lancamentos?mes=2026-10");
   const queue = page.getByRole("region", { name: "Para revisar" });

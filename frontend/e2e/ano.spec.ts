@@ -243,6 +243,21 @@ test("Dinheiro: para onde foi o dinheiro, guardado e o que mudou desde 2025", as
   await audit(page, info, "dinheiro");
 });
 
+test("guardado sem histórico suficiente explica os dados que faltam", async ({ page }, info) => {
+  await mockYear(page, { ...ANO, saved_cents: null });
+  await page.goto("/ano/2026");
+  const saved = page.locator(".ano-fact").filter({ hasText: "Guardado em 2026" });
+  await expect(saved).toContainText("sem dado");
+  await expect(saved).toContainText("faltam dados das entradas e retiradas");
+  await expect(saved).not.toContainText(/posição|R\$ 0/);
+  await page.getByRole("navigation", { name: "Visão do ano" }).getByRole("link", { name: "Dinheiro", exact: true }).click();
+  const support = page.locator("section[aria-labelledby=ano-guardado]");
+  await expect(support).toContainText("Faltam dados das entradas e retiradas para calcular o guardado.");
+  await expect(support).not.toContainText(/posição|R\$ 0/);
+  await expect(support.getByRole("link", { name: "Ver os investimentos" })).toBeVisible();
+  await audit(page, info, "guardado-sem-historico");
+});
+
 test("Prateleira: livros, filmes e jogos pelo nome, sem termo interno", async ({ page }, info) => {
   await mockYear(page);
   await page.goto("/ano/2026?visao=prateleira");

@@ -5,6 +5,31 @@ import sqlite3
 from app.errors import api_error
 from app.models.money import CategoryIn, CategoryOut, CategoryPatch
 from app.services.money import fetch_one, now_iso, require_revision
+from app.services.money.invoices import open_months
+
+
+def sync_reversal_categories(
+    con: sqlite3.Connection,
+    purchase: sqlite3.Row,
+    category_id: int | None,
+    category_source: str | None,
+) -> None:
+    """Propaga na transação do chamador; um mês fechado impede toda a alteração."""
+    if purchase["kind"] != "despesa" or (
+        purchase["category_id"] == category_id and purchase["category_source"] == category_source
+    ):
+        return
+    reversals = con.execute(
+        "SELECT competence_month FROM [transaction] WHERE reversal_of_id = ? AND voided_at IS NULL",
+        (purchase["id"],),
+    ).fetchall()
+    open_months(con, {row["competence_month"] for row in reversals})
+    con.execute(
+        "UPDATE [transaction] SET category_id = ?, category_source = ?,"
+        " revision = revision + 1, updated_at = ?"
+        " WHERE reversal_of_id = ? AND voided_at IS NULL",
+        (category_id, category_source, now_iso(), purchase["id"]),
+    )
 
 
 def to_out(row: sqlite3.Row) -> CategoryOut:

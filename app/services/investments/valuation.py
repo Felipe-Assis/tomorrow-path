@@ -34,6 +34,7 @@ from core.investments.positions import CurrentPosition, PositionSnapshot, curren
 from core.investments.types import (
     AssetKind,
     FxSource,
+    GuardadoBasis,
     MovementKind,
     PositionOrigin,
     PositionQuality,
@@ -308,7 +309,9 @@ def _worst(positions: list[CurrentPositionOut]) -> PositionQuality | None:
     return max((p.quality for p in positions), key=order.index)
 
 
-def _guardado(con: sqlite3.Connection, account: sqlite3.Row, on: date) -> tuple[int | None, int]:
+def _guardado(
+    con: sqlite3.Connection, account: sqlite3.Row, on: date
+) -> tuple[int | None, int, str | None]:
     rows = con.execute(
         "SELECT kind, amount_cents, posted_on FROM investment_movement"
         " WHERE account_id = ? AND posted_on <= ?",
@@ -322,8 +325,20 @@ def _guardado(con: sqlite3.Connection, account: sqlite3.Row, on: date) -> tuple[
         )
         for row in rows
     ]
-    result = guardado_cents(entries, guardado_basis(account["custodian"]))
-    return result.cents, result.unknown_count
+    basis = guardado_basis(account["custodian"])
+    kinds = (
+        (MovementKind.compra, MovementKind.venda, MovementKind.vencimento)
+        if basis is GuardadoBasis.negociacao
+        else (MovementKind.entrada_de_dinheiro, MovementKind.retirada)
+    )
+    if not any(entry.kind in kinds for entry in entries):
+        return None, 0, "sem_movimentacao"
+    result = guardado_cents(entries, basis)
+    return (
+        result.cents,
+        result.unknown_count,
+        "valor_desconhecido" if result.unknown_count else None,
+    )
 
 
 def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
@@ -349,9 +364,11 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
         by_kind[position.kind].append(position)
     summaries: list[AccountSummary] = []
     total_guardado = total_unknown = 0
+    missing_movement = not accounts
     for account in accounts:
         mine = by_account.get(int(account["id"]), [])
-        guardado, unknown = _guardado(con, account, on)
+        guardado, unknown, guardado_reason = _guardado(con, account, on)
+        missing_movement |= guardado_reason == "sem_movimentacao"
         vale, reason = _vale_hoje(mine)
         if guardado is not None:
             total_guardado += guardado
@@ -365,7 +382,7 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
                 positions_as_of=max((p.as_of for p in mine), default=None),
                 quality=_worst(mine),
                 guardado_cents=guardado,
-                guardado_reason="valor_desconhecido" if unknown else None,
+                guardado_reason=guardado_reason,
                 guardado_unknown_count=unknown,
                 vale_hoje_cents=vale,
                 vale_hoje_reason=reason,
@@ -377,12 +394,18 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
         if account_summary.vale_hoje_cents is None:
             vale, reason = None, account_summary.vale_hoje_reason
             break
-    complete_guardado = None if total_unknown else exact_cents(total_guardado)
+    complete_guardado = None if total_unknown or missing_movement else exact_cents(total_guardado)
     return SummaryOut(
         as_of=on,
         total=Totals(
             guardado_cents=complete_guardado,
-            guardado_reason="valor_desconhecido" if total_unknown else None,
+            guardado_reason=(
+                "sem_movimentacao"
+                if missing_movement
+                else "valor_desconhecido"
+                if total_unknown
+                else None
+            ),
             guardado_unknown_count=total_unknown,
             vale_hoje_cents=vale,
             vale_hoje_reason=reason,

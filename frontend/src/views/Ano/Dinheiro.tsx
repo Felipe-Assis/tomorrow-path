@@ -170,7 +170,7 @@ export function MoneySupport({ view }: { view: YearView }) {
       <section className="ano-support__item" aria-labelledby="ano-guardado">
         <div className="ano-section-head"><h2 id="ano-guardado">Guardado em {view.year}</h2></div>
         {view.saved_cents === null
-          ? <p className="support__line">Nenhuma conta de investimento com posição ainda.</p>
+          ? <p className="support__line">Faltam dados das entradas e retiradas para calcular o guardado.</p>
           : <p className="ano-support__lead">{moneyRound(view.saved_cents)} {view.saved_cents >= 0 ? "foram para os investimentos." : "saíram dos investimentos."}</p>}
         <Link className="support__more" to="/dinheiro/investimentos">Ver os investimentos</Link>
       </section>

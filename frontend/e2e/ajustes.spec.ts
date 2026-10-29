@@ -489,8 +489,12 @@ test("Pulseira: no desktop, Ler agora e Desfazer têm tamanho de botão, não de
 test("Pulseira: no estado de erro o ícone fica na linha do texto", async ({ page }) => {
   await openPulseira(page, bandMock({ status: "erro", last_error_code: "invalid_response", unreadable_file_date: "2026-10-25" }));
   const state = page.locator(".ajustes__state").filter({ hasText: "Não consegui ler o arquivo do Gadgetbridge de 25/10." });
-  const icon = await state.locator("svg.icon").boundingBox();
-  const text = await state.locator("span").first().boundingBox();
+  // As seções acima carregam em paralelo e podem deslocar a página entre duas leituras.
+  const { icon, text } = await state.evaluate(element => {
+    const icon = element.querySelector("svg.icon")!.getBoundingClientRect();
+    const text = element.querySelector("span")!.getBoundingClientRect();
+    return { icon: { x: icon.x, y: icon.y, height: icon.height }, text: { x: text.x, y: text.y } };
+  });
   expect(text!.y).toBeLessThan(icon!.y + icon!.height);
   expect(text!.x).toBeGreaterThan(icon!.x);
 });
