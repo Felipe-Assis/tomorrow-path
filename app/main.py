@@ -103,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         LocalOnlyMiddleware,
         port=config.port,
+        mobile_port=config.mobile_port,
         allowed_hosts=config.allowed_hosts,
         tailscale_owner=config.tailscale_owner,
     )

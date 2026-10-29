@@ -28,22 +28,36 @@ def mobile_client(tmp_path):
         allowed_hosts=(HOST,),
         tailscale_owner=OWNER,
     )
-    with TestClient(create_app(settings), base_url="http://127.0.0.1:8792") as client:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8794") as client:
         yield client
+
+
+@pytest.fixture
+def local_client(mobile_client):
+    # Mesmo app e lifespan; só muda o socket de entrada simulado pelo TestClient.
+    client = TestClient(mobile_client.app, base_url="http://127.0.0.1:8792")
+    try:
+        yield client
+    finally:
+        client.close()
 
 
 def test_settings_are_opt_in_and_bind_stays_local(monkeypatch, tmp_path):
     monkeypatch.delenv("TOMORROW_PATH_ALLOWED_HOSTS", raising=False)
     monkeypatch.delenv("TOMORROW_PATH_TAILSCALE_OWNER", raising=False)
+    monkeypatch.delenv("TOMORROW_PATH_MOBILE_PORT", raising=False)
     settings = Settings(app_db_path=tmp_path / "settings.db")
     assert settings.allowed_hosts == ()
     assert settings.tailscale_owner == ""
     assert (settings.host, settings.port) == ("127.0.0.1", 8792)
+    assert settings.mobile_port == 8794
     monkeypatch.setenv("TOMORROW_PATH_ALLOWED_HOSTS", f'["{HOST}"]')
     monkeypatch.setenv("TOMORROW_PATH_TAILSCALE_OWNER", OWNER)
+    monkeypatch.setenv("TOMORROW_PATH_MOBILE_PORT", "8804")
     settings = Settings(app_db_path=tmp_path / "settings.db")
     assert settings.allowed_hosts == (HOST,)
     assert settings.tailscale_owner == OWNER
+    assert settings.mobile_port == 8804
     with pytest.raises(ValueError):
         Settings(host="0.0.0.0")
 
@@ -84,16 +98,74 @@ def test_remote_requires_exact_owner(mobile_client, login, caplog):
     assert not any(key.startswith("access-control-") for key in response.headers)
 
 
-def test_local_ignores_identity_and_forwarded_headers(mobile_client):
-    response = mobile_client.get(
+def test_direct_local_socket_ignores_identity_and_forwarded_headers(local_client):
+    response = local_client.get(
         "/api/health",
         headers={
             "Tailscale-User-Login": "outro@example.test",
             "X-Forwarded-Host": HOST,
+            "X-Forwarded-Proto": "https",
         },
     )
     assert response.status_code == 200
-    assert mobile_client.get("/api/money/accounts", headers=LOCAL).status_code == 200
+    assert local_client.get("/api/money/accounts", headers=LOCAL).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "login", [None, "outro@example.test", OWNER], ids=["none", "other", "owner"]
+)
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/api/money/accounts"),
+        ("POST", "/api/money/accounts"),
+        ("GET", "/api/rituals/today"),
+        ("POST", "/api/time/tasks"),
+    ],
+    ids=["accounts", "create-account", "today", "task"],
+)
+def test_mobile_socket_rejects_preserved_local_host(mobile_client, method, path, login):
+    headers = {
+        **LOCAL,
+        "Host": "127.0.0.1:8792",
+        "X-Forwarded-Host": "127.0.0.1:8792",
+        "X-Forwarded-Proto": "https",
+        "X-Forwarded-For": "100.101.102.103",
+    }
+    if login is not None:
+        headers["Tailscale-User-Login"] = login
+    payload = (
+        {"name": "Conta sintética", "kind": "corrente", "opening_date": "2025-01-01"}
+        if path == "/api/money/accounts"
+        else {"title": "Tarefa sintética"}
+    )
+    response = mobile_client.request(method, path, headers=headers, json=payload)
+    assert response.status_code == 403
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("host", [HOST, "outro.exemplo.ts.net"], ids=["allowed", "other"])
+def test_local_socket_rejects_ts_net_host(local_client, host):
+    response = local_client.get("/api/rituals/today", headers={**MOBILE, "Host": host})
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("port", [0, 65536, 8792], ids=["zero", "large", "same"])
+def test_mobile_port_must_be_valid_and_distinct(port):
+    with pytest.raises(ValueError):
+        Settings(mobile_port=port)
+
+
+@pytest.mark.parametrize("port", [8794, 8804], ids=["default", "custom"])
+def test_unconfigured_mobile_socket_fails_closed(tmp_path, port):
+    config = Settings(
+        app_db_path=tmp_path / "db", mobile_port=port, allowed_hosts=(), tailscale_owner=""
+    )
+    with TestClient(create_app(config), base_url=f"http://127.0.0.1:{port}") as client:
+        for host in ("127.0.0.1:8792", "localhost:8792", f"127.0.0.1:{port}", HOST):
+            response = client.get("/api/money/accounts", headers={"Host": host})
+            assert response.status_code == 403
+            assert response.headers["cache-control"] == "no-store"
 
 
 @pytest.mark.parametrize(
@@ -103,7 +175,7 @@ def test_local_ignores_identity_and_forwarded_headers(mobile_client):
 )
 def test_remote_host_is_exact_not_suffix(mobile_client, host):
     response = mobile_client.get("/api/rituals/today", headers={**MOBILE, "Host": host})
-    assert response.status_code == 400
+    assert response.status_code == 403
     assert response.json()["code"] == "invalid_host"
 
 
@@ -215,11 +287,11 @@ def test_today_task_static_and_reserved_sync(mobile_client):
     assert mobile_client.post("/api/mobile/sync", headers=WRITE).status_code == 405
 
 
-def test_pdf_preview_does_not_enable_confirmation(mobile_client, tmp_path):
+def test_pdf_preview_does_not_enable_confirmation(mobile_client, local_client, tmp_path):
     from tests.fixtures.pdf.gerador import gerar_pdf
     from tests.test_drivewealth_pdf import TEXT
 
-    account = mobile_client.post(
+    account = local_client.post(
         "/api/money/accounts",
         headers=LOCAL,
         json={
@@ -240,11 +312,11 @@ def test_pdf_preview_does_not_enable_confirmation(mobile_client, tmp_path):
     assert response.status_code == 200
     assert response.json()["source"] == "drivewealth"
     assert len(response.json()["positions"]) == 7
-    assert mobile_client.get("/api/investments/positions", headers=LOCAL).json() == []
+    assert local_client.get("/api/investments/positions", headers=LOCAL).json() == []
 
 
-def test_ofx_preview_and_state(mobile_client):
-    account = mobile_client.post(
+def test_ofx_preview_and_state(mobile_client, local_client):
+    account = local_client.post(
         "/api/money/accounts",
         headers=LOCAL,
         json={
@@ -270,12 +342,12 @@ def test_ofx_preview_and_state(mobile_client):
     assert preview.json()["rows"]
 
 
-def test_mobile_checks_existing_habit(mobile_client):
+def test_mobile_checks_existing_habit(mobile_client, local_client):
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
     day = datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
-    habit = mobile_client.post(
+    habit = local_client.post(
         "/api/time/habits", headers=LOCAL, json={"name": "Hábito sintético", "start_date": day}
     ).json()
     response = mobile_client.put(
@@ -286,10 +358,10 @@ def test_mobile_checks_existing_habit(mobile_client):
 
 
 @pytest.mark.parametrize("source", ["b3", "okx"], ids=["b3", "okx"])
-def test_other_investment_previews_are_available(mobile_client, source):
+def test_other_investment_previews_are_available(mobile_client, local_client, source):
     from tests.test_investment_imports_api import sample
 
-    account = mobile_client.post(
+    account = local_client.post(
         "/api/money/accounts",
         headers=LOCAL,
         json={
@@ -331,7 +403,7 @@ def test_ambiguous_csrf_headers_fail(mobile_client, header):
 def test_empty_owner_never_authorizes_remote(tmp_path):
     config = Settings(allowed_hosts=(HOST,), tailscale_owner="", app_db_path=tmp_path / "db")
     # A identidade vazia não pode liberar o handler, mesmo se o cabeçalho também vier vazio.
-    with TestClient(create_app(config), base_url="http://127.0.0.1:8792") as client:
+    with TestClient(create_app(config), base_url="http://127.0.0.1:8794") as client:
         response = client.get(
             "/api/rituals/today", headers={"Host": HOST, "Tailscale-User-Login": ""}
         )
@@ -343,7 +415,7 @@ def test_explicit_https_port_and_no_store(tmp_path):
     config = Settings(
         allowed_hosts=(HOST + ":443",), tailscale_owner=OWNER, app_db_path=tmp_path / "db"
     )
-    with TestClient(create_app(config), base_url="http://127.0.0.1:8792") as client:
+    with TestClient(create_app(config), base_url="http://127.0.0.1:8794") as client:
         response = client.post(
             "/api/time/tasks", json={"title": "Teste"}, headers={**WRITE, "Host": HOST + ":443"}
         )

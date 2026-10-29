@@ -2,10 +2,10 @@
 import os
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     host: Literal["127.0.0.1"] = "127.0.0.1"
     port: int = Field(default=8792, ge=1, le=65535)
+    mobile_port: int = Field(default=8794, ge=1, le=65535)
     allowed_hosts: tuple[str, ...] = ()
     tailscale_owner: str = Field(default="", max_length=254, pattern=r"^[\x21-\x7e]*$")
     app_db_path: Path = (
@@ -43,6 +44,12 @@ class Settings(BaseSettings):
     # X-7: servidor local do modelo (Ollama). Vazio = desligado; só loopback liga.
     local_llm_url: str = ""
     local_llm_model: str = Field(default="", max_length=100)
+
+    @model_validator(mode="after")
+    def distinct_listener_ports(self) -> Self:
+        if self.mobile_port == self.port:
+            raise ValueError("As entradas do PC e do celular precisam de portas diferentes.")
+        return self
 
     @field_validator("allowed_hosts")
     @classmethod

@@ -67,6 +67,7 @@ class LocalOnlyMiddleware:
         app: ASGIApp,
         *,
         port: int = 8792,
+        mobile_port: int = 8794,
         allowed_hosts: tuple[str, ...] = (),
         tailscale_owner: str = "",
     ) -> None:
@@ -77,6 +78,7 @@ class LocalOnlyMiddleware:
         self.origins = frozenset(f"http://{host}" for host in self.hosts)
         self.serve_hosts = frozenset(allowed_hosts)
         self.tailscale_owner = tailscale_owner
+        self.mobile_port = mobile_port
 
     def csrf_ok(self, headers: Headers) -> bool:
         if any(len(headers.getlist(name)) > 1 for name in ("origin", "referer", "x-tomorrowpath")):
@@ -123,7 +125,9 @@ class LocalOnlyMiddleware:
             return
         headers = Headers(scope=scope)
         host = headers.get("host", "")
-        via_serve = host in self.serve_hosts
+        # O Serve preserva o Host do cliente. Só o socket identifica a entrada remota.
+        server = scope.get("server")
+        via_serve = server is not None and server[1] == self.mobile_port
         started = False
 
         async def secure_send(message: Message) -> None:
@@ -137,9 +141,7 @@ class LocalOnlyMiddleware:
                     (b"referrer-policy", b"no-referrer"),
                     (b"content-security-policy", CSP.encode()),
                 ]
-                if via_serve and (
-                    scope["path"].startswith("/api/") or scope["path"].startswith("/m")
-                ):
+                if via_serve:
                     message["headers"] = [
                         (key, value)
                         for key, value in message["headers"]
@@ -150,8 +152,11 @@ class LocalOnlyMiddleware:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
-        if len(headers.getlist("host")) != 1 or host not in self.hosts | self.serve_hosts:
-            await error_response(400, "invalid_host", "Endereço não permitido.")(
+        if len(headers.getlist("host")) != 1 or host not in (
+            self.serve_hosts if via_serve else self.hosts
+        ):
+            status = 403 if via_serve or host.removesuffix(":443").endswith(".ts.net") else 400
+            await error_response(status, "invalid_host", "Endereço não permitido.")(
                 scope, receive, secure_send
             )
         elif via_serve and (
