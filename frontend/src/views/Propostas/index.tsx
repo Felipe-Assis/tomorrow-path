@@ -62,10 +62,10 @@ function ProposalInbox({ url, kind }: { url: string; kind: Proposal["tipo"] }) {
     if (!result.isError) { setStale(false); setError(""); }
   }
 
-  if (query.data?.length === 0 && !notice && !error && !query.isError) return null;
+  // Sem proposta não há bloco; durante a primeira leitura também não, para a tela não pular quando a lista vier vazia.
+  if ((query.isPending || query.data?.length === 0) && !notice && !error && !query.isError) return null;
   return <section className="propostas" aria-labelledby={`${id}-title`} aria-busy={working !== null}>
     <h2 id={`${id}-title`}>Proposta do Claude</h2>
-    {query.isPending && <p role="status">Carregando propostas…</p>}
     {query.isError && <p role="alert">{query.data ? "As propostas podem estar desatualizadas. Atualize antes de aplicar." : "Não foi possível ler as propostas. Atualize e tente de novo."}</p>}
     {!!query.data?.length && <p className="propostas__note">Só muda seus dados quando você aplica.</p>}
     {query.data?.filter(item => item.id !== discarding?.id).map(item => <article key={item.id} className="propostas__item" aria-labelledby={`${id}-${item.id}`}>

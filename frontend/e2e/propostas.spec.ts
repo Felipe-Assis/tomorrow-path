@@ -14,7 +14,7 @@ const categoryProposal = {
   payload: { tipo: "categoria", mes: "2026-10", categoria_id: 42, descricao: "Ifood", data: null, valor_cents: -150000 },
 };
 
-test("Carregamento de propostas não anuncia erro", async ({ page }) => {
+test("Carregamento de propostas não mostra bloco nem anuncia erro (a tela não pula)", async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/api/review-proposals?*", async route => {
@@ -23,9 +23,12 @@ test("Carregamento de propostas não anuncia erro", async ({ page }) => {
   });
   await page.goto("/tempo/tarefas");
   const region = page.getByRole("region", { name: "Proposta do Claude", exact: true });
-  await expect(region.getByRole("status").filter({ hasText: "Carregando propostas…" })).toBeVisible();
-  try { await expect(region.getByRole("alert")).toHaveCount(0); }
-  finally { release(); }
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  try {
+    await expect(region).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  } finally { release(); }
+  await expect(region).toHaveCount(0);
 });
 
 async function createGoal(request: import("@playwright/test").APIRequestContext) {
