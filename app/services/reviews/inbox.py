@@ -369,15 +369,22 @@ def read_state(root: Path) -> dict[str, Any]:
 
 
 def imported_invoices(conn: sqlite3.Connection) -> list[str]:
-    # Fatura do último lote confirmado de cada cartão, de qualquer leitor (OFX, manual, PDF).
+    # Fatura mais recente de cada cartão que chegou: ligada a lançamentos de um lote confirmado
+    # (o OFX não preenche a competência do lote) ou sem nenhum lançamento importado (cadastro
+    # manual). Quem só tem lançamentos de lote que não está confirmado não conta.
     return [
         str(row[0])
         for row in conn.execute(
-            "SELECT i.id FROM import_batch b JOIN account a ON a.id=b.account_id"
-            " JOIN invoice i ON i.account_id=b.account_id AND i.competence_month=b.competence_month"
-            " WHERE b.state='committed' AND a.kind='cartao' AND b.id=(SELECT MAX(id)"
-            " FROM import_batch WHERE account_id=b.account_id AND state='committed'"
-            " AND competence_month IS NOT NULL) ORDER BY i.id"
+            "WITH arrived AS (SELECT i.id, i.account_id, i.competence_month FROM invoice i"
+            " JOIN account a ON a.id=i.account_id WHERE a.kind='cartao' AND ("
+            " EXISTS (SELECT 1 FROM import_row r JOIN import_batch b ON b.id=r.batch_id"
+            "  JOIN [transaction] t ON t.id=r.transaction_id WHERE t.invoice_id=i.id"
+            "  AND t.voided_at IS NULL AND b.state='committed')"
+            " OR NOT EXISTS (SELECT 1 FROM import_row r JOIN [transaction] t"
+            "  ON t.id=r.transaction_id WHERE t.invoice_id=i.id)))"
+            " SELECT id FROM arrived x WHERE id=(SELECT id FROM arrived WHERE"
+            " account_id=x.account_id ORDER BY competence_month DESC, id DESC LIMIT 1)"
+            " ORDER BY id"
         )
     ]
 
@@ -525,9 +532,7 @@ def launch_claude(period: ReviewPeriod, *, root: Path, database: Path) -> dict[s
     server["args"] = ["--directory", str(ROOT), "run", "tomorrowpath-mcp"]
     server["env"] = {"TOMORROW_PATH_APP_DB_PATH": str(database), "TOMORROWPATH_ORIGEM": "agendada"}
     atomic_json(root / "mcp-revisao.json", mcp)
-    prompt_file = "revisao-semanal.md" if period.kind == "semana" else "revisao-mensal.md"
-    prompt = (ROOT / "automacao" / prompt_file).read_text(encoding="utf-8")
-    prompt += f"\nPeríodo solicitado: {period.period}. Tipo: {period.kind}."
+    prompt = review_prompt(period, database)
     argv = [
         "claude",
         "-p",

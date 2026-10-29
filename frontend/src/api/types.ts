@@ -11544,7 +11544,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "semana" | "mes";
+                kind: "semana" | "mes" | "fatura";
                 period: string;
             };
             cookie?: never;
@@ -11639,7 +11639,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "semana" | "mes";
+                kind: "semana" | "mes" | "fatura";
                 period: string;
                 action: "use" | "discard";
             };

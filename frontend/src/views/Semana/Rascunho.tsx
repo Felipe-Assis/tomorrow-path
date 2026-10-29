@@ -6,9 +6,9 @@ import Button, { ButtonLink } from "../../components/Button";
 import "./Rascunho.css";
 
 type Status = components["schemas"]["ReviewStatus"];
-type Props = { kind: "semana" | "mes"; period: string; onUse?: (text: string, digest: string) => void };
+type Props = { kind: "semana" | "mes" | "fatura"; period: string; label?: string; onUse?: (text: string, digest: string) => void };
 
-export default function Rascunho({ kind, period, onUse }: Props) {
+export default function Rascunho({ kind, period, label, onUse }: Props) {
   const client = useQueryClient();
   const key = ["reviews", kind, period];
   const url = `/api/reviews/${kind}/${period}`;
@@ -73,20 +73,24 @@ export default function Rascunho({ kind, period, onUse }: Props) {
   }
   if (data && !data.enabled && data.draft.status === "ausente") return null;
   if (data?.draft.status === "descartado" && !notice) return null;
-  const id = `rascunho-${kind}`;
+  // Cada cartão tem a sua fatura: só aparece quando há rascunho ou uma revisão a preparar.
+  if (kind === "fatura" && data && data.draft.status === "ausente" && !data.pending && !data.busy && !preparing && !notice) return null;
+  const id = `rascunho-${kind}${kind === "fatura" ? `-${period}` : ""}`;
+  const what = kind === "semana" ? "da semana" : kind === "mes" ? "do mês" : "da fatura";
   const preparingNow = preparing || data?.busy;
   const ready = data?.draft.status === "pronto";
   const used = data?.draft.status === "usado";
   const card = ready || used || data?.draft.status === "descartado";
-  const message = preparingNow ? "Preparando a revisão…" : notice || data?.draft.message || (!data ? "Carregando o rascunho…" : data.pending ? `A revisão ${kind === "semana" ? "da semana" : "do mês"} ainda não foi preparada.` : "");
+  const message = preparingNow ? "Preparando a revisão…" : notice || data?.draft.message || (!data ? "Carregando o rascunho…" : data.pending ? `A revisão ${what} ainda não foi preparada.` : "");
   return <section className={card ? "rascunho" : "notice"} aria-labelledby={card ? `${id}-title` : undefined} aria-label={card ? undefined : "Revisão do Claude"}>
     {card && <h2 id={`${id}-title`}>Rascunho do Claude</h2>}
     {query.isError && <><p role="alert">{data ? "O rascunho pode estar desatualizado. Atualize antes de continuar." : "Não foi possível ler o rascunho da revisão."}</p><Button onClick={() => void query.refetch()}>Atualizar rascunho</Button></>}
+    {card && label && <p>{label}</p>}
     {ready && <>
       <p>Rascunho da revisão, preparado pelo Claude {data.draft.gerado_em ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(data.draft.gerado_em)) : ""}. Os números foram conferidos.</p>
       {(data.draft.frases ?? []).map((text, index) => <p key={index}>{text}</p>)}
       {!!data.draft.sugestoes?.length && <ul>{data.draft.sugestoes.map((item, index) => <li key={index}>{item.acao ? <ButtonLink to={item.acao === "mover_tarefa" ? "/tempo/tarefas" : "/tempo/habitos"}>{item.texto}</ButtonLink> : item.texto}</li>)}</ul>}
-      <div className="rascunho__actions"><Button disabled={change.isPending || query.isError || data.busy} onClick={() => act("use")}>Usar como ponto de partida</Button><Button variant="ghost" disabled={change.isPending || query.isError || data.busy} onClick={() => act("discard")}>Descartar</Button></div>
+      <div className="rascunho__actions">{kind !== "fatura" && <Button disabled={change.isPending || query.isError || data.busy} onClick={() => act("use")}>Usar como ponto de partida</Button>}<Button variant="ghost" disabled={change.isPending || query.isError || data.busy} onClick={() => act("discard")}>Descartar</Button></div>
     </>}
     {used && kind === "semana" && <p>O rascunho foi para a sua revisão.</p>}
     {used && kind === "mes" && <>

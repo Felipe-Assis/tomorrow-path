@@ -199,6 +199,7 @@ export default function Fechamento({ month }: { month: string }) {
         </aside>
       </div>
       <Rascunho key={month} kind="mes" period={month} />
+      {data.invoices.map((item) => <Rascunho key={`fatura-${item.id}`} kind="fatura" period={String(item.id)} label={`Fatura do ${accountName(item.account_id)}`} />)}
       {(exceeded.length > 0 || data.invoices.length > 0 || future.cents > 0) && <section className="month-support" aria-label="Limites e fatura">
         {exceeded.map((item) => <p key={item.category_id} data-cat={categorySlug(names.get(item.category_id) ?? "")}>
           <b className="category-key__name"><Icon name={categoryIcon(categorySlug(names.get(item.category_id) ?? ""))} />{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}

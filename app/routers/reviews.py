@@ -157,7 +157,11 @@ def test_now(conn: Db) -> Prepared:
     return Prepared()
 
 
-def _period(kind: Literal["semana", "mes"], period: str) -> ReviewPeriod:
+def _period(kind: Literal["semana", "mes", "fatura"], period: str) -> ReviewPeriod:
+    if kind == "fatura":
+        if not (period.isascii() and period.isdigit() and 0 < int(period) < 2**31):
+            raise api_error(422, "review_period", "Escolha uma fatura válida.")
+        return ReviewPeriod(kind, str(int(period)))
     try:
         day = date.fromisoformat(period if kind == "semana" else period + "-01")
         if day.isoformat() != (period if kind == "semana" else period + "-01") or (
@@ -173,7 +177,7 @@ def _period(kind: Literal["semana", "mes"], period: str) -> ReviewPeriod:
 
 @router.get("/{kind}/{period}")
 def get_draft(
-    kind: Literal["semana", "mes"], period: str, conn: Db, folder: Root, now: Clock
+    kind: Literal["semana", "mes", "fatura"], period: str, conn: Db, folder: Root, now: Clock
 ) -> ReviewStatus:
     item = _period(kind, period)
     view = inbox.read_draft(folder, item, conn, today=now.date())
@@ -191,7 +195,8 @@ def get_draft(
         digest=digest,
         enabled=enabled,
         busy=inbox.is_running(folder, now),
-        pending=item in pending_reviews(now, manual=True)
+        pending=item
+        in pending_reviews(now, manual=True, imported_invoices=inbox.imported_invoices(conn))
         and not finished
         and view.status in {"ausente", "erro", "invalido"},
     )
@@ -199,7 +204,7 @@ def get_draft(
 
 @router.post("/{kind}/{period}/{action}")
 def decide(
-    kind: Literal["semana", "mes"],
+    kind: Literal["semana", "mes", "fatura"],
     period: str,
     action: Literal["use", "discard"],
     body: DraftDecision,
@@ -208,6 +213,8 @@ def decide(
     now: Clock,
 ) -> ReviewStatus:
     item = _period(kind, period)
+    if kind == "fatura" and action == "use":
+        raise api_error(422, "review_action", "O rascunho da fatura só pode ser descartado.")
     file = folder / "caixa-de-entrada" / item.filename
     try:
         with inbox.review_lock(folder, now):
