@@ -23,7 +23,7 @@ for (const [route, api] of [["/semana?inicio=2026-10-19", "semana/2026-10-19"], 
         await intercepted.fulfill({ json: { ...ready, draft: { ...ready.draft, status: "usado", texto: ready.draft.frases.join("\n\n") } } });
       });
       await page.goto(route);
-      const section = page.getByRole("region", { name: "Rascunho do Claude", exact: true });
+      const section = page.getByRole("region", { name: route.startsWith("/mes") ? "Rascunho do Claude: outubro" : "Rascunho do Claude", exact: true });
       await expect(section).toContainText("Os números foram conferidos.");
       await expect(section).toContainText("Foram 15 tarefas feitas.");
       expect(mutations).toBe(0);
@@ -77,7 +77,7 @@ for (const route of ["/semana?inicio=2026-10-19", "/mes/2026-10/fechamento"]) {
       await intercepted.fulfill({ json: { ...await response.json(), state: "revisado" } });
     });
     await page.goto(route);
-    const draft = page.getByRole("region", { name: "Rascunho do Claude", exact: true });
+    const draft = page.getByRole("region", { name: route.startsWith("/mes") ? "Rascunho do Claude: outubro" : "Rascunho do Claude", exact: true });
     await expect(draft).toBeVisible();
     const order = await page.evaluate(() => {
       const header = document.querySelector("h1")!;

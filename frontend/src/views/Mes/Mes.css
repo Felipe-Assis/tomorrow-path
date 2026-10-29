@@ -45,6 +45,14 @@
 .closing-pending li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .month-support { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin-top: var(--space-5); font-size: var(--step--1); }
 .month-support [data-cat] { padding-left: var(--space-2); border-left: var(--space-1) solid var(--cat, var(--border-strong)); }
+/* Faturas logo abaixo do rascunho do mês; o rascunho de cada uma fica junto da sua linha e pesa
+   menos que o do mês (crítica X-5, M2). */
+.month-invoices { display: grid; gap: var(--space-4); }
+.month-invoice { padding-left: var(--space-3); border-left: var(--line-width) solid var(--border); }
+.month-invoice > p { margin: 0; font-size: var(--step--1); }
+.month-invoice .rascunho, .month-invoice .notice { margin-block: var(--space-2) 0; }
+.month-invoice .rascunho { padding: var(--space-4); }
+.month-invoice .rascunho h2 { font-size: var(--step-0); }
 .closing-calc { margin-top: var(--space-4); font-size: var(--step--1); }
 .closing-calc p { max-width: var(--measure); margin-top: var(--space-2); }
 .closing-calc > summary .icon, .manual-entry > summary .icon, .import-read > summary .icon { width: 16px; height: 16px; }
