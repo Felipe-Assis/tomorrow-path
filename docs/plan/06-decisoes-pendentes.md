@@ -113,6 +113,9 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | 57 | Last.fm (X-9) | sem linha em `integration_state`: o estado "sem atualização desde" aparece na própria seção. Trocar a chave exige desconectar; desconectar apaga o resumo |
 | 58 | Ano com blocos de fonte (V-3, X-3, X-9, X-10) | cada fonte registra um provedor (`register_year_block`) e o frontend mapeia a chave a um componente. Provedor sem dado devolve `None` e o bloco não aparece |
 | 59 | Cotação da CoinGecko e metas divididas (X-14, X-13) | registradas no ADR-11 (28/10/2026) |
+| 60 | Estorno e categoria da compra (follow-up 1.6 B1, 29/10/2026) | o estorno ligado segue sempre a categoria da compra: recategorizar a compra muda os estornos ligados, e o estorno ligado não aceita categoria própria. Se um estorno ligado estiver em mês fechado, a recategorização da compra é recusada como qualquer mudança em mês fechado |
+| 61 | Guardado sem movimentação no resumo de investimentos (follow-up 1.13, 29/10/2026) | a regra "sem movimentação elegível dá guardado desconhecido (`sem_movimentacao`)" passa da tela para `valuation.summary`, e vale para a API, o MCP, o fechamento do mês e os índices. Meses já fechados guardam o que foi congelado |
+| 62 | Ano sem livros e jogos um por um, viagem e camada Agenda (29/10/2026, dono) | ficam de fora. Livro e jogo um por um exigiriam mudar o Reading Room e o Gaming Room, e o S-1 ainda espera o merge do dono; viagem não tem fonte de dado e volta com a Agenda do Google (eventos de dia inteiro); a camada Agenda depende da 2.1 |
 
 ## Pendências baixas da fase 1
 
