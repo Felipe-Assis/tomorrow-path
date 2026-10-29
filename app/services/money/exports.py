@@ -66,6 +66,7 @@ EXPORT_TABLES = (
     "pluggy_link",
     "pluggy_row",
     "price",
+    "proposal_application",
     "quote_attempt",
     "quote_config",
     "room_summary_cache",

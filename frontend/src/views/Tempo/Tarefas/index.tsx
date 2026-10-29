@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import Button from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
+import Propostas from "../../Propostas";
 import EmptyState from "../../../components/EmptyState";
 import ErrorState from "../../../components/ErrorState";
 import { ApiError } from "../../../api/client";
@@ -121,6 +122,7 @@ export default function TasksView() {
 
   return <>
     <PageHeader kicker="Tempo" title="Tarefas" />
+    <Propostas kind="tarefa" />
     <section className="tasks" aria-label="Lista de tarefas">
       <div className="tasks__filters">
         <div className="tasks__field"><label htmlFor="task-state">Estado</label><select id="task-state" value={params.get("state") ?? ""} onChange={(event) => filter("state", event.target.value)}>

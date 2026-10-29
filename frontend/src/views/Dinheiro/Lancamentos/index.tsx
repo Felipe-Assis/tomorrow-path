@@ -9,6 +9,7 @@ import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
 import PageHeader from "../../../components/PageHeader";
+import Propostas from "../../Propostas";
 import { useAccounts, useCategories, useLimits, useRefreshMoney, useTransactions, useTransactionPages, type RulePreview } from "../api";
 import { ledgerFilters, ledgerSearch, money, shiftMonth, shortDate, transactionsHeadline, type LedgerFilters, type Transaction } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
@@ -110,6 +111,7 @@ export default function Lancamentos() {
     <PageHeader kicker={`Dinheiro · ${label.full}`} title={title} long={Boolean(ready)} sub={ready ? sub : undefined} />
     <div className="money">
       <MoneyNav />
+      <Propostas key={month} kind="categoria" month={month} />
       <div className="money-month">
         <Button aria-label="Mês anterior" disabled={month === "0002-01"} onClick={() => setFilters({ month: shiftMonth(month, -1) })}>‹</Button>
         <h2>{label.full}</h2>

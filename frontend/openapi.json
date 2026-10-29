@@ -5804,6 +5804,295 @@
         }
       }
     },
+    "/api/review-proposals": {
+      "get": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Index",
+        "operationId": "index_api_review_proposals_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tarefa",
+                "partes_da_meta",
+                "categoria"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "goal_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Goal Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalView"
+                  },
+                  "title": "Response Index Api Review Proposals Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/review-proposals/{identifier}/{action}": {
+      "post": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Decide",
+        "operationId": "decide_api_review_proposals__identifier___action__post",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Identifier"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "apply",
+                "discard"
+              ],
+              "type": "string",
+              "title": "Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decided"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/weather": {
       "get": {
         "tags": [
@@ -22335,6 +22624,66 @@
         ],
         "title": "CategoryPatch"
       },
+      "CategoryProposal": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "const": "categoria",
+            "title": "Tipo",
+            "default": "categoria"
+          },
+          "mes": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "title": "Mes"
+          },
+          "categoria_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Categoria Id"
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Descricao"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "valor_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Cents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mes",
+          "categoria_id",
+          "descricao"
+        ],
+        "title": "CategoryProposal"
+      },
       "CategorySource": {
         "type": "string",
         "enum": [
@@ -23040,6 +23389,24 @@
           "pending_cents"
         ],
         "title": "DaySheet"
+      },
+      "Decided": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "aplicada",
+              "descartada"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "Decided"
       },
       "Decision-Input": {
         "properties": {
@@ -29575,6 +29942,38 @@
         ],
         "title": "PairAllocation"
       },
+      "PartsProposal": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "const": "partes_da_meta",
+            "title": "Tipo",
+            "default": "partes_da_meta"
+          },
+          "meta_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Meta Id"
+          },
+          "partes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedPart"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Partes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "meta_id",
+          "partes"
+        ],
+        "title": "PartsProposal"
+      },
       "PauseCreate": {
         "properties": {
           "habit_id": {
@@ -30714,6 +31113,173 @@
           "source_key"
         ],
         "title": "ProgressCreate"
+      },
+      "ProposalDecision": {
+        "properties": {
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "digest"
+        ],
+        "title": "ProposalDecision"
+      },
+      "ProposalView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "tarefa",
+              "partes_da_meta",
+              "categoria"
+            ],
+            "title": "Tipo"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "quantidade": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantidade"
+          },
+          "payload": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskProposal"
+              },
+              {
+                "$ref": "#/components/schemas/PartsProposal"
+              },
+              {
+                "$ref": "#/components/schemas/CategoryProposal"
+              }
+            ],
+            "title": "Payload",
+            "discriminator": {
+              "propertyName": "tipo",
+              "mapping": {
+                "categoria": "#/components/schemas/CategoryProposal",
+                "partes_da_meta": "#/components/schemas/PartsProposal",
+                "tarefa": "#/components/schemas/TaskProposal"
+              }
+            }
+          },
+          "unidade": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "item",
+                  "livro",
+                  "jogo",
+                  "filme",
+                  "pagina",
+                  "minuto",
+                  "BRL"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidade"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "aplicavel": {
+            "type": "boolean",
+            "title": "Aplicavel"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "tipo",
+          "titulo",
+          "quantidade",
+          "payload",
+          "unidade",
+          "area",
+          "aplicavel"
+        ],
+        "title": "ProposalView"
+      },
+      "ProposedPart": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Titulo"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "decimal_places": 6,
+                "ge": 0,
+                "max_digits": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target",
+            "description": "Valor acumulado na unidade da meta; em metas BRL, centavos inteiros."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "titulo"
+        ],
+        "title": "ProposedPart"
       },
       "PurchaseOut": {
         "properties": {
@@ -33463,6 +34029,54 @@
           "expected_revision"
         ],
         "title": "TaskPatch"
+      },
+      "TaskProposal": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "const": "tarefa",
+            "title": "Tipo",
+            "default": "tarefa"
+          },
+          "titulo": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Titulo"
+          },
+          "data": {
+            "type": "string",
+            "format": "date",
+            "title": "Data"
+          },
+          "duracao_min": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Duracao Min"
+          },
+          "area_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "titulo",
+          "data",
+          "duracao_min"
+        ],
+        "title": "TaskProposal"
       },
       "TodayInvoice": {
         "properties": {

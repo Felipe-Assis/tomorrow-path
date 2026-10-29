@@ -1,22 +1,26 @@
 """Processo limpo: sem cofre no grafo de imports e sockets bloqueados nas consultas."""
 
+import json
 import subprocess
 import sys
 import textwrap
 from contextlib import closing
 
 from app.db import get_conn
+from tests.mcp.proposal_args import proposal_arguments
 from tests.mcp.test_server import database as synthetic_database
 
 database = synthetic_database
 
 
 def test_all_tools_without_sockets_or_keyring(database, tmp_path):
+    proposals = proposal_arguments(database)
     with closing(get_conn(database)) as con:
         con.execute("UPDATE settings SET mcp_enabled=1")
         con.commit()
     code = textwrap.dedent("""
         import asyncio
+        import json
         import socket
         import sys
         from pathlib import Path
@@ -42,6 +46,7 @@ def test_all_tools_without_sockets_or_keyring(database, tmp_path):
                     args = {'mes': '2026-10'} if 'mes' in fields else (
                         {'inicio': '2026-10-19'} if 'inicio' in fields else {}
                     )
+                    args = json.loads(sys.argv[3]).get(tool.name, args)
                     result = await client.call_tool(tool.name, args)
                     assert not result.is_error, tool.name
             assert 'keyring' not in sys.modules
@@ -49,7 +54,16 @@ def test_all_tools_without_sockets_or_keyring(database, tmp_path):
         asyncio.run(run())
     """)
     result = subprocess.run(
-        [sys.executable, "-X", "utf8", "-c", code, str(database), str(tmp_path / "logs")],
+        [
+            sys.executable,
+            "-X",
+            "utf8",
+            "-c",
+            code,
+            str(database),
+            str(tmp_path / "logs"),
+            json.dumps(proposals),
+        ],
         capture_output=True,
         text=True,
         encoding="utf-8",

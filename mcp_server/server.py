@@ -15,14 +15,19 @@ from typing import Annotated, Any
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
-from pydantic import Field, ValidationError
+from pydantic import Field, TypeAdapter, ValidationError
 
 from app.db import _MIGRATIONS
+from app.services.reviews import inbox
 from core.time.capacity import FUSO
 from mcp_server import schemas
 from mcp_server.queries import query
 
 Result = Annotated[CallToolResult, dict[str, Any]]
+ProposalTarget = Annotated[
+    inbox.Identifier | inbox.Title,
+    Field(description="ID existente ou nome exato e único devolvido pelas consultas MCP."),
+]
 MISSING = (
     "Banco do TomorrowPath não encontrado em TOMORROW_PATH_APP_DB_PATH. "
     "Confira o caminho nos ajustes do Claude."
@@ -305,6 +310,109 @@ def create_server(
     def agenda_da_semana(inicio: str) -> Annotated[CallToolResult, schemas.AgendaWeek]:
         """Agenda e tarefas de sete dias a partir da segunda-feira informada."""
         return invoke("agenda_da_semana", {"inicio": inicio})
+
+    def propose(arguments: dict[str, Any]) -> Result:
+        try:
+            if origin != "sob_demanda":
+                raise ToolError("Propostas precisam da presença do dono na conversa.")
+            with closing(open_database(database)) as conn:
+                conn.execute("BEGIN")
+                if not conn.execute("SELECT mcp_enabled FROM settings WHERE id=1").fetchone()[0]:
+                    raise ToolError("Servidor MCP desligado. Ligue Claude (MCP) em Ajustes.")
+                targets = {
+                    "area_id": "SELECT id FROM life_area WHERE name=? AND archived=0",
+                    "meta_id": "SELECT id FROM goal WHERE title=? AND state='ativa'",
+                    "categoria_id": "SELECT id FROM category WHERE name=? AND archived_at IS NULL",
+                }
+                for field, sql in targets.items():
+                    if isinstance(arguments.get(field), str):
+                        matches = conn.execute(sql, (arguments[field],)).fetchall()
+                        if len(matches) != 1:
+                            raise ToolError(
+                                "Alvo não encontrado ou ambíguo. Use o nome exato e único "
+                                "da meta, categoria ou área."
+                            )
+                        arguments[field] = matches[0][0]
+                payload = TypeAdapter(inbox.ProposalPayload).validate_python(arguments)
+                identifier = inbox.write_proposal(
+                    database.parent / "revisoes", conn, payload, now()
+                )
+        except ToolError:
+            raise
+        except (
+            inbox.ProposalError,
+            inbox.LockBusy,
+            inbox.DraftError,
+            ValidationError,
+            OSError,
+            sqlite3.Error,
+        ):
+            raise ToolError(
+                "Não foi possível guardar a proposta. Confira os dados e tente de novo."
+            ) from None
+        return CallToolResult(
+            content=[
+                TextContent(
+                    type="text", text="Proposta guardada. Confira no TomorrowPath antes de aplicar."
+                )
+            ],
+            structured_content={"id": identifier, "status": "proposta"},
+        )
+
+    def register_proposal(fn: Callable[..., Result]) -> Callable[..., Result]:
+        return server.tool(
+            annotations=ToolAnnotations(
+                read_only_hint=False, open_world_hint=False, destructive_hint=False
+            ),
+            meta={"anthropic/requiresUserInteraction": True},
+        )(fn)
+
+    @register_proposal
+    def propor_tarefa(
+        titulo: inbox.Title,
+        data: str,
+        duracao_min: inbox.Estimate,
+        area_id: ProposalTarget | None = None,
+    ) -> Annotated[CallToolResult, schemas.Proposal]:
+        """Propõe uma tarefa em arquivo; só o toque do dono no app cria a tarefa."""
+        return propose(
+            {
+                "tipo": "tarefa",
+                "titulo": titulo,
+                "data": data,
+                "duracao_min": duracao_min,
+                "area_id": area_id,
+            }
+        )
+
+    @register_proposal
+    def propor_partes_da_meta(
+        meta_id: ProposalTarget,
+        partes: Annotated[list[inbox.ProposedPart], Field(min_length=1, max_length=6)],
+    ) -> Annotated[CallToolResult, schemas.Proposal]:
+        """Propõe etapas para acrescentar à meta, preservando as existentes."""
+        return propose({"tipo": "partes_da_meta", "meta_id": meta_id, "partes": partes})
+
+    @register_proposal
+    def propor_categoria(
+        mes: str,
+        categoria_id: ProposalTarget,
+        descricao: Annotated[str, Field(min_length=1, max_length=500)],
+        data: str | None = None,
+        valor_cents: Annotated[int, Field(strict=True, ge=-9007199254740991, le=9007199254740991)]
+        | None = None,
+    ) -> Annotated[CallToolResult, schemas.Proposal]:
+        """Propõe categoria para até 50 lançamentos sem categoria com descrição mascarada exata."""
+        return propose(
+            {
+                "tipo": "categoria",
+                "mes": mes,
+                "categoria_id": categoria_id,
+                "descricao": descricao,
+                "data": data,
+                "valor_cents": valor_cents,
+            }
+        )
 
     @server.prompt()
     def revisao_da_semana() -> str:
