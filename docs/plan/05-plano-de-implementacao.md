@@ -396,7 +396,7 @@ dependem de todos os WPs da fase; o diagrama mostra só as arestas que importam 
 | A | 1.3, 1.9a, V-1, V-4, V-7, V-8, V-9, V-10, X-1, X-7, X-8, X-13, docs 2.12 e 3.10 |
 | B | 1.9b, X-2, X-14 |
 | C | V-3, V-5, V-6, docs 1.19 |
-| D | X-3, X-4, X-5, X-9, X-10, docs V-11 (parcial) |
+| D | X-3, X-4, X-5, X-9, X-10, docs V-11 (inclui propostas e rascunhos por fatura) |
 | Fim | 0.2, 1.4, 1.5, 2.1, V-2, X-6, 1.11, 2.6, X-11, X-12 e os releases |
 
 Mudanças no DAG: a 1.9 se divide em 1.9a (estado, serviço e rotas) e 1.9b (tela Mês) e deixa de depender de 1.4 e 1.5; a 1.3 sai do bloqueio da 0.2 (fixture pela norma do OFX); a V-8 cria a base de PDF e o gerador sintético que a 1.5 reaproveita; o X-1 depende só da 1.14; o X-11 depende da 1.11. Caem as condições "depois do MVP em uso" (ondas Q e R) e "se houver uso" (Depois).

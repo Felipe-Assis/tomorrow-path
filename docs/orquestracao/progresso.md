@@ -67,7 +67,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | V-8 | V1 | Extrato mensal da DriveWealth | Sol; correção Sol | Astra (código) + Opus (tela) | integrado |
 | V-9 | V1 | Cotações dos EUA pelo Tiingo e câmbio pela PTAX | Sol; correção Sol | Astra (código e segurança) + Opus (tela) | integrado |
 | V-10 | V1 | Sono da Xiaomi Smart Band 8 pelo Gadgetbridge | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
-| V-11 | V1 | Docs da V1 | Sonnet | Haiku (linguagem) + orquestrador | integrado (parcial: X-4 e X-5 entram depois) |
+| V-11 | V1 | Docs da V1 | Sonnet | Haiku (linguagem) + orquestrador | integrado; guia completo com X-4 (propostas) e X-5 (rascunho por fatura) |
 | V-12 | V1 | Release 1.0 | — | — | a fazer |
 | X-1 | Depois | Movimentação e Negociação da B3 | Sol; correção Sol | Astra | integrado |
 | X-2 | Depois | "No CDI, seria R$ X", inflação e percentual ponderado pelo tempo | Sol; correção Sol | Astra (código) + Opus (tela) | integrado |
