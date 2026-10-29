@@ -1,9 +1,11 @@
 # Celular: PWA pelo Tailscale
 
-**Estado: ainda não.** O app só abre no PC, em `http://127.0.0.1:8792`. A instalação no celular, o
-manifesto, o service worker e a fila offline vêm nos WPs 1.11 e 2.6 e dependem do passo P-T abaixo. Este
-arquivo guarda o que o dono faz e o que o app vai fazer. Quando a 1.11 e a 2.6 entrarem, ele ganha o que
-elas mostrarem na prática (o `Host` recebido, o aviso de certificado, o teste no seu celular).
+**Estado em 29/10/2026: base pronta, uso no celular ainda pendente.** O WP 1.11 acrescentou
+manifesto, ícones, service worker e a checagem de identidade e rotas do Serve, testados sem Tailscale.
+O app continua em `http://127.0.0.1:8792`. O Tailscale ainda precisa ser instalado e o Host real
+conferido. **Até a 2.6, abrir o endereço `.ts.net` não mostra uma tela útil**: as telas `/m`, a captura,
+a marcação de hábito, o envio pelo celular e a fila offline entram juntas naquele WP.
+O PDF sintético da DriveWealth já chega à prévia em 390 px pelo endereço local do PC.
 
 ## Passo P-T: o que você faz
 
@@ -20,14 +22,44 @@ Em [04 §4.2](../plan/04-integracoes.md), uma vez só:
 
 Para desligar: `tailscale serve reset`.
 
-## O que o app vai fazer (WP 1.11)
+## Configuração do Serve (WP 1.11)
 
-- Continuar preso a `127.0.0.1`. O Serve é quem fala com o celular.
-- Aceitar o `Host` do nome `.ts.net` só se vier em `TOMORROW_PATH_ALLOWED_HOSTS`, e só o login do dono
-  (`TOMORROW_PATH_TAILSCALE_OWNER`). O primeiro dia serve para registrar o `Host` que o Serve realmente manda.
-- Pelo celular, liberar só o necessário: ver o Hoje, marcar hábito, anotar tarefa e enviar arquivo. O resto
-  responde 403.
-- Manifesto e ícones para "Adicionar à tela inicial".
+Sem configuração, o acesso remoto fica desligado. No PowerShell que inicia o app, preencha os
+valores abaixo com o nome exato mostrado pelo Serve e o login do dono (os exemplos são fictícios):
+
+```powershell
+$env:TOMORROW_PATH_ALLOWED_HOSTS='["casa-01.exemplo.ts.net"]'
+$env:TOMORROW_PATH_TAILSCALE_OWNER='dono@example.test'
+uv run python run.py
+```
+
+A lista é JSON, sem `https://`, caminho ou curinga. Só nomes `.ts.net` são aceitos; a única porta
+explícita permitida é `:443`, e só deve entrar se o Host recebido a incluir. O bind permanece
+`127.0.0.1`; não abra uma porta na LAN. O login é comparado exatamente, incluindo maiúsculas.
+Essas opções são configurações de processo, ainda sem campo em Ajustes.
+
+A borda já permite ler o Hoje, criar tarefa, marcar um hábito existente e enviar arquivos para
+prévia. Os caminhos exatos estão em [04 §4.4](../plan/04-integracoes.md#44-identidade-injetada-pelo-serve).
+Criar conta, confirmar importação, consultar lançamentos e alterar configurações ficam no PC.
+Toda mutação remota exige `X-TomorrowPath: 1` e `Origin` HTTPS do mesmo Host, ou `Referer` da
+mesma origem quando não houver `Origin`. Cabeçalhos duplicados são recusados.
+
+O manifesto aponta para `/m/hoje`, reservado à 2.6. O service worker desta base guarda **somente
+os três ícones da marca**: nenhuma resposta da API, página HTML, arquivo enviado ou senha de PDF.
+Ele não oferece Hoje offline nem fila. É registrado no build de produção; `npm run dev` não o registra.
+No PC, o loopback é contexto seguro para testar; no celular será necessário o HTTPS do Serve.
+
+## Conferência no primeiro dia com Tailscale
+
+- Registre o Host recebido pelo app, somente esse cabeçalho, sem login, cookies ou payload.
+  A checagem automatizada usa um Host sintético; ela não prova o comportamento do proxy real.
+- Confira `tailscale serve status`: destino `http://127.0.0.1:8792`, sem Funnel.
+- Preencha o Host e o login; reinicie o app e confirme que outra identidade ou identidade ausente
+  recebe `403 not_owner`, e uma rota fora da lista recebe `403 not_on_mobile`.
+- Quando a 2.6 entrar, abra `/m/hoje` no Chrome do Android e use "Adicionar à tela inicial".
+  Confira captura, hábito e envio de PDF; a confirmação da importação continua no PC.
+- Registre a data da conferência e a renovação do certificado. O item 3 das
+  [pendências do dono](../orquestracao/pendencias-do-dono.md) continua aberto até essa conferência.
 
 ## O que o app vai fazer (WP 2.6)
 

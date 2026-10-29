@@ -100,7 +100,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.lastfm_client_factory = open_lastfm
     app.state.lastfm_now = lambda: datetime.now(UTC)
     install_error_handlers(app)
-    app.add_middleware(LocalOnlyMiddleware, port=config.port)
+    app.add_middleware(
+        LocalOnlyMiddleware,
+        port=config.port,
+        allowed_hosts=config.allowed_hosts,
+        tailscale_owner=config.tailscale_owner,
+    )
     app.include_router(router)
     app.include_router(backups_router)
     app.include_router(exports_router)
