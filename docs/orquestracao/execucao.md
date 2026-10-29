@@ -102,3 +102,5 @@ Pendências abertas:
 - O Sol 6.1 xhigh ficou sem capacidade no meio da correção da V-6 ('Selected model is at capacity'); retomado com uma mensagem no terminal. Um revisor do X-10 ficou com o prompt colado sem enviar; resolvido com Enter.
 - X-3 e X-9 integradas (migrações 33 daily_metrics e 34 lastfm); .gitattributes fixa LF no módulo do Gadgetbridge (o teste da X-3 lê os bytes). Gate do main verde completo.
 - V-6 e X-10 integradas (migrações 35 reviews e 36 day_mood) e docs da V1 (V-11, parcial). Gate do main verde completo.
+- Achado na integração de X-4 com X-7: o bloco 'Proposta do Claude' mostrava 'Carregando propostas…' e sumia quando vinha vazio, empurrando a fila de Lançamentos (o e2e do X-7 pegou). Corrigido no main: o bloco só aparece quando há proposta, aviso ou erro.
+- Mesmo padrão no 'Rascunho do Claude' da Semana (V-6): mostrava 'Carregando o rascunho…' e sumia, empurrando a Semana (e2e semana.spec.ts:116 pegou sob carga). Corrigido no main. Integrada a correção de tela do X-5 (nomes únicos por cartão, um 'Preparar agora' por mês).
