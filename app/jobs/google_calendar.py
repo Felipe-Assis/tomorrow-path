@@ -30,11 +30,14 @@ class GoogleRuntime:
         self.vault = Secrets()
         self.revision = 0
         self.last_attempt: datetime | None = None
-        self.access_token = None
-        self.expires_at = None
+        self.access_token: str | None = None
+        self.expires_at: datetime | None = None
+        self.requires_login = False
 
     @contextmanager
-    def client(self):
+    def client(self, *, publish=True):
+        if publish and self.requires_login:
+            raise GoogleError("unauthorized")
         try:
             cid = self.vault.get("google.client_id")
             secret = self.vault.get("google.client_secret")
@@ -53,10 +56,10 @@ class GoogleRuntime:
                 sleep=self.app.state.google_sleep,
                 jitter=random.random,
             )
-            client.access_token, client.expires_at = self.access_token, self.expires_at
-            try:
-                yield client
-            finally:
+            if publish:
+                client.access_token, client.expires_at = self.access_token, self.expires_at
+            yield client
+            if publish:
                 self.access_token, self.expires_at = client.access_token, client.expires_at
 
     def configured(self):
@@ -79,7 +82,7 @@ class GoogleRuntime:
                 with self.lock:
                     if revision != self.revision:
                         raise GoogleError("expired_login")
-                    with self.client() as client:
+                    with self.client(publish=False) as client:
                         token = client.exchange(code, verifier, redirect)
                         granted = set(str(token.get("scope", "")).split()) & set(SCOPES)
                         if EVENTS_SCOPE not in granted:
@@ -87,24 +90,42 @@ class GoogleRuntime:
                         refresh = token.get("refresh_token")
                         if not isinstance(refresh, str) or not refresh:
                             raise GoogleError("unauthorized")
+                        previous = client.refresh_token
+                        failure_code = "vault"
                         try:
                             self.vault.set("google.refresh_token", refresh)
+                            failure_code = "persistence"
+                            with (
+                                closing(get_conn(self.app.state.settings.app_db_path)) as conn,
+                                write_tx(conn),
+                            ):
+                                # Outra conta pode ter sido escolhida no consentimento.
+                                conn.execute("DELETE FROM calendar_connection")
+                                conn.execute(
+                                    "INSERT INTO calendar_connection(id,scopes) VALUES(1,?)",
+                                    (json.dumps(sorted(granted)),),
+                                )
+                                conn.execute(
+                                    "UPDATE integration_state SET status='atrasada',"
+                                    "last_success_at=NULL,"
+                                    "last_error_code=NULL WHERE name='google'"
+                                )
                         except Exception:
-                            raise GoogleError("vault") from None
-                    with (
-                        closing(get_conn(self.app.state.settings.app_db_path)) as conn,
-                        write_tx(conn),
-                    ):
-                        # Outra conta pode ter sido escolhida no consentimento.
-                        conn.execute("DELETE FROM calendar_connection")
-                        conn.execute(
-                            "INSERT INTO calendar_connection(id,scopes) VALUES(1,?)",
-                            (json.dumps(sorted(granted)),),
-                        )
-                        conn.execute(
-                            "UPDATE integration_state SET status='atrasada',last_success_at=NULL,"
-                            "last_error_code=NULL WHERE name='google'"
-                        )
+                            try:
+                                if previous:
+                                    self.vault.set("google.refresh_token", previous)
+                                else:
+                                    self.vault.delete("google.refresh_token")
+                            except Exception:
+                                # Sem compensação confirmada, só um novo login permite sincronizar.
+                                self.requires_login = True
+                                self.access_token = self.expires_at = None
+                                with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+                                    calendar.record_failure(conn, "unauthorized")
+                                raise GoogleError("vault") from None
+                            raise GoogleError(failure_code) from None
+                        self.access_token, self.expires_at = client.access_token, client.expires_at
+                        self.requires_login = False
                     try:
                         self.sync()
                     except GoogleError:
@@ -127,8 +148,11 @@ class GoogleRuntime:
 
     def sync(self):
         with self.lock, closing(get_conn(self.app.state.settings.app_db_path)) as conn:
-            if not conn.execute("SELECT 1 FROM calendar_connection").fetchone():
+            connection = conn.execute("SELECT status FROM calendar_connection").fetchone()
+            if connection is None:
                 return
+            if connection["status"] == "precisa_entrar":
+                raise GoogleError("unauthorized")
             self.last_attempt = self.app.state.google_now()
             try:
                 with self.client() as client:

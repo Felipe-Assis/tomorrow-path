@@ -40,7 +40,7 @@ export default function Agenda() {
     {busy && <p role="status">Buscando eventos…</p>}
     {data && !data.connected && <EmptyState art="01-hoje-dia-livre" title="Agenda sem conexão" action={{ label: "Conectar o Google Agenda", to: "/ajustes#google" }}>Os eventos aparecem aqui quando o Google Agenda estiver conectado em Ajustes.</EmptyState>}
     {data?.connected && <div className="agenda">
-      <GoogleFreshness status={data.status} last={data.last_success_at} />
+      <GoogleFreshness status={data.status} last={data.last_success_at} code={data.last_error_code} issues={data.calendar_errors} />
       {!data.events.length && <EmptyState art="01-hoje-dia-livre" title="Nenhum evento neste dia">As agendas escolhidas não têm eventos guardados para esta data.</EmptyState>}
       <ul className="agenda__events">{data.events.map((event, index) => <li className="agenda__event" key={`${event.calendar_id}-${event.external_id}-${index}`}>
         <p className="agenda__time">{event.start ? `${time(event.start)}${event.end ? `–${time(event.end)}` : " · sem horário de fim"}` : "Dia inteiro"}</p>

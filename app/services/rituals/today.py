@@ -13,6 +13,7 @@ from pydantic import AwareDatetime, BaseModel
 from app.db import write_tx
 from app.models.sleep import TodayOut
 from app.services.money.invoices import get_invoice
+from app.services.time.calendar import CalendarIssue
 from app.services.time.sleep import today_snapshot
 from core.time.capacity import AllDayEvent, Event
 
@@ -25,6 +26,7 @@ class AgendaEvent(BaseModel):
     end: AwareDatetime | None
     transparent: bool = False
     all_day: bool = False
+    response: str | None = None
 
 
 class TodayTask(BaseModel):
@@ -53,6 +55,8 @@ class TodayView(TodayOut):
     calendar_connected: bool
     calendar_status: str = "desligada"
     calendar_last_success_at: str | None = None
+    calendar_last_error_code: str | None = None
+    calendar_errors: list[CalendarIssue] = []
     events: list[AgendaEvent]
     tasks: list[TodayTask]
     carried: list[TodayTask]
@@ -124,6 +128,8 @@ def today_view(
     calendar_connected: bool = False,
     calendar_status: str = "ok",
     calendar_last_success_at: str | None = None,
+    calendar_last_error_code: str | None = None,
+    calendar_errors: Sequence[CalendarIssue] = (),
 ) -> TodayView:
     busy = [
         AllDayEvent(e.start.date(), e.end.date(), e.transparent)
@@ -142,6 +148,8 @@ def today_view(
         calendar_connected=calendar_connected,
         calendar_status=calendar_status if calendar_connected else "desligada",
         calendar_last_success_at=calendar_last_success_at,
+        calendar_last_error_code=calendar_last_error_code,
+        calendar_errors=list(calendar_errors),
         events=sorted(events, key=lambda e: e.start),
         tasks=task_rows(
             con,

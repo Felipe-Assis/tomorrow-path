@@ -12,6 +12,7 @@ from app.routers.time_habits import Db, Today
 from app.services.rituals import day_close
 from app.services.rituals.today import AgendaEvent, TodayTask, TodayView, record_visit, today_view
 from app.services.time import calendar
+from app.services.time.sleep import today_snapshot
 from core.time.capacity import FUSO
 
 router = APIRouter(prefix="/api/rituals", tags=["hoje"])
@@ -22,11 +23,17 @@ class Agenda(NamedTuple):
     events: list[AgendaEvent]
     status: str = "ok"
     last_success_at: str | None = None
+    last_error_code: str | None = None
+    calendar_errors: tuple[calendar.CalendarIssue, ...] = ()
 
 
 def get_agenda() -> Callable[[Connection, date], Agenda]:
     def cached(con: Connection, day: date) -> Agenda:
-        found = calendar.view(con, day, day + timedelta(days=1))
+        end = datetime.combine(day + timedelta(days=1), time.min, FUSO)
+        window = today_snapshot(con, day).window
+        if window and window.bed <= window.wake:
+            end = datetime.combine(day + timedelta(days=1), time.fromisoformat(window.bed), FUSO)
+        found = calendar.view(con, day, end.date() + timedelta(days=int(end.time() != time.min)))
         events = [
             AgendaEvent(
                 title=e.title,
@@ -36,11 +43,20 @@ def get_agenda() -> Callable[[Connection, date], Agenda]:
                 else datetime.combine(e.end_date or day + timedelta(days=1), time.min, FUSO),
                 transparent=not e.busy,
                 all_day=e.start_date is not None,
+                response=e.response,
             )
             for e in found.events
             if e.response != "declined"
+            and (e.start < end if e.start else e.start_date is not None and e.start_date <= day)
         ]
-        return Agenda(found.connected, events, found.status, found.last_success_at)
+        return Agenda(
+            found.connected,
+            events,
+            found.status,
+            found.last_success_at,
+            found.last_error_code,
+            tuple(found.calendar_errors),
+        )
 
     return cached
 
@@ -67,6 +83,8 @@ def get_today(con: Db, today: Today, agenda: AgendaSource) -> TodayView:
         calendar_connected=found.connected,
         calendar_status=found.status,
         calendar_last_success_at=found.last_success_at,
+        calendar_last_error_code=found.last_error_code,
+        calendar_errors=found.calendar_errors,
     )
 
 

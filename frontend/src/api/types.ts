@@ -2626,6 +2626,8 @@ export interface components {
              * @default false
              */
             all_day: boolean;
+            /** Response */
+            response?: string | null;
         };
         /** Allocation */
         "Allocation-Input": {
@@ -3155,6 +3157,17 @@ export interface components {
             /** Recurring */
             recurring: boolean;
         };
+        /** CalendarIssue */
+        CalendarIssue: {
+            /** Calendar Id */
+            calendar_id: string;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string;
+            /** Last Success At */
+            last_success_at: string | null;
+        };
         /** CalendarOut */
         CalendarOut: {
             /** Month */
@@ -3199,6 +3212,13 @@ export interface components {
             last_success_at: string | null;
             /** Events */
             events: components["schemas"]["CalendarEvent"][];
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /**
+             * Calendar Errors
+             * @default []
+             */
+            calendar_errors: components["schemas"]["CalendarIssue"][];
         };
         /**
          * CandidateOut
@@ -4086,6 +4106,13 @@ export interface components {
             list_allowed: boolean;
             /** Calendars */
             calendars: components["schemas"]["CalendarChoice"][];
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /**
+             * Calendar Errors
+             * @default []
+             */
+            calendar_errors: components["schemas"]["CalendarIssue"][];
         };
         /** HabitCreate */
         HabitCreate: {
@@ -6799,6 +6826,13 @@ export interface components {
             calendar_status: string;
             /** Calendar Last Success At */
             calendar_last_success_at?: string | null;
+            /** Calendar Last Error Code */
+            calendar_last_error_code?: string | null;
+            /**
+             * Calendar Errors
+             * @default []
+             */
+            calendar_errors: components["schemas"]["CalendarIssue"][];
             /** Events */
             events: components["schemas"]["AgendaEvent"][];
             /** Tasks */
@@ -7235,6 +7269,13 @@ export interface components {
             calendar_status: string;
             /** Calendar Last Success At */
             calendar_last_success_at?: string | null;
+            /** Calendar Last Error Code */
+            calendar_last_error_code?: string | null;
+            /**
+             * Calendar Errors
+             * @default []
+             */
+            calendar_errors: components["schemas"]["CalendarIssue"][];
             /**
              * Week Start
              * Format: date

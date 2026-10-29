@@ -59,7 +59,7 @@ function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
   return (
     <>
       {stale}
-      {view.calendar_status && view.calendar_status !== "desligada" && <GoogleFreshness status={view.calendar_status} last={view.calendar_last_success_at ?? null} />}
+      {view.calendar_status && view.calendar_status !== "desligada" && <GoogleFreshness status={view.calendar_status} last={view.calendar_last_success_at ?? null} code={view.calendar_last_error_code} issues={view.calendar_errors} />}
       <Stage view={view} mode={mode} wide={wide} onMode={(value) => set("vista", value === "janelas" ? null : value)} />
       <div className="focus-row">
         {review}

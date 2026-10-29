@@ -21395,6 +21395,17 @@
             "type": "boolean",
             "title": "All Day",
             "default": false
+          },
+          "response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
           }
         },
         "type": "object",
@@ -23190,6 +23201,41 @@
         ],
         "title": "CalendarEvent"
       },
+      "CalendarIssue": {
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "title": "Calendar Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calendar_id",
+          "name",
+          "code",
+          "last_success_at"
+        ],
+        "title": "CalendarIssue"
+      },
       "CalendarOut": {
         "properties": {
           "month": {
@@ -23305,6 +23351,25 @@
             },
             "type": "array",
             "title": "Events"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
+          },
+          "calendar_errors": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarIssue"
+            },
+            "type": "array",
+            "title": "Calendar Errors",
+            "default": []
           }
         },
         "type": "object",
@@ -26370,6 +26435,25 @@
             },
             "type": "array",
             "title": "Calendars"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
+          },
+          "calendar_errors": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarIssue"
+            },
+            "type": "array",
+            "title": "Calendar Errors",
+            "default": []
           }
         },
         "type": "object",
@@ -35408,6 +35492,25 @@
             ],
             "title": "Calendar Last Success At"
           },
+          "calendar_last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Last Error Code"
+          },
+          "calendar_errors": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarIssue"
+            },
+            "type": "array",
+            "title": "Calendar Errors",
+            "default": []
+          },
           "events": {
             "items": {
               "$ref": "#/components/schemas/AgendaEvent"
@@ -36950,6 +37053,25 @@
               }
             ],
             "title": "Calendar Last Success At"
+          },
+          "calendar_last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Last Error Code"
+          },
+          "calendar_errors": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarIssue"
+            },
+            "type": "array",
+            "title": "Calendar Errors",
+            "default": []
           },
           "week_start": {
             "type": "string",

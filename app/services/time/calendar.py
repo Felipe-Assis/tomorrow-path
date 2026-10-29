@@ -18,11 +18,20 @@ from core.integrations.google_calendar import (
 from core.time.capacity import FUSO
 
 
+class CalendarIssue(BaseModel):
+    calendar_id: str
+    name: str
+    code: str
+    last_success_at: str | None
+
+
 class CalendarView(BaseModel):
     connected: bool
     status: str
     last_success_at: str | None
     events: list[CalendarEvent]
+    last_error_code: str | None = None
+    calendar_errors: list[CalendarIssue] = []
 
 
 class CalendarChoice(BaseModel):
@@ -41,6 +50,18 @@ class GoogleStatus(BaseModel):
     last_success_at: str | None
     list_allowed: bool
     calendars: list[CalendarChoice]
+    last_error_code: str | None = None
+    calendar_errors: list[CalendarIssue] = []
+
+
+def calendar_errors(conn: sqlite3.Connection) -> list[CalendarIssue]:
+    return [
+        CalendarIssue.model_validate(dict(row))
+        for row in conn.execute(
+            "SELECT calendar_id,name,last_error_code AS code,last_success_at FROM calendar_sync"
+            " WHERE selected=1 AND last_error_code IS NOT NULL ORDER BY calendar_id"
+        )
+    ]
 
 
 def status(conn: sqlite3.Connection, *, configured: bool) -> GoogleStatus:
@@ -51,6 +72,8 @@ def status(conn: sqlite3.Connection, *, configured: bool) -> GoogleStatus:
         connected=connection is not None,
         status=state["status"],
         last_success_at=state["last_success_at"],
+        last_error_code=connection["last_error_code"] if connection else None,
+        calendar_errors=calendar_errors(conn),
         list_allowed=bool(connection and LIST_SCOPE in json.loads(connection["scopes"])),
         calendars=[
             CalendarChoice.model_validate(dict(row))
@@ -220,7 +243,17 @@ def view(conn: sqlite3.Connection, begin: date, end: date) -> CalendarView:
         connected=connection is not None,
         status=state,
         last_success_at=min(dates) if dates and all(dates) else None,
-        events=events,
+        last_error_code=connection["last_error_code"] if connection else None,
+        calendar_errors=calendar_errors(conn),
+        events=sorted(
+            events,
+            key=lambda e: (
+                e.start or datetime.combine(e.start_date or begin, time.min, FUSO),
+                e.start is not None,
+                e.calendar_id,
+                e.external_id,
+            ),
+        ),
     )
 
 

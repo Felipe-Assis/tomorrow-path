@@ -25,9 +25,7 @@ def get_week_agenda() -> Callable[[Connection, date, date], WeekAgenda]:
 
     def cached(con: Connection, start: date, end: date) -> WeekAgenda:
         found = view(con, start, end + timedelta(days=1))
-        return WeekAgenda(
-            found.connected and found.status == "ok", busy_minutes(found.events, start, end)
-        )
+        return WeekAgenda(found.connected, busy_minutes(found.events, start, end))
 
     return cached
 

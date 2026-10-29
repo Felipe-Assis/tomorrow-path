@@ -246,3 +246,371 @@ def test_today_uses_cached_busy_events(client, google):
     today = client.get("/api/rituals/today").json()
     assert today["calendar_connected"] is True
     assert today["events"][0]["title"] == "Reunião sintética"
+
+
+@pytest.mark.parametrize(
+    "mode", ["vault", "vault_after", "missing", "scope", "db", "db_restore", "commit", "success"]
+)
+def test_reconnect_keeps_one_consistent_account(client, db_path, google, monkeypatch, mode):
+    from core.integrations.google_calendar import EVENTS_SCOPE, LIST_SCOPE
+
+    replacement = False
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        if request.url.path == "/token":
+            account = "b" if replacement else "a"
+            payload = {
+                "access_token": "fake-access-" + account,
+                "expires_in": 3600,
+                "scope": LIST_SCOPE
+                if replacement and mode == "scope"
+                else EVENTS_SCOPE + " " + LIST_SCOPE,
+            }
+            if not replacement or mode != "missing":
+                payload["refresh_token"] = "fake-refresh-" + account
+            return httpx.Response(200, json=payload)
+        account = "b" if request.headers["Authorization"] == "Bearer fake-access-b" else "a"
+        if request.url.path.endswith("calendarList"):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [{"id": account, "summary": "Sintética " + account, "primary": True}],
+                    "nextSyncToken": "list-" + account,
+                },
+            )
+        return httpx.Response(
+            200,
+            json={"items": [event(id="account-" + account)], "nextSyncToken": "events-" + account},
+        )
+
+    client.app.state.google_client_factory = lambda: httpx.Client(
+        transport=httpx.MockTransport(handler)
+    )
+    connect(client)
+    runtime = client.app.state.google
+    original_set = runtime.vault.set
+    writes = []
+
+    def save(name, value):
+        writes.append(value)
+        if mode == "db_restore" and value == "fake-refresh-a":
+            raise RuntimeError("synthetic vault recovery failure")
+        if mode == "vault" and value == "fake-refresh-b":
+            raise RuntimeError("synthetic vault failure")
+        original_set(name, value)
+        if mode == "vault_after" and value == "fake-refresh-b":
+            raise RuntimeError("synthetic vault failure after write")
+
+    monkeypatch.setattr(runtime.vault, "set", save)
+    if mode == "commit":
+        from contextlib import contextmanager
+        from sqlite3 import OperationalError
+
+        from app.jobs import google_calendar
+
+        transaction = google_calendar.write_tx
+
+        @contextmanager
+        def failed_commit(conn):
+            with transaction(conn):
+                yield
+                raise OperationalError("synthetic commit failure")
+
+        monkeypatch.setattr(google_calendar, "write_tx", failed_commit)
+    with closing(get_conn(db_path)) as conn:
+        before = "\n".join(conn.iterdump())
+        if mode in ("db", "db_restore"):
+            conn.execute(
+                "CREATE TRIGGER fail_connection BEFORE INSERT ON calendar_connection"
+                " BEGIN SELECT RAISE(ABORT, 'synthetic database failure'); END"
+            )
+            conn.commit()
+    replacement = True
+    requests.clear()
+    started = client.post("/api/time/calendar/connect", headers=HEADERS)
+    state = parse_qs(urlsplit(started.json()["authorization_url"]).query)["state"][0]
+    assert runtime.app.state.google_oauth.complete(state, "synthetic-code") is (mode == "success")
+    if mode == "db_restore":
+        from app.jobs.google_calendar import GoogleRuntime
+
+        assert runtime.access_token is None
+        assert client.get("/api/time/calendar/status").json()["status"] == "precisa_entrar"
+        requests.clear()
+        for active in (runtime, GoogleRuntime(client.app)):
+            with monkeypatch.context() as replacement:
+                replacement.setattr(client.app.state, "google", active)
+                assert client.post("/api/time/calendar/sync", headers=HEADERS).status_code == 503
+        assert requests == []
+        found = client.get("/api/time/calendar?from=2026-10-29&to=2026-10-30").json()
+        assert {e["calendar_id"] for e in found["events"]} == {"a"}
+        return
+    account = "b" if mode == "success" else "a"
+    assert runtime.access_token == "fake-access-" + account
+    assert runtime.vault.get("google.refresh_token") == "fake-refresh-" + account
+    with closing(get_conn(db_path)) as conn:
+        if mode == "db":
+            assert "fake-refresh-b" in writes
+            conn.execute("DROP TRIGGER fail_connection")
+            conn.commit()
+        if mode != "success":
+            assert "\n".join(conn.iterdump()) == before
+    assert client.post("/api/time/calendar/sync", headers=HEADERS).status_code == 200
+    found = client.get("/api/time/calendar?from=2026-10-29&to=2026-10-30").json()
+    assert {e["calendar_id"] for e in found["events"]} == {account}
+    assert all(
+        r.headers["Authorization"] == "Bearer fake-access-" + account
+        for r in requests
+        if r.method == "GET"
+    )
+
+
+def test_failed_client_context_never_publishes_token(client, google):
+    from core.integrations.google_calendar import GoogleError
+
+    connect(client)
+    runtime = client.app.state.google
+    before = runtime.access_token, runtime.expires_at
+    with pytest.raises(GoogleError):
+        with runtime.client() as candidate:
+            candidate.access_token = "fake-rejected-token"
+            raise GoogleError("unavailable")
+    assert (runtime.access_token, runtime.expires_at) == before
+
+
+@pytest.mark.parametrize("zone", ["America/Los_Angeles", "Asia/Tokyo"], ids=["la", "tokyo"])
+@pytest.mark.parametrize(
+    "recurrence,days",
+    [
+        (["RRULE:FREQ=DAILY;UNTIL=20261031"], [29, 30, 31]),
+        (["RRULE:FREQ=DAILY;COUNT=3", "EXDATE;VALUE=DATE:20261030"], [29, 31]),
+        (["RRULE:FREQ=DAILY;COUNT=1", "RDATE;VALUE=DATE:20261030,20261031"], [29, 30, 31]),
+    ],
+    ids=["until", "exdate", "rdate"],
+)
+def test_civil_recurrence_does_not_hide_other_events(client, db_path, zone, recurrence, days):
+    from app.services.time.calendar import sync_calendar
+    from tests.test_google_calendar import seed, source
+
+    with closing(get_conn(db_path)) as conn:
+        seed(conn)
+        conn.execute("UPDATE calendar_sync SET timezone=?", (zone,))
+        conn.commit()
+        rows = [
+            event(),
+            event(
+                "civil",
+                start={"date": "2026-10-29"},
+                end={"date": "2026-10-30"},
+                recurrence=recurrence,
+            ),
+        ]
+        sync_calendar(
+            conn,
+            source(lambda _: httpx.Response(200, json={"items": rows, "nextSyncToken": "civil"})),
+            "first",
+            now=NOW,
+        )
+    response = client.get("/api/time/calendar?from=2026-10-29&to=2026-11-01")
+    assert response.status_code == 200
+    found = response.json()["events"]
+    assert {e["external_id"] for e in found} == {"one", "civil"}
+    assert [e["start_date"] for e in found if e["external_id"] == "civil"] == [
+        f"2026-10-{day}" for day in days
+    ]
+    assert client.get("/api/time/calendar?from=2026-11-02&to=2026-11-03").status_code == 200
+
+
+def test_week_retains_cached_minutes_after_sync_failure(client, db_path, google):
+    connect(client)
+    url = "/api/rituals/weeks/2026-10-26"
+    before = client.get(url).json()
+    assert before["sheet"]["days"][3]["agenda_min"] == 60
+
+    def offline(request):
+        raise httpx.ConnectError("synthetic offline", request=request)
+
+    client.app.state.google_client_factory = lambda: httpx.Client(
+        transport=httpx.MockTransport(offline)
+    )
+    assert client.post("/api/time/calendar/sync", headers=HEADERS).status_code == 503
+    after = client.get(url).json()
+    assert after["sheet"]["days"] == before["sheet"]["days"]
+    assert after["sheet"]["planned_min"] == before["sheet"]["planned_min"]
+    assert after["calendar_status"] == "atrasada"
+    assert after["calendar_last_success_at"] == before["calendar_last_success_at"]
+    assert after["sheet"]["sunday_without_agenda"] is False
+    from app.routers.rituals_week import _agenda, get_week_agenda
+    from app.services.rituals.week import build_sheet
+
+    with closing(get_conn(db_path)) as conn:
+        minutes = _agenda(get_week_agenda(), conn, date(2026, 10, 26))
+        # A revisão salva a mesma ficha que a leitura usa.
+        sheet = build_sheet(conn, date(2026, 10, 26), date(2026, 10, 29), minutes)
+        assert sheet.days[3].agenda_min == 60
+        assert sheet.sunday_without_agenda is False
+
+
+def test_today_includes_next_midnight_but_not_tomorrows_day_events(client, db_path):
+    import json
+
+    from app.routers.time_habits import get_today
+    from app.services.time.calendar import sync_calendar
+    from tests.test_google_calendar import seed, source
+
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 29)
+    rows = [
+        event(),
+        event(
+            "midnight",
+            start={"dateTime": "2026-10-30T00:15:00-03:00"},
+            end={"dateTime": "2026-10-30T00:45:00-03:00"},
+        ),
+        event(
+            "later",
+            start={"dateTime": "2026-10-30T09:00:00-03:00"},
+            end={"dateTime": "2026-10-30T10:00:00-03:00"},
+        ),
+        event("all-day-today", start={"date": "2026-10-29"}, end={"date": "2026-10-30"}),
+        event("all-day-tomorrow", start={"date": "2026-10-30"}, end={"date": "2026-10-31"}),
+    ]
+    with closing(get_conn(db_path)) as conn:
+        seed(conn)
+        conn.execute(
+            "UPDATE settings SET margin_pct=20,day_window=?",
+            (json.dumps({"3": {"wake": "07:30", "bed": "01:00"}}),),
+        )
+        conn.commit()
+        sync_calendar(
+            conn,
+            source(
+                lambda _: httpx.Response(200, json={"items": rows, "nextSyncToken": "midnight"})
+            ),
+            "first",
+            now=NOW,
+        )
+    today = client.get("/api/rituals/today").json()
+    assert len(today["events"]) == 3
+    assert today["capacity"]["livre_min"] == 960
+    assert today["capacity"]["capacidade_min"] == 768
+    assert [e["start"] for e in today["events"] if e["all_day"]] == ["2026-10-29T00:00:00-03:00"]
+
+
+def test_today_preserves_invitation_response(client, db_path):
+    from app.routers.time_habits import get_today
+    from app.services.time.calendar import sync_calendar
+    from tests.test_google_calendar import seed, source
+
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 29)
+    rows = [
+        event(response, attendees=[{"self": True, "responseStatus": response}])
+        for response in ("tentative", "needsAction", "declined")
+    ]
+    with closing(get_conn(db_path)) as conn:
+        seed(conn)
+        sync_calendar(
+            conn,
+            source(
+                lambda _: httpx.Response(200, json={"items": rows, "nextSyncToken": "responses"})
+            ),
+            "first",
+            now=NOW,
+        )
+    found = client.get("/api/rituals/today").json()["events"]
+    assert {e["response"] for e in found} == {"tentative", "needsAction"}
+
+
+def test_agenda_orders_events_from_all_calendars(client, db_path):
+    from app.services.time.calendar import sync_calendar
+    from tests.test_google_calendar import seed, source
+
+    with closing(get_conn(db_path)) as conn:
+        seed(conn)
+        for cid, rows in [
+            (
+                "first",
+                [
+                    event(
+                        "late",
+                        start={"dateTime": "2026-10-29T17:00:00-03:00"},
+                        end={"dateTime": "2026-10-29T18:00:00-03:00"},
+                    )
+                ],
+            ),
+            (
+                "second",
+                [
+                    event("early"),
+                    event("civil", start={"date": "2026-10-29"}, end={"date": "2026-10-30"}),
+                ],
+            ),
+        ]:
+            sync_calendar(
+                conn,
+                source(
+                    lambda _, rows=rows, cid=cid: httpx.Response(
+                        200, json={"items": rows, "nextSyncToken": cid}
+                    )
+                ),
+                cid,
+                now=NOW,
+            )
+    found = client.get("/api/time/calendar?from=2026-10-29&to=2026-10-30").json()["events"]
+    assert [e["external_id"] for e in found] == ["civil", "early", "late"]
+
+
+@pytest.mark.parametrize(
+    "failure,code",
+    [
+        ("offline", "unavailable"),
+        (429, "quota"),
+        (403, "quota"),
+        (404, "not_found"),
+        (400, "invalid_request"),
+    ],
+    ids=["offline", "429", "403quota", "removed", "bad"],
+)
+def test_sync_failure_cause_reaches_all_calendar_consumers(client, google, failure, code):
+    from app.routers.time_habits import get_today
+
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 29)
+    connect(client)
+    calls = []
+
+    def handler(request):
+        if request.url.path.endswith("calendarList"):
+            return httpx.Response(200, json={"items": [], "nextSyncToken": "list"})
+        calls.append(request)
+        if failure == "offline":
+            raise httpx.ConnectError("synthetic private network detail", request=request)
+        return httpx.Response(
+            failure, json={"error": {"errors": [{"reason": "rateLimitExceeded"}]}}
+        )
+
+    client.app.state.google_client_factory = lambda: httpx.Client(
+        transport=httpx.MockTransport(handler)
+    )
+    failed = client.post("/api/time/calendar/sync", headers=HEADERS)
+    assert failed.status_code == 503
+    assert failed.json()["code"] == "google_" + code
+    for path, prefix in [
+        ("/api/time/calendar/status", ""),
+        ("/api/time/calendar?from=2026-10-29&to=2026-10-30", ""),
+        ("/api/rituals/today", "calendar_"),
+        ("/api/rituals/weeks/2026-10-26", "calendar_"),
+    ]:
+        response = client.get(path)
+        assert response.status_code == 200
+        data = response.json()
+        assert data[prefix + "last_error_code"] == code
+        assert data["calendar_errors"] == [
+            {
+                "calendar_id": "primary",
+                "name": "Principal",
+                "code": code,
+                "last_success_at": NOW.isoformat(),
+            }
+        ]
+        assert "synthetic private" not in response.text
+    assert len(calls) == (1 if failure in (400, 404) else 5)

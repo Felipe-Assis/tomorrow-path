@@ -33,7 +33,23 @@ def unavailable(error: GoogleError):
     return api_error(
         503,
         "google_" + error.code,
-        "Não foi possível conectar o Google. Confira os dados em Ajustes e tente de novo.",
+        {
+            "unavailable": "Sem conexão com o Google. Os eventos de antes continuam aqui.",
+            "quota": "O Google limitou as consultas. O TomorrowPath tenta de novo sozinho.",
+            "not_found": "Uma agenda não está mais acessível. Os eventos de antes continuam aqui.",
+            "forbidden": "O Google não deu acesso à agenda. Confira as permissões em Ajustes.",
+            "invalid_request": (
+                "Não deu para buscar a agenda. Isso é um defeito do TomorrowPath. "
+                "Os eventos de antes continuam aqui."
+            ),
+            "unauthorized": (
+                "O Google pediu para entrar de novo. "
+                "A agenda mostra os eventos até a última sincronização."
+            ),
+        }.get(
+            error.code,
+            "Não foi possível atualizar o Google. Confira os dados em Ajustes e tente de novo.",
+        ),
     )
 
 

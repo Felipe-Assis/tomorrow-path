@@ -1,5 +1,3 @@
-.google__dialog { width: min(var(--measure), calc(100% - var(--space-6))); max-height: calc(100% - var(--space-6)); padding: 0; color: var(--fg); background: var(--surface); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); }
-.google__dialog-body { display: grid; gap: var(--space-4); padding: var(--space-5); }
 .google__dialog-body ul { margin: 0; padding-inline-start: var(--space-5); }
 .google__choice { cursor: pointer; overflow-wrap: anywhere; }
 .google__choice input { width: var(--target-min); height: var(--target-min); accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }

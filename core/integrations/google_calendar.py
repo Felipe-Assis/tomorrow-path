@@ -99,7 +99,11 @@ class GoogleCalendar:
                     return response
             if attempt < 4:
                 self.sleep(min(2**attempt + self.jitter(), 32))
-        raise GoogleError("unavailable")
+        raise GoogleError(
+            "quota"
+            if response is not None and response.status_code in (403, 429)
+            else "unavailable"
+        )
 
     @staticmethod
     def _json(response: httpx.Response) -> dict[str, Any]:
@@ -162,11 +166,12 @@ class GoogleCalendar:
         if response.status_code != 200:
             raise GoogleError(
                 {
+                    400: "invalid_request",
                     410: "expired_cursor",
                     401: "unauthorized",
                     403: "forbidden",
                     404: "not_found",
-                }.get(response.status_code, "unavailable")
+                }.get(response.status_code, "invalid_response")
             )
         return self._json(response)
 
@@ -297,16 +302,16 @@ def expand_events(
             zone = ZoneInfo(row["timezone"])
             all_day = row["all_day"]
             # Datas de dia inteiro pertencem ao calendário civil, sem conversão para São Paulo.
-            window_start = datetime.combine(begin, time.min, zone) if all_day else lower
-            window_end = datetime.combine(end, time.min, zone) if all_day else upper
+            window_start = datetime.combine(begin, time.min) if all_day else lower
+            window_end = datetime.combine(end, time.min) if all_day else upper
             start = (
-                datetime.combine(date.fromisoformat(row["start"]), time.min, zone)
+                datetime.combine(date.fromisoformat(row["start"]), time.min)
                 if all_day
                 else datetime.fromisoformat(row["start"]).astimezone(zone)
             )
             finish = (
                 (
-                    datetime.combine(date.fromisoformat(row["end"]), time.min, zone)
+                    datetime.combine(date.fromisoformat(row["end"]), time.min)
                     if all_day
                     else datetime.fromisoformat(row["end"]).astimezone(zone)
                 )
@@ -318,7 +323,12 @@ def expand_events(
                 raise ValueError
             occurrences = [start]
             if row["recurrence"]:
-                rules = rrulestr("\n".join(row["recurrence"]), dtstart=start, forceset=True)
+                # dateutil não aceita VALUE=DATE; os valores civis continuam sem fuso.
+                lines = [
+                    line.replace(";VALUE=DATE:", ":", 1) if all_day else line
+                    for line in row["recurrence"]
+                ]
+                rules = rrulestr("\n".join(lines), dtstart=start, forceset=True)
                 occurrences = []
                 for occurrence in rules.xafter(window_start - duration, inc=True):
                     if occurrence >= window_end:
@@ -332,7 +342,7 @@ def expand_events(
                     stop <= window_start if stop else occurrence < window_start
                 ):
                     continue
-                if not datetime_exists(occurrence):
+                if not all_day and not datetime_exists(occurrence):
                     continue
                 original = (
                     occurrence.date().isoformat()

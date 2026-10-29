@@ -77,7 +77,7 @@ function Plan({ view, now, stale }: { view: TodayView; now: Date; stale: ReactNo
         </div>
       )}
       {stale}
-      {view.calendar_connected && <GoogleFreshness status={view.calendar_status} last={view.calendar_last_success_at ?? null} />}
+      {view.calendar_connected && <GoogleFreshness status={view.calendar_status} last={view.calendar_last_success_at ?? null} code={view.calendar_last_error_code} issues={view.calendar_errors} />}
       {view.events.some(event => event.all_day) && <section aria-label="Dia inteiro"><h2>Dia inteiro</h2><ul>{view.events.filter(event => event.all_day).map((event, index) => <li key={index}>{event.title}</li>)}</ul></section>}
       <MarginOffer view={view} />
       {narrow && step}

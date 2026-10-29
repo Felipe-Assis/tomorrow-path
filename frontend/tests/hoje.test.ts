@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { eventBlocks } from "../src/views/Hoje/shared";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AgendaFoot, eventBlocks } from "../src/views/Hoje/shared";
 import {
   absence, barText, closeHeadline, dayPosition, headline, invoiceText, isVolta, nextStep, subline, voltaHeadline,
   type TodayView,
@@ -14,7 +16,7 @@ const task = (id: number, title: string, estimate_min: number | null, extra: Par
 // Dados do dia (24/10/2026, 08:40): agenda simulada do apêndice e as três tarefas.
 const view: TodayView = {
   date: "2026-10-24", window: { wake: "08:00", bed: "18:00" }, sleep_enabled: false, night: null,
-  margin_pct: 30, margin_offer: false, calendar_coverage: true, calendar_connected: true, calendar_status: "ok", calendar_last_success_at: null,
+  margin_pct: 30, margin_offer: false, calendar_coverage: true, calendar_connected: true, calendar_status: "ok", calendar_last_success_at: null, calendar_errors: [],
   capacity: {
     livre_min: 405, capacidade_min: 283, planejado_min: 85, saldo_min: 198, margem_pct: 30,
     cobertura_completa: true, eventos_sem_fim: 0, tarefas_sem_estimativa: 0,
@@ -36,6 +38,17 @@ it("dia inteiro não ocupa a linha de horários nem vira próximo evento", () =>
   const allDay = { ...view.events[0], all_day: true, title: "Dia inteiro sintético" };
   expect(eventBlocks({ ...view, events: [allDay] })).toEqual([]);
   expect(nextStep({ ...view, events: [allDay] }, at("08:40")).kind).toBe("task");
+});
+
+it("mostra talvez e sem resposta na linha e na lista de eventos", () => {
+  const invitations = { ...view, events: [
+    { ...view.events[0], response: "tentative" },
+    { ...view.events[1], response: "needsAction" },
+  ] };
+  expect(eventBlocks(invitations).map(event => event.title)).toEqual(["Caminhada · talvez", "Almoço com a família · sem resposta"]);
+  const list = renderToStaticMarkup(createElement(AgendaFoot, { view: invitations }));
+  expect(list).toContain("talvez");
+  expect(list).toContain("sem resposta");
 });
 
 describe("manchete e subtítulo do Hoje (voz §6.4)", () => {
