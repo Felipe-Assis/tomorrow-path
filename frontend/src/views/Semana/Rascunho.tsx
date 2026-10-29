@@ -71,6 +71,8 @@ export default function Rascunho({ kind, period, label, onUse }: Props) {
     busy.current = true;
     change.mutate(action);
   }
+  // Na primeira leitura o bloco não aparece: se vier desligado ou vazio, a tela não pula.
+  if (!data && !query.isError && !notice) return null;
   if (data && !data.enabled && data.draft.status === "ausente") return null;
   if (data?.draft.status === "descartado" && !notice) return null;
   // Cada cartão tem a sua fatura: só aparece quando há rascunho ou uma revisão a preparar.
