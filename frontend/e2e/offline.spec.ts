@@ -24,11 +24,14 @@ test("Hoje offline sobrevive à recarga e envia tarefa e hábito uma vez", async
     await page.getByLabel("Tarefa", { exact: true }).fill("Captura offline sintética");
     await page.getByRole("button", { name: "Guardar tarefa", exact: true }).click();
     await page.getByRole("button", { name: "Marcar feito · Hábito offline sintético", exact: true }).click();
-    await expect(page.getByText("2 pendentes de envio", { exact: true })).toBeVisible();
+    const pending = page.getByRole("region", { name: "1 pendente de envio", exact: true });
+    const task = page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByRole("listitem").filter({ hasText: "Captura offline sintética" });
+    await expect(pending.getByRole("listitem")).toHaveCount(1);
+    await expect(task.getByText("◷ Pendente de envio", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText(/Sem conexão com o PC. Mostrando o Hoje das/)).toBeVisible();
-    await expect(page.getByText("2 pendentes de envio", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByText("Captura offline sintética", { exact: true })).toBeVisible();
+    await expect(pending.getByRole("listitem")).toHaveCount(1);
+    await expect(task.getByText("◷ Pendente de envio", { exact: true })).toBeVisible();
     expect(await page.evaluate(async () => (await (await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))!.json()).read_at)).toBe(readAt);
     await page.getByRole("button", { name: "Enviar arquivo", exact: true }).click();
     await expect(page.getByText("Sem conexão com o PC.", { exact: true })).toBeVisible();

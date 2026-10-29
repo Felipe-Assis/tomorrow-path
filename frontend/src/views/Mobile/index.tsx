@@ -8,6 +8,7 @@ import type { components } from "../../api/types";
 import { discard, enqueue, flush, pending, rejected, type RejectedOperation } from "../../offline/queue";
 import { projectToday, type Operation, type MobileToday } from "../../offline/model";
 import { hm, shortDate } from "../Hoje/model";
+import { focusHeading } from "../Hoje/shared";
 import { SkyScene, useLiveSky } from "../Hoje/Ceu";
 import Capture from "./Capture";
 import Upload from "./Upload";
@@ -44,11 +45,14 @@ export default function Mobile() {
   const [refused, setRefused] = useState<RejectedOperation[]>([]);
   const [connected, setConnected] = useState(navigator.onLine);
   const [notice, setNotice] = useState("");
+  const [habitNotice, setHabitNotice] = useState("");
   const [error, setError] = useState("");
   const [denied, setDenied] = useState(false);
   const busy = useRef(false);
   const marking = useRef(false);
   const refreshButton = useRef<HTMLButtonElement>(null);
+  const habitsHeading = useRef<HTMLHeadingElement>(null);
+  const focusedHabit = useRef<HTMLButtonElement | null>(null);
   async function readQueue() {
     setQueue(await pending());
     setRefused(await rejected());
@@ -106,6 +110,7 @@ export default function Mobile() {
     if (!habit || habit.paused || habit.result !== null || queue.some(i => i.kind === "habit" && i.habit_id === id && i.day === today.data.view.date)) return;
     marking.current = true;
     setError("");
+    setHabitNotice("");
     try {
       await save({ kind: "habit", client_id: crypto.randomUUID(), habit_id: id, day: today.data.view.date, result });
       setNotice(`Hábito “${habit.name}” marcado como ${result === "feito" ? "feito" : "mínimo feito"} neste celular. Pendente de envio.`);
@@ -116,9 +121,18 @@ export default function Mobile() {
   const view = denied ? undefined : today.data?.view;
   const tasks = view?.tasks.filter(t => t.state === "aberta") ?? [];
   const localTasks = view ? queue.filter((i): i is Extract<Operation, { kind: "task" }> => i.kind === "task" && i.planned_on === view.date) : [];
+  const otherPending = queue.filter(i => i.kind !== "task" || i.planned_on !== view?.date);
   const taskCount = tasks.length + localTasks.length;
   const next = view?.events.find(e => Date.parse(e.start) >= Date.parse(view.read_at));
   const title = taskCount ? `${taskCount} ${taskCount === 1 ? "tarefa" : "tarefas"} para hoje.` : "Nenhuma tarefa para hoje.";
+  useEffect(() => {
+    const button = focusedHabit.current;
+    if (!button || button.isConnected) return;
+    focusedHabit.current = null;
+    if (document.activeElement !== document.body || !habitsHeading.current) return;
+    focusHeading(habitsHeading.current);
+    setHabitNotice("A lista de hábitos mudou no PC.");
+  }, [view]);
   return <main className="page mobile" id="conteudo">
     <PageHeader kicker={<><b>Hoje</b>{view && <> · {shortDate(view.date)} · <time>{hm(view.read_at)}</time></>}</>} title={view ? title : "Hoje"} />
     <section className="mobile__next" aria-labelledby={view ? "mobile-next" : undefined} aria-label={view ? undefined : "Anotar tarefa"}>
@@ -129,7 +143,7 @@ export default function Mobile() {
     {denied && <p role="alert">{today.error?.message}</p>}
     {!view && today.isFetching && <p role="status">Carregando o Hoje…</p>}
     {!view && today.isError && !denied && <p role="alert">Não foi possível ler o Hoje. Tente de novo quando o PC responder.</p>}
-    <div role="status" aria-atomic="true">{notice}</div>
+    <div role="status" aria-atomic="true">{notice}{habitNotice && <> {habitNotice}</>}</div>
     <div role="alert">{error}</div>
     {view && <Day view={view} />}
     {view && <>
@@ -139,7 +153,10 @@ export default function Mobile() {
         {localTasks.map(t => <li key={t.client_id}><span>{t.title}</span><p>◷ Pendente de envio</p></li>)}
       </ul> : <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa para hoje">Anote uma tarefa para começar.</EmptyState>}
     </section>
-    <section className="support__block" aria-labelledby="mobile-habits"><h2 id="mobile-habits">Hábitos</h2>
+    <section className="support__block" aria-labelledby="mobile-habits"
+      onFocusCapture={event => { focusedHabit.current = event.target instanceof HTMLButtonElement ? event.target : null; }}
+      onBlurCapture={event => { if (event.relatedTarget) focusedHabit.current = null; }}>
+      <h2 ref={habitsHeading} id="mobile-habits">Hábitos</h2>
       {!view.habits.length && <p>Nenhum hábito ainda. Crie os hábitos no PC.</p>}
       <ul className="mobile__list">{view.habits.map(h => {
         const queued = queue.some(i => i.kind === "habit" && i.habit_id === h.id && i.day === view.date);
@@ -150,7 +167,7 @@ export default function Mobile() {
       })}</ul>
     </section>
     </>}
-    {queue.length > 0 && <section className="support__block" aria-labelledby="mobile-queue"><h2 id="mobile-queue">{queue.length} {queue.length === 1 ? "pendente de envio" : "pendentes de envio"}</h2><ul className="mobile__list">{queue.filter(i => i.kind !== "task" || i.planned_on !== view?.date).map(i => <li key={i.client_id}><span>{i.kind === "task" ? i.title : `Hábito · ${shortDate(i.day)}`}</span><p>◷ Pendente de envio</p></li>)}</ul></section>}
+    {otherPending.length > 0 && <section className="support__block" aria-labelledby="mobile-queue"><h2 id="mobile-queue">{otherPending.length} {otherPending.length === 1 ? "pendente de envio" : "pendentes de envio"}</h2><ul className="mobile__list">{otherPending.map(i => <li key={i.client_id}><span>{i.kind === "task" ? i.title : `Hábito · ${shortDate(i.day)}`}</span><p>◷ Pendente de envio</p></li>)}</ul></section>}
     {refused.length > 0 && <section className="support__block" aria-labelledby="mobile-refused"><h2 id="mobile-refused">Não foi enviado</h2><p>Estas marcações ficam neste celular até serem removidas. Não serão enviadas de novo.</p><ul className="mobile__list">{refused.map(({ item, rejection }) => <li key={item.client_id}><b>{item.kind === "habit" ? `${view?.habits.find(h => h.id === item.habit_id)?.name ?? "Hábito"} · ${shortDate(item.day)}` : item.title}</b><p>{rejectionMessage(rejection)}</p><Button onClick={() => void removeRejected(item.client_id)}>Remover marcação</Button></li>)}</ul></section>}
     <Button ref={refreshButton} onClick={() => void refresh()} disabled={today.isFetching}>Atualizar e enviar pendentes</Button>
     <Upload destinations={connected ? today.data?.destinations ?? [] : []} connected={connected && !denied} />

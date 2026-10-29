@@ -82,19 +82,38 @@ for (const when of ["Hoje", "Amanhã", "Sem data"] as const) {
     await page.getByRole("button", { name: when, exact: true }).click();
     if (when === "Hoje") await captureThemes(page, testInfo, "captura-aberta");
     await page.getByRole("button", { name: "Guardar tarefa", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "1 pendente de envio", exact: true })).toBeVisible();
     if (when === "Hoje") {
+      await expect(page.getByRole("region", { name: /pendentes? de envio/ })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByText("◷ Pendente de envio", { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 tarefa para hoje.");
       await expect(page.getByRole("heading", { name: "Nenhuma tarefa para hoje", exact: true })).toHaveCount(0);
       await expect(page.getByRole("heading", { level: 2, name: "Captura sintética para Hoje", exact: true })).toBeVisible();
       await captureThemes(page, testInfo, "pendente");
     } else {
+      const pending = page.getByRole("region", { name: "1 pendente de envio", exact: true });
+      await expect(pending.getByRole("listitem")).toHaveCount(1);
+      await expect(pending.getByText(`Captura sintética para ${when}`, { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhuma tarefa para hoje.");
       await expect(page.getByRole("heading", { name: "Anotar tarefa", exact: true })).toBeVisible();
     }
     await expect(page.getByText("Próximo passo", { exact: true })).toHaveCount(0);
   });
 }
+
+test("a seção de pendências conta só os itens que ainda não aparecem nas tarefas de hoje", async ({ page }) => {
+  await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, offline: true } }));
+  await page.goto("/m/hoje");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhuma tarefa para hoje.");
+  await seedQueue(page, [
+    { kind: "task", client_id: "00000000-0000-4000-8000-000000000001", title: "Tarefa sintética de hoje", planned_on: DAY, estimate_min: null },
+    { kind: "task", client_id: "00000000-0000-4000-8000-000000000002", title: "Tarefa sintética sem data", planned_on: null, estimate_min: null },
+  ]);
+  await page.getByRole("button", { name: "Atualizar e enviar pendentes" }).click();
+  await expect(page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByText("Tarefa sintética de hoje", { exact: true })).toBeVisible();
+  const pending = page.getByRole("region", { name: "1 pendente de envio", exact: true });
+  await expect(pending.getByRole("listitem")).toHaveCount(1);
+  await expect(pending.getByText("Tarefa sintética sem data", { exact: true })).toBeVisible();
+});
 
 for (const state of ["carregando", "erro", "acesso recusado"] as const) {
   test(`${state} não afirma que os dados estão vazios`, async ({ page }, testInfo) => {
@@ -151,6 +170,60 @@ test("recusa substitui o anúncio de pendência pelo motivo sem reenviar a marca
   await expect(page.getByRole("region", { name: "Não foi enviado" }).getByText("O hábito não existe mais no PC. Esta marcação não entrou.", { exact: true })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "1 marcação não entrou. Confira abaixo o motivo." })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Pendente de envio" })).toHaveCount(0);
+});
+
+for (const change of [
+  { name: "arquivado", code: "habit_archived", habits: [], result: "rejected", reason: "O hábito foi arquivado no PC. Esta marcação não entrou." },
+  { name: "removido", code: "habit_not_found", habits: [], result: "rejected", reason: "O hábito não existe mais no PC. Esta marcação não entrou." },
+  { name: "pausado", code: null, habits: [{ ...HABIT, paused: true, result: "feito" }], result: "applied", reason: null },
+] as const) {
+  for (const timing of ["antes do envio", "depois do envio"] as const) {
+    test(`hábito ${change.name} no PC ${timing} transfere foco e anuncia a mudança da lista`, async ({ page }, testInfo) => {
+      let changed = false;
+      await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, habits: changed ? change.habits : [HABIT] } }));
+      await page.route("**/api/mobile/sync", route => {
+        changed = true;
+        return route.fulfill({ json: { results: route.request().postDataJSON().items.map((i: { client_id: string }) => ({ client_id: i.client_id, status: change.result, code: change.code })) } });
+      });
+      await page.goto("/m/hoje");
+      const button = page.getByRole("button", { name: "Marcar feito · Leitura sintética", exact: true });
+      await expect(button).toBeVisible();
+      await button.focus();
+      if (timing === "antes do envio") changed = true;
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Hábitos", exact: true })).toBeFocused();
+      const status = page.getByRole("status").filter({ hasText: "A lista de hábitos mudou no PC." });
+      await expect(status).toContainText(change.result === "rejected" ? "1 marcação não entrou. Confira abaixo o motivo." : "1 marcação do celular entrou.");
+      if (change.reason) await expect(page.getByRole("region", { name: "Não foi enviado" }).getByText(change.reason, { exact: true })).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: change.reason ? "Remover marcação" : "Atualizar e enviar pendentes", exact: true })).toBeFocused();
+      if (timing === "antes do envio") await captureThemes(page, testInfo, `habito-${change.name}`);
+    });
+  }
+}
+
+test("a atualização dos hábitos preserva o foco se a pessoa já foi para outro controle", async ({ page }) => {
+  let reads = 0;
+  let release = () => {};
+  const refreshed = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/rituals/today", async route => {
+    if (++reads === 1) return route.fulfill({ json: { ...EMPTY, habits: [HABIT] } });
+    await refreshed;
+    return route.fulfill({ json: EMPTY });
+  });
+  await page.route("**/api/mobile/sync", route => route.fulfill({ json: { results: route.request().postDataJSON().items.map((i: { client_id: string }) => ({ client_id: i.client_id, status: "rejected", code: "habit_archived" })) } }));
+  await page.goto("/m/hoje");
+  const button = page.getByRole("button", { name: "Marcar feito · Leitura sintética", exact: true });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Hábito “Leitura sintética” marcado como feito neste celular. Pendente de envio." })).toBeVisible();
+  const capture = page.getByRole("button", { name: "Anotar", exact: true });
+  await capture.focus();
+  release();
+  await expect(button).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "1 marcação não entrou." })).toBeVisible();
+  await expect(capture).toBeFocused();
 });
 
 test("falha ao guardar hábito é anunciada e permite tentar com o mesmo foco", async ({ page }) => {
