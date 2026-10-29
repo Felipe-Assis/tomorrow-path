@@ -261,30 +261,26 @@ def _twr(
 
 def compare(conn: sqlite3.Connection, start: date, end: date) -> BenchmarkComparison:
     # A comparação acompanha a carteira exibida hoje, inclusive nas avaliações anteriores.
-    account_ids = {account.account_id for account in valuation.summary(conn, on=end).accounts}
+    summary = valuation.summary(conn, on=end)
+    account_ids = {account.account_id for account in summary.accounts}
     flows = cash_flows(conn, end, account_ids=account_ids)
     current, _ = _value(conn, end, account_ids)
-    pct, photos = _twr(conn, flows, start, end, account_ids)
     result = BenchmarkComparison(
         start=start,
         end=end,
         current_cents=current,
-        time_weighted_pct=pct,
-        time_weighted_approximate=pct is not None,
-        photo_dates=photos,
         cash_flows_since=min((flow.on for flow in flows), default=None),
     )
-    if not flows:
-        result.reason = "sem_movimentacao"
-        return result
-    if any(flow.cents is None for flow in flows):
-        result.reason = "valor_desconhecido"
+    if summary.total.guardado_cents is None:
+        result.reason = summary.total.guardado_reason
         return result
     if not _has_cash_history(conn, end, account_ids):
         result.reason = "historico_incompleto"
-        result.time_weighted_pct = None
-        result.time_weighted_approximate = False
         return result
+    pct, photos = _twr(conn, flows, start, end, account_ids)
+    result.time_weighted_pct = pct
+    result.time_weighted_approximate = pct is not None
+    result.photo_dates = photos
     first = min(flow.on for flow in flows)
     for series, field in ((12, "cdi"), (433, "ipca")):
         coverage = conn.execute("SELECT * FROM sgs_sync WHERE series=?", (series,)).fetchone()

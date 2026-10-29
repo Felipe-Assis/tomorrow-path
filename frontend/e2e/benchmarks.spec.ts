@@ -102,6 +102,20 @@ test(`fonte SGS distingue falha de rede, configuração e atualização, tema ${
 });
 }
 
+test("sem movimentos não oferece o percentual ponderado pelo tempo", async ({ page }) => {
+  await page.route("**/api/investments/benchmarks", route => route.fulfill({ json: {
+    ...comparison, cash_flows_since: null, current_cents: 110000,
+    cdi_cents: null, ipca_cents: null, cdi_as_of: null, ipca_as_of: null,
+    time_weighted_pct: null, time_weighted_approximate: false, photo_dates: [],
+    reason: "sem_movimentacao",
+  } }));
+  await page.goto("/dinheiro/investimentos");
+  const card = page.getByRole("region", { name: "Comparado com o CDI e a inflação", exact: true });
+  await expect(card).toContainText("Faltam as entradas e retiradas.");
+  await expect(card.getByRole("button", { name: "Ver o percentual ponderado pelo tempo", exact: true })).toHaveCount(0);
+  await expect(card).not.toContainText(/10%|R\$ 0,00/);
+});
+
 test("comparação mostra ganho, perda e igualdade sem depender de cor", async ({ page }) => {
   let current = 9119179;
   await page.route("**/api/investments/benchmarks", route => route.fulfill({ json: { ...comparison, current_cents: current } }));

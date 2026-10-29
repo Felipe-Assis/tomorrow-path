@@ -169,7 +169,7 @@ function facts(view: YearView): Fact[] {
     },
     {
       label: `Guardado em ${view.year}`, value: view.saved_cents === null ? none : <Figure cents={view.saved_cents} />,
-      note: view.saved_cents === null ? "sem conta de investimento com posição" : "nos investimentos, sem o rendimento",
+      note: view.saved_cents === null ? "faltam dados das entradas e retiradas" : "nos investimentos, sem o rendimento",
     },
     {
       label: "Sobra do ano", value: totals.counted ? <Figure cents={totals.sobra} /> : none,

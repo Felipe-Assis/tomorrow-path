@@ -187,21 +187,61 @@ def test_api_read_only_validation_and_opt_in(tmp_path):
         assert client.get(path + "?start=2026-04-01&end=2026-03-31").status_code == 400
 
 
-def test_position_without_cash_history_cannot_make_partial_comparison(con):
+@pytest.mark.parametrize("with_position", [False, True], ids=["sem-posicao", "com-posicao"])
+def test_account_without_cash_history_cannot_make_partial_comparison(con, with_position):
     benchmarks.set_enabled(con, True)
     refresh(con)
+    photo(con, "2026-01-01", 100000)
+    photo(con, "2026-03-31", 110000)
     con.execute(
         "INSERT INTO account(id,name,kind,custodian,opening_date)"
         " VALUES(101,'Outra sintética','investimento','B3','2025-01-01')"
     )
-    con.execute(
-        "INSERT INTO position(account_id,asset_id,as_of,value_cents,origin,quality)"
-        " VALUES(101,100,'2026-03-01',40000,'manual','medida')"
-    )
+    if with_position:
+        con.execute(
+            "INSERT INTO position(account_id,asset_id,as_of,value_cents,origin,quality)"
+            " VALUES(101,100,'2026-03-01',40000,'manual','medida')"
+        )
     result = benchmarks.compare(con, START, END)
     assert result.cdi_cents is None
     assert result.ipca_cents is None
-    assert result.reason == "historico_incompleto"
+    assert result.reason == "sem_movimentacao"
+    assert result.time_weighted_pct is None
+    assert result.time_weighted_approximate is False
+
+
+@pytest.mark.parametrize(
+    ("history", "reason"),
+    [
+        ("absent", "sem_movimentacao"),
+        ("unknown", "valor_desconhecido"),
+        ("late", "historico_incompleto"),
+    ],
+    ids=["ausente", "valor-desconhecido", "tardio"],
+)
+def test_insufficient_cash_history_cannot_publish_twr(con, history, reason):
+    benchmarks.set_enabled(con, True)
+    refresh(con)
+    photo(con, "2026-01-01", 100000)
+    photo(con, "2026-03-31", 110000)
+    con.execute("DELETE FROM investment_movement")
+    if history == "unknown":
+        con.execute(
+            "INSERT INTO investment_movement(account_id,posted_on,kind)"
+            " VALUES(100,'2026-01-01','entrada_de_dinheiro')"
+        )
+    elif history == "late":
+        con.execute(
+            "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
+            " VALUES(100,'2026-03-31','entrada_de_dinheiro',100000,'medido')"
+        )
+    result = benchmarks.compare(con, START, END)
+    assert result.reason == reason
+    assert result.current_cents == 110000
+    assert result.cdi_cents is None
+    assert result.ipca_cents is None
+    assert result.time_weighted_pct is None
+    assert result.time_weighted_approximate is False
 
 
 def test_ipca_gap_is_not_treated_as_zero(con):
@@ -218,6 +258,8 @@ def test_ipca_gap_is_not_treated_as_zero(con):
 
 
 def test_missing_position_of_an_account_cannot_make_partial_current_value(con):
+    benchmarks.set_enabled(con, True)
+    refresh(con)
     photo(con, "2026-03-31", 110000)
     con.execute(
         "INSERT INTO account(id,name,kind,custodian,opening_date)"
@@ -227,7 +269,11 @@ def test_missing_position_of_an_account_cannot_make_partial_current_value(con):
         "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
         " VALUES(101,'2026-01-01','compra',40000,'medido')"
     )
-    assert benchmarks.compare(con, START, END).current_cents is None
+    result = benchmarks.compare(con, START, END)
+    assert result.current_cents is None
+    assert result.cdi_cents == 144228
+    assert result.ipca_cents == 141400
+    assert result.reason is None
 
 
 def test_job_ticks_once_a_day_and_never_queues_while_disabled(con):
