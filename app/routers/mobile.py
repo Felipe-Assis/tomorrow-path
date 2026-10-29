@@ -1,18 +1,65 @@
 """Fila fechada de tarefa e hábito (04 §4.5): o PC prevalece sobre envios atrasados."""
 
+from collections.abc import Callable, Coroutine
 from datetime import UTC, date, datetime
 from sqlite3 import Connection
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.types import Message
 
 from app.db import write_tx
+from app.errors import ApiError, api_error, error_response
 from app.routers.time_habits import Db, Today
 from app.services.time.tasks import MAX_INTEGER, CivilDate, Estimate, Title
 
-router = APIRouter(prefix="/api/mobile", tags=["celular"])
+# Comporta 100 títulos de 500 caracteres, inclusive escapados no JSON.
+SYNC_MAX_BYTES = 1024 * 1024
+
+
+class LimitedSyncRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def limited(request: Request) -> Response:
+            message = "O envio passa do tamanho permitido. Envie menos itens por vez."
+            too_large = api_error(413, "sync_too_large", message)
+            refusal = error_response(413, "sync_too_large", message)
+            refusal.headers["Cache-Control"] = "no-store"
+            declared = request.headers.get("content-length")
+            if declared is not None:
+                try:
+                    length = int(declared)
+                except ValueError:
+                    raise api_error(400, "invalid_length", "Tamanho do envio inválido.") from None
+                if length > SYNC_MAX_BYTES:
+                    return refusal
+            size = 0
+
+            async def receive() -> Message:
+                nonlocal size
+                message = await request.receive()
+                if message["type"] == "http.request":
+                    size += len(message.get("body", b""))
+                    if size > SYNC_MAX_BYTES:
+                        raise too_large
+                return message
+
+            # A contagem acontece antes de o FastAPI juntar e decodificar o corpo.
+            try:
+                return await handler(Request(request.scope, receive))
+            except HTTPException as exc:
+                if exc is too_large:
+                    return refusal
+                raise
+
+        return limited
+
+
+router = APIRouter(prefix="/api/mobile", tags=["celular"], route_class=LimitedSyncRoute)
 
 
 class Capture(BaseModel):
@@ -103,7 +150,7 @@ def apply_item(con: Connection, item: Capture | HabitMark, today: date) -> Mobil
     return MobileSyncResult(client_id=item.client_id, status=status)
 
 
-@router.post("/sync")
+@router.post("/sync", responses={413: {"model": ApiError}})
 def sync(body: MobileSyncIn, con: Db, today: Today, response: Response) -> MobileSyncOut:
     response.headers["Cache-Control"] = "no-store"
     # Recibo e efeito na mesma transação, inclusive sob reenvio concorrente.

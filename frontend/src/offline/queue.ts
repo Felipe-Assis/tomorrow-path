@@ -27,7 +27,20 @@ async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectS
 }
 
 export async function pending(): Promise<Operation[]> {
-  return (await transaction("readonly", store => store.getAll())).map(normalizeOperation);
+  return (await entries()).filter(entry => entry.rejection === null).map(entry => entry.item);
+}
+export interface RejectedOperation {
+  item: Operation;
+  rejection: string;
+}
+async function entries(): Promise<{ item: Operation; rejection: string | null }[]> {
+  return (await transaction("readonly", store => store.getAll())).map(value => {
+    const { rejection, ...item } = value;
+    return { item: normalizeOperation(item), rejection: typeof rejection === "string" ? rejection : null };
+  });
+}
+export async function rejected(): Promise<RejectedOperation[]> {
+  return (await entries()).flatMap(entry => entry.rejection === null ? [] : [{ item: entry.item, rejection: entry.rejection }]);
 }
 export async function enqueue(item: Operation): Promise<void> {
   await transaction("readwrite", store => store.add(normalizeOperation(item)));
@@ -40,13 +53,22 @@ let sending: Promise<components["schemas"]["MobileSyncOut"]> | null = null;
 export function flush(): Promise<components["schemas"]["MobileSyncOut"]> {
   if (sending) return sending;
   sending = (async () => {
-    const items = (await pending()).slice(0, 100);
-    if (!items.length) return { results: [] };
-    const response = await postJson<components["schemas"]["MobileSyncOut"]>("/api/mobile/sync", { items });
-    for (const result of response.results) {
-      if (items.some(item => item.client_id === result.client_id) && ["applied", "duplicate", "kept"].includes(result.status)) await discard(result.client_id);
+    // Uma rodada percorre a fila inteira, sem repetir recusas nem impedir lotes posteriores.
+    const queued = await pending();
+    const results: components["schemas"]["MobileSyncOut"]["results"] = [];
+    for (let start = 0; start < queued.length; start += 100) {
+      const items = queued.slice(start, start + 100);
+      const response = await postJson<components["schemas"]["MobileSyncOut"]>("/api/mobile/sync", { items });
+      for (const result of response.results) {
+        const item = items.find(item => item.client_id === result.client_id);
+        if (!item) continue;
+        if (result.status === "rejected") {
+          await transaction("readwrite", store => store.put({ ...item, rejection: result.code ?? "not_accepted" }));
+        } else if (["applied", "duplicate", "kept"].includes(result.status)) await discard(result.client_id);
+        results.push(result);
+      }
     }
-    return response;
+    return { results };
   })().finally(() => { sending = null; });
   return sending;
 }
