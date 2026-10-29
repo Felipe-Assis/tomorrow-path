@@ -4,7 +4,8 @@
   Sobe o TomorrowPath em modo dev: backend FastAPI e servidor Vite lado a lado, com reload nos dois.
 
 .DESCRIPTION
-  Backend em http://127.0.0.1:8792 (`uv run python run.py --reload`) e Vite em
+  Backend em http://127.0.0.1:8792 (`uv run python run.py --reload`), entrada do Serve em
+  http://127.0.0.1:8794 (TOMORROW_PATH_MOBILE_PORT) e Vite em
   http://127.0.0.1:5175 (proxy de /api para o backend), com strictPort.
   Ctrl+C encerra os dois, junto com os processos filhos (o node.exe que o npm cria). Só mata a
   árvore dos processos que o próprio script iniciou; outro Vite na 5175 não é tocado.
@@ -57,7 +58,8 @@ function Stop-Tracked {
     }
 }
 
-foreach ($port in @(8792, 5175)) {
+$mobilePort = if ($env:TOMORROW_PATH_MOBILE_PORT) { [int]$env:TOMORROW_PATH_MOBILE_PORT } else { 8794 }
+foreach ($port in @(8792, $mobilePort, 5175)) {
     if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
         throw "Porta $port ocupada. Nenhum processo foi encerrado."
     }
@@ -68,6 +70,7 @@ $frontend = $null
 
 try {
     Write-Host "Backend  -> http://127.0.0.1:8792  (API em /api; serve frontend/dist se já existir)" -ForegroundColor Cyan
+    Write-Host "Serve    -> http://127.0.0.1:$mobilePort  (entrada restrita do celular)" -ForegroundColor Cyan
     # Python do .venv direto (sem `uv run`), assim o PID guardado é o do próprio processo.
     $backend = Start-Process -FilePath $venvPython -ArgumentList "run.py", "--reload" `
         -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru

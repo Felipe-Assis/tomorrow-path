@@ -1,8 +1,11 @@
 # Origem: gaming-room@07eab5c, run.py, 2026-10-26; funda??o local sem jogos.
 import argparse
+import socket
 from collections.abc import Sequence
+from contextlib import ExitStack
 
 import uvicorn
+from uvicorn.supervisors import ChangeReload
 
 from app.settings import Settings
 
@@ -28,7 +31,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> None:
     args = parse_args(argv)
-    uvicorn.run(
+    config = uvicorn.Config(
         "app.main:create_app",
         factory=True,
         host=settings.host,
@@ -37,6 +40,22 @@ def main(argv: Sequence[str] | None = None) -> None:
         timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
         access_log=False,
     )
+    # Um único lifespan mantém os jobs e o banco compartilhados entre as duas entradas.
+    # O reloader conserva ambos os sockets ao substituir o processo do servidor.
+    with ExitStack() as stack:
+        sockets = []
+        for port in (settings.port, settings.mobile_port):
+            sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            sock.bind((settings.host, port))
+            sock.set_inheritable(True)
+            sockets.append(sock)
+        server = uvicorn.Server(config)
+        if config.should_reload:
+            ChangeReload(config, target=server.run, sockets=sockets).run()
+        else:
+            server.run(sockets=sockets)
+            if not server.started:
+                raise SystemExit(3)
 
 
 if __name__ == "__main__":

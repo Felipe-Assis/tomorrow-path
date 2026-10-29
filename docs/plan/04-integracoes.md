@@ -20,7 +20,7 @@ Arquivos bancários (OFX, CSV, PDF) ficam com o R4 e não aparecem aqui.
 - **Contrato das salas (F-35):** JSON Schema v1 completo, **validado localmente** (2 exemplos
   válidos, 12 casos inválidos rejeitados). Timeout total de 2 s, corpo até 64 KiB, sem redirects,
   cache com "última consulta em…".
-- **Tailscale Serve (F-41):** `tailscale serve --bg 8792`, nome de máquina neutro antes de ligar o
+- **Tailscale Serve (F-41):** `tailscale serve --bg 8794`, nome de máquina neutro antes de ligar o
   HTTPS, app continua em `127.0.0.1`, identidade conferida por `Tailscale-User-Login`, fila offline.
 - **MCP (F-44):** SDK oficial `mcp` 2.x (`MCPServer`), stdio, banco aberto só para leitura, 13
   ferramentas de consulta (as 10 daqui mais as 3 fichas do `07`), nenhuma de escrita, desligado por padrão.
@@ -1015,8 +1015,8 @@ porta no roteador e sem tirar o app do loopback. Escolha justificada em R2 §5 (
 | 2 | PC | **Antes do HTTPS**, dar um nome neutro à máquina: `tailscale set --hostname=casa-01`, ou no console › Machines › Edit machine name, desmarcando "Auto-generate from OS hostname" (sem isso, o nome volta a seguir o Windows) | (V, [T4]) |
 | 3 | console › DNS | Ligar MagicDNS. Opcional: gerar um nome de tailnet aleatório (ex.: `yak-bebop.ts.net`) | (V, [T2]) |
 | 4 | console › DNS › HTTPS Certificates | **Enable HTTPS**, confirmando que nomes de máquina e da tailnet vão para o registro público de certificados | (V, [T2]) |
-| 5 | PowerShell | `tailscale serve --bg 8792` | (V, [T1][T3]) |
-| 6 | PowerShell | `tailscale serve status` mostra `https://casa-01.<tailnet>.ts.net` → `http://127.0.0.1:8792` | (V, [T3]) |
+| 5 | PowerShell | `tailscale serve --bg 8794` | comando (V, [T1][T3]); porta própria do app |
+| 6 | PowerShell | `tailscale serve status` mostra `https://casa-01.<tailnet>.ts.net` → `http://127.0.0.1:8794` | (V, [T3]); destino do app |
 | 7 | TomorrowPath › Ajustes | Informar o endereço `.ts.net` e o login do Tailscale do dono | (I) |
 | 8 | celular | Abrir o endereço no navegador e "Adicionar à tela inicial" | (I) |
 
@@ -1037,21 +1037,33 @@ sozinhos (V, [T2]). Que o Serve está no segundo caso é inferência minha (I): 
 **Custo:** plano Personal gratuito, até 6 usuários, uso não comercial (V, [T5]). Funnel (público
 na internet) **nunca**.
 
-**Estado em 28/10/2026: ainda não feito.** O Tailscale não está instalado (passo P-T), então não há
-`Host` real registrado e a §4.3 continua como hipótese. O app ainda não tem o bloco do Serve em
-`app/security.py` nem as chaves `TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`
-(WP 1.11). O passo a passo do dono e o que o app vai fazer estão em `docs/dev/celular.md`. No primeiro
+**Estado em 29/10/2026: base antecipada no WP 1.11.** O bloco do Serve, as configurações
+`TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`, o manifesto e o worker estão
+implementados. A entrada do Serve tem porta própria, configurada por `TOMORROW_PATH_MOBILE_PORT`
+(padrão 8794). O Tailscale não está instalado: a conferência real da §4.3 continua pendente.
+As telas `/m` e a fila offline ficam para a 2.6; até lá o endereço remoto não mostra
+uma tela útil. O passo a passo está em `docs/dev/celular.md`. No primeiro
 dia com o Serve ligado, registrar aqui o `Host` recebido, o que `tailscale serve status` mostrou e a
 data da renovação do certificado.
 
 ### 4.3 O app continua preso ao loopback
 
-- `uvicorn` segue com `--host 127.0.0.1`. O Serve faz proxy para `http://127.0.0.1:8792`; a doc diz
+- `run.py` abre dois sockets no mesmo servidor Uvicorn, ambos em `127.0.0.1`: 8792 para o PC e
+  8794 para o Serve. O app tem um único ciclo de vida e access log desligado; `--reload` conserva
+  ambas as entradas. O Serve faz proxy para `http://127.0.0.1:8794`; a doc diz
   que "only `http://127.0.0.1` is supported for proxies" e recomenda o backend ouvir só em
   localhost para ninguém contornar o Serve e forjar cabeçalhos de identidade (V, [T1][T3]).
-- **Allowlist de Host:** o pedido que chega pelo Serve deve trazer `Host: casa-01.<tailnet>.ts.net`
-  (I: relato de terceiro; não está na doc oficial). Acrescentar esse nome via setting
-  `TP_ALLOWED_HOSTS`. **Conferir no primeiro dia** registrando o `Host` recebido.
+- **Entrada remota:** a porta vem de `scope['server']`, fornecido pelo socket do servidor, e
+  nunca de Host, identidade ou `X-Forwarded-*`. Todo pedido na porta do celular recebe a política
+  remota. `TOMORROW_PATH_MOBILE_PORT` permite mudar 8794; o destino do Serve deve acompanhar.
+  A porta deve ser diferente da local; 8793 fica reservada ao e2e padrão.
+- **Allowlist de Host:** o Serve preserva o Host enviado pelo cliente. Só um nome `.ts.net`
+  presente em `TOMORROW_PATH_ALLOWED_HOSTS` (lista JSON exata) é aceito na entrada remota.
+  Host local nessa entrada recebe 403. Na entrada do PC, Host `.ts.net` também recebe 403,
+  mesmo com login do dono: o Serve não deve apontar para 8792.
+- **Conferir no primeiro dia:** registrar o Host recebido e o destino do Serve. Testar também
+  SNI HTTPS do serviço com Host local preservado, outra identidade ou sem login, em GET e POST;
+  todos devem ser recusados com 403.
 
 ### 4.4 Identidade injetada pelo Serve
 
@@ -1059,17 +1071,28 @@ O Serve acrescenta `Tailscale-User-Login`, `Tailscale-User-Name` e `Tailscale-Us
 **remove** esses cabeçalhos se vierem do cliente; não preenche para tráfego de máquinas com tag nem
 para Funnel (V, [T1]).
 
-Middleware (I):
+Middleware implementado na 1.11; caminhos conferidos com as rotas atuais em 29/10/2026:
 
 | Pedido | Regra |
 |---|---|
-| `Host` = `127.0.0.1:8792` (o próprio PC) | como hoje; ignora qualquer `Tailscale-*` |
-| `Host` = nome `.ts.net` | exige `Tailscale-User-Login` igual a `TP_TAILSCALE_OWNER`; senão `403 {code: "not_owner"}` |
-| `Host` = nome `.ts.net` | só libera as rotas do celular: `GET /api/today`, `POST /api/habits/{id}/checks`, `POST /api/tasks`, `POST /api/mobile/sync`, os estáticos e `/m/*`. O resto → `403 {code: "not_on_mobile"}` |
-| Mutação vinda do celular | continua exigindo o cabeçalho próprio de mutação |
+| Socket local 8792 e Host local permitido | como hoje; ignora qualquer `Tailscale-*`; Host `.ts.net` recebe `403 invalid_host` |
+| Socket do celular 8794, qualquer Host | aplica sempre a política remota; Host precisa estar em `TOMORROW_PATH_ALLOWED_HOSTS`, senão `403 invalid_host`, inclusive Host local. Exige um único `Tailscale-User-Login` igual a `TOMORROW_PATH_TAILSCALE_OWNER` não vazio; senão `403 not_owner` |
+| Ler o Hoje | `GET /api/rituals/today` |
+| Capturar tarefa | `POST /api/time/tasks` |
+| Marcar hábito existente | `PUT /api/time/habits/{id}/records/{day}` |
+| Enviar arquivo para prévia | `POST /api/imports/preview`, `POST /api/investments/imports/b3/preview`, `POST /api/investments/imports/okx/preview`, `POST /api/investments/imports/drivewealth/preview` |
+| Ler estado e linhas da prévia | `GET /api/imports/{id}`; as prévias de investimento vêm na resposta do upload |
+| Sincronizar fila | `POST /api/mobile/sync`, reservado à 2.6; ainda não tem handler |
+| Abrir interface e estáticos | `GET /m`, `GET /m/*`, `/manifest.webmanifest`, `/sw.js`, `/preferencias.js`; arquivos JS/CSS em `/assets/`, WOFF2 em `/fonts/`, PNG em `/icons/` e `/ilustracoes/`, sem subpastas ou travessia |
+| Demais caminhos e métodos | `403 {code: "not_on_mobile"}`; inclusive confirmação de importação, lista de lotes, lançamentos, contas, jobs e Ajustes |
+| Mutação vinda do celular | exige `X-TomorrowPath: 1` e Origin HTTPS do próprio Host, ou Referer da mesma origem; se os dois vierem, ambos precisam ser válidos. Cabeçalhos duplicados são recusados |
 
-Limite honesto: um processo local pode chamar `127.0.0.1:8792` com `Host` e `Tailscale-User-Login`
-falsos, porque o Serve só remove os cabeçalhos do que passa por ele. Isso não piora o modelo atual
+IDs são inteiros positivos; `day` usa `AAAA-MM-DD`. Não há liberação genérica de prefixos de API.
+Todas as respostas da entrada do Serve usam `Cache-Control: no-store`, inclusive recusas. O worker desta base só guarda
+os ícones; nenhum HTML, API ou upload. Confirmar a importação continua sendo tarefa do PC.
+
+Limite honesto: um processo local pode acessar a entrada local ou chamar `127.0.0.1:8794` com
+`Host` e `Tailscale-User-Login` falsos, porque o Serve só remove os cabeçalhos do que passa por ele. Isso não piora o modelo atual
 (que já não protege contra processo local, A1 §5); a checagem serve para outras pessoas da tailnet,
 se um dia houver (I).
 
@@ -1098,7 +1121,9 @@ construção).
 
 ### 4.7 Testes sem rede
 
-- Middleware com `TestClient`: Host local sem cabeçalho (passa); Host `.ts.net` sem
+- Middleware com `TestClient`: socket local e Host local sem cabeçalho (passa); socket local
+  com Host `.ts.net` (403); socket remoto com Host local, inclusive outra identidade ou sem login
+  e POST (403); socket remoto com configuração vazia (403); Host `.ts.net` sem
   `Tailscale-User-Login` (403); login errado (403); login certo em rota fora da lista (403); login
   certo em rota do celular (200).
 - Fila: o mesmo `client_id` enviado duas vezes grava uma vez; marcação de hábito repetida no mesmo
