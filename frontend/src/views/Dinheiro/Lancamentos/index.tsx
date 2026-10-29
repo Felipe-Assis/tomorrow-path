@@ -140,6 +140,7 @@ export default function Lancamentos() {
               <p className="review__facts"><span>{shortDate(current.posted_on)}</span>
                 <Details item={current} category={names.get(current.category_id ?? 0)} account={accountNames.get(current.account_id)} /></p>
               <div className="review__form">
+                {current.reversal_of_id !== null && <p className="money-note">O estorno segue a categoria da compra.</p>}
                 {options.length > 0 && <div className="field"><label className="field__label" htmlFor="queue-category">Categoria</label>
                   <select id="queue-category" className="field__control" value={choice[current.id] ?? (current.category_id ? String(current.category_id) : "")}
                     onChange={(event) => setChoice((previous) => ({ ...previous, [current.id]: event.target.value }))}>

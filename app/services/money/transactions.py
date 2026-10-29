@@ -19,6 +19,7 @@ from app.models.money import (
 )
 from app.models.money_rules import RuleIn
 from app.services.money import fetch_one, now_iso, require_revision
+from app.services.money.categories import sync_reversal_categories
 from app.services.money.invoices import open_months
 from app.services.money.rules import is_transfer, load_rules, match_row
 from core.imports.normalized import (
@@ -248,11 +249,16 @@ def update_transaction(
     if body.review_state is not None:
         changes["review_state"] = body.review_state
     if "category_id" in body.model_fields_set:
+        if current["reversal_of_id"] is not None or body.reversal_of_id is not None:
+            raise api_error(422, "reversal_category", "O estorno segue a categoria da compra.")
         if body.category_id is not None:
             active_category_or_422(con, body.category_id, current["kind"])
         changes["category_id"] = body.category_id
         changes["category_source"] = CategorySource.manual if body.category_id else None
         changes["category_automatic"] = 0
+        sync_reversal_categories(
+            con, current, body.category_id, CategorySource.manual if body.category_id else None
+        )
     if body.reversal_of_id is not None:
         if current["kind"] != TransactionKind.estorno:
             raise api_error(422, "reversal_kind", "Só um estorno se liga à compra original.")

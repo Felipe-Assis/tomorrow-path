@@ -439,6 +439,18 @@ def test_saved_in_year_without_investments_is_null(client):
     assert get(client)["saved_cents"] is None
 
 
+def test_saved_in_year_without_movement_history_is_unknown(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        investment(con, [])
+    assert get(client)["saved_cents"] is None
+
+
+def test_saved_in_year_with_only_previous_history_is_zero(client, db_path):
+    with closing(get_conn(db_path)) as con, con:
+        investment(con, [("2025-06-10", 100000)])
+    assert get(client)["saved_cents"] == 0
+
+
 def test_rooms_come_from_the_cache_without_network(client):
     rooms = get(client)["rooms"]
     assert [(room["room"], room["state"], room["payload"]) for room in rooms] == [
@@ -490,12 +502,11 @@ def test_saved_in_year_is_null_when_this_year_is_unknown(client, db_path):
     assert get(client)["saved_cents"] is None
 
 
-def test_archiving_an_account_in_the_year_is_not_a_withdrawal(client, db_path):
-    # Revisão I1: a conta arquivada em setembro saía da soma de hoje e virava retirada fictícia.
+def test_saved_in_year_with_unknown_account_does_not_sum_as_zero(client, db_path):
     with closing(get_conn(db_path)) as con, con:
         investment(con, [("2025-06-10", 100000)], archived_at="2026-09-15T12:00:00+00:00")
         investment(con, [])
-    assert get(client)["saved_cents"] == 0
+    assert get(client)["saved_cents"] is None
 
 
 def test_only_account_archived_in_the_year_keeps_what_entered(client, db_path):

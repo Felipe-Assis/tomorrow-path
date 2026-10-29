@@ -174,7 +174,7 @@ def proposal_context(conn: sqlite3.Connection, payload: ProposalPayload) -> dict
         dict(row)
         for row in conn.execute(
             "SELECT * FROM [transaction] WHERE competence_month=? "
-            "AND category_id IS NULL AND voided_at IS NULL "
+            "AND category_id IS NULL AND voided_at IS NULL AND reversal_of_id IS NULL "
             "AND kind IN ('receita','despesa','estorno') AND (? IS NULL OR posted_on=?) "
             "AND (? IS NULL OR amount_cents=?) ORDER BY id",
             (

@@ -20,7 +20,7 @@ from app.services.rituals import month as month_service
 from app.services.rituals.calendar import list_bills
 from app.services.rooms import CachedSummary, cached_summary
 from core.investments.guardado import MovementEntry, guardado_basis, guardado_cents
-from core.investments.types import MovementKind
+from core.investments.types import GuardadoBasis, MovementKind
 from core.time.capacity import FUSO
 
 MonthState = Literal["fechado", "revisado", "importado", "sem_dado", "futuro"]
@@ -200,6 +200,12 @@ def _saved(con: sqlite3.Connection, year: int, through: date | None) -> int | No
         return None
     total = 0
     for account in accounts:
+        basis = guardado_basis(account["custodian"])
+        kinds = (
+            (MovementKind.compra, MovementKind.venda, MovementKind.vencimento)
+            if basis is GuardadoBasis.negociacao
+            else (MovementKind.entrada_de_dinheiro, MovementKind.retirada)
+        )
         entries = [
             MovementEntry(
                 kind=MovementKind(row["kind"]),
@@ -211,10 +217,11 @@ def _saved(con: sqlite3.Connection, year: int, through: date | None) -> int | No
                 (account["id"],),
             )
         ]
+        # Histórico anterior permite zero no ano; falta de histórico não permite inferir zero.
+        if not any(entry.kind in kinds and entry.posted_on <= through for entry in entries):
+            return None
         with numeric_errors():
-            result = guardado_cents(
-                entries, guardado_basis(account["custodian"]), since=start, until=through
-            )
+            result = guardado_cents(entries, basis, since=start, until=through)
         if result.cents is None:
             return None
         total += result.cents

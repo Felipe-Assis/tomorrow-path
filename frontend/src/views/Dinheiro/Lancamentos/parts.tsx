@@ -48,7 +48,7 @@ export function State({ item }: { item: Transaction }) {
 
 /** Categorias que o lançamento aceita: saída e estorno usam as de saída; entrada, as de entrada. */
 export function categoryOptions(item: Transaction, categories: Category[]): Category[] {
-  if (item.kind === "transferencia") return [];
+  if (item.kind === "transferencia" || item.reversal_of_id !== null) return [];
   const type = item.kind === "receita" ? "receita" : "despesa";
   return categories.filter((category) => category.type === type && (!category.archived_at || category.id === item.category_id))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -75,7 +75,7 @@ function Suggestion({ item, onUse }: { item: Transaction; onUse: (categoryId: nu
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (narrow || !status.data?.enabled || item.review_state !== "pendente" || item.category_id !== null || item.kind === "transferencia") return null;
+  if (narrow || !status.data?.enabled || item.review_state !== "pendente" || item.category_id !== null || item.kind === "transferencia" || item.reversal_of_id !== null) return null;
   async function ask() {
     if (busy) return;
     setBusy(true); setSuggestion(null); setMessage(""); setError("");
@@ -149,7 +149,7 @@ export function RuleOffer({ offer, names, onDone }: { offer: Offer; names: Map<n
 /** Revisa ou corrige um lançamento; devolve a sugestão de regra quando a categoria mudou. */
 export async function saveReview(item: Transaction, categoryId: number | null, state: Transaction["review_state"]): Promise<Transaction> {
   const body: Record<string, unknown> = { expected_revision: item.revision, review_state: state };
-  if (item.kind !== "transferencia" && categoryId !== item.category_id) body.category_id = categoryId;
+  if (item.kind !== "transferencia" && item.reversal_of_id === null && categoryId !== item.category_id) body.category_id = categoryId;
   return patchJson<Transaction>(`/api/money/transactions/${item.id}`, body);
 }
 
@@ -179,6 +179,7 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
     {(close) => <div className="sheet__body">
       <p className="review__amount"><Amount item={item} /></p>
       <p className="review__facts"><span>{shortDate(item.posted_on)}</span><Details item={item} category={names.get(item.category_id ?? 0)} account={account} /></p>
+      {item.reversal_of_id !== null && <p className="money-note">O estorno segue a categoria da compra.</p>}
       {options.length > 0 && <div className="field"><label className="field__label" htmlFor="tx-category">Categoria</label>
         <select id="tx-category" className="field__control" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">Sem categoria</option>
@@ -188,7 +189,7 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
       {item.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias não entra nas saídas nem nas entradas.</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
-        <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void send(close, "revisado")}>{item.review_state === "pendente" ? "Marcar como revisado" : "Salvar categoria"}</Button>
+        {(item.review_state === "pendente" || item.reversal_of_id === null) && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void send(close, "revisado")}>{item.review_state === "pendente" ? "Marcar como revisado" : "Salvar categoria"}</Button>}
         {item.review_state === "revisado" && <Button aria-disabled={busy || undefined} onClick={() => void send(close, "pendente")}>Voltar para revisar</Button>}
       </SheetActions>
     </div>}

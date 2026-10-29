@@ -100,6 +100,10 @@ def test_history_uses_only_positions_and_prices_known_at_month_end(client):
 def test_closed_snapshot_wins_over_later_corrections(client, db_path):
     frozen = get(client, "/api/investments/summary?as_of=2026-09-30")
     frozen["total"]["vale_hoje_cents"] = 12345
+    # Snapshot antigo permanece como foi fechado, inclusive o zero anterior à decisão 61.
+    frozen["total"]["guardado_cents"] = 0
+    frozen["total"]["guardado_reason"] = None
+    frozen["total"]["rendeu_cents"] = 12345
     with closing(get_conn(db_path)) as con:
         con.execute(
             "INSERT INTO month_close(month,state,snapshot_json) VALUES (?, ?, ?)",
@@ -113,6 +117,12 @@ def test_closed_snapshot_wins_over_later_corrections(client, db_path):
     data = get(client, "/api/investments/overview?as_of=2026-10-24")
     assert data["history"][-2]["source"] == "month_close"
     assert data["history"][-2]["summary"]["total"]["vale_hoje_cents"] == 12345
+    assert data["history"][-2]["summary"] == frozen
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute(
+            "SELECT snapshot_json FROM month_close WHERE month='2026-09'"
+        ).fetchone()[0]
+        assert json.loads(stored)["investments"] == frozen
 
 
 def test_staking_is_funding_income_and_excludes_dividends_and_future(client):

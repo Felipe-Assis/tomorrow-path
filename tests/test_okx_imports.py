@@ -113,7 +113,10 @@ def test_crypto_deposit_is_event_without_contribution_or_invented_position(con):
     rows[2][2] = "Deposit"
     result = import_file(con, encode_rows(rows[:3]))
     assert "entrada sem valor em reais" in result.warnings
-    assert valuation.summary(con, on=date(2026, 10, 1)).total.guardado_cents == 0
+    total = valuation.summary(con, on=date(2026, 10, 1)).total
+    assert total.guardado_cents is None
+    assert total.guardado_reason == "sem_movimentacao"
+    assert total.rendeu_cents is None
     assert con.execute("SELECT kind FROM investment_movement").fetchone()[0] == "evento"
     assert con.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 0
 

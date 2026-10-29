@@ -18,6 +18,7 @@ from app.models.money_rules import (
     RulePreviewOut,
 )
 from app.services.money import fetch_one, now_iso, require_revision
+from app.services.money.categories import sync_reversal_categories
 from core.money.rules import Rule, first_match
 
 
@@ -121,6 +122,7 @@ def is_transfer(con: sqlite3.Connection, transaction_id: int) -> bool:
 def eligible(con: sqlite3.Connection, row: sqlite3.Row, closed: set[str]) -> bool:
     return (
         row["voided_at"] is None
+        and row["reversal_of_id"] is None
         and row["review_state"] == "pendente"
         and row["kind"] != "transferencia"
         and row["competence_month"] not in closed
@@ -196,6 +198,7 @@ def apply_rule(con: sqlite3.Connection, body: RuleApplyIn) -> RuleApplied:
         winner = match_row(rules, row, int(row["account_id"]))
         if winner is None or winner.id != body.rule_id:
             raise api_error(409, "preview_stale", "As regras mudaram; confira a prévia de novo.")
+        sync_reversal_categories(con, row, winner.category_id, "regra")
         con.execute(
             "UPDATE [transaction] SET category_id = ?, category_source = 'regra',"
             " category_automatic = 0,"
@@ -270,6 +273,9 @@ def apply_import_category(
     if current != expected:
         raise api_error(409, "preview_stale", "As regras mudaram; gere a prévia de novo.")
     if winner is not None:
+        transaction = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", transaction_id)
+        assert transaction is not None
+        sync_reversal_categories(con, transaction, winner.category_id, "regra")
         con.execute(
             "UPDATE [transaction] SET category_id = ?, category_source = 'regra',"
             " category_automatic = 1 WHERE id = ?",
