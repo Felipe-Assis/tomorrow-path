@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**63 de 77 WPs integrados.** Os 14 que faltam dependem do dono (ver `pendencias-do-dono.md`).
+**64 de 77 WPs integrados.** A 1.11 entrou antecipada, sem o Tailscale real; os outros 13 dependem do dono ou estão em andamento (ver `pendencias-do-dono.md`).
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -25,7 +25,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 1.9a | 1 | Fechamento do mês: estado, serviço e rotas | Sol; correção Sol | Astra | integrado |
 | 1.9b | 1 | Tela Mês: fechamento e importação | Opus; correção Opus | Sol (código) + Opus (tela) | integrado |
 | 1.10 | 1 | Telas de Dinheiro | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
-| 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | — | — | a fazer |
+| 1.11 | 1 | PWA base, segurança do Tailscale Serve e envio pelo celular | Astra high; correção Astra xhigh | Astra high (código) + Astra xhigh (segurança, duas rodadas) | integrado sem o Tailscale real (Serve em 127.0.0.1:8794); telas do celular na 2.6 |
 | 1.12 | 1 | Release 0.1 | — | — | a fazer |
 | 1.13 | 1 | Modelo de investimentos e contrato dos leitores | Fable; correção Astra | Astra | integrado |
 | 1.14 | 1 | Leitor do Relatório Consolidado mensal da B3 | Astra | Astra | integrado |
