@@ -8,11 +8,11 @@ Arquivos bancários (OFX, CSV, PDF) ficam com o R4 e não aparecem aqui.
 
 ## Resumo
 
-- **Google Calendar (F-20):** OAuth de app desktop com loopback e PKCE no próprio servidor
-  `127.0.0.1:8792`, app publicado como **In production** sem verificação (em Testing o login vence
+- **Google Calendar (F-20):** OAuth de app desktop com loopback temporário e PKCE em porta efêmera
+  (o produto continua em `127.0.0.1:8792`), app publicado como **In production** sem verificação (em Testing o login vence
   a cada 7 dias). Proponho **dois escopos só de leitura**: `calendar.events.readonly` e
   `calendar.calendarlist.readonly`, porque o primeiro sozinho não lista as agendas. Sincronização
-  incremental com `syncToken`; `410` apaga o cache daquela agenda e refaz tudo.
+  incremental com `syncToken`; `410` reconstrói a geração daquela agenda antes de publicá-la.
 - **Meu Pluggy (F-40):** funciona, mas as fontes oficiais se contradizem sobre limite de conexões e
   trial. A API de transações v1 sai do ar depois de 2026-12-31: a F-40 já nasce no
   `GET /v2/transactions` (cursor). IDs instáveis são tratados como o Actual faz: ID externo
@@ -98,13 +98,17 @@ a última sincronização com data e hora, nunca só "erro" (voz e tom: "honesta
 - **F-42 (V1):** escrever blocos de tempo de metas numa agenda secundária chamada "TomorrowPath",
   criada pelo app. Nunca escrever em outra agenda.
 
-### Estado em 28/10/2026
+### Estado em 29/10/2026
 
-**Ainda não conectado.** O WP 2.1 espera o passo P-G (a tabela da 1.2 abaixo). Nenhum teste foi feito na
-conta real, então nada na §1.3 (escopos), na §1.4 (redirect na porta 8792) ou na §6 itens 1 e 3 foi
-confirmado ou mudou. O Hoje e a Semana funcionam sem a agenda e dizem isso na tela. Quando o dono
-fizer o P-G e a 2.1 rodar na conta real, registrar aqui três coisas: os escopos que o Google concedeu
-de fato, se a porta fixa 8792 serviu de redirect e o que o `singleEvents=true` sem `timeMax` devolveu.
+**Implementado com API simulada (WP 2.1), ainda sem conexão real.** O dono autorizou antecipar o
+pacote sem o projeto Google. O orquestrador confirmou os dois escopos da §1.3, listener loopback
+temporário em porta efêmera, `singleEvents=false`, expansão local com `python-dateutil` e polling
+a cada dez minutos. A conta real ainda precisa confirmar consentimento, escopos concedidos,
+callback e equivalência de horários e recorrências na primeira leitura.
+
+Client ID e Client Secret são digitados em Ajustes › Google e guardados no cofre `tomorrowpath`
+(`google.client_id` e `google.client_secret`); o refresh token usa `google.refresh_token`.
+A configuração pelo `.env` não é usada neste fluxo, substituindo a proposta da tabela 0.2.
 
 ### 1.2 Configuração no Google Cloud (uma vez, feita pelo dono)
 
@@ -117,7 +121,7 @@ de fato, se a porta fixa 8792 serviu de redirect e o que o `singleEvents=true` s
 | 5 | Google Auth Platform › Data Access | Adicionar `calendar.events.readonly` e `calendar.calendarlist.readonly` | (V, [G4]) |
 | 6 | Google Auth Platform › Audience | **Publish app** → status **In production**. Não pedir verificação | "Status changes to In production after you select the 'Publish app' button" (V, [G5]) |
 | 7 | Google Auth Platform › Clients › Create Client | Tipo **Desktop app**, nome "TomorrowPath local". Baixar o JSON | (V, [G6]) |
-| 8 | TomorrowPath › Ajustes › Agenda | Colar `client_id` e `client_secret` (ou escolher o JSON baixado); o app grava como na tabela 0.2 e apaga nada do disco | (I) |
+| 8 | TomorrowPath › Ajustes › Google | Colar Client ID e Client Secret; ambos vão para o cofre do Windows. O arquivo baixado não é importado nem apagado pelo app | WP 2.1 |
 
 **Por que In production e não Testing:** em Testing, "Test user authorizations expire seven days
 from the time of consent", e o refresh token vence junto (V, [G5]). Isso viraria um login por
@@ -139,9 +143,9 @@ comunitária). Teste com a conta real logo na fase 0, antes de depender disso (I
 | MVP | `https://www.googleapis.com/auth/calendar.calendarlist.readonly` | "See the list of Google calendars you're subscribed to." | **necessário para listar as agendas**: `calendarList.list` exige `calendar.readonly`, `calendar`, `calendar.calendarlist` ou `calendar.calendarlist.readonly`; `calendar.events.readonly` não está na lista (V, [G8]) |
 | V1 (F-42) | `https://www.googleapis.com/auth/calendar.app.created` | "Make secondary Google calendars, and see, create, change, and delete events on them." | escrever só na agenda que o próprio app criou (V, [G4]) |
 
-**Divergência do brief:** o brief de produto cita só `calendar.events.readonly`. Sem
+**Decisão de 29/10/2026:** o orquestrador adotou os dois escopos acima e a escolha por lista enquanto a T-4 aguarda resposta. O brief original citava só `calendar.events.readonly`. Sem
 `calendarlist.readonly`, o app só enxerga a agenda `primary` ou depende de a pessoa colar o ID de
-cada agenda. Recomendo os dois escopos: continuam só leitura e o segundo só mostra nomes de
+cada agenda. Foram implementados os dois escopos: continuam só leitura e o segundo só mostra nomes de
 agendas. Alternativa se o dono preferir um escopo só: MVP lê apenas `primary`.
 
 Escopos descartados: `calendar.readonly` (vê também configurações e baixa agendas inteiras),
@@ -159,25 +163,25 @@ sequenceDiagram
     participant UI as Navegador (UI)
     participant API as TomorrowPath 127.0.0.1:8792
     participant G as accounts.google.com
-    UI->>API: POST /api/google/connect (cabeçalho de mutação)
-    API->>API: gera state (32 bytes) e code_verifier (64 chars); guarda 10 min
-    API-->>UI: { auth_url }
-    UI->>G: abre auth_url em nova aba
+    UI->>API: POST /api/time/calendar/connect (cabeçalho de mutação)
+    API->>API: gera state (32 bytes) e code_verifier (64 bytes aleatórios); guarda 5 min
+    API-->>UI: { authorization_url }
+    UI->>G: abre authorization_url no navegador
     G-->>UI: consentimento (aviso de app não verificado)
-    G->>API: GET /api/google/oauth/callback?code=…&state=…
+    G->>API: GET http://127.0.0.1:porta-efêmera/oauth/callback?code=…&state=…
     API->>G: POST oauth2.googleapis.com/token (code + code_verifier)
     G-->>API: access_token, refresh_token, expires_in, scope
     API->>API: confere scope; refresh_token → keyring; access_token → memória
-    API-->>UI: 303 para /ajustes/agenda?conectado=1
+    API-->>UI: 303 para http://127.0.0.1:8792/ajustes#google
 ```
 
 Detalhes:
 
-1. **Redirect URI:** `http://127.0.0.1:8792/api/google/oauth/callback`. O Google aceita
-   `http://127.0.0.1:port` e recomenda IP em vez de `localhost`, que "may cause issues with client
-   firewalls" (V, [G1]). A doc recomenda abrir um listener em porta aleatória; usar a porta fixa do
-   próprio app é mais simples e cai na mesma regra de loopback (I). **Testar na fase 0**; se o
-   Google recusar, abrir um listener efêmero só durante o login.
+1. **Redirect URI:** `http://127.0.0.1:<porta-efêmera>/oauth/callback`. O listener abre só
+   durante o login e fecha após sucesso, novo login, desconexão ou cinco minutos.
+   Confere Host exato, caminho e `state` de uso único; não registra a query em log.
+   A porta fixa 8792 era a proposta inicial; o WP 2.1 segue o listener efêmero da arquitetura
+   e do ADR-06, conforme decisão do orquestrador de 29/10/2026.
 2. **URL de autorização:** `https://accounts.google.com/o/oauth2/v2/auth` com `client_id`,
    `redirect_uri`, `response_type=code`, `scope` (separado por espaço), `code_challenge`,
    `code_challenge_method=S256`, `state` e `login_hint` opcional (V, [G1]). O verifier tem de 43 a
@@ -242,14 +246,14 @@ escolhe em Ajustes. Agenda com `deleted: true` some da escolha e tem o cache apa
 Sincronização completa (primeira vez ou depois de `410`):
 
 ```
-GET …/calendars/primary/events?singleEvents=true&timeMin=2026-07-26T00:00:00-03:00&maxResults=1000
+GET …/calendars/primary/events?singleEvents=false&showDeleted=true&maxResults=1000
 Authorization: Bearer ya29.…
 ```
 
 Incremental:
 
 ```
-GET …/calendars/primary/events?singleEvents=true&maxResults=1000&syncToken=CPj…
+GET …/calendars/primary/events?singleEvents=false&showDeleted=true&maxResults=1000&syncToken=CPj…
 ```
 
 Resposta resumida:
@@ -283,20 +287,17 @@ Parâmetros e restrições (V, [G2]):
 
 | Parâmetro | Uso | Regra oficial |
 |---|---|---|
-| `singleEvents=true` | expande recorrências em instâncias | o padrão é `false` |
-| `timeMin` | só na sincronização completa (hoje − 90 dias) | não pode ser combinado com `syncToken` |
+| `singleEvents=false` | guarda séries e exceções; expande localmente só o intervalo pedido | estratégia da arquitetura, adotada na 2.1 |
+| `timeMin` / `timeMax` | não são enviados; o cache conserva as séries | não podem ser combinados com `syncToken` |
 | `syncToken` | incremental | não combina com `iCalUID`, `orderBy`, `q`, `timeMin`, `timeMax`, `updatedMin`, `privateExtendedProperty`, `sharedExtendedProperty`; `showDeleted` não pode ser `false` |
 | `maxResults` | 1000 | padrão 250, máximo 2500 |
 | `pageToken` | páginas | o `nextSyncToken` vem **só na última página** (V, [G3b]) |
 | `eventTypes` | não usar | sem ele, todos os tipos vêm |
 
-A doc de sincronização diz que todas as chamadas da sequência devem usar os mesmos parâmetros, e o
-exemplo oficial aplica `timeMin` só na carga completa (V, [G3b]). Sigo o exemplo.
-
-**Risco a medir na fase 0 (I):** com `singleEvents=true` e sem `timeMax`, uma recorrência sem fim
-pode gerar muitas instâncias futuras. Medir na conta real quantas instâncias a carga completa traz.
-Se passar de alguns milhares, trocar para `singleEvents=false` no `syncToken` (só para saber o que
-mudou) e `events.instances` com `timeMin/timeMax` para expandir a janela de −30 a +90 dias.
+A sincronização completa e a incremental usam os mesmos parâmetros fixos. A proposta anterior
+usava `singleEvents=true` e levantava o risco de expansão futura ilimitada; o WP 2.1 resolveu isso
+conservando séries e exceções (`false`) e expandindo apenas o intervalo solicitado, com até um ano
+por consulta e limite de ocorrências por série. A primeira conta real ainda precisa ser conferida.
 
 ### 1.6 Regras de interpretação
 
@@ -304,7 +305,7 @@ mudou) e `events.instances` com `timeMin/timeMax` para expandir a janela de −3
 |---|---|---|
 | Evento apagado | `status: "cancelled"`; "Deleted events are only guaranteed to have the `id` field populated" (V, [G10]) | apaga do cache local |
 | Instância cancelada de uma série | `status: "cancelled"` com `recurringEventId` e `originalStartTime` (V, [G10]) | apaga só aquela instância |
-| Recorrência | com `singleEvents=true`, cada instância chega com `recurringEventId` e `originalStartTime` (V, [G2][G10]) | guarda instância; agrupa pela série só para exibir "repete" |
+| Recorrência | série com `recurrence`; exceções com `recurringEventId` e `originalStartTime` | `python-dateutil` expande no intervalo da tela; exceção movida substitui o horário original, cancelada suprime só aquela ocorrência |
 | Dia inteiro | `start.date` / `end.date`; `end` é exclusivo (V, [G10]) | guarda como data local, nunca converte para UTC; mostra numa faixa no topo do Hoje; **não consome capacidade**, exceto `eventType: "outOfOffice"`, que zera a capacidade do dia (I) |
 | Fuso | `dateTime` RFC 3339 com offset; `timeZone` IANA, obrigatório em recorrentes (V, [G10]) | guarda o instante em UTC + o fuso original; exibe no fuso do PC (`America/Sao_Paulo`). Brasil sem horário de verão desde 2019 (I), mas não presumir: usar `zoneinfo` |
 | Recusado | `attendees[]` com `self: true` e `responseStatus: "declined"` (V, [G10]) | some do plano do dia; aparece riscado em "ver todos" |
@@ -324,7 +325,7 @@ esses intervalos, com sobreposições unidas.
 |---|---|
 | Ao conectar | `calendarList` completo, depois carga completa de cada agenda escolhida |
 | Ao abrir o Hoje | incremental de todas as agendas se a última tiver mais de 5 min |
-| Em segundo plano | incremental a cada 15 min enquanto o app estiver rodando |
+| Em segundo plano | incremental a cada 10 min enquanto o app estiver rodando |
 | Botão "Buscar eventos agora" | incremental imediato |
 | Webhook (push) | **não usar**: exige HTTPS público com certificado válido (R2 §4.1, V) |
 
@@ -332,9 +333,9 @@ Uma agenda por vez, em série. Grava os itens e o `nextSyncToken` **na mesma tra
 só depois da última página; se cair no meio, o token antigo continua valendo e a próxima rodada
 recomeça (I).
 
-**`410 Gone`** (`fullSyncRequired` ou `updatedMinTooLongAgo`): "Clear your local store and run a
-full re-sync" (V, [G7b]). O app apaga o cache **só daquela agenda** e o token dela, e refaz a
-carga completa na mesma rodada, sem mensagem para a pessoa (é rotina, não erro).
+**`410 Gone`:** invalida o cursor apenas daquela agenda e reconstrói em uma geração nova.
+A geração anterior continua visível como atrasada. Eventos e cursor novos só são publicados
+juntos depois da última página; falha conserva a leitura anterior, nunca apresenta metade como atual.
 
 ### 1.8 Limites e cotas
 

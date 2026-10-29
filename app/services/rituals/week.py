@@ -21,6 +21,7 @@ from app.services.money.limits import month_limits
 from app.services.rituals.calendar import bill_occurs, invoice_dates, list_bills
 from app.services.rituals.today import TodayTask, task_rows
 from app.services.time import daily_metrics
+from app.services.time.calendar import CalendarIssue
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
 from core.goals.pace import goal_pace
@@ -59,6 +60,10 @@ class ReviewOut(BaseModel):
 
 
 class WeekView(BaseModel):
+    calendar_status: str = "desligada"
+    calendar_last_success_at: str | None = None
+    calendar_last_error_code: str | None = None
+    calendar_errors: list[CalendarIssue] = []
     week_start: date
     current_week: date
     today: date
@@ -201,7 +206,7 @@ def build_sheet(
     con: sqlite3.Connection, start: date, today: date, agenda: Mapping[date, int] | None
 ) -> WeekSheet:
     end = start + timedelta(days=6)
-    return week_sheet(
+    sheet = week_sheet(
         start,
         today,
         tasks=_tasks(con, start),
@@ -219,6 +224,15 @@ def build_sheet(
         goals=_goals(con, today, start + timedelta(days=7)),
         dues=_dues(con, today),
     )
+    incomplete = con.execute(
+        "SELECT 1 FROM calendar_connection WHERE status<>'ok' OR NOT EXISTS"
+        " (SELECT 1 FROM calendar_sync WHERE selected=1) OR EXISTS"
+        " (SELECT 1 FROM calendar_sync WHERE selected=1 AND status<>'ok')"
+    ).fetchone()
+    if incomplete:
+        # Minutos conhecidos continuam válidos; ausência de evento não prova dia livre.
+        sheet.sunday_without_agenda = False
+    return sheet
 
 
 def _review(con: sqlite3.Connection, start: date) -> ReviewOut | None:
@@ -239,8 +253,15 @@ def _review(con: sqlite3.Connection, start: date) -> ReviewOut | None:
 def week_view(
     con: sqlite3.Connection, start: date, today: date, agenda: Mapping[date, int] | None
 ) -> WeekView:
+    from app.services.time.calendar import view as calendar_view
+
     check_start(start)
+    calendar = calendar_view(con, start, start + timedelta(days=7))
     return WeekView(
+        calendar_status=calendar.status,
+        calendar_last_success_at=calendar.last_success_at,
+        calendar_last_error_code=calendar.last_error_code,
+        calendar_errors=calendar.calendar_errors,
         week_start=start,
         current_week=monday(today),
         today=today,

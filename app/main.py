@@ -11,6 +11,7 @@ from app.db import init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.band_watch import BandWatch
 from app.jobs.benchmarks import DailyBenchmarks
+from app.jobs.google_calendar import install as install_google
 from app.jobs.lastfm import DailyLastFm, make_work
 from app.jobs.lastfm import open_client as open_lastfm
 from app.jobs.okx_sync import DailyOkx, open_client
@@ -46,6 +47,7 @@ from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
 from app.routers.settings import router as settings_router
 from app.routers.time_band import router as time_band_router
+from app.routers.time_calendar import router as time_calendar_router
 from app.routers.time_tasks import router as tasks_router
 from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
@@ -65,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         jobs = JobQueue(config.app_db_path)
         app.state.jobs = jobs
         jobs.start()
+        app.state.google.start()
         daily_okx = DailyOkx(app)
         daily_okx.start()
         daily_prices = DailyPrices(jobs)
@@ -79,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             enqueue_pluggy(config, jobs)
             yield
         finally:
+            app.state.google.stop()
             band.stop()
             daily_okx.stop()
             daily_prices.stop()
@@ -96,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses=ERROR_RESPONSES,
     )
     app.state.settings = config
+    install_google(app)
     app.state.okx_client_factory = open_client
     app.state.lastfm_client_factory = open_lastfm
     app.state.lastfm_now = lambda: datetime.now(UTC)
@@ -111,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(backups_router)
     app.include_router(exports_router)
     app.include_router(tasks_router)
+    app.include_router(time_calendar_router)
     app.include_router(rooms_router)
     app.include_router(rooms_summary_router)
     app.include_router(money_core_router)

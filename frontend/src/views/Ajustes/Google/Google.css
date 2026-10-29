@@ -1,0 +1,5 @@
+.google__dialog-body ul { margin: 0; padding-inline-start: var(--space-5); }
+.google__choice { cursor: pointer; overflow-wrap: anywhere; }
+.google__choice input { width: var(--target-min); height: var(--target-min); accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+.google__freshness { display: grid; gap: var(--space-2); }
+.google__freshness p { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }

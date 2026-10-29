@@ -44,10 +44,11 @@ test("data omite só o ano atual de São Paulo, inclusive na virada do ano", () 
   expect(date("2027-01-01T01:00:00Z")).toBe("31/12");
 });
 
-test("integrações futuras usam palavras comuns e identificam Claude", () => {
+test("integrações usam palavras comuns e oferecem a conexão Google", () => {
   const html = render("empty");
   expect(html).not.toMatch(/Chega na V1|Chega na fase/);
-  expect(html).toContain("Ainda não disponível");
+  expect(html).toContain('href="#google">Ver a conexão com o Google</a>');
+  expect(html).not.toContain("Ainda não disponível");
   expect(html).toContain("Claude (MCP)");
 });
 

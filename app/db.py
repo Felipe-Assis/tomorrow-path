@@ -44,6 +44,7 @@ _MIGRATIONS = [
     (35, _PENDING / "reviews.sql"),
     (36, _PENDING / "day_mood.sql"),
     (37, _PENDING / "review_proposals.sql"),
+    (38, _PENDING / "calendar.sql"),
 ]
 
 

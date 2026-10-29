@@ -7,7 +7,7 @@ O que falta no plano depende de um passo seu. Cada item diz o que fazer, onde es
 | # | Passo | Onde está explicado | Destrava |
 |---|---|---|---|
 | 1 | Pôr os extratos e faturas de Inter, BB e Nubank (OFX, CSV e o PDF da fatura) em `C:\Users\Felipe\Documents\Extratos`. Ninguém além de um script local lê esses arquivos, e só a estrutura vira fixture. | `docs/plan/09-fase-menos-1.md`, `docs/research/15-extratos-do-dono.md` | 0.2, depois 1.4 (CSV por banco) e 1.5 (fatura em PDF); conferência do leitor OFX com arquivo real |
-| 2 | Criar o projeto no Google Cloud e o cliente OAuth desktop. | `docs/plan/04-integracoes.md` §1.2 | 2.1 (Google Agenda), depois V-2 (blocos de tempo) e X-6 (Google Tasks) |
+| 2 | Criar o projeto no Google Cloud e o cliente OAuth desktop, conectar em Ajustes › Google e conferir os eventos. | `docs/plan/04-integracoes.md` §1.2; guia do usuário, Google Agenda | A 2.1 foi antecipada com API simulada; falta a conferência real. Depois, V-2 e X-6. |
 | 3 | Instalar o Tailscale no PC e no celular, dar um nome neutro à máquina, ligar o HTTPS e conferir o Host recebido pelo Serve. Preencher `TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`. | `docs/dev/celular.md`, `docs/plan/04-integracoes.md` §4.2 a §4.4 | Conferência real da base 1.11, antecipada sem Tailscale; 2.6 (telas do celular e fila offline), X-11 (widget) e X-12 (bot de captura) |
 
 ## Verificações com as suas chaves e arquivos reais

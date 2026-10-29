@@ -21,8 +21,13 @@ class WeekAgenda(NamedTuple):
 
 
 def get_week_agenda() -> Callable[[Connection, date, date], WeekAgenda]:
-    """Sem o Google Agenda (2.1), a Semana conta só tarefas e não diz "domingo sem agenda"."""
-    return lambda con, start, end: WeekAgenda(connected=False, minutes={})
+    from app.services.time.calendar import busy_minutes, view
+
+    def cached(con: Connection, start: date, end: date) -> WeekAgenda:
+        found = view(con, start, end + timedelta(days=1))
+        return WeekAgenda(found.connected, busy_minutes(found.events, start, end))
+
+    return cached
 
 
 AgendaSource = Annotated[Callable[[Connection, date, date], WeekAgenda], Depends(get_week_agenda)]

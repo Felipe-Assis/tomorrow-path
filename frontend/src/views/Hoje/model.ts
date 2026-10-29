@@ -122,7 +122,7 @@ export function nextStep(view: TodayView, now: Date): Step {
       ? { kind: "close", title: n === 1 ? "Ficou 1 tarefa aberta hoje" : `Ficaram ${n} tarefas abertas hoje`, meta: "No encerramento você decide para quando ficam." }
       : { kind: "close", title: "Nenhuma tarefa ficou aberta hoje", meta: "Encerrar o dia leva um minuto." };
   }
-  const busy = view.events.filter((event) => !event.transparent)
+  const busy = view.events.filter((event) => !event.transparent && !event.all_day)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const next = busy.find((event) => new Date(event.start) > now);
   if (next) {

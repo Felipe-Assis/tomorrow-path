@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Button from "../../components/Button";
 import Glyph from "./Glyph";
-import { hm, type TodayView } from "./model";
+import { hm, type AgendaEvent, type TodayView } from "./model";
 import type { LineBlock } from "./parts";
 
 /** O "+ Anotar" mora na linha da data (M3 da 2.2) e abre a mesma captura da casca. */
@@ -44,8 +44,12 @@ export function StaleNote({ when, onRetry }: { when: Date; onRetry: () => void }
   );
 }
 
+function eventTitle(event: AgendaEvent): string {
+  return event.title + (event.response === "tentative" ? " · talvez" : event.response === "needsAction" ? " · sem resposta" : "");
+}
+
 export function eventBlocks(view: TodayView): LineBlock[] {
-  return view.events.map((event, index) => ({ key: `e${index}`, title: event.title, start: new Date(event.start), end: event.end ? new Date(event.end) : null }));
+  return view.events.filter(event => !event.all_day).map((event, index) => ({ key: `e${index}`, title: eventTitle(event), start: new Date(event.start), end: event.end ? new Date(event.end) : null }));
 }
 
 export function AgendaFoot({ view }: { view: TodayView }) {
@@ -56,7 +60,7 @@ export function AgendaFoot({ view }: { view: TodayView }) {
     <details className="table-view">
       <summary>Agenda em lista</summary>
       {view.events.length ? (
-        <ul>{view.events.map((event, index) => <li key={index}><time>{hm(event.start)}{event.end ? `–${hm(event.end)}` : ""}</time>{event.title}</li>)}</ul>
+        <ul>{view.events.map((event, index) => <li key={index}><time>{event.all_day ? "Dia inteiro" : `${hm(event.start)}${event.end ? `–${hm(event.end)}` : ""}`}</time>{eventTitle(event)}</li>)}</ul>
       ) : <p>Nenhum compromisso na agenda hoje.</p>}
     </details>
   );
