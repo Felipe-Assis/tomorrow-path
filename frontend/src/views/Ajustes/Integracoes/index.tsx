@@ -30,6 +30,7 @@ export default function Integracoes({ settings }: { settings: Settings }) {
       </section>)}
     </div>
     {settings.integrations.map(item => {
+      if (item.name === "google") return <article id="integration-google" key={item.name} className="ajustes__integration"><h3>Google Agenda</h3><p>Só leitura · agendas escolhidas em Ajustes</p><a className="button button--secondary" href="#google">Ver a conexão com o Google</a></article>;
       if (item.name === "weather") return <Clima key={item.name} />;
       if (item.name === "pluggy") return <PluggyCard key={item.name} />;
       if (["tiingo", "ptax", "alpha_vantage", "sgs_cdi", "sgs_ipca", "coingecko", "lastfm"].includes(item.name)) return null;

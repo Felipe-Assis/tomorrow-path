@@ -10,13 +10,12 @@ agendada). Os passos que só você pode fazer estão em "Passos que dependem de 
 
 ## O que ainda não existe
 
-Quatro coisas do plano ainda não estão no app. Ele funciona sem elas, e cada uma depende de um passo seu.
+Três coisas do plano ainda não estão no app. Ele funciona sem elas, e cada uma depende de um passo seu.
 
 | O que | Como está hoje | O que falta |
 |---|---|---|
 | CSV dos bancos | Extrato e fatura entram só em OFX. Ao importar, a tela diz "Por enquanto, só OFX. CSV e PDF dos bancos chegam com os próximos leitores." | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Os leitores de CSV por banco (WP 1.4) vêm depois, com arquivos fictícios. Você confere cada um no seu PC. |
 | Fatura do cartão em PDF | A fatura entra só em OFX, quando o banco oferece. Fatura em PDF não é lida. | O mesmo passo T-1, com as faturas em PDF. O leitor de PDF (WP 1.5) espera esses arquivos. |
-| Agenda do Google | O Hoje diz "Sem agenda conectada, o dia conta só a janela e as tarefas." Os números usam só a janela do dia e as tarefas. | Você cria o projeto no Google Cloud e o cliente OAuth desktop (passo P-G, em [04 §1.2](plan/04-integracoes.md)). Depois vem a conexão pelo app. |
 | Celular (PWA pelo Tailscale) e fila offline | O app só abre no PC. O envio de arquivo pelo celular também espera isso. | Você instala o Tailscale no PC e no celular (passo P-T, em [dev/celular.md](dev/celular.md)). Depois vêm a instalação no celular e a fila para quando o PC estiver desligado. |
 
 Quando cada uma entrar, este guia ganha a seção dela.
@@ -28,6 +27,7 @@ Nenhum é obrigatório: sem eles, o app mostra "sem dado" ou "sem atualização"
 
 | Passo | O que destrava | Como |
 |---|---|---|
+| Projeto e cliente do Google | Eventos no Hoje e na Semana | Veja “Google Agenda”. Crie o projeto, conecte e confira a primeira leitura. |
 | Chave da OKX | Saldos e rendimentos todo dia, sem baixar CSV | Crie na OKX uma chave só de leitura (sem Trade e sem Withdraw). Em Ajustes › OKX, cole a chave, o segredo e a passphrase. Depois apague essas linhas do `.env`. O app recusa uma chave que não seja exatamente `read_only`. Se um dia deixar de usar o app, apague a chave na OKX. |
 | Chave do Tiingo | Cotação dos ativos americanos | Crie a chave grátis em tiingo.com e cole em Ajustes › Cotações. Depois apague a linha do `.env`. A PTAX não precisa de chave. |
 | Chave do Last.fm | Músicas mais ouvidas no Ano | Crie a chave em last.fm/api/account/create e cole em Ajustes › Last.fm, com o seu usuário. |
@@ -206,6 +206,33 @@ Mês › Importação, em "Últimas importações", e só vira lançamento depoi
 banco fica marcado, e você escolhe "Manter lançamento" ou "Apagar lançamento". Se o banco parar de
 atualizar, o app diz desde quando. Os lançamentos já importados continuam no app. Por enquanto, só em reais, e o sinal de crédito do
 cartão ainda não foi conferido com dados reais.
+
+## Google Agenda
+
+A conexão já está pronta e foi testada com uma API simulada. Falta criar o projeto na sua conta,
+conectar e conferir a primeira leitura real.
+
+1. Siga [04 §1.2](plan/04-integracoes.md) para criar o projeto, ativar a Google Calendar API e
+   criar um cliente **Desktop app**. Publique como **In production**, sem pedir verificação;
+   em Testing o acesso vence a cada sete dias.
+2. Em **Ajustes › Google**, cole o Client ID e o Client Secret e escolha **Salvar dados do Google**.
+   Os dois ficam no cofre do Windows, neste PC. Não precisam entrar no `.env`.
+3. Escolha **Conectar o Google Agenda** e leia a permissão. O app pede só leitura dos eventos e
+   da lista de agendas. No aviso de app não verificado do Google, abra “Avançado” e siga para o app.
+4. Ao voltar, escolha as agendas que entram no dia, salve e use **Buscar eventos agora**.
+   A principal e as agendas marcadas no Google começam selecionadas. Se a permissão de listar
+   agendas for negada, só a principal fica disponível; entre no Google de novo para mudar isso.
+5. Confira em **Tempo › Agenda** os horários, eventos de dia inteiro e recorrências. O Hoje e a
+   Semana usam o que foi guardado. A atualização ocorre a cada dez minutos enquanto o app está aberto.
+
+O app não cria, altera nem apaga eventos no Google, e não lê e-mails. Eventos recusados ficam
+riscados na Agenda e fora do plano do Hoje. Eventos de dia inteiro não ocupam tempo; “fora do
+escritório” de dia inteiro deixa o dia sem capacidade. Os horários aparecem no fuso de São Paulo.
+
+Sem conexão, os eventos anteriores continuam com a data da última sincronização e a cobertura fica
+incompleta. Se o Google pedir para entrar de novo, use o botão em Ajustes. **Desconectar o Google**
+revoga o acesso e apaga os eventos guardados neste PC; nada é apagado no Google. Se a revogação falhar,
+a tela pede uma nova tentativa e conserva a conexão até conseguir concluí-la.
 
 ## Hoje
 

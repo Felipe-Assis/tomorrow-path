@@ -15,6 +15,7 @@ import { Habits, LogoAli, NextWeek, Numbers } from "./Support";
 import "../Metas/Kit.css";
 import "../Hoje/Hoje.css";
 import "./Semana.css";
+import { GoogleFreshness } from "../Ajustes/Google";
 
 const SCREENS: Screen[] = ["limpar", "rever", "planejar", "curta"];
 
@@ -58,6 +59,7 @@ function Body({ view, stale }: { view: WeekView; stale: ReactNode }) {
   return (
     <>
       {stale}
+      {view.calendar_status && view.calendar_status !== "desligada" && <GoogleFreshness status={view.calendar_status} last={view.calendar_last_success_at ?? null} />}
       <Stage view={view} mode={mode} wide={wide} onMode={(value) => set("vista", value === "janelas" ? null : value)} />
       <div className="focus-row">
         {review}

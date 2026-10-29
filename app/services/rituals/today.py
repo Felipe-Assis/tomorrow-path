@@ -14,7 +14,7 @@ from app.db import write_tx
 from app.models.sleep import TodayOut
 from app.services.money.invoices import get_invoice
 from app.services.time.sleep import today_snapshot
-from core.time.capacity import Event
+from core.time.capacity import AllDayEvent, Event
 
 
 class AgendaEvent(BaseModel):
@@ -24,6 +24,7 @@ class AgendaEvent(BaseModel):
     start: AwareDatetime
     end: AwareDatetime | None
     transparent: bool = False
+    all_day: bool = False
 
 
 class TodayTask(BaseModel):
@@ -50,6 +51,8 @@ class TodayInvoice(BaseModel):
 
 class TodayView(TodayOut):
     calendar_connected: bool
+    calendar_status: str = "desligada"
+    calendar_last_success_at: str | None = None
     events: list[AgendaEvent]
     tasks: list[TodayTask]
     carried: list[TodayTask]
@@ -119,16 +122,26 @@ def today_view(
     *,
     events: Sequence[AgendaEvent] = (),
     calendar_connected: bool = False,
+    calendar_status: str = "ok",
+    calendar_last_success_at: str | None = None,
 ) -> TodayView:
     busy = [
-        Event(e.start, e.end, e.transparent) for e in events if e.end is None or e.end > e.start
+        AllDayEvent(e.start.date(), e.end.date(), e.transparent)
+        if e.all_day and e.end
+        else Event(e.start, e.end, e.transparent)
+        for e in events
+        if e.end is None or e.end > e.start
     ]
-    snapshot = today_snapshot(con, day, events=busy, calendar_coverage=calendar_connected)
+    snapshot = today_snapshot(
+        con, day, events=busy, calendar_coverage=calendar_connected and calendar_status == "ok"
+    )
     close = con.execute("SELECT state FROM day_close WHERE local_date=?", (day.isoformat(),))
     close_row = close.fetchone()
     return TodayView(
         **snapshot.model_dump(),
         calendar_connected=calendar_connected,
+        calendar_status=calendar_status if calendar_connected else "desligada",
+        calendar_last_success_at=calendar_last_success_at,
         events=sorted(events, key=lambda e: e.start),
         tasks=task_rows(
             con,

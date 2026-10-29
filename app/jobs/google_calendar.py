@@ -1,0 +1,174 @@
+"""Polling e sessão Google do processo; GETs só consultam o cache."""
+
+import json
+import random
+import threading
+import time
+from contextlib import closing, contextmanager
+from datetime import UTC, datetime, timedelta
+
+import httpx
+from fastapi import FastAPI
+
+from app.db import get_conn, write_tx
+from app.oauth import GoogleOAuth
+from app.services.time import calendar
+from core.integrations.google_calendar import EVENTS_SCOPE, SCOPES, GoogleCalendar, GoogleError
+from core.integrations.secrets import Secrets
+
+
+def open_client():
+    return httpx.Client(trust_env=False, follow_redirects=False, timeout=10)
+
+
+class GoogleRuntime:
+    def __init__(self, app: FastAPI):
+        self.app = app
+        self.lock = threading.RLock()
+        self.closed = threading.Event()
+        self.thread = threading.Thread(target=self._run, name="tomorrowpath-google", daemon=True)
+        self.vault = Secrets()
+        self.revision = 0
+        self.last_attempt: datetime | None = None
+        self.access_token = None
+        self.expires_at = None
+
+    @contextmanager
+    def client(self):
+        try:
+            cid = self.vault.get("google.client_id")
+            secret = self.vault.get("google.client_secret")
+            refresh = self.vault.get("google.refresh_token")
+        except Exception:
+            raise GoogleError("vault") from None
+        if not cid or not secret:
+            raise GoogleError("not_configured")
+        with self.app.state.google_client_factory() as http:
+            client = GoogleCalendar(
+                http,
+                client_id=cid,
+                client_secret=secret,
+                refresh_token=refresh or "",
+                clock=self.app.state.google_now,
+                sleep=self.app.state.google_sleep,
+                jitter=random.random,
+            )
+            client.access_token, client.expires_at = self.access_token, self.expires_at
+            try:
+                yield client
+            finally:
+                self.access_token, self.expires_at = client.access_token, client.expires_at
+
+    def configured(self):
+        try:
+            return bool(
+                self.vault.get("google.client_id") and self.vault.get("google.client_secret")
+            )
+        except Exception:
+            raise GoogleError("vault") from None
+
+    def begin(self):
+        old = self.app.state.google_oauth
+        if old:
+            old.close()
+        with self.lock:
+            self.revision += 1
+            revision = self.revision
+
+            def exchange(code, verifier, redirect):
+                with self.lock:
+                    if revision != self.revision:
+                        raise GoogleError("expired_login")
+                    with self.client() as client:
+                        token = client.exchange(code, verifier, redirect)
+                        granted = set(str(token.get("scope", "")).split()) & set(SCOPES)
+                        if EVENTS_SCOPE not in granted:
+                            raise GoogleError("forbidden")
+                        refresh = token.get("refresh_token")
+                        if not isinstance(refresh, str) or not refresh:
+                            raise GoogleError("unauthorized")
+                        try:
+                            self.vault.set("google.refresh_token", refresh)
+                        except Exception:
+                            raise GoogleError("vault") from None
+                    with (
+                        closing(get_conn(self.app.state.settings.app_db_path)) as conn,
+                        write_tx(conn),
+                    ):
+                        # Outra conta pode ter sido escolhida no consentimento.
+                        conn.execute("DELETE FROM calendar_connection")
+                        conn.execute(
+                            "INSERT INTO calendar_connection(id,scopes) VALUES(1,?)",
+                            (json.dumps(sorted(granted)),),
+                        )
+                        conn.execute(
+                            "UPDATE integration_state SET status='atrasada',last_success_at=NULL,"
+                            "last_error_code=NULL WHERE name='google'"
+                        )
+                    try:
+                        self.sync()
+                    except GoogleError:
+                        # O consentimento continua válido se a primeira leitura falhar.
+                        pass
+
+            flow = GoogleOAuth(
+                exchange, clock=self.app.state.google_now, app_port=self.app.state.settings.port
+            )
+            self.app.state.google_oauth = flow
+            try:
+                cid = self.vault.get("google.client_id")
+                if not cid or not self.configured():
+                    raise GoogleError("not_configured")
+                return flow.start(cid)
+            except GoogleError:
+                raise
+            except Exception:
+                raise GoogleError("vault") from None
+
+    def sync(self):
+        with self.lock, closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+            if not conn.execute("SELECT 1 FROM calendar_connection").fetchone():
+                return
+            self.last_attempt = self.app.state.google_now()
+            try:
+                with self.client() as client:
+                    calendar.sync(conn, client, now=self.app.state.google_now())
+            except GoogleError as error:
+                calendar.record_failure(conn, error.code)
+                raise
+
+    def enqueue_if_due(self, seconds=600):
+        now = self.app.state.google_now()
+        if self.last_attempt and now < self.last_attempt + timedelta(seconds=seconds):
+            return
+        with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+            if not conn.execute("SELECT 1 FROM calendar_connection").fetchone():
+                return
+        self.last_attempt = now
+
+        def work(job):
+            self.sync()
+
+        self.app.state.jobs.submit("google_sync", "google", work)
+
+    def start(self):
+        self.enqueue_if_due()
+        self.thread.start()
+
+    def _run(self):
+        while not self.closed.wait(60):
+            self.enqueue_if_due()
+
+    def stop(self):
+        self.closed.set()
+        self.thread.join(timeout=2)
+        if self.app.state.google_oauth:
+            self.app.state.google_oauth.close()
+
+
+def install(app: FastAPI):
+    app.state.google_client_factory = open_client
+    app.state.google_now = lambda: datetime.now(UTC)
+    app.state.google_sleep = time.sleep
+    app.state.google_oauth = None
+    app.state.google = GoogleRuntime(app)

@@ -7,6 +7,7 @@ import EmptyState, { type EmptyArt, type EmptyStateAction } from "../components/
 import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
 import Habitos from "../views/Tempo/Habitos";
+import Agenda from "../views/Tempo/Agenda";
 import Salas from "../views/Salas";
 import Calendario from "../views/Mes/Calendario";
 import Fechamento from "../views/Mes/Fechamento";
@@ -185,6 +186,7 @@ export default function AppRoutes() {
       <Route path="/ano" element={<CurrentYear />} />
       <Route path="/ano/:year" element={<YearView />} />
       <Route path="/tempo/habitos" element={<Habitos />} />
+      <Route path="/tempo/agenda" element={<Agenda />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
       <Route path="/metas" element={<Metas />} />
       <Route path="/metas/:id" element={<MetaDetalhe />} />

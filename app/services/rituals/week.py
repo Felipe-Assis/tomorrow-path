@@ -59,6 +59,8 @@ class ReviewOut(BaseModel):
 
 
 class WeekView(BaseModel):
+    calendar_status: str = "desligada"
+    calendar_last_success_at: str | None = None
     week_start: date
     current_week: date
     today: date
@@ -239,8 +241,13 @@ def _review(con: sqlite3.Connection, start: date) -> ReviewOut | None:
 def week_view(
     con: sqlite3.Connection, start: date, today: date, agenda: Mapping[date, int] | None
 ) -> WeekView:
+    from app.services.time.calendar import view as calendar_view
+
     check_start(start)
+    calendar = calendar_view(con, start, start + timedelta(days=7))
     return WeekView(
+        calendar_status=calendar.status,
+        calendar_last_success_at=calendar.last_success_at,
         week_start=start,
         current_week=monday(today),
         today=today,

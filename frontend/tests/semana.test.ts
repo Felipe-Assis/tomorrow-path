@@ -10,6 +10,7 @@ const day = (date: string, state: "passado" | "hoje" | "futuro", planned: number
 
 // Dados do dia: semana de 19 a 25/10 às 08:40 de sábado (dados-do-dia, "Fatos" e D7).
 const view: WeekView = {
+  calendar_status: "ok", calendar_last_success_at: null,
   week_start: "2026-10-19", current_week: "2026-10-19", today: "2026-10-24",
   left_open: [],
   review: null,

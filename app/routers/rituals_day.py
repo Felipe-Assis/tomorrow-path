@@ -1,16 +1,18 @@
 """Hoje, encerramento e volta (F-22): `/api/rituals/today` e `/api/rituals/days` (03 §6)."""
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from sqlite3 import Connection
 from typing import Annotated, NamedTuple
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 
 from app.routers.time_habits import Db, Today
 from app.services.rituals import day_close
 from app.services.rituals.today import AgendaEvent, TodayTask, TodayView, record_visit, today_view
+from app.services.time import calendar
+from core.time.capacity import FUSO
 
 router = APIRouter(prefix="/api/rituals", tags=["hoje"])
 
@@ -18,11 +20,29 @@ router = APIRouter(prefix="/api/rituals", tags=["hoje"])
 class Agenda(NamedTuple):
     connected: bool
     events: list[AgendaEvent]
+    status: str = "ok"
+    last_success_at: str | None = None
 
 
 def get_agenda() -> Callable[[Connection, date], Agenda]:
-    """Sem o Google Agenda (2.1), o Hoje funciona só com tarefas (03 §7)."""
-    return lambda con, day: Agenda(connected=False, events=[])
+    def cached(con: Connection, day: date) -> Agenda:
+        found = calendar.view(con, day, day + timedelta(days=1))
+        events = [
+            AgendaEvent(
+                title=e.title,
+                start=e.start or datetime.combine(e.start_date or day, time.min, FUSO),
+                end=e.end
+                if e.start
+                else datetime.combine(e.end_date or day + timedelta(days=1), time.min, FUSO),
+                transparent=not e.busy,
+                all_day=e.start_date is not None,
+            )
+            for e in found.events
+            if e.response != "declined"
+        ]
+        return Agenda(found.connected, events, found.status, found.last_success_at)
+
+    return cached
 
 
 AgendaSource = Annotated[Callable[[Connection, date], Agenda], Depends(get_agenda)]
@@ -40,11 +60,19 @@ def no_store(response: Response) -> None:
 def get_today(con: Db, today: Today, agenda: AgendaSource) -> TodayView:
     found = agenda(con, today)
     con.execute("BEGIN")
-    return today_view(con, today, events=found.events, calendar_connected=found.connected)
+    return today_view(
+        con,
+        today,
+        events=found.events,
+        calendar_connected=found.connected,
+        calendar_status=found.status,
+        calendar_last_success_at=found.last_success_at,
+    )
 
 
 @router.post("/today/visit", dependencies=[Depends(no_store)])
-def visit(con: Db, today: Today) -> VisitOut:
+def visit(con: Db, today: Today, request: Request) -> VisitOut:
+    request.app.state.google.enqueue_if_due(seconds=300)
     return VisitOut(previous_open_on=record_visit(con, today))
 
 

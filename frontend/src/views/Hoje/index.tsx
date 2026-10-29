@@ -14,6 +14,7 @@ import { AgendaFoot, AnotarButton, Loading, StaleNote, eventBlocks, focusHeading
 import { Habits, Money, Tasks } from "./Support";
 import { RoomGoals, Rooms } from "./Rooms";
 import Volta from "./Volta";
+import { GoogleFreshness } from "../Ajustes/Google";
 import "./Hoje.css";
 
 function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onNotice: (text: string) => void }) {
@@ -76,6 +77,8 @@ function Plan({ view, now, stale }: { view: TodayView; now: Date; stale: ReactNo
         </div>
       )}
       {stale}
+      {view.calendar_connected && <GoogleFreshness status={view.calendar_status} last={view.calendar_last_success_at ?? null} />}
+      {view.events.some(event => event.all_day) && <section aria-label="Dia inteiro"><h2>Dia inteiro</h2><ul>{view.events.filter(event => event.all_day).map((event, index) => <li key={index}>{event.title}</li>)}</ul></section>}
       <MarginOffer view={view} />
       {narrow && step}
       <DayLine view={view} now={now} blocks={eventBlocks(view)} label={lineLabel(view, now)} foot={<AgendaFoot view={view} />} />

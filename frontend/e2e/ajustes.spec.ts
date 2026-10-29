@@ -371,8 +371,8 @@ for (const theme of ["Dia", "Noite"]) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
-    await expect(page.getByText("Ainda não disponível", { exact: true })).toHaveCount(1);
-    await expect(page.locator("#integration-google .ajustes__state")).toHaveText("Ainda não disponível");
+    await expect(page.getByText("Ainda não disponível", { exact: true })).toHaveCount(0);
+    await expect(page.locator("#integration-google").getByRole("link", { name: "Ver a conexão com o Google" })).toHaveAttribute("href", "#google");
     await expect(page.locator("#integration-mcp .ajustes__state")).toHaveText("Desligado");
     await expect(page.locator("#integration-quotes .ajustes__state")).toHaveText("Desligada");
     await expect(page.locator("#integration-band .ajustes__state")).not.toHaveText("Ainda não disponível");

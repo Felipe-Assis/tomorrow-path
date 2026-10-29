@@ -21,12 +21,18 @@ Esses requisitos de OAuth, escopo e cursor são **verificados** nas fontes ofici
 
 Sem agenda conectada, tarefas continuam locais. Offline mostra data do último sucesso. Fuso, recorrência, exceções e cancelamentos precisam de testes próprios. Escrever blocos só na agenda própria “TomorrowPath” pertence à F-42/V1 e requer novo consentimento específico.
 
-## Situação em 28/10/2026
+## Situação em 29/10/2026
 
-Nada deste ADR foi posto à prova. O app não tem a conexão com o Google: o Hoje e a Semana funcionam sem
-agenda e dizem isso na tela. Este ADR só vira "confirmado" depois de o WP 2.1 rodar na conta real e de
-`04` §1 registrar os escopos concedidos, o redirect na porta 8792 e o resultado do `singleEvents=true`
-sem `timeMax`. Se algum deles contrariar o que está escrito acima, corrigir aqui, sem apagar o motivo.
+A 2.1 foi implementada e validada com API simulada, antecipada por pedido do dono. O coordenador
+confirmou o listener efêmero, `singleEvents=false`, expansão local com `python-dateutil` e polling
+de dez minutos. Alterou a escolha inicial de escopo: são pedidos `calendar.events.readonly` e
+`calendar.calendarlist.readonly`, para a pessoa escolher agendas numa lista. O motivo do escopo
+adicional é o mesmo registrado na decisão original: leitura de eventos não permite listar agendas.
+Os dois dados do cliente e o refresh token ficam no cofre `tomorrowpath`; o access token só em memória.
+
+**Ainda falta confirmação na conta real.** O dono precisa criar o projeto, conectar e conferir os
+escopos concedidos, o callback efêmero e os eventos/recorrências. Este ADR permanece proposto até
+essa conferência; testes simulados não comprovam o consentimento do Google na conta do dono.
 
 ## Alternativas descartadas
 

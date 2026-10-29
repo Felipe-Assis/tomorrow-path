@@ -45,7 +45,7 @@ export function StaleNote({ when, onRetry }: { when: Date; onRetry: () => void }
 }
 
 export function eventBlocks(view: TodayView): LineBlock[] {
-  return view.events.map((event, index) => ({ key: `e${index}`, title: event.title, start: new Date(event.start), end: event.end ? new Date(event.end) : null }));
+  return view.events.filter(event => !event.all_day).map((event, index) => ({ key: `e${index}`, title: event.title, start: new Date(event.start), end: event.end ? new Date(event.end) : null }));
 }
 
 export function AgendaFoot({ view }: { view: TodayView }) {
@@ -56,7 +56,7 @@ export function AgendaFoot({ view }: { view: TodayView }) {
     <details className="table-view">
       <summary>Agenda em lista</summary>
       {view.events.length ? (
-        <ul>{view.events.map((event, index) => <li key={index}><time>{hm(event.start)}{event.end ? `–${hm(event.end)}` : ""}</time>{event.title}</li>)}</ul>
+        <ul>{view.events.map((event, index) => <li key={index}><time>{event.all_day ? "Dia inteiro" : `${hm(event.start)}${event.end ? `–${hm(event.end)}` : ""}`}</time>{event.title}</li>)}</ul>
       ) : <p>Nenhum compromisso na agenda hoje.</p>}
     </details>
   );
