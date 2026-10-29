@@ -398,6 +398,7 @@ uma: o que você está lendo ou jogando e os números do ano. Os mesmos itens ap
 
 O Ano (tecla `4`) é um almanaque com quatro visões na URL: **Meses**, **Dias**, **Dinheiro** e **Prateleira**.
 Ele usa só o que o app já tem, sem pedir dado novo.
+Livros e jogos aparecem como totais do ano, e viagem e agenda ainda não entram.
 
 - **Meses.** Cada mês até hoje, com a sobra, o céu da estação e os acontecimentos. Mês fechado vem da foto do
   fechamento e não muda. Mês aberto é calculado na hora. Mês sem lançamento fica "sem dado", nunca zero.
@@ -430,7 +431,7 @@ recusado.
 
 ## Claude (ferramentas de leitura)
 
-O app oferece ao Claude um servidor MCP **somente leitura**, desligado por padrão. Quando o Claude usa uma
+O app oferece ao Claude um servidor MCP, desligado por padrão, com consultas e propostas. Quando o Claude usa uma
 ferramenta, a resposta dela vai para a Anthropic junto com a conversa. Antes de ligar, confira em claude.ai que
 o uso das conversas para treino está desligado.
 
@@ -445,11 +446,38 @@ de fora o sono, os passos, o humor, o Pluggy, o Last.fm, o diário, as chaves, o
 arquivos importados. A descrição dos lançamentos sai mascarada. O app guarda um registro mensal de cada
 chamada (qual ferramenta, período, tamanho e duração, sem o conteúdo) e apaga os de mais de 12 meses.
 
+## Propostas do Claude
+
+Durante a conversa, o Claude pode propor uma tarefa, etapas de uma meta ou uma categoria para lançamentos.
+As propostas ficam numa caixa de entrada do app. Nada vira tarefa, etapa ou categoria aplicada sem um toque seu.
+
+Para ligar, siga os passos de Ajustes › Claude (MCP) da seção anterior. Não há outro botão para propostas.
+Depois, peça ao Claude o que você quer preparar. As três ferramentas são `propor_tarefa`,
+`propor_partes_da_meta` e `propor_categoria`. Elas só funcionam durante a conversa, nunca na revisão agendada.
+
+O bloco **Proposta do Claude** aparece onde você vai usar a proposta:
+
+- **Tempo › Tarefas.** Mostra o título, o dia, a duração e a área da tarefa.
+- **Metas, no detalhe da meta.** Mostra as etapas propostas, com alvo e data quando houver.
+- **Lançamentos, no mês da proposta.** Mostra a categoria, a descrição e a quantidade de lançamentos que ela abrange.
+
+Confira o resumo e toque em **Aplicar proposta**. A tarefa é criada, as etapas são acrescentadas sem apagar
+as existentes, ou a categoria é aplicada aos lançamentos indicados. Aplicar uma categoria não cria regra
+automática nem conclui a revisão dos lançamentos.
+
+**Descartar** tira a proposta da caixa de entrada sem mudar seus dados. Enquanto o aviso estiver na tela,
+**Desfazer** traz a proposta de volta.
+
+Se os dados usados na proposta mudaram, o app impede a aplicação. Isso vale, por exemplo, se a meta mudou,
+se os lançamentos já receberam categoria ou se o mês foi fechado. A tela pede que você descarte a proposta
+e peça outra ao Claude. Se aparecer **Atualizar propostas**, toque para reler a lista antes de continuar.
+Nada é aplicado pela metade, e a mesma proposta não é aplicada duas vezes.
+
 ## Revisão agendada pelo Claude
 
 Domingo às 08:00 para a semana e dia 1 às 08:00 para o mês, o Agendador do Windows pode rodar o Claude Code
 com a sua assinatura para preparar um **rascunho** da revisão. O Claude só vê o servidor MCP do TomorrowPath e
-não escreve nada: ele devolve um arquivo que o app confere. Se o PC estava desligado, a revisão é preparada uns
+não muda seus dados: ele devolve um arquivo que o app confere. Se o PC estava desligado, a revisão é preparada uns
 10 minutos depois de você ligar. **Isto ainda não foi ligado na sua conta.** Os passos são seus:
 
 1. Em Ajustes › Revisão agendada, ligue "Preparar as revisões da semana e do mês".
@@ -461,9 +489,21 @@ não escreve nada: ele devolve um arquivo que o app confere. Se o PC estava desl
 4. Use "Testar agora" para conferir.
 
 O que aparece depois: na Semana (fase Rever) e em Mês › Fechamento, um rascunho com os números conferidos
-contra o app. Número que não bate, ou dígito fora dos marcadores, invalida o rascunho. "Usar como ponto de
-partida" é uma escolha sua: o texto vai para o campo da revisão, e só o fluxo normal da revisão o salva.
-Sugestões com ação apenas abrem Tarefas ou Hábitos. Se o rascunho atrasar, a tela mostra "Preparar agora".
+contra o app. Número que não bate, ou dígito fora dos marcadores, invalida o rascunho. **Usar como ponto de
+partida** é uma escolha sua. Na Semana, o texto vai para o campo da revisão e é salvo pelo fluxo da revisão.
+No Fechamento, o toque já guarda o texto. Você pode editar em "Seu ponto de partida" e tocar em **Salvar texto**.
+**Descartar** retira o rascunho. Sugestões com ação apenas abrem Tarefas ou Hábitos.
+
+Com a revisão agendada ligada, o app também prepara um rascunho para a fatura mais recente de cada cartão.
+Ela precisa ter chegado por uma importação confirmada ou ter sido cadastrada à mão. Ao ligar, as faturas
+que já estão no app também podem entrar. Não é preciso esperar o domingo ou a virada do mês.
+O rascunho aparece em **Mês › Fechamento**, separado do rascunho do mês e identificado pela fatura.
+Você pode ler e tocar em **Descartar**. A fatura não tem "Usar como ponto de partida".
+O rascunho não altera lançamentos, não concilia a fatura e não aplica propostas.
+
+Se houver revisão pendente, a tela mostra **Preparar agora**. No Fechamento, o botão junto da revisão do mês
+também prepara as faturas pendentes. Importar uma fatura não chama o Claude na mesma hora: o preparo acontece
+na próxima execução agendada ou quando você pede pelo botão.
 Falha (sem internet, limite de uso, login vencido) conta uma tentativa; depois de três, só pelo botão. O app
 não usa chave de API: se existir `ANTHROPIC_API_KEY` no ambiente, a execução é bloqueada. Detalhes técnicos em
 [dev/automacao.md](dev/automacao.md).
