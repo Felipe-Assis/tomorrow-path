@@ -84,7 +84,9 @@ relatório. Depois disso, pare.
 
 ## Se você for revisor
 
-Somente leitura: não altere a worktree, o índice, o HEAD nem branches. Leia o diff indicado,
+Somente leitura: não altere a worktree, o índice, o HEAD nem branches. Temporários do revisor (basetemp do
+pytest, saída do Playwright, cópias do código) vão para `%TEMP%`, nunca para dentro do checkout principal
+nem da pasta `reviews/`; não crie cópias com junções para `.venv` ou `node_modules`. Leia o diff indicado,
 confronte com o spec e com o relatório (alegação sem evidência não conta) e classifique os achados
 em critical, important e minor, com arquivo:linha, cenário de falha concreto e correção sugerida.
 Confira também: arquivos fora do "pode tocar", segredo ou dado real no diff, log com valor ou

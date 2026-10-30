@@ -27,6 +27,7 @@ from app.routers.investment_imports import router as investment_imports_router
 from app.routers.investments import router as investments_router
 from app.routers.jobs import router as jobs_router
 from app.routers.lastfm import router as lastfm_router
+from app.routers.mobile import router as mobile_router
 from app.routers.money_core import router as money_core_router
 from app.routers.money_invoices import router as money_invoices_router
 from app.routers.money_limits import router as money_limits_router
@@ -49,6 +50,7 @@ from app.routers.settings import router as settings_router
 from app.routers.time_band import router as time_band_router
 from app.routers.time_blocks import router as time_blocks_router
 from app.routers.time_calendar import router as time_calendar_router
+from app.routers.time_google_tasks import router as time_google_tasks_router
 from app.routers.time_tasks import router as tasks_router
 from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
@@ -119,6 +121,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tasks_router)
     app.include_router(time_calendar_router)
     app.include_router(time_blocks_router)
+    app.include_router(mobile_router)
+    app.include_router(time_google_tasks_router)
     app.include_router(rooms_router)
     app.include_router(rooms_summary_router)
     app.include_router(money_core_router)

@@ -89,7 +89,7 @@ class GoogleOAuth:
                 "client_id": client_id,
                 "redirect_uri": redirect,
                 "response_type": "code",
-                "scope": " ".join([*SCOPES, *(extra_scopes or [])]),
+                "scope": " ".join(dict.fromkeys([*SCOPES, *(extra_scopes or [])])),
                 "state": state,
                 "code_challenge": challenge.rstrip(b"=").decode(),
                 "code_challenge_method": "S256",

@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { TestInfo } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 const ready = {
@@ -6,11 +7,30 @@ const ready = {
   enabled: true, digest: "a".repeat(64), pending: false, busy: false,
 };
 
-for (const [route, api] of [["/semana?inicio=2026-10-19", "semana/2026-10-19"], ["/mes/2026-10/fechamento", "mes/2026-10"]]) {
+function isolatedPeriod(kind: "semana" | "mes", slot: 0 | 1 | 2 | 3, info: TestInfo) {
+  // Os quatro casos que usam a revisão têm faixas distintas em cada repetição e projeto.
+  const project = info.config.projects.findIndex(item => item.name === info.project.name);
+  const index = (info.repeatEachIndex * 4 + slot) * info.config.projects.length + project;
+  const date = new Date(kind === "semana" ? "2025-12-29T12:00:00Z" : "2025-10-01T12:00:00Z");
+  if (kind === "semana") date.setUTCDate(date.getUTCDate() - index * 7);
+  else date.setUTCMonth(date.getUTCMonth() - index);
+  return date.toISOString().slice(0, kind === "semana" ? 10 : 7);
+}
+
+for (const kind of ["semana", "mes"] as const) {
   for (const theme of ["light", "dark"]) {
-    test(`Rascunho do Claude é conferido e só usado por toque (${route}, ${theme})`, async ({ page }, info) => {
+    test(`Rascunho do Claude é conferido e só usado por toque (${kind}, ${theme})`, async ({ page }, info) => {
+      const period = isolatedPeriod(kind, theme === "light" ? 0 : 1, info);
+      const api = `${kind}/${period}`;
+      const route = kind === "semana" ? `/semana?inicio=${period}` : `/mes/${period}/fechamento`;
+      const month = kind === "mes" ? new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(`${period}-01T12:00:00Z`)) : "";
       let mutations = 0;
       let used = false;
+      const revisions: number[] = [];
+      await page.route("**/api/rituals/weeks/*", async intercepted => {
+        if (intercepted.request().method() === "PUT") revisions.push(intercepted.request().postDataJSON().expected_revision);
+        await intercepted.fallback();
+      });
       await page.route("**/api/settings", async intercepted => {
         const response = await intercepted.fetch();
         await intercepted.fulfill({ json: { ...await response.json(), theme } });
@@ -23,18 +43,73 @@ for (const [route, api] of [["/semana?inicio=2026-10-19", "semana/2026-10-19"], 
         await intercepted.fulfill({ json: { ...ready, draft: { ...ready.draft, status: "usado", texto: ready.draft.frases.join("\n\n") } } });
       });
       await page.goto(route);
-      const section = page.getByRole("region", { name: route.startsWith("/mes") ? "Rascunho do Claude: outubro" : "Rascunho do Claude", exact: true });
+      const section = page.getByRole("region", { name: kind === "mes" ? `Rascunho do Claude: ${month}` : "Rascunho do Claude", exact: true });
       await expect(section).toContainText("Os números foram conferidos.");
       await expect(section).toContainText("Foram 15 tarefas feitas.");
       expect(mutations).toBe(0);
       await section.getByRole("button", { name: "Usar como ponto de partida", exact: true }).click();
       await expect.poll(() => mutations).toBe(1);
+      if (api.startsWith("semana/")) expect(revisions).toEqual([0]);
       await expect(page.getByRole("textbox").filter({ hasNot: page.locator("[readonly]") }).first()).toHaveValue(/15 tarefas/);
       expect((await new AxeBuilder({ page }).include(".rascunho").analyze()).violations).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await section.screenshot({ path: info.outputPath(`rascunho-${theme}.png`) });
     });
   }
+}
+
+for (const [screen, action, movedFocus] of [
+  ["limpar", "Seguir para rever", false],
+  ["limpar", "Versão de 5 min", false],
+  ["rever", "Seguir para planejar", false],
+  ["rever", "Salvar texto", false],
+  ["planejar", "Concluir a revisão", false],
+  ["planejar", "Voltar para rever", false],
+  ["curta", "Concluir a versão curta", false],
+  ["curta", "Fazer a revisão completa", false],
+  ["rever", "Seguir para planejar", true],
+] as const) {
+  test(`Falha ao salvar recupera o foco (${action}, foco movido: ${movedFocus})`, async ({ page }) => {
+    // Mesmo limite de fetch de semana.spec: o cliente recebe o erro sem console.error do Chromium.
+    await page.context().addInitScript(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const response = await original(input, init);
+        const status = response.headers.get("x-mock-status");
+        return status ? new Response(await response.text(), { status: Number(status), headers: { "content-type": "application/json" } }) : response;
+      };
+    });
+    let release: (() => void) | undefined;
+    await page.route("**/api/rituals/weeks/2026-10-12", async route => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      await new Promise<void>(resolve => { release = resolve; });
+      await route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Indisponível." } });
+    });
+    await page.goto(`/semana?inicio=2026-10-12&etapa=${screen}`);
+    if (screen !== "limpar") await page.getByRole("textbox").fill("Texto preservado.");
+    const trigger = page.getByRole("button", { name: action, exact: true });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const other = page.getByRole("link", { name: "Hoje", exact: true }).first();
+    try {
+      await expect.poll(() => Boolean(release)).toBe(true);
+      await expect(trigger).toBeDisabled();
+      if (movedFocus) {
+        await other.focus();
+        await expect(other).toBeFocused();
+      }
+    } finally { release?.(); }
+    const error = page.getByRole("alert").filter({ hasText: "A revisão não foi gravada. Tente de novo." });
+    await expect(error).toBeVisible();
+    await expect(trigger).toBeEnabled();
+    if (movedFocus) await expect(other).toBeFocused();
+    else await expect(error).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`etapa=${screen}$`));
+    if (screen !== "limpar") {
+      await expect(page.getByRole("textbox")).toBeEnabled();
+      await expect(page.getByRole("textbox")).toHaveValue("Texto preservado.");
+    }
+  });
 }
 
 test("Número divergente descarta o texto e oferece preparar de novo", async ({ page }) => {
@@ -47,7 +122,7 @@ test("Número divergente descarta o texto e oferece preparar de novo", async ({ 
 });
 
 test("Usar o rascunho salva uma única resposta e mantém depois de recarregar", async ({ page }, info) => {
-  const period = info.project.name === "celular" ? "2026-09-07" : "2026-09-14";
+  const period = isolatedPeriod("semana", 2, info);
   let saves = 0;
   await page.route("**/api/rituals/weeks/*", async route => {
     if (route.request().method() === "PUT") saves++;
@@ -63,8 +138,10 @@ test("Usar o rascunho salva uma única resposta e mantém depois de recarregar",
   await expect(page.getByRole("textbox")).toHaveCount(1);
   await expect(page.getByLabel("O que fica desta semana (opcional)")).toBeFocused();
   await page.getByLabel("O que fica desta semana (opcional)").fill("Minha reflexão editada.");
+  const saved = page.waitForResponse(response => response.request().method() === "PUT" && new URL(response.url()).pathname === `/api/rituals/weeks/${period}`);
   await page.getByRole("button", { name: "Salvar texto", exact: true }).click();
   await expect.poll(() => saves).toBe(2);
+  expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(page.getByLabel("O que fica desta semana (opcional)")).toHaveValue("Minha reflexão editada.");
 });
@@ -94,11 +171,16 @@ for (const route of ["/semana?inicio=2026-10-19", "/mes/2026-10/fechamento"]) {
 }
 
 test("Rascunho longo preserva o texto e só consome depois de encurtar e salvar", async ({ page }, info) => {
-  const period = info.project.name === "celular" ? "2026-09-28" : "2026-10-05";
+  const period = isolatedPeriod("semana", 3, info);
   const long = ["Uma reflexão sintética sobre a semana. ".repeat(6), "Outra reflexão sintética. ".repeat(8), "O próximo passo continua disponível. ".repeat(6)];
   let consumed = 0;
+  let releaseUse: (() => void) | undefined;
   await page.route(`**/api/reviews/semana/${period}`, route => route.fulfill({ json: { ...ready, draft: { ...ready.draft, frases: long } } }));
-  await page.route(`**/api/reviews/semana/${period}/use`, route => { consumed++; return route.fulfill({ json: { ...ready, draft: { status: "usado" } } }); });
+  await page.route(`**/api/reviews/semana/${period}/use`, async route => {
+    consumed++;
+    await new Promise<void>(resolve => { releaseUse = resolve; });
+    await route.fulfill({ json: { ...ready, draft: { status: "usado" } } });
+  });
   await page.goto(`/semana?inicio=${period}`);
   await page.getByRole("button", { name: "Usar como ponto de partida" }).click();
   const input = page.getByLabel("O que fica desta semana (opcional)");
@@ -107,7 +189,11 @@ test("Rascunho longo preserva o texto e só consome depois de encurtar e salvar"
   expect(consumed).toBe(0);
   await input.fill("A semana ficou reunida e pude escolher o próximo passo.");
   await page.getByRole("button", { name: "Salvar texto", exact: true }).click();
-  await expect.poll(() => consumed).toBe(1);
+  try {
+    await expect.poll(() => consumed).toBe(1);
+    // O consumo ainda faz parte do salvamento: um clique aqui não pode parecer aceito e se perder.
+    await expect(page.getByRole("button", { name: "Seguir para planejar" })).toBeDisabled();
+  } finally { releaseUse?.(); }
   await page.getByRole("button", { name: "Seguir para planejar" }).click();
   await page.getByRole("button", { name: "Concluir a revisão" }).click();
   await expect(page.getByRole("heading", { name: "A revisão da semana está feita." })).toBeVisible();

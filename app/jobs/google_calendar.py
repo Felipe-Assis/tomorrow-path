@@ -12,7 +12,7 @@ from fastapi import FastAPI
 
 from app.db import get_conn, write_tx
 from app.oauth import GoogleOAuth
-from app.services.time import calendar
+from app.services.time import calendar, google_tasks
 from core.integrations.google_calendar import (
     BLOCKS_SCOPE,
     EVENTS_SCOPE,
@@ -22,6 +22,7 @@ from core.integrations.google_calendar import (
     GoogleCalendar,
     GoogleError,
 )
+from core.integrations.google_tasks import TASKS_SCOPE
 from core.integrations.secrets import Secrets
 
 
@@ -119,18 +120,28 @@ class GoogleRuntime:
                         conn.execute("UPDATE block_calendar SET revocation_pending=0 WHERE id=1")
                     self.access_token = self.expires_at = None
                     self.requires_login = True
-            if extra_scopes is None:
-                with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
-                    current = conn.execute("SELECT scopes FROM calendar_connection").fetchone()
-                    extra_scopes = (
-                        [scope for scope in json.loads(current[0]) if scope in EXTRA_SCOPES]
-                        if current
-                        else []
-                    )
-            extra_scopes = list(dict.fromkeys(extra_scopes))
-            if set(extra_scopes) - set(EXTRA_SCOPES):
+                current = conn.execute("SELECT scopes FROM calendar_connection").fetchone()
+                config = conn.execute(
+                    "SELECT enabled FROM google_tasks_config WHERE id=1"
+                ).fetchone()
+            allowed_extras = {*EXTRA_SCOPES, TASKS_SCOPE}
+            if set(extra_scopes or []) - allowed_extras:
                 raise GoogleError("forbidden")
-            requested = {*SCOPES, *extra_scopes}
+            requested_extras = list(
+                dict.fromkeys(
+                    [
+                        *(
+                            [scope for scope in json.loads(current[0]) if scope in allowed_extras]
+                            if current
+                            else []
+                        ),
+                        *(extra_scopes or []),
+                        *([TASKS_SCOPE] if config and config["enabled"] else []),
+                    ]
+                )
+            )
+            enable_tasks = TASKS_SCOPE in (extra_scopes or []) or bool(config and config["enabled"])
+            requested = {*SCOPES, *requested_extras}
             self.revision += 1
             revision = self.revision
 
@@ -173,6 +184,36 @@ class GoogleRuntime:
                         )
                         if needs_identity and not account_id:
                             raise GoogleError("invalid_response")
+                        try:
+                            tasks_account = (
+                                google_tasks.account_key(client, granted)
+                                if (enable_tasks or config) and TASKS_SCOPE in granted
+                                else None
+                            )
+                        except GoogleError as error:
+                            if error.code == "tasks_identity":
+                                with (
+                                    closing(get_conn(self.app.state.settings.app_db_path)) as conn,
+                                    write_tx(conn),
+                                ):
+                                    saved = conn.execute(
+                                        "UPDATE google_tasks_config SET last_error_code=? "
+                                        "WHERE id=1",
+                                        (error.code,),
+                                    )
+                                    if not saved.rowcount:
+                                        conn.execute(
+                                            "UPDATE calendar_connection SET last_error_code=? "
+                                            "WHERE id=1",
+                                            (error.code,),
+                                        )
+                            raise
+                        if config and TASKS_SCOPE not in granted and LIST_SCOPE in granted:
+                            try:
+                                tasks_account = google_tasks.account_key(client, granted)
+                            except GoogleError:
+                                # Sem Tasks, identidade incerta descarta só o resumo, não Agenda.
+                                pass
                         previous = configured.refresh_token
                         try:
                             with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
@@ -194,6 +235,9 @@ class GoogleRuntime:
                                 closing(get_conn(self.app.state.settings.app_db_path)) as conn,
                                 write_tx(conn),
                             ):
+                                previous_tasks = conn.execute(
+                                    "SELECT * FROM google_tasks_config WHERE id=1"
+                                ).fetchone()
                                 old_blocks = conn.execute(
                                     "SELECT account_id FROM block_calendar WHERE id=1"
                                 ).fetchone()
@@ -220,6 +264,28 @@ class GoogleRuntime:
                                         "(id,connection_id,enabled,account_id)"
                                         " VALUES(1,1,?,?)",
                                         (BLOCKS_SCOPE in granted, account_id),
+                                    )
+                                conn.execute("DELETE FROM google_tasks_config")
+                                if tasks_account:
+                                    summary = (
+                                        (
+                                            previous_tasks["last_success_at"],
+                                            previous_tasks["new_count"],
+                                            previous_tasks["existing_count"],
+                                        )
+                                        if previous_tasks
+                                        and previous_tasks["account_key"] == tasks_account
+                                        else (None, 0, 0)
+                                    )
+                                    conn.execute(
+                                        "INSERT INTO google_tasks_config"
+                                        "(id,connection_id,account_key,enabled,last_success_at,"
+                                        "new_count,existing_count) VALUES(1,1,?,?,?,?,?)",
+                                        (
+                                            tasks_account,
+                                            int(enable_tasks and TASKS_SCOPE in granted),
+                                            *summary,
+                                        ),
                                     )
                                 conn.execute(
                                     "UPDATE integration_state SET status='atrasada',"
@@ -265,7 +331,7 @@ class GoogleRuntime:
                 cid = self.vault.get("google.client_id")
                 if not cid or not self.configured():
                     raise GoogleError("not_configured")
-                return flow.start(cid, extra_scopes=extra_scopes)
+                return flow.start(cid, extra_scopes=requested_extras)
             except GoogleError:
                 raise
             except Exception:

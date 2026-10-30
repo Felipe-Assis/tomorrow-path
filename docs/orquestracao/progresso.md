@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**65 de 77 WPs integrados.** A 1.11 e a 2.1 entraram antecipadas, sem o Tailscale e a conta Google reais; os outros 12 dependem do dono ou estão em andamento (ver `pendencias-do-dono.md`).
+**67 de 77 WPs integrados.** A 1.11, a 2.1, a 2.6 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais; os outros 10 dependem do dono ou estão em andamento (ver `pendencias-do-dono.md`).
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -40,7 +40,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 2.3 | 2 | Cálculo de capacidade do dia | Fable | Fable | integrado |
 | 2.4 | 2 | Hábitos com força e pausa | Opus | Fable | integrado |
 | 2.5 | 2 | Hoje: plano, encerramento e volta | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
-| 2.6 | 2 | Fila offline e PWA completa | — | — | a fazer |
+| 2.6 | 2 | Fila offline e PWA completa | Astra high; correções Sol xhigh | três rodadas: código e tela (Terra high), segurança (Sol xhigh) | integrado sem o Tailscale real; telas /m, fila offline e sincronização com o PC vencendo |
 | 2.7 | 2 | Semana: revisão guiada | Opus; correção Astra | Astra (código) + Opus (design) | integrado |
 | 2.8 | 2 | Release 0.2 | — | — | a fazer |
 | 2.9 | 2 | Clima pelo backend (Open-Meteo, reserva MET Norway) | Astra | Astra | integrado |
@@ -74,7 +74,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | X-3 | Depois | Passos e frequência cardíaca de repouso | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-4 | Depois | Ferramentas MCP de proposta | Sol; correção Sol | Astra (código e segurança) + Opus (tela) | integrado |
 | X-5 | Depois | Rascunho por fatura importada | Sonnet; correção Sonnet; tela Opus | Sol (código) + Opus (tela) | integrado |
-| X-6 | Depois | Importar Google Tasks | — | — | a fazer |
+| X-6 | Depois | Importar Google Tasks | Sol high; correções Sol xhigh | três rodadas: código e tela (Terra high), segurança (Sol xhigh) | integrado com a API simulada; falta a conta Google real |
 | X-7 | Depois | LLM local para sugerir categoria do que sobrou | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-8 | Depois | Importar CSV do Letterboxd, IMDb ou Trakt | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
 | X-9 | Depois | Last.fm | Sonnet; correção Sonnet | Sol (código) + Opus (tela) | integrado |
