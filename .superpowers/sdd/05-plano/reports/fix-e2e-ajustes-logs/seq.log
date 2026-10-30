@@ -1,0 +1,88 @@
+[WebServer] INFO:     Started server process [59788]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 40 tests using 2 workers
+
+  ok  1 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (1.3s)
+  ok  2 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.3s)
+  ok  3 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (839ms)
+  ok  4 [desktop] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.3s)
+  ok  5 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (758ms)
+  ok  7 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (699ms)
+  ok  6 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.0s)
+  ok  8 [desktop] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.3s)
+  ok  9 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (797ms)
+  ok 10 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (699ms)
+  ok 11 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.1s)
+  ok 12 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (811ms)
+  ok 13 [desktop] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.3s)
+  ok 14 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (734ms)
+  ok 15 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (873ms)
+  ok 16 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.1s)
+  ok 17 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (693ms)
+  ok 18 [desktop] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  ok 19 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (964ms)
+  ok 20 [desktop] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.3s)
+  ok 21 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (767ms)
+  ok 22 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (587ms)
+  ok 23 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (956ms)
+  ok 24 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (804ms)
+  ok 25 [celular] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  ok 26 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (679ms)
+  ok 28 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (705ms)
+  ok 27 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.0s)
+  ok 29 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (682ms)
+  ok 30 [celular] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.2s)
+SEQ ["btn p=false k=undefined","html p=false k=off","html p=false k=undefined","btn p=true k=undefined"]
+  x  31 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (934ms)
+  ok 32 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (792ms)
+  ok 34 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (718ms)
+  ok 33 [celular] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  ok 35 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (874ms)
+  ok 36 [celular] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (1.3s)
+  ok 37 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (751ms)
+  ok 38 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (665ms)
+  ok 39 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (968ms)
+  ok 40 [celular] › e2e\ajustes.spec.ts:324:1 › preferências persistem mesmo com localStorage bloqueado (992ms)
+
+
+  1) [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "aria-pressed=false data-keys=undefined",
+    + ]
+
+      319 |   }
+      320 |   const g = await page.evaluate(() => (window as unknown as { gaps: string[] }).gaps); if (g.length) console.log("SEQ " + JSON.stringify(await page.evaluate(() => (window as any).seq)));
+    > 321 |   expect(g).toEqual([]);
+          |             ^
+      322 | });
+      323 |
+      324 | test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\ajustes.spec.ts:321:13
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+  39 passed (36.6s)

@@ -1,0 +1,79 @@
+[WebServer] INFO:     Started server process [30928]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 30 tests using 2 workers
+
+  ok  1 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (1.6s)
+  ok  2 [desktop] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (2.3s)
+  ok  3 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (1.1s)
+  ok  4 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (1.1s)
+  ok  6 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (842ms)
+  ok  7 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (855ms)
+  ok  8 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (717ms)
+  ok  9 [desktop] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  x   5 [desktop] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (6.5s)
+  ok 10 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (857ms)
+  ok 12 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (936ms)
+  ok 11 [desktop] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.7s)
+  ok 13 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (887ms)
+  ok 15 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (989ms)
+  ok 14 [desktop] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.7s)
+  ok 16 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (897ms)
+  ok 18 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (771ms)
+  ok 17 [celular] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.6s)
+  ok 19 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (849ms)
+  ok 21 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (764ms)
+  ok 20 [celular] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.6s)
+  ok 22 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (981ms)
+  ok 24 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (734ms)
+  ok 23 [celular] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.6s)
+  ok 25 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (834ms)
+  ok 27 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (724ms)
+  ok 26 [celular] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  ok 28 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (1.1s)
+  ok 30 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (778ms)
+  ok 29 [celular] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado (1.5s)
+
+
+  1) [desktop] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado 
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /\/semana$/
+    Received string:  "http://127.0.0.1:8807/ajustes"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        13 × locator resolved to <html lang="pt-BR" data-nav="full" data-theme="dark" data-nav-side="left">…</html>
+           - unexpected value "http://127.0.0.1:8807/ajustes"
+
+
+      295 |   await expect(keys).toHaveAttribute("aria-pressed", "true");
+      296 |   await page.keyboard.press("2");
+    > 297 |   await expect(page).toHaveURL(/\/semana$/);
+          |                      ^
+      298 | });
+      299 |
+      300 | test("reserva usa centavos e exportação baixa o arquivo", async ({ page }) => {
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\ajustes.spec.ts:297:22
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-preferências-persi-c6f43--com-localStorage-bloqueado-desktop-repeat1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-preferências-persi-c6f43--com-localStorage-bloqueado-desktop-repeat1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-preferências-persi-c6f43--com-localStorage-bloqueado-desktop-repeat1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-preferências-persi-c6f43--com-localStorage-bloqueado-desktop-repeat1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [desktop] › e2e\ajustes.spec.ts:281:1 › preferências persistem mesmo com localStorage bloqueado 
+  29 passed (44.4s)

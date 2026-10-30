@@ -1,0 +1,169 @@
+[WebServer] INFO:     Started server process [17816]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 80 tests using 2 workers
+
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok  2 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (1.2s)
+  ok  1 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (1.3s)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok  3 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (1.0s)
+  ok  4 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (982ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok  5 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (888ms)
+  ok  6 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (889ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok  8 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (853ms)
+  ok  7 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (898ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok  9 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (1.0s)
+  ok 10 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (1.0s)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 11 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (934ms)
+  ok 12 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (946ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 13 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (912ms)
+  ok 14 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (892ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 16 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (875ms)
+  ok 15 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (893ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 17 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (842ms)
+  ok 18 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (936ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 19 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (936ms)
+  ok 20 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (895ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 21 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (848ms)
+  ok 22 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (834ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 24 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (843ms)
+  ok 23 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (876ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 25 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (864ms)
+  ok 26 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (867ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 28 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (784ms)
+  ok 27 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (847ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 29 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (878ms)
+  ok 30 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (872ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 31 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (826ms)
+  ok 32 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (848ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 33 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (839ms)
+  ok 34 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (865ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 35 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (869ms)
+  ok 36 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (881ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 37 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (858ms)
+  ok 38 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (868ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 39 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (811ms)
+  ok 40 [desktop] › e2e\zz-gap.spec.ts:3:1 › gap (822ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 41 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (735ms)
+  ok 42 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (730ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 44 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (827ms)
+  ok 43 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (841ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 46 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (792ms)
+  ok 45 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (840ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 48 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (757ms)
+  ok 47 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (769ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 50 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (750ms)
+  ok 49 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (778ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 51 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (777ms)
+  ok 52 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (772ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 54 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (809ms)
+  ok 53 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (806ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 56 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (757ms)
+  ok 55 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (783ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 57 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (808ms)
+  ok 58 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (804ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 59 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (806ms)
+  ok 60 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (809ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 61 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (761ms)
+  ok 62 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (752ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 63 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (799ms)
+  ok 64 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (811ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 65 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (776ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 66 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (767ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 67 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (828ms)
+  ok 68 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (791ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 70 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (812ms)
+  ok 69 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (854ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 71 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (769ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 72 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (774ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 73 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (798ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 74 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (881ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 75 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (851ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 76 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (828ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 77 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (825ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 78 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (798ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 79 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (801ms)
+SEQ ["btn p=false k=off","html p=false k=off","btn p=true k=undefined","html p=true k=undefined"]
+  ok 80 [celular] › e2e\zz-gap.spec.ts:3:1 › gap (810ms)
+
+  80 passed (1.4m)

@@ -1,0 +1,718 @@
+[WebServer] INFO:     Started server process [62336]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 30 tests using 2 workers
+
+  ok  2 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (2.1s)
+  x   1 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (2.5s)
+  ok  3 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.4s)
+  ok  5 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.2s)
+  ok  6 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.6s)
+FALHOU desktop r3
+31148 GET 200 keys=false rev=7 req=
+31411 PATCH 409 keys=undefined rev=undefined req={"keyboard_shortcuts":true,"expected_revision":7}
+31438 GET 200 keys=true rev=8 req=
+31514 PATCH 200 keys=true rev=9 req={"theme":"dark","expected_revision":8}
+31771 GET 200 keys=true rev=9 req=
+31829 GET 200 keys=true rev=9 req=
+  x   4 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (6.2s)
+  x   7 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.8s)
+  ok  9 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.4s)
+FALHOU desktop r7
+39075 GET 200 keys=false rev=17 req=
+39311 PATCH 200 keys=true rev=18 req={"keyboard_shortcuts":true,"expected_revision":17}
+39440 PATCH 200 keys=undefined rev=undefined req={"theme":"dark","expected_revision":18}
+39670 GET 200 keys=true rev=19 req=
+39699 GET 200 keys=true rev=19 req=
+  x   8 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (6.3s)
+  ok 10 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.4s)
+  ok 11 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.6s)
+FALHOU desktop r11
+47379 GET 200 keys=false rev=26 req=
+47635 PATCH 409 keys=undefined rev=undefined req={"keyboard_shortcuts":true,"expected_revision":26}
+47672 GET 200 keys=false rev=27 req=
+47765 PATCH 200 keys=false rev=28 req={"theme":"dark","expected_revision":27}
+48024 GET 200 keys=false rev=28 req=
+48085 GET 200 keys=true rev=29 req=
+48214 PATCH 200 keys=false rev=30 req={"keyboard_shortcuts":false,"expected_revision":29}
+  x  12 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (6.6s)
+FALHOU desktop r12
+49951 GET 200 keys=false rev=30 req=
+50072 GET 200 keys=false rev=30 req=
+50188 PATCH 200 keys=true rev=31 req={"keyboard_shortcuts":true,"expected_revision":30}
+  x  13 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (5.9s)
+  ok 14 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.4s)
+  x  16 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.7s)
+  ok 17 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.3s)
+FALHOU desktop r14
+57688 GET 200 keys=true rev=34 req=
+57819 GET 200 keys=true rev=34 req=
+58088 PATCH 200 keys=false rev=35 req={"keyboard_shortcuts":false,"expected_revision":34}
+58355 PATCH 200 keys=undefined rev=undefined req={"theme":"dark","expected_revision":35}
+58582 GET 200 keys=false rev=36 req=
+58755 PATCH 409 keys=undefined rev=undefined req={"keyboard_shortcuts":true,"expected_revision":36}
+58784 GET 200 keys=false rev=37 req=
+  x  15 [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (7.0s)
+  ok 18 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.4s)
+  x  19 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.6s)
+  ok 21 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.2s)
+FALHOU celular r4
+67026 GET 200 keys=false rev=46 req=
+67220 PATCH 200 keys=true rev=47 req={"keyboard_shortcuts":true,"expected_revision":46}
+  x  20 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (6.0s)
+  ok 22 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.4s)
+FALHOU celular r7
+74438 GET 200 keys=true rev=53 req=
+74553 GET 200 keys=true rev=53 req=
+75404 PATCH 200 keys=false rev=54 req={"keyboard_shortcuts":false,"expected_revision":53}
+76135 GET 200 keys=false rev=54 req=
+77263 GET 200 keys=false rev=55 req=
+77263 PATCH 409 keys=undefined rev=undefined req={"keyboard_shortcuts":true,"expected_revision":54}
+77302 GET 200 keys=false rev=55 req=
+  x  23 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (7.5s)
+FALHOU celular r8
+74584 GET 200 keys=true rev=53 req=
+74691 GET 200 keys=true rev=53 req=
+76058 PATCH 409 keys=undefined rev=undefined req={"keyboard_shortcuts":false,"expected_revision":53}
+76099 GET 200 keys=false rev=54 req=
+77274 GET 200 keys=false rev=54 req=
+77593 PATCH 409 keys=undefined rev=undefined req={"keyboard_shortcuts":true,"expected_revision":54}
+77615 GET 200 keys=false rev=55 req=
+  x  24 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (8.8s)
+  ok 26 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.3s)
+  ok 27 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.2s)
+FALHOU celular r9
+83454 GET 200 keys=false rev=55 req=
+83471 GET 200 keys=false rev=55 req=
+83630 PATCH 200 keys=true rev=56 req={"keyboard_shortcuts":true,"expected_revision":55}
+  x  25 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (5.8s)
+  ok 28 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.3s)
+  ok 29 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.4s)
+  ok 30 [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 (1.3s)
+
+
+  1) [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 4
+
+    - Array []
+    + Array [
+    +   "console.error",
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-desktop\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "false"
+    Received: "true"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        12 × locator resolved to <button type="button" aria-pressed="true" class="button button--secondary">…</button>
+           - unexpected value "true"
+
+
+      16 |     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      17 |     await page.reload();
+    > 18 |     await expect(keys).toHaveAttribute("aria-pressed", "false");
+         |                        ^
+      19 |     await page.keyboard.press("2");
+      20 |     await expect(page).toHaveURL(/\/ajustes$/);
+      21 |     await keys.click();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:18:24
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat3\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-desktop-repeat3\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat3\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-desktop-repeat3\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat6\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-desktop-repeat6\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat6\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-desktop-repeat6\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "false"
+    Received: "true"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        13 × locator resolved to <button type="button" aria-pressed="true" class="button button--secondary">…</button>
+           - unexpected value "true"
+
+
+      16 |     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      17 |     await page.reload();
+    > 18 |     await expect(keys).toHaveAttribute("aria-pressed", "false");
+         |                        ^
+      19 |     await page.keyboard.press("2");
+      20 |     await expect(page).toHaveURL(/\/ajustes$/);
+      21 |     await keys.click();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:18:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat7\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-desktop-repeat7\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat7\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-desktop-repeat7\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "true"
+    Received: "false"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        13 × locator resolved to <button type="button" aria-pressed="false" class="button button--secondary">…</button>
+           - unexpected value "false"
+
+
+      20 |     await expect(page).toHaveURL(/\/ajustes$/);
+      21 |     await keys.click();
+    > 22 |     await expect(keys).toHaveAttribute("aria-pressed", "true");
+         |                        ^
+      23 |     await page.keyboard.press("2");
+      24 |     await expect(page).toHaveURL(/\/semana$/, { timeout: 2000 });
+      25 |   } catch (e) { console.log(`FALHOU ${info.project.name} r${info.repeatEachIndex}\n` + log.join("\n")); throw e; }
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:22:24
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat11\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-desktop-repeat11\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat11\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-desktop-repeat11\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "false"
+    Received: "true"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        14 × locator resolved to <button type="button" aria-pressed="true" class="button button--secondary">…</button>
+           - unexpected value "true"
+
+
+      12 |     const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
+      13 |     await keys.click();
+    > 14 |     await expect(keys).toHaveAttribute("aria-pressed", "false");
+         |                        ^
+      15 |     await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: "Noite", exact: true }).click();
+      16 |     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      17 |     await page.reload();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:14:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat12\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-desktop-repeat12\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat12\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-desktop-repeat12\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "true"
+    Received: "false"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        14 × locator resolved to <button type="button" aria-pressed="false" class="button button--secondary">…</button>
+           - unexpected value "false"
+
+
+      20 |     await expect(page).toHaveURL(/\/ajustes$/);
+      21 |     await keys.click();
+    > 22 |     await expect(keys).toHaveAttribute("aria-pressed", "true");
+         |                        ^
+      23 |     await page.keyboard.press("2");
+      24 |     await expect(page).toHaveURL(/\/semana$/, { timeout: 2000 });
+      25 |   } catch (e) { console.log(`FALHOU ${info.project.name} r${info.repeatEachIndex}\n` + log.join("\n")); throw e; }
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:22:24
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat14\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-desktop-repeat14\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-desktop-repeat14\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-desktop-repeat14\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-celular\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-celular\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ──────────────────────────────────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat3\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-celular-repeat3\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat3\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-celular-repeat3\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ─────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "false"
+    Received: "true"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        14 × locator resolved to <button type="button" aria-pressed="true" class="button button--secondary">…</button>
+           - unexpected value "true"
+
+
+      12 |     const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
+      13 |     await keys.click();
+    > 14 |     await expect(keys).toHaveAttribute("aria-pressed", "false");
+         |                        ^
+      15 |     await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: "Noite", exact: true }).click();
+      16 |     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      17 |     await page.reload();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:14:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat4\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-celular-repeat4\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat4\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-celular-repeat4\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ─────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "true"
+    Received: "false"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        6 × locator resolved to <button disabled type="button" aria-pressed="false" class="button button--secondary">…</button>
+          - unexpected value "false"
+        8 × locator resolved to <button type="button" aria-pressed="false" class="button button--secondary">…</button>
+          - unexpected value "false"
+
+
+      20 |     await expect(page).toHaveURL(/\/ajustes$/);
+      21 |     await keys.click();
+    > 22 |     await expect(keys).toHaveAttribute("aria-pressed", "true");
+         |                        ^
+      23 |     await page.keyboard.press("2");
+      24 |     await expect(page).toHaveURL(/\/semana$/, { timeout: 2000 });
+      25 |   } catch (e) { console.log(`FALHOU ${info.project.name} r${info.repeatEachIndex}\n` + log.join("\n")); throw e; }
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:22:24
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat7\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-celular-repeat7\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat7\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-celular-repeat7\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ─────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "true"
+    Received: "false"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        14 × locator resolved to <button type="button" aria-pressed="false" class="button button--secondary">…</button>
+           - unexpected value "false"
+
+
+      20 |     await expect(page).toHaveURL(/\/ajustes$/);
+      21 |     await keys.click();
+    > 22 |     await expect(keys).toHaveAttribute("aria-pressed", "true");
+         |                        ^
+      23 |     await page.keyboard.press("2");
+      24 |     await expect(page).toHaveURL(/\/semana$/, { timeout: 2000 });
+      25 |   } catch (e) { console.log(`FALHOU ${info.project.name} r${info.repeatEachIndex}\n` + log.join("\n")); throw e; }
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:22:24
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 4
+
+    - Array []
+    + Array [
+    +   "console.error",
+    +   "console.error",
+    + ]
+
+       at fixtures.ts:22
+
+      20 |     });
+      21 |     await use();
+    > 22 |     expect(violations).toEqual([]);
+         |                        ^
+      23 |   }, { auto: true }],
+      24 | });
+      25 | export { expect };
+        at Object.base.extend.guard.auto (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\fixtures.ts:22:24)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat8\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-celular-repeat8\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat8\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-celular-repeat8\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13) [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ─────────────────────────────────────────
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByRole('button', { name: 'Atalho de uma tecla' })
+    Expected: "false"
+    Received: "true"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Atalho de uma tecla' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Atalho de uma tecla' })
+        14 × locator resolved to <button type="button" aria-pressed="true" class="button button--secondary">…</button>
+           - unexpected value "true"
+
+
+      12 |     const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
+      13 |     await keys.click();
+    > 14 |     await expect(keys).toHaveAttribute("aria-pressed", "false");
+         |                        ^
+      15 |     await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: "Noite", exact: true }).click();
+      16 |     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      17 |     await page.reload();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\zz-scratch.spec.ts:14:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat9\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\zz-scratch-scratch-281-celular-repeat9\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\zz-scratch-scratch-281-celular-repeat9\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\zz-scratch-scratch-281-celular-repeat9\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13 failed
+    [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [desktop] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+    [celular] › e2e\zz-scratch.spec.ts:2:1 › scratch 281 ───────────────────────────────────────────
+  17 passed (2.4m)

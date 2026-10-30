@@ -1,0 +1,39 @@
+[WebServer] INFO:     Started server process [20204]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 30 tests using 2 workers
+
+  ok  1 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (1.3s)
+  ok  2 [desktop] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.8s)
+  ok  3 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (833ms)
+  ok  4 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (782ms)
+  ok  6 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (744ms)
+  ok  5 [desktop] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.5s)
+  ok  7 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (810ms)
+  ok  9 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (746ms)
+  ok  8 [desktop] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.5s)
+  ok 10 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (883ms)
+  ok 12 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (757ms)
+  ok 11 [desktop] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.6s)
+  ok 13 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (958ms)
+  ok 15 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (873ms)
+  ok 14 [desktop] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.6s)
+  ok 16 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (757ms)
+  ok 18 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (699ms)
+  ok 17 [celular] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  ok 19 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (685ms)
+  ok 21 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (701ms)
+  ok 20 [celular] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  ok 22 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (865ms)
+  ok 24 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (734ms)
+  ok 23 [celular] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.4s)
+  ok 25 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (838ms)
+  ok 27 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (781ms)
+  ok 26 [celular] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.5s)
+  ok 28 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (697ms)
+  ok 30 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado (659ms)
+  ok 29 [celular] › e2e\ajustes.spec.ts:282:1 › preferências persistem mesmo com localStorage bloqueado (1.2s)
+
+  30 passed (32.8s)

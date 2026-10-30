@@ -1,0 +1,129 @@
+[WebServer] INFO:     Started server process [53152]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 10 tests using 2 workers
+
+  ok  2 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.5s)
+  ok  1 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.6s)
+  x   3 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.3s)
+  x   4 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.3s)
+  ok  5 [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (985ms)
+  ok  6 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (984ms)
+  ok  7 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.0s)
+  x   8 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.0s)
+  ok  9 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (1.0s)
+  ok 10 [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda (912ms)
+
+
+  1) [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "aria-pressed=false data-keys=undefined",
+    + ]
+
+      314 |     await expect(keys).toHaveAttribute("aria-pressed", pressed);
+      315 |   }
+    > 316 |   expect(await page.evaluate(() => (window as unknown as { gaps: string[] }).gaps)).toEqual([]);
+          |                                                                                     ^
+      317 | });
+      318 |
+      319 | test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\ajustes.spec.ts:316:85
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "aria-pressed=false data-keys=undefined",
+    + ]
+
+      314 |     await expect(keys).toHaveAttribute("aria-pressed", pressed);
+      315 |   }
+    > 316 |   expect(await page.evaluate(() => (window as unknown as { gaps: string[] }).gaps)).toEqual([]);
+          |                                                                                     ^
+      317 | });
+      318 |
+      319 | test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\ajustes.spec.ts:316:85
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat3\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat3\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat3\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-desktop-repeat3\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "aria-pressed=false data-keys=undefined",
+    + ]
+
+      314 |     await expect(keys).toHaveAttribute("aria-pressed", pressed);
+      315 |   }
+    > 316 |   expect(await page.evaluate(() => (window as unknown as { gaps: string[] }).gaps)).toEqual([]);
+          |                                                                                     ^
+      317 | });
+      318 |
+      319 | test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\ajustes.spec.ts:316:85
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ajustes-atalho-de-uma-tecl-b378d-nstante-em-que-o-botão-muda-celular-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+    [desktop] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+    [celular] › e2e\ajustes.spec.ts:298:1 › atalho de uma tecla vale no mesmo instante em que o botão muda 
+  7 passed (17.5s)

@@ -1,0 +1,860 @@
+[WebServer] INFO:     Started server process [11092]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 174 tests using 2 workers
+
+  ok   2 [desktop] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (4.5s)
+  ok   3 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (495ms)
+  ok   4 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (563ms)
+  ok   5 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (545ms)
+  ok   6 [desktop] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (526ms)
+  ok   7 [desktop] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido (446ms)
+  ok   8 [desktop] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura (533ms)
+  ok   9 [desktop] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (437ms)
+  ok  10 [desktop] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (523ms)
+  ok  11 [desktop] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico (655ms)
+  ok  12 [desktop] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (436ms)
+  x   13 [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha (6.2s)
+  ok  14 [desktop] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (608ms)
+  ok  15 [desktop] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (549ms)
+  ok  16 [desktop] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (543ms)
+  ok   1 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) (19.7s)
+  ok  18 [desktop] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (4.2s)
+  ok  19 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (558ms)
+  ok  20 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (506ms)
+  ok  21 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (497ms)
+  ok  22 [desktop] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (504ms)
+  ok  23 [desktop] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido (453ms)
+  ok  24 [desktop] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura (487ms)
+  ok  25 [desktop] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (381ms)
+  ok  26 [desktop] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (514ms)
+  ok  27 [desktop] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico (621ms)
+  x   17 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) (9.3s)
+  ok  28 [desktop] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (487ms)
+  x   29 [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha (883ms)
+  ok  30 [desktop] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (794ms)
+  ok  31 [desktop] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (519ms)
+  ok  33 [desktop] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra inferior no celular (618ms)
+  ok  32 [desktop] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (659ms)
+  ok  34 [desktop] › e2e\shell.spec.ts:127:1 › atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto (741ms)
+  ok  35 [desktop] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (635ms)
+  ok  36 [desktop] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (538ms)
+  ok  37 [desktop] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (625ms)
+  ok  38 [desktop] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema (1.0s)
+  ok  40 [desktop] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado (WCAG 2.4.3, 4.1.3) (938ms)
+  ok  41 [desktop] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17) (630ms)
+  ok  42 [desktop] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER §5.1) (665ms)
+  ok  43 [desktop] › e2e\shell.spec.ts:215:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1) (446ms)
+  ok  44 [desktop] › e2e\shell.spec.ts:224:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4) (1.1s)
+  ok  45 [desktop] › e2e\shell.spec.ts:244:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar (459ms)
+  ok  46 [desktop] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (3.7s)
+  x   39 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) (9.8s)
+  ok  47 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (490ms)
+  ok  48 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (528ms)
+  ok  49 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (610ms)
+  ok  51 [desktop] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (601ms)
+  ok  52 [desktop] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido (472ms)
+  ok  53 [desktop] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura (543ms)
+  ok  54 [desktop] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (481ms)
+  ok  55 [desktop] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (539ms)
+  ok  56 [desktop] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico (591ms)
+  ok  57 [desktop] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (465ms)
+  x   58 [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha (723ms)
+  ok  59 [desktop] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (574ms)
+  ok  60 [desktop] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (496ms)
+  ok  61 [desktop] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (475ms)
+  x   50 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) (9.3s)
+  ok  63 [desktop] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (770ms)
+  ok  64 [desktop] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (423ms)
+  ok  65 [desktop] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra inferior no celular (581ms)
+  ok  66 [desktop] › e2e\shell.spec.ts:127:1 › atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto (530ms)
+  ok  67 [desktop] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (471ms)
+[WebServer] Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+[WebServer] handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+[WebServer] Traceback (most recent call last):
+[WebServer]   File "c:\python312\Lib\asyncio\events.py", line 84, in _run
+[WebServer]     self._context.run(self._callback, *self._args)
+[WebServer]   File "c:\python312\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+[WebServer]     self._sock.shutdown(socket.SHUT_RDWR)
+[WebServer] ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+[WebServer] Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+[WebServer] handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+[WebServer] Traceback (most recent call last):
+[WebServer]   File "c:\python312\Lib\asyncio\events.py", line 84, in _run
+[WebServer]     self._context.run(self._callback, *self._args)
+[WebServer]   File "c:\python312\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+[WebServer]     self._sock.shutdown(socket.SHUT_RDWR)
+[WebServer] ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+  ok  68 [desktop] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema (1.0s)
+  ok  69 [desktop] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado (WCAG 2.4.3, 4.1.3) (813ms)
+  ok  70 [desktop] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17) (535ms)
+  ok  71 [desktop] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER §5.1) (624ms)
+  x   62 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) (9.0s)
+  ok  72 [desktop] › e2e\shell.spec.ts:215:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1) (495ms)
+  ok  73 [desktop] › e2e\shell.spec.ts:224:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4) (1.0s)
+  ok  75 [desktop] › e2e\shell.spec.ts:244:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar (557ms)
+  ok  76 [celular] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (6.6s)
+  ok  77 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (636ms)
+  ok  78 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (1.1s)
+  ok  79 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (819ms)
+  ok  80 [celular] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (685ms)
+  ok  81 [celular] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido (526ms)
+  x   74 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) (12.0s)
+  ok  82 [celular] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura (517ms)
+  ok  83 [celular] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (416ms)
+  ok  84 [celular] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (562ms)
+  ok  85 [desktop] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (803ms)
+  ok  86 [celular] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico (659ms)
+  ok  87 [desktop] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (510ms)
+  ok  88 [celular] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (500ms)
+  ok  89 [desktop] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra inferior no celular (661ms)
+  ok  91 [desktop] › e2e\shell.spec.ts:127:1 › atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto (667ms)
+  ok  92 [desktop] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (433ms)
+  ok  93 [desktop] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema (698ms)
+  ok  94 [desktop] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado (WCAG 2.4.3, 4.1.3) (718ms)
+  ok  95 [desktop] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17) (488ms)
+  ok  96 [desktop] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER §5.1) (504ms)
+  ok  97 [desktop] › e2e\shell.spec.ts:215:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1) (371ms)
+  ok  98 [desktop] › e2e\shell.spec.ts:224:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4) (914ms)
+  ok  99 [desktop] › e2e\shell.spec.ts:244:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar (491ms)
+  x   90 [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha (6.3s)
+  ok 101 [celular] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (573ms)
+  ok 102 [celular] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (567ms)
+  ok 103 [celular] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (646ms)
+  ok 104 [celular] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (4.1s)
+  ok 105 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (651ms)
+  ok 106 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (546ms)
+  ok 107 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (592ms)
+  x  100 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) (9.5s)
+  ok 108 [celular] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (530ms)
+  ok 109 [celular] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido (380ms)
+  ok 110 [celular] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura (463ms)
+  ok 112 [celular] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (417ms)
+  ok 113 [celular] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (542ms)
+  ok 114 [celular] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico (686ms)
+  ok 115 [celular] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (490ms)
+  x  116 [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha (826ms)
+  ok 117 [celular] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (537ms)
+  ok 118 [celular] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (481ms)
+  ok 119 [celular] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (475ms)
+  x  111 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) (9.4s)
+  ok 121 [celular] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (741ms)
+  ok 122 [celular] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (391ms)
+  ok 123 [celular] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra inferior no celular (343ms)
+  ok 124 [celular] › e2e\shell.spec.ts:127:1 › atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto (525ms)
+  ok 125 [celular] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (422ms)
+  -  126 [celular] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema
+  ok 127 [celular] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado (WCAG 2.4.3, 4.1.3) (679ms)
+  ok 128 [celular] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17) (495ms)
+  -  129 [celular] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER §5.1)
+  x  120 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) (8.7s)
+  ok 130 [celular] › e2e\shell.spec.ts:215:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1) (424ms)
+  ok 131 [celular] › e2e\shell.spec.ts:224:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4) (923ms)
+  ok 133 [celular] › e2e\shell.spec.ts:244:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar (510ms)
+  ok 134 [celular] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (3.8s)
+  ok 135 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (474ms)
+  ok 136 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (588ms)
+  ok 137 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (612ms)
+  ok 138 [celular] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (500ms)
+  ok 139 [celular] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido (403ms)
+  ok 140 [celular] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura (519ms)
+  ok 141 [celular] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (349ms)
+  x  132 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) (9.1s)
+  ok 142 [celular] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (439ms)
+  ok 143 [celular] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico (616ms)
+  ok 144 [celular] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (423ms)
+  ok 145 [celular] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (795ms)
+  x  146 [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha (990ms)
+  ok 147 [celular] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (463ms)
+  ok 148 [celular] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra inferior no celular (416ms)
+  ok 149 [celular] › e2e\shell.spec.ts:127:1 › atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto (642ms)
+  ok 151 [celular] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (380ms)
+  ok 150 [celular] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (649ms)
+  -  152 [celular] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema
+  ok 153 [celular] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (601ms)
+  ok 154 [celular] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado (WCAG 2.4.3, 4.1.3) (830ms)
+  ok 155 [celular] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (634ms)
+  ok 156 [celular] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17) (495ms)
+  -  158 [celular] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER §5.1)
+  ok 159 [celular] › e2e\shell.spec.ts:215:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1) (387ms)
+  ok 160 [celular] › e2e\shell.spec.ts:224:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4) (960ms)
+  ok 161 [celular] › e2e\shell.spec.ts:244:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar (493ms)
+  x  157 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) (9.0s)
+  x  162 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) (8.7s)
+  ok 163 [celular] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (784ms)
+  ok 164 [celular] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (510ms)
+  ok 165 [celular] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra inferior no celular (411ms)
+  ok 166 [celular] › e2e\shell.spec.ts:127:1 › atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto (553ms)
+  ok 167 [celular] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (354ms)
+  -  168 [celular] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema
+  ok 169 [celular] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado (WCAG 2.4.3, 4.1.3) (720ms)
+  ok 170 [celular] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17) (506ms)
+  -  171 [celular] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER §5.1)
+  ok 172 [celular] › e2e\shell.spec.ts:215:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro (MASTER §5.1) (391ms)
+  ok 173 [celular] › e2e\shell.spec.ts:224:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4) (980ms)
+  ok 174 [celular] › e2e\shell.spec.ts:244:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar (434ms)
+
+
+  1) [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('button', { name: 'Editar Luz sintética desktop' })
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('button', { name: 'Editar Luz sintética desktop' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Editar Luz sintética desktop' })
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      192 |   await dialog.getByRole("button", { name: "Desativar conta" }).click();
+      193 |   await expect(dialog).toBeHidden();
+    > 194 |   await expect(page.getByRole("button", { name: `Editar ${billName}` })).toHaveCount(0);
+          |                                                                          ^
+      195 |   await expect(page.getByRole("button", { name: "Adicionar conta fixa" })).toBeFocused();
+      196 | });
+      197 |
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\calendario.spec.ts:194:74
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+
+    Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Editar Luz sintética desktop' }) resolved to 2 elements:
+        1) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética desktop">Editar</button> aka getByRole('listitem').filter({ hasText: '/10 · Luz sintética desktopR$ 290,00 · A pagarEditar' }).getByLabel('Editar Luz sintética desktop')
+        2) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética desktop">Editar</button> aka getByRole('listitem').filter({ hasText: '/10 · Luz sintética desktopR$ 286,40 · A pagarEditar' }).getByLabel('Editar Luz sintética desktop')
+
+    Call log:
+      - waiting for getByRole('button', { name: 'Editar Luz sintética desktop' })
+
+
+      185 |   await expect(dialog).toBeHidden();
+      186 |   await expect(page.getByRole("region", { name: "Vencimentos do mês" })).toContainText(billName);
+    > 187 |   await page.getByRole("button", { name: `Editar ${billName}` }).click();
+          |                                                                  ^
+      188 |   await dialog.getByLabel("Valor previsto (R$)").fill("290,00");
+      189 |   await dialog.getByRole("button", { name: "Salvar conta" }).click();
+      190 |   await expect(dialog).toBeHidden();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\calendario.spec.ts:187:66
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+
+    Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Editar Luz sintética desktop' }) resolved to 3 elements:
+        1) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética desktop">Editar</button> aka getByRole('listitem').filter({ hasText: '/10 · Luz sintética desktopR$ 290,00 · A pagarEditar' }).getByLabel('Editar Luz sintética desktop')
+        2) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética desktop">Editar</button> aka getByRole('button', { name: 'Editar Luz sintética desktop' }).nth(1)
+        3) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética desktop">Editar</button> aka getByRole('button', { name: 'Editar Luz sintética desktop' }).nth(2)
+
+    Call log:
+      - waiting for getByRole('button', { name: 'Editar Luz sintética desktop' })
+
+
+      185 |   await expect(dialog).toBeHidden();
+      186 |   await expect(page.getByRole("region", { name: "Vencimentos do mês" })).toContainText(billName);
+    > 187 |   await page.getByRole("button", { name: `Editar ${billName}` }).click();
+          |                                                                  ^
+      188 |   await dialog.getByLabel("Valor previsto (R$)").fill("290,00");
+      189 |   await dialog.getByRole("button", { name: "Salvar conta" }).click();
+      190 |   await expect(dialog).toBeHidden();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\calendario.spec.ts:187:66
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-desktop-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--desktop-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--desktop-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('button', { name: 'Editar Luz sintética celular' })
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('button', { name: 'Editar Luz sintética celular' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Editar Luz sintética celular' })
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      192 |   await dialog.getByRole("button", { name: "Desativar conta" }).click();
+      193 |   await expect(dialog).toBeHidden();
+    > 194 |   await expect(page.getByRole("button", { name: `Editar ${billName}` })).toHaveCount(0);
+          |                                                                          ^
+      195 |   await expect(page.getByRole("button", { name: "Adicionar conta fixa" })).toBeFocused();
+      196 | });
+      197 |
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\calendario.spec.ts:194:74
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+
+    Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Editar Luz sintética celular' }) resolved to 2 elements:
+        1) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética celular">Editar</button> aka getByRole('listitem').filter({ hasText: '/10 · Luz sintética celularR$ 290,00 · A pagarEditar' }).getByLabel('Editar Luz sintética celular')
+        2) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética celular">Editar</button> aka getByRole('listitem').filter({ hasText: '/10 · Luz sintética celularR$ 286,40 · A pagarEditar' }).getByLabel('Editar Luz sintética celular')
+
+    Call log:
+      - waiting for getByRole('button', { name: 'Editar Luz sintética celular' })
+
+
+      185 |   await expect(dialog).toBeHidden();
+      186 |   await expect(page.getByRole("region", { name: "Vencimentos do mês" })).toContainText(billName);
+    > 187 |   await page.getByRole("button", { name: `Editar ${billName}` }).click();
+          |                                                                  ^
+      188 |   await dialog.getByLabel("Valor previsto (R$)").fill("290,00");
+      189 |   await dialog.getByRole("button", { name: "Salvar conta" }).click();
+      190 |   await expect(dialog).toBeHidden();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\calendario.spec.ts:187:66
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+
+    Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Editar Luz sintética celular' }) resolved to 3 elements:
+        1) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética celular">Editar</button> aka getByRole('listitem').filter({ hasText: '/10 · Luz sintética celularR$ 290,00 · A pagarEditar' }).getByLabel('Editar Luz sintética celular')
+        2) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética celular">Editar</button> aka getByRole('button', { name: 'Editar Luz sintética celular' }).nth(1)
+        3) <button type="button" class="button button--secondary" aria-label="Editar Luz sintética celular">Editar</button> aka getByRole('button', { name: 'Editar Luz sintética celular' }).nth(2)
+
+    Call log:
+      - waiting for getByRole('button', { name: 'Editar Luz sintética celular' })
+
+
+      185 |   await expect(dialog).toBeHidden();
+      186 |   await expect(page.getByRole("region", { name: "Vencimentos do mês" })).toContainText(billName);
+    > 187 |   await page.getByRole("button", { name: `Editar ${billName}` }).click();
+          |                                                                  ^
+      188 |   await dialog.getByLabel("Valor previsto (R$)").fill("290,00");
+      189 |   await dialog.getByRole("button", { name: "Salvar conta" }).click();
+      190 |   await expect(dialog).toBeHidden();
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\calendario.spec.ts:187:66
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\calendario-conta-fixa-pode-f9473-itada-e-desativada-na-folha-celular-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13) [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  14) [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  15) [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat1\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat1\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat1\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat1\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  16) [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-e48bf--sem-rolagem-lateral-light--celular-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  17) [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+
+    Error: /mes/2026-10
+
+    expect(locator).toBeVisible() failed
+
+    Locator: locator('.empty-state')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - /mes/2026-10 locator('.empty-state') with timeout 5000ms
+      - waiting for locator('.empty-state')
+
+
+      64 |       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
+      65 |       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
+    > 66 |       else await expect(page.locator(".empty-state"), rota).toBeVisible();
+         |                                                             ^
+      67 |       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
+      68 |       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
+      69 |       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
+        at C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\fix-e2e-ajustes\frontend\e2e\shell.spec.ts:66:61
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat2\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat2\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat2\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\shell-toda-rota-do-MVP-est-a31f4-r-sem-rolagem-lateral-dark--celular-repeat2\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  17 failed
+    [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+    [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+    [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+    [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+    [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+    [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+    [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+    [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+    [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+    [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+    [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+    [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+    [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+    [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+    [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+    [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (light) 
+    [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+  6 skipped
+  151 passed (2.7m)

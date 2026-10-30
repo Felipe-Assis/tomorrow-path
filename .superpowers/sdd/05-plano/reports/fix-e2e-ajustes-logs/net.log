@@ -1,0 +1,32 @@
+[WebServer] INFO:     Started server process [37764]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8807 (Press CTRL+C to quit)
+
+Running 1 test using 1 worker
+
+NET 200 GET /ajustes
+NET 200 GET /preferencias.js
+NET 200 GET /assets/app-BRyEBeKy.css
+NET 200 GET /assets/model-BgWLGzrv.js
+NET 200 GET /assets/app-CyC9Q1EE.js
+NET 200 GET /fonts/inter-latin-wght-normal.woff2
+NET 200 GET /fonts/newsreader-latin-standard-normal.woff2
+NET 200 POST /api/weather/refresh
+NET 200 GET /api/settings
+NET 200 GET /api/pluggy
+NET 200 GET /api/money/accounts
+NET 200 GET /api/weather
+NET 200 GET /api/okx
+NET 200 GET /api/time/calendar/status
+NET 200 GET /api/money/accounts
+NET 200 GET /api/investments/benchmarks/settings
+NET 200 GET /api/money/category-suggestions/status
+NET 200 GET /api/reviews/settings
+NET 200 GET /api/quotes
+NET 200 GET /api/lastfm
+NET 200 GET /api/time/band
+NET 200 GET /api/time/google-tasks/status
+  ok 1 [celular] › e2e\zz-net.spec.ts:2:1 › net (1.4s)
+
+  1 passed (6.9s)
