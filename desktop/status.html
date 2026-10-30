@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TomorrowPath</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 "Segoe UI", sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; }
+  main { max-width: 32rem; padding: 0 1.5rem; text-align: center; }
+</style>
+<main><p id="msg">Abrindo o TomorrowPath…</p></main>
+<script>
+  const msg = new URLSearchParams(location.search).get("msg");
+  if (msg) document.getElementById("msg").textContent = msg;
+</script>

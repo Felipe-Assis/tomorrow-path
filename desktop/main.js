@@ -1,21 +1,190 @@
-// Fase 0: abre uma janela no app que já está rodando em 127.0.0.1:8792.
-// Subir e derrubar o backend entra na fase 1 (docs/plan/10-app-desktop-electron.md).
-const { app, BrowserWindow } = require("electron");
+// Casca Electron do TomorrowPath (docs/plan/10-app-desktop-electron.md).
+// Sobe o backend Python, abre a janela, fica na bandeja e avisa pelo Windows.
+const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, shell } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+const { Backend, PORTS, dataDir, logDir, get } = require("./backend");
+const { startNotifier, localDay } = require("./notifications");
 
-const APP_URL = "http://127.0.0.1:8792";
+const APP_URL = `http://127.0.0.1:${PORTS.pc}`;
+const CAPTURE_SHORTCUT = "Control+Alt+T";
+const repoRoot = path.resolve(__dirname, "..");
+const stateFile = path.join(app.getPath("userData"), "window-state.json");
 
-function createWindow() {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 860,
-    minWidth: 480,
-    minHeight: 600,
-    autoHideMenuBar: true,
-    title: "TomorrowPath",
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
-  });
-  win.loadURL(APP_URL);
+const backend = new Backend({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, repoRoot });
+let win = null;
+let tray = null;
+let captureWin = null;
+let quitting = false;
+// --smoke <arquivo>: abre, esconde, confere as portas, sai e grava o resultado (teste do pacote).
+const smokeIndex = process.argv.indexOf("--smoke");
+const smokeFile = smokeIndex > 0 ? process.argv[smokeIndex + 1] : null;
+const smoke = {};
+
+function loadState() {
+  try {
+    return JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  } catch {
+    return { width: 1280, height: 860 };
+  }
 }
 
-app.whenReady().then(createWindow);
-app.on("window-all-closed", () => app.quit());
+function saveState() {
+  if (!win || win.isDestroyed() || win.isMinimized()) return;
+  const { x, y, width, height } = win.getNormalBounds();
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+  fs.writeFileSync(stateFile, JSON.stringify({ x, y, width, height, maximized: win.isMaximized() }));
+}
+
+function showWindow() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function createWindow() {
+  const { maximized, ...bounds } = loadState();
+  win = new BrowserWindow({
+    ...bounds,
+    minWidth: 480,
+    minHeight: 600,
+    show: false,
+    autoHideMenuBar: true,
+    title: "TomorrowPath",
+    icon: path.join(__dirname, "icons", "app.png"),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  if (maximized) win.maximize();
+  win.once("ready-to-show", () => win.show());
+  win.on("close", (event) => {
+    saveState();
+    if (!quitting) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+  // Links externos abrem no navegador; a janela só navega dentro do app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith(APP_URL) && !url.startsWith("file:")) {
+      event.preventDefault();
+      if (/^https?:/.test(url)) void shell.openExternal(url);
+    }
+  });
+  void win.loadFile(path.join(__dirname, "status.html"));
+}
+
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icons", "tray.png")));
+  tray.setToolTip("TomorrowPath");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Abrir", click: showWindow },
+      { label: "Nova tarefa (Ctrl+Alt+T)", click: openCapture },
+      { type: "separator" },
+      { label: "Abrir pasta de dados", click: () => void shell.openPath(dataDir) },
+      { label: "Ver logs", click: () => void shell.openPath(logDir) },
+      { type: "separator" },
+      { label: "Sair", click: () => app.quit() },
+    ]),
+  );
+  tray.on("click", showWindow);
+}
+
+function openCapture() {
+  if (captureWin && !captureWin.isDestroyed()) {
+    captureWin.focus();
+    return;
+  }
+  captureWin = new BrowserWindow({
+    width: 460,
+    height: 110,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
+  });
+  captureWin.on("blur", () => captureWin && !captureWin.isDestroyed() && captureWin.close());
+  void captureWin.loadFile(path.join(__dirname, "capture.html"));
+}
+
+// A captura grava pelo processo principal, com os cabeçalhos que o backend exige nas mudanças.
+ipcMain.handle("capture:send", async (_event, title) => {
+  if (typeof title !== "string" || !title.trim() || title.length > 200) {
+    return { ok: false, message: "Título vazio ou longo demais." };
+  }
+  try {
+    const res = await fetch(`${APP_URL}/api/time/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: APP_URL, "X-TomorrowPath": "1" },
+      body: JSON.stringify({ title: title.trim(), planned_on: localDay() }),
+    });
+    return res.ok ? { ok: true } : { ok: false, message: `O app recusou (${res.status}).` };
+  } catch {
+    return { ok: false, message: "O app não respondeu." };
+  }
+});
+ipcMain.on("capture:close", () => captureWin && !captureWin.isDestroyed() && captureWin.close());
+
+async function boot() {
+  try {
+    smoke.backend = await backend.start();
+    await win.loadURL(APP_URL);
+    smoke.title = win.getTitle();
+  } catch (error) {
+    smoke.error = String(error.message ?? error);
+    const message = encodeURIComponent(smoke.error);
+    await win.loadFile(path.join(__dirname, "status.html"), { search: `msg=${message}` });
+  }
+  if (smokeFile) await runSmoke();
+}
+
+async function runSmoke() {
+  win.close();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  smoke.hiddenOnClose = !win.isVisible();
+  smoke.healthyAfterClose = (await get(PORTS.pc, "/api/health")) !== null;
+  const foreign = await new Promise((resolve) => {
+    require("node:http")
+      .get({ host: "127.0.0.1", port: PORTS.mobile, path: "/api/health", headers: { Host: "evil.example" } }, (res) => resolve(res.statusCode))
+      .on("error", () => resolve(null));
+  });
+  smoke.mobileForeignHost = foreign;
+  app.quit();
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", showWindow);
+  app.whenReady().then(() => {
+    createWindow();
+    createTray();
+    if (!globalShortcut.register(CAPTURE_SHORTCUT, openCapture)) {
+      console.warn(`Atalho ${CAPTURE_SHORTCUT} já está em uso.`);
+    }
+    startNotifier({ stateFile: path.join(app.getPath("userData"), "notified.json"), onClick: showWindow });
+    void boot();
+  });
+  // A janela escondida na bandeja não encerra o app; só o item Sair.
+  app.on("window-all-closed", () => {});
+  app.on("before-quit", (event) => {
+    if (quitting) return;
+    quitting = true;
+    event.preventDefault();
+    globalShortcut.unregisterAll();
+    backend.stop().then((freed) => {
+      if (smokeFile) {
+        smoke.portsFreedOnQuit = freed;
+        fs.writeFileSync(smokeFile, JSON.stringify(smoke));
+      }
+      if (!freed) dialog.showErrorBox("TomorrowPath", "As portas 8792 e 8794 não ficaram livres ao sair.");
+      app.exit(0);
+    });
+  });
+}

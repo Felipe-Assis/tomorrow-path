@@ -49,3 +49,7 @@ playwright-report/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# App desktop (Electron): Python portatil e codigo montados pelo build.ps1
+desktop/build/
+desktop/smoke.json

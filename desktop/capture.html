@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nova tarefa</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px "Segoe UI", sans-serif; margin: 0; padding: 14px; box-sizing: border-box; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; }
+  p { margin: 8px 2px 0; font-size: 12px; opacity: .7; min-height: 1.2em; }
+</style>
+<input id="title" autofocus maxlength="200" placeholder="Nova tarefa… (Enter salva, Esc fecha)" autocomplete="off">
+<p id="note"></p>
+<script>
+  const input = document.getElementById("title");
+  const note = document.getElementById("note");
+  input.addEventListener("keydown", async (event) => {
+    if (event.key === "Escape") return window.capture.close();
+    if (event.key !== "Enter" || !input.value.trim()) return;
+    const result = await window.capture.send(input.value.trim());
+    if (result.ok) {
+      input.value = "";
+      window.capture.close();
+    } else {
+      note.textContent = result.message;
+    }
+  });
+</script>

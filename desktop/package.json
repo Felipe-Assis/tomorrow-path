@@ -5,9 +5,54 @@
   "description": "Casca Electron do TomorrowPath",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1",
+    "dist": "npm run build && electron-builder --win",
+    "smoke": "electron . --smoke smoke.json"
   },
   "devDependencies": {
-    "electron": "45.2.0"
+    "electron": "45.2.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "br.tomorrowpath.desktop",
+    "productName": "TomorrowPath",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "backend.js",
+      "notifications.js",
+      "preload.js",
+      "capture.html",
+      "status.html",
+      "icons/**"
+    ],
+    "extraResources": [
+      {
+        "from": "build/python",
+        "to": "python"
+      },
+      {
+        "from": "build/app",
+        "to": "app"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "dir"
+      ],
+      "icon": "icons/app.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "TomorrowPath"
+    },
+    "publish": null
   }
 }

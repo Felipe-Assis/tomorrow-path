@@ -1,6 +1,6 @@
 # 10 — App desktop com Electron
 
-Rascunho de 30/10/2026. Objetivo: abrir o TomorrowPath como um programa do Windows, com ícone na
+Implementado em 30/10/2026 (fases 0 a 5). Uso e comandos: `desktop/README.md`. Objetivo: abrir o TomorrowPath como um programa do Windows, com ícone na
 bandeja, início com o Windows e sem terminal. Um único usuário, um único PC.
 
 ## Decisões já tomadas
@@ -102,3 +102,14 @@ Distribuir para outras pessoas, auto-atualização, assinatura de código, macOS
 ## Esforço total
 
 De 5 a 7 dias para as fases 0 a 4, mais 1 dia para a fase 5.
+
+## Estado (30/10/2026)
+
+Fases 0 a 5 feitas. Verificado: teste de fumaça em desenvolvimento, no pacote desempacotado e no
+app instalado (sobe o backend, esconde ao fechar, a 8794 recusa `Host` estranho, sai sem deixar
+porta ocupada); instalar e desinstalar em silêncio (atalho criado e removido, dados mantidos); a
+captura rápida grava a tarefa (201) e o backend recusa a mesma chamada sem os cabeçalhos (403).
+Instalador de 163 MB, pasta instalada de 511 MB.
+
+Não verificado com o Windows de verdade: o aviso de notificação aparecer na tela e o atalho
+Ctrl+Alt+T em outro programa em primeiro plano. Dependem de uso real.
