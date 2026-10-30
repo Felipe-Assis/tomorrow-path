@@ -13,7 +13,13 @@ from fastapi import FastAPI
 from app.db import get_conn, write_tx
 from app.oauth import GoogleOAuth
 from app.services.time import calendar, google_tasks
-from core.integrations.google_calendar import EVENTS_SCOPE, SCOPES, GoogleCalendar, GoogleError
+from core.integrations.google_calendar import (
+    EVENTS_SCOPE,
+    LIST_SCOPE,
+    SCOPES,
+    GoogleCalendar,
+    GoogleError,
+)
 from core.integrations.google_tasks import TASKS_SCOPE
 from core.integrations.secrets import Secrets
 
@@ -131,6 +137,12 @@ class GoogleRuntime:
                                             (error.code,),
                                         )
                             raise
+                        if config and TASKS_SCOPE not in granted and LIST_SCOPE in granted:
+                            try:
+                                tasks_account = google_tasks.account_key(client, granted)
+                            except GoogleError:
+                                # Sem Tasks, identidade incerta descarta só o resumo, não Agenda.
+                                pass
                         previous = client.refresh_token
                         try:
                             with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
@@ -176,7 +188,11 @@ class GoogleRuntime:
                                         "INSERT INTO google_tasks_config"
                                         "(id,connection_id,account_key,enabled,last_success_at,"
                                         "new_count,existing_count) VALUES(1,1,?,?,?,?,?)",
-                                        (tasks_account, int(enable_tasks), *summary),
+                                        (
+                                            tasks_account,
+                                            int(enable_tasks and TASKS_SCOPE in granted),
+                                            *summary,
+                                        ),
                                     )
                                 conn.execute(
                                     "UPDATE integration_state SET status='atrasada',"

@@ -294,6 +294,70 @@ def test_other_account_never_inherits_last_import_summary(client, tasks_google, 
     }
 
 
+@pytest.mark.parametrize("reconnect", [True, False], ids=["reconnect", "reenable"])
+@pytest.mark.parametrize("account", ["synthetic-a", "synthetic-b"], ids=["same", "other"])
+def test_partial_denial_and_later_grant_keep_summary_only_for_same_account(
+    client, tasks_google, account, reconnect
+):
+    connect(client)
+    assert enable(client)[1]
+    tasks_google["duplicate"] = True
+    imported = client.post(BASE + "/import", headers=HEADERS).json()
+    assert imported["last_success_at"] is not None
+    assert (imported["new_count"], imported["existing_count"]) == (2, 2)
+    if not reconnect:
+        client.delete(BASE + "/connection", headers=HEADERS)
+    tasks_google["account"] = account
+    tasks_google["grant"] = False
+    tasks_google["calls"].clear()
+    endpoint = "/api/time/calendar/connect" if reconnect else BASE + "/connect"
+    started = client.post(endpoint, headers=HEADERS).json()
+    query = parse_qs(urlsplit(started["authorization_url"]).query)
+    assert client.app.state.google_oauth.complete(query["state"][0], "fake-code")
+    expected = {
+        **imported,
+        "enabled": False,
+        **(
+            {}
+            if account == "synthetic-a"
+            else {"last_success_at": None, "new_count": 0, "existing_count": 0}
+        ),
+    }
+    assert client.get(BASE + "/status").json() == expected
+    assert client.get("/api/time/calendar/status").json()["connected"]
+    assert client.post(BASE + "/import", headers=HEADERS).status_code == 409
+    assert not any(r.url.host == "tasks.googleapis.com" for r in tasks_google["calls"])
+    tasks_google["grant"] = True
+    assert enable(client)[1]
+    assert client.get(BASE + "/status").json() == {**expected, "enabled": True}
+    assert client.get("/api/time/tasks").json()["total"] == 2
+
+
+@pytest.mark.parametrize("failure", ["identity_forbidden", "no_primary"], ids=["403", "primary"])
+def test_partial_denial_without_confirmed_identity_accepts_calendar_without_summary(
+    client, tasks_google, failure
+):
+    connect(client)
+    assert enable(client)[1]
+    assert client.post(BASE + "/import", headers=HEADERS).json()["new_count"] == 2
+    tasks_google["grant"] = False
+    if failure == "no_primary":
+        tasks_google["primary"] = False
+    else:
+        tasks_google["failure"] = failure
+    assert enable(client)[1]
+    assert client.get(BASE + "/status").json() == {
+        "connected": True,
+        "enabled": False,
+        "last_success_at": None,
+        "last_error_code": None,
+        "new_count": 0,
+        "existing_count": 0,
+    }
+    assert client.get("/api/time/calendar/status").json()["connected"]
+    assert client.get("/api/time/tasks").json()["total"] == 2
+
+
 def test_identity_change_without_consent_refuses_import(client, tasks_google):
     connect(client)
     assert enable(client)[1]
