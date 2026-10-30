@@ -18,6 +18,7 @@ XML_ILLEGAL_CHARACTERS_RE = re.compile(
 
 # Lista explícita: novas tabelas precisam ser avaliadas antes de sair do banco.
 EXPORT_TABLES = (
+    "google_disconnect",
     "block_calendar",
     "time_block",
     "calendar_connection",

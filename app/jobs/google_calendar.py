@@ -17,6 +17,7 @@ from core.integrations.google_calendar import (
     BLOCKS_SCOPE,
     EVENTS_SCOPE,
     EXTRA_SCOPES,
+    LIST_SCOPE,
     SCOPES,
     GoogleCalendar,
     GoogleError,
@@ -77,12 +78,36 @@ class GoogleRuntime:
         except Exception:
             raise GoogleError("vault") from None
 
-    def begin(self, *, extra_scopes: list[str] | None = None):
-        old = self.app.state.google_oauth
+    def finish_disconnect(self, conn):
+        pending = conn.execute("SELECT revoked FROM google_disconnect WHERE id=1").fetchone()
+        if pending is None:
+            return
+        if not pending["revoked"]:
+            with self.client(publish=False) as client:
+                client.revoke()
+            with write_tx(conn):
+                conn.execute("UPDATE google_disconnect SET revoked=1 WHERE id=1")
+        try:
+            self.vault.delete("google.refresh_token")
+        except Exception:
+            raise GoogleError("vault") from None
+        with write_tx(conn):
+            conn.execute("DELETE FROM google_disconnect")
+
+    def begin(self, *, extra_scopes: list[str] | None = None, expected_revision: int | None = None):
+        with self.lock:
+            started_revision = self.revision if expected_revision is None else expected_revision
+            old = self.app.state.google_oauth
         if old:
             old.close()
         with self.lock:
+            if started_revision != self.revision:
+                raise GoogleError("expired_login")
             with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+                if conn.execute("SELECT 1 FROM google_disconnect").fetchone():
+                    self.finish_disconnect(conn)
+                    # Recuperar a revogação só conclui a intenção de desconectar.
+                    raise GoogleError("expired_login")
                 pending = conn.execute(
                     "SELECT revocation_pending FROM block_calendar WHERE id=1"
                 ).fetchone()
@@ -124,6 +149,18 @@ class GoogleRuntime:
                         refresh = token.get("refresh_token")
                         if not isinstance(refresh, str) or not refresh:
                             raise GoogleError("unauthorized")
+                        with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
+                            known_blocks = conn.execute(
+                                "SELECT account_id FROM block_calendar WHERE id=1"
+                            ).fetchone()
+                        needs_identity = BLOCKS_SCOPE in granted or bool(
+                            known_blocks and known_blocks["account_id"]
+                        )
+                        account_id = (
+                            client.account_id()
+                            if LIST_SCOPE in granted and needs_identity
+                            else None
+                        )
                         previous = client.refresh_token
                         try:
                             with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
@@ -145,17 +182,33 @@ class GoogleRuntime:
                                 closing(get_conn(self.app.state.settings.app_db_path)) as conn,
                                 write_tx(conn),
                             ):
-                                # Outra conta pode ter sido escolhida no consentimento.
-                                conn.execute("DELETE FROM calendar_connection")
-                                conn.execute(
-                                    "INSERT INTO calendar_connection(id,scopes) VALUES(1,?)",
-                                    (json.dumps(sorted(granted)),),
-                                )
-                                conn.execute(
-                                    "INSERT INTO block_calendar(id,connection_id,enabled)"
-                                    " VALUES(1,1,?)",
-                                    (BLOCKS_SCOPE in granted,),
-                                )
+                                old_blocks = conn.execute(
+                                    "SELECT account_id FROM block_calendar WHERE id=1"
+                                ).fetchone()
+                                if account_id and old_blocks and old_blocks[0] == account_id:
+                                    # A agenda principal identifica a conta do token candidato.
+                                    conn.execute(
+                                        "UPDATE calendar_connection SET scopes=?,status='atrasada',"
+                                        "last_error_code=NULL WHERE id=1",
+                                        (json.dumps(sorted(granted)),),
+                                    )
+                                    conn.execute(
+                                        "UPDATE block_calendar SET enabled=?,revocation_pending=0"
+                                        " WHERE id=1",
+                                        (BLOCKS_SCOPE in granted,),
+                                    )
+                                else:
+                                    conn.execute("DELETE FROM calendar_connection")
+                                    conn.execute(
+                                        "INSERT INTO calendar_connection(id,scopes) VALUES(1,?)",
+                                        (json.dumps(sorted(granted)),),
+                                    )
+                                    conn.execute(
+                                        "INSERT INTO block_calendar"
+                                        "(id,connection_id,enabled,account_id)"
+                                        " VALUES(1,1,?,?)",
+                                        (BLOCKS_SCOPE in granted, account_id),
+                                    )
                                 conn.execute(
                                     "UPDATE integration_state SET status='atrasada',"
                                     "last_success_at=NULL,"

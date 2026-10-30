@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from app.db import write_tx
 from app.errors import api_error
-from core.integrations.google_calendar import BLOCKS_SCOPE, GoogleCalendar
+from core.integrations.google_calendar import BLOCKS_SCOPE, LIST_SCOPE, GoogleCalendar, GoogleError
 from core.time.capacity import FUSO
 
 
@@ -45,7 +45,10 @@ def status(conn: sqlite3.Connection) -> BlocksStatus:
     return BlocksStatus(
         enabled=bool(row and row["enabled"] and BLOCKS_SCOPE in json.loads(row["scopes"])),
         needs_read_consent=bool(row and not row["enabled"] and row["status"] == "precisa_entrar"),
-        revocation_pending=bool(row and row["revocation_pending"]),
+        revocation_pending=bool(
+            (row and row["revocation_pending"])
+            or conn.execute("SELECT 1 FROM google_disconnect").fetchone()
+        ),
     )
 
 
@@ -62,17 +65,31 @@ def _calendar(conn: sqlite3.Connection, client: GoogleCalendar) -> None:
     if not status(conn).enabled:
         raise api_error(409, "blocks_disabled", "Ligue os blocos de tempo em Ajustes › Google.")
     row = conn.execute(
-        "SELECT b.calendar_id,c.status FROM block_calendar b"
+        "SELECT b.calendar_id,b.ownership_marker,b.creation_pending,c.status,c.scopes"
+        " FROM block_calendar b"
         " JOIN calendar_connection c ON c.id=b.connection_id WHERE b.id=1"
     ).fetchone()
     if row["status"] == "precisa_entrar":
         raise api_error(409, "blocks_login", "Entre de novo no Google em Ajustes.")
     identifier = row["calendar_id"]
     if identifier is None:
-        identifier = client.create_blocks_calendar()
+        if LIST_SCOPE not in json.loads(row["scopes"]):
+            raise GoogleError("forbidden")
+        identifier = client.find_blocks_calendar(row["ownership_marker"])
+        if identifier is None:
+            if row["creation_pending"]:
+                # Uma resposta perdida pode ainda não aparecer na lista; não arriscar outro POST.
+                raise GoogleError("unavailable")
+            with write_tx(conn):
+                conn.execute("UPDATE block_calendar SET creation_pending=1 WHERE id=1")
+            identifier = client.create_blocks_calendar(row["ownership_marker"])
         with write_tx(conn):
-            conn.execute("UPDATE block_calendar SET calendar_id=? WHERE id=1", (identifier,))
+            conn.execute(
+                "UPDATE block_calendar SET calendar_id=?,creation_pending=0 WHERE id=1",
+                (identifier,),
+            )
     client.blocks_calendar_id = identifier
+    client.blocks_calendar_marker = row["ownership_marker"]
 
 
 def save(

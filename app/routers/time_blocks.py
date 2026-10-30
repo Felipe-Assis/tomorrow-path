@@ -26,12 +26,18 @@ def read(conn: Db) -> list[blocks.TimeBlock]:
 @router.post("/enable")
 def enable(conn: Db, request: Request) -> GoogleLogin:
     runtime = request.app.state.google
-    current = conn.execute("SELECT scopes FROM calendar_connection").fetchone()
-    if current is None:
-        raise api_error(409, "google_disconnected", "Conecte o Google em Ajustes.")
-    extras = [scope for scope in json.loads(current[0]) if scope not in SCOPES]
+    with runtime.lock:
+        revision = runtime.revision
+        current = conn.execute("SELECT scopes FROM calendar_connection").fetchone()
+        if current is None:
+            raise api_error(409, "google_disconnected", "Conecte o Google em Ajustes.")
+        extras = [scope for scope in json.loads(current[0]) if scope not in SCOPES]
     try:
-        return GoogleLogin(authorization_url=runtime.begin(extra_scopes=[*extras, BLOCKS_SCOPE]))
+        return GoogleLogin(
+            authorization_url=runtime.begin(
+                extra_scopes=[*extras, BLOCKS_SCOPE], expected_revision=revision
+            )
+        )
     except GoogleError as error:
         raise unavailable(error) from None
 
@@ -43,11 +49,12 @@ def disable(conn: Db, request: Request) -> GoogleLogin:
         request.app.state.google_oauth.close()
     with runtime.lock:
         runtime.revision += 1
+        revision = runtime.revision
         blocks.disable(conn)
         runtime.requires_login = True
         runtime.access_token = runtime.expires_at = None
     try:
-        return GoogleLogin(authorization_url=runtime.begin())
+        return GoogleLogin(authorization_url=runtime.begin(expected_revision=revision))
     except GoogleError as error:
         raise unavailable(error) from None
 

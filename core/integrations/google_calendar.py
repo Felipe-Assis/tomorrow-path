@@ -65,6 +65,7 @@ class GoogleCalendar:
         self.access_token: str | None = None
         self.expires_at: datetime | None = None
         self.blocks_calendar_id: str | None = None
+        self.blocks_calendar_marker: str | None = None
 
     def _request(
         self,
@@ -207,21 +208,47 @@ class GoogleCalendar:
         items, _ = self.pages("/users/me/calendarList", {"maxResults": "250"})
         return items
 
+    def account_id(self) -> str | None:
+        primary = [
+            item.get("id")
+            for item in self.calendars()
+            if item.get("primary") is True and not item.get("deleted")
+        ]
+        if len(primary) != 1:
+            return None
+        identifier = primary[0]
+        return (
+            identifier
+            if isinstance(identifier, str) and identifier and identifier != "primary"
+            else None
+        )
+
     def events(self, calendar_id: str, cursor: str | None) -> tuple[list[dict[str, Any]], str]:
         params = {"singleEvents": "false", "maxResults": "1000", "showDeleted": "true"}
         if cursor:
             params["syncToken"] = cursor
         return self.pages(f"/calendars/{quote(calendar_id, safe='')}/events", params)
 
-    def _write(self, method: str, path: str, body: dict[str, Any] | None = None) -> httpx.Response:
+    def _write(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        *,
+        verify_blocks: bool = False,
+    ) -> httpx.Response:
         if self.expires_at is None or self.expires_at <= self.clock() + timedelta(minutes=5):
             self._refresh()
+        if verify_blocks:
+            self._verify_blocks_calendar()
         # calendars.insert não tem chave idempotente: não repetir POST após resposta incerta.
         response = self._request(
             method, API_URL + path, json_body=body, authorized=True, retryable=False
         )
         if response.status_code == 401:
             self._refresh()
+            if verify_blocks:
+                self._verify_blocks_calendar()
             response = self._request(
                 method, API_URL + path, json_body=body, authorized=True, retryable=False
             )
@@ -238,9 +265,28 @@ class GoogleCalendar:
             )
         return response
 
-    def create_blocks_calendar(self) -> str:
+    def find_blocks_calendar(self, marker: str) -> str | None:
+        matches = [
+            item.get("id")
+            for item in self.calendars()
+            if item.get("description") == marker and not item.get("deleted")
+        ]
+        if not matches:
+            return None
+        if (
+            len(matches) != 1
+            or not isinstance(matches[0], str)
+            or not matches[0]
+            or matches[0] == "primary"
+        ):
+            raise GoogleError("forbidden")
+        return matches[0]
+
+    def create_blocks_calendar(self, marker: str) -> str:
         response = self._write(
-            "POST", "/calendars", {"summary": "TomorrowPath", "timeZone": "America/Sao_Paulo"}
+            "POST",
+            "/calendars",
+            {"summary": "TomorrowPath", "timeZone": "America/Sao_Paulo", "description": marker},
         )
         if response.status_code not in (200, 201):
             raise GoogleError("invalid_response")
@@ -258,29 +304,41 @@ class GoogleCalendar:
             f"/events/{quote(event_id, safe='')}"
         )
 
+    def _verify_blocks_calendar(self) -> None:
+        if not self.blocks_calendar_marker or not self.blocks_calendar_id:
+            raise GoogleError("forbidden")
+        metadata = self.get(f"/calendars/{quote(self.blocks_calendar_id, safe='')}", {})
+        if (
+            metadata.get("id") != self.blocks_calendar_id
+            or metadata.get("description") != self.blocks_calendar_marker
+        ):
+            raise GoogleError("forbidden")
+
     def save_block(self, event_id: str, body: dict[str, Any], *, create: bool) -> None:
         path = self._blocks_path(event_id)
         if create:
-            response = self._write("POST", path.rsplit("/", 1)[0], {**body, "id": event_id})
+            response = self._write(
+                "POST", path.rsplit("/", 1)[0], {**body, "id": event_id}, verify_blocks=True
+            )
             if response.status_code == 409:
-                response = self._write("PUT", path, body)
+                response = self._write("PUT", path, body, verify_blocks=True)
         else:
-            response = self._write("PUT", path, body)
+            response = self._write("PUT", path, body, verify_blocks=True)
         if response.status_code not in (200, 201):
             raise GoogleError("invalid_response")
 
     def delete_block(self, event_id: str) -> None:
-        response = self._write("DELETE", self._blocks_path(event_id))
+        response = self._write("DELETE", self._blocks_path(event_id), verify_blocks=True)
         if response.status_code not in (200, 204, 404):
             raise GoogleError("invalid_response")
 
     def revoke(self) -> None:
         if not self.refresh_token:
-            return
+            raise GoogleError("unauthorized")
         response = self._request(
             "POST", "https://oauth2.googleapis.com/revoke", data={"token": self.refresh_token}
         )
-        if response.status_code not in (200, 400):
+        if response.status_code != 200:
             raise GoogleError("unavailable")
 
 

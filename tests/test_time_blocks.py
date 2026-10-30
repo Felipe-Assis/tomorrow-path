@@ -1,11 +1,16 @@
+import csv
+import io
 import json
+import threading
 from contextlib import closing
 from urllib.parse import parse_qs, urlsplit
+from zipfile import ZipFile
 
 import httpx
 import pytest
 
 from app.db import _MIGRATIONS, get_conn, init_db
+from app.jobs.google_calendar import GoogleRuntime
 from core.integrations.google_calendar import SCOPES
 from tests.test_google_api import client as google_client
 from tests.test_google_api import connect
@@ -26,8 +31,13 @@ def remote(client, db_path):
         "scopes": list(SCOPES),
         "calls": [],
         "events": {},
+        "calendars": {},
+        "account": "account-a@example.invalid",
+        "creation_lost": False,
+        "hide_created": False,
         "failure": None,
         "revoke_failure": False,
+        "revoke_status": 200,
     }
 
     def handler(request):
@@ -43,7 +53,10 @@ def remote(client, db_path):
                 },
             )
         if request.url.path == "/revoke":
-            return httpx.Response(503 if state["revoke_failure"] else 200)
+            status = 503 if state["revoke_failure"] else state["revoke_status"]
+            return httpx.Response(
+                status, json={"error": "invalid_request"} if status == 400 else {}
+            )
         if request.method != "GET" and state["failure"]:
             return httpx.Response(state["failure"])
         if request.url.path.endswith("calendarList"):
@@ -52,22 +65,38 @@ def remote(client, db_path):
                 200,
                 json={
                     "items": [
-                        {"id": "primary", "summary": "Principal", "primary": True},
+                        {"id": state["account"], "summary": "Principal", "primary": True},
                         {"id": "other", "summary": "TomorrowPath", "selected": True},
+                        *(state["calendars"].values() if not state["hide_created"] else []),
                     ],
                     "nextSyncToken": "fake-list",
                 },
             )
+        if request.method == "GET" and "/events" not in request.url.path:
+            identifier = request.url.path.rsplit("/", 1)[-1]
+            return httpx.Response(
+                200,
+                json=state["calendars"].get(
+                    identifier,
+                    {"id": identifier, "summary": "TomorrowPath", "description": "Outro app"},
+                ),
+            )
         if request.method == "GET":
             return httpx.Response(200, json={"items": [], "nextSyncToken": "fake-events"})
         if request.url.path == "/calendar/v3/calendars":
-            assert json.loads(request.content) == {
-                "summary": "TomorrowPath",
-                "timeZone": "America/Sao_Paulo",
-            }
-            return httpx.Response(200, json={"id": "own@example.invalid"})
-        assert "/calendars/own@example.invalid/events" in request.url.path
+            value = json.loads(request.content)
+            assert value["summary"] == "TomorrowPath"
+            assert value["timeZone"] == "America/Sao_Paulo"
+            identifier = (
+                "own@example.invalid" if not state["calendars"] else "duplicate@example.invalid"
+            )
+            state["calendars"][identifier] = {"id": identifier, **value}
+            if state["creation_lost"]:
+                state["creation_lost"] = False
+                raise httpx.ReadError("synthetic lost creation response", request=request)
+            return httpx.Response(200, json={"id": identifier})
         if request.method == "DELETE":
+            state["events"].pop(request.url.path.rsplit("/", 1)[-1], None)
             return httpx.Response(204)
         value = json.loads(request.content)
         identifier = value.get("id") or request.url.path.rsplit("/", 1)[-1]
@@ -125,7 +154,13 @@ def test_nenhuma_outra_agenda_alterada_e_repeticao_sem_duplicar(client, remote):
     changed = {**BODY, "end": "2026-10-30T11:00:00-03:00"}
     assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=changed).status_code == 200
     assert len(client.get("/api/time/blocks").json()) == 1
+    assert len(remote["events"]) == 1
+    assert all("attendees" not in v and "description" not in v for v in remote["events"].values())
     assert client.delete(f"/api/time/blocks/{BLOCK}", headers=HEADERS).status_code == 204
+    assert client.get("/api/time/blocks").json() == []
+    calls = len(remote["calls"])
+    assert client.delete(f"/api/time/blocks/{BLOCK}", headers=HEADERS).status_code == 404
+    assert len(remote["calls"]) == calls
     writes = [r for r in remote["calls"] if r.method != "GET"]
     assert sum(r.url.path == "/calendar/v3/calendars" for r in writes) == 1
     assert all(
@@ -133,8 +168,7 @@ def test_nenhuma_outra_agenda_alterada_e_repeticao_sem_duplicar(client, remote):
         or "/calendars/own@example.invalid/events" in r.url.path
         for r in writes
     )
-    assert len(remote["events"]) == 1
-    assert all("attendees" not in v and "description" not in v for v in remote["events"].values())
+    assert remote["events"] == {}
 
 
 def test_consentimento_parcial_preserva_leitura(client, remote):
@@ -256,6 +290,7 @@ def test_desligar_invalida_callback_anterior_e_nao_aceita_escopo_amplo(client, r
 def test_trocar_conta_descarta_destino_e_blocos_locais(client, remote, db_path):
     enable(client, remote)
     assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    remote["account"] = "account-b@example.invalid"
     finish(client, client.post("/api/time/calendar/connect", headers=HEADERS))
     assert client.get("/api/time/blocks").json() == []
     with closing(get_conn(db_path)) as conn:
@@ -274,7 +309,7 @@ def test_erro_de_escrita_preserva_bloco_e_nao_expoe_dados(client, remote, db_pat
     )
     assert result.status_code == 503
     assert "Meta sintética" not in result.text + caplog.text
-    assert len(remote["calls"]) == 1
+    assert [r.method for r in remote["calls"]] == ["GET", "PUT"]
     assert client.get("/api/time/blocks").json()[0]["end"] == BODY["end"]
     with closing(get_conn(db_path)) as conn:
         dump = "\n".join(conn.iterdump())
@@ -288,16 +323,322 @@ def test_desconectar_funciona_apos_desligar_e_cancelar_login(client, remote, fai
     remote["revoke_failure"] = failed
     disabled = client.post("/api/time/blocks/disable", headers=HEADERS)
     assert disabled.status_code == (503 if failed else 200)
-    remote["revoke_failure"] = False
     result = client.delete("/api/time/calendar/connection", headers=HEADERS)
-    assert result.status_code == 200, result.text
-    assert result.json()["connected"] is False
+    assert result.status_code == (503 if failed else 200), result.text
+    assert client.get("/api/time/calendar/status").json()["connected"] is False
     assert client.get("/api/time/blocks").json() == []
+    remote["revoke_failure"] = False
+    assert client.delete("/api/time/calendar/connection", headers=HEADERS).status_code == 200
 
 
 def test_excluir_bloco_ja_removido_no_google_limpa_copia_local(client, remote):
     enable(client, remote)
     assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    remote["events"].clear()
     remote["failure"] = 404
     assert client.delete(f"/api/time/blocks/{BLOCK}", headers=HEADERS).status_code == 204
     assert client.get("/api/time/blocks").json() == []
+    assert remote["events"] == {}
+
+
+def test_revogacao_400_ao_desligar_mantem_recuperacao(client, remote):
+    enable(client, remote)
+    remote["revoke_status"] = 400
+    failed = client.post("/api/time/blocks/disable", headers=HEADERS)
+    assert failed.status_code == 503
+    assert client.get("/api/time/blocks/status").json() == {
+        "enabled": False,
+        "needs_read_consent": True,
+        "revocation_pending": True,
+    }
+    assert client.app.state.google.vault.get("google.refresh_token") == "fake-block-refresh"
+    remote["calls"].clear()
+    remote["revoke_status"] = 200
+    remote["scopes"] = list(SCOPES)
+    finish(client, client.post("/api/time/calendar/connect", headers=HEADERS))
+    assert any(r.url.path == "/revoke" for r in remote["calls"])
+    assert client.get("/api/time/blocks/status").json()["revocation_pending"] is False
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["live", "restart"])
+@pytest.mark.parametrize("failure", [400, 503], ids=["400", "offline"])
+def test_desconexao_com_falha_bloqueia_acesso_e_persiste_recuperacao(
+    client, remote, db_path, monkeypatch, restart, failure
+):
+    enable(client, remote)
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    remote["revoke_status"] = failure
+    assert client.delete("/api/time/calendar/connection", headers=HEADERS).status_code == 503
+    assert client.get("/api/time/calendar/status").json()["connected"] is False
+    assert client.get("/api/time/blocks").json() == []
+    assert client.get("/api/time/blocks/status").json()["revocation_pending"] is True
+    with closing(get_conn(db_path)) as conn:
+        assert conn.execute("SELECT * FROM calendar_connection").fetchall() == []
+        assert conn.execute("SELECT * FROM google_disconnect").fetchone() is not None
+    with monkeypatch.context() as phase:
+        if restart:
+            phase.setattr(client.app.state, "google", GoogleRuntime(client.app))
+        remote["calls"].clear()
+        assert client.post("/api/time/calendar/sync", headers=HEADERS).status_code == 200
+        assert (
+            client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 409
+        )
+        assert client.delete(f"/api/time/blocks/{BLOCK}", headers=HEADERS).status_code == 409
+        assert remote["calls"] == []
+        assert (
+            client.put(
+                "/api/time/calendar/credentials",
+                headers=HEADERS,
+                json={"client_id": "fake-other-client", "client_secret": "fake-other-secret"},
+            ).status_code
+            == 409
+        )
+        assert client.post("/api/time/calendar/connect", headers=HEADERS).status_code == 503
+        assert client.app.state.google.vault.get("google.refresh_token") == "fake-block-refresh"
+        assert all(r.url.path == "/revoke" for r in remote["calls"])
+        remote["calls"].clear()
+        remote["revoke_status"] = 200
+        # Recuperar a intenção conclui a desconexão, sem abrir outro consentimento.
+        assert client.post("/api/time/calendar/connect", headers=HEADERS).status_code == 503
+        assert client.get("/api/time/calendar/status").json()["connected"] is False
+        assert client.app.state.google.vault.get("google.refresh_token") is None
+        assert client.get("/api/time/blocks/status").json()["revocation_pending"] is False
+        assert [r.url.path for r in remote["calls"]] == ["/revoke"]
+        assert client.delete("/api/time/calendar/connection", headers=HEADERS).status_code == 200
+
+
+@pytest.mark.parametrize("action", ["disconnect", "disable"], ids=["disconnect", "disable"])
+def test_ligar_em_andamento_e_invalidado_ao_retirar_acesso(client, remote, monkeypatch, action):
+    enable(client, remote)
+    old = client.app.state.google_oauth
+    original_close = old.close
+    entered, released = threading.Event(), threading.Event()
+    responses, failures = [], []
+
+    def paused_close():
+        if not entered.is_set():
+            entered.set()
+            assert released.wait(15)
+        original_close()
+
+    def pending_request():
+        try:
+            responses.append(client.post("/api/time/blocks/enable", headers=HEADERS))
+        except BaseException as error:
+            failures.append(error)
+
+    monkeypatch.setattr(old, "close", paused_close)
+    worker = threading.Thread(target=pending_request)
+    worker.start()
+    try:
+        assert entered.wait(15)
+        response = (
+            client.delete("/api/time/calendar/connection", headers=HEADERS)
+            if action == "disconnect"
+            else client.post("/api/time/blocks/disable", headers=HEADERS)
+        )
+        assert response.status_code == 200, response.text
+        current_flow = client.app.state.google_oauth
+    finally:
+        released.set()
+        worker.join(15)
+    assert not worker.is_alive() and not failures
+    assert len(responses) == 1 and responses[0].status_code == 503
+    assert client.app.state.google_oauth is current_flow
+    assert client.get("/api/time/blocks/status").json()["enabled"] is False
+    remote["calls"].clear()
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 409
+    assert remote["calls"] == []
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["live", "restart"])
+def test_id_salvo_trocado_nao_redireciona_nenhuma_mutacao(
+    client, remote, db_path, monkeypatch, restart
+):
+    enable(client, remote)
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    with closing(get_conn(db_path)) as conn:
+        conn.execute("UPDATE block_calendar SET calendar_id='other-app@example.invalid'")
+        conn.commit()
+    with monkeypatch.context() as phase:
+        if restart:
+            phase.setattr(client.app.state, "google", GoogleRuntime(client.app))
+        remote["calls"].clear()
+        results = [
+            client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY),
+            client.put(
+                "/api/time/blocks/22345678-1234-4234-8234-123456789abc", headers=HEADERS, json=BODY
+            ),
+            client.delete(f"/api/time/blocks/{BLOCK}", headers=HEADERS),
+        ]
+        assert [r.status_code for r in results] == [503, 503, 503]
+        assert not any(r.method != "GET" and "/events" in r.url.path for r in remote["calls"])
+    assert len(client.get("/api/time/blocks").json()) == 1
+
+
+def test_marca_removida_no_google_bloqueia_proxima_escrita(client, remote):
+    enable(client, remote)
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    remote["calendars"]["own@example.invalid"]["description"] = "Outra origem"
+    remote["calls"].clear()
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 503
+    assert not any(r.method != "GET" for r in remote["calls"])
+
+
+@pytest.mark.parametrize(
+    "mode", ["reconnect", "enable", "cycle"], ids=["reconnect", "enable", "cycle"]
+)
+def test_mesma_conta_preserva_agenda_e_blocos_apos_reinicio(
+    client, remote, db_path, monkeypatch, mode
+):
+    enable(client, remote)
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    with monkeypatch.context() as phase:
+        phase.setattr(client.app.state, "google", GoogleRuntime(client.app))
+        if mode == "cycle":
+            response = client.post("/api/time/blocks/disable", headers=HEADERS)
+            remote["scopes"] = list(SCOPES)
+            finish(client, response)
+            assert client.get("/api/time/blocks/status").json()["enabled"] is False
+            enable(client, remote)
+        elif mode == "enable":
+            enable(client, remote)
+        else:
+            finish(client, client.post("/api/time/calendar/connect", headers=HEADERS))
+        found = client.get("/api/time/blocks").json()
+        assert [b["id"] for b in found] == [BLOCK]
+        with closing(get_conn(db_path)) as conn:
+            row = conn.execute("SELECT calendar_id,account_id FROM block_calendar").fetchone()
+            assert tuple(row) == ("own@example.invalid", "account-a@example.invalid")
+        remote["calls"].clear()
+        assert (
+            client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+        )
+        assert not any(r.url.path == "/calendar/v3/calendars" for r in remote["calls"])
+        assert any(
+            r.method == "PUT" and "/own@example.invalid/events/" in r.url.path
+            for r in remote["calls"]
+        )
+        assert client.delete(f"/api/time/blocks/{BLOCK}", headers=HEADERS).status_code == 204
+
+
+@pytest.mark.parametrize("failure", ["response", "persistence"], ids=["response", "persistence"])
+def test_criacao_incerta_reconcilia_agenda_antes_de_repetir(
+    client, remote, db_path, monkeypatch, failure
+):
+    enable(client, remote)
+    remote["calls"].clear()
+    if failure == "response":
+        remote["creation_lost"] = True
+        assert (
+            client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 503
+        )
+    else:
+        with closing(get_conn(db_path)) as conn:
+            conn.execute(
+                "CREATE TRIGGER fail_calendar BEFORE UPDATE OF calendar_id ON block_calendar"
+                " BEGIN SELECT RAISE(ABORT, 'synthetic calendar persistence failure'); END"
+            )
+            conn.commit()
+        assert (
+            client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 500
+        )
+        with closing(get_conn(db_path)) as conn:
+            conn.execute("DROP TRIGGER fail_calendar")
+            conn.commit()
+    with monkeypatch.context() as phase:
+        phase.setattr(client.app.state, "google", GoogleRuntime(client.app))
+        assert (
+            client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+        )
+    assert len(remote["calendars"]) == 1
+    assert (
+        sum(r.method == "POST" and r.url.path == "/calendar/v3/calendars" for r in remote["calls"])
+        == 1
+    )
+    assert len(remote["events"]) == 1
+
+
+def test_criacao_incerta_sem_resultado_visivel_nao_cria_outra_agenda(client, remote, monkeypatch):
+    enable(client, remote)
+    remote["creation_lost"] = True
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 503
+    remote["hide_created"] = True
+    with monkeypatch.context() as phase:
+        phase.setattr(client.app.state, "google", GoogleRuntime(client.app))
+        assert (
+            client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 503
+        )
+    assert len(remote["calendars"]) == 1
+    remote["hide_created"] = False
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+
+
+@pytest.mark.parametrize("fmt", ["csv", "xlsx"], ids=["csv", "xlsx"])
+def test_exportacao_completa_contem_agenda_e_blocos_salvos(client, remote, db_path, fmt):
+    from openpyxl import load_workbook
+
+    from app.services.money.exports import export_data
+
+    enable(client, remote)
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    with closing(get_conn(db_path)) as conn:
+        content = export_data(conn, fmt)
+    if fmt == "csv":
+        with ZipFile(io.BytesIO(content)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            blocks = list(
+                csv.DictReader(io.StringIO(archive.read("time_block.csv").decode("utf-8-sig")))
+            )
+            calendars = list(
+                csv.DictReader(io.StringIO(archive.read("block_calendar.csv").decode("utf-8-sig")))
+            )
+    else:
+        book = load_workbook(io.BytesIO(content), read_only=True)
+        try:
+            manifest = json.loads(book["manifest"].cell(2, 2).value)
+            blocks_sheet = iter(book["time_block"].values)
+            columns = next(blocks_sheet)
+            blocks = [dict(zip(columns, row, strict=True)) for row in blocks_sheet]
+            calendar_sheet = iter(book["block_calendar"].values)
+            columns = next(calendar_sheet)
+            calendars = [dict(zip(columns, row, strict=True)) for row in calendar_sheet]
+        finally:
+            book.close()
+    assert manifest["tables"]["time_block"]["row_count"] == 1
+    assert manifest["tables"]["block_calendar"]["row_count"] == 1
+    assert len(blocks) == len(calendars) == 1
+    assert {k: str(blocks[0][k]) for k in ("id", "goal_id", "title", "start", "end")} == {
+        "id": BLOCK,
+        "goal_id": "1",
+        "title": "Meta sintética",
+        "start": BODY["start"],
+        "end": BODY["end"],
+    }
+    assert str(blocks[0]["calendar_id"]) == str(calendars[0]["id"])
+    assert calendars[0]["calendar_id"] == "own@example.invalid"
+    assert "fake-block-refresh" not in json.dumps([manifest, blocks, calendars])
+
+
+@pytest.mark.parametrize("after_delete", [False, True], ids=["before", "after"])
+def test_revogacao_confirmada_sobrevive_a_falha_do_cofre(client, remote, monkeypatch, after_delete):
+    enable(client, remote)
+    vault = client.app.state.google.vault
+    original = vault.delete
+
+    def fail(name):
+        if after_delete:
+            original(name)
+        raise RuntimeError("synthetic vault deletion failure")
+
+    with monkeypatch.context() as phase:
+        phase.setattr(vault, "delete", fail)
+        assert client.delete("/api/time/calendar/connection", headers=HEADERS).status_code == 503
+    assert client.get("/api/time/calendar/status").json()["connected"] is False
+    remote["calls"].clear()
+    remote["revoke_status"] = 503
+    with monkeypatch.context() as phase:
+        phase.setattr(client.app.state, "google", GoogleRuntime(client.app))
+        assert client.delete("/api/time/calendar/connection", headers=HEADERS).status_code == 200
+    assert remote["calls"] == []
+    assert vault.get("google.refresh_token") is None

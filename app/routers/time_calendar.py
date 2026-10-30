@@ -80,7 +80,10 @@ def credentials(body: Credentials, conn: Db, request: Request) -> calendar.Googl
     if request.app.state.google_oauth:
         request.app.state.google_oauth.close()
     with runtime.lock:
-        if conn.execute("SELECT 1 FROM calendar_connection").fetchone():
+        if (
+            conn.execute("SELECT 1 FROM calendar_connection").fetchone()
+            or conn.execute("SELECT 1 FROM google_disconnect").fetchone()
+        ):
             raise api_error(
                 409, "google_connected", "Desconecte o Google antes de trocar os dados."
             )
@@ -142,25 +145,25 @@ def select(body: Selection, conn: Db, request: Request) -> calendar.GoogleStatus
 @router.delete("/connection")
 def disconnect(conn: Db, request: Request) -> calendar.GoogleStatus:
     runtime = request.app.state.google
-    if request.app.state.google_oauth:
-        request.app.state.google_oauth.close()
     with runtime.lock:
         runtime.revision += 1
-        try:
-            with runtime.client(publish=False) as client:
-                client.revoke()
-            runtime.vault.delete("google.refresh_token")
-        except GoogleError as error:
-            raise unavailable(error) from None
-        except Exception:
-            raise api_error(
-                503, "google_vault", "Não foi possível remover a chave do cofre. Tente de novo."
-            ) from None
-        runtime.access_token = runtime.expires_at = None
         with write_tx(conn):
+            if conn.execute("SELECT 1 FROM calendar_connection").fetchone():
+                conn.execute("INSERT OR IGNORE INTO google_disconnect(id) VALUES(1)")
             conn.execute("DELETE FROM calendar_connection")
             conn.execute(
                 "UPDATE integration_state SET status='desligada',last_success_at=NULL,"
                 "last_error_code=NULL WHERE name='google'"
             )
+        runtime.requires_login = True
+        runtime.access_token = runtime.expires_at = None
+        old = request.app.state.google_oauth
+    # O callback adquire o lock do runtime; não esperar o listener segurando esse lock.
+    if old:
+        old.close()
+    with runtime.lock:
+        try:
+            runtime.finish_disconnect(conn)
+        except GoogleError as error:
+            raise unavailable(error) from None
     return status(conn, request)
