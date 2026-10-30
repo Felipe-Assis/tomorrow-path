@@ -1,0 +1,6 @@
+﻿- [completed] Ler revisão e regras; reproduzir as duas falhas com RED.
+- [completed] Corrigir identidade e preservar resumo, com GREEN e minor.
+- [completed] Completar e inspecionar capturas de origem nos quatro cenários.
+- [completed] Rodar gate completo, atualizar relatório e copiar evidências.
+- [completed] Fazer commit c7c118b e conferir branch limpa.
+- [in_progress] Limpar tmp: bloqueado pela revisão automática (blocked by policy); relatado ao coordenador conforme exceção do contrato.
