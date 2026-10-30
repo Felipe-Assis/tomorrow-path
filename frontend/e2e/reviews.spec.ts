@@ -94,11 +94,20 @@ for (const route of ["/semana?inicio=2026-10-19", "/mes/2026-10/fechamento"]) {
 }
 
 test("Rascunho longo preserva o texto e só consome depois de encurtar e salvar", async ({ page }, info) => {
-  const period = info.project.name === "celular" ? "2026-09-28" : "2026-10-05";
+  // A conclusão fica no banco compartilhado pelo servidor. Cada repetição precisa de uma semana
+  // própria: uma revisão já concluída não mostra mais o rascunho, mesmo com a rota simulada.
+  const monday = new Date("2026-08-03T12:00:00Z");
+  monday.setUTCDate(monday.getUTCDate() - info.repeatEachIndex * 14 - (info.project.name === "celular" ? 7 : 0));
+  const period = monday.toISOString().slice(0, 10);
   const long = ["Uma reflexão sintética sobre a semana. ".repeat(6), "Outra reflexão sintética. ".repeat(8), "O próximo passo continua disponível. ".repeat(6)];
   let consumed = 0;
+  let releaseUse: (() => void) | undefined;
   await page.route(`**/api/reviews/semana/${period}`, route => route.fulfill({ json: { ...ready, draft: { ...ready.draft, frases: long } } }));
-  await page.route(`**/api/reviews/semana/${period}/use`, route => { consumed++; return route.fulfill({ json: { ...ready, draft: { status: "usado" } } }); });
+  await page.route(`**/api/reviews/semana/${period}/use`, async route => {
+    consumed++;
+    await new Promise<void>(resolve => { releaseUse = resolve; });
+    await route.fulfill({ json: { ...ready, draft: { status: "usado" } } });
+  });
   await page.goto(`/semana?inicio=${period}`);
   await page.getByRole("button", { name: "Usar como ponto de partida" }).click();
   const input = page.getByLabel("O que fica desta semana (opcional)");
@@ -107,7 +116,11 @@ test("Rascunho longo preserva o texto e só consome depois de encurtar e salvar"
   expect(consumed).toBe(0);
   await input.fill("A semana ficou reunida e pude escolher o próximo passo.");
   await page.getByRole("button", { name: "Salvar texto", exact: true }).click();
-  await expect.poll(() => consumed).toBe(1);
+  try {
+    await expect.poll(() => consumed).toBe(1);
+    // O consumo ainda faz parte do salvamento: um clique aqui não pode parecer aceito e se perder.
+    await expect(page.getByRole("button", { name: "Seguir para planejar" })).toBeDisabled();
+  } finally { releaseUse?.(); }
   await page.getByRole("button", { name: "Seguir para planejar" }).click();
   await page.getByRole("button", { name: "Concluir a revisão" }).click();
   await expect(page.getByRole("heading", { name: "A revisão da semana está feita." })).toBeVisible();
