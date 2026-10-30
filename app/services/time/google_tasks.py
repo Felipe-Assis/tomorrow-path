@@ -34,6 +34,8 @@ def status(conn: sqlite3.Connection) -> GoogleTasksStatus:
             if connection and connection["status"] == "precisa_entrar"
             else row["last_error_code"]
             if row
+            else "tasks_identity"
+            if connection and connection["last_error_code"] == "tasks_identity"
             else None
         ),
         new_count=row["new_count"] if row else 0,
@@ -44,7 +46,13 @@ def status(conn: sqlite3.Connection) -> GoogleTasksStatus:
 def account_key(client: GoogleCalendar, scopes: set[str]) -> str:
     if LIST_SCOPE not in scopes:
         raise GoogleError("tasks_identity")
-    primary = [row.get("id") for row in client.calendars() if row.get("primary") is True]
+    try:
+        calendars = client.calendars()
+    except GoogleError as error:
+        if error.code == "forbidden":
+            raise GoogleError("tasks_identity") from None
+        raise
+    primary = [row.get("id") for row in calendars if row.get("primary") is True]
     if (
         len(primary) != 1
         or not isinstance(primary[0], str)

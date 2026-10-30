@@ -107,11 +107,30 @@ class GoogleRuntime:
                         refresh = token.get("refresh_token")
                         if not isinstance(refresh, str) or not refresh:
                             raise GoogleError("unauthorized")
-                        tasks_account = (
-                            google_tasks.account_key(client, granted)
-                            if enable_tasks and TASKS_SCOPE in granted
-                            else None
-                        )
+                        try:
+                            tasks_account = (
+                                google_tasks.account_key(client, granted)
+                                if (enable_tasks or config) and TASKS_SCOPE in granted
+                                else None
+                            )
+                        except GoogleError as error:
+                            if error.code == "tasks_identity":
+                                with (
+                                    closing(get_conn(self.app.state.settings.app_db_path)) as conn,
+                                    write_tx(conn),
+                                ):
+                                    saved = conn.execute(
+                                        "UPDATE google_tasks_config SET last_error_code=? "
+                                        "WHERE id=1",
+                                        (error.code,),
+                                    )
+                                    if not saved.rowcount:
+                                        conn.execute(
+                                            "UPDATE calendar_connection SET last_error_code=? "
+                                            "WHERE id=1",
+                                            (error.code,),
+                                        )
+                            raise
                         previous = client.refresh_token
                         try:
                             with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
@@ -133,6 +152,9 @@ class GoogleRuntime:
                                 closing(get_conn(self.app.state.settings.app_db_path)) as conn,
                                 write_tx(conn),
                             ):
+                                previous_tasks = conn.execute(
+                                    "SELECT * FROM google_tasks_config WHERE id=1"
+                                ).fetchone()
                                 # Outra conta pode ter sido escolhida no consentimento.
                                 conn.execute("DELETE FROM calendar_connection")
                                 conn.execute(
@@ -140,11 +162,21 @@ class GoogleRuntime:
                                     (json.dumps(sorted(granted)),),
                                 )
                                 if tasks_account:
+                                    summary = (
+                                        (
+                                            previous_tasks["last_success_at"],
+                                            previous_tasks["new_count"],
+                                            previous_tasks["existing_count"],
+                                        )
+                                        if previous_tasks
+                                        and previous_tasks["account_key"] == tasks_account
+                                        else (None, 0, 0)
+                                    )
                                     conn.execute(
                                         "INSERT INTO google_tasks_config"
-                                        "(id,connection_id,account_key,enabled) "
-                                        "VALUES(1,1,?,1)",
-                                        (tasks_account,),
+                                        "(id,connection_id,account_key,enabled,last_success_at,"
+                                        "new_count,existing_count) VALUES(1,1,?,?,?,?,?)",
+                                        (tasks_account, int(enable_tasks), *summary),
                                     )
                                 conn.execute(
                                     "UPDATE integration_state SET status='atrasada',"

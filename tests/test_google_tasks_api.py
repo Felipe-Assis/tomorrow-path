@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from app.db import _MIGRATIONS, get_conn, init_db
-from core.integrations.google_calendar import EVENTS_SCOPE, LIST_SCOPE
+from core.integrations.google_calendar import EVENTS_SCOPE, LIST_SCOPE, GoogleError
 from tests.test_google_api import client as google_client
 from tests.test_google_api import connect
 from tests.test_google_api import db_path as google_db_path
@@ -51,6 +51,8 @@ def tasks_google(client, google):
         if request.url.path == "/revoke":
             return httpx.Response(200)
         if request.url.path.endswith("calendarList"):
+            if state["failure"] == "identity_forbidden":
+                return httpx.Response(403)
             return httpx.Response(
                 200,
                 json={
@@ -129,6 +131,9 @@ def test_import_origin_idempotency_lists_accounts_and_local_edit(client, db_path
     rows = client.get("/api/time/tasks").json()["items"]
     assert len(rows) == 2
     assert all(
+        not ({"external_account", "external_list_id", "external_id"} & row.keys()) for row in rows
+    )
+    assert all(
         row["source"] == "google_tasks"
         and row["planned_on"] is None
         and row["due_on"] == "2026-10-30"
@@ -188,6 +193,105 @@ def test_no_identity_refuses_candidate_and_keeps_previous_connection(client, db_
     assert not enable(client)[1]
     assert not client.get(BASE + "/status").json()["enabled"]
     assert client.post("/api/time/calendar/sync", headers=HEADERS).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("operation", "imported"),
+    [("consent", True), ("consent", False), ("import", True)],
+    ids=["consent", "first-consent", "import"],
+)
+def test_calendar_list_forbidden_requests_identity_permission_and_preserves_connection(
+    client, db_path, tasks_google, operation, imported
+):
+    connect(client)
+    if imported:
+        assert enable(client)[1]
+        client.post(BASE + "/import", headers=HEADERS)
+    good = client.get(BASE + "/status").json()
+    runtime = client.app.state.google
+    credentials = (runtime.access_token, runtime.vault.get("google.refresh_token"))
+    with closing(get_conn(db_path)) as conn:
+        connection = tuple(conn.execute("SELECT * FROM calendar_connection").fetchone())
+        binding = conn.execute("SELECT * FROM google_tasks_config").fetchone()
+        binding = dict(binding) if binding else None
+    tasks_google["failure"] = "identity_forbidden"
+    tasks_google["calls"].clear()
+    if operation == "consent":
+        from app.routers.time_google_tasks import unavailable
+
+        tasks_google["account"] = "synthetic-b"
+        started = client.post(BASE + "/connect", headers=HEADERS).json()
+        query = parse_qs(urlsplit(started["authorization_url"]).query)
+        flow = client.app.state.google_oauth
+        with pytest.raises(GoogleError) as caught:
+            flow.exchange("fake-code", "fake-verifier", query["redirect_uri"][0])
+        assert caught.value.code == "tasks_identity"
+        error = unavailable(caught.value)
+        assert not flow.complete(query["state"][0], "fake-code")
+    else:
+        failed = client.post(BASE + "/import", headers=HEADERS)
+        assert failed.status_code == 503
+        error = failed.json()
+        assert error["code"] == "google_tasks_identity"
+    state = client.get(BASE + "/status").json()
+    assert state == {**good, "last_error_code": "tasks_identity"}
+    message = error.detail["message"] if operation == "consent" else error["message"]
+    assert "Reconecte" in message and "lista de agendas" in message
+    assert (runtime.access_token, runtime.vault.get("google.refresh_token")) == credentials
+    with closing(get_conn(db_path)) as conn:
+        saved = conn.execute("SELECT * FROM calendar_connection").fetchone()
+        assert all(
+            saved[key] == connection[index]
+            for index, key in enumerate(saved.keys())
+            if key != "last_error_code"
+        )
+        current = conn.execute("SELECT * FROM google_tasks_config").fetchone()
+        assert (dict(current) if current else None) == (
+            {**binding, "last_error_code": "tasks_identity"} if binding else None
+        )
+    assert client.get("/api/time/tasks").json()["total"] == (2 if imported else 0)
+    assert not any(r.url.host == "tasks.googleapis.com" for r in tasks_google["calls"])
+
+
+@pytest.mark.parametrize("disabled", [False, True], ids=["enabled", "disabled"])
+def test_import_reconnect_and_reenable_preserve_same_account_summary(
+    client, tasks_google, disabled
+):
+    connect(client)
+    assert enable(client)[1]
+    tasks_google["duplicate"] = True
+    imported = client.post(BASE + "/import", headers=HEADERS).json()
+    assert imported["last_success_at"] is not None
+    assert (imported["new_count"], imported["existing_count"]) == (2, 2)
+    if disabled:
+        client.delete(BASE + "/connection", headers=HEADERS)
+    started = client.post("/api/time/calendar/connect", headers=HEADERS).json()
+    query = parse_qs(urlsplit(started["authorization_url"]).query)
+    assert client.app.state.google_oauth.complete(query["state"][0], "fake-code")
+    assert client.get(BASE + "/status").json() == {**imported, "enabled": not disabled}
+    disabled = client.delete(BASE + "/connection", headers=HEADERS).json()
+    assert disabled == {**imported, "enabled": False}
+    assert enable(client)[1]
+    assert client.get(BASE + "/status").json() == imported
+
+
+@pytest.mark.parametrize("disabled", [False, True], ids=["enabled", "disabled"])
+def test_other_account_never_inherits_last_import_summary(client, tasks_google, disabled):
+    connect(client)
+    assert enable(client)[1]
+    assert client.post(BASE + "/import", headers=HEADERS).json()["new_count"] == 2
+    if disabled:
+        client.delete(BASE + "/connection", headers=HEADERS)
+    tasks_google["account"] = "synthetic-b"
+    assert enable(client)[1]
+    assert client.get(BASE + "/status").json() == {
+        "connected": True,
+        "enabled": True,
+        "last_success_at": None,
+        "last_error_code": None,
+        "new_count": 0,
+        "existing_count": 0,
+    }
 
 
 def test_identity_change_without_consent_refuses_import(client, tasks_google):
@@ -259,7 +363,10 @@ def test_failed_incremental_consent_preserves_previous_tasks_binding(
             conn.commit()
     assert not enable(client)[1]
     assert runtime.vault.get("google.refresh_token") == old_refresh
-    assert client.get(BASE + "/status").json() == before
+    assert client.get(BASE + "/status").json() == {
+        **before,
+        "last_error_code": "tasks_identity" if mode == "scope" else before["last_error_code"],
+    }
     assert client.get("/api/time/tasks").json()["total"] == 2
 
 

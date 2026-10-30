@@ -89,7 +89,20 @@ test("Google Tasks importa, preserva a última data no erro e desliga sem apagar
   await expect(section.getByRole("button", { name: "Ligar importação do Google Tasks", exact: true })).toBeVisible();
 });
 
-test("Tarefa importada mostra a origem Google Tasks na lista", async ({ page, request }) => {
+test("Google Tasks orienta reconectar e permitir a lista de agendas após erro de identidade", async ({ page }) => {
+  await page.route("**/api/time/google-tasks/status", route => route.fulfill({ json: {
+    connected: true, enabled: true, last_success_at: "2026-10-29T12:00:00Z",
+    last_error_code: "tasks_identity", new_count: 2, existing_count: 1,
+  } }));
+  await page.goto("/ajustes#google");
+  const section = page.getByRole("region", { name: "Google Tasks", exact: true });
+  await expect(section.getByRole("alert")).toContainText("Reconecte o Google e permita ver a lista de agendas");
+  await expect(section).toContainText("Última importação em 29/10/2026");
+  await expect(section).toContainText("2 novas, 1 já estava aqui");
+  await expect(section.getByRole("button", { name: "Ligar importação do Google Tasks", exact: true })).toBeVisible();
+});
+
+test("Tarefa importada mostra a origem Google Tasks na lista", async ({ page, request }, testInfo) => {
   const created = await request.post("/api/time/tasks", { headers: { "X-TomorrowPath": "1" }, data: { title: "Tarefa importada sintética" } });
   expect(created.ok()).toBe(true);
   const task = await created.json();
@@ -98,6 +111,18 @@ test("Tarefa importada mostra a origem Google Tasks na lista", async ({ page, re
   } }));
   await page.goto("/tempo/tarefas");
   const item = page.getByRole("listitem").filter({ hasText: "Tarefa importada sintética" });
-  await expect(item).toContainText("Origem");
-  await expect(item).toContainText("Google Tasks");
+  const origin = item.locator(".tasks__facts > div").filter({ has: page.locator("dt", { hasText: /^Origem$/ }) });
+  for (const [label, theme] of [["Dia", "light"], ["Noite", "dark"]]) {
+    await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+    await expect(origin.locator("dt")).toHaveText("Origem");
+    await expect(origin.locator("dd")).toHaveText("Google Tasks");
+    expect((await new AxeBuilder({ page }).include(`#${await item.getAttribute("id")}`).analyze()).violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const itemBox = (await item.boundingBox())!;
+    const originBox = (await origin.boundingBox())!;
+    expect(originBox.x).toBeGreaterThanOrEqual(itemBox.x);
+    expect(originBox.x + originBox.width).toBeLessThanOrEqual(itemBox.x + itemBox.width);
+    expect(await origin.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await item.screenshot({ path: testInfo.outputPath(`google-tasks-origem-${label}.png`) });
+  }
 });
