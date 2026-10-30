@@ -26,10 +26,10 @@ Copy-Item $src.FullName $pyHome -Recurse
 Write-Host "==> Dependências do uv.lock"
 $reqs = Join-Path $build "requirements.txt"
 Push-Location $repo
-uv export --frozen --no-dev --no-hashes --no-emit-project -o $reqs
+uv export --frozen --no-dev --no-emit-project -o $reqs
 if ($LASTEXITCODE -ne 0) { throw "uv export falhou" }
 Pop-Location
-uv pip install --python (Join-Path $pyHome "python.exe") --break-system-packages --no-cache -r $reqs
+uv pip install --python (Join-Path $pyHome "python.exe") --break-system-packages --no-cache --require-hashes -r $reqs
 if ($LASTEXITCODE -ne 0) { throw "uv pip install falhou" }
 
 Write-Host "==> Código do app"

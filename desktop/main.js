@@ -36,6 +36,18 @@ function saveState() {
   fs.writeFileSync(stateFile, JSON.stringify({ x, y, width, height, maximized: win.isMaximized() }));
 }
 
+// Compara a origem já interpretada; startsWith aceitaria http://127.0.0.1:8792@outro-host.
+function isInternalUrl(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password) return false;
+    if (parsed.protocol === "file:") return parsed.pathname.endsWith("/status.html");
+    return parsed.origin === APP_URL;
+  } catch {
+    return false;
+  }
+}
+
 function showWindow() {
   if (!win) return;
   if (win.isMinimized()) win.restore();
@@ -70,7 +82,7 @@ function createWindow() {
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(APP_URL) && !url.startsWith("file:")) {
+    if (!isInternalUrl(url)) {
       event.preventDefault();
       if (/^https?:/.test(url)) void shell.openExternal(url);
     }

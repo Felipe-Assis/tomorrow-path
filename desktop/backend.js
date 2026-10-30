@@ -59,9 +59,11 @@ class Backend {
 
   // Devolve "reused" se já havia um backend saudável (não é nosso, não derrubamos) ou "started".
   async start() {
-    if (await isHealthy()) return "reused";
+    // Só o modo de desenvolvimento reaproveita um backend já no ar. No pacote, qualquer coisa na
+    // porta é recusada: o /api/health não prova quem está do outro lado.
+    if (!this.options.isPackaged && (await isHealthy())) return "reused";
     if (await portInUse(PORTS.pc)) {
-      throw new Error(`A porta ${PORTS.pc} está ocupada por outro programa.`);
+      throw new Error(`A porta ${PORTS.pc} está ocupada. Feche o programa que a usa (ou um TomorrowPath que ficou aberto) e tente de novo.`);
     }
     const { python, cwd } = layout(this.options.isPackaged, this.options.resourcesPath, this.options.repoRoot);
     if (!fs.existsSync(python)) throw new Error(`Python não encontrado em ${python}.`);
