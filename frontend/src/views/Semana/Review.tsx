@@ -80,6 +80,7 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
   const client = useQueryClient();
   const navigate = useNavigate();
   const title = useRef<HTMLHeadingElement>(null);
+  const saveError = useRef<HTMLParagraphElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const draftDigest = useRef<string | null>(null);
   const focusField = useRef(false);
@@ -130,6 +131,10 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
       fieldRef.current?.focus();
     }
   }, [save.isPending, screen]);
+  useEffect(() => {
+    // Desabilitar o botão pode mandar o foco ao body; preserve o foco que a pessoa já moveu.
+    if (save.isError && !save.isPending && document.activeElement === document.body) saveError.current?.focus();
+  }, [save.isError, save.isPending]);
 
   function go(to: Screen, finish = false, limits = false) {
     if (save.isPending || conflicts.length || Object.values(answers).some(text => text.length > 500)) return;
@@ -197,7 +202,7 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
         {Object.values(answers).some(text => text.length > 500) && <p id="review-text-limit" role="alert">O texto passa de 500 caracteres. Encurte antes de salvar. O rascunho continua disponível.</p>}
         {field && !future && answers[field.key] !== undefined && <Button disabled={save.isPending || conflicts.length > 0 || Object.values(answers).some(text => text.length > 500)} onClick={() => go(screen)}>Salvar texto</Button>}
         {save.isError && (
-          <p className="next-step__meta" role="alert">
+          <p className="next-step__meta" role="alert" ref={saveError} tabIndex={-1}>
             {conflict ? "A revisão mudou em outra tela. Confira as respostas antes de tentar de novo." : "A revisão não foi gravada. Tente de novo."}
           </p>
         )}
