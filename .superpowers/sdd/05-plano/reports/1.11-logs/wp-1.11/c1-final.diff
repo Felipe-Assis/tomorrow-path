@@ -1,0 +1,711 @@
+﻿diff --git a/app/main.py b/app/main.py
+index 4dd78b6..519a1c1 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -103,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
+     app.add_middleware(
+         LocalOnlyMiddleware,
+         port=config.port,
++        mobile_port=config.mobile_port,
+         allowed_hosts=config.allowed_hosts,
+         tailscale_owner=config.tailscale_owner,
+     )
+diff --git a/app/security.py b/app/security.py
+index 4120d3e..082d005 100644
+--- a/app/security.py
++++ b/app/security.py
+@@ -67,6 +67,7 @@ class LocalOnlyMiddleware:
+         app: ASGIApp,
+         *,
+         port: int = 8792,
++        mobile_port: int = 8794,
+         allowed_hosts: tuple[str, ...] = (),
+         tailscale_owner: str = "",
+     ) -> None:
+@@ -77,6 +78,7 @@ class LocalOnlyMiddleware:
+         self.origins = frozenset(f"http://{host}" for host in self.hosts)
+         self.serve_hosts = frozenset(allowed_hosts)
+         self.tailscale_owner = tailscale_owner
++        self.mobile_port = mobile_port
+ 
+     def csrf_ok(self, headers: Headers) -> bool:
+         if any(len(headers.getlist(name)) > 1 for name in ("origin", "referer", "x-tomorrowpath")):
+@@ -123,7 +125,9 @@ class LocalOnlyMiddleware:
+             return
+         headers = Headers(scope=scope)
+         host = headers.get("host", "")
+-        via_serve = host in self.serve_hosts
++        # O Serve preserva o Host do cliente. Só o socket identifica a entrada remota.
++        server = scope.get("server")
++        via_serve = server is not None and server[1] == self.mobile_port
+         started = False
+ 
+         async def secure_send(message: Message) -> None:
+@@ -137,9 +141,7 @@ class LocalOnlyMiddleware:
+                     (b"referrer-policy", b"no-referrer"),
+                     (b"content-security-policy", CSP.encode()),
+                 ]
+-                if via_serve and (
+-                    scope["path"].startswith("/api/") or scope["path"].startswith("/m")
+-                ):
++                if via_serve:
+                     message["headers"] = [
+                         (key, value)
+                         for key, value in message["headers"]
+@@ -150,8 +152,11 @@ class LocalOnlyMiddleware:
+         if scope["type"] == "websocket":
+             await send({"type": "websocket.close", "code": 1008})
+             return
+-        if len(headers.getlist("host")) != 1 or host not in self.hosts | self.serve_hosts:
+-            await error_response(400, "invalid_host", "Endereço não permitido.")(
++        if len(headers.getlist("host")) != 1 or host not in (
++            self.serve_hosts if via_serve else self.hosts
++        ):
++            status = 403 if via_serve or host.removesuffix(":443").endswith(".ts.net") else 400
++            await error_response(status, "invalid_host", "Endereço não permitido.")(
+                 scope, receive, secure_send
+             )
+         elif via_serve and (
+diff --git a/app/settings.py b/app/settings.py
+index 76f6f7f..3770a59 100644
+--- a/app/settings.py
++++ b/app/settings.py
+@@ -2,10 +2,10 @@
+ import os
+ import re
+ from pathlib import Path
+-from typing import Literal
++from typing import Literal, Self
+ from urllib.parse import urlsplit
+ 
+-from pydantic import Field, field_validator
++from pydantic import Field, field_validator, model_validator
+ from pydantic_settings import BaseSettings, SettingsConfigDict
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+@@ -29,6 +29,7 @@ class Settings(BaseSettings):
+ 
+     host: Literal["127.0.0.1"] = "127.0.0.1"
+     port: int = Field(default=8792, ge=1, le=65535)
++    mobile_port: int = Field(default=8794, ge=1, le=65535)
+     allowed_hosts: tuple[str, ...] = ()
+     tailscale_owner: str = Field(default="", max_length=254, pattern=r"^[\x21-\x7e]*$")
+     app_db_path: Path = (
+@@ -44,6 +45,12 @@ class Settings(BaseSettings):
+     local_llm_url: str = ""
+     local_llm_model: str = Field(default="", max_length=100)
+ 
++    @model_validator(mode="after")
++    def distinct_listener_ports(self) -> Self:
++        if self.mobile_port == self.port:
++            raise ValueError("As entradas do PC e do celular precisam de portas diferentes.")
++        return self
++
+     @field_validator("allowed_hosts")
+     @classmethod
+     def exact_serve_hosts(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+diff --git a/docs/dev/celular.md b/docs/dev/celular.md
+index 23d78e1..75acf5e 100644
+--- a/docs/dev/celular.md
++++ b/docs/dev/celular.md
+@@ -2,7 +2,8 @@
+ 
+ **Estado em 29/10/2026: base pronta, uso no celular ainda pendente.** O WP 1.11 acrescentou
+ manifesto, ícones, service worker e a checagem de identidade e rotas do Serve, testados sem Tailscale.
+-O app continua em `http://127.0.0.1:8792`. O Tailscale ainda precisa ser instalado e o Host real
++O PC continua em `http://127.0.0.1:8792`; o Serve usa a entrada própria `http://127.0.0.1:8794`.
++O Tailscale ainda precisa ser instalado e o Host real
+ conferido. **Até a 2.6, abrir o endereço `.ts.net` não mostra uma tela útil**: as telas `/m`, a captura,
+ a marcação de hábito, o envio pelo celular e a fila offline entram juntas naquele WP.
+ O PDF sintético da DriveWealth já chega à prévia em 390 px pelo endereço local do PC.
+@@ -16,8 +17,8 @@ Em [04 §4.2](../plan/04-integracoes.md), uma vez só:
+    Edit machine name, ou com `tailscale set --hostname=casa-01`. Todo certificado vai para um registro
+    público; não use `felipe-pc`, `tomorrowpath` nem nome de empresa.
+ 3. No console › DNS, ligue o MagicDNS e depois o HTTPS Certificates.
+-4. No PowerShell: `tailscale serve --bg 8792`. O comando `tailscale serve status` mostra
+-   `https://casa-01.<tailnet>.ts.net` apontando para `http://127.0.0.1:8792`.
++4. No PowerShell: `tailscale serve --bg 8794`. O comando `tailscale serve status` mostra
++   `https://casa-01.<tailnet>.ts.net` apontando para `http://127.0.0.1:8794`.
+ 5. Nunca use o Funnel. Ele abre o app para a internet.
+ 
+ Para desligar: `tailscale serve reset`.
+@@ -38,11 +39,22 @@ explícita permitida é `:443`, e só deve entrar se o Host recebido a incluir.
+ `127.0.0.1`; não abra uma porta na LAN. O login é comparado exatamente, incluindo maiúsculas.
+ Essas opções são configurações de processo, ainda sem campo em Ajustes.
+ 
++O `run.py` abre as duas portas no mesmo processo, sempre em `127.0.0.1`, inclusive com
++`--reload` pelo `run_dev.ps1`. `TOMORROW_PATH_MOBILE_PORT` muda a porta do Serve (padrão 8794);
++se mudar, ajuste também o destino do `tailscale serve`. Ela deve ser diferente da porta do PC.
++Não use 8793: é a porta padrão dos testes e2e.
++
++A política é escolhida pela porta do socket do servidor, nunca por um cabeçalho. Todo pedido
++na 8794 exige Host `.ts.net` autorizado e identidade do dono, mesmo que o cliente envie Host
++local ou cabeçalhos `X-Forwarded-*`. Host local nessa entrada recebe 403. A 8792 só aceita o
++acesso local e recusa Host `.ts.net` com 403; apontar o Serve para ela é configuração incorreta.
++
+ A borda já permite ler o Hoje, criar tarefa, marcar um hábito existente e enviar arquivos para
+ prévia. Os caminhos exatos estão em [04 §4.4](../plan/04-integracoes.md#44-identidade-injetada-pelo-serve).
+ Criar conta, confirmar importação, consultar lançamentos e alterar configurações ficam no PC.
+ Toda mutação remota exige `X-TomorrowPath: 1` e `Origin` HTTPS do mesmo Host, ou `Referer` da
+ mesma origem quando não houver `Origin`. Cabeçalhos duplicados são recusados.
++Toda resposta da entrada do Serve usa `Cache-Control: no-store`, inclusive recusas.
+ 
+ O manifesto aponta para `/m/hoje`, reservado à 2.6. O service worker desta base guarda **somente
+ os três ícones da marca**: nenhuma resposta da API, página HTML, arquivo enviado ou senha de PDF.
+@@ -53,9 +65,12 @@ No PC, o loopback é contexto seguro para testar; no celular será necessário o
+ 
+ - Registre o Host recebido pelo app, somente esse cabeçalho, sem login, cookies ou payload.
+   A checagem automatizada usa um Host sintético; ela não prova o comportamento do proxy real.
+-- Confira `tailscale serve status`: destino `http://127.0.0.1:8792`, sem Funnel.
++- Confira `tailscale serve status`: destino `http://127.0.0.1:8794`, sem Funnel.
+ - Preencha o Host e o login; reinicie o app e confirme que outra identidade ou identidade ausente
+   recebe `403 not_owner`, e uma rota fora da lista recebe `403 not_on_mobile`.
++- Com o SNI do serviço HTTPS e `Host: 127.0.0.1:8792`, confirme 403 tanto com outra identidade
++  quanto sem login, em leitura e POST. Repita com Host normal `.ts.net` na porta local 8792:
++  também deve retornar 403. Essa conferência cobre o Host preservado pelo proxy.
+ - Quando a 2.6 entrar, abra `/m/hoje` no Chrome do Android e use "Adicionar à tela inicial".
+   Confira captura, hábito e envio de PDF; a confirmação da importação continua no PC.
+ - Registre a data da conferência e a renovação do certificado. O item 3 das
+diff --git a/docs/plan/04-integracoes.md b/docs/plan/04-integracoes.md
+index 1fdb6aa..d9ba027 100644
+--- a/docs/plan/04-integracoes.md
++++ b/docs/plan/04-integracoes.md
+@@ -20,7 +20,7 @@ Arquivos bancários (OFX, CSV, PDF) ficam com o R4 e não aparecem aqui.
+ - **Contrato das salas (F-35):** JSON Schema v1 completo, **validado localmente** (2 exemplos
+   válidos, 12 casos inválidos rejeitados). Timeout total de 2 s, corpo até 64 KiB, sem redirects,
+   cache com "última consulta em…".
+-- **Tailscale Serve (F-41):** `tailscale serve --bg 8792`, nome de máquina neutro antes de ligar o
++- **Tailscale Serve (F-41):** `tailscale serve --bg 8794`, nome de máquina neutro antes de ligar o
+   HTTPS, app continua em `127.0.0.1`, identidade conferida por `Tailscale-User-Login`, fila offline.
+ - **MCP (F-44):** SDK oficial `mcp` 2.x (`MCPServer`), stdio, banco aberto só para leitura, 13
+   ferramentas de consulta (as 10 daqui mais as 3 fichas do `07`), nenhuma de escrita, desligado por padrão.
+@@ -1015,8 +1015,8 @@ porta no roteador e sem tirar o app do loopback. Escolha justificada em R2 §5 (
+ | 2 | PC | **Antes do HTTPS**, dar um nome neutro à máquina: `tailscale set --hostname=casa-01`, ou no console › Machines › Edit machine name, desmarcando "Auto-generate from OS hostname" (sem isso, o nome volta a seguir o Windows) | (V, [T4]) |
+ | 3 | console › DNS | Ligar MagicDNS. Opcional: gerar um nome de tailnet aleatório (ex.: `yak-bebop.ts.net`) | (V, [T2]) |
+ | 4 | console › DNS › HTTPS Certificates | **Enable HTTPS**, confirmando que nomes de máquina e da tailnet vão para o registro público de certificados | (V, [T2]) |
+-| 5 | PowerShell | `tailscale serve --bg 8792` | (V, [T1][T3]) |
+-| 6 | PowerShell | `tailscale serve status` mostra `https://casa-01.<tailnet>.ts.net` → `http://127.0.0.1:8792` | (V, [T3]) |
++| 5 | PowerShell | `tailscale serve --bg 8794` | comando (V, [T1][T3]); porta própria do app |
++| 6 | PowerShell | `tailscale serve status` mostra `https://casa-01.<tailnet>.ts.net` → `http://127.0.0.1:8794` | (V, [T3]); destino do app |
+ | 7 | TomorrowPath › Ajustes | Informar o endereço `.ts.net` e o login do Tailscale do dono | (I) |
+ | 8 | celular | Abrir o endereço no navegador e "Adicionar à tela inicial" | (I) |
+ 
+@@ -1039,20 +1039,31 @@ na internet) **nunca**.
+ 
+ **Estado em 29/10/2026: base antecipada no WP 1.11.** O bloco do Serve, as configurações
+ `TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`, o manifesto e o worker estão
+-implementados. O Tailscale não está instalado: não há `Host` real registrado e a §4.3 continua
+-como hipótese. As telas `/m` e a fila offline ficam para a 2.6; até lá o endereço remoto não mostra
++implementados. A entrada do Serve tem porta própria, configurada por `TOMORROW_PATH_MOBILE_PORT`
++(padrão 8794). O Tailscale não está instalado: a conferência real da §4.3 continua pendente.
++As telas `/m` e a fila offline ficam para a 2.6; até lá o endereço remoto não mostra
+ uma tela útil. O passo a passo está em `docs/dev/celular.md`. No primeiro
+ dia com o Serve ligado, registrar aqui o `Host` recebido, o que `tailscale serve status` mostrou e a
+ data da renovação do certificado.
+ 
+ ### 4.3 O app continua preso ao loopback
+ 
+-- `uvicorn` segue com `--host 127.0.0.1`. O Serve faz proxy para `http://127.0.0.1:8792`; a doc diz
++- `run.py` abre dois sockets no mesmo servidor Uvicorn, ambos em `127.0.0.1`: 8792 para o PC e
++  8794 para o Serve. O app tem um único ciclo de vida e access log desligado; `--reload` conserva
++  ambas as entradas. O Serve faz proxy para `http://127.0.0.1:8794`; a doc diz
+   que "only `http://127.0.0.1` is supported for proxies" e recomenda o backend ouvir só em
+   localhost para ninguém contornar o Serve e forjar cabeçalhos de identidade (V, [T1][T3]).
+-- **Allowlist de Host:** o pedido que chega pelo Serve deve trazer `Host: casa-01.<tailnet>.ts.net`
+-  (I: relato de terceiro; não está na doc oficial). Acrescentar esse nome via setting
+-  `TOMORROW_PATH_ALLOWED_HOSTS` (lista JSON de nomes exatos). **Conferir no primeiro dia** registrando o `Host` recebido.
++- **Entrada remota:** a porta vem de `scope['server']`, fornecido pelo socket do servidor, e
++  nunca de Host, identidade ou `X-Forwarded-*`. Todo pedido na porta do celular recebe a política
++  remota. `TOMORROW_PATH_MOBILE_PORT` permite mudar 8794; o destino do Serve deve acompanhar.
++  A porta deve ser diferente da local; 8793 fica reservada ao e2e padrão.
++- **Allowlist de Host:** o Serve preserva o Host enviado pelo cliente. Só um nome `.ts.net`
++  presente em `TOMORROW_PATH_ALLOWED_HOSTS` (lista JSON exata) é aceito na entrada remota.
++  Host local nessa entrada recebe 403. Na entrada do PC, Host `.ts.net` também recebe 403,
++  mesmo com login do dono: o Serve não deve apontar para 8792.
++- **Conferir no primeiro dia:** registrar o Host recebido e o destino do Serve. Testar também
++  SNI HTTPS do serviço com Host local preservado, outra identidade ou sem login, em GET e POST;
++  todos devem ser recusados com 403.
+ 
+ ### 4.4 Identidade injetada pelo Serve
+ 
+@@ -1064,8 +1075,8 @@ Middleware implementado na 1.11; caminhos conferidos com as rotas atuais em 29/1
+ 
+ | Pedido | Regra |
+ |---|---|
+-| `Host` = `127.0.0.1:8792` (o próprio PC) | como hoje; ignora qualquer `Tailscale-*` |
+-| `Host` = nome `.ts.net` | precisa estar em `TOMORROW_PATH_ALLOWED_HOSTS`; exige um único `Tailscale-User-Login` igual a `TOMORROW_PATH_TAILSCALE_OWNER` não vazio; senão `403 {code: "not_owner"}`. Host fora da lista recebe `400 invalid_host` |
++| Socket local 8792 e Host local permitido | como hoje; ignora qualquer `Tailscale-*`; Host `.ts.net` recebe `403 invalid_host` |
++| Socket do celular 8794, qualquer Host | aplica sempre a política remota; Host precisa estar em `TOMORROW_PATH_ALLOWED_HOSTS`, senão `403 invalid_host`, inclusive Host local. Exige um único `Tailscale-User-Login` igual a `TOMORROW_PATH_TAILSCALE_OWNER` não vazio; senão `403 not_owner` |
+ | Ler o Hoje | `GET /api/rituals/today` |
+ | Capturar tarefa | `POST /api/time/tasks` |
+ | Marcar hábito existente | `PUT /api/time/habits/{id}/records/{day}` |
+@@ -1077,11 +1088,11 @@ Middleware implementado na 1.11; caminhos conferidos com as rotas atuais em 29/1
+ | Mutação vinda do celular | exige `X-TomorrowPath: 1` e Origin HTTPS do próprio Host, ou Referer da mesma origem; se os dois vierem, ambos precisam ser válidos. Cabeçalhos duplicados são recusados |
+ 
+ IDs são inteiros positivos; `day` usa `AAAA-MM-DD`. Não há liberação genérica de prefixos de API.
+-Respostas de API e `/m` pelo Serve usam `Cache-Control: no-store`. O worker desta base só guarda
++Todas as respostas da entrada do Serve usam `Cache-Control: no-store`, inclusive recusas. O worker desta base só guarda
+ os ícones; nenhum HTML, API ou upload. Confirmar a importação continua sendo tarefa do PC.
+ 
+-Limite honesto: um processo local pode chamar `127.0.0.1:8792` com `Host` e `Tailscale-User-Login`
+-falsos, porque o Serve só remove os cabeçalhos do que passa por ele. Isso não piora o modelo atual
++Limite honesto: um processo local pode acessar a entrada local ou chamar `127.0.0.1:8794` com
++`Host` e `Tailscale-User-Login` falsos, porque o Serve só remove os cabeçalhos do que passa por ele. Isso não piora o modelo atual
+ (que já não protege contra processo local, A1 §5); a checagem serve para outras pessoas da tailnet,
+ se um dia houver (I).
+ 
+@@ -1110,7 +1121,9 @@ construção).
+ 
+ ### 4.7 Testes sem rede
+ 
+-- Middleware com `TestClient`: Host local sem cabeçalho (passa); Host `.ts.net` sem
++- Middleware com `TestClient`: socket local e Host local sem cabeçalho (passa); socket local
++  com Host `.ts.net` (403); socket remoto com Host local, inclusive outra identidade ou sem login
++  e POST (403); socket remoto com configuração vazia (403); Host `.ts.net` sem
+   `Tailscale-User-Login` (403); login errado (403); login certo em rota fora da lista (403); login
+   certo em rota do celular (200).
+ - Fila: o mesmo `client_id` enviado duas vezes grava uma vez; marcação de hábito repetida no mesmo
+diff --git a/run.py b/run.py
+index 7d6c498..5d99494 100644
+--- a/run.py
++++ b/run.py
+@@ -1,8 +1,11 @@
+ # Origem: gaming-room@07eab5c, run.py, 2026-10-26; funda??o local sem jogos.
+ import argparse
++import socket
+ from collections.abc import Sequence
++from contextlib import ExitStack
+ 
+ import uvicorn
++from uvicorn.supervisors import ChangeReload
+ 
+ from app.settings import Settings
+ 
+@@ -28,7 +31,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+ 
+ def main(argv: Sequence[str] | None = None) -> None:
+     args = parse_args(argv)
+-    uvicorn.run(
++    config = uvicorn.Config(
+         "app.main:create_app",
+         factory=True,
+         host=settings.host,
+@@ -37,6 +40,22 @@ def main(argv: Sequence[str] | None = None) -> None:
+         timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
+         access_log=False,
+     )
++    # Um único lifespan mantém os jobs e o banco compartilhados entre as duas entradas.
++    # O reloader conserva ambos os sockets ao substituir o processo do servidor.
++    with ExitStack() as stack:
++        sockets = []
++        for port in (settings.port, settings.mobile_port):
++            sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
++            sock.bind((settings.host, port))
++            sock.set_inheritable(True)
++            sockets.append(sock)
++        server = uvicorn.Server(config)
++        if config.should_reload:
++            ChangeReload(config, target=server.run, sockets=sockets).run()
++        else:
++            server.run(sockets=sockets)
++            if not server.started:
++                raise SystemExit(3)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/run_dev.ps1 b/scripts/run_dev.ps1
+index 5305a9b..2f88277 100644
+--- a/scripts/run_dev.ps1
++++ b/scripts/run_dev.ps1
+@@ -4,7 +4,8 @@
+   Sobe o TomorrowPath em modo dev: backend FastAPI e servidor Vite lado a lado, com reload nos dois.
+ 
+ .DESCRIPTION
+-  Backend em http://127.0.0.1:8792 (`uv run python run.py --reload`) e Vite em
++  Backend em http://127.0.0.1:8792 (`uv run python run.py --reload`), entrada do Serve em
++  http://127.0.0.1:8794 (TOMORROW_PATH_MOBILE_PORT) e Vite em
+   http://127.0.0.1:5175 (proxy de /api para o backend), com strictPort.
+   Ctrl+C encerra os dois, junto com os processos filhos (o node.exe que o npm cria). Só mata a
+   árvore dos processos que o próprio script iniciou; outro Vite na 5175 não é tocado.
+@@ -57,7 +58,8 @@ function Stop-Tracked {
+     }
+ }
+ 
+-foreach ($port in @(8792, 5175)) {
++$mobilePort = if ($env:TOMORROW_PATH_MOBILE_PORT) { [int]$env:TOMORROW_PATH_MOBILE_PORT } else { 8794 }
++foreach ($port in @(8792, $mobilePort, 5175)) {
+     if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
+         throw "Porta $port ocupada. Nenhum processo foi encerrado."
+     }
+@@ -68,6 +70,7 @@ $frontend = $null
+ 
+ try {
+     Write-Host "Backend  -> http://127.0.0.1:8792  (API em /api; serve frontend/dist se já existir)" -ForegroundColor Cyan
++    Write-Host "Serve    -> http://127.0.0.1:$mobilePort  (entrada restrita do celular)" -ForegroundColor Cyan
+     # Python do .venv direto (sem `uv run`), assim o PID guardado é o do próprio processo.
+     $backend = Start-Process -FilePath $venvPython -ArgumentList "run.py", "--reload" `
+         -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
+diff --git a/tests/test_mobile_security.py b/tests/test_mobile_security.py
+index 71b5e8c..6645f76 100644
+--- a/tests/test_mobile_security.py
++++ b/tests/test_mobile_security.py
+@@ -28,22 +28,36 @@ def mobile_client(tmp_path):
+         allowed_hosts=(HOST,),
+         tailscale_owner=OWNER,
+     )
+-    with TestClient(create_app(settings), base_url="http://127.0.0.1:8792") as client:
++    with TestClient(create_app(settings), base_url="http://127.0.0.1:8794") as client:
+         yield client
+ 
+ 
++@pytest.fixture
++def local_client(mobile_client):
++    # Mesmo app e lifespan; só muda o socket de entrada simulado pelo TestClient.
++    client = TestClient(mobile_client.app, base_url="http://127.0.0.1:8792")
++    try:
++        yield client
++    finally:
++        client.close()
++
++
+ def test_settings_are_opt_in_and_bind_stays_local(monkeypatch, tmp_path):
+     monkeypatch.delenv("TOMORROW_PATH_ALLOWED_HOSTS", raising=False)
+     monkeypatch.delenv("TOMORROW_PATH_TAILSCALE_OWNER", raising=False)
++    monkeypatch.delenv("TOMORROW_PATH_MOBILE_PORT", raising=False)
+     settings = Settings(app_db_path=tmp_path / "settings.db")
+     assert settings.allowed_hosts == ()
+     assert settings.tailscale_owner == ""
+     assert (settings.host, settings.port) == ("127.0.0.1", 8792)
++    assert settings.mobile_port == 8794
+     monkeypatch.setenv("TOMORROW_PATH_ALLOWED_HOSTS", f'["{HOST}"]')
+     monkeypatch.setenv("TOMORROW_PATH_TAILSCALE_OWNER", OWNER)
++    monkeypatch.setenv("TOMORROW_PATH_MOBILE_PORT", "8804")
+     settings = Settings(app_db_path=tmp_path / "settings.db")
+     assert settings.allowed_hosts == (HOST,)
+     assert settings.tailscale_owner == OWNER
++    assert settings.mobile_port == 8804
+     with pytest.raises(ValueError):
+         Settings(host="0.0.0.0")
+ 
+@@ -84,16 +98,74 @@ def test_remote_requires_exact_owner(mobile_client, login, caplog):
+     assert not any(key.startswith("access-control-") for key in response.headers)
+ 
+ 
+-def test_local_ignores_identity_and_forwarded_headers(mobile_client):
+-    response = mobile_client.get(
++def test_direct_local_socket_ignores_identity_and_forwarded_headers(local_client):
++    response = local_client.get(
+         "/api/health",
+         headers={
+             "Tailscale-User-Login": "outro@example.test",
+             "X-Forwarded-Host": HOST,
++            "X-Forwarded-Proto": "https",
+         },
+     )
+     assert response.status_code == 200
+-    assert mobile_client.get("/api/money/accounts", headers=LOCAL).status_code == 200
++    assert local_client.get("/api/money/accounts", headers=LOCAL).status_code == 200
++
++
++@pytest.mark.parametrize(
++    "login", [None, "outro@example.test", OWNER], ids=["none", "other", "owner"]
++)
++@pytest.mark.parametrize(
++    "method,path",
++    [
++        ("GET", "/api/money/accounts"),
++        ("POST", "/api/money/accounts"),
++        ("GET", "/api/rituals/today"),
++        ("POST", "/api/time/tasks"),
++    ],
++    ids=["accounts", "create-account", "today", "task"],
++)
++def test_mobile_socket_rejects_preserved_local_host(mobile_client, method, path, login):
++    headers = {
++        **LOCAL,
++        "Host": "127.0.0.1:8792",
++        "X-Forwarded-Host": "127.0.0.1:8792",
++        "X-Forwarded-Proto": "https",
++        "X-Forwarded-For": "100.101.102.103",
++    }
++    if login is not None:
++        headers["Tailscale-User-Login"] = login
++    payload = (
++        {"name": "Conta sintética", "kind": "corrente", "opening_date": "2025-01-01"}
++        if path == "/api/money/accounts"
++        else {"title": "Tarefa sintética"}
++    )
++    response = mobile_client.request(method, path, headers=headers, json=payload)
++    assert response.status_code == 403
++    assert response.headers["cache-control"] == "no-store"
++
++
++@pytest.mark.parametrize("host", [HOST, "outro.exemplo.ts.net"], ids=["allowed", "other"])
++def test_local_socket_rejects_ts_net_host(local_client, host):
++    response = local_client.get("/api/rituals/today", headers={**MOBILE, "Host": host})
++    assert response.status_code == 403
++
++
++@pytest.mark.parametrize("port", [0, 65536, 8792], ids=["zero", "large", "same"])
++def test_mobile_port_must_be_valid_and_distinct(port):
++    with pytest.raises(ValueError):
++        Settings(mobile_port=port)
++
++
++@pytest.mark.parametrize("port", [8794, 8804], ids=["default", "custom"])
++def test_unconfigured_mobile_socket_fails_closed(tmp_path, port):
++    config = Settings(
++        app_db_path=tmp_path / "db", mobile_port=port, allowed_hosts=(), tailscale_owner=""
++    )
++    with TestClient(create_app(config), base_url=f"http://127.0.0.1:{port}") as client:
++        for host in ("127.0.0.1:8792", "localhost:8792", f"127.0.0.1:{port}", HOST):
++            response = client.get("/api/money/accounts", headers={"Host": host})
++            assert response.status_code == 403
++            assert response.headers["cache-control"] == "no-store"
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -103,7 +175,7 @@ def test_local_ignores_identity_and_forwarded_headers(mobile_client):
+ )
+ def test_remote_host_is_exact_not_suffix(mobile_client, host):
+     response = mobile_client.get("/api/rituals/today", headers={**MOBILE, "Host": host})
+-    assert response.status_code == 400
++    assert response.status_code == 403
+     assert response.json()["code"] == "invalid_host"
+ 
+ 
+@@ -215,11 +287,11 @@ def test_today_task_static_and_reserved_sync(mobile_client):
+     assert mobile_client.post("/api/mobile/sync", headers=WRITE).status_code == 405
+ 
+ 
+-def test_pdf_preview_does_not_enable_confirmation(mobile_client, tmp_path):
++def test_pdf_preview_does_not_enable_confirmation(mobile_client, local_client, tmp_path):
+     from tests.fixtures.pdf.gerador import gerar_pdf
+     from tests.test_drivewealth_pdf import TEXT
+ 
+-    account = mobile_client.post(
++    account = local_client.post(
+         "/api/money/accounts",
+         headers=LOCAL,
+         json={
+@@ -240,11 +312,11 @@ def test_pdf_preview_does_not_enable_confirmation(mobile_client, tmp_path):
+     assert response.status_code == 200
+     assert response.json()["source"] == "drivewealth"
+     assert len(response.json()["positions"]) == 7
+-    assert mobile_client.get("/api/investments/positions", headers=LOCAL).json() == []
++    assert local_client.get("/api/investments/positions", headers=LOCAL).json() == []
+ 
+ 
+-def test_ofx_preview_and_state(mobile_client):
+-    account = mobile_client.post(
++def test_ofx_preview_and_state(mobile_client, local_client):
++    account = local_client.post(
+         "/api/money/accounts",
+         headers=LOCAL,
+         json={
+@@ -270,12 +342,12 @@ def test_ofx_preview_and_state(mobile_client):
+     assert preview.json()["rows"]
+ 
+ 
+-def test_mobile_checks_existing_habit(mobile_client):
++def test_mobile_checks_existing_habit(mobile_client, local_client):
+     from datetime import datetime
+     from zoneinfo import ZoneInfo
+ 
+     day = datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
+-    habit = mobile_client.post(
++    habit = local_client.post(
+         "/api/time/habits", headers=LOCAL, json={"name": "Hábito sintético", "start_date": day}
+     ).json()
+     response = mobile_client.put(
+@@ -286,10 +358,10 @@ def test_mobile_checks_existing_habit(mobile_client):
+ 
+ 
+ @pytest.mark.parametrize("source", ["b3", "okx"], ids=["b3", "okx"])
+-def test_other_investment_previews_are_available(mobile_client, source):
++def test_other_investment_previews_are_available(mobile_client, local_client, source):
+     from tests.test_investment_imports_api import sample
+ 
+-    account = mobile_client.post(
++    account = local_client.post(
+         "/api/money/accounts",
+         headers=LOCAL,
+         json={
+@@ -331,7 +403,7 @@ def test_ambiguous_csrf_headers_fail(mobile_client, header):
+ def test_empty_owner_never_authorizes_remote(tmp_path):
+     config = Settings(allowed_hosts=(HOST,), tailscale_owner="", app_db_path=tmp_path / "db")
+     # A identidade vazia não pode liberar o handler, mesmo se o cabeçalho também vier vazio.
+-    with TestClient(create_app(config), base_url="http://127.0.0.1:8792") as client:
++    with TestClient(create_app(config), base_url="http://127.0.0.1:8794") as client:
+         response = client.get(
+             "/api/rituals/today", headers={"Host": HOST, "Tailscale-User-Login": ""}
+         )
+@@ -343,7 +415,7 @@ def test_explicit_https_port_and_no_store(tmp_path):
+     config = Settings(
+         allowed_hosts=(HOST + ":443",), tailscale_owner=OWNER, app_db_path=tmp_path / "db"
+     )
+-    with TestClient(create_app(config), base_url="http://127.0.0.1:8792") as client:
++    with TestClient(create_app(config), base_url="http://127.0.0.1:8794") as client:
+         response = client.post(
+             "/api/time/tasks", json={"title": "Teste"}, headers={**WRITE, "Host": HOST + ":443"}
+         )
+diff --git a/tests/test_run_server.py b/tests/test_run_server.py
+new file mode 100644
+index 0000000..41fa20c
+--- /dev/null
++++ b/tests/test_run_server.py
+@@ -0,0 +1,154 @@
++"""Dois sockets locais compartilham o processo e o lifespan do servidor."""
++
++import socket
++import threading
++from contextlib import asynccontextmanager
++from types import SimpleNamespace
++
++import httpx
++import pytest
++import uvicorn
++from fastapi import FastAPI
++
++import app.main
++import run
++from app.security import LocalOnlyMiddleware
++from app.settings import Settings
++
++
++@pytest.fixture
++def ports():
++    with socket.socket() as local, socket.socket() as mobile:
++        local.bind(("127.0.0.1", 0))
++        mobile.bind(("127.0.0.1", 0))
++        return local.getsockname()[1], mobile.getsockname()[1]
++
++
++@pytest.mark.parametrize("reload", [False, True], ids=["normal", "reload"])
++def test_main_passes_both_loopback_sockets_and_closes_them(monkeypatch, ports, reload):
++    local_port, mobile_port = ports
++    monkeypatch.setattr(run, "settings", Settings(port=local_port, mobile_port=mobile_port))
++    received = []
++    configs = []
++    supervisors = []
++
++    def serve(*, sockets):
++        assert [sock.getsockname() for sock in sockets] == [
++            ("127.0.0.1", local_port),
++            ("127.0.0.1", mobile_port),
++        ]
++        received.extend(sockets)
++
++    def server(config):
++        configs.append(config)
++        return SimpleNamespace(run=serve, started=True)
++
++    def supervisor(config, *, target, sockets):
++        supervisors.append(config)
++        return SimpleNamespace(run=lambda: target(sockets=sockets))
++
++    # Somente o loop bloqueante/reloader é substituído; os binds e Settings são reais.
++    monkeypatch.setattr(uvicorn, "Server", server)
++    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: None)
++    monkeypatch.setattr(run, "ChangeReload", supervisor, raising=False)
++    run.main(["--reload"] if reload else [])
++    assert len(received) == 2
++    assert len(configs) == 1
++    assert configs[0].factory is True
++    assert configs[0].access_log is False
++    assert configs[0].timeout_graceful_shutdown == run.SHUTDOWN_GRACE_SECONDS
++    assert bool(supervisors) is reload
++    assert all(sock.fileno() == -1 for sock in received)
++
++
++def test_mobile_bind_failure_closes_local_socket(monkeypatch, ports):
++    local_port, mobile_port = ports
++    monkeypatch.setattr(run, "settings", Settings(port=local_port, mobile_port=mobile_port))
++    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: None)
++    with socket.socket() as occupied:
++        occupied.bind(("127.0.0.1", mobile_port))
++        occupied.listen()
++        with pytest.raises(OSError):
++            run.main([])
++    # Nenhuma metade do serviço pode ficar no ar depois da falha.
++    with socket.socket() as released:
++        released.bind(("127.0.0.1", local_port))
++
++
++def test_real_listeners_share_lifespan_and_use_socket_port(monkeypatch, ports):
++    local_port, mobile_port = ports
++    config = Settings(port=local_port, mobile_port=mobile_port)
++    monkeypatch.setattr(run, "settings", config)
++    lifecycle = []
++
++    @asynccontextmanager
++    async def lifespan(app):
++        lifecycle.append("start")
++        yield
++        lifecycle.append("stop")
++
++    minimal = FastAPI(lifespan=lifespan)
++    minimal.add_middleware(
++        LocalOnlyMiddleware,
++        port=local_port,
++        mobile_port=mobile_port,
++        allowed_hosts=("casa-01.exemplo.ts.net",),
++        tailscale_owner="dono@example.test",
++    )
++
++    @minimal.get("/api/rituals/today")
++    def today():
++        return {"ok": True}
++
++    # Sem banco, jobs ou cofre; o launcher, sockets, ASGI e middleware são reais.
++    monkeypatch.setattr(app.main, "create_app", lambda: minimal)
++    ready = threading.Event()
++    servers = []
++    errors = []
++
++    class ObservedServer(uvicorn.Server):
++        async def startup(self, sockets=None):
++            servers.append(self)
++            await super().startup(sockets=sockets)
++            ready.set()
++
++    monkeypatch.setattr(uvicorn, "Server", ObservedServer)
++
++    def start():
++        try:
++            run.main([])
++        except BaseException as exc:
++            errors.append(exc)
++            ready.set()
++
++    thread = threading.Thread(target=start)
++    thread.start()
++    try:
++        assert ready.wait(10)
++        assert not errors
++        local = f"http://127.0.0.1:{local_port}"
++        mobile = f"http://127.0.0.1:{mobile_port}"
++        identity = {"Host": "casa-01.exemplo.ts.net", "Tailscale-User-Login": "dono@example.test"}
++        with httpx.Client(trust_env=False, timeout=5) as client:
++            assert client.get(local + "/api/rituals/today").status_code == 200
++            assert client.get(local + "/api/rituals/today", headers=identity).status_code == 403
++            allowed = client.get(mobile + "/api/rituals/today", headers=identity)
++            assert allowed.status_code == 200
++            assert allowed.headers["cache-control"] == "no-store"
++            rejected = client.get(
++                mobile + "/api/rituals/today",
++                headers={
++                    "Host": f"127.0.0.1:{local_port}",
++                    "X-Forwarded-Proto": "https",
++                    "X-Forwarded-Host": "casa-01.exemplo.ts.net",
++                },
++            )
++            assert rejected.status_code == 403
++            assert rejected.headers["cache-control"] == "no-store"
++    finally:
++        for server in servers:
++            server.should_exit = True
++        thread.join(10)
++    assert not thread.is_alive()
++    assert not errors
++    assert lifecycle == ["start", "stop"]

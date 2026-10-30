@@ -1,0 +1,8 @@
+INFO:     Will watch for changes in these directories: ['C:\\Users\\Felipe\\Documents\\GitHub\\tomorrow-path-wp\\1.11-pwa-celular\\tmp\\c1-reload']
+INFO:     Uvicorn running on http://127.0.0.1:61294 (Press CTRL+C to quit)
+INFO:     Started reloader process [49164] using WatchFiles
+INFO:     Started server process [59532]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'tmp\c1-reload\c1_reload_app.py'. Reloading...
+ 
