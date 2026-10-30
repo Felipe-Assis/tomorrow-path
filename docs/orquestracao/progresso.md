@@ -2,7 +2,7 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**67 de 77 WPs integrados.** A 1.11, a 2.1, a 2.6 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais; os outros 10 dependem do dono ou estão em andamento (ver `pendencias-do-dono.md`).
+**68 de 77 WPs integrados.** A 1.11, a 2.1, a 2.6, a V-2 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais; os outros 9 dependem do dono (extratos, Tailscale para X-11 e X-12, releases) (ver `pendencias-do-dono.md`).
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -58,7 +58,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 3.9 | 3 | Meta ligada à carteira | Astra | Astra | integrado |
 | 3.10 | 3 | Docs da fase 3 e do MVP | Sonnet | Haiku (linguagem) + orquestrador | integrado |
 | V-1 | V1 | Meu Pluggy opcional | Sol; correção Sol | Astra (código e segurança) + Opus (tela) | integrado |
-| V-2 | V1 | Blocos de tempo numa agenda própria | — | — | a fazer |
+| V-2 | V1 | Blocos de tempo numa agenda própria | Sol high; correções Sol xhigh; merge Sol xhigh | código Terra high (duas rodadas), segurança Sol xhigh (três rodadas e o merge) | integrado com a API simulada; falta a conta Google real |
 | V-3 | V1 | Ano: almanaque com Meses, Dias, Dinheiro e Prateleira | Opus; correção Opus | Sol (código) + Opus (tela) | integrado |
 | V-4 | V1 | Servidor MCP somente leitura | Sol; correção Sol | Astra (código e segurança) + Opus (tela) | integrado |
 | V-5 | V1 | Alertas pontuais no fechamento | Sonnet; correção Sonnet | Sol | integrado |
