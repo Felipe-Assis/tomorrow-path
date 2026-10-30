@@ -1,0 +1,5 @@
+﻿- [completed] Ler contratos/revisões e iniciar merge main.
+- [completed] Resolver conflitos, combinar consentimento e escrever regressões RED/GREEN.
+- [completed] Regenerar contrato e executar gate completo; falhas externas documentadas nos dois projetos e aceitas pelo coordenador.
+- [completed] Registrar orientação msg_93eeff1117f5 e preservar testes externos para fix-e2e-ajustes.
+- [completed] Atualizar relatório, remover tmp, criar merge 13e500e e conferir árvore limpa e varredura final.

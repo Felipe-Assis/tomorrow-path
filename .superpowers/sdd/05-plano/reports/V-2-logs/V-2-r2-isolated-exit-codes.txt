@@ -1,0 +1,3 @@
+﻿build=0
+desktop=0
+celular=0
