@@ -71,6 +71,7 @@ class Task(BaseModel):
     created_at: datetime
     updated_at: datetime
     revision: int
+    source: Literal["local", "google_tasks"] = "local"
 
 
 class TaskPage(BaseModel):

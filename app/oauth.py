@@ -29,7 +29,7 @@ class GoogleOAuth:
         self.thread: threading.Thread | None = None
         self.timer: threading.Timer | None = None
 
-    def start(self, client_id: str) -> str:
+    def start(self, client_id: str, *, extra_scopes: list[str] | None = None) -> str:
         self.close()
         flow = self
 
@@ -89,7 +89,7 @@ class GoogleOAuth:
                 "client_id": client_id,
                 "redirect_uri": redirect,
                 "response_type": "code",
-                "scope": " ".join(SCOPES),
+                "scope": " ".join(dict.fromkeys([*SCOPES, *(extra_scopes or [])])),
                 "state": state,
                 "code_challenge": challenge.rstrip(b"=").decode(),
                 "code_challenge_method": "S256",

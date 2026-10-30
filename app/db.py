@@ -46,6 +46,7 @@ _MIGRATIONS = [
     (37, _PENDING / "review_proposals.sql"),
     (38, _PENDING / "calendar.sql"),
     (39, _PENDING / "mobile.sql"),
+    (40, _PENDING / "google_tasks.sql"),
 ]
 
 

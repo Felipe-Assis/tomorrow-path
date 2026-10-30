@@ -5,6 +5,7 @@ import type { components } from "../../../api/types";
 import Button, { ButtonLink } from "../../../components/Button";
 import { Icon } from "../../../app/Icons";
 import "./Google.css";
+import GoogleTasks from "./Tasks";
 
 type Status = components["schemas"]["GoogleStatus"];
 const queryKey = ["google", "status"];
@@ -54,6 +55,7 @@ export default function Google() {
     setBusy(true); setError("");
     try {
       cache.setQueryData(queryKey, await action());
+      await cache.invalidateQueries({ queryKey: ["google", "tasks"] });
       await Promise.all([cache.invalidateQueries({ queryKey: ["time", "events"] }), cache.invalidateQueries({ queryKey: ["ritual"] }), cache.invalidateQueries({ queryKey: ["settings"] })]);
       return true;
     } catch (failure) {
@@ -112,6 +114,7 @@ export default function Google() {
         {data.configured && (!data.connected || data.status === "precisa_entrar" || !data.list_allowed) && <Button ref={connectButton} disabled={busy} onClick={() => permission.current?.showModal()}>{data.connected ? "Entrar no Google" : "Conectar o Google Agenda"}</Button>}
         {data.connected && <><Button disabled={busy} onClick={() => void act(() => postJson<Status>("/api/time/calendar/sync"))}>Buscar eventos agora</Button><Button ref={disconnectButton} disabled={busy} onClick={() => removal.current?.showModal()}>Desconectar o Google</Button></>}
       </div>
+      <GoogleTasks />
     </>}
     {busy && <p role="status">Atualizando o Google…</p>}
     {error && <p role="alert">{error}</p>}
