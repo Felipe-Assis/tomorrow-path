@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { settings as initial } from "../tests/settings-data";
 
 test("Revisão agendada abre pelo sumário e começa desligada", async ({ page }, info) => {
   let data = { enabled: false, revision: 1, last_run: null, scheduler_command: "New-ScheduledTaskTrigger -Daily -At 08:00\n# IgnoreNew PT3M 15 minutos", login_command: "$env:CLAUDE_CONFIG_DIR = 'pasta-sintetica'\nclaude auth login" };
@@ -278,7 +280,44 @@ test("OKX mostra desligada após 503 e permite tentar limpar o cofre depois de r
   await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
 });
 
-test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
+// O servidor do e2e é um só para todos os projetos e repetições: com o banco real, outra execução
+// destes testes muda atalho e tema no meio e o PATCH recebe 409. O servidor simulado guarda o estado
+// e sobrevive ao reload, como o banco.
+async function mockStoredSettings(page: Page) {
+  let stored = { ...initial };
+  await page.route("**/api/settings", async route => {
+    if (route.request().method() === "PATCH") {
+      const { expected_revision, ...changes } = route.request().postDataJSON();
+      expect(expected_revision).toBe(stored.revision);
+      stored = { ...stored, ...changes, revision: stored.revision + 1 };
+    }
+    await route.fulfill({ json: stored });
+  });
+}
+
+test("atalho de uma tecla vale no mesmo instante em que o botão muda", async ({ page }) => {
+  await mockStoredSettings(page);
+  await page.goto("/ajustes");
+  const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
+  await expect(keys).toHaveAttribute("aria-pressed", "true");
+  // O atalho lê data-keys no document: o atributo não pode ficar atrás do estado que o botão mostra.
+  await keys.evaluate(button => {
+    const w = window as unknown as { gaps: string[] };
+    w.gaps = [];
+    new MutationObserver(() => {
+      const on = button.getAttribute("aria-pressed") === "true";
+      if (on !== (document.documentElement.dataset.keys !== "off")) w.gaps.push(`aria-pressed=${on} data-keys=${document.documentElement.dataset.keys}`);
+    }).observe(button, { attributes: true, attributeFilter: ["aria-pressed"] });
+  });
+  for (const pressed of ["false", "true"]) {
+    await keys.click();
+    await expect(keys).toHaveAttribute("aria-pressed", pressed);
+  }
+  expect(await page.evaluate(() => (window as unknown as { gaps: string[] }).gaps)).toEqual([]);
+});
+
+test("preferências persistem mesmo com localStorage bloqueado (servidor simulado)", async ({ page }) => {
+  await mockStoredSettings(page);
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
   await page.goto("/ajustes");
   const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
@@ -295,6 +334,42 @@ test("preferências persistem mesmo com localStorage bloqueado", async ({ page }
   await expect(keys).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("2");
   await expect(page).toHaveURL(/\/semana$/);
+});
+
+// O teste acima prova o comportamento da tela com um servidor simulado. Este grava pela API e pelo
+// SQLite reais e confere que a preferência volta do servidor, sem localStorage.
+test("preferências gravadas no servidor voltam após recarregar com localStorage bloqueado", async ({ page }, info) => {
+  // Desktop e celular gravavam a mesma preferência ao mesmo tempo no SQLite compartilhado do e2e.
+  test.skip(info.project.name === "celular", "O banco do e2e é único: só um projeto grava atalho e tema.");
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
+  await page.goto("/ajustes");
+  const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
+  const themes = page.getByRole("group", { name: "Tema", exact: true });
+  const html = page.locator("html");
+  const keysBefore = await keys.getAttribute("aria-pressed");
+  const wasDark = await html.getAttribute("data-theme") === "dark";
+  const keysAfter = keysBefore === "true" ? "false" : "true";
+  const [themeAfter, themeButton] = wasDark ? ["light", "Dia"] : ["dark", "Noite"];
+  const saved = () => page.waitForResponse(r => r.url().endsWith("/api/settings") && r.request().method() === "PATCH");
+  try {
+    let patch = saved();
+    await keys.click();
+    expect((await patch).status()).toBe(200);
+    patch = saved();
+    await themes.getByRole("button", { name: themeButton, exact: true }).click();
+    expect((await patch).status()).toBe(200);
+    await page.reload();
+    await expect(keys).toHaveAttribute("aria-pressed", keysAfter);
+    await expect(html).toHaveAttribute("data-theme", themeAfter);
+  } finally {
+    // O banco é compartilhado com os outros testes: devolve o valor que estava lá.
+    if (await keys.getAttribute("aria-pressed") !== keysBefore) await keys.click();
+    if ((await html.getAttribute("data-theme") === "dark") !== wasDark) {
+      await themes.getByRole("button", { name: wasDark ? "Noite" : "Dia", exact: true }).click();
+    }
+    await expect(keys).toHaveAttribute("aria-pressed", keysBefore!);
+    await expect(html).toHaveAttribute("data-theme", wasDark ? "dark" : "light");
+  }
 });
 
 test("reserva usa centavos e exportação baixa o arquivo", async ({ page }) => {
