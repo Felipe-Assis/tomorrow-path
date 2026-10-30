@@ -15,7 +15,7 @@ export const test = base.extend<{ guard: void }>({
       socket.close();
     });
     context.on("page", (page) => {
-      page.on("console", (message) => { if (message.type() === "error") violations.push("console.error"); });
+      page.on("console", (message) => { if (message.type() === "error") violations.push(`console.error: ${message.text()} (${message.location().url})`); });
       page.on("pageerror", () => violations.push("pageerror"));
     });
     await use();

@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { settings as initial } from "../tests/settings-data";
 
 test("Revisão agendada abre pelo sumário e começa desligada", async ({ page }, info) => {
   let data = { enabled: false, revision: 1, last_run: null, scheduler_command: "New-ScheduledTaskTrigger -Daily -At 08:00\n# IgnoreNew PT3M 15 minutos", login_command: "$env:CLAUDE_CONFIG_DIR = 'pasta-sintetica'\nclaude auth login" };
@@ -278,7 +280,44 @@ test("OKX mostra desligada após 503 e permite tentar limpar o cofre depois de r
   await expect(section.getByLabel("Chave da API", { exact: true })).toBeFocused();
 });
 
+// O servidor do e2e é um só para todos os projetos e repetições: com o banco real, outra execução
+// destes testes muda atalho e tema no meio e o PATCH recebe 409. O servidor simulado guarda o estado
+// e sobrevive ao reload, como o banco.
+async function mockStoredSettings(page: Page) {
+  let stored = { ...initial };
+  await page.route("**/api/settings", async route => {
+    if (route.request().method() === "PATCH") {
+      const { expected_revision, ...changes } = route.request().postDataJSON();
+      expect(expected_revision).toBe(stored.revision);
+      stored = { ...stored, ...changes, revision: stored.revision + 1 };
+    }
+    await route.fulfill({ json: stored });
+  });
+}
+
+test("atalho de uma tecla vale no mesmo instante em que o botão muda", async ({ page }) => {
+  await mockStoredSettings(page);
+  await page.goto("/ajustes");
+  const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
+  await expect(keys).toHaveAttribute("aria-pressed", "true");
+  // O atalho lê data-keys no document: o atributo não pode ficar atrás do estado que o botão mostra.
+  await keys.evaluate(button => {
+    const w = window as unknown as { gaps: string[] };
+    w.gaps = [];
+    new MutationObserver(() => {
+      const on = button.getAttribute("aria-pressed") === "true";
+      if (on !== (document.documentElement.dataset.keys !== "off")) w.gaps.push(`aria-pressed=${on} data-keys=${document.documentElement.dataset.keys}`);
+    }).observe(button, { attributes: true, attributeFilter: ["aria-pressed"] });
+  });
+  for (const pressed of ["false", "true"]) {
+    await keys.click();
+    await expect(keys).toHaveAttribute("aria-pressed", pressed);
+  }
+  expect(await page.evaluate(() => (window as unknown as { gaps: string[] }).gaps)).toEqual([]);
+});
+
 test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
+  await mockStoredSettings(page);
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
   await page.goto("/ajustes");
   const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
