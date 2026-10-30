@@ -138,7 +138,17 @@ class GoogleRuntime:
                 with self.lock:
                     if revision != self.revision:
                         raise GoogleError("expired_login")
-                    with self.client(publish=False) as client:
+                    with self.client(publish=False) as configured:
+                        # O candidato não pode renovar pela conta ainda salva no cofre.
+                        client = GoogleCalendar(
+                            configured.http,
+                            client_id=configured.client_id,
+                            client_secret=configured.client_secret,
+                            refresh_token="",
+                            clock=configured.clock,
+                            sleep=configured.sleep,
+                            jitter=configured.jitter,
+                        )
                         token = client.exchange(code, verifier, redirect)
                         actual = set(str(token.get("scope", "")).split())
                         granted = actual & requested
@@ -161,7 +171,9 @@ class GoogleRuntime:
                             if LIST_SCOPE in granted and needs_identity
                             else None
                         )
-                        previous = client.refresh_token
+                        if needs_identity and not account_id:
+                            raise GoogleError("invalid_response")
+                        previous = configured.refresh_token
                         try:
                             with closing(get_conn(self.app.state.settings.app_db_path)) as conn:
                                 old_connection = conn.execute(

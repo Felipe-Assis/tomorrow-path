@@ -297,6 +297,107 @@ def test_trocar_conta_descarta_destino_e_blocos_locais(client, remote, db_path):
         assert conn.execute("SELECT calendar_id FROM block_calendar").fetchone()[0] is None
 
 
+@pytest.mark.parametrize(
+    "identity",
+    ["401", "403", "503", "timeout", "json", "missing", "ambiguous", "same", "different"],
+    ids=["401", "403", "503", "timeout", "json", "missing", "ambiguous", "same", "different"],
+)
+def test_identidade_candidata_isolada_antes_de_publicar(
+    client, remote, db_path, monkeypatch, identity
+):
+    enable(client, remote)
+    assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
+    runtime = client.app.state.google
+    old_access, old_expiry = runtime.access_token, runtime.expires_at
+    with closing(get_conn(db_path)) as conn:
+        before = "\n".join(conn.iterdump())
+    calls, writes = [], []
+    original_set = runtime.vault.set
+
+    def save(name, value):
+        writes.append((name, value))
+        original_set(name, value)
+
+    monkeypatch.setattr(runtime.vault, "set", save)
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == "/token":
+            grant = parse_qs(request.content.decode())
+            if grant["grant_type"] == ["refresh_token"]:
+                assert grant["refresh_token"] == ["fake-block-refresh"]
+                return httpx.Response(200, json={"access_token": old_access, "expires_in": 3600})
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "fake-candidate-access",
+                    "refresh_token": "fake-candidate-refresh",
+                    "expires_in": 3600,
+                    "scope": " ".join([*SCOPES, WRITE]),
+                },
+            )
+        if request.url.path.endswith("calendarList"):
+            if request.headers["Authorization"] == "Bearer fake-candidate-access":
+                if identity in ("401", "403", "503"):
+                    return httpx.Response(int(identity))
+                if identity == "timeout":
+                    raise httpx.ReadTimeout("synthetic identity timeout", request=request)
+                if identity == "json":
+                    return httpx.Response(200, content=b"invalid-json")
+                account = (
+                    "account-a@example.invalid"
+                    if identity == "same"
+                    else "account-b@example.invalid"
+                )
+                items = [{"id": account, "primary": True}]
+                if identity == "missing":
+                    items = []
+                elif identity == "ambiguous":
+                    items.append({"id": "account-c@example.invalid", "primary": True})
+            else:
+                items = [{"id": "account-a@example.invalid", "primary": True}]
+            return httpx.Response(200, json={"items": items, "nextSyncToken": "fake-list"})
+        return httpx.Response(200, json={"items": [], "nextSyncToken": "fake-events"})
+
+    client.app.state.google_client_factory = lambda: httpx.Client(
+        transport=httpx.MockTransport(handler)
+    )
+    started = client.post("/api/time/calendar/connect", headers=HEADERS)
+    assert started.status_code == 200
+    state = parse_qs(urlsplit(started.json()["authorization_url"]).query)["state"][0]
+    accepted = identity in ("same", "different")
+    assert client.app.state.google_oauth.complete(state, "fake-candidate-code") is accepted
+    assert all(
+        parse_qs(r.content.decode())["grant_type"] == ["authorization_code"]
+        for r in calls
+        if r.url.path == "/token"
+    )
+    assert all(
+        r.headers["Authorization"] == "Bearer fake-candidate-access"
+        for r in calls
+        if r.method == "GET"
+    )
+    if not accepted:
+        assert writes == []
+        assert (runtime.access_token, runtime.expires_at) == (old_access, old_expiry)
+        assert runtime.vault.get("google.refresh_token") == "fake-block-refresh"
+        assert not runtime.requires_login
+        with closing(get_conn(db_path)) as conn:
+            assert "\n".join(conn.iterdump()) == before
+    else:
+        assert runtime.access_token == "fake-candidate-access"
+        assert runtime.vault.get("google.refresh_token") == "fake-candidate-refresh"
+        with closing(get_conn(db_path)) as conn:
+            row = conn.execute("SELECT calendar_id,account_id FROM block_calendar").fetchone()
+            blocks = conn.execute("SELECT id FROM time_block").fetchall()
+        assert tuple(row) == (
+            ("own@example.invalid", "account-a@example.invalid")
+            if identity == "same"
+            else (None, "account-b@example.invalid")
+        )
+        assert [b[0] for b in blocks] == ([BLOCK] if identity == "same" else [])
+
+
 def test_erro_de_escrita_preserva_bloco_e_nao_expoe_dados(client, remote, db_path, caplog):
     enable(client, remote)
     assert client.put(f"/api/time/blocks/{BLOCK}", headers=HEADERS, json=BODY).status_code == 200
