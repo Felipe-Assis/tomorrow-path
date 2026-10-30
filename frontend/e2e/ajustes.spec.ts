@@ -316,7 +316,7 @@ test("atalho de uma tecla vale no mesmo instante em que o botão muda", async ({
   expect(await page.evaluate(() => (window as unknown as { gaps: string[] }).gaps)).toEqual([]);
 });
 
-test("preferências persistem mesmo com localStorage bloqueado", async ({ page }) => {
+test("preferências persistem mesmo com localStorage bloqueado (servidor simulado)", async ({ page }) => {
   await mockStoredSettings(page);
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
   await page.goto("/ajustes");
@@ -334,6 +334,42 @@ test("preferências persistem mesmo com localStorage bloqueado", async ({ page }
   await expect(keys).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("2");
   await expect(page).toHaveURL(/\/semana$/);
+});
+
+// O teste acima prova o comportamento da tela com um servidor simulado. Este grava pela API e pelo
+// SQLite reais e confere que a preferência volta do servidor, sem localStorage.
+test("preferências gravadas no servidor voltam após recarregar com localStorage bloqueado", async ({ page }, info) => {
+  // Desktop e celular gravavam a mesma preferência ao mesmo tempo no SQLite compartilhado do e2e.
+  test.skip(info.project.name === "celular", "O banco do e2e é único: só um projeto grava atalho e tema.");
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
+  await page.goto("/ajustes");
+  const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
+  const themes = page.getByRole("group", { name: "Tema", exact: true });
+  const html = page.locator("html");
+  const keysBefore = await keys.getAttribute("aria-pressed");
+  const wasDark = await html.getAttribute("data-theme") === "dark";
+  const keysAfter = keysBefore === "true" ? "false" : "true";
+  const [themeAfter, themeButton] = wasDark ? ["light", "Dia"] : ["dark", "Noite"];
+  const saved = () => page.waitForResponse(r => r.url().endsWith("/api/settings") && r.request().method() === "PATCH");
+  try {
+    let patch = saved();
+    await keys.click();
+    expect((await patch).status()).toBe(200);
+    patch = saved();
+    await themes.getByRole("button", { name: themeButton, exact: true }).click();
+    expect((await patch).status()).toBe(200);
+    await page.reload();
+    await expect(keys).toHaveAttribute("aria-pressed", keysAfter);
+    await expect(html).toHaveAttribute("data-theme", themeAfter);
+  } finally {
+    // O banco é compartilhado com os outros testes: devolve o valor que estava lá.
+    if (await keys.getAttribute("aria-pressed") !== keysBefore) await keys.click();
+    if ((await html.getAttribute("data-theme") === "dark") !== wasDark) {
+      await themes.getByRole("button", { name: wasDark ? "Noite" : "Dia", exact: true }).click();
+    }
+    await expect(keys).toHaveAttribute("aria-pressed", keysBefore!);
+    await expect(html).toHaveAttribute("data-theme", wasDark ? "dark" : "light");
+  }
 });
 
 test("reserva usa centavos e exportação baixa o arquivo", async ({ page }) => {
