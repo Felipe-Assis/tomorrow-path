@@ -46,6 +46,11 @@ for (const tema of ["light", "dark"] as const) {
     await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } }));
     // Metas e listas leem o banco do e2e, que outros testes enchem (a reserva da 3.9): aqui, vazio.
     for (const lista of ["**/api/goals", "**/api/goals/areas", "**/api/lists"]) await page.route(lista, (route) => route.fulfill({ json: [] }));
+    // O teste das contas fixas (calendario.spec.ts) mantém uma conta ativa no mesmo banco enquanto roda.
+    await page.route("**/api/rituals/months/*/calendar", async route => {
+      const body = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...body, dues: [], fixed_bills: [] } });
+    });
     // Noite só por escolha explícita: aqui a escolha lembrada (tp.theme) já está gravada.
     if (tema === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
     for (const rota of ROTAS) {
