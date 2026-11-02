@@ -28,7 +28,6 @@ def day_agenda(conn: sqlite3.Connection, day: date) -> dict[str, Any]:
                 "fim": event.end.isoformat() if event.end else None,
                 "dia_inteiro": event.all_day,
                 "ocupado": not event.transparent,
-                "titulo": mask_description(event.title),
             }
             for event in agenda.events
         ],

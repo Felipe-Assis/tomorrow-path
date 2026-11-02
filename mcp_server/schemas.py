@@ -15,7 +15,6 @@ class AgendaEvent(TypedDict):
     fim: str | None
     dia_inteiro: bool
     ocupado: bool
-    titulo: str
 
 
 class Day(TypedDict):

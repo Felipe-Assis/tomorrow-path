@@ -11,11 +11,14 @@ from mcp import Client
 
 from app.db import get_conn
 from app.routers.rituals_day import get_agenda
+from app.services.reviews import inbox
 from app.services.rituals.today import today_view
 from core.integrations.google_calendar import GoogleCalendar, normalize_event
+from core.reviews.pending import ReviewPeriod
 from core.time.capacity import FUSO
 from mcp_server.queries import query
 from mcp_server.server import create_server, open_database
+from tests.reviews.test_inbox import draft
 from tests.test_goals import client as goals_client
 from tests.test_goals_fit_api import evaluate
 from tests.test_goals_fit_capacity import weekly, windows
@@ -23,6 +26,10 @@ from tests.test_goals_fit_capacity import weekly, windows
 client = goals_client
 DAY = date(2026, 11, 2)
 NOW = datetime(2026, 11, 2, 12, tzinfo=FUSO)
+PRIVATE_TITLE = (
+    'Consulta com Marina Exemplo marina@example.com "marina exemplo"@example.com '
+    "+55 21 99999-9999 https://example.com/sala-privada"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -214,7 +221,7 @@ def test_event_rules_match_today_and_mcp(client, changes, expected, count, compl
 @pytest.mark.parametrize(
     "status", ["ok", "atrasada", "precisa_entrar"], ids=["ok", "stale", "login"]
 )
-def test_mcp_minimal_masked_events_and_scheduled_path(client, tmp_path, caplog, status):
+def test_mcp_minimal_events_and_scheduled_path(client, tmp_path, caplog, status):
     windows(client, bed="18:00")
     path = client.app.state.settings.app_db_path
     with closing(get_conn(path)) as conn:
@@ -227,8 +234,7 @@ def test_mcp_minimal_masked_events_and_scheduled_path(client, tmp_path, caplog, 
         day = query(conn, "agenda_do_dia", {"data": str(DAY)}, NOW)
         assert len(day["eventos"]) == 1
         event = day["eventos"][0]
-        assert set(event) == {"inicio", "fim", "dia_inteiro", "ocupado", "titulo"}
-        assert event["titulo"] == "CONSULTA [EMAIL] [ID]"
+        assert set(event) == {"inicio", "fim", "dia_inteiro", "ocupado"}
         assert event["inicio"] == "2026-11-02T09:00:00-03:00"
         assert event["fim"] == "2026-11-02T12:00:00-03:00"
         assert event["dia_inteiro"] is False and event["ocupado"] is True
@@ -265,6 +271,136 @@ def test_mcp_minimal_masked_events_and_scheduled_path(client, tmp_path, caplog, 
     assert "CONSULTA" not in audit and "CONSULTA" not in caplog.text
     with closing(get_conn(path)) as conn:
         assert list(conn.iterdump()) == before
+
+
+@pytest.fixture
+def private_agenda(client):
+    path = client.app.state.settings.app_db_path
+    with closing(get_conn(path)) as conn:
+        cached(
+            conn,
+            raw=[
+                {
+                    "id": "fake-single",
+                    "summary": PRIVATE_TITLE,
+                    "start": {"dateTime": "2026-11-02T07:00:00-03:00"},
+                    "end": {"dateTime": "2026-11-02T08:00:00-03:00"},
+                },
+                {
+                    "id": "fake-series",
+                    "summary": PRIVATE_TITLE,
+                    "start": {"dateTime": "2026-11-02T09:00:00-03:00"},
+                    "end": {"dateTime": "2026-11-02T12:00:00-03:00"},
+                    "recurrence": ["RRULE:FREQ=DAILY;COUNT=3"],
+                },
+                {
+                    "id": "fake-exception",
+                    "summary": PRIVATE_TITLE,
+                    "recurringEventId": "fake-series",
+                    "originalStartTime": {"dateTime": "2026-11-03T09:00:00-03:00"},
+                    "start": {"dateTime": "2026-11-03T13:00:00-03:00"},
+                    "end": {"dateTime": "2026-11-03T14:00:00-03:00"},
+                    "transparency": "transparent",
+                },
+                {
+                    "id": "fake-all-day",
+                    "summary": PRIVATE_TITLE,
+                    "start": {"date": "2026-11-02"},
+                    "end": {"date": "2026-11-03"},
+                },
+                {
+                    "id": "fake-no-end",
+                    "summary": PRIVATE_TITLE,
+                    "start": {"dateTime": "2026-11-02T16:00:00-03:00"},
+                },
+            ],
+        )
+    return path
+
+
+def test_mcp_omits_private_titles_in_every_agenda_path(private_agenda, tmp_path, caplog):
+    with closing(open_database(private_agenda)) as conn:
+        before = list(conn.iterdump())
+        week = query(conn, "agenda_da_semana", {"inicio": str(DAY)}, NOW)
+        days = [query(conn, "agenda_do_dia", {"data": day["data"]}, NOW) for day in week["dias"]]
+    assert week["dias"] == days
+    assert [len(day["eventos"]) for day in days] == [4, 1, 1, 0, 0, 0, 0]
+    assert days[1]["eventos"][0]["inicio"] == "2026-11-03T13:00:00-03:00"
+    assert days[1]["eventos"][0]["ocupado"] is False
+    assert days[2]["eventos"][0]["inicio"] == "2026-11-04T09:00:00-03:00"
+    assert any(event["dia_inteiro"] for event in days[0]["eventos"])
+    assert any(event["fim"] is None for event in days[0]["eventos"])
+
+    async def run():
+        responses = []
+        for origin in ("sob_demanda", "agendada"):
+            server = create_server(
+                private_agenda, tmp_path / origin, now=lambda: NOW, origin=origin
+            )
+            async with Client(server) as mcp:
+                result = await mcp.call_tool("agenda_da_semana", {"inicio": str(DAY)})
+                assert not result.is_error
+                assert result.structured_content["dias"] == days
+                responses.append(result.model_dump(mode="json"))
+                for day in days:
+                    result = await mcp.call_tool("agenda_do_dia", {"data": day["data"]})
+                    assert not result.is_error
+                    assert result.structured_content == day
+                    responses.append(result.model_dump(mode="json"))
+        return responses
+
+    responses = asyncio.run(run())
+    output = json.dumps([week, days, responses], ensure_ascii=False).casefold()
+    audit = "".join(p.read_text(encoding="utf-8") for p in tmp_path.glob("*/*.jsonl")).casefold()
+    for value in (
+        "marina",
+        "exemplo",
+        "example.com",
+        "99999",
+        "sala-privada",
+        "titulo",
+        '"title"',
+        "fake-",
+        "attendees",
+        "location",
+        "description",
+        "htmllink",
+    ):
+        assert value not in output
+        assert value not in audit
+        assert value not in caplog.text.casefold()
+    for day in days:
+        for event in day["eventos"]:
+            assert set(event) == {"inicio", "fim", "dia_inteiro", "ocupado"}
+    with closing(open_database(private_agenda)) as conn:
+        assert list(conn.iterdump()) == before
+
+
+@pytest.mark.parametrize("day_index", [1, 2], ids=["exception", "series"])
+def test_scheduled_draft_cannot_render_event_title(private_agenda, caplog, day_index):
+    period = ReviewPeriod("semana", "2026-10-26")
+    data = draft(period)
+    data["numeros"] = [
+        {
+            "ferramenta": "agenda_da_semana",
+            "caminho": f"dias.{day_index}.eventos.0.titulo",
+            "valor": (
+                'CONSULTA COM MARINA EXEMPLO [EMAIL] "MARINA EXEMPLO"@EXAMPLE.COM '
+                "[ID] HTTPS://EXAMPLE.COM/SALA-PRIVADA"
+            ),
+        }
+    ]
+    with closing(open_database(private_agenda)) as conn:
+        with pytest.raises(inbox.DraftError) as caught:
+            inbox.validate_draft(data, period, conn, today=date(2026, 11, 1))
+        assert caught.value.code == "invalido"
+        data["numeros"][0].update(
+            caminho=f"dias.{day_index}.eventos.0.inicio",
+            valor=("2026-11-03T13:00:00-03:00" if day_index == 1 else "2026-11-04T09:00:00-03:00"),
+        )
+        assert inbox.validate_draft(data, period, conn, today=date(2026, 11, 1)).status == "pronto"
+    assert "marina" not in (str(caught.value) + caplog.text).casefold()
+    assert "example.com" not in (str(caught.value) + caplog.text).casefold()
 
 
 def test_mcp_without_calendar_is_honest(client):

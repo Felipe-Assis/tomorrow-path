@@ -49,7 +49,7 @@ def test_contract_snapshot_and_opt_in(database, tmp_path):
             assert actual == expected
             # G-2 tipa apenas os eventos das agendas; as demais definições continuam fixas.
             assert hashlib.sha256(json.dumps(actual[:13], sort_keys=True).encode()).hexdigest() == (
-                "d8fb76869c1105fe75aeda54555b97ceb338faa3b92760be1c5da08a5f51cd9e"
+                "7951a915d530142267c4198ed99b09463c4dbe168fa78c27245b4fc4b874b69a"
             )
             assert len(actual) == 16
             assert {tool["name"] for tool in actual[13:]} == {

@@ -46,18 +46,13 @@
             "ocupado": {
               "title": "Ocupado",
               "type": "boolean"
-            },
-            "titulo": {
-              "title": "Titulo",
-              "type": "string"
             }
           },
           "required": [
             "inicio",
             "fim",
             "dia_inteiro",
-            "ocupado",
-            "titulo"
+            "ocupado"
           ],
           "title": "AgendaEvent",
           "type": "object"
@@ -887,18 +882,13 @@
             "ocupado": {
               "title": "Ocupado",
               "type": "boolean"
-            },
-            "titulo": {
-              "title": "Titulo",
-              "type": "string"
             }
           },
           "required": [
             "inicio",
             "fim",
             "dia_inteiro",
-            "ocupado",
-            "titulo"
+            "ocupado"
           ],
           "title": "AgendaEvent",
           "type": "object"
