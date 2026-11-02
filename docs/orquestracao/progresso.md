@@ -94,7 +94,7 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 |---|---|---|---|---|---|
 | C-1 | 1 | Captura de tarefa coerente (web e backend) | Opus; correção Opus high | Terra (2 médios de teste corrigidos) | integrado |
 | C-2 | 1 | Captura do app desktop sem duplicata | Sonnet; correção Sonnet high | Terra (3 altos, 2 médios corrigidos) | integrado; falta o smoke manual no Electron |
-| I-1 | 1 | Leitor tabular CSV/XLSX com mapeamento e perfil | Sol | Astra | em andamento |
+| I-1 | 1 | Leitor tabular CSV/XLSX com mapeamento e perfil | Sol; correção Sol xhigh | Astra (2 altos corrigidos) | integrado (migração 43) |
 | A-1 | 1 | Base de IA remota (OpenAI) e sugestão de mapeamento | Sol | Astra (segurança) | em andamento |
 | R-1 | 1 | Carga de rotina por planilha (backend) | Sonnet; correção Sonnet high | Terra (3 médios corrigidos) | integrado (migração 42) |
 | F-1 | 1 | Tela da fatura, parcelas, estorno e IOF | Opus; correção Opus xhigh | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
