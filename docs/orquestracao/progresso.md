@@ -93,7 +93,7 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | WP | Etapa | O quê | Implementou | Revisou | Estado |
 |---|---|---|---|---|---|
 | C-1 | 1 | Captura de tarefa coerente (web e backend) | Opus | Terra | em andamento |
-| C-2 | 1 | Captura do app desktop sem duplicata | Sonnet | Terra | em andamento |
+| C-2 | 1 | Captura do app desktop sem duplicata | Sonnet; correção Sonnet high | Terra (3 altos, 2 médios corrigidos) | integrado; falta o smoke manual no Electron |
 | I-1 | 1 | Leitor tabular CSV/XLSX com mapeamento e perfil | Sol | Astra | em andamento |
 | A-1 | 1 | Base de IA remota (OpenAI) e sugestão de mapeamento | Sol | Astra (segurança) | em andamento |
 | R-1 | 1 | Carga de rotina por planilha (backend) | Sonnet | Terra | em andamento |
