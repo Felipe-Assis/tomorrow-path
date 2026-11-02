@@ -5,6 +5,7 @@ import { useSettings } from "../../api/settings";
 import { Icon } from "../../app/Icons";
 import Button, { ButtonLink } from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
+import StartLink from "../Comecar/StartLink";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import Detail from "./Detail";
@@ -64,7 +65,7 @@ export default function Investimentos() {
     </>} />
     <div className="investments__refresh">{refresh}<span role="status">{query.isFetching ? "Carregando investimentos…" : stale ? "Não foi possível atualizar. Mostrando a última leitura." : ""}</span></div>
     {query.isError && <ErrorState title={stale ? "Investimentos desatualizados" : "Não foi possível carregar os investimentos"}>Tente atualizar os investimentos de novo.</ErrorState>}
-    {data && !hasPositions && <><EmptyState art="02-dinheiro-sem-importacao" title="Nenhum investimento informado" action={{ to: "/dinheiro/importar", label: "Importar arquivo" }}>Importe um arquivo da B3, da OKX ou da DriveWealth para ver os investimentos.</EmptyState>{next}</>}
+    {data && !hasPositions && <><EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title="Nenhum investimento informado" action={{ to: "/dinheiro/importar", label: "Importar arquivo" }}>Importe um arquivo da B3, da OKX ou da DriveWealth para ver os investimentos.</EmptyState>{next}</>}
     {data && hasPositions && <div className="investments">
       <p className="investments__source">Posição mais antiga de {day(data.positions.map(p => p.as_of).sort()[0], data.summary.as_of)}. Fontes e datas em cada tipo.</p>
       <div className="investments__main">{small ? [next, history] : [history, next]}</div>

@@ -8,6 +8,7 @@ import { Icon, type IconName } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
 import EmptyState from "../../../components/EmptyState";
+import StartLink from "../../Comecar/StartLink";
 import ErrorState from "../../../components/ErrorState";
 import MesNav from "../MesNav";
 import BillDialog from "./BillDialog";
@@ -108,7 +109,7 @@ export default function Calendario({ month }: { month: string }) {
     {query.isPending && <p role="status">Carregando o calendário…</p>}
     {query.isError && <ErrorState title={data ? "Calendário desatualizado" : "Não foi possível carregar o calendário"} action={<Button onClick={() => void query.refetch()}>Tentar de novo</Button>}>{data ? "Mostrando a última consulta. Tente de novo para atualizar." : "Tente de novo para consultar os dias e os vencimentos."}</ErrorState>}
     {data && <>
-      {empty && <EmptyState art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: "/dinheiro/importar" }}>Importe o extrato ou a fatura para ver os gastos por dia.</EmptyState>}
+      {empty && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: "/dinheiro/importar" }}>Importe o extrato ou a fatura para ver os gastos por dia.</EmptyState>}
       <div className="calendar">
         {narrow && nextStep}
         <section className="calendar__stage" aria-label="Calendário do mês">

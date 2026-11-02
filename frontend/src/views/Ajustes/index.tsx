@@ -19,6 +19,7 @@ import Mcp from "./Mcp";
 import RevisaoAgendada from "./RevisaoAgendada";
 import SugestaoCategoria from "./SugestaoCategoria";
 import Importacao from "./Importacao";
+import StartLink from "../Comecar/StartLink";
 import "./Ajustes.css";
 
 export default function Ajustes() {
@@ -35,6 +36,7 @@ export default function Ajustes() {
   if (!settings) return <><PageHeader title="Ajustes" />{query.isError ? <ErrorState title="Não foi possível carregar os ajustes" onRetry={() => void query.refetch()}>Tente de novo para ler as preferências salvas no PC.</ErrorState> : <p role="status">Carregando ajustes…</p>}</>;
   return <>
     <PageHeader kicker="Ajustes" title={title} sub={subtitle} long />
+    <StartLink />
     {query.isError && <ErrorState title="Os ajustes podem estar desatualizados" onRetry={() => void query.refetch()}>A última leitura continua na tela. Atualize antes de fazer outra mudança.</ErrorState>}
     <div className="ajustes">
       <nav className="ajustes__toc" aria-label="Seções de Ajustes"><a href="#integracoes">Integrações</a><a href="#google">Google</a><a href="#pluggy">Meu Pluggy</a><a href="#okx">OKX</a><a href="#cotacoes">Cotações</a><a href="#lastfm">Last.fm</a><a href="#mcp">Claude (MCP)</a><a href="#revisao-agendada">Revisão agendada</a><a href="#sugestao-categoria">Sugestão de categoria</a><a href="#importacao">Importação de planilhas</a><a href="#horarios">Horários</a><a href="#pulseira">Pulseira</a><a href="#geral">Aparência</a><a href="#exportar">Exportar</a><a href="#sobre">Sobre</a></nav>

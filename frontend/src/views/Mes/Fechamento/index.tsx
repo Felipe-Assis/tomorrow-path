@@ -9,6 +9,7 @@ import { monthLabel, parseMonth } from "../../../app/month";
 import { Icon, type IconName } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
+import StartLink from "../../Comecar/StartLink";
 import ErrorState from "../../../components/ErrorState";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useCategories, useTransactions } from "../../Dinheiro/api";
@@ -141,7 +142,7 @@ export default function Fechamento({ month }: { month: string }) {
     {query.isError && <ErrorState title={stale ? "Fechamento desatualizado" : "Não foi possível carregar o fechamento"} onRetry={() => void query.refetch()}>
       {stale ? "Mostrando a última consulta. Tente de novo para atualizar." : "Confira se o TomorrowPath está aberto no PC e tente de novo."}
     </ErrorState>}
-    {empty && <EmptyState art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: `/mes/${month}/importacao` }}>
+    {empty && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: `/mes/${month}/importacao` }}>
       O fechamento começa com o extrato e a fatura do mês importados.
     </EmptyState>}
     {view && !empty && counts && content()}

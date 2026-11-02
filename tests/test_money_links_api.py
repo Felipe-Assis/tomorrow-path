@@ -8,6 +8,7 @@ import pytest
 
 from app.db import get_conn
 from app.models.import_profiles import ProfileIn
+from app.models.money_links import TransferLeg
 from app.services.imports import batches, profiles
 from app.services.imports.readers import READERS, ParsedDocument
 from core.imports.normalized import NormalizedRow
@@ -111,6 +112,10 @@ def test_card_payment_first_suggests_current_account(client, db_path, monkeypatc
             "out_transaction_id": None,
             "in_transaction_id": incoming["id"],
             "reason": "pagamento_fatura",
+            "out_leg": None,
+            "in_leg": {k: incoming[k] for k in TransferLeg.model_fields},
+            "ambiguous": False,
+            "invoice_candidates": [],
         }
     ]
     assert client.get("/api/money/transfer-suggestions").json() == response.json()

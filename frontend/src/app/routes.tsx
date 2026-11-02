@@ -32,6 +32,10 @@ import Regras from "../views/Dinheiro/Regras";
 import Limites from "../views/Dinheiro/Limites";
 import Importar from "../views/Dinheiro/Importar";
 import Fatura from "../views/Dinheiro/Fatura";
+import Transferencias from "../views/Dinheiro/Transferencias";
+import Comecar from "../views/Comecar";
+import Rotina from "../views/Comecar/Rotina";
+import Abertura from "../views/Comecar/Abertura";
 import "./routes.css";
 
 interface Placeholder {
@@ -179,7 +183,9 @@ function CurrentMonth() {
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/hoje" replace />} />
+      <Route path="/" element={<Abertura />} />
+      <Route path="/comecar" element={<Comecar />} />
+      <Route path="/comecar/rotina" element={<Rotina />} />
       <Route path="/m" element={<Navigate to="/m/hoje" replace />} />
       <Route path="/m/*" element={<Mobile />} />
       <Route path="/mes" element={<CurrentMonth />} />
@@ -194,6 +200,7 @@ export default function AppRoutes() {
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/tempo/agenda" element={<Agenda />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
+      <Route path="/dinheiro/transferencias" element={<Transferencias />} />
       <Route path="/metas" element={<Metas />} />
       <Route path="/metas/areas" element={<Areas />} />
       <Route path="/metas/:id" element={<MetaDetalhe />} />
