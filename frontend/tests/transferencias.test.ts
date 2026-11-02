@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  invoiceCandidates, invoiceLabel, linkError, suggestedIds, suggestionKey, transferBody, transfersHeadline,
+  batchTotal, highConfidence, invoiceCandidates, invoiceLabel, linkError, suggestedIds, suggestionKey, transferBody, transfersHeadline,
   type Invoice, type Suggestion,
 } from "../src/views/Dinheiro/Transferencias/model";
-import { transactions, type Transaction } from "../e2e/dinheiro-data";
+import { accounts, transactions, type Transaction } from "../e2e/dinheiro-data";
 
 const nb = (text: string) => text.replaceAll("R$ ", "R$ ");
 const leg = (id: number, extra: Partial<Transaction> = {}): Transaction => ({ ...transactions()[0], id, ...extra });
@@ -79,5 +79,43 @@ describe("transferências", () => {
     expect(linkError("revision_conflict", "desfazer")).toContain("A transferência mudou");
     expect(linkError("revision_conflict", "confirmar")).toContain("Um dos lançamentos mudou");
     expect(linkError("month_closed", "desfazer")).toBeNull();
+  });
+
+  describe("lote de alta confiança", () => {
+    const pair = (out: number, inc: number, outDay: string, inDay: string, extra: Partial<Suggestion> = {}) => suggestion({
+      out_transaction_id: out, in_transaction_id: inc,
+      out_leg: leg(out, { account_id: 2, amount_cents: -50000, posted_on: outDay }), in_leg: leg(inc, { account_id: 3, amount_cents: 50000, posted_on: inDay }),
+      ...extra,
+    });
+
+    it("entra só par com as duas pontas, contas ativas suas e até 1 dia entre elas", () => {
+      const sameDay = pair(31, 32, "2026-10-10", "2026-10-10");
+      const nextDay = pair(33, 34, "2026-10-10", "2026-10-11");
+      const twoDays = pair(35, 36, "2026-10-10", "2026-10-12");
+      const oneLeg = suggestion({ reason: "investimento", in_transaction_id: null, in_leg: null, to_account_id: 5 });
+      const payment = pair(37, 38, "2026-10-10", "2026-10-10", { reason: "pagamento_fatura", to_account_id: 1 });
+      const archived = pair(39, 40, "2026-10-10", "2026-10-10", { to_account_id: 7 });
+      const unknown = pair(41, 42, "2026-10-10", "2026-10-10", { to_account_id: 99 });
+      expect(highConfidence([sameDay, nextDay, twoDays, oneLeg, payment, archived, unknown], accounts).map(suggestionKey))
+        .toEqual([suggestionKey(sameDay), suggestionKey(nextDay)]);
+    });
+
+    it("ponta que aparece em mais de um par deixa os dois de fora", () => {
+      const first = pair(51, 52, "2026-10-10", "2026-10-10");
+      const rival = pair(51, 53, "2026-10-10", "2026-10-11");
+      const alone = pair(54, 55, "2026-10-10", "2026-10-10");
+      expect(highConfidence([first, rival, alone], accounts).map(suggestionKey)).toEqual([suggestionKey(alone)]);
+    });
+
+    it("valor diferente entre as pontas fica de fora", () => {
+      const odd = pair(61, 62, "2026-10-10", "2026-10-10");
+      odd.in_leg = { ...odd.in_leg!, amount_cents: 49999 };
+      expect(highConfidence([odd], accounts)).toEqual([]);
+    });
+
+    it("total em BigInt, sem perder centavo", () => {
+      const big = Number.MAX_SAFE_INTEGER;
+      expect(batchTotal([suggestion({ amount_cents: big }), suggestion({ amount_cents: big })])).toBe(BigInt(big) * 2n);
+    });
   });
 });

@@ -211,3 +211,79 @@ test("pagamento de fatura com duas faturas candidatas pede a escolha e manda a f
   await press(info, item.getByRole("button", { name: /^Confirmar transferência/ }));
   await expect.poll(() => sent).toMatchObject({ kind: "pagamento_fatura", invoice_id: 31, leg_revisions: { "7001": 4 }, out_transaction_id: 7001 });
 });
+
+/** Contas e pontas sintéticas para os casos simulados do lote. As sugestões do banco do e2e são globais;
+ *  confirmar em lote de verdade pegaria pares de outros casos, então o lote roda sobre leituras simuladas
+ *  e conta os POSTs. O POST real está no primeiro caso e no pytest. */
+function batchData() {
+  const account = (id: number, name: string) => ({ id, name, institution: null, kind: "corrente", currency: "BRL", custodian: null, opening_balance_cents: 0,
+    opening_date: "2026-01-01", closing_day: null, due_day: null, archived_at: null, balance_cents: 0, balance_as_of: "2026-10-24", revision: 1 });
+  const leg = (id: number, accountId: number, cents: number, day: string, description: string) => ({ rule_suggestion: null, id, account_id: accountId,
+    posted_on: `2026-10-${day}`, competence_month: "2026-10", amount_cents: cents, kind: cents < 0 ? "despesa" : "receita", description_original: description,
+    description_normalized: description, category_id: null, category_source: null, review_state: "pendente", invoice_id: null, installment_id: null,
+    reversal_of_id: null, iof_of_id: null, source: "ofx", external_namespace: null, fitid: null, content_key: `k${id}`, original_currency: null,
+    original_minor_units: null, original_scale: null, exchange_rate_decimal: null, exchange_rate_source: null, iof_cents: null, iof_mode: null, voided_at: null, revision: 2 });
+  const pair = (out: number, cents: number, outDay: string, inDay: string) => ({ from_account_id: 801, to_account_id: 802, amount_cents: cents,
+    out_transaction_id: out, in_transaction_id: out + 1, reason: "par", out_leg: leg(out, 801, -cents, outDay, `PIX ENVIADO ${out}`), in_leg: leg(out + 1, 802, cents, inDay, `PIX RECEBIDO ${out}`) });
+  return {
+    accounts: [account(801, "Conta A sintética"), account(802, "Conta B sintética")],
+    // Dois de alta confiança (mesmo dia e dia seguinte) e um com 3 dias, que fica fora do lote.
+    suggestions: [pair(8001, 150000, "10", "10"), pair(8003, 25050, "12", "13"), pair(8005, 9900, "14", "17")],
+  };
+}
+
+async function mockBatch(page: Page, postStatus: (call: number) => number) {
+  const data = batchData();
+  const posts: unknown[] = [];
+  await page.route("**/api/money/accounts", (route) => route.fulfill({ json: data.accounts }));
+  await page.route("**/api/money/transfer-suggestions?*", (route) => route.fulfill({ json: data.suggestions }));
+  await page.route("**/api/money/transfers?*", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/money/transfers", (route) => {
+    posts.push(route.request().postDataJSON());
+    const status = postStatus(posts.length);
+    return route.fulfill(status === 201 ? { status, json: {} } : { status, json: { code: "transfer_taken", message: "A ponta já pertence a uma transferência." } });
+  });
+  return posts;
+}
+
+test("lote de alta confiança: prévia com a lista e o total, confirma um por um e fecha", async ({ page }, info) => {
+  const posts = await mockBatch(page, () => 201);
+  await page.goto("/dinheiro/transferencias");
+  const box = page.locator(".transfer-batch");
+  await expect(box).toContainText(nb("2 pares com o mesmo valor, entre contas suas e com até 1 dia entre as pontas, somando R$ 1.750,50."));
+  await press(info, box.getByRole("button", { name: "Confirmar as 2 de alta confiança" }));
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "Confirmar as 2 de alta confiança" })).toBeFocused();
+  await expect(sheet).toContainText(nb("Total: R$ 1.750,50."));
+  const listed = sheet.getByRole("list", { name: "2 pares que serão confirmados" }).getByRole("listitem");
+  await expect(listed).toHaveCount(2);
+  await expect(listed.first()).toContainText("De Conta A sintética para Conta B sintética");
+  await expect(sheet).not.toContainText("PIX ENVIADO 8005");
+  await axe(page);
+  await layoutChecks(page, info);
+  await capture(page, info, "transferencias-lote.png");
+  expect(posts).toEqual([]);
+  await press(info, sheet.getByRole("button", { name: "Confirmar as 2" }));
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".money-status").first()).toHaveText("2 transferências confirmadas. As pontas saíram das entradas e das saídas do mês.");
+  await expect(page.locator("#transfers-pending")).toBeFocused();
+  expect(posts).toEqual([
+    expect.objectContaining({ out_transaction_id: 8001, in_transaction_id: 8002, kind: "propria", leg_revisions: { "8001": 2, "8002": 2 } }),
+    expect.objectContaining({ out_transaction_id: 8003, in_transaction_id: 8004, kind: "propria" }),
+  ]);
+});
+
+plain("lote para no primeiro erro e diz quantas entraram", async ({ page }, info) => {
+  const posts = await mockBatch(page, (call) => (call === 1 ? 201 : 409));
+  await page.goto("/dinheiro/transferencias");
+  await press(info, page.getByRole("button", { name: "Confirmar as 2 de alta confiança" }));
+  const sheet = page.getByRole("dialog");
+  await press(info, sheet.getByRole("button", { name: "Confirmar as 2" }));
+  await expect(sheet.getByRole("alert")).toHaveText(nb("Entrou 1 de 2. Parou em De Conta A sintética para Conta B sintética, R$ 250,50: Um dos lançamentos já está em outra transferência. A lista foi recarregada."));
+  await expect(sheet.getByRole("button", { name: "Confirmar as 2" })).toHaveCount(0);
+  expect(posts).toHaveLength(2);
+  await axe(page);
+  await press(info, sheet.getByRole("button", { name: "Fechar" }));
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".money-status").first()).toContainText("Entrou 1 de 2.");
+});

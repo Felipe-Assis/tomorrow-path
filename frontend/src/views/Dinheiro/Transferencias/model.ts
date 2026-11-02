@@ -95,3 +95,29 @@ export function linkError(code: string, action: "confirmar" | "desfazer"): strin
   if (code === "not_found") return "Esta transferência não existe mais. A lista foi recarregada.";
   return null;
 }
+
+const DAY = 86_400_000;
+
+/** Sugestões que o lote confirma (pedido do orquestrador, 02/11/2026): par ou investimento com as duas
+ *  pontas, mesmo valor nos dois lados, contas ativas da pessoa e até 1 dia entre as datas. Pagamento de
+ *  fatura fica fora (pede a fatura). Uma ponta que aparece em mais de uma sugestão é ambígua: as
+ *  sugestões dela ficam para a confirmação uma a uma. */
+export function highConfidence(items: Suggestion[], accounts: Account[]): Suggestion[] {
+  const active = new Set(accounts.filter((account) => !account.archived_at).map((account) => account.id));
+  const seen = new Map<number, number>();
+  for (const id of [...items.map((item) => item.out_transaction_id), ...items.map((item) => item.in_transaction_id)]) {
+    if (id !== null) seen.set(id, (seen.get(id) ?? 0) + 1);
+  }
+  return items.filter((item) => {
+    const { out_leg: out, in_leg: incoming } = item;
+    if (item.reason === "pagamento_fatura" || !out || !incoming) return false;
+    if (!active.has(item.from_account_id) || !active.has(item.to_account_id)) return false;
+    if (seen.get(out.id) !== 1 || seen.get(incoming.id) !== 1) return false;
+    if (BigInt(out.amount_cents) !== -BigInt(incoming.amount_cents) || BigInt(incoming.amount_cents) !== BigInt(item.amount_cents)) return false;
+    return Math.abs(Date.parse(incoming.posted_on) - Date.parse(out.posted_on)) <= DAY;
+  });
+}
+
+export function batchTotal(items: Suggestion[]): bigint {
+  return items.reduce((sum, item) => sum + BigInt(item.amount_cents), 0n);
+}

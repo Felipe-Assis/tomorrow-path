@@ -15,8 +15,9 @@ import { useAccounts } from "../api";
 import { money, shortDate, type Account, type Transaction } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
 import { useInvoices, useSuggestions, useTransfers } from "./api";
+import Lote from "./Lote";
 import {
-  accountName, confirmedCaption, invoiceCandidates, invoiceLabel, linkError, reasonText, suggestionKey, transferBody,
+  accountName, batchTotal, confirmedCaption, highConfidence, invoiceCandidates, invoiceLabel, linkError, reasonText, suggestionKey, transferBody,
   transfersHeadline, type Invoice, type Suggestion, type Transfer,
 } from "./model";
 import "./Transferencias.css";
@@ -49,6 +50,8 @@ export default function Transferencias() {
   const pendingTitle = useRef<HTMLHeadingElement>(null);
   const confirmedTitle = useRef<HTMLHeadingElement>(null);
   const [focusTarget, setFocusTarget] = useState<"confirmar" | "desfazer" | null>(null);
+  const [batch, setBatch] = useState<Suggestion[] | null>(null);
+  const toPending = useRef<(() => HTMLElement | null) | null>(() => pendingTitle.current);
 
   const ready = suggestions.data && transfers.data && accounts.data;
   const title = ready ? transfersHeadline(items.length, suggestions.hasNextPage) : "Transferências";
@@ -87,6 +90,7 @@ export default function Transferencias() {
     "Transferência desfeita. Os lançamentos voltaram para revisar.");
 
   const names = accounts.data ?? [];
+  const sure = highConfidence(items, names);
   const empty = ready && !items.length && !confirmed.length;
   return <>
     <PageHeader kicker="Dinheiro" title={title} long={Boolean(ready)} />
@@ -101,6 +105,10 @@ export default function Transferencias() {
         <section aria-labelledby="transfers-pending">
           <h2 id="transfers-pending" ref={pendingTitle} tabIndex={-1}>Para confirmar</h2>
           <p className="money-note">Transferência entre contas suas não entra nas entradas nem nas saídas do mês.</p>
+          {sure.length > 1 && <div className="transfer-batch">
+            <p>{sure.length} pares com o mesmo valor, entre contas suas e com até 1 dia entre as pontas, somando {money(batchTotal(sure))}.</p>
+            <Button variant="secondary" aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null) setBatch(sure); }}>{`Confirmar as ${sure.length} de alta confiança`}</Button>
+          </div>}
           {items.length ? <ul className="money-list transfer-list">{items.map((item) => {
             const key = suggestionKey(item);
             return <SuggestionRow key={key} item={item} accounts={names} invoices={invoices} busy={busy} chosen={chosen[key]}
@@ -133,6 +141,7 @@ export default function Transferencias() {
         </section>
       </>}
     </div>
+    {batch && <Lote items={batch} accounts={names} returnFocus={toPending} onClose={() => setBatch(null)} done={setStatus} />}
   </>;
 }
 
