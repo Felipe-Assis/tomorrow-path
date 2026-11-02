@@ -463,23 +463,31 @@ test("detalhe: hábito ligado com a força e contar pelo Reading Room", async ({
   await page.screenshot({ path: info.outputPath("metas-detalhe-sala.png"), fullPage: true });
 });
 
+// A tarefa de 1 h soma 60 min à demanda da semana: o fit simulado passa a responder 3 h em vez de 2 h,
+// e a manchete precisa mostrar o novo cálculo sem recarregar a página.
 test("anotar com Metas aberta atualiza o Cabe (C-1)", async ({ page }) => {
   await mockGoals(page);
-  let fits = 0;
-  page.on("request", (request) => { if (/\/api\/goals\/\d+\/fit\?/.test(request.url())) fits++; });
+  let created = false;
+  await page.route(/\/api\/goals\/\d+\/fit\?/, (route) => {
+    const url = new URL(route.request().url());
+    const answer = fit(Number(url.pathname.split("/")[3]), url.searchParams.get("from")!, url.searchParams.get("to")!, false);
+    if (created) answer.weeks = [{ ...answer.weeks[0], demand_minutes: 780, missing_minutes: 180, remaining_minutes: -180 }];
+    return route.fulfill({ json: answer });
+  });
   await page.route("**/api/time/tasks", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     const sent = route.request().postDataJSON();
+    created = true;
     return route.fulfill({ status: 201, json: { id: 98, client_id: sent.client_id, title: sent.title, planned_on: sent.planned_on, due_on: null, estimate_min: 60, actual_min: null, state: "aberta", area_id: null, created_at: "2026-10-24T11:40:00Z", updated_at: "2026-10-24T11:40:00Z", revision: 1, done_at: null, source: "local" } });
   });
   await page.goto("/metas");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cabem no dinheiro, mas faltam 2 h por semana.");
-  const before = fits;
-  expect(before).toBeGreaterThan(0);
+  const headline = page.getByRole("heading", { level: 1 });
+  await expect(headline).toHaveText("Cabem no dinheiro, mas faltam 2 h por semana.");
   await page.getByRole("button", { name: "Anotar", exact: true }).click();
   const capture = page.locator("#quick-capture");
   await capture.getByLabel("Tarefa", { exact: true }).fill("Estudar uma hora");
   await capture.getByRole("button", { name: "1 h", exact: true }).click();
   await capture.getByRole("button", { name: "Guardar tarefa" }).click();
-  await expect.poll(() => fits).toBeGreaterThan(before);
+  await expect(capture.getByRole("button", { name: "Guardar tarefa" })).toBeHidden();
+  await expect(headline).toHaveText("Cabem no dinheiro, mas faltam 3 h por semana.");
 });

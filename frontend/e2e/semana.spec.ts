@@ -385,3 +385,35 @@ test("erro sem dados mostra o estado de erro e tenta de novo", async ({ page }) 
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/13 tarefas feitas até agora/);
 });
+
+// C-1: a captura invalida todo o prefixo ["ritual"]. Com a Semana aberta, a tarefa de 1 h planejada
+// para hoje (sábado, 24) entra nos totais da semana e do dia sem recarregar a página.
+test("anotar tarefa com a Semana aberta atualiza os totais sem recarregar (C-1)", async ({ page }) => {
+  const state = await mockWeek(page);
+  let posted: Record<string, unknown> | null = null;
+  await page.route("**/api/time/tasks", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const sent = route.request().postDataJSON() as Record<string, unknown>;
+    posted = sent;
+    const { sheet } = state.week;
+    const today = sheet.days.find((item) => item.date === sent.planned_on)!;
+    Object.assign(sheet, { planned_min: sheet.planned_min + 60, planned_count: sheet.planned_count + 1 });
+    Object.assign(today, { planned_min: today.planned_min + 60, planned_count: today.planned_count + 1 });
+    return route.fulfill({ status: 201, json: {
+      id: 97, client_id: sent.client_id, title: sent.title, planned_on: sent.planned_on, due_on: null, estimate_min: 60, actual_min: null,
+      state: "aberta", area_id: null, created_at: "2026-10-24T11:40:00Z", updated_at: "2026-10-24T11:40:00Z", revision: 1, done_at: null, source: "local",
+    } });
+  });
+  await page.goto("/semana");
+  const sub = page.locator(".headline__sub");
+  await expect(sub).toContainText("25 h 40 planejadas");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const capture = page.locator("#quick-capture");
+  await capture.getByLabel("Tarefa", { exact: true }).fill("Arrumar a garagem");
+  await capture.getByRole("button", { name: "1 h", exact: true }).click();
+  await capture.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(capture.getByRole("button", { name: "Guardar tarefa" })).toBeHidden();
+  expect(posted).toMatchObject({ title: "Arrumar a garagem", planned_on: "2026-10-24", estimate_min: 60 });
+  await expect(sub).toContainText("26 h 40 planejadas");
+  await expect(page.getByRole("button", { name: /^Sábado, 24, hoje: 57 % do dia, 5 h 40 planejadas/ })).toBeVisible();
+});
