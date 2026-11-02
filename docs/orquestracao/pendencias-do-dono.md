@@ -26,7 +26,6 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 | 11 | Entrar na conta do Claude da automação e registrar a tarefa no Agendador do Windows (o comando está pronto em Ajustes) | `docs/dev/automacao.md`; Ajustes › Revisão agendada |
 | 12 | Se quiser a sugestão de categoria, apontar um modelo local (endereço e nome do modelo) | Ajustes › Sugestão de categoria |
 | 13 | Exportar uma lista do Trakt e conferir o cabeçalho (o formato foi deduzido) | Salas › lista |
-| 14 | Apagar à mão a pasta `D:\tomorrow-path-tmp\V-3-ano` (temporário de teste; a remoção automática foi bloqueada) | — |
 
 ## Uso real
 
