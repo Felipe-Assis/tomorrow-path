@@ -6,15 +6,18 @@ import PageHeader from "../../../components/PageHeader";
 import Propostas from "../../Propostas";
 import EmptyState from "../../../components/EmptyState";
 import ErrorState from "../../../components/ErrorState";
-import { ApiError } from "../../../api/client";
+import { ApiError, request } from "../../../api/client";
+import type { components } from "../../../api/types";
 import { listTasks, patchTask, refreshTasks, tasksKey, type Task, type TaskPatch } from "./api";
 import { formatMinutes } from "./format";
 import "./Tarefas.css";
 
+type Area = components["schemas"]["Area"];
+
 const states = { aberta: "Aberta", feita: "Feita", largada: "Deixada de lado" } as const;
 const formatDate = (date: string) => date.split("-").reverse().join("/");
 
-function TaskEditor({ task, onClose, onSave }: { task: Task; onClose: () => void; onSave: (body: TaskPatch) => Promise<void> }) {
+function TaskEditor({ task, areas, onClose, onSave }: { task: Task; areas: Area[] | undefined; onClose: () => void; onSave: (body: TaskPatch) => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,10 +29,13 @@ function TaskEditor({ task, onClose, onSave }: { task: Task; onClose: () => void
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim();
     const minutes = (name: string) => text(name) === "" ? null : Number(text(name));
+    const body: TaskPatch = { expected_revision: task.revision, title: text("title"), planned_on: text("planned_on") || null,
+      due_on: text("due_on") || null, estimate_min: minutes("estimate_min"), actual_min: minutes("actual_min") };
+    // Sem a lista de áreas o campo não aparece e a área atual fica como está.
+    if (form.has("area_id")) body.area_id = text("area_id") ? Number(text("area_id")) : null;
     setBusy(true); setError("");
     try {
-      await onSave({ expected_revision: task.revision, title: text("title"), planned_on: text("planned_on") || null,
-        due_on: text("due_on") || null, estimate_min: minutes("estimate_min"), actual_min: minutes("actual_min") });
+      await onSave(body);
       dialog.current?.close();
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 409 ? failure.message : "Não foi possível salvar a tarefa. Tente de novo.");
@@ -40,12 +46,17 @@ function TaskEditor({ task, onClose, onSave }: { task: Task; onClose: () => void
     <form onSubmit={save} className="tasks__editor">
       <h2 id="edit-title">Editar tarefa</h2>
       <label className="tasks__field">Tarefa<input name="title" defaultValue={task.title} required maxLength={500} disabled={busy} /></label>
-      <label className="tasks__field">Planejada para<input type="date" name="planned_on" defaultValue={task.planned_on ?? ""} disabled={busy} /></label>
-      <label className="tasks__field">Vencimento<input type="date" name="due_on" defaultValue={task.due_on ?? ""} disabled={busy} /></label>
-      <label className="tasks__field">Estimativa (min)<input type="number" name="estimate_min" min="1" max="9007199254740991" step="1" defaultValue={task.estimate_min ?? ""} disabled={busy} /></label>
+      <label className="tasks__field">Para quando<input type="date" name="planned_on" defaultValue={task.planned_on ?? ""} disabled={busy} /></label>
+      <label className="tasks__field">Prazo<input type="date" name="due_on" defaultValue={task.due_on ?? ""} disabled={busy} /></label>
+      <label className="tasks__field">Quanto tempo (min)<input type="number" name="estimate_min" min="1" max="9007199254740991" step="1" defaultValue={task.estimate_min ?? ""} disabled={busy} /></label>
+      {areas && <label className="tasks__field">Área da vida<select name="area_id" defaultValue={task.area_id ?? ""} disabled={busy}>
+        <option value="">Sem área</option>
+        {areas.filter((area) => !area.archived || area.id === task.area_id).map((area) =>
+          <option key={area.id} value={area.id}>{area.archived ? `${area.name} (arquivada)` : area.name}</option>)}
+      </select></label>}
       <label className="tasks__field">Tempo realizado (min) · autorrelato<input type="number" name="actual_min" min="0" max="9007199254740991" step="1" defaultValue={task.actual_min ?? ""} disabled={busy} /></label>
       {error && <p role="alert">{error}</p>}
-      <Button type="submit" variant="primary" disabled={busy}>{busy ? "Salvando tarefa…" : "Salvar tarefa"}</Button>
+      <Button type="submit" variant="primary" disabled={busy}>{busy ? "Guardando tarefa…" : "Guardar tarefa"}</Button>
       <Button disabled={busy} onClick={() => dialog.current?.close()}>Fechar sem guardar</Button>
     </form>
   </dialog>;
@@ -68,6 +79,8 @@ export default function TasksView() {
   const queryString = filters.toString();
   const client = useQueryClient();
   const query = useQuery({ queryKey: [...tasksKey, queryString], queryFn: () => listTasks(queryString), retry: false });
+  const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), retry: false });
+  const areaName = (id: number | null) => areas.data?.find((area) => area.id === id)?.name;
 
   useEffect(() => {
     if (busy || focusAfterSave === null) return;
@@ -128,23 +141,25 @@ export default function TasksView() {
         <div className="tasks__field"><label htmlFor="task-state">Estado</label><select id="task-state" value={params.get("state") ?? ""} onChange={(event) => filter("state", event.target.value)}>
           <option value="">Todas</option>{Object.entries(states).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></div>
-        <label className="tasks__field">Planejada para<input type="date" value={params.get("planned_on") ?? ""} onChange={(event) => filter("planned_on", event.target.value)} /></label>
-        <label className="tasks__field">Vencimento<input type="date" value={params.get("due_on") ?? ""} onChange={(event) => filter("due_on", event.target.value)} /></label>
+        <label className="tasks__field">Para quando<input type="date" value={params.get("planned_on") ?? ""} onChange={(event) => filter("planned_on", event.target.value)} /></label>
+        <label className="tasks__field">Prazo<input type="date" value={params.get("due_on") ?? ""} onChange={(event) => filter("due_on", event.target.value)} /></label>
         <Button onClick={() => setParams({})}>Limpar filtros</Button>
       </div>
       {query.isPending && <p role="status">Carregando tarefas…</p>}
       {query.isError && <ErrorState title={query.data ? "Os dados podem estar desatualizados" : "Não foi possível carregar as tarefas"} onRetry={() => void query.refetch()}>Tente de novo para atualizar as tarefas.</ErrorState>}
       {error && <p role="alert">{error}</p>}
       {undo && <div className="tasks__notice"><span role="status">Tarefa {states[undo.after.state].toLowerCase()}.</span><Button ref={undoButton} disabled={busy} onClick={() => void undoState()}>Desfazer</Button></div>}
-      {query.data?.items.length === 0 && <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa ainda">As tarefas anotadas no PC ou no celular aparecem aqui.</EmptyState>}
+      {query.data?.items.length === 0 && <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa ainda"
+        action={{ label: "Anotar tarefa", onClick: () => document.dispatchEvent(new CustomEvent("tp:anotar")) }}>As tarefas anotadas no PC ou no celular aparecem aqui.</EmptyState>}
       {query.data && query.data.items.length > 0 && <ul className="tasks__list">
         {query.data.items.map((task) => <li key={task.id} className="tasks__item" id={`task-${task.id}`} tabIndex={-1}>
           <div className="tasks__summary"><h2>{task.title}</h2><span className="tasks__state"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d={task.state === "feita" ? "m7 12 3 3 7-7" : task.state === "largada" ? "M9 8v8M15 8v8" : "M12 7v5l3 2"} /></svg>{states[task.state]}</span></div>
           <dl className="tasks__facts">
             {task.source === "google_tasks" && <div><dt>Origem</dt><dd>Google Tasks</dd></div>}
-            <div><dt>Planejada para</dt><dd>{task.planned_on ? formatDate(task.planned_on) : "Sem data"}</dd></div>
-            <div><dt>Vencimento</dt><dd>{task.due_on ? formatDate(task.due_on) : "Sem data"}</dd></div>
+            <div><dt>Para quando</dt><dd>{task.planned_on ? formatDate(task.planned_on) : "Sem data"}</dd></div>
+            <div><dt>Prazo</dt><dd>{task.due_on ? formatDate(task.due_on) : "Sem data"}</dd></div>
             <div><dt>Quanto tempo</dt><dd>{task.estimate_min === null ? "Não sei" : formatMinutes(task.estimate_min)}</dd></div>
+            {areaName(task.area_id) && <div><dt>Área da vida</dt><dd>{areaName(task.area_id)}</dd></div>}
             {task.actual_min !== null && <div><dt>Tempo realizado · autorrelato</dt><dd>{formatMinutes(task.actual_min)}</dd></div>}
           </dl>
           <div className="tasks__actions">
@@ -161,7 +176,7 @@ export default function TasksView() {
         <Button disabled={query.data.offset + query.data.limit >= query.data.total} onClick={() => filter("offset", String(query.data!.offset + query.data!.limit))}>Próxima página</Button>
       </nav>}
     </section>
-    {editing && <TaskEditor key={editing.id} task={editing} onClose={() => {
+    {editing && <TaskEditor key={editing.id} task={editing} areas={areas.data} onClose={() => {
       setEditing(null);
       if (opener.current?.isConnected) opener.current.focus();
       else document.querySelector<HTMLSelectElement>(".tasks__filters select")?.focus();

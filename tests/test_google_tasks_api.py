@@ -73,7 +73,7 @@ def tasks_google(client, google):
                 return httpx.Response(200, json={"items": [{"id": "list-a"}, {"id": "list-b"}]})
             if state["failure"] == "page" and request.url.path.endswith("list-b/tasks"):
                 return httpx.Response(200, json={"items": "invalid"})
-            rows = [
+            rows = state.get("rows") or [
                 {
                     "id": "same-id",
                     "title": "Tarefa sintética",
@@ -135,7 +135,7 @@ def test_import_origin_idempotency_lists_accounts_and_local_edit(client, db_path
     )
     assert all(
         row["source"] == "google_tasks"
-        and row["planned_on"] is None
+        and row["planned_on"] == "2026-10-30"
         and row["due_on"] == "2026-10-30"
         for row in rows
     )

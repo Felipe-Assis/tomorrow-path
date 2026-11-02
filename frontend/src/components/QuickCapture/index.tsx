@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import Button from "../Button";
 import { ApiError, request } from "../../api/client";
 import type { components } from "../../api/types";
+import { useSettings } from "../../api/settings";
+import { readKeysOn } from "../../app/theme";
 import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
 import "./QuickCapture.css";
 
@@ -16,6 +18,11 @@ export function plannedDate(when: "Hoje" | "Amanhã" | "Sem data", now = new Dat
   const day = new Date(`${part("year")}-${part("month")}-${part("day")}T12:00:00Z`);
   if (when === "Amanhã") day.setUTCDate(day.getUTCDate() + 1);
   return day.toISOString().slice(0, 10);
+}
+
+/** "N" só é anunciado quando o atalho de uma tecla está ligado em Ajustes. */
+export function useKeysOn(): boolean {
+  return useSettings().data?.keyboard_shortcuts ?? readKeysOn();
 }
 
 function isRejected(error: unknown): error is ApiError {
@@ -38,7 +45,8 @@ export default function QuickCapture() {
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const mutation = useMutation({ mutationFn: createTask, retry: false });
-  const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), enabled: opened });
+  const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), enabled: opened, retry: false });
+  const keysOn = useKeysOn();
 
   // No Hoje o "+ Anotar" fica na linha da data (M3 da 2.2) e chama esta folha por "tp:anotar".
   const anchor = () => trigger.current ?? document.querySelector<HTMLElement>("[aria-controls=quick-capture]");
@@ -62,7 +70,7 @@ export default function QuickCapture() {
     // Esc, "Fechar sem guardar" e a troca de página descartam o rascunho do mesmo jeito (B10, B11);
     // só a tentativa de resultado incerto fica para repetir com o mesmo id.
     if (attempt === null) {
-      setTitle(""); setWhen("Hoje"); setEstimate(null);
+      setTitle(""); setWhen("Hoje"); setEstimate(null); setArea("");
       mutation.reset();
     }
     const target = opener.current;
@@ -80,14 +88,28 @@ export default function QuickCapture() {
       event.preventDefault();
       open();
     }
+    // O app desktop avisa por este evento quando criou tarefa fora desta janela.
+    const changed = () => void refreshTasks(queryClient);
     document.addEventListener("keydown", key);
     document.addEventListener("tp:anotar", open);
-    return () => { document.removeEventListener("keydown", key); document.removeEventListener("tp:anotar", open); };
+    window.addEventListener("tp:tarefas-mudaram", changed);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("tp:anotar", open);
+      window.removeEventListener("tp:tarefas-mudaram", changed);
+    };
   }, []);
 
   // A confirmação "Tarefa guardada." não segue para a próxima página (B9).
   useEffect(() => { dialog.current?.close(); setNotice(""); }, [pathname]);
   const inline = pathname === "/hoje";
+
+  // Clique no fundo escurecido: o alvo é o próprio dialog, fora da caixa desenhada.
+  function clickOutside(event: MouseEvent<HTMLDialogElement>) {
+    if (event.target !== dialog.current || mutation.isPending) return;
+    const box = dialog.current.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.current.close();
+  }
 
   function discard() {
     setTitle(""); setWhen("Hoje"); setEstimate(null); setArea(""); setAttempt(null);
@@ -118,11 +140,11 @@ export default function QuickCapture() {
     <div className="quick-capture">
       <div className={inline ? "quick-capture__bar quick-capture__bar--inline" : "quick-capture__bar"}>
         <span role="status">{notice}</span>
-        {!inline && <Button ref={trigger} aria-keyshortcuts="N" aria-expanded={opened} aria-controls="quick-capture" onClick={open}>
+        {!inline && <Button ref={trigger} aria-keyshortcuts={keysOn ? "N" : undefined} aria-haspopup="dialog" aria-expanded={opened} aria-controls="quick-capture" onClick={open}>
           <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Anotar
         </Button>}
       </div>
-      <dialog id="quick-capture" ref={dialog} className="quick-capture__dialog" aria-labelledby="capture-title" onClose={restoreFocus}
+      <dialog id="quick-capture" ref={dialog} className="quick-capture__dialog" aria-labelledby="capture-title" onClose={restoreFocus} onClick={clickOutside}
         onCancel={(event) => { if (mutation.isPending) event.preventDefault(); }}>
         <form onSubmit={save} className="quick-capture__form">
           <h2 id="capture-title">Anotar tarefa</h2>
@@ -136,11 +158,12 @@ export default function QuickCapture() {
               </div>
             </fieldset>
             <label className="quick-capture__field">Área da vida
-              <select value={area} onChange={(event) => setArea(event.target.value)}>
+              <select value={area} onChange={(event) => setArea(event.target.value)} aria-describedby={areas.isError ? "capture-areas-error" : undefined}>
                 <option value="">Sem área</option>
                 {(areas.data ?? []).filter((item) => !item.archived).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
+            {areas.isError && <p id="capture-areas-error" className="quick-capture__hint">Não deu para carregar as áreas.</p>}
             <fieldset className="quick-capture__choice"><legend>Quanto tempo</legend>
               <div className="quick-capture__options quick-capture__options--four">
                 {([{ value: 15, label: "15 min" }, { value: 30, label: "30 min" }, { value: 60, label: "1 h" }, { value: null, label: "Não sei" }]).map(({ value, label }) =>
