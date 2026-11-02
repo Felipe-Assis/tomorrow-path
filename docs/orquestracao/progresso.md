@@ -104,4 +104,6 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | F-2 | 2 | Transferências entre contas | — | — | a fazer |
 | G-1 | 2 | Áreas da vida | Opus | Opus (aprovado, 5 baixos) | integrado |
 | G-2 | 2 | Google Agenda no Cabe e no MCP | — | — | a fazer |
+| I-1b | 2 | Carga histórica: categorias, sobreposição, lote revisado (backend) | — | — | a fazer |
+| C-3 | 2 | Colar várias tarefas na captura | — | — | a fazer |
 | D-3 | 3 | Docs atualizados | — | — | a fazer |
