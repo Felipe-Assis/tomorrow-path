@@ -2487,6 +2487,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/batches/{batch_id}/category-hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Category Hints */
+        get: operations["category_hints_api_imports_batches__batch_id__category_hints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/{batch_id}/rows/{row_number}": {
         parameters: {
             query?: never;
@@ -3638,6 +3655,19 @@ export interface components {
             /** Percentage */
             percentage: string | null;
         };
+        /** CategoryHintOut */
+        CategoryHintOut: {
+            /** Text */
+            text: string;
+            /** Normalized Text */
+            normalized_text: string;
+            /** Count */
+            count: number;
+            /** Mapped */
+            mapped: boolean;
+            /** Category Id */
+            category_id: number | null;
+        };
         /** CategoryIn */
         CategoryIn: {
             /** Name */
@@ -3775,6 +3805,11 @@ export interface components {
         CommitIn: {
             /** Expected Revision */
             expected_revision: number;
+            /**
+             * Historical
+             * @default false
+             */
+            historical: boolean;
         };
         /** ContributionProjection */
         ContributionProjection: {
@@ -5583,6 +5618,13 @@ export interface components {
             /** Missing */
             missing: string[];
         };
+        /** MonthOverlap */
+        MonthOverlap: {
+            /** Month */
+            month: string;
+            /** Active Count */
+            active_count: number;
+        };
         /** MonthPending */
         MonthPending: {
             /**
@@ -6236,6 +6278,10 @@ export interface components {
              * @enum {string}
              */
             origin: "manual" | "ia";
+            /** Category Map */
+            category_map?: {
+                [key: string]: number | null;
+            };
         };
         /** ProfileOut */
         ProfileOut: {
@@ -6252,6 +6298,10 @@ export interface components {
              * @enum {string}
              */
             origin: "manual" | "ia";
+            /** Category Map */
+            category_map?: {
+                [key: string]: number | null;
+            };
             /** Id */
             id: number;
             /** Revision */
@@ -6277,6 +6327,10 @@ export interface components {
             } | null;
             /** Origin */
             origin?: ("manual" | "ia") | null;
+            /** Category Map */
+            category_map?: {
+                [key: string]: number | null;
+            } | null;
         };
         /** Progress */
         Progress: {
@@ -6692,6 +6746,11 @@ export interface components {
         };
         /** RowOut */
         RowOut: {
+            /**
+             * Before Opening
+             * @default false
+             */
+            before_opening: boolean;
             /** Category Id */
             category_id?: number | null;
             category_source?: components["schemas"]["CategorySource"] | null;
@@ -8120,6 +8179,44 @@ export interface components {
         };
         /** BatchOut */
         app__models__imports__BatchOut: {
+            /**
+             * Historical
+             * @default false
+             */
+            historical: boolean;
+            /** Cutoff On */
+            cutoff_on?: string | null;
+            /**
+             * Cutoff Excluded Count
+             * @default 0
+             */
+            cutoff_excluded_count: number;
+            /** First Row On */
+            first_row_on?: string | null;
+            /** Last Row On */
+            last_row_on?: string | null;
+            /**
+             * Before Opening Count
+             * @default 0
+             */
+            before_opening_count: number;
+            /** Overlap By Month */
+            overlap_by_month?: components["schemas"]["MonthOverlap"][];
+            /**
+             * Reviewed Count
+             * @default 0
+             */
+            reviewed_count: number;
+            /**
+             * Unreviewed Count
+             * @default 0
+             */
+            unreviewed_count: number;
+            /**
+             * Skipped Duplicate Count
+             * @default 0
+             */
+            skipped_duplicate_count: number;
             /** Id */
             id: number;
             /** Account Id */
@@ -25128,6 +25225,7 @@ export interface operations {
                 format: components["schemas"]["Source"];
                 filename: string;
                 profile_id?: number | null;
+                cutoff_on?: string | null;
             };
             header?: never;
             path?: never;
@@ -25344,6 +25442,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    category_hints_api_imports_batches__batch_id__category_hints_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryHintOut"][];
                 };
             };
             /** @description Bad Request */

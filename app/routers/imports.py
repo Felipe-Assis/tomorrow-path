@@ -7,6 +7,7 @@ O limite de tamanho vale pelo `Content-Length` e de novo durante a leitura em st
 """
 
 from contextlib import closing
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
@@ -18,6 +19,7 @@ from app.models.import_profiles import InspectionOut
 from app.models.imports import (
     BatchOut,
     BatchPreview,
+    CategoryHintOut,
     CommitIn,
     PreviewAccepted,
     RowDecisionIn,
@@ -95,6 +97,7 @@ async def create_preview(
     fmt: Annotated[Source, Query(alias="format")],
     filename: Annotated[str, Query(min_length=1, max_length=255)],
     profile_id: Annotated[int | None, Query(ge=1)] = None,
+    cutoff_on: date | None = None,
 ) -> PreviewAccepted:
     name = safe_display_name(filename)
     settings = request.app.state.settings
@@ -108,6 +111,7 @@ async def create_preview(
                 display_name=name,
                 content=content,
                 profile_id=profile_id,
+                cutoff_on=cutoff_on,
             )
         if created.reused:
             row = fetch_one(con, "SELECT job_id FROM import_batch WHERE id = ?", created.batch_id)
@@ -140,6 +144,11 @@ def get_preview(
     return batches.list_rows(con, batch_id, limit=limit, offset=offset)
 
 
+@router.get("/batches/{batch_id}/category-hints")
+def category_hints(batch_id: int, con: Db) -> list[CategoryHintOut]:
+    return batches.category_hints(con, batch_id)
+
+
 @router.patch("/{batch_id}/rows/{row_number}")
 def decide_row(batch_id: int, row_number: int, body: RowDecisionIn, con: Db) -> RowOut:
     with write_tx(con):
@@ -156,7 +165,9 @@ def decide_row(batch_id: int, row_number: int, body: RowDecisionIn, con: Db) -> 
 @router.post("/{batch_id}/commit")
 def commit_batch(batch_id: int, body: CommitIn, con: Db) -> BatchOut:
     with write_tx(con):
-        return batches.commit_batch(con, batch_id, expected_revision=body.expected_revision)
+        return batches.commit_batch(
+            con, batch_id, expected_revision=body.expected_revision, historical=body.historical
+        )
 
 
 @router.post("/{batch_id}/undo-preview")
