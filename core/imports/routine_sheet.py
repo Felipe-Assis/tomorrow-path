@@ -347,10 +347,14 @@ def _read_csv(content: bytes) -> dict[Kind, list[SheetRow]]:
         text = content.decode("cp1252", errors="replace")
     first = text.split("\n", 1)[0]
     delimiter = ";" if first.count(";") > first.count(",") else ","
-    table: list[tuple[int, list[object]]] = [
-        (line, list(cells))
-        for line, cells in enumerate(csv.reader(StringIO(text), delimiter=delimiter), 1)
-    ]
+    try:
+        table: list[tuple[int, list[object]]] = [
+            (line, list(cells))
+            for line, cells in enumerate(csv.reader(StringIO(text), delimiter=delimiter), 1)
+        ]
+    except csv.Error:
+        # Campo acima do limite do leitor (131072 caracteres): recusa sem citar o conteúdo.
+        raise RoutineSheetError("campo_grande") from None
     if len(table) > MAX_PHYSICAL_ROWS:
         raise RoutineSheetError("linhas_demais")
     heads = {header_key(str(cell)) for cell in (table[0][1] if table else [])}

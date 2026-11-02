@@ -194,3 +194,10 @@ def test_zip_that_inflates_too_much_is_refused(monkeypatch):
 
 def test_fold():
     assert fold("  Hábito   Ação* ") == "habito acao*"
+
+
+def test_csv_field_over_the_reader_limit_is_refused_without_the_content():
+    content = ("Tarefa*\n" + "x" * 140_000 + "\n").encode("utf-8")
+    with pytest.raises(RoutineSheetError) as error:
+        parse_routine_sheet(content)
+    assert error.value.code == "campo_grande"

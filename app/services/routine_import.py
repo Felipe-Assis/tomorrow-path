@@ -46,7 +46,9 @@ SHEET_ERRORS = {
     "planilha_desconhecida": "A planilha não segue o modelo. Baixe o modelo e use as abas dele.",
     "cabecalho_invalido": "Os cabeçalhos da planilha não seguem o modelo.",
     "linhas_demais": "A planilha passa do limite de linhas por aba.",
+    "campo_grande": "Um campo da planilha é grande demais.",
 }
+SHEET_STATUS = {"campo_grande": 422}
 KINDS: tuple[Kind, ...] = ("tarefa", "habito", "meta")
 LABELS = {sheet.kind: {column.key: column.label for column in sheet.columns} for sheet in SHEETS}
 # Campo do modelo de criação -> chave da coluna da planilha.
@@ -143,8 +145,6 @@ def _evaluate(
     title = values.get("title") or values.get("name")
     when = values.get("planned_on")
     key = (fold(str(title)), when.isoformat() if when else None)
-    if key in ctx.known[kind]:
-        return None, True, None
     area_name = values.get("area")
     area_id: int | None = None
     area_key: str | None = None
@@ -161,6 +161,9 @@ def _evaluate(
         make_model(kind, values, area_id, ctx.today)
     except ValidationError as error:
         return model_error(kind, error), False, None
+    # Só depois de a linha inteira valer é que ela pode contar como já existente.
+    if key in ctx.known[kind]:
+        return None, True, None
     ctx.known[kind].add(key)
     return None, False, area_key
 
@@ -169,7 +172,9 @@ def build_plan(con: sqlite3.Connection, content: bytes, today: date) -> Plan:
     try:
         parsed = parse_routine_sheet(content)
     except RoutineSheetError as error:
-        raise api_error(400, error.code, SHEET_ERRORS[error.code]) from None
+        raise api_error(
+            SHEET_STATUS.get(error.code, 400), error.code, SHEET_ERRORS[error.code]
+        ) from None
     areas: dict[str, tuple[int, bool]] = {}
     for row in con.execute("SELECT id, name, archived FROM life_area ORDER BY id"):
         key = fold(row["name"])
@@ -325,6 +330,18 @@ def list_batches(con: sqlite3.Connection) -> list[RoutineBatch]:
     return [RoutineBatch.model_validate(dict(row)) for row in rows]
 
 
+def _used_outside_batch(con: sqlite3.Connection, batch_id: int, area_id: int) -> bool:
+    """Tarefa ou meta que não é do lote aponta para a área (só elas referenciam life_area)."""
+    for kind, table in (("tarefa", "task"), ("meta", "goal")):
+        if con.execute(
+            f"SELECT 1 FROM {table} WHERE area_id=? AND id NOT IN"
+            " (SELECT entity_id FROM routine_import_item WHERE batch_id=? AND kind=?) LIMIT 1",
+            (area_id, batch_id, kind),
+        ).fetchone():
+            return True
+    return False
+
+
 def undo_batch(con: sqlite3.Connection, batch_id: int) -> RoutineUndoResult:
     """Apaga o lote inteiro ou nada: um item alterado desde a carga cancela tudo."""
     with write_tx(con):
@@ -359,8 +376,8 @@ def undo_batch(con: sqlite3.Connection, batch_id: int) -> RoutineUndoResult:
                     con.execute(f"DELETE FROM {table} WHERE id=?", (entity_id,))
                 except sqlite3.IntegrityError:
                     # Algo criado depois (registro, progresso, ligação) aponta para ele. Área
-                    # presa por um item já contado não conta de novo.
-                    if kind != "area" or changed == 0:
+                    # presa só por item do lote, que já foi contado, não conta de novo.
+                    if kind != "area" or _used_outside_batch(con, batch_id, entity_id):
                         changed += 1
                     continue
                 removed += 1

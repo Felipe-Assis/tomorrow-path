@@ -285,6 +285,67 @@ def test_csv_of_one_sheet_works(client):
     assert commit(client, csv_bytes, data["preview_sha256"], "habitos.csv").status_code == 200
 
 
+def test_csv_field_over_the_reader_limit_is_a_safe_422_not_a_500(client):
+    huge = ("Tarefa*;Para quando\n" + "x" * 140_000 + ";02/11/2026\n").encode("utf-8")
+    for url, params in (
+        ("/api/routine-import/preview", {"filename": "t.csv"}),
+        ("/api/routine-import/commit", {"filename": "t.csv", "preview_sha256": "0" * 64}),
+    ):
+        refused = client.post(url, params=params, content=huge, headers=RAW)
+        assert (refused.status_code, refused.json()["code"]) == (422, "campo_grande")
+        assert "xxx" not in refused.text
+
+
+def test_duplicate_rows_are_still_validated_before_being_marked_as_existing(client):
+    seed_existing(client)
+    area = client.post("/api/goals/areas", json={"name": "Casa"}).json()
+    client.patch(
+        f"/api/goals/areas/{area['id']}",
+        json={"expected_revision": area["revision"], "archived": True},
+    )
+    client.post("/api/time/habits", json={"name": "Caminhar"})
+    content = workbook(
+        tarefas=[
+            ("Tarefa que já existe", "02/11/2026", None, None, "Casa"),
+            ("Tarefa nova", "03/11/2026", None, None, None),
+        ],
+        habitos=[("Caminhar", None, None, 5, 3, None)],
+    )
+    data = preview(client, content)
+    assert data["tarefas"]["rows"][0]["status"] == "erro"
+    assert data["tarefas"]["rows"][0]["error"]["message"] == "Essa área está arquivada."
+    assert data["habitos"]["rows"][0]["status"] == "erro"
+    assert data["erros"] == 2
+    refused = commit(client, content, data["preview_sha256"])
+    assert (refused.status_code, refused.json()["code"]) == (422, "planilha_com_erros")
+
+
+def test_undo_counts_an_externally_used_area_apart_from_an_edited_item(client):
+    content = workbook(
+        tarefas=[
+            ("Sem área", None, None, None, None),
+            ("Na casa", None, None, None, "Casa"),
+            ("No estudo", None, None, None, "Estudos"),
+        ]
+    )
+    batch = commit(client, content, preview(client, content)["preview_sha256"]).json()["batch_id"]
+    items = {t["title"]: t for t in client.get("/api/time/tasks").json()["items"]}
+    edited = client.patch(
+        f"/api/time/tasks/{items['Sem área']['id']}",
+        json={"expected_revision": 1, "state": "feita"},
+    )
+    assert edited.status_code == 200
+    casa = next(a for a in client.get("/api/goals/areas").json() if a["name"] == "Casa")
+    # Uma tarefa de fora (não é do lote) passa a usar a área criada pela carga.
+    outside = client.post("/api/time/tasks", json={"title": "De fora", "area_id": casa["id"]})
+    assert outside.status_code == 201
+    before = counts(client)
+    refused = client.delete(f"/api/routine-import/batches/{batch}")
+    assert (refused.status_code, refused.json()["code"]) == (409, "lote_alterado")
+    assert refused.json()["message"].startswith("2 item")
+    assert counts(client) == before
+
+
 def test_bad_upload_and_bad_filename(client):
     refused = client.post(
         "/api/routine-import/preview", params={"filename": "x.xlsx"}, content=b"nada", headers=RAW
