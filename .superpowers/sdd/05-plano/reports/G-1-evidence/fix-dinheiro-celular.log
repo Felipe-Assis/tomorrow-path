@@ -1,0 +1,69 @@
+﻿node.exe : [WebServer] INFO:     Started server process [58712]
+At line:1 char:1
++ & "C:\nvm4w\nodejs/node.exe" "C:\nvm4w\nodejs/node_modules/npm/bin/np ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([WebServer] INF...process [58712]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8818 (Press CTRL+C to quit)
+
+Running 53 tests using 1 worker
+
+  ok  1 [celular] › e2e\dinheiro.spec.ts:128:1 › estorno ligado segue a compra na fila e na folha (6.5s)
+  ok  2 [celular] › e2e\dinheiro.spec.ts:157:3 › regressão A1: mudança de seleção exige confirmar a nova prévia (1.4s)
+  ok  3 [celular] › e2e\dinheiro.spec.ts:157:3 › regressão A1: mudança de revisão exige confirmar a nova prévia (1.2s)
+  ok  4 [celular] › e2e\dinheiro.spec.ts:174:1 › regressão A2: mês em carregamento não permite revisar a fila anterior (684ms)
+  ok  5 [celular] › e2e\dinheiro.spec.ts:194:1 › regressão M1: devolver um lançamento revisado restaura a fila (905ms)
+  ok  6 [celular] › e2e\dinheiro.spec.ts:206:1 › regressão M2: abre o lançamento 501 com páginas aceitas pela API (3.0s)
+  ok  7 [celular] › e2e\dinheiro.spec.ts:222:1 › regressão M3: a leitura congela a fonte, o mês e o arquivo (746ms)
+  ok  8 [celular] › e2e\dinheiro.spec.ts:238:1 › regressão M4: retoma a prévia sem duplicar a regra salva (871ms)
+  ok  9 [celular] › e2e\dinheiro.spec.ts:258:1 › regressão M4: oferta repete só a aplicação quando ela falha (1.3s)
+  ok 10 [celular] › e2e\dinheiro.spec.ts:273:1 › design: limite avisa quando o gasto para revisar ultrapassa o teto (559ms)
+  ok 11 [celular] › e2e\dinheiro.spec.ts:284:1 › design: importação usa navegação do mês (539ms)
+  ok 12 [celular] › e2e\dinheiro.spec.ts:298:1 › fila de revisão aberta pelo calendário revisa, sugere regra e cria a regra da correção (959ms)
+  ok 13 [celular] › e2e\dinheiro.spec.ts:320:1 › lista do mês mostra sinal, estorno, câmbio, parcela e transferência sem virar entrada (890ms)
+  ok 14 [celular] › e2e\dinheiro.spec.ts:343:1 › contas: grupos, saldo com data, cadastro validado e arquivar (1.2s)
+  ok 15 [celular] › e2e\dinheiro.spec.ts:373:1 › categorias: saídas e entradas, filha sob a mãe, criar e renomear (1.0s)
+  ok 16 [celular] › e2e\dinheiro.spec.ts:393:1 › regras: frase, desligar, nova regra e aplicar aos lançamentos para revisar (1.2s)
+  ok 17 [celular] › e2e\dinheiro.spec.ts:415:1 › limites: quem passou, quanto resta, definir com revisão e erro do servidor junto do campo (1.1s)
+  ok 18 [celular] › e2e\dinheiro.spec.ts:441:1 › importar: bancos ainda não disponíveis, B3 com prévia, mês confirmado e OKX (1.3s)
+  ok 19 [celular] › e2e\dinheiro.spec.ts:486:5 › regressão X-1: prévia anual b3-movimentacao-v1 confirma anos e linhas pendentes (light) (2.8s)
+  ok 20 [celular] › e2e\dinheiro.spec.ts:486:5 › regressão X-1: prévia anual b3-negociacao-v1 confirma anos e linhas pendentes (light) (2.6s)
+  ok 21 [celular] › e2e\dinheiro.spec.ts:486:5 › regressão X-1: prévia anual b3-movimentacao-v1 confirma anos e linhas pendentes (dark) (2.7s)
+  ok 22 [celular] › e2e\dinheiro.spec.ts:486:5 › regressão X-1: prévia anual b3-negociacao-v1 confirma anos e linhas pendentes (dark) (2.8s)
+  ok 23 [celular] › e2e\dinheiro.spec.ts:533:1 › regressão X-1: nova prévia anual exige confirmar o alcance de novo (930ms)
+  ok 24 [celular] › e2e\dinheiro.spec.ts:557:1 › lançamentos vazio: o OFX entra por Mês > Importação (575ms)
+  ok 25 [celular] › e2e\dinheiro.spec.ts:567:3 › contas: vazio, erro e desatualizado (548ms)
+  ok 26 [celular] › e2e\dinheiro.spec.ts:567:3 › lancamentos: vazio, erro e desatualizado (537ms)
+  ok 27 [celular] › e2e\dinheiro.spec.ts:567:3 › categorias: vazio, erro e desatualizado (511ms)
+  ok 28 [celular] › e2e\dinheiro.spec.ts:567:3 › regras: vazio, erro e desatualizado (531ms)
+  ok 29 [celular] › e2e\dinheiro.spec.ts:567:3 › limites: vazio, erro e desatualizado (528ms)
+  ok 30 [celular] › e2e\dinheiro.spec.ts:567:3 › importar: vazio, erro e desatualizado (548ms)
+  ok 31 [celular] › e2e\dinheiro.spec.ts:577:3 › contas: erro sem dado e leitura desatualizada (670ms)
+  ok 32 [celular] › e2e\dinheiro.spec.ts:577:3 › lancamentos: erro sem dado e leitura desatualizada (752ms)
+  ok 33 [celular] › e2e\dinheiro.spec.ts:577:3 › categorias: erro sem dado e leitura desatualizada (680ms)
+  ok 34 [celular] › e2e\dinheiro.spec.ts:577:3 › regras: erro sem dado e leitura desatualizada (685ms)
+  ok 35 [celular] › e2e\dinheiro.spec.ts:577:3 › limites: erro sem dado e leitura desatualizada (677ms)
+  ok 36 [celular] › e2e\dinheiro.spec.ts:598:5 › contas: acessibilidade, texto, rolagem e alvos no tema light (3.5s)
+  ok 37 [celular] › e2e\dinheiro.spec.ts:598:5 › lancamentos: acessibilidade, texto, rolagem e alvos no tema light (3.7s)
+  ok 38 [celular] › e2e\dinheiro.spec.ts:598:5 › categorias: acessibilidade, texto, rolagem e alvos no tema light (3.0s)
+  ok 39 [celular] › e2e\dinheiro.spec.ts:598:5 › regras: acessibilidade, texto, rolagem e alvos no tema light (2.7s)
+  ok 40 [celular] › e2e\dinheiro.spec.ts:598:5 › limites: acessibilidade, texto, rolagem e alvos no tema light (2.4s)
+  ok 41 [celular] › e2e\dinheiro.spec.ts:598:5 › importar: acessibilidade, texto, rolagem e alvos no tema light (2.3s)
+  ok 42 [celular] › e2e\dinheiro.spec.ts:598:5 › contas: acessibilidade, texto, rolagem e alvos no tema dark (2.7s)
+  ok 43 [celular] › e2e\dinheiro.spec.ts:598:5 › lancamentos: acessibilidade, texto, rolagem e alvos no tema dark (3.3s)
+  ok 44 [celular] › e2e\dinheiro.spec.ts:598:5 › categorias: acessibilidade, texto, rolagem e alvos no tema dark (2.6s)
+  ok 45 [celular] › e2e\dinheiro.spec.ts:598:5 › regras: acessibilidade, texto, rolagem e alvos no tema dark (2.7s)
+  ok 46 [celular] › e2e\dinheiro.spec.ts:598:5 › limites: acessibilidade, texto, rolagem e alvos no tema dark (2.5s)
+  ok 47 [celular] › e2e\dinheiro.spec.ts:598:5 › importar: acessibilidade, texto, rolagem e alvos no tema dark (2.4s)
+  -  48 [celular] › e2e\dinheiro.spec.ts:619:1 › X-7: sugestão do modelo local só preenche o campo; salvar é com o botão da revisão
+  ok 49 [celular] › e2e\dinheiro.spec.ts:636:1 › X-7: sem o modelo local ligado não há botão de sugestão (552ms)
+  ok 50 [celular] › e2e\dinheiro.spec.ts:645:1 › X-7: no layout de celular o botão de sugestão não aparece, mesmo com o modelo ligado (626ms)
+  -  51 [celular] › e2e\dinheiro.spec.ts:656:1 › X-7: falha do modelo aparece como alerta com ícone e diz o que fazer
+  -  52 [celular] › e2e\dinheiro.spec.ts:669:1 › X-7: a sugestão não desloca o campo nem as ações da fila
+  -  53 [celular] › e2e\dinheiro.spec.ts:690:1 › X-7: resposta atrasada de um lançamento não aparece nem é aceita no seguinte
+
+  4 skipped
+  49 passed (1.6m)

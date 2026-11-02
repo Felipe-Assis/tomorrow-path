@@ -1,0 +1,23 @@
+﻿node.exe : [WebServer] INFO:     Started server process [75072]
+At line:1 char:1
++ & "C:\nvm4w\nodejs/node.exe" "C:\nvm4w\nodejs/node_modules/npm/bin/np ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([WebServer] INF...process [75072]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8818 (Press CTRL+C to quit)
+
+Running 8 tests using 2 workers
+
+  ok 2 [celular] › e2e\areas.spec.ts:28:1 › criar, renomear, arquivar e reativar mudam as escolhas da captura e da meta (3.6s)
+  ok 1 [desktop] › e2e\areas.spec.ts:28:1 › criar, renomear, arquivar e reativar mudam as escolhas da captura e da meta (3.8s)
+  ok 3 [celular] › e2e\areas.spec.ts:77:1 › área mudada em outra aba: 409 avisa e a lista é relida (1.0s)
+  ok 4 [desktop] › e2e\areas.spec.ts:77:1 › área mudada em outra aba: 409 avisa e a lista é relida (1.2s)
+  ok 5 [celular] › e2e\areas.spec.ts:125:3 › estados, axe, 390 px e tema Dia (19.8s)
+  ok 6 [desktop] › e2e\areas.spec.ts:125:3 › estados, axe, 390 px e tema Dia (20.2s)
+  ok 7 [celular] › e2e\areas.spec.ts:125:3 › estados, axe, 390 px e tema Noite (19.7s)
+  ok 8 [desktop] › e2e\areas.spec.ts:125:3 › estados, axe, 390 px e tema Noite (20.4s)
+
+  8 passed (53.3s)
