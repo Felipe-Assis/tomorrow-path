@@ -1,3 +1,4 @@
+import sqlite3
 from contextlib import closing
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -81,39 +82,45 @@ class TaskPage(BaseModel):
     offset: int
 
 
+def insert_task(con: sqlite3.Connection, body: TaskCreate) -> tuple[Task, bool]:
+    """Única inserção de tarefa local; quem chama abre a transação.
+
+    O mesmo `client_id` devolve a tarefa existente sem sobrescrever (idempotência da fila).
+    """
+    existing = con.execute(
+        "SELECT * FROM task WHERE client_id=?", (str(body.client_id),)
+    ).fetchone()
+    if existing is not None:
+        return Task.model_validate(dict(existing)), False
+    now = datetime.now(UTC).isoformat()
+    fields = body.model_dump(mode="json")
+    if (
+        body.area_id is not None
+        and con.execute("SELECT 1 FROM life_area WHERE id=?", (body.area_id,)).fetchone() is None
+    ):
+        raise api_error(404, "area_not_found", "Área não encontrada.")
+    cursor = con.execute(
+        "INSERT INTO task (client_id,title,planned_on,due_on,estimate_min,actual_min,"
+        "created_at,updated_at,area_id) VALUES (?,?,?,?,?,?,?,?,?)",
+        (
+            fields["client_id"],
+            fields["title"],
+            fields["planned_on"],
+            fields["due_on"],
+            fields["estimate_min"],
+            fields["actual_min"],
+            now,
+            now,
+            fields["area_id"],
+        ),
+    )
+    row = con.execute("SELECT * FROM task WHERE id=?", (cursor.lastrowid,)).fetchone()
+    return Task.model_validate(dict(row)), True
+
+
 def create_task(path: Path, body: TaskCreate) -> tuple[Task, bool]:
     with closing(get_conn(path)) as con, write_tx(con):
-        # O mesmo id da fila não cria nem sobrescreve uma tarefa já editada no PC.
-        existing = con.execute(
-            "SELECT * FROM task WHERE client_id=?", (str(body.client_id),)
-        ).fetchone()
-        if existing is not None:
-            return Task.model_validate(dict(existing)), False
-        now = datetime.now(UTC).isoformat()
-        fields = body.model_dump(mode="json")
-        if (
-            body.area_id is not None
-            and con.execute("SELECT 1 FROM life_area WHERE id=?", (body.area_id,)).fetchone()
-            is None
-        ):
-            raise api_error(404, "area_not_found", "Área não encontrada.")
-        cursor = con.execute(
-            "INSERT INTO task (client_id,title,planned_on,due_on,estimate_min,actual_min,"
-            "created_at,updated_at,area_id) VALUES (?,?,?,?,?,?,?,?,?)",
-            (
-                fields["client_id"],
-                fields["title"],
-                fields["planned_on"],
-                fields["due_on"],
-                fields["estimate_min"],
-                fields["actual_min"],
-                now,
-                now,
-                fields["area_id"],
-            ),
-        )
-        row = con.execute("SELECT * FROM task WHERE id=?", (cursor.lastrowid,)).fetchone()
-        return Task.model_validate(dict(row)), True
+        return insert_task(con, body)
 
 
 def patch_task(path: Path, task_id: int, body: TaskPatch) -> Task:
