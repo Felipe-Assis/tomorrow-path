@@ -74,6 +74,7 @@ export default function Metas() {
       </>
     );
   }
+  const areasLink = <p><Link className="link-target" to="/metas/areas">Ajustar as áreas da vida</Link></p>;
   const form = <GoalForm open={formOpen} areas={areas.data ?? []} onClose={() => setFormOpen(false)} />;
   if (!all.length) {
     return (
@@ -83,6 +84,7 @@ export default function Metas() {
         <EmptyState art="03-metas-sem-meta" title="Comece por uma meta" action={{ label: "Criar uma meta", onClick: () => setFormOpen(true) }}>
           Uma meta mostra o percurso até a data e se cabe no seu tempo e no seu dinheiro.
         </EmptyState>
+        {areasLink}
         {form}
       </>
     );
@@ -293,6 +295,7 @@ export default function Metas() {
         <div className="areas__new">
           <Button ref={newGoal} variant="ghost" onClick={() => setFormOpen(true)}><GoalIcon name="mais" />Nova meta</Button>
         </div>
+        {areasLink}
         {closed.length > 0 && (
           <details className="done-list">
             <summary>Concluídas e encerradas ({closed.length})</summary>
