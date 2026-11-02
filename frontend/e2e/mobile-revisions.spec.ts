@@ -150,7 +150,7 @@ for (const online of [false, true]) {
     if (!online) await captureThemes(page, testInfo, "habito-antes");
     await button.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("status").filter({ hasText: online ? "1 marcação do celular entrou." : "Hábito “Leitura sintética” marcado como feito neste celular. Pendente de envio." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: online ? "1 item do celular entrou." : "Hábito “Leitura sintética” marcado como feito neste celular. Pendente de envio." })).toBeVisible();
     await expect(button).toBeFocused();
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Enter");
@@ -168,7 +168,7 @@ test("recusa substitui o anúncio de pendência pelo motivo sem reenviar a marca
   await page.goto("/m/hoje");
   await page.getByRole("button", { name: "Marcar feito · Leitura sintética", exact: true }).click();
   await expect(page.getByRole("region", { name: "Não foi enviado" }).getByText("O hábito não existe mais no PC. Esta marcação não entrou.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "1 marcação não entrou. Confira abaixo o motivo." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "1 item não entrou. Confira abaixo o motivo." })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Pendente de envio" })).toHaveCount(0);
 });
 
@@ -194,7 +194,7 @@ for (const change of [
       await expect(button).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Hábitos", exact: true })).toBeFocused();
       const status = page.getByRole("status").filter({ hasText: "A lista de hábitos mudou no PC." });
-      await expect(status).toContainText(change.result === "rejected" ? "1 marcação não entrou. Confira abaixo o motivo." : "1 marcação do celular entrou.");
+      await expect(status).toContainText(change.result === "rejected" ? "1 item não entrou. Confira abaixo o motivo." : "1 item do celular entrou.");
       if (change.reason) await expect(page.getByRole("region", { name: "Não foi enviado" }).getByText(change.reason, { exact: true })).toBeVisible();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: change.reason ? "Remover marcação" : "Atualizar e enviar pendentes", exact: true })).toBeFocused();
@@ -222,7 +222,7 @@ test("a atualização dos hábitos preserva o foco se a pessoa já foi para outr
   await capture.focus();
   release();
   await expect(button).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "1 marcação não entrou." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "1 item não entrou." })).toBeVisible();
   await expect(capture).toBeFocused();
 });
 

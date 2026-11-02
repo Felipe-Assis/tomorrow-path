@@ -578,3 +578,78 @@ test("sala indisponível não quebra o Hoje", async ({ page }, info) => {
   await expect(block.getByText("Não foi possível conferir as salas agora.")).toBeVisible();
   await expect(page.locator("section[aria-labelledby=h-tarefas]")).toContainText("Pagar a conta de luz");
 });
+
+test("anotar com N no encerramento e encerrar o dia sem 409 (C-1)", async ({ page }) => {
+  const open = [APPENDIX.tasks[1]];
+  let close = { date: "2026-10-24", state: "aberto", decisions: [], diary: null, mood: null, closed_at: null as string | null, revision: 0, open_tasks: open, done_tasks: [], moved: [] as unknown[] };
+  const statuses: number[] = [];
+  await mockDay(page, APPENDIX, "22:10");
+  await page.route("**/api/time/tasks", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const body = route.request().postDataJSON();
+    const created = task(50, body.title, body.estimate_min, { client_id: body.client_id, planned_on: body.planned_on });
+    if (body.planned_on === "2026-10-24") open.push(created);
+    return route.fulfill({ status: 201, json: { ...created, actual_min: null, created_at: "2026-10-25T01:10:00Z", updated_at: "2026-10-25T01:10:00Z", source: "local" } });
+  });
+  await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/rituals/days/2026-10-24/close", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      // Como o servidor: as decisões precisam cobrir exatamente as tarefas abertas do dia.
+      const ids = body.decisions.map((d: { task_id: number }) => d.task_id).sort().join();
+      if (ids !== open.map((t) => t.id).sort().join()) {
+        statuses.push(409);
+        return route.fulfill({ status: 409, json: { code: "task_moved", message: "As tarefas do dia mudaram. Atualize e tente de novo." } });
+      }
+      statuses.push(200);
+      if (body.close) close = { ...close, state: "encerrado", closed_at: "2026-10-25T01:10:00Z", revision: 1, open_tasks: [], moved: [] };
+      return route.fulfill({ json: close });
+    }
+    await route.fulfill({ json: { ...close, open_tasks: close.state === "encerrado" ? [] : [...open] } });
+  });
+  await page.goto("/hoje/encerrar");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ficou 1 tarefa.");
+  await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await dialog.getByLabel("Tarefa", { exact: true }).fill("Tarefa anotada no encerramento");
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ficaram 2 tarefas.");
+  await page.locator("main").getByRole("button", { name: "Encerrar o dia" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dia encerrado às 22:10.");
+  expect(statuses).not.toContain(409);
+});
+
+test("tarefa do Google com prazo hoje aparece no Hoje (C-1)", async ({ page }) => {
+  const google = task(70, "Renovar documento do Google", null, { source: "google_tasks", due_on: "2026-10-24" });
+  await mockDay(page, { ...APPENDIX, tasks: [...APPENDIX.tasks, google] }, "09:30");
+  await page.goto("/hoje");
+  await expect(page.getByText("Renovar documento do Google")).toBeVisible();
+});
+
+test("os botões que abrem a captura dizem que abrem uma janela e o atalho só quando ligado (C-1)", async ({ page }) => {
+  await mockDay(page, { ...APPENDIX, tasks: [], events: [] }, "09:30");
+  await page.goto("/hoje");
+  const date = page.locator(".headline__action");
+  const empty = page.getByRole("button", { name: "Anotar tarefa", exact: true });
+  for (const button of [date, empty]) {
+    await expect(button).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(button).toHaveAttribute("aria-controls", "quick-capture");
+  }
+  await expect(date).toHaveAttribute("aria-keyshortcuts", "N");
+  await expect(empty).toHaveAttribute("aria-keyshortcuts", "N");
+  await page.goto("/semana");
+  const shell = page.getByRole("button", { name: "Anotar", exact: true });
+  await expect(shell).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(shell).toHaveAttribute("aria-controls", "quick-capture");
+  await expect(shell).toHaveAttribute("aria-keyshortcuts", "N");
+  await page.route("**/api/settings", async (route) => {
+    const response = await route.fetch();
+    return route.fulfill({ response, json: { ...(await response.json()), keyboard_shortcuts: false } });
+  });
+  await page.goto("/hoje");
+  await expect(page.locator(".headline__action")).not.toHaveAttribute("aria-keyshortcuts", /.*/);
+  await expect(page.getByRole("button", { name: "Anotar tarefa", exact: true })).not.toHaveAttribute("aria-keyshortcuts", /.*/);
+  await page.goto("/semana");
+  await expect(page.getByRole("button", { name: "Anotar", exact: true })).not.toHaveAttribute("aria-keyshortcuts", /.*/);
+});

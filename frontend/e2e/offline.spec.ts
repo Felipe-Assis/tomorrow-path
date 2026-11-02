@@ -37,7 +37,7 @@ test("Hoje offline sobrevive à recarga e envia tarefa e hábito uma vez", async
     await expect(page.getByText("Sem conexão com o PC.", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("offline-390.png"), fullPage: true });
     await context.setOffline(false);
-    await expect(page.getByText("2 marcações do celular entraram.", { exact: true })).toBeVisible();
+    await expect(page.getByText("2 itens do celular entraram.", { exact: true })).toBeVisible();
     const tasks = await (await request.get("/api/time/tasks")).json();
     expect(tasks.items.filter((t: { title: string }) => t.title === "Captura offline sintética")).toHaveLength(1);
     const habits = await (await request.get("/api/time/habits")).json();
@@ -140,4 +140,32 @@ test("PDF sintético também chega pela tela móvel sem ação de confirmação"
   expect((await preview).status()).toBe(200);
   await expect(page.getByText("Prévia pronta. Confira e confirme a importação no PC.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Confirmar/ })).toHaveCount(0);
+});
+
+test("celular confirma a tarefa guardada e Fechar sem guardar limpa o rascunho (C-1)", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  await page.goto("/m/hoje");
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Página não encontrada");
+  // Sem conexão a tarefa fica na fila: o retorno não depende do PC responder.
+  await context.setOffline(true);
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await dialog.getByLabel("Tarefa", { exact: true }).fill("Rascunho do celular");
+  await dialog.getByRole("button", { name: "Amanhã", exact: true }).click();
+  await dialog.getByRole("button", { name: "30 min", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fechar sem guardar" }).click();
+  await expect(dialog).not.toBeVisible();
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await expect(dialog.getByLabel("Tarefa", { exact: true })).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Hoje", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "Não sei", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByLabel("Tarefa", { exact: true }).fill("Guardada no celular C-1");
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+  const saved = page.getByText("Tarefa guardada.", { exact: true });
+  await expect(saved).toBeVisible();
+  await expect(saved).toHaveAttribute("aria-live", "polite");
+  await expect(page.getByText("Guardada no celular C-1")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("1 item do celular entrou.", { exact: true })).toBeVisible();
 });

@@ -4,6 +4,7 @@ import { ApiError, postJson, request } from "../../api/client";
 import type { components } from "../../api/types";
 import Button from "../../components/Button";
 import DiscardNotice from "./DiscardNotice";
+import { refreshTasks } from "../Tempo/Tarefas/api";
 import Summary, { proposalHeading } from "./Summary";
 import "./Propostas.css";
 
@@ -41,9 +42,11 @@ function ProposalInbox({ url, kind }: { url: string; kind: Proposal["tipo"] }) {
       client.setQueryData<Proposal[]>(key, previous => previous?.filter(p => p.id !== item.id));
       setNotice(action === "apply" ? "Proposta aplicada." : "Proposta descartada.");
       if (action === "apply") {
-        const families = kind === "tarefa" ? [["time", "tasks"], ["ritual"]]
-          : kind === "partes_da_meta" ? [["goals"]] : [["money"], ["ritual"], ["goals"]];
-        await Promise.all(families.map(queryKey => client.invalidateQueries({ queryKey })));
+        if (kind === "tarefa") await refreshTasks(client);
+        else {
+          const families = kind === "partes_da_meta" ? [["goals"]] : [["money"], ["ritual"], ["goals"]];
+          await Promise.all(families.map(queryKey => client.invalidateQueries({ queryKey })));
+        }
       }
       await client.invalidateQueries({ queryKey: key });
     } catch (failure) {

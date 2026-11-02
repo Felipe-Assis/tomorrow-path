@@ -13,18 +13,22 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
   const [estimate, setEstimate] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+  function clear() { setTitle(""); setWhen("Hoje"); setEstimate(null); }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !title.trim()) return;
     setBusy(true); setError("");
     try {
       await save({ kind: "task", client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate });
-      setTitle(""); setWhen("Hoje"); setEstimate(null); dialog.current?.close();
+      clear(); dialog.current?.close();
+      setSaved("Tarefa guardada.");
     } catch { setError("Não foi possível guardar neste celular. Tente de novo."); }
     finally { setBusy(false); }
   }
   return <>
-    <Button ref={opener} aria-haspopup="dialog" onClick={() => { setError(""); dialog.current?.showModal(); input.current?.focus(); }}>Anotar</Button>
+    <Button ref={opener} aria-haspopup="dialog" onClick={() => { setError(""); setSaved(""); dialog.current?.showModal(); input.current?.focus(); }}>Anotar</Button>
+    <p aria-live="polite">{saved}</p>
     <dialog ref={dialog} className="quick-capture__dialog" aria-labelledby="mobile-capture-title" onClose={() => opener.current?.focus()} onCancel={event => { if (busy) event.preventDefault(); }}>
       <form className="quick-capture__form" onSubmit={submit}>
         <h2 id="mobile-capture-title">Anotar tarefa</h2>
@@ -37,7 +41,7 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
         </div></fieldset>
         <p>A tarefa fica guardada neste celular e vai para o PC quando a conexão voltar.</p>
         {error && <p role="alert">{error}</p>}
-        <div className="quick-capture__actions"><Button type="submit" variant="primary" disabled={busy || !title.trim()}>{busy ? "Guardando tarefa…" : "Guardar tarefa"}</Button><Button onClick={() => dialog.current?.close()} disabled={busy}>Fechar sem guardar</Button></div>
+        <div className="quick-capture__actions"><Button type="submit" variant="primary" disabled={busy || !title.trim()}>{busy ? "Guardando tarefa…" : "Guardar tarefa"}</Button><Button onClick={() => { clear(); dialog.current?.close(); }} disabled={busy}>Fechar sem guardar</Button></div>
       </form>
     </dialog>
   </>;

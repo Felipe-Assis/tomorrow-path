@@ -462,3 +462,24 @@ test("detalhe: hábito ligado com a força e contar pelo Reading Room", async ({
   expect(refreshed).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("metas-detalhe-sala.png"), fullPage: true });
 });
+
+test("anotar com Metas aberta atualiza o Cabe (C-1)", async ({ page }) => {
+  await mockGoals(page);
+  let fits = 0;
+  page.on("request", (request) => { if (/\/api\/goals\/\d+\/fit\?/.test(request.url())) fits++; });
+  await page.route("**/api/time/tasks", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { id: 98, client_id: sent.client_id, title: sent.title, planned_on: sent.planned_on, due_on: null, estimate_min: 60, actual_min: null, state: "aberta", area_id: null, created_at: "2026-10-24T11:40:00Z", updated_at: "2026-10-24T11:40:00Z", revision: 1, done_at: null, source: "local" } });
+  });
+  await page.goto("/metas");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cabem no dinheiro, mas faltam 2 h por semana.");
+  const before = fits;
+  expect(before).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const capture = page.locator("#quick-capture");
+  await capture.getByLabel("Tarefa", { exact: true }).fill("Estudar uma hora");
+  await capture.getByRole("button", { name: "1 h", exact: true }).click();
+  await capture.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect.poll(() => fits).toBeGreaterThan(before);
+});

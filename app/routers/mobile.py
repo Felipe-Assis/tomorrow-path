@@ -14,7 +14,14 @@ from starlette.types import Message
 from app.db import write_tx
 from app.errors import ApiError, api_error, error_response
 from app.routers.time_habits import Db, Today
-from app.services.time.tasks import MAX_INTEGER, CivilDate, Estimate, Title
+from app.services.time.tasks import (
+    MAX_INTEGER,
+    CivilDate,
+    Estimate,
+    TaskCreate,
+    Title,
+    insert_task,
+)
 
 # Comporta 100 títulos de 500 caracteres, inclusive escapados no JSON.
 SYNC_MAX_BYTES = 1024 * 1024
@@ -102,22 +109,14 @@ def apply_item(con: Connection, item: Capture | HabitMark, today: date) -> Mobil
     stamp = datetime.now(UTC).isoformat()
     status: Literal["applied", "kept", "duplicate"] = "applied"
     if isinstance(item, Capture):
-        existing = con.execute("SELECT 1 FROM task WHERE client_id=?", (client_id,)).fetchone()
-        if existing:
-            status = "duplicate"
-        else:
-            con.execute(
-                "INSERT INTO task(client_id,title,planned_on,estimate_min,created_at,updated_at)"
-                " VALUES (?,?,?,?,?,?)",
-                (
-                    client_id,
-                    item.title,
-                    item.planned_on.isoformat() if item.planned_on else None,
-                    item.estimate_min,
-                    stamp,
-                    stamp,
-                ),
+        body = TaskCreate.model_validate(
+            item.model_dump(
+                mode="json", include={"client_id", "title", "planned_on", "estimate_min"}
             )
+        )
+        _, created = insert_task(con, body)
+        if not created:
+            status = "duplicate"
     else:
         habit = con.execute("SELECT * FROM habit WHERE id=?", (item.habit_id,)).fetchone()
         code = None

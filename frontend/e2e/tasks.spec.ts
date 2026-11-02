@@ -22,10 +22,10 @@ test("captura em até três toques, persiste e mantém datas distintas", async (
   await expect(row).toContainText("Não sei");
   await row.getByRole("button", { name: "Editar tarefa" }).click();
   const editor = page.getByRole("dialog", { name: "Editar tarefa" });
-  await editor.getByLabel("Planejada para").fill("2026-11-02");
-  await editor.getByLabel("Vencimento").fill("2026-11-06");
-  await editor.getByLabel("Estimativa (min)", { exact: true }).fill("25");
-  await editor.getByRole("button", { name: "Salvar tarefa" }).click();
+  await editor.getByLabel("Para quando").fill("2026-11-02");
+  await editor.getByLabel("Prazo").fill("2026-11-06");
+  await editor.getByLabel("Quanto tempo (min)", { exact: true }).fill("25");
+  await editor.getByRole("button", { name: "Guardar tarefa" }).click();
   await expect(editor).not.toBeVisible();
   await expect(row).toContainText("02/11/2026");
   await expect(row).toContainText("06/11/2026");
@@ -198,11 +198,11 @@ test("filtro fica na URL e desfazer devolve a tarefa retirada", async ({ page },
   await page.getByRole("button", { name: "Limpar filtros" }).click();
   const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
   await row.getByRole("button", { name: "Editar tarefa" }).click();
-  await page.getByRole("dialog").getByLabel("Planejada para").fill("2026-12-01");
-  await page.getByRole("button", { name: "Salvar tarefa" }).click();
+  await page.getByRole("dialog").getByLabel("Para quando").fill("2026-12-01");
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar tarefa" }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await page.getByLabel("Estado", { exact: true }).selectOption("aberta");
-  await page.getByLabel("Planejada para", { exact: true }).fill("2026-12-01");
+  await page.locator(".tasks__filters").getByLabel("Para quando", { exact: true }).fill("2026-12-01");
   await expect(page).toHaveURL(/state=aberta&planned_on=2026-12-01/);
   await page.reload();
   await expect(row).toBeVisible();
@@ -239,4 +239,117 @@ test("carregamento, erro inicial e dados desatualizados preservam a lista", asyn
   await page.evaluate(() => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("online")); });
   await expect(page.getByRole("alert")).toContainText("Os dados podem estar desatualizados");
   await expect(page.getByRole("heading", { name: "Tarefa sintética em cache" })).toBeVisible();
+});
+
+const LOCAL = { "X-TomorrowPath": "1" };
+
+function civil(offset: number) {
+  const day = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10);
+}
+
+test("Amanhã, Sem data e Quanto tempo chegam ao servidor (C-1)", async ({ page }, info) => {
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/time/tasks", (route) => {
+    if (route.request().method() === "POST") sent.push(route.request().postDataJSON());
+    return route.continue();
+  });
+  await page.goto("/tempo/tarefas");
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  for (const [when, time] of [["Amanhã", "30 min"], ["Sem data", "1 h"]]) {
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    await dialog.getByLabel("Tarefa", { exact: true }).fill(`${when} ${info.project.name} C-1`);
+    await dialog.getByRole("button", { name: when, exact: true }).click();
+    await dialog.getByRole("button", { name: time, exact: true }).click();
+    await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+    await expect(dialog).not.toBeVisible();
+  }
+  expect(sent.map(({ planned_on, estimate_min }) => [planned_on, estimate_min])).toEqual([[civil(1), 30], [null, 60]]);
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: `Amanhã ${info.project.name} C-1`, exact: true }) });
+  await expect(row).toContainText("30 min");
+});
+
+test("Esc, clique fora e Fechar sem guardar limpam a captura, inclusive a área (C-1)", async ({ page }) => {
+  await page.route("**/api/goals/areas", (route) => route.fulfill({ json: [
+    { id: 1, name: "Casa", position: 0, archived: false, revision: 1 },
+    { id: 2, name: "Antiga", position: 1, archived: true, revision: 1 },
+  ] }));
+  await page.goto("/semana");
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const leaves = [
+    () => page.keyboard.press("Escape"),
+    () => page.mouse.click(5, 5),
+    () => dialog.getByRole("button", { name: "Fechar sem guardar" }).click(),
+  ];
+  for (const leave of leaves) {
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    await dialog.getByLabel("Tarefa", { exact: true }).fill("Rascunho sintético");
+    await dialog.getByRole("button", { name: "Amanhã", exact: true }).click();
+    await dialog.getByRole("button", { name: "15 min", exact: true }).click();
+    await expect(dialog.getByLabel("Área da vida").locator("option")).toHaveText(["Sem área", "Casa"]);
+    await dialog.getByLabel("Área da vida").selectOption({ label: "Casa" });
+    await leave();
+    await expect(dialog).not.toBeVisible();
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    await expect(dialog.getByLabel("Tarefa", { exact: true })).toHaveValue("");
+    await expect(dialog.getByLabel("Área da vida")).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: "Hoje", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByRole("button", { name: "Não sei", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+  }
+});
+
+test("áreas que não carregam deixam a captura com Sem área (C-1)", async ({ page }) => {
+  await page.route("**/api/goals/areas", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
+  await page.goto("/semana");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await expect(dialog.getByText("Não deu para carregar as áreas.")).toBeVisible();
+  await expect(dialog.getByLabel("Área da vida")).toHaveValue("");
+});
+
+test("editar a área em Tarefas mostra o nome na lista e marca a arquivada (C-1)", async ({ page, request }, info) => {
+  const name = `Área C-1 ${info.project.name} ${Date.now()}`;
+  const area = await (await request.post("/api/goals/areas", { headers: LOCAL, data: { name } })).json();
+  const old = await (await request.post("/api/goals/areas", { headers: LOCAL, data: { name: `${name} velha` } })).json();
+  const title = `Tarefa com área ${info.project.name} ${Date.now()}`;
+  const created = await request.post("/api/time/tasks", { headers: LOCAL, data: { title, area_id: old.id } });
+  expect(created.status()).toBe(201);
+  expect((await request.patch(`/api/goals/areas/${old.id}`, { headers: LOCAL, data: { expected_revision: old.revision, archived: true } })).status()).toBe(200);
+  try {
+    await page.goto("/tempo/tarefas");
+    const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(row).toContainText(`${name} velha`);
+    await row.getByRole("button", { name: "Editar tarefa" }).click();
+    const editor = page.getByRole("dialog", { name: "Editar tarefa" });
+    const select = editor.getByLabel("Área da vida");
+    await expect(select.locator("option:checked")).toHaveText(`${name} velha (arquivada)`);
+    await select.selectOption({ label: name });
+    await editor.getByRole("button", { name: "Guardar tarefa" }).click();
+    await expect(editor).not.toBeVisible();
+    await expect(row.getByText(name, { exact: true })).toBeVisible();
+  } finally {
+    // O banco e2e é compartilhado: a área sintética não fica ativa para os outros testes.
+    const current = (await (await request.get("/api/goals/areas")).json()).find((a: { id: number }) => a.id === area.id);
+    await request.patch(`/api/goals/areas/${area.id}`, { headers: LOCAL, data: { expected_revision: current.revision, archived: true } });
+  }
+});
+
+test("o evento tp:tarefas-mudaram atualiza a lista (C-1)", async ({ page, request }, info) => {
+  await page.goto("/tempo/tarefas");
+  await expect(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Carregando tarefas…" })).not.toBeVisible();
+  const title = `Do app desktop ${info.project.name} ${Date.now()}`;
+  expect((await request.post("/api/time/tasks", { headers: LOCAL, data: { title } })).status()).toBe(201);
+  await page.evaluate(() => window.dispatchEvent(new Event("tp:tarefas-mudaram")));
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+});
+
+test("estado vazio de Tarefas abre a captura (C-1)", async ({ page }) => {
+  await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } }));
+  await page.goto("/tempo/tarefas");
+  await page.getByRole("button", { name: "Anotar tarefa", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Anotar tarefa" })).toBeVisible();
 });
