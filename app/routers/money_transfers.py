@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from app.db import write_tx
-from app.models.money_links import TransferIn, TransferOut, TransferSuggestion
+from app.models.money_links import TransferIn, TransferOut, TransferSuggestion, TransferView
 from app.routers.money_core import Db
 from app.services.money import transfers
 
@@ -19,6 +19,15 @@ def suggestions(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[TransferSuggestion]:
     return transfers.suggestions(con, limit, offset)
+
+
+@router.get("/transfers")
+def listed(
+    con: Db,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[TransferView]:
+    return transfers.list_transfers(con, limit, offset)
 
 
 @router.post("/transfers", status_code=201)

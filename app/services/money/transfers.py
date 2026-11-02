@@ -3,9 +3,18 @@
 import re
 import sqlite3
 import unicodedata
+from collections import Counter
+from collections.abc import Iterable, Iterator
 
 from app.errors import api_error
-from app.models.money_links import TransferIn, TransferOut, TransferSuggestion
+from app.models.money_links import (
+    InvoiceChoice,
+    TransferIn,
+    TransferLeg,
+    TransferOut,
+    TransferSuggestion,
+    TransferView,
+)
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
 
@@ -25,37 +34,33 @@ def recognized_reason(description: str) -> str | None:
     return None
 
 
-def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[TransferSuggestion]:
-    # Datas próximas só oferecem um candidato; nenhum GET confirma ou cria vínculo.
-    stop = offset + limit
-    rows = con.execute(
-        "SELECT o.account_id AS from_account_id, i.account_id AS to_account_id,"
-        " -o.amount_cents AS amount_cents, o.id AS out_transaction_id, i.id AS"
-        " in_transaction_id, 'par' AS reason"
-        " FROM [transaction] o JOIN [transaction] i ON i.amount_cents = -o.amount_cents"
-        " AND i.account_id <> o.account_id AND"
-        " ABS(julianday(i.posted_on)-julianday(o.posted_on)) <= 3"
-        " WHERE o.amount_cents < 0 AND o.voided_at IS NULL AND i.voided_at IS NULL"
-        " AND o.installment_id IS NULL AND i.installment_id IS NULL"
-        " AND o.iof_of_id IS NULL AND i.iof_of_id IS NULL"
-        " AND i.kind <> 'estorno'"
-        " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id IN(o.id, i.id)"
-        " OR in_transaction_id IN(o.id, i.id)) ORDER BY o.id, i.id LIMIT ?",
-        (stop,),
-    )
-    result = [TransferSuggestion.model_validate(dict(row)) for row in rows]
+# Saída numa conta e entrada de mesmo valor em outra, com até 3 dias, nenhuma já numa transferência.
+_PAIRS = (
+    " FROM [transaction] o JOIN [transaction] i ON i.amount_cents = -o.amount_cents"
+    " AND i.account_id <> o.account_id AND"
+    " ABS(julianday(i.posted_on)-julianday(o.posted_on)) <= 3"
+    " WHERE o.amount_cents < 0 AND o.voided_at IS NULL AND i.voided_at IS NULL"
+    " AND o.installment_id IS NULL AND i.installment_id IS NULL"
+    " AND o.iof_of_id IS NULL AND i.iof_of_id IS NULL"
+    " AND i.kind <> 'estorno'"
+    " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id IN(o.id, i.id)"
+    " OR in_transaction_id IN(o.id, i.id))"
+)
+
+_RECOGNIZED = (
+    "SELECT t.*, a.kind AS account_kind FROM [transaction] t"
+    " JOIN account a ON a.id = t.account_id WHERE t.kind = 'transferencia'"
+    " AND t.review_state = 'pendente' AND t.voided_at IS NULL"
+    " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id OR"
+    " in_transaction_id = t.id)"
+)
+
+
+def _recognized(
+    con: sqlite3.Connection, rows: Iterable[sqlite3.Row]
+) -> Iterator[TransferSuggestion]:
     # A descrição do extrato reconhece a operação, mas a conta de destino exige escolha.
-    pending = con.execute(
-        "SELECT t.*, a.kind AS account_kind FROM [transaction] t"
-        " JOIN account a ON a.id = t.account_id WHERE t.kind = 'transferencia'"
-        " AND t.review_state = 'pendente' AND t.voided_at IS NULL"
-        " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id OR"
-        " in_transaction_id = t.id)"
-        " ORDER BY t.id",
-    )
-    for row in pending:
-        if len(result) >= stop:
-            break
+    for row in rows:
         reason = recognized_reason(row["description_normalized"])
         if reason is None:
             continue
@@ -73,21 +78,125 @@ def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[Transf
             "SELECT id FROM account WHERE kind = ? AND archived_at IS NULL AND id <> ? ORDER BY id",
             (kind, row["account_id"]),
         ):
-            if len(result) >= stop:
-                break
-            result.append(
-                TransferSuggestion.model_validate(
-                    dict(
-                        from_account_id=row["account_id"] if outgoing else account["id"],
-                        to_account_id=account["id"] if outgoing else row["account_id"],
-                        amount_cents=abs(row["amount_cents"]),
-                        out_transaction_id=row["id"] if outgoing else None,
-                        in_transaction_id=None if outgoing else row["id"],
-                        reason=reason,
-                    )
+            yield TransferSuggestion.model_validate(
+                dict(
+                    from_account_id=row["account_id"] if outgoing else account["id"],
+                    to_account_id=account["id"] if outgoing else row["account_id"],
+                    amount_cents=abs(row["amount_cents"]),
+                    out_transaction_id=row["id"] if outgoing else None,
+                    in_transaction_id=None if outgoing else row["id"],
+                    reason=reason,
                 )
             )
-    return result[offset:stop]
+
+
+def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[TransferSuggestion]:
+    # Datas próximas só oferecem um candidato; nenhum GET confirma ou cria vínculo.
+    stop = offset + limit
+    kinds = {row["id"]: row["kind"] for row in con.execute("SELECT id, kind FROM account")}
+    result = []
+    for row in con.execute(
+        "SELECT o.account_id AS from_account_id, i.account_id AS to_account_id,"
+        " -o.amount_cents AS amount_cents, o.id AS out_transaction_id,"
+        f" i.id AS in_transaction_id {_PAIRS} ORDER BY o.id, i.id LIMIT ?",
+        (stop,),
+    ):
+        # Dinheiro que sai da corrente e entra no cartão paga uma fatura: a tela pede a fatura.
+        kind = (kinds[row["from_account_id"]], kinds[row["to_account_id"]])
+        reason = "pagamento_fatura" if kind == ("corrente", "cartao") else "par"
+        result.append(TransferSuggestion.model_validate({**dict(row), "reason": reason}))
+    for suggestion in _recognized(con, con.execute(f"{_RECOGNIZED} ORDER BY t.id")):
+        if len(result) >= stop:
+            break
+        result.append(suggestion)
+    page = result[offset:stop]
+    ids = {i for s in page for i in (s.out_transaction_id, s.in_transaction_id) if i is not None}
+    legs = _legs(con, ids)
+    ambiguous = _ambiguous(con, ids)
+    return [
+        s.model_copy(
+            update={
+                "out_leg": legs.get(s.out_transaction_id),
+                "in_leg": legs.get(s.in_transaction_id),
+                "ambiguous": bool({s.out_transaction_id, s.in_transaction_id} & ambiguous),
+                "invoice_candidates": _invoice_candidates(
+                    con, s, legs.get(s.out_transaction_id) or legs.get(s.in_transaction_id)
+                ),
+            }
+        )
+        for s in page
+    ]
+
+
+def _ambiguous(con: sqlite3.Connection, ids: set[int]) -> set[int]:
+    """Pontas que aparecem em mais de uma sugestão, contadas em todas, não só na página."""
+    if not ids:
+        return set()
+    marks = ",".join("?" * len(ids))
+    wanted = sorted(ids)
+    seen: Counter[int] = Counter()
+    for column in ("o.id", "i.id"):
+        for row in con.execute(
+            f"SELECT {column} AS leg, COUNT(*) AS n {_PAIRS} AND {column} IN ({marks})"
+            f" GROUP BY {column}",
+            wanted,
+        ):
+            seen[row["leg"]] += row["n"]
+    for s in _recognized(con, con.execute(f"{_RECOGNIZED} AND t.id IN ({marks})", wanted)):
+        seen.update(i for i in (s.out_transaction_id, s.in_transaction_id) if i is not None)
+    return {leg for leg, n in seen.items() if n > 1}
+
+
+def _invoice_candidates(
+    con: sqlite3.Connection, s: TransferSuggestion, leg: TransferLeg | None
+) -> list[InvoiceChoice]:
+    # Mais de uma candidata vira escolha da pessoa; o 10 só limita o que aparece.
+    if s.reason != "pagamento_fatura" or leg is None:
+        return []
+    return [
+        InvoiceChoice.model_validate(dict(row))
+        for row in con.execute(
+            "SELECT id, competence_month, due_on, informed_total_cents FROM invoice"
+            " WHERE account_id = ? AND (competence_month = ?"
+            " OR ABS(julianday(due_on) - julianday(?)) <= 10) ORDER BY due_on, id",
+            (s.to_account_id, leg.competence_month, leg.posted_on.isoformat()),
+        )
+    ]
+
+
+def _legs(con: sqlite3.Connection, ids: Iterable[int | None]) -> dict[int | None, TransferLeg]:
+    wanted = sorted({i for i in ids if i is not None})
+    if not wanted:
+        return {}
+    marks = ",".join("?" * len(wanted))
+    rows = con.execute(
+        "SELECT id, account_id, posted_on, competence_month, description_original, amount_cents,"
+        f" revision FROM [transaction] WHERE id IN ({marks})",
+        wanted,
+    )
+    return {row["id"]: TransferLeg.model_validate(dict(row)) for row in rows}
+
+
+def list_transfers(con: sqlite3.Connection, limit: int, offset: int) -> list[TransferView]:
+    rows = [
+        dict(row)
+        for row in con.execute(
+            "SELECT * FROM transfer ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset)
+        )
+    ]
+    legs = _legs(
+        con, [r["out_transaction_id"] for r in rows] + [r["in_transaction_id"] for r in rows]
+    )
+    return [
+        TransferView.model_validate(
+            {
+                **r,
+                "out_leg": legs.get(r["out_transaction_id"]),
+                "in_leg": legs.get(r["in_transaction_id"]),
+            }
+        )
+        for r in rows
+    ]
 
 
 def confirm(con: sqlite3.Connection, body: TransferIn) -> TransferOut:
