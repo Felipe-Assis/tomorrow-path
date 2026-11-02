@@ -26,7 +26,7 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 | 11 | Entrar na conta do Claude da automação e registrar a tarefa no Agendador do Windows (o comando está pronto em Ajustes) | `docs/dev/automacao.md`; Ajustes › Revisão agendada |
 | 12 | Se quiser a sugestão de categoria, apontar um modelo local (endereço e nome do modelo) | Ajustes › Sugestão de categoria |
 | 13 | Exportar uma lista do Trakt e conferir o cabeçalho (o formato foi deduzido) | Salas › lista |
-| 14 | Apagar à mão a pasta `D:\tomorrow-path-tmp\V-3-ano` (temporário de teste; a remoção automática foi bloqueada) | — |
+| 14 | Antes de ligar a sugestão por IA (OpenAI): guardar a chave em Ajustes › IA (ou "Trazer do .env" e apagar a linha), rodar `uv run python scripts/ai_eval_mapping.py` e só ligar se passar com 100% em data, valor e sinal | `docs/adr/13-ia-remota-openai-para-formato-de-arquivo.md`; Ajustes › IA |
 
 ## Uso real
 

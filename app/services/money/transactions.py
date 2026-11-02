@@ -268,6 +268,23 @@ def update_transaction(
         changes["reversal_of_id"] = body.reversal_of_id
         changes["category_id"] = target["category_id"]
         changes["category_source"] = target["category_source"]
+    # Null explícito desliga (F-1): o estorno fica com a categoria que tinha, agora editável, e a
+    # compra volta ao estado sem IOF.
+    if "reversal_of_id" in body.model_fields_set and body.reversal_of_id is None:
+        changes["reversal_of_id"] = None
+    if "iof_of_id" in body.model_fields_set and body.iof_of_id is None:
+        if current["iof_of_id"] is not None:
+            purchase = fetch_one(
+                con, "SELECT * FROM [transaction] WHERE id = ?", current["iof_of_id"]
+            )
+            assert purchase is not None
+            open_months(con, {purchase["competence_month"]})
+            con.execute(
+                "UPDATE [transaction] SET iof_cents = NULL, iof_mode = NULL, updated_at = ?,"
+                " revision = revision + 1 WHERE id = ?",
+                (now_iso(), purchase["id"]),
+            )
+        changes["iof_of_id"] = None
     if body.iof_of_id is not None:
         if current["kind"] != TransactionKind.despesa:
             raise api_error(422, "iof_kind", "Só uma despesa pode ser o IOF de uma compra.")

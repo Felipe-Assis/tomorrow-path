@@ -82,10 +82,13 @@ class TaskPage(BaseModel):
     offset: int
 
 
-def insert_task(con: sqlite3.Connection, body: TaskCreate) -> tuple[Task, bool]:
-    """Única inserção de tarefa local; quem chama abre a transação.
+def insert_task(
+    con: sqlite3.Connection, body: TaskCreate, *, google: tuple[str, str, str] | None = None
+) -> tuple[Task, bool]:
+    """Única inserção de tarefa (PC, celular, proposta e Google Tasks); quem chama abre a transação.
 
     O mesmo `client_id` devolve a tarefa existente sem sobrescrever (idempotência da fila).
+    `google` é a origem (conta, lista, id) de uma tarefa importada do Google Tasks.
     """
     existing = con.execute(
         "SELECT * FROM task WHERE client_id=?", (str(body.client_id),)
@@ -94,14 +97,17 @@ def insert_task(con: sqlite3.Connection, body: TaskCreate) -> tuple[Task, bool]:
         return Task.model_validate(dict(existing)), False
     now = datetime.now(UTC).isoformat()
     fields = body.model_dump(mode="json")
-    if (
-        body.area_id is not None
-        and con.execute("SELECT 1 FROM life_area WHERE id=?", (body.area_id,)).fetchone() is None
-    ):
-        raise api_error(404, "area_not_found", "Área não encontrada.")
+    if body.area_id is not None:
+        area = con.execute("SELECT archived FROM life_area WHERE id=?", (body.area_id,)).fetchone()
+        if area is None:
+            raise api_error(404, "area_not_found", "Área não encontrada.")
+        if area["archived"]:
+            raise api_error(422, "area_archived", "Essa área está arquivada.")
+    account, list_id, external_id = google or (None, None, None)
     cursor = con.execute(
         "INSERT INTO task (client_id,title,planned_on,due_on,estimate_min,actual_min,"
-        "created_at,updated_at,area_id) VALUES (?,?,?,?,?,?,?,?,?)",
+        "created_at,updated_at,area_id,source,external_account,external_list_id,external_id)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             fields["client_id"],
             fields["title"],
@@ -112,6 +118,10 @@ def insert_task(con: sqlite3.Connection, body: TaskCreate) -> tuple[Task, bool]:
             now,
             now,
             fields["area_id"],
+            "google_tasks" if google else "local",
+            account,
+            list_id,
+            external_id,
         ),
     )
     row = con.execute("SELECT * FROM task WHERE id=?", (cursor.lastrowid,)).fetchone()

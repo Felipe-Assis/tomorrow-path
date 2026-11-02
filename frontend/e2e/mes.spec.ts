@@ -408,6 +408,7 @@ plain("fechamento: carregando, erro, vazio e desatualizado", async ({ page }) =>
 
 // Correção da revisão (1.9b): estados da Importação e do Fechamento com a API simulada.
 const batchOut = (id: number, extra: Partial<BatchOut> = {}): BatchOut => ({
+  uncategorized_count: 0,
   id, account_id: 2, profile_id: null, display_name: `extrato-${id}.ofx`, format: "ofx", parser_version: "ofx-1", namespace: "ofx:260",
   period_key: null, competence_month: null, state: "committed", job_id: null, error_code: null, row_count: 3, created_count: 3, linked_count: 0,
   changed_count: 0, ignored_count: 0, pending_count: 0, sum_cents: -10000, can_undo: true, created_at: "2026-10-20T12:00:00Z",

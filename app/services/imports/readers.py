@@ -18,10 +18,13 @@ from core.money.types import Source
 class ReaderError(Exception):
     """Arquivo vazio, corrompido ou fora do layout. `code` é o que a API devolve."""
 
-    def __init__(self, code: str, detail: str | None = None) -> None:
+    def __init__(
+        self, code: str, detail: str | None = None, line_numbers: list[int] | None = None
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.detail = detail
+        self.line_numbers = line_numbers or []
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,3 +55,14 @@ def read_ofx(content: bytes) -> ParsedDocument:
 
 
 READERS: dict[Source, Reader] = {Source.ofx: read_ofx}
+
+
+def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:
+    from core.imports.tabular import TabularError
+    from core.imports.tabular import read_tabular as parse
+
+    try:
+        document = parse(content, mapping)
+    except TabularError as error:
+        raise ReaderError(error.code, line_numbers=error.line_numbers) from None
+    return ParsedDocument(document.rows, document.namespace, document.parser_version)

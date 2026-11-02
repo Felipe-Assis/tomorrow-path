@@ -3,14 +3,10 @@ const { Notification } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { get, PORTS } = require("./backend");
+const { localDay } = require("./capture-core");
 
 const POLL_MS = 60_000;
 const EVENT_LEAD_MS = 10 * 60_000;
-
-function localDay(date = new Date()) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 function startNotifier({ stateFile, onClick }) {
   // O que já foi avisado fica no disco, para reabrir o app não repetir o aviso do dia.
@@ -74,4 +70,4 @@ function startNotifier({ stateFile, onClick }) {
   return () => clearInterval(timer);
 }
 
-module.exports = { startNotifier, localDay };
+module.exports = { startNotifier };

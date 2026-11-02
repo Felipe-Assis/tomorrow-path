@@ -46,6 +46,13 @@ for (const tema of ["light", "dark"] as const) {
     await page.route("**/api/time/tasks?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } }));
     // Metas e listas leem o banco do e2e, que outros testes enchem (a reserva da 3.9): aqui, vazio.
     for (const lista of ["**/api/goals", "**/api/goals/areas", "**/api/lists"]) await page.route(lista, (route) => route.fulfill({ json: [] }));
+    // A fatura (F-1) lê o banco do e2e; a fatura 7 é sintética, vazia e sem total impresso.
+    await page.route("**/api/money/invoices/7", (route) => route.fulfill({ json: {
+      id: 7, account_id: 1, competence_month: "2026-10", closes_on: "2026-10-24", due_on: "2026-11-01", informed_total_cents: null,
+      previous_balance_cents: null, informed_adjustments_cents: null, statement_status: "aberta", reconciled_at: null, revision: 1,
+      paid_cents: 0, remaining_cents: null, payment_status: "desconhecido", items_total_cents: 0, old_installments_cents: 0,
+      new_purchases_cents: 0, other_items_cents: 0, items: [], payments: [],
+    } }));
     // O teste das contas fixas (calendario.spec.ts) mantém uma conta ativa no mesmo banco enquanto roda.
     await page.route("**/api/rituals/months/*/calendar", async route => {
       const body = await (await route.fetch()).json();
@@ -63,7 +70,7 @@ for (const tema of ["light", "dark"] as const) {
       else if (rota.startsWith("/hoje") || rota === "/semana") await expect(page.locator(".next-step"), rota).toBeVisible();
       // Telas de Dinheiro da 1.10 leem o banco do e2e, que outros testes já podem ter preenchido (contas,
       // e as categorias padrão da migração): vale o estado vazio ou a tela com dados, nunca o carregando.
-      else if (["/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites"].includes(rota)) {
+      else if (["/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites", "/dinheiro/faturas/7"].includes(rota)) {
         await expect(page.locator(".empty-state, .money > .next-step, .money > .stage").first(), rota).toBeVisible();
       }
       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.

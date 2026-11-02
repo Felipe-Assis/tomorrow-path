@@ -8,20 +8,35 @@
   input { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; }
   p { margin: 8px 2px 0; font-size: 12px; opacity: .7; min-height: 1.2em; }
 </style>
-<input id="title" autofocus maxlength="200" placeholder="Nova tarefa… (Enter salva, Esc fecha)" autocomplete="off">
+<input id="title" autofocus maxlength="500" placeholder="Nova tarefa… (Enter salva, Esc fecha)" autocomplete="off">
 <p id="note"></p>
 <script>
   const input = document.getElementById("title");
   const note = document.getElementById("note");
-  input.addEventListener("keydown", async (event) => {
-    if (event.key === "Escape") return window.capture.close();
-    if (event.key !== "Enter" || !input.value.trim()) return;
-    const result = await window.capture.send(input.value.trim());
-    if (result.ok) {
-      input.value = "";
-      window.capture.close();
-    } else {
-      note.textContent = result.message;
+  let sending = false;
+  async function submit() {
+    if (sending || !input.value.trim()) return;
+    sending = true;
+    // Só leitura até a resposta: o que foi enviado é o que está no campo.
+    input.readOnly = true;
+    note.textContent = "Enviando…";
+    let result;
+    try {
+      result = await window.capture.send(input.value);
+    } catch {
+      result = { ok: false, message: "O app não respondeu." };
     }
+    note.textContent = result.message;
+    if (result.ok) {
+      setTimeout(() => window.capture.close(), result.closeInMs);
+    } else {
+      sending = false;
+      input.readOnly = false;
+      input.focus();
+    }
+  }
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") return window.capture.close();
+    if (event.key === "Enter") return submit();
   });
 </script>

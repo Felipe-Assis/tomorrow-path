@@ -20,8 +20,12 @@ Vale para C-1, C-2, I-1, A-1, R-1, F-1 e os WPs das etapas seguintes desta rodad
   `C:/Users/Felipe/.pyenv/pyenv-win/versions/3.10.5/Scripts/uv.exe`.
 - Use a porta de e2e do spec em `TOMORROW_PATH_E2E_PORT` e `VITEST_MAX_WORKERS=2`. Até 6 worktrees rodam o gate
   ao mesmo tempo: não encerre processo que você não iniciou.
-- Temporários só numa pasta `tmp-<WP>/` dentro da sua worktree (fora do git) ou em `D:/tomorrow-path-tmp/<WP>`;
-  se não conseguir apagar, diga o caminho no relatório.
+- **Temporários no X:, nunca no C:** (o C: do dono está quase cheio; em 02/11 um gate caiu por falta de espaço).
+  O `pyproject.toml` fixa `--basetemp=tmp/pytest` dentro da worktree; por isso, antes de qualquer teste ou gate, no
+  PowerShell: `$env:TEMP='X:/dev-tmp/tomorrow-path/<WP>'`, `$env:TMP='X:/dev-tmp/tomorrow-path/<WP>'` e
+  `$env:PYTEST_ADDOPTS='--basetemp=X:/dev-tmp/tomorrow-path/<WP>/pytest'`. O banco pequeno do e2e pode ficar no `tmp/`
+  da worktree (os guardas de `tests/e2e_server.py` exigem). Logs e capturas também em `X:/dev-tmp/tomorrow-path/<WP>/`.
+  Codex não consegue apagar pasta: deixe e diga o caminho no relatório.
 
 ## Nunca
 

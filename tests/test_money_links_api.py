@@ -7,6 +7,8 @@ from datetime import date
 import pytest
 
 from app.db import get_conn
+from app.models.import_profiles import ProfileIn
+from app.services.imports import batches, profiles
 from app.services.imports.readers import READERS, ParsedDocument
 from core.imports.normalized import NormalizedRow
 from core.money.consolidation import FlowEntry, month_totals
@@ -17,6 +19,7 @@ from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
 from tests.test_money_links_followups import tx
 from tests.test_money_links_imports import parcel_reader
+from tests.test_tabular import mapping as tabular_mapping
 
 client = money_client
 db_path = money_db_path
@@ -124,6 +127,17 @@ def test_undo_fitid_restore_with_closed_invoice_is_atomic(
     inv = invoice(client)
     monkeypatch.setitem(READERS, "csv", lambda data: parse_lines(data, "csv:077"))
     monkeypatch.setitem(READERS, "ofx", lambda data: parse_lines(data, "ofx:077"))
+    with closing(get_conn(db_path)) as con, con:
+        profiles.create_profile(
+            con,
+            ProfileIn(
+                name="Leitor simulado",
+                header_fingerprint="a" * 64,
+                mapping=tabular_mapping(),
+                origin="manual",
+            ),
+        )
+    monkeypatch.setattr(batches, "read_tabular", lambda content, mapping: READERS["csv"](content))
     commit(db_path, preview(db_path, b"2026-10-20;-1000;COMPRA SINTETICA", fmt="csv", account_id=2))
     content = b"2026-10-20;-1000;COMPRA SINTETICA;SYNTH1"
     if mixed_batch:

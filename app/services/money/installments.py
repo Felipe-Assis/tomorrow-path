@@ -38,6 +38,14 @@ def list_installments(con: sqlite3.Connection, start: str, end: str) -> list[Ins
     return result
 
 
+def list_purchases(con: sqlite3.Connection, account_id: int | None) -> list[PurchaseOut]:
+    rows = con.execute(
+        "SELECT * FROM installment_purchase WHERE ? IS NULL OR account_id = ? ORDER BY id",
+        (account_id, account_id),
+    )
+    return [PurchaseOut.model_validate(dict(row)) for row in rows]
+
+
 def update_purchase(con: sqlite3.Connection, purchase_id: int, body: PurchasePatch) -> PurchaseOut:
     current = require_revision(con, "installment_purchase", purchase_id, body.expected_revision)
     installments = list(

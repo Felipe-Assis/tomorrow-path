@@ -13,6 +13,7 @@
 .quick-capture__fields, .quick-capture__choice { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 .quick-capture__choice legend { margin-block-end: var(--space-2); }
 .quick-capture__field { display: grid; gap: var(--space-2); }
+.quick-capture__hint { margin: calc(var(--space-2) - var(--space-4)) 0 0; color: var(--fg-muted); font-size: var(--step--1); }
 .quick-capture__field input,
 .quick-capture__field select {
   width: 100%; min-width: 0; min-height: var(--target-min); padding: var(--space-2) var(--space-3);

@@ -30,12 +30,14 @@ from app.models.imports import (
     UserDecision,
 )
 from app.models.money import sign_matches
-from app.services.imports.readers import READERS, ParsedDocument, ReaderError
+from app.services.imports import profiles
+from app.services.imports.readers import READERS, ParsedDocument, ReaderError, read_tabular
 from app.services.money import fetch_one, installments, now_iso, transfers
 from app.services.money import rules as category_rules
 from app.services.money.invoices import open_months
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
+from core.imports.tabular import fold
 from core.money.cents import competence_month
 from core.money.types import ReviewState, Source, TransactionKind
 
@@ -86,6 +88,8 @@ BATCH_SQL = (
     "   AND r.decision IN ('revisar', 'conflito')) AS pending_count,"
     " (SELECT COALESCE(SUM(amount_cents), 0) FROM import_row r WHERE r.batch_id = b.id)"
     "   AS sum_cents"
+    ", (SELECT COUNT(*) FROM import_row r WHERE r.batch_id = b.id"
+    "   AND r.category_id IS NULL) AS uncategorized_count"
     " FROM import_batch b"
 )
 
@@ -124,7 +128,15 @@ def create_preview(
     content: bytes,
     profile_id: int | None = None,
 ) -> PreviewCreated:
-    if fmt not in READERS:
+    tabular = fmt in (Source.csv, Source.xlsx)
+    profile = None
+    if tabular:
+        if profile_id is None:
+            raise api_error(400, "perfil_obrigatorio", "Escolha um perfil de importação.")
+        profile = profiles.get_profile(con, profile_id)
+    elif profile_id is not None:
+        raise api_error(400, "perfil_incompativel", "Este formato não usa perfil de planilha.")
+    if not tabular and fmt not in READERS:
         raise api_error(400, "format_unsupported", "Este formato ainda não tem leitor.")
     account = fetch_one(
         con, "SELECT 1 FROM account WHERE id = ? AND archived_at IS NULL", account_id
@@ -132,21 +144,36 @@ def create_preview(
     if account is None:
         raise api_error(422, "account_unknown", "Conta não encontrada.")
     digest = hashlib.sha256(content).hexdigest()
+    if profile is not None:
+        con.execute("UPDATE import_profile SET last_used_at=? WHERE id=?", (now_iso(), profile.id))
     # Mesmo hash e conta em lote ativo: reapresentar, nunca reaplicar (ADR-05). Lote desfeito
     # ou descartado não conta, para a reimportação explícita.
     active = fetch_one(
         con,
         "SELECT id FROM import_batch WHERE account_id = ? AND file_sha256 = ?"
-        " AND state IN ('preview', 'committed') ORDER BY id DESC LIMIT 1",
+        " AND (state = 'committed' OR (state = 'preview' AND profile_id IS ?"
+        " AND profile_revision IS ?)) ORDER BY id DESC LIMIT 1",
         account_id,
         digest,
+        profile_id,
+        profile.revision if profile else None,
     )
     if active is not None:
         return PreviewCreated(int(active["id"]), reused=True)
     cursor = con.execute(
         "INSERT INTO import_batch(account_id, profile_id, file_sha256, display_name, format,"
-        " parser_version, namespace, state) VALUES (?, ?, ?, ?, ?, ?, ?, 'preview')",
-        (account_id, profile_id, digest, display_name, fmt, PARSER_PENDING, str(fmt)),
+        " parser_version, namespace, state, profile_revision)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, 'preview', ?)",
+        (
+            account_id,
+            profile_id,
+            digest,
+            display_name,
+            fmt,
+            PARSER_PENDING,
+            str(fmt),
+            profile.revision if profile else None,
+        ),
     )
     assert cursor.lastrowid is not None
     con.execute(
@@ -181,9 +208,14 @@ def parse_batch(path: Path, batch_id: int) -> int:
         if upload is None:
             mark_failed(con, batch_id, "upload_missing")
             return batch_id
-        reader = READERS[Source(batch["format"])]
         try:
-            document = reader(bytes(upload["content"]))
+            if batch["format"] in (Source.csv, Source.xlsx):
+                profile = profiles.get_profile(con, batch["profile_id"])
+                if profile.revision != batch["profile_revision"]:
+                    raise ReaderError("preview_stale")
+                document = read_tabular(bytes(upload["content"]), profile.mapping)
+            else:
+                document = READERS[Source(batch["format"])](bytes(upload["content"]))
         except ReaderError as exc:
             logger.warning(
                 "Leitura do arquivo falhou.", extra={"batch_id": batch_id, "error_code": exc.code}
@@ -286,7 +318,8 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             " description_original, description_normalized, fitid, original_currency,"
             " original_minor_units, original_scale, exchange_rate_decimal, installment_number,"
             " installment_total, content_key, candidates_json, decision, effect, transaction_id,"
-            " error_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " error_code, category_hint)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 batch_id,
                 number,
@@ -313,10 +346,42 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
                 effect,
                 verdict.linked_id,
                 error_code,
+                row.category_hint,
             ),
         )
 
     category_rules.categorize_preview(con, batch_id)
+    categorize_hints(con, batch_id)
+
+
+def hint_category(con: sqlite3.Connection, hint: str, amount: int) -> int | None:
+    kind = "despesa" if amount < 0 else "receita"
+    matches = [
+        row["id"]
+        for row in con.execute(
+            "SELECT id, name FROM category WHERE archived_at IS NULL AND type=?", (kind,)
+        )
+        if fold(row["name"]) == fold(hint)
+    ]
+    # Nomes ambíguos em pais/filhos não permitem escolher sem confirmação.
+    return matches[0] if len(matches) == 1 else None
+
+
+def categorize_hints(
+    con: sqlite3.Connection, batch_id: int, *, row_number: int | None = None
+) -> None:
+    rows = con.execute(
+        "SELECT * FROM import_row WHERE batch_id=? AND category_hint IS NOT NULL"
+        " AND effect='criar' AND (? IS NULL OR row_number=?)",
+        (batch_id, row_number, row_number),
+    ).fetchall()
+    for row in rows:
+        category_id = hint_category(con, row["category_hint"], row["amount_cents"])
+        con.execute(
+            "UPDATE import_row SET category_id=?, category_source=?, category_rule_id=NULL,"
+            " category_rule_revision=NULL WHERE batch_id=? AND row_number=?",
+            (category_id, "manual" if category_id else None, batch_id, row["row_number"]),
+        )
 
 
 def link_effect(row: NormalizedRow, target_fitid: str | None) -> Effect:
@@ -463,6 +528,7 @@ def decide_row(
     )
     # O PATCH devolve só esta linha; as demais mantêm a prévia já vista pelo usuário.
     category_rules.categorize_preview(con, batch_id, row_number=row_number)
+    categorize_hints(con, batch_id, row_number=row_number)
     if batch["namespace"] == "pluggy":
         from app.services.imports.pluggy import remember_decision
 
@@ -495,6 +561,10 @@ def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: i
         raise api_error(409, "revision_conflict", "A prévia mudou desde a última leitura.")
     if batch["parser_version"] == PARSER_PENDING:
         raise api_error(409, "preview_not_ready", "A leitura do arquivo ainda não terminou.")
+    if batch["profile_id"] is not None:
+        profile = profiles.get_profile(con, batch["profile_id"])
+        if profile.revision != batch["profile_revision"]:
+            raise api_error(409, "preview_stale", "O perfil mudou; gere a prévia de novo.")
     pending = con.execute(
         "SELECT COUNT(*) FROM import_row WHERE batch_id = ?"
         " AND decision IN ('revisar', 'conflito')",
@@ -649,7 +719,16 @@ def insert_transaction(
     except sqlite3.IntegrityError as exc:
         raise_import_integrity_error(exc)
     assert cursor.lastrowid is not None
-    category_rules.apply_import_category(con, batch, row, cursor.lastrowid)
+    if row["category_hint"] is not None:
+        category_id = hint_category(con, row["category_hint"], row["amount_cents"])
+        if category_id != row["category_id"]:
+            raise api_error(409, "preview_stale", "As categorias mudaram; gere a prévia de novo.")
+        con.execute(
+            "UPDATE [transaction] SET category_id=?, category_source=? WHERE id=?",
+            (category_id, "manual" if category_id else None, cursor.lastrowid),
+        )
+    else:
+        category_rules.apply_import_category(con, batch, row, cursor.lastrowid)
     return cursor.lastrowid
 
 

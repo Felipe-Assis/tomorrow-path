@@ -19,7 +19,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError
 
-from app.services.time.tasks import CivilDate, Estimate, TaskCreate, Title
+from app.services.time.tasks import CivilDate, Estimate, TaskCreate, Title, insert_task
 from app.settings import ROOT
 from core.goals.model import Identifier, Unit
 from core.goals.model import Number as GoalNumber
@@ -310,20 +310,7 @@ def apply_proposal(conn: sqlite3.Connection, item: StoredProposal, now: datetime
                 "area_id": payload.area_id,
             }
         )
-        conn.execute(
-            "INSERT INTO task(client_id,title,planned_on,estimate_min,area_id,"
-            "created_at,updated_at) "
-            "VALUES(?,?,?,?,?,?,?)",
-            (
-                str(body.client_id),
-                body.title,
-                payload.data.isoformat(),
-                body.estimate_min,
-                body.area_id,
-                now.isoformat(),
-                now.isoformat(),
-            ),
-        )
+        insert_task(conn, body)
     elif isinstance(payload, PartsProposal):
         from app.services.goals import store
         from core.goals.model import MilestoneCreate

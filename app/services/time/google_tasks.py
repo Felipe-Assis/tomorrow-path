@@ -4,11 +4,11 @@ import hashlib
 import json
 import sqlite3
 from datetime import datetime
-from uuid import uuid4
 
 from pydantic import BaseModel
 
 from app.db import write_tx
+from app.services.time.tasks import TaskCreate, insert_task
 from core.integrations.google_calendar import LIST_SCOPE, GoogleCalendar, GoogleError
 from core.integrations.google_tasks import TASKS_SCOPE, GoogleTasks
 
@@ -89,12 +89,11 @@ def import_tasks(
             ).fetchone():
                 existing += 1
                 continue
-            conn.execute(
-                "INSERT INTO task(client_id,title,due_on,created_at,updated_at,source,"
-                "external_account,external_list_id,external_id) "
-                "VALUES(?,?,?,?,?,'google_tasks',?,?,?)",
-                (str(uuid4()), row.title, row.due_on, now.isoformat(), now.isoformat(), *origin),
+            # O prazo vira a data planejada só na entrada; reimportar não toca a cópia local.
+            body = TaskCreate.model_validate(
+                {"title": row.title, "due_on": row.due_on, "planned_on": row.due_on}
             )
+            insert_task(conn, body, google=origin)
             created += 1
         conn.execute(
             "UPDATE google_tasks_config SET last_success_at=?,last_error_code=NULL,"

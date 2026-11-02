@@ -21,7 +21,8 @@ async function readToday() {
   return { view: projectToday(raw, raw.read_at ?? new Date().toISOString()), offline: raw.offline === true, destinations: raw.offline ? [] : raw.upload_destinations ?? [] };
 }
 
-function rejectionMessage(code: string) {
+function rejectionMessage(kind: Operation["kind"], code: string) {
+  if (kind === "task") return "Esta tarefa não entrou. Confira as tarefas no PC.";
   if (code === "habit_archived") return "O hábito foi arquivado no PC. Esta marcação não entrou.";
   if (code === "habit_not_found") return "O hábito não existe mais no PC. Esta marcação não entrou.";
   if (code === "future_date") return "A data ainda não chegou. Esta marcação não entrou.";
@@ -72,9 +73,9 @@ export default function Mobile() {
       const kept = sent.results.filter(r => r.status === "kept").length;
       const refusedCount = sent.results.filter(r => r.status === "rejected").length;
       const messages = [];
-      if (accepted) messages.push(`${accepted} ${accepted === 1 ? "marcação do celular entrou." : "marcações do celular entraram."}`);
+      if (accepted) messages.push(`${accepted} ${accepted === 1 ? "item do celular entrou." : "itens do celular entraram."}`);
       if (kept) messages.push("As marcações do PC foram mantidas.");
-      if (refusedCount) messages.push(`${refusedCount} ${refusedCount === 1 ? "marcação não entrou." : "marcações não entraram."} Confira abaixo o motivo.`);
+      if (refusedCount) messages.push(`${refusedCount} ${refusedCount === 1 ? "item não entrou." : "itens não entraram."} Confira abaixo o motivo.`);
       if (messages.length) setNotice(messages.join(" "));
       setError("");
       await readQueue();
@@ -96,11 +97,11 @@ export default function Mobile() {
     await readQueue();
     if (navigator.onLine) void refresh();
   }
-  async function removeRejected(clientId: string) {
+  async function removeRejected(clientId: string, kind: Operation["kind"]) {
     try {
       await discard(clientId);
       await readQueue();
-      setNotice("Marcação removida deste celular.");
+      setNotice(kind === "task" ? "Tarefa removida deste celular." : "Marcação removida deste celular.");
       refreshButton.current?.focus();
     } catch { setError("Não foi possível remover a marcação deste celular. Tente de novo."); }
   }
@@ -168,7 +169,7 @@ export default function Mobile() {
     </section>
     </>}
     {otherPending.length > 0 && <section className="support__block" aria-labelledby="mobile-queue"><h2 id="mobile-queue">{otherPending.length} {otherPending.length === 1 ? "pendente de envio" : "pendentes de envio"}</h2><ul className="mobile__list">{otherPending.map(i => <li key={i.client_id}><span>{i.kind === "task" ? i.title : `Hábito · ${shortDate(i.day)}`}</span><p>◷ Pendente de envio</p></li>)}</ul></section>}
-    {refused.length > 0 && <section className="support__block" aria-labelledby="mobile-refused"><h2 id="mobile-refused">Não foi enviado</h2><p>Estas marcações ficam neste celular até serem removidas. Não serão enviadas de novo.</p><ul className="mobile__list">{refused.map(({ item, rejection }) => <li key={item.client_id}><b>{item.kind === "habit" ? `${view?.habits.find(h => h.id === item.habit_id)?.name ?? "Hábito"} · ${shortDate(item.day)}` : item.title}</b><p>{rejectionMessage(rejection)}</p><Button onClick={() => void removeRejected(item.client_id)}>Remover marcação</Button></li>)}</ul></section>}
+    {refused.length > 0 && <section className="support__block" aria-labelledby="mobile-refused"><h2 id="mobile-refused">Não foi enviado</h2><p>Estes itens ficam neste celular até serem removidos. Não serão enviados de novo.</p><ul className="mobile__list">{refused.map(({ item, rejection }) => <li key={item.client_id}><b>{item.kind === "habit" ? `${view?.habits.find(h => h.id === item.habit_id)?.name ?? "Hábito"} · ${shortDate(item.day)}` : item.title}</b><p>{rejectionMessage(item.kind, rejection)}</p><Button onClick={() => void removeRejected(item.client_id, item.kind)}>{item.kind === "task" ? "Remover tarefa" : "Remover marcação"}</Button></li>)}</ul></section>}
     <Button ref={refreshButton} onClick={() => void refresh()} disabled={today.isFetching}>Atualizar e enviar pendentes</Button>
     <Upload destinations={connected ? today.data?.destinations ?? [] : []} connected={connected && !denied} />
   </main>;

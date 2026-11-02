@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import Button, { ButtonLink } from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
+import { useKeysOn } from "../../components/QuickCapture";
 import { chooseMargin, markTask, refreshDay, useNow, useToday, useVisit } from "./api";
 import { formatMinutes, headline, hm, isVolta, nextStep, shortDate, subline, voltaHeadline, type TodayView } from "./model";
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
@@ -20,6 +21,7 @@ import "./Hoje.css";
 function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onNotice: (text: string) => void }) {
   const client = useQueryClient();
   const step = nextStep(view, now);
+  const keysOn = useKeysOn();
   const done = useMutation({
     mutationFn: () => markTask(step.kind === "task" ? step.task : view.tasks[0], "feita"),
     onSuccess: async () => { await refreshDay(client); if (step.kind === "task") onNotice(`${step.task.title} marcada como feita.`); },
@@ -27,7 +29,8 @@ function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onN
   });
   let action: ReactNode = null;
   if (step.kind === "task") action = <Button variant="primary" onClick={() => { if (!done.isPending) done.mutate(); }}>Marcar como feita</Button>;
-  if (step.kind === "empty") action = <Button variant="primary" aria-haspopup="dialog" onClick={() => document.dispatchEvent(new CustomEvent("tp:anotar"))}>Anotar tarefa</Button>;
+  if (step.kind === "empty") action = <Button variant="primary" aria-haspopup="dialog" aria-controls="quick-capture" aria-keyshortcuts={keysOn ? "N" : undefined}
+    onClick={() => document.dispatchEvent(new CustomEvent("tp:anotar"))}>Anotar tarefa</Button>;
   if (step.kind === "close") action = <ButtonLink variant="primary" to="/hoje/encerrar">Encerrar o dia</ButtonLink>;
   if (step.kind === "closed") action = <ButtonLink to="/hoje/encerrar">Ver o encerramento</ButtonLink>;
   return (

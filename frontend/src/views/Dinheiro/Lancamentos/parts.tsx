@@ -7,6 +7,7 @@ import Button from "../../../components/Button";
 import { applyRule, previewRule, useRefreshMoney, useSuggestionStatus, type CategorySuggestion, type RulePreview } from "../api";
 import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
 import { Pill, Sheet, SheetActions } from "../shared";
+import { LinkPurchase } from "./Ligar";
 
 const kindText = { despesa: "Saída", receita: "Entrada", estorno: "Estorno", transferencia: "Transferência" } as const;
 const kindIcon: Record<Transaction["kind"], IconName> = { despesa: "i-saida", receita: "i-entrada", estorno: "i-estorno", transferencia: "i-banco" };
@@ -18,7 +19,7 @@ export function Amount({ item }: { item: Transaction }) {
   return <span className="ledger__amount"><Icon name={kindIcon[item.kind]} /><span className="visually-hidden">{spoken}</span><span aria-hidden="true">{visible}</span></span>;
 }
 
-function exchange(item: Transaction): string | null {
+export function exchange(item: Transaction): string | null {
   if (item.original_currency === null || item.original_minor_units === null || item.original_scale === null) return null;
   const units = BigInt(item.original_minor_units);
   const scale = 10n ** BigInt(item.original_scale);
@@ -161,6 +162,7 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
   const [category, setCategory] = useState(item.category_id ? String(item.category_id) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [linking, setLinking] = useState(false);
   const names = new Map(categories.map((entry) => [entry.id, entry.name]));
   const account = accounts.find((entry) => entry.id === item.account_id)?.name;
   const busyRef = useRef(false);
@@ -180,17 +182,18 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
       <p className="review__amount"><Amount item={item} /></p>
       <p className="review__facts"><span>{shortDate(item.posted_on)}</span><Details item={item} category={names.get(item.category_id ?? 0)} account={account} /></p>
       {item.reversal_of_id !== null && <p className="money-note">O estorno segue a categoria da compra.</p>}
-      {options.length > 0 && <div className="field"><label className="field__label" htmlFor="tx-category">Categoria</label>
+      <LinkPurchase item={item} categories={categories} done={(result, text) => { saved(result, text); close(); }} choosing={linking} setChoosing={setLinking} />
+      {!linking && options.length > 0 && <div className="field"><label className="field__label" htmlFor="tx-category">Categoria</label>
         <select id="tx-category" className="field__control" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">Sem categoria</option>
           {options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select></div>}
-      <SuggestCategory item={item} onUse={(id) => setCategory(String(id))} />
+      {!linking && <SuggestCategory item={item} onUse={(id) => setCategory(String(id))} />}
       {item.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias não entra nas saídas nem nas entradas.</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
-        {(item.review_state === "pendente" || item.reversal_of_id === null) && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void send(close, "revisado")}>{item.review_state === "pendente" ? "Marcar como revisado" : "Salvar categoria"}</Button>}
-        {item.review_state === "revisado" && <Button aria-disabled={busy || undefined} onClick={() => void send(close, "pendente")}>Voltar para revisar</Button>}
+        {!linking && (item.review_state === "pendente" || item.reversal_of_id === null) && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void send(close, "revisado")}>{item.review_state === "pendente" ? "Marcar como revisado" : "Salvar categoria"}</Button>}
+        {!linking && item.review_state === "revisado" && <Button aria-disabled={busy || undefined} onClick={() => void send(close, "pendente")}>Voltar para revisar</Button>}
       </SheetActions>
     </div>}
   </Sheet>;
