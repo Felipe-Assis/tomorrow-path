@@ -85,3 +85,23 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | X-14 | Depois | CoinGecko para moeda fora da OKX | Sonnet; correção Sonnet | Sol | integrado |
 | S-1 | MVP (salas irmãs) | Gaming Room: `GET /api/hub/summary` | Astra | Astra | integrado (no main do repo irmão, sem push) |
 | S-2 | MVP (salas irmãs) | Reading Room: `GET /api/hub/summary` | Astra | Astra | integrado (no main do repo irmão, sem push) |
+
+## Rodada de 02/11/2026
+
+Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
+
+| WP | Etapa | O quê | Implementou | Revisou | Estado |
+|---|---|---|---|---|---|
+| C-1 | 1 | Captura de tarefa coerente (web e backend) | Opus | Terra | em andamento |
+| C-2 | 1 | Captura do app desktop sem duplicata | Sonnet | Terra | em andamento |
+| I-1 | 1 | Leitor tabular CSV/XLSX com mapeamento e perfil | Sol | Astra | em andamento |
+| A-1 | 1 | Base de IA remota (OpenAI) e sugestão de mapeamento | Sol | Astra (segurança) | em andamento |
+| R-1 | 1 | Carga de rotina por planilha (backend) | Sonnet | Terra | em andamento |
+| F-1 | 1 | Tela da fatura, parcelas, estorno e IOF | Opus | Sol + Opus | em andamento |
+| I-2 | 2 | Tela de importação genérica e Ajustes › IA | — | — | a fazer |
+| I-3 | 2 | PDF de banco sem leitor, com IA | — | — | a fazer |
+| R-2 | 2 | Tela de carga inicial e "Começar" | — | — | a fazer |
+| F-2 | 2 | Transferências entre contas | — | — | a fazer |
+| G-1 | 2 | Áreas da vida | — | — | a fazer |
+| G-2 | 2 | Google Agenda no Cabe e no MCP | — | — | a fazer |
+| D-3 | 3 | Docs atualizados | — | — | a fazer |

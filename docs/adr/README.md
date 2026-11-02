@@ -22,5 +22,6 @@ Registro: **24/10/2026**. O nome TomorrowPath e o cabeçalho `X-TomorrowPath: 1`
 | [10 — PWA adiada](10-pwa-tailscale-v1.md) | **Substituída:** celular no MVP por decisão do dono (F-02 a F-05) | F-41 → F-02..F-05 | Substituída em 2026-10-24 |
 | [11 — Investimentos e moeda do ativo](11-investimentos-e-moeda-do-ativo.md) | Conta por custodiante; ativo com moeda e mercado; posição datada e append-only; guardado é o real que saiu | F-50–F-52, F-60–F-62 | Validada pela implementação (28/10/2026), com ajustes; falta conferir com arquivos e chaves reais |
 | [12 — O Claude lê, o app confere](12-claude-le-o-app-confere.md) | MCP só de leitura e desligado; revisão agendada devolve rascunho conferido; sem chave de API nem escrita | F-44, F-46 | Implementada (V-4, V-6); falta a primeira execução real |
+| [13 — IA remota para formato de arquivo](13-ia-remota-openai-para-formato-de-arquivo.md) | OpenAI recebe linhas mascaradas de arquivo sem leitor, por pedido e com prévia; propõe como ler, o leitor local confere | F-12, F-13 | Decidida em 02/11/2026; WPs A-1 e I-3 |
 
 Ao substituir uma decisão, acrescentar outro ADR com ligação ao anterior. Não apagar o motivo nem transformar proposta não validada em comportamento existente.

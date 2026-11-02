@@ -129,3 +129,9 @@ Pendências abertas:
 - 30/10/2026: fix-e2e-ajustes integrado (Sonnet; revisão Terra high e conferência do coordenador na correção). O servidor do e2e fixa o dia do calendário em 26/10/2026; shell.spec.ts zera contas fixas na rota simulada; ajustes.spec.ts tem um teste com servidor simulado e outro, só no desktop, pela API real com localStorage bloqueado; defeito de produto corrigido: o atalho de uma tecla ignorava a primeira tecla logo depois de ligar em Ajustes (data-keys do html atrasado em relação ao botão).
 - Follow-up: os outros 44 usos de datetime.now no backend seguem com a data real no e2e; drivewealth.spec.ts:80, ceu.spec.ts:105 e metas.spec.ts:203 não foram investigados.
 - 30/10/2026: gate do main verde completo na primeira rodada depois do fix-e2e-ajustes: pytest 2278, vitest, e2e desktop 460 e celular 449. Auditoria final: nenhuma branch com commit fora do main; os logs da 1.11 e da 2.1 que estavam na pasta logs/ ignorada das worktrees e a saída do revisor da V-2 foram trazidos para o main sem traces.
+
+## Rodada de 02/11/2026: importação genérica, IA de formato, coerência da captura e lacunas
+
+- 02/11/2026: três auditorias (criação de tarefa, importação e IA, pendências contra as specs). Escopo, decisões do dono e ondas em `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`. Decisões do dono: chave da OpenAI no cofre com "Trazer do .env"; linhas mascaradas com valor podem ir à OpenAI (ADR-13, exceção à G4); carga inicial de dinheiro e rotina; entram fatura, transferências, áreas, agenda no Cabe/MCP e docs.
+- 02/11/2026: o orquestrador extraiu `insert_task(con, body)` (e11809f) antes do despacho, para C-1 e R-1 usarem a mesma inserção sem conflito.
+- Etapa 1 despachada: C-1 (Opus medium), C-2 (Sonnet medium), I-1 (Sol high), A-1 (Sol high), R-1 (Sonnet medium), F-1 (Opus high). Portas 8811 a 8816.

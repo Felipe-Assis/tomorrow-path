@@ -1,0 +1,54 @@
+# ADR-13 — IA remota (OpenAI) para entender arquivo que o app não reconhece
+
+A OpenAI pode receber linhas mascaradas de uma planilha ou de um PDF que nenhum leitor do app reconhece, para
+propor como ler o arquivo. Só com o interruptor ligado, só por pedido do dono a cada arquivo, com prévia do texto
+exato e registro do que saiu. A IA propõe; o leitor local lê, confere e o dono confirma.
+
+**Registro:** 02/11/2026. **Status:** decidida pelo dono; implementação nos WPs A-1 (base e mapeamento de
+planilha) e I-3 (PDF). **Requisitos:** F-12, F-13. **Muda:** a regra G4 e o item 5 do mascaramento de
+`docs/research/09-ia-e-privacidade.md` §3.3 e §5.2, e o "LLM remoto não por padrão" do brief, só para este uso.
+
+## Contexto
+
+Os leitores por banco (1.4 e 1.5) estão parados porque os extratos reais não chegaram. O dono quer carregar
+planilhas antigas e extratos de qualquer banco agora. O mapeamento manual de colunas resolve a maior parte,
+mas um PDF de fatura de banco sem leitor não tem colunas para mapear. O dono tem créditos da OpenAI e escolheu
+mandar **linhas mascaradas com valor** (02/11/2026), sabendo que as regras anteriores reservavam valor exato
+para LLM local.
+
+## Decisão
+
+1. **Uso único:** entender o formato de um arquivo de lançamentos. Nada de categoria, resumo, conselho ou
+   leitura de outros dados por esta via. Outros usos pedem outro ADR.
+2. **Desligado por padrão** (G1). Interruptor próprio em Ajustes › IA, com o destino e a retenção escritos.
+3. **Chave no cofre** do Windows, entrada `openai.api_key`. Ajustes aceita a chave digitada e oferece
+   "Trazer do .env" uma vez, quando o cofre está vazio e existe `OPENAI_API_KEY` no `.env` da raiz: o app lê
+   só essa linha, em memória, grava no cofre e pede para apagar a linha. O app continua sem ler o `.env` para
+   qualquer outra coisa.
+4. **O que sai:** até 30 linhas do arquivo, depois do mascaramento local (09 §3.3 itens 3, 4 e 7): CPF, CNPJ,
+   cartão, conta, agência, Pix, e-mail, telefone e sequências longas de dígitos que não sejam data nem valor
+   viram marcadores; nome depois de `PIX`, `TED`, `PAG*` e semelhantes vira `[PESSOA]`. Datas e valores ficam.
+   Nunca sai o arquivo inteiro, o nome do arquivo, o nome da conta, saldo de cabeçalho nem metadados antes do
+   cabeçalho que não passem pelo mesmo mascaramento.
+5. **Por pedido, com prévia** (G10). O botão "Pedir sugestão à IA" mostra o texto exato, o destino
+   ("OpenAI, EUA"), a retenção declarada pela OpenAI para a API e o custo estimado. Só envia ao confirmar. A
+   confirmação vale para aquele texto (hash conferido no envio). Nada roda em segundo plano nem do celular.
+6. **Saída estruturada e conferida** (G5, G8): para planilha, a resposta tem de caber em
+   `docs/contracts/import-mapping-v1.schema.json`; para PDF, num schema de linhas que aponta a linha de origem.
+   Resposta fora do schema é descartada. O conteúdo do arquivo vai delimitado como dado, nunca como instrução.
+7. **Nenhum número vem da IA** (G2, G6). A IA devolve como ler. O leitor local aplica o mapeamento ao arquivo
+   inteiro. No PDF, cada valor proposto tem de aparecer literalmente na linha de origem, e a soma tem de bater
+   com o total impresso quando houver; sem bater, nada é gravado. Tudo passa pela prévia da importação, com
+   duplicatas, e o lote pode ser desfeito (ADR-05).
+8. **Registro** (G11): tabela `ai_request` com destino, modelo, finalidade, quantidade de linhas, hash, o texto
+   enviado (apagado após 90 dias), tokens e custo. Ajustes › IA mostra "O que saiu deste PC".
+9. **Rede:** destino fixo `https://api.openai.com`, sem redirect, sem proxy do ambiente, cliente com transporte
+   injetável; nenhum teste faz rede real.
+
+## Consequências
+
+- O mapeamento manual continua sendo o caminho principal; a IA é o atalho quando o dono não quer mapear ou
+  quando o PDF não tem leitor.
+- Um perfil sugerido pela IA e confirmado vira perfil salvo; o próximo arquivo igual não chama a IA de novo.
+- Se um dia houver LLM local capaz, a mesma interface troca o destino sem mudar a tela.
+- Revisão de segurança obrigatória (Astra high) antes do merge do A-1 e do I-3.
