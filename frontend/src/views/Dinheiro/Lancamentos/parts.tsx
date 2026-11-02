@@ -7,6 +7,7 @@ import Button from "../../../components/Button";
 import { applyRule, previewRule, useRefreshMoney, useSuggestionStatus, type CategorySuggestion, type RulePreview } from "../api";
 import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
 import { Pill, Sheet, SheetActions } from "../shared";
+import { LinkPurchase } from "./Ligar";
 
 const kindText = { despesa: "Saída", receita: "Entrada", estorno: "Estorno", transferencia: "Transferência" } as const;
 const kindIcon: Record<Transaction["kind"], IconName> = { despesa: "i-saida", receita: "i-entrada", estorno: "i-estorno", transferencia: "i-banco" };
@@ -18,7 +19,7 @@ export function Amount({ item }: { item: Transaction }) {
   return <span className="ledger__amount"><Icon name={kindIcon[item.kind]} /><span className="visually-hidden">{spoken}</span><span aria-hidden="true">{visible}</span></span>;
 }
 
-function exchange(item: Transaction): string | null {
+export function exchange(item: Transaction): string | null {
   if (item.original_currency === null || item.original_minor_units === null || item.original_scale === null) return null;
   const units = BigInt(item.original_minor_units);
   const scale = 10n ** BigInt(item.original_scale);
@@ -180,6 +181,7 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
       <p className="review__amount"><Amount item={item} /></p>
       <p className="review__facts"><span>{shortDate(item.posted_on)}</span><Details item={item} category={names.get(item.category_id ?? 0)} account={account} /></p>
       {item.reversal_of_id !== null && <p className="money-note">O estorno segue a categoria da compra.</p>}
+      <LinkPurchase item={item} categories={categories} done={(result, text) => { saved(result, text); close(); }} />
       {options.length > 0 && <div className="field"><label className="field__label" htmlFor="tx-category">Categoria</label>
         <select id="tx-category" className="field__control" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">Sem categoria</option>

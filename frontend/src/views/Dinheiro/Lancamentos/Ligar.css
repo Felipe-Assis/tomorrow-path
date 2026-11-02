@@ -1,0 +1,14 @@
+/* Ligar estorno ou IOF à compra (F-1): cada opção da escolha é um alvo de 44 px. */
+.link-choices { display: grid; gap: var(--space-1); max-height: 40vh; overflow-y: auto; }
+.link-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.link-choice:hover { background: var(--surface-2); }
+.link-choice input { flex: 0 0 var(--target-min); width: var(--target-min); height: var(--target-min); margin: 0; accent-color: var(--accent); cursor: pointer; }
+.link-choice span { display: grid; gap: var(--space-1); min-width: 0; padding-top: var(--space-2); overflow-wrap: anywhere; }

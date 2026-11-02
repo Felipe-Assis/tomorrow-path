@@ -30,6 +30,7 @@ import Categorias from "../views/Dinheiro/Categorias";
 import Regras from "../views/Dinheiro/Regras";
 import Limites from "../views/Dinheiro/Limites";
 import Importar from "../views/Dinheiro/Importar";
+import Fatura from "../views/Dinheiro/Fatura";
 import "./routes.css";
 
 interface Placeholder {
@@ -120,10 +121,11 @@ export const mvpPaths = [
   ...placeholders.map((item) => item.path).filter((path) => !["/hoje", "/hoje/encerrar", "/semana"].includes(path)),
 ];
 
-/** Telas de Dinheiro da 1.10; a fatura (/dinheiro/faturas/:id) continua vazia até o seu WP. */
+/** Telas de Dinheiro da 1.10 e a fatura do F-1. */
 const moneyScreens: Record<string, ReactNode> = {
   "/dinheiro/contas": <Contas />, "/dinheiro/lancamentos": <Lancamentos />, "/dinheiro/categorias": <Categorias />,
   "/dinheiro/regras": <Regras />, "/dinheiro/limites": <Limites />, "/dinheiro/importar": <Importar />,
+  "/dinheiro/faturas/:id": <Fatura />,
 };
 
 function PlaceholderView({ item, children }: { item: Placeholder; children?: ReactNode }) {
