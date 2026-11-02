@@ -11,6 +11,7 @@ from app.services.money import now_iso
 def to_profile(row: sqlite3.Row) -> ProfileOut:
     data = dict(row)
     data["mapping"] = json.loads(data.pop("mapping_json"))
+    data["category_map"] = json.loads(data.pop("category_map_json"))
     return ProfileOut.model_validate(data)
 
 
@@ -35,11 +36,12 @@ def list_profiles(con: sqlite3.Connection, fingerprint: str | None = None) -> li
 
 
 def create_profile(con: sqlite3.Connection, body: ProfileIn) -> ProfileOut:
+    validate_categories(con, body)
     now = now_iso()
     cursor = con.execute(
         (
             "INSERT INTO import_profile(name, header_fingerprint, mapping_json, origin, "
-            "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+            "created_at, updated_at, category_map_json) VALUES (?, ?, ?, ?, ?, ?, ?)"
         ),
         (
             body.name,
@@ -48,6 +50,7 @@ def create_profile(con: sqlite3.Connection, body: ProfileIn) -> ProfileOut:
             body.origin,
             now,
             now,
+            json.dumps(body.category_map, ensure_ascii=False),
         ),
     )
     assert cursor.lastrowid is not None
@@ -63,21 +66,34 @@ def update_profile(con: sqlite3.Connection, profile_id: int, body: ProfilePatch)
     updated = ProfileIn.model_validate(
         profile.model_dump(include=set(ProfileIn.model_fields)) | changes
     )
+    validate_categories(con, updated)
     con.execute(
         (
             "UPDATE import_profile SET name=?, header_fingerprint=?, mapping_json=?, "
-            "origin=?, revision=revision+1, updated_at=? WHERE id=?"
+            "origin=?, category_map_json=?, revision=revision+1, updated_at=? WHERE id=?"
         ),
         (
             updated.name,
             updated.header_fingerprint,
             json.dumps(updated.mapping, ensure_ascii=False),
             updated.origin,
+            json.dumps(updated.category_map, ensure_ascii=False),
             now_iso(),
             profile_id,
         ),
     )
     return get_profile(con, profile_id)
+
+
+def validate_categories(con: sqlite3.Connection, body: ProfileIn) -> None:
+    for category_id in set(body.category_map.values()) - {None}:
+        if (
+            con.execute(
+                "SELECT 1 FROM category WHERE id=? AND archived_at IS NULL", (category_id,)
+            ).fetchone()
+            is None
+        ):
+            raise api_error(422, "category_unknown", "Escolha uma categoria ativa.")
 
 
 def check_revision(profile: ProfileOut, revision: int) -> None:

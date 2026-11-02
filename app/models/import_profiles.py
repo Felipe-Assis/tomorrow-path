@@ -4,10 +4,25 @@ from pydantic import BaseModel, Field, StrictInt, StringConstraints, field_valid
 
 from app.errors import api_error
 from app.models.imports import Strict
-from core.imports.tabular import TabularError, TabularInspection, validate_mapping
+from core.imports.tabular import TabularError, TabularInspection, fold, validate_mapping
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Fingerprint = Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+CategoryMap = dict[
+    Annotated[str, Field(min_length=1, max_length=500)], Annotated[StrictInt, Field(ge=1)] | None
+]
+
+
+def normalized_category_map(value: CategoryMap) -> CategoryMap:
+    result: CategoryMap = {}
+    for text, category_id in value.items():
+        key = fold(text)
+        if not key or (key in result and result[key] != category_id):
+            raise api_error(
+                422, "category_map_invalid", "Confira a correspondência das categorias."
+            )
+        result[key] = category_id
+    return result
 
 
 def checked_mapping(value: object) -> object:
@@ -23,8 +38,10 @@ class ProfileIn(Strict):
     header_fingerprint: Fingerprint
     mapping: dict[str, object]
     origin: Literal["manual", "ia"]
+    category_map: CategoryMap = Field(default_factory=dict)
 
     _mapping = field_validator("mapping", mode="before")(checked_mapping)
+    _category_map = field_validator("category_map")(normalized_category_map)
 
 
 class ProfilePatch(Strict):
@@ -33,8 +50,18 @@ class ProfilePatch(Strict):
     header_fingerprint: Fingerprint | None = None
     mapping: dict[str, object] | None = None
     origin: Literal["manual", "ia"] | None = None
+    category_map: CategoryMap | None = None
 
     _mapping = field_validator("mapping", mode="before")(checked_mapping)
+
+    @field_validator("category_map")
+    @classmethod
+    def check_category_map(cls, value: CategoryMap | None) -> CategoryMap:
+        if value is None:
+            raise api_error(
+                422, "category_map_invalid", "Confira a correspondência das categorias."
+            )
+        return normalized_category_map(value)
 
 
 class ProfileOut(ProfileIn):
