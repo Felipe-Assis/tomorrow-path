@@ -53,6 +53,13 @@ def list_installments(
     return installments.list_installments(con, start, end)
 
 
+@router.get("/installment-purchases")
+def list_purchases(
+    con: Db, account_id: Annotated[int | None, Query(ge=1)] = None
+) -> list[PurchaseOut]:
+    return installments.list_purchases(con, account_id)
+
+
 @router.patch("/installment-purchases/{purchase_id}")
 def update_purchase(purchase_id: int, body: PurchasePatch, con: Db) -> PurchaseOut:
     with write_tx(con):
