@@ -8,20 +8,25 @@
   input { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; }
   p { margin: 8px 2px 0; font-size: 12px; opacity: .7; min-height: 1.2em; }
 </style>
-<input id="title" autofocus maxlength="200" placeholder="Nova tarefa… (Enter salva, Esc fecha)" autocomplete="off">
+<input id="title" autofocus maxlength="500" placeholder="Nova tarefa… (Enter salva, Esc fecha)" autocomplete="off">
 <p id="note"></p>
 <script>
   const input = document.getElementById("title");
   const note = document.getElementById("note");
+  let sending = false;
   input.addEventListener("keydown", async (event) => {
     if (event.key === "Escape") return window.capture.close();
-    if (event.key !== "Enter" || !input.value.trim()) return;
-    const result = await window.capture.send(input.value.trim());
+    if (event.key !== "Enter" || sending || !input.value.trim()) return;
+    sending = true;
+    note.textContent = "Enviando…";
+    const result = await window.capture.send(input.value);
     if (result.ok) {
-      input.value = "";
-      window.capture.close();
+      note.textContent = "Tarefa guardada.";
+      input.disabled = true;
+      setTimeout(() => window.capture.close(), 1000);
     } else {
       note.textContent = result.message;
+      sending = false;
     }
   });
 </script>

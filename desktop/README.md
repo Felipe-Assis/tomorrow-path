@@ -41,7 +41,10 @@ O resultado esperado no JSON: `backend: "started"`, `hiddenOnClose`, `healthyAft
 
 - Fechar a janela esconde na bandeja; **Sair** (menu da bandeja) encerra o backend e libera as
   portas 8792 e 8794. Não inicia com o Windows.
-- **Ctrl+Alt+T** abre a captura rápida de tarefa (vai para hoje).
+- **Ctrl+Alt+T** abre a captura rápida de tarefa (vai para hoje, no fuso de São Paulo; até 500 caracteres).
+  Enter envia uma vez só, mostra "Tarefa guardada." e fecha; Esc fecha e descarta; perder o foco só
+  esconde a janela e o texto volta ao reabrir. Reenviar após falha não duplica (mesmo `client_id`).
+- Testes das regras da captura: `npm test` (em `desktop/`).
 - Avisos do Windows: evento que começa em até 10 minutos e fatura que vence hoje.
 - Dados em `%LOCALAPPDATA%\TomorrowPath` (banco e `logs\backend.log`). Desinstalar não apaga.
 

@@ -4,7 +4,8 @@ const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeI
 const fs = require("node:fs");
 const path = require("node:path");
 const { Backend, PORTS, dataDir, logDir, get } = require("./backend");
-const { startNotifier, localDay } = require("./notifications");
+const { startNotifier } = require("./notifications");
+const { createCapture } = require("./capture-core");
 
 const APP_URL = `http://127.0.0.1:${PORTS.pc}`;
 const CAPTURE_SHORTCUT = "Control+Alt+T";
@@ -15,6 +16,7 @@ const backend = new Backend({ isPackaged: app.isPackaged, resourcesPath: process
 let win = null;
 let tray = null;
 let captureWin = null;
+let capture = createCapture();
 let quitting = false;
 // --smoke <arquivo>: abre, esconde, confere as portas, sai e grava o resultado (teste do pacote).
 const smokeIndex = process.argv.indexOf("--smoke");
@@ -109,9 +111,12 @@ function createTray() {
 
 function openCapture() {
   if (captureWin && !captureWin.isDestroyed()) {
+    // Janela escondida por perda de foco: volta com o rascunho e o mesmo client_id.
+    captureWin.show();
     captureWin.focus();
     return;
   }
+  capture = createCapture();
   captureWin = new BrowserWindow({
     width: 460,
     height: 110,
@@ -121,23 +126,39 @@ function openCapture() {
     skipTaskbar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
   });
-  captureWin.on("blur", () => captureWin && !captureWin.isDestroyed() && captureWin.close());
+  // Perder o foco só esconde; Esc ou salvar fecham de vez e descartam o rascunho.
+  captureWin.on("blur", () => captureWin && !captureWin.isDestroyed() && captureWin.hide());
   void captureWin.loadFile(path.join(__dirname, "capture.html"));
+}
+
+// Avisa a janela principal para recarregar as tarefas, se ela estiver no app.
+function notifyTasksChanged() {
+  if (!win || win.isDestroyed()) return;
+  if (!isInternalUrl(win.webContents.getURL()) || win.webContents.getURL().startsWith("file:")) return;
+  void win.webContents
+    .executeJavaScript('window.dispatchEvent(new Event("tp:tarefas-mudaram"))')
+    .catch(() => {});
 }
 
 // A captura grava pelo processo principal, com os cabeçalhos que o backend exige nas mudanças.
 ipcMain.handle("capture:send", async (_event, title) => {
-  if (typeof title !== "string" || !title.trim() || title.length > 200) {
-    return { ok: false, message: "Título vazio ou longo demais." };
-  }
+  const started = capture.begin(title);
+  if (!started.ok) return { ok: false, message: started.message };
   try {
     const res = await fetch(`${APP_URL}/api/time/tasks`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: APP_URL, "X-TomorrowPath": "1" },
-      body: JSON.stringify({ title: title.trim(), planned_on: localDay() }),
+      body: JSON.stringify(started.request),
     });
-    return res.ok ? { ok: true } : { ok: false, message: `O app recusou (${res.status}).` };
+    if (!res.ok) {
+      capture.fail();
+      return { ok: false, message: `O app recusou (${res.status}).` };
+    }
+    capture.succeed();
+    notifyTasksChanged();
+    return { ok: true };
   } catch {
+    capture.fail();
     return { ok: false, message: "O app não respondeu." };
   }
 });
