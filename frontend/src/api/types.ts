@@ -25124,6 +25124,8 @@ export interface operations {
         parameters: {
             query: {
                 filename: string;
+                sheet?: string | null;
+                header_row?: number | null;
             };
             header?: never;
             path?: never;

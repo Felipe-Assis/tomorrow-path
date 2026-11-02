@@ -456,11 +456,7 @@ def column_format(name: str, values: list[Cell]) -> ColumnFormat:
     return ColumnFormat(name, "text")
 
 
-def inspect(content: bytes) -> TabularInspection:
-    rows, encoding, delimiter, sheets, sheet, _ = load(content)
-    if not rows:
-        raise TabularError("arquivo_invalido")
-    header = 0
+def detect_header(rows: list[list[Cell]]) -> int:
     for index, values in enumerate(rows[:30]):
         filled = [v for v in values if cell_text(v)]
         text_count = sum(
@@ -469,8 +465,30 @@ def inspect(content: bytes) -> TabularInspection:
         following = next((r for r in rows[index + 1 :] if any(cell_text(v) for v in r)), [])
         has_date = any(column_format("", [v]).kind == "date" for v in following if cell_text(v))
         if filled and text_count > len(filled) / 2 and has_date:
-            header = index
-            break
+            return index
+    return 0
+
+
+def inspect(
+    content: bytes, sheet: str | None = None, header_row: int | None = None
+) -> TabularInspection:
+    """Sem `sheet` e `header_row`, a aba é a primeira e o cabeçalho é detectado; com eles, a
+    tela de mapeamento lê de novo a aba e a linha que o dono escolheu."""
+    if header_row is not None and not 0 <= header_row <= 200:
+        raise TabularError("linha_cabecalho_invalida")
+    config = None
+    if sheet is not None:
+        if file_kind(content) != "xlsx":
+            raise TabularError("aba_ausente")
+        config = FileMapping(
+            kind="xlsx", encoding=None, delimiter=None, sheet=sheet, header_row=header_row or 0
+        )
+    rows, encoding, delimiter, sheets, sheet, _ = load(content, config)
+    if not rows:
+        raise TabularError("arquivo_invalido")
+    if header_row is not None and header_row >= len(rows):
+        raise TabularError("linha_cabecalho_invalida")
+    header = detect_header(rows) if header_row is None else header_row
     headers = [cell_text(v) for v in rows[header]]
     sample = rows[header + 1 : header + 31]
     columns = [

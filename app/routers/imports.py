@@ -72,13 +72,16 @@ async def read_body(request: Request, limit: int) -> bytes:
 
 @router.post("/inspect", openapi_extra=RAW_BODY)
 async def inspect_file(
-    request: Request, filename: Annotated[str, Query(min_length=1, max_length=255)]
+    request: Request,
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+    sheet: Annotated[str | None, Query(min_length=1, max_length=255)] = None,
+    header_row: int | None = None,
 ) -> InspectionOut:
     safe_display_name(filename)
     settings = request.app.state.settings
     content = await read_body(request, settings.import_max_bytes)
     try:
-        inspection = inspect(content)
+        inspection = inspect(content, sheet=sheet, header_row=header_row)
     except TabularError as error:
         raise api_error(422, error.code, "Não foi possível ler a planilha.") from None
     with closing(get_conn(settings.app_db_path)) as con:
