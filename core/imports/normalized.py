@@ -32,6 +32,7 @@ class NormalizedRow:
     exchange_rate_decimal: str | None = None
     installment_number: int | None = None
     installment_total: int | None = None
+    category_hint: str | None = None
 
     def __post_init__(self) -> None:
         ensure_cents(self.amount_cents)

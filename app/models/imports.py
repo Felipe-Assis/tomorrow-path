@@ -77,6 +77,8 @@ class BatchOut(BaseModel):
     id: int
     account_id: int
     profile_id: int | None
+    profile_revision: int | None = None
+    uncategorized_count: int = 0
     display_name: str
     format: Source
     parser_version: str

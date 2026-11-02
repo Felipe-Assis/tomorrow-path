@@ -13,10 +13,13 @@ import pytest
 from fastapi import HTTPException
 
 from app.db import get_conn, init_db, write_tx
+from app.models.import_profiles import ProfileIn
 from app.services.imports import batches
+from app.services.imports.profiles import create_profile
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError
 from core.imports.normalized import NormalizedRow, content_key, normalize_description
 from core.money.types import Source
+from tests.test_tabular import mapping as tabular_mapping
 
 OFX = Source.ofx
 CSV = Source.csv
@@ -55,8 +58,19 @@ def path(tmp_path, monkeypatch):
                 " VALUES (?, ?, 'BRL', 0, '2026-01-01')",
                 (name, kind),
             )
+        create_profile(
+            con,
+            ProfileIn(
+                name="Leitor simulado",
+                header_fingerprint="a" * 64,
+                mapping=tabular_mapping(),
+                origin="manual",
+            ),
+        )
     monkeypatch.setitem(READERS, OFX, lambda data: parse_lines(data, "ofx:077"))
     monkeypatch.setitem(READERS, CSV, lambda data: parse_lines(data, "csv:077"))
+    # Estes testes isolam o pipeline usando leitores falsos; o leitor real tem fixtures próprias.
+    monkeypatch.setattr(batches, "read_tabular", lambda content, mapping: READERS[CSV](content))
     return db
 
 
@@ -64,7 +78,12 @@ def preview(path, content, *, fmt=OFX, account_id=1, name="extrato.ofx"):
     with closing(get_conn(path)) as con:
         with write_tx(con):
             created = batches.create_preview(
-                con, account_id=account_id, fmt=fmt, display_name=name, content=content
+                con,
+                account_id=account_id,
+                fmt=fmt,
+                display_name=name,
+                content=content,
+                profile_id=1 if fmt == CSV else None,
             )
         batches.parse_batch(path, created.batch_id)
         return created.batch_id

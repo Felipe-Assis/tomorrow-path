@@ -49,6 +49,7 @@ _MIGRATIONS = [
     (40, _PENDING / "google_tasks.sql"),
     (41, _PENDING / "time_blocks.sql"),
     (42, _PENDING / "routine_import.sql"),
+    (43, _PENDING / "import_profiles.sql"),
 ]
 
 

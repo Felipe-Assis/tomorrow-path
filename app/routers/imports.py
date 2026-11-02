@@ -14,6 +14,7 @@ from fastapi import APIRouter, Query, Request, Response
 from app.db import get_conn, write_tx
 from app.errors import ApiError, api_error
 from app.jobs.queue import JobRun
+from app.models.import_profiles import InspectionOut
 from app.models.imports import (
     BatchOut,
     BatchPreview,
@@ -25,8 +26,9 @@ from app.models.imports import (
     UndoPreviewOut,
 )
 from app.routers.money_core import Db
-from app.services.imports import batches
+from app.services.imports import batches, profiles
 from app.services.money import fetch_one
+from core.imports.tabular import TabularError, guess_mapping, inspect
 from core.money.types import Source
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
@@ -64,6 +66,24 @@ async def read_body(request: Request, limit: int) -> bytes:
     if not content:
         raise api_error(400, "upload_empty", "O arquivo está vazio.")
     return bytes(content)
+
+
+@router.post("/inspect", openapi_extra=RAW_BODY)
+async def inspect_file(
+    request: Request, filename: Annotated[str, Query(min_length=1, max_length=255)]
+) -> InspectionOut:
+    safe_display_name(filename)
+    settings = request.app.state.settings
+    content = await read_body(request, settings.import_max_bytes)
+    try:
+        inspection = inspect(content)
+    except TabularError as error:
+        raise api_error(422, error.code, "Não foi possível ler a planilha.") from None
+    with closing(get_conn(settings.app_db_path)) as con:
+        matches = profiles.list_profiles(con, inspection.header_fingerprint)
+    return InspectionOut(
+        inspection=inspection, profiles=matches, guess_mapping=guess_mapping(inspection)
+    )
 
 
 @router.post(
