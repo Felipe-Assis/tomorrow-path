@@ -25,11 +25,16 @@ para LLM local.
    "Trazer do .env" uma vez, quando o cofre está vazio e existe `OPENAI_API_KEY` no `.env` da raiz: o app lê
    só essa linha, em memória, grava no cofre e pede para apagar a linha. O app continua sem ler o `.env` para
    qualquer outra coisa.
-4. **O que sai:** até 30 linhas do arquivo, depois do mascaramento local (09 §3.3 itens 3, 4 e 7): CPF, CNPJ,
-   cartão, conta, agência, Pix, e-mail, telefone e sequências longas de dígitos que não sejam data nem valor
-   viram marcadores; nome depois de `PIX`, `TED`, `PAG*` e semelhantes vira `[PESSOA]`. Datas e valores ficam.
-   Nunca sai o arquivo inteiro, o nome do arquivo, o nome da conta, saldo de cabeçalho nem metadados antes do
-   cabeçalho que não passem pelo mesmo mascaramento.
+4. **O que sai** (revisto em 02/11/2026 depois de quatro revisões de segurança): até 30 linhas do arquivo, célula
+   por célula. Sai intacta só a célula que é inteira uma **data** num formato aceito ou um **valor monetário** bem
+   formado. Toda outra célula sai como o **tipo** dela, calculado no PC, sem conteúdo: `[TEXTO]`, `[NUMERO]`,
+   `[VAZIO]`, mais, por coluna, o tamanho médio e quantos valores distintos a coluna tem na amostra (para a IA
+   distinguir descrição de categoria). Os cabeçalhos passam pelo mascaramento de texto (lista de permissão,
+   normalização Unicode, URL e rótulos de identificador). Nunca sai o arquivo inteiro, o nome do arquivo, o nome da
+   conta, saldo de cabeçalho nem metadados antes do cabeçalho. Motivo: o mascaramento de texto livre reprovou
+   quatro vezes com variações plausíveis (contexto em outra coluna, URL sem esquema); para descobrir o formato, a IA
+   não precisa ler a descrição. No PDF (I-3) vale o mesmo: cada linha sai como sequência de tokens em que só data e
+   valor ficam e o resto vira tipo; a IA aponta a linha e a posição dos campos, e o app recorta a descrição no PC.
 5. **Por pedido, com prévia** (G10). O botão "Pedir sugestão à IA" mostra o texto exato, o destino
    ("OpenAI, EUA"), a retenção declarada pela OpenAI para a API e o custo estimado. Só envia ao confirmar. A
    confirmação vale para aquele texto (hash conferido no envio). Nada roda em segundo plano nem do celular.
