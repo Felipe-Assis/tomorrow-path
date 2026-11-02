@@ -63,12 +63,12 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
   const lockedNote = !canRedo && <p className="money-note">Para mudar o corte ou as categorias, escolha o arquivo de novo.</p>;
 
   return <section className="history" aria-labelledby="history-title">
-    <h3 id="history-title">Histórico da planilha</h3>
+    <h2 id="history-title">Histórico da planilha</h2>
     <p className="money-note">Comece pelos últimos 12 meses. O resto pode entrar depois, em outra importação.</p>
     {lockedNote}
 
     <div className="history__part">
-      <h4>Categorias da planilha</h4>
+      <h3>Categorias da planilha</h3>
       {hints.isPending && <p role="status">Carregando as categorias da planilha…</p>}
       {hints.isError && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />Não foi possível carregar as categorias da planilha. <Button variant="ghost" onClick={() => void hints.refetch()}>Tentar de novo</Button></p>}
       {hints.data && !hints.data.length && <p className="money-note">A planilha não tem coluna de categoria, ou ela está vazia. Os lançamentos seguem as regras de categoria.</p>}
@@ -109,7 +109,7 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
     </div>
 
     <div className="history__part">
-      <h4>O que a conta já tem</h4>
+      <h3>O que a conta já tem</h3>
       {batch.first_row_on && batch.last_row_on && <p>{`A planilha vai de ${fullDate(batch.first_row_on)} a ${fullDate(batch.last_row_on)}.`}</p>}
       {overlap.length > 0 && <div className="import-table" role="region" aria-labelledby="history-overlap" tabIndex={0}><table>
         <caption id="history-overlap">Lançamentos que a conta já tem em cada mês da planilha</caption>
@@ -134,7 +134,7 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
     </div>
 
     {beforeOpening > 0 && account && <div className="history__part">
-      <h4>Antes da abertura da conta</h4>
+      <h3>Antes da abertura da conta</h3>
       <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(beforeOpening, "linha é", "linhas são")} de antes da abertura de ${account.name}, em ${fullDate(account.opening_date)}.`}</p>
       {batch.first_row_on && <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) onMoveOpening(batch.first_row_on!); }}>{`Mover a abertura para ${fullDate(batch.first_row_on)}`}</Button></div>}
     </div>}

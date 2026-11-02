@@ -7,7 +7,7 @@ import { ApiError, patchJson, postFile, postJson } from "../../../../api/client"
 import type { components } from "../../../../api/types";
 import { Icon } from "../../../../app/Icons";
 import Button from "../../../../components/Button";
-import { money, signedMoney } from "../../../Dinheiro/model";
+import { signedMoney } from "../../../Dinheiro/model";
 import { FieldError } from "../../../Dinheiro/shared";
 import {
   baseMapping, cleanMapping, convertSample, DATE_FORMATS, fullDate, mappingProblems, profileNameFrom, signExample,
@@ -221,7 +221,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
             {row.ok ? <>
               <span className="import-row__date">{fullDate(row.date)}</span>
               <span className="import-row__text">{row.description || "Sem descrição"}</span>
-              <span className="import-row__amount tabular-nums" aria-label={`${row.cents < 0 ? "saída" : "entrada"} de ${money(Math.abs(row.cents))}`}>{signedMoney(row.cents, row.cents < 0 ? "despesa" : "receita")}</span>
+              <span className="import-row__amount tabular-nums">{signedMoney(row.cents, row.cents < 0 ? "despesa" : "receita")}</span>
             </> : <>
               <span className="import-row__date"><Icon name="i-atencao" /></span>
               <span className="import-row__text">{row.description || "Sem descrição"}</span>

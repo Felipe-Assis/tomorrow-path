@@ -16,6 +16,9 @@ function signedCents(value: string): number | null {
   return cents === null ? null : /^[−-]/.test(value.trim()) ? -cents : cents;
 }
 
+// Ao fechar, o foco vai para o seletor de conta, que já mostra a conta nova.
+const toAccount = { current: () => document.getElementById("bank-account") };
+
 export default function NovaConta({ today, onClose, onCreated }: { today: string; onClose: () => void; onCreated: (account: Account) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<(typeof kinds)[number][0]>("corrente");
@@ -48,7 +51,7 @@ export default function NovaConta({ today, onClose, onCreated }: { today: string
 
   const describe = (key: string, hint = false) => ({ id: `new-account-${key}`, name: key, "aria-invalid": Boolean(errors[key]) || undefined,
     "aria-describedby": [errors[key] ? `new-account-${key}-error` : "", hint ? `new-account-${key}-hint` : ""].filter(Boolean).join(" ") || undefined });
-  return <Sheet title="Nova conta" onClose={onClose} busy={busy}>
+  return <Sheet title="Nova conta" onClose={onClose} busy={busy} returnFocus={toAccount}>
     {(close) => <form ref={form} onSubmit={(event) => void submit(event, close)} noValidate aria-busy={busy}>
       <div className="field"><label className="field__label" htmlFor="new-account-name">Nome</label>
         <input {...describe("name")} className="field__control" autoComplete="off" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
