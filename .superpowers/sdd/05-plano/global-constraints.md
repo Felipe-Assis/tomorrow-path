@@ -42,7 +42,7 @@ Em vigor desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-resta
   padrão e teste. Onde 04 ou 05 escrevem `TP_` (ex.: `TP_TAILSCALE_OWNER`), leia
   `TOMORROW_PATH_`.
 - Teste de upgrade de migração localiza a própria migração pelo nome e sobe até a versão anterior (`version = next(n for n, p in _MIGRATIONS if p.name == "x.sql")`), nunca supõe que ela é a última nem remove só ela da lista.
-- Temporários ficam em `X:/tomorrow-path-tmp/<WP>/`, nunca no C:, que está quase cheio (02/11/2026): `TEMP`, `TMP` e `PYTEST_ADDOPTS=--basetemp=X:/tomorrow-path-tmp/<WP>/pytest` (o `pyproject.toml` fixa `tmp/pytest` na worktree). Só o banco pequeno do e2e fica no `tmp/` da worktree.
+- Temporários ficam em `X:/dev-tmp/tomorrow-path/<WP>/`, nunca no C:, que está quase cheio (02/11/2026; regra global do dono em `~/.claude/CLAUDE.md`, seção "Worktrees, temporários e disco"): `TEMP`, `TMP` e `PYTEST_ADDOPTS=--basetemp=X:/dev-tmp/tomorrow-path/<WP>/pytest` (o `pyproject.toml` fixa `tmp/pytest` na worktree). Só o banco pequeno do e2e fica no `tmp/` da worktree.
 - Não use `git stash`: ele é compartilhado entre todas as worktrees do repositório. Para guardar trabalho, faça commit na sua branch.
 - A máquina é compartilhada com outras sessões: não encerre processo que você não iniciou. Se a
   porta estiver presa por outra worktree, espere ou peça outra porta ao orquestrador.
