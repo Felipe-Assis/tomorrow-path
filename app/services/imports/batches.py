@@ -12,7 +12,7 @@ import re
 import sqlite3
 from collections.abc import Sequence
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import NoReturn
@@ -24,6 +24,7 @@ from app.models.imports import (
     BatchPreview,
     BatchState,
     CandidateOut,
+    CategoryHintOut,
     Effect,
     RowOut,
     UndoPreviewOut,
@@ -70,7 +71,7 @@ def list_batches(con: sqlite3.Connection) -> list[BatchOut]:
 def list_rows(con: sqlite3.Connection, batch_id: int, *, limit: int, offset: int) -> BatchPreview:
     batch = get_batch(con, batch_id)
     rows = con.execute(
-        "SELECT * FROM import_row WHERE batch_id = ? ORDER BY row_number LIMIT ? OFFSET ?",
+        ROW_SQL + " WHERE r.batch_id = ? ORDER BY r.row_number LIMIT ? OFFSET ?",
         (batch_id, limit, offset),
     )
     return BatchPreview(
@@ -90,18 +91,25 @@ BATCH_SQL = (
     "   AS sum_cents"
     ", (SELECT COUNT(*) FROM import_row r WHERE r.batch_id = b.id"
     "   AND r.category_id IS NULL) AS uncategorized_count"
+    ", (SELECT COUNT(*) FROM import_row r JOIN account a ON a.id=b.account_id"
+    "   WHERE r.batch_id=b.id AND r.posted_on<a.opening_date) AS before_opening_count"
     " FROM import_batch b"
 )
 
 
 def to_batch_out(row: sqlite3.Row) -> BatchOut:
     data = dict(row)
+    data["overlap_by_month"] = json.loads(data.pop("overlap_by_month_json"))
     data["can_undo"] = data["state"] == BatchState.committed
     return BatchOut.model_validate(data)
 
 
 CANDIDATE_SQL = (
     "SELECT posted_on, description_original, amount_cents, kind FROM [transaction] WHERE id = ?"
+)
+ROW_SQL = (
+    "SELECT r.*, r.posted_on < a.opening_date AS before_opening FROM import_row r"
+    " JOIN import_batch b ON b.id=r.batch_id JOIN account a ON a.id=b.account_id"
 )
 
 
@@ -127,6 +135,7 @@ def create_preview(
     display_name: str,
     content: bytes,
     profile_id: int | None = None,
+    cutoff_on: date | None = None,
 ) -> PreviewCreated:
     tabular = fmt in (Source.csv, Source.xlsx)
     profile = None
@@ -136,6 +145,8 @@ def create_preview(
         profile = profiles.get_profile(con, profile_id)
     elif profile_id is not None:
         raise api_error(400, "perfil_incompativel", "Este formato não usa perfil de planilha.")
+    if cutoff_on is not None and not tabular:
+        raise api_error(400, "cutoff_unsupported", "A data de corte só vale para planilhas.")
     if not tabular and fmt not in READERS:
         raise api_error(400, "format_unsupported", "Este formato ainda não tem leitor.")
     account = fetch_one(
@@ -152,18 +163,20 @@ def create_preview(
         con,
         "SELECT id FROM import_batch WHERE account_id = ? AND file_sha256 = ?"
         " AND (state = 'committed' OR (state = 'preview' AND profile_id IS ?"
-        " AND profile_revision IS ?)) ORDER BY id DESC LIMIT 1",
+        " AND profile_revision IS ? AND cutoff_on IS ?))"
+        " ORDER BY (state='committed') DESC, id DESC LIMIT 1",
         account_id,
         digest,
         profile_id,
         profile.revision if profile else None,
+        cutoff_on.isoformat() if cutoff_on else None,
     )
     if active is not None:
         return PreviewCreated(int(active["id"]), reused=True)
     cursor = con.execute(
         "INSERT INTO import_batch(account_id, profile_id, file_sha256, display_name, format,"
-        " parser_version, namespace, state, profile_revision)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, 'preview', ?)",
+        " parser_version, namespace, state, profile_revision, cutoff_on)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, 'preview', ?, ?)",
         (
             account_id,
             profile_id,
@@ -173,6 +186,7 @@ def create_preview(
             PARSER_PENDING,
             str(fmt),
             profile.revision if profile else None,
+            cutoff_on.isoformat() if cutoff_on else None,
         ),
     )
     assert cursor.lastrowid is not None
@@ -237,6 +251,8 @@ def parse_batch(path: Path, batch_id: int) -> int:
 
 def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedDocument) -> None:
     batch_id, account_id = int(batch["id"]), int(batch["account_id"])
+    if batch["format"] in (Source.csv, Source.xlsx):
+        document = historical_preview(con, batch, document)
     invalid_month = (
         document.competence_month is not None
         and re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", document.competence_month) is None
@@ -354,8 +370,80 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
     categorize_hints(con, batch_id)
 
 
-def hint_category(con: sqlite3.Connection, hint: str, amount: int) -> int | None:
+def historical_preview(
+    con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedDocument
+) -> ParsedDocument:
+    """O aviso cobre todo o arquivo; só as linhas até o corte seguem para deduplicação."""
+    dates = [row.posted_on.isoformat() for row in document.rows]
+    overlap = [
+        {
+            "month": month,
+            "active_count": con.execute(
+                "SELECT COUNT(*) FROM [transaction] WHERE account_id=? AND voided_at IS NULL"
+                " AND substr(posted_on,1,7)=?",
+                (batch["account_id"], month),
+            ).fetchone()[0],
+        }
+        for month in sorted({day[:7] for day in dates})
+    ]
+    included = [
+        row
+        for row in document.rows
+        if batch["cutoff_on"] is None or row.posted_on.isoformat() <= batch["cutoff_on"]
+    ]
+    con.execute(
+        "UPDATE import_batch SET first_row_on=?, last_row_on=?,"
+        " overlap_by_month_json=?, cutoff_excluded_count=? WHERE id=?",
+        (
+            min(dates) if dates else None,
+            max(dates) if dates else None,
+            json.dumps(overlap),
+            len(document.rows) - len(included),
+            batch["id"],
+        ),
+    )
+    return replace(document, rows=included)
+
+
+def category_hints(con: sqlite3.Connection, batch_id: int) -> list[CategoryHintOut]:
+    batch = get_batch(con, batch_id)
+    category_map = (
+        profiles.get_profile(con, batch.profile_id).category_map if batch.profile_id else {}
+    )
+    grouped: dict[str, CategoryHintOut] = {}
+    for row in con.execute(
+        "SELECT category_hint, COUNT(*) AS count FROM import_row WHERE batch_id=?"
+        " AND category_hint IS NOT NULL GROUP BY category_hint ORDER BY category_hint",
+        (batch_id,),
+    ):
+        key = fold(row["category_hint"])
+        if key in grouped:
+            grouped[key].count += row["count"]
+        else:
+            grouped[key] = CategoryHintOut(
+                text=row["category_hint"],
+                normalized_text=key,
+                count=row["count"],
+                mapped=key in category_map,
+                category_id=category_map.get(key),
+            )
+    return [grouped[key] for key in sorted(grouped)]
+
+
+def hint_category(
+    con: sqlite3.Connection,
+    hint: str,
+    amount: int,
+    category_map: dict[str, int | None] | None = None,
+) -> int | None:
     kind = "despesa" if amount < 0 else "receita"
+    if category_map is not None and fold(hint) in category_map:
+        category_id = category_map[fold(hint)]
+        valid = con.execute(
+            "SELECT id FROM category WHERE id=? AND archived_at IS NULL AND type=?",
+            (category_id, kind),
+        ).fetchone()
+        return valid["id"] if valid else None
     matches = [
         row["id"]
         for row in con.execute(
@@ -370,13 +458,17 @@ def hint_category(con: sqlite3.Connection, hint: str, amount: int) -> int | None
 def categorize_hints(
     con: sqlite3.Connection, batch_id: int, *, row_number: int | None = None
 ) -> None:
+    batch = con.execute("SELECT profile_id FROM import_batch WHERE id=?", (batch_id,)).fetchone()
+    category_map = (
+        profiles.get_profile(con, batch["profile_id"]).category_map if batch["profile_id"] else {}
+    )
     rows = con.execute(
         "SELECT * FROM import_row WHERE batch_id=? AND category_hint IS NOT NULL"
         " AND effect='criar' AND (? IS NULL OR row_number=?)",
         (batch_id, row_number, row_number),
     ).fetchall()
     for row in rows:
-        category_id = hint_category(con, row["category_hint"], row["amount_cents"])
+        category_id = hint_category(con, row["category_hint"], row["amount_cents"], category_map)
         con.execute(
             "UPDATE import_row SET category_id=?, category_source=?, category_rule_id=NULL,"
             " category_rule_revision=NULL WHERE batch_id=? AND row_number=?",
@@ -539,7 +631,7 @@ def decide_row(
             transaction_id if choice is UserDecision.duplicata else None,
         )
     updated = fetch_one(
-        con, "SELECT * FROM import_row WHERE batch_id = ? AND row_number = ?", batch_id, row_number
+        con, ROW_SQL + " WHERE r.batch_id = ? AND r.row_number = ?", batch_id, row_number
     )
     assert updated is not None
     return to_row_out(con, updated)
@@ -548,7 +640,9 @@ def decide_row(
 # Aplicação
 
 
-def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: int) -> BatchOut:
+def commit_batch(
+    con: sqlite3.Connection, batch_id: int, *, expected_revision: int, historical: bool = False
+) -> BatchOut:
     batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
     if batch is None:
         raise api_error(404, "not_found", "Lote de importação não encontrado.")
@@ -559,12 +653,28 @@ def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: i
         raise api_error(409, "batch_state", "Este lote não é uma prévia.")
     if batch["revision"] != expected_revision:
         raise api_error(409, "revision_conflict", "A prévia mudou desde a última leitura.")
+    if historical and batch["format"] not in (Source.csv, Source.xlsx):
+        raise api_error(
+            422, "historical_unsupported", "A importação como histórico só vale para planilhas."
+        )
     if batch["parser_version"] == PARSER_PENDING:
         raise api_error(409, "preview_not_ready", "A leitura do arquivo ainda não terminou.")
     if batch["profile_id"] is not None:
         profile = profiles.get_profile(con, batch["profile_id"])
         if profile.revision != batch["profile_revision"]:
             raise api_error(409, "preview_stale", "O perfil mudou; gere a prévia de novo.")
+    # Outra prévia com corte diferente pode ter sido lida antes do primeiro commit.
+    if (
+        batch["format"] in (Source.csv, Source.xlsx)
+        and con.execute(
+            "SELECT 1 FROM import_batch WHERE account_id=? AND file_sha256=?"
+            " AND state='committed' AND id<>?",
+            (batch["account_id"], batch["file_sha256"], batch_id),
+        ).fetchone()
+    ):
+        raise api_error(
+            409, "preview_stale", "Este arquivo já foi importado; abra o lote confirmado."
+        )
     pending = con.execute(
         "SELECT COUNT(*) FROM import_row WHERE batch_id = ?"
         " AND decision IN ('revisar', 'conflito')",
@@ -591,6 +701,8 @@ def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: i
         if previous is not None:
             undo_committed(con, previous)
     now = now_iso()
+    con.execute("UPDATE import_batch SET historical=? WHERE id=?", (historical, batch_id))
+    batch = con.execute("SELECT * FROM import_batch WHERE id=?", (batch_id,)).fetchone()
     counts = dict.fromkeys(Effect, 0)
     for row in con.execute(
         "SELECT * FROM import_row WHERE batch_id = ? ORDER BY row_number", (batch_id,)
@@ -601,9 +713,16 @@ def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: i
 
         after_commit(con, batch_id)
     con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
+    review_counts = con.execute(
+        "SELECT COALESCE(SUM(t.review_state='revisado'),0),"
+        " COALESCE(SUM(t.review_state<>'revisado'),0) FROM import_row r"
+        " JOIN [transaction] t ON t.id=r.transaction_id WHERE r.batch_id=? AND r.effect='criar'",
+        (batch_id,),
+    ).fetchone()
     con.execute(
         "UPDATE import_batch SET state = 'committed', committed_at = ?, updated_at = ?,"
         " created_count = ?, linked_count = ?, changed_count = ?, ignored_count = ?,"
+        " reviewed_count=?, unreviewed_count=?, skipped_duplicate_count=?,"
         " revision = revision + 1 WHERE id = ?",
         (
             now,
@@ -612,6 +731,9 @@ def commit_batch(con: sqlite3.Connection, batch_id: int, *, expected_revision: i
             counts[Effect.vincular],
             counts[Effect.alterar],
             counts[Effect.ignorar],
+            review_counts[0],
+            review_counts[1],
+            counts[Effect.vincular] + counts[Effect.alterar] + counts[Effect.ignorar],
             batch_id,
         ),
     )
@@ -720,7 +842,12 @@ def insert_transaction(
         raise_import_integrity_error(exc)
     assert cursor.lastrowid is not None
     if row["category_hint"] is not None:
-        category_id = hint_category(con, row["category_hint"], row["amount_cents"])
+        category_map = (
+            profiles.get_profile(con, batch["profile_id"]).category_map
+            if batch["profile_id"]
+            else {}
+        )
+        category_id = hint_category(con, row["category_hint"], row["amount_cents"], category_map)
         if category_id != row["category_id"]:
             raise api_error(409, "preview_stale", "As categorias mudaram; gere a prévia de novo.")
         con.execute(
@@ -729,6 +856,12 @@ def insert_transaction(
         )
     else:
         category_rules.apply_import_category(con, batch, row, cursor.lastrowid)
+    if batch["historical"]:
+        con.execute(
+            "UPDATE [transaction] SET review_state='revisado'"
+            " WHERE id=? AND category_id IS NOT NULL",
+            (cursor.lastrowid,),
+        )
     return cursor.lastrowid
 
 

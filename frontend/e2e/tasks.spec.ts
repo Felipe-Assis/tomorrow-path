@@ -353,3 +353,170 @@ test("estado vazio de Tarefas abre a captura (C-1)", async ({ page }) => {
   await page.getByRole("button", { name: "Anotar tarefa", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Anotar tarefa" })).toBeVisible();
 });
+
+// Colar dispara o evento de verdade, com a área de transferência sintética (C-3).
+async function paste(field: import("@playwright/test").Locator, text: string) {
+  await field.focus();
+  await field.evaluate((element, value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", value);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+async function created(request: import("@playwright/test").APIRequestContext, tag: string) {
+  // O banco do e2e é compartilhado: percorre todas as páginas.
+  const items: { title: string; planned_on: string | null; estimate_min: number | null }[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = await (await request.get(`/api/time/tasks?limit=100&offset=${offset}`)).json();
+    items.push(...page.items);
+    if (offset + 100 >= page.total) break;
+  }
+  return items.filter((task) => task.title.endsWith(tag));
+}
+
+test("colar várias linhas vira lista editável e cria uma tarefa por linha, sem marcador (C-3)", async ({ page, request }, info) => {
+  const tag = `C3 ${info.project.name}`;
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await paste(dialog.getByLabel("Tarefa", { exact: true }), [`- Pão ${tag}`, `* Luz ${tag}`, "", `• Escola ${tag}`, `[ ] Livro ${tag}`, `1. Banco ${tag}`, `2) Farmácia ${tag}`].join("\r\n"));
+  await expect(dialog.getByText("6 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toBeFocused();
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toHaveValue(`Pão ${tag}`);
+  await dialog.getByLabel("Tarefa 2", { exact: true }).fill(`Conta de luz ${tag}`);
+  await dialog.getByRole("button", { name: "Tirar tarefa 4 da lista" }).click();
+  await expect(dialog.getByText("5 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa 4", { exact: true })).toBeFocused();
+  // Os campos comuns valem para todas.
+  await dialog.getByRole("button", { name: "Amanhã" }).click();
+  await dialog.getByRole("button", { name: "30 min" }).click();
+  await dialog.getByRole("button", { name: "Guardar 5 tarefas" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("5 tarefas guardadas.", { exact: true })).toBeAttached();
+  const tasks = await created(request, tag);
+  expect(tasks.map((t) => t.title).sort()).toEqual([`Banco ${tag}`, `Conta de luz ${tag}`, `Escola ${tag}`, `Farmácia ${tag}`, `Pão ${tag}`]);
+  expect(new Set(tasks.map((t) => t.planned_on)).size).toBe(1);
+  expect(tasks[0].planned_on).not.toBeNull();
+  expect(tasks.every((t) => t.estimate_min === 30)).toBe(true);
+});
+
+test("uma linha só segue como hoje e Esc volta da lista ao campo único (C-3)", async ({ page }) => {
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const field = dialog.getByLabel("Tarefa", { exact: true });
+  await paste(field, "Uma\nDuas");
+  await expect(dialog.getByText("2 tarefas", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Guardar tarefa", exact: true })).toBeVisible();
+  await page.keyboard.insertText("Só uma linha");
+  await paste(field, "- outra coisa\n\n");
+  await expect(dialog.getByRole("list")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Guardar tarefa", exact: true })).toBeVisible();
+});
+
+test("linha com 501 caracteres fica de fora e as outras entram (C-3)", async ({ page, request }, info) => {
+  const tag = `C3 longa ${info.project.name}`;
+  const long = `${"x".repeat(501 - tag.length - 1)} ${tag}`;
+  expect(long).toHaveLength(501);
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await paste(dialog.getByLabel("Tarefa", { exact: true }), `Primeira ${tag}\n${long}\nTerceira ${tag}`);
+  await expect(dialog.getByText("3 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa 2", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByText("Passa de 500 caracteres e não vai ser guardada.", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar 2 tarefas" }).click();
+  await expect(dialog).not.toBeVisible();
+  expect((await created(request, tag)).map((t) => t.title).sort()).toEqual([`Primeira ${tag}`, `Terceira ${tag}`]);
+});
+
+test("falha de rede no meio: diz quantas entraram e o reenvio usa os mesmos ids sem duplicar (C-3)", async ({ page, request }, info) => {
+  const tag = `C3 rede ${info.project.name}`;
+  // A terceira chega ao servidor, mas a resposta se perde como numa queda de rede.
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    const ids: string[] = [];
+    (window as unknown as { __ids: string[] }).__ids = ids;
+    window.fetch = async (input, init) => {
+      if (input === "/api/time/tasks" && init?.method === "POST") {
+        ids.push(JSON.parse(String(init.body)).client_id);
+        if (ids.length === 3) { await fetch(input, init); throw new TypeError("Failed to fetch"); }
+      }
+      return fetch(input, init);
+    };
+  });
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await paste(dialog.getByLabel("Tarefa", { exact: true }), [1, 2, 3, 4, 5].map((n) => `- Item ${n} ${tag}`).join("\n"));
+  await dialog.getByRole("button", { name: "Guardar 5 tarefas" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("2 tarefas entraram. Não foi possível confirmar se a próxima foi guardada. Tente guardar de novo.");
+  await expect(dialog.getByText("3 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toHaveValue(`Item 3 ${tag}`);
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Descartar estas tarefas" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar 3 tarefas" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("3 tarefas guardadas.", { exact: true })).toBeAttached();
+  const ids = await page.evaluate(() => (window as unknown as { __ids: string[] }).__ids);
+  expect(ids).toHaveLength(6);
+  expect(ids[3]).toBe(ids[2]);
+  expect(new Set(ids).size).toBe(5);
+  expect((await created(request, tag)).map((t) => t.title).sort()).toEqual([1, 2, 3, 4, 5].map((n) => `Item ${n} ${tag}`));
+});
+
+test("recusa no meio para, mantém as que faltam e libera a edição (C-3)", async ({ page, request }, info) => {
+  const tag = `C3 recusa ${info.project.name}`;
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    let posts = 0;
+    window.fetch = async (input, init) => {
+      if (input === "/api/time/tasks" && init?.method === "POST" && ++posts === 2)
+        return new Response(JSON.stringify({ code: "rejected", message: "Confira os dados e tente de novo." }), { status: 422 });
+      return fetch(input, init);
+    };
+  });
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await paste(dialog.getByLabel("Tarefa", { exact: true }), `A ${tag}\nB ${tag}\nC ${tag}`);
+  await dialog.getByRole("button", { name: "Guardar 3 tarefas" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("1 tarefa entrou. Confira os dados e tente de novo.");
+  await expect(dialog.getByText("2 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toBeEnabled();
+  await dialog.getByLabel("Tarefa 1", { exact: true }).fill(`B corrigida ${tag}`);
+  await dialog.getByRole("button", { name: "Guardar 2 tarefas" }).click();
+  await expect(dialog).not.toBeVisible();
+  expect((await created(request, tag)).map((t) => t.title).sort()).toEqual([`A ${tag}`, `B corrigida ${tag}`, `C ${tag}`]);
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`lista colada acessível, sem rolagem lateral (${theme}) (C-3)`, async ({ page }, info) => {
+    await page.goto("/hoje");
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+    await paste(dialog.getByLabel("Tarefa", { exact: true }), `- Pão\n- ${"z".repeat(501)}\n- Ligar para a escola`);
+    await expect(dialog.getByText("3 tarefas", { exact: true })).toBeVisible();
+    // A preferência do banco reaplica o tema ao carregar; por isso ele entra depois, direto no documento.
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const result = await new AxeBuilder({ page }).analyze();
+    expect(result.violations.filter((v) => ["serious", "critical"].includes(v.impact!))).toEqual([]);
+    const sizes = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    expect(sizes[0]).toBeLessThanOrEqual(sizes[1]);
+    if (info.project.name === "celular") {
+      const small = await dialog.evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>("button, input, select")]
+          .filter((element) => element.checkVisibility())
+          .map((element) => ({ text: element.getAttribute("aria-label") ?? element.textContent, box: element.getBoundingClientRect() }))
+          .filter(({ box }) => box.width < 44 || box.height < 44).map(({ text }) => text));
+      expect(small).toEqual([]);
+    }
+    await page.screenshot({ path: info.outputPath(`c3-lista-${theme}.png`) });
+  });
+}

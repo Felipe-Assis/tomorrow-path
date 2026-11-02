@@ -1,64 +1,30 @@
 """Hoje, encerramento e volta (F-22): `/api/rituals/today` e `/api/rituals/days` (03 §6)."""
 
 from collections.abc import Callable
-from datetime import date, datetime, time, timedelta
+from datetime import date
 from sqlite3 import Connection
-from typing import Annotated, NamedTuple
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 
 from app.routers.time_habits import Db, Today
 from app.services.rituals import day_close
-from app.services.rituals.today import AgendaEvent, TodayTask, TodayView, record_visit, today_view
-from app.services.time import calendar
-from app.services.time.sleep import today_snapshot
-from core.time.capacity import FUSO
+from app.services.rituals.today import (
+    Agenda,
+    TodayTask,
+    TodayView,
+    cached_agenda,
+    record_visit,
+    today_view,
+)
+from app.services.rituals.today import AgendaEvent as AgendaEvent
 
 router = APIRouter(prefix="/api/rituals", tags=["hoje"])
 
 
-class Agenda(NamedTuple):
-    connected: bool
-    events: list[AgendaEvent]
-    status: str = "ok"
-    last_success_at: str | None = None
-    last_error_code: str | None = None
-    calendar_errors: tuple[calendar.CalendarIssue, ...] = ()
-
-
 def get_agenda() -> Callable[[Connection, date], Agenda]:
-    def cached(con: Connection, day: date) -> Agenda:
-        end = datetime.combine(day + timedelta(days=1), time.min, FUSO)
-        window = today_snapshot(con, day).window
-        if window and window.bed <= window.wake:
-            end = datetime.combine(day + timedelta(days=1), time.fromisoformat(window.bed), FUSO)
-        found = calendar.view(con, day, end.date() + timedelta(days=int(end.time() != time.min)))
-        events = [
-            AgendaEvent(
-                title=e.title,
-                start=e.start or datetime.combine(e.start_date or day, time.min, FUSO),
-                end=e.end
-                if e.start
-                else datetime.combine(e.end_date or day + timedelta(days=1), time.min, FUSO),
-                transparent=not e.busy,
-                all_day=e.start_date is not None,
-                response=e.response,
-            )
-            for e in found.events
-            if e.response != "declined"
-            and (e.start < end if e.start else e.start_date is not None and e.start_date <= day)
-        ]
-        return Agenda(
-            found.connected,
-            events,
-            found.status,
-            found.last_success_at,
-            found.last_error_code,
-            tuple(found.calendar_errors),
-        )
-
-    return cached
+    return cached_agenda
 
 
 AgendaSource = Annotated[Callable[[Connection, date], Agenda], Depends(get_agenda)]

@@ -1,0 +1,9 @@
+﻿
+ RUN  v4.1.12 C:/Users/Felipe/Documents/GitHub/tomorrow-path-wp/G-1-areas/frontend
+
+
+ Test Files  33 passed (33)
+      Tests  248 passed (248)
+   Start at  16:06:00
+   Duration  15.96s (transform 5.83s, setup 0ms, import 10.82s, tests 4.82s, environment 7ms)
+

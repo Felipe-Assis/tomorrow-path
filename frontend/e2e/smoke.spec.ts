@@ -10,6 +10,9 @@ for (const theme of ["light", "dark"]) {
       capacity: null, events: [], tasks: [], carried: [], invoices: [], previous_open_on: null, close_state: null,
     } }));
     await page.route("**/api/rituals/today/visit", (route) => route.fulfill({ json: { previous_open_on: null } }));
+    // Banco sem nenhum dado leva a raiz a /comecar (R-2); aqui o banco já tem uma tarefa.
+    await page.route((url) => url.pathname === "/api/time/tasks" && url.searchParams.get("limit") === "1",
+      (route) => route.fulfill({ json: { items: [], total: 1, limit: 1, offset: 0 } }));
     await page.goto("/");
     await page.evaluate((value) => document.documentElement.dataset.theme = value, theme);
     await expect(page.getByRole("heading", { name: "Nenhuma tarefa ficou aberta hoje.", exact: true, level: 1 })).toBeVisible();

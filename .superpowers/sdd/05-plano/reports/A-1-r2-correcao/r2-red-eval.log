@@ -1,0 +1,115 @@
+﻿F.............FFFFFFFFF                                                  [100%]
+================================== FAILURES ===================================
+____________________ test_exact_mapping_passes_all_fields _____________________
+
+    def test_exact_mapping_passes_all_fields():
+        scores = evaluate_mapping(mapping(), mapping())
+        assert scores
+        assert all(scores.values())
+>       assert not evaluation_passed([scores])  # Sem leitura local, n�o h� evid�ncia para aprova��o.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert not True
+E        +  where True = evaluation_passed([{'data': True, 'valor': True, 'sinal': True, 'file.kind': True, ...}])
+
+tests\test_ai_eval_mapping.py:19: AssertionError
+____________ test_every_fixture_has_expected_local_rows_and_passes ____________
+
+    def test_every_fixture_has_expected_local_rows_and_passes():
+>       from scripts.ai_eval_mapping import evaluate_fixture
+E       ImportError: cannot import name 'evaluate_fixture' from 'scripts.ai_eval_mapping' (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\A-1-ia-openai\scripts\ai_eval_mapping.py)
+
+tests\test_ai_eval_mapping.py:71: ImportError
+____________ test_reading_errors_reject_valid_contracts[delimiter] ____________
+
+mutation = 'delimiter'
+
+    @pytest.mark.parametrize("mutation", ["delimiter", "sheet", "filter", "header", "sign"], ids=str)
+    def test_reading_errors_reject_valid_contracts(mutation):
+>       from scripts.ai_eval_mapping import evaluate_fixture
+E       ImportError: cannot import name 'evaluate_fixture' from 'scripts.ai_eval_mapping' (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\A-1-ia-openai\scripts\ai_eval_mapping.py)
+
+tests\test_ai_eval_mapping.py:80: ImportError
+______________ test_reading_errors_reject_valid_contracts[sheet] ______________
+
+mutation = 'sheet'
+
+    @pytest.mark.parametrize("mutation", ["delimiter", "sheet", "filter", "header", "sign"], ids=str)
+    def test_reading_errors_reject_valid_contracts(mutation):
+>       from scripts.ai_eval_mapping import evaluate_fixture
+E       ImportError: cannot import name 'evaluate_fixture' from 'scripts.ai_eval_mapping' (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\A-1-ia-openai\scripts\ai_eval_mapping.py)
+
+tests\test_ai_eval_mapping.py:80: ImportError
+_____________ test_reading_errors_reject_valid_contracts[filter] ______________
+
+mutation = 'filter'
+
+    @pytest.mark.parametrize("mutation", ["delimiter", "sheet", "filter", "header", "sign"], ids=str)
+    def test_reading_errors_reject_valid_contracts(mutation):
+>       from scripts.ai_eval_mapping import evaluate_fixture
+E       ImportError: cannot import name 'evaluate_fixture' from 'scripts.ai_eval_mapping' (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\A-1-ia-openai\scripts\ai_eval_mapping.py)
+
+tests\test_ai_eval_mapping.py:80: ImportError
+_____________ test_reading_errors_reject_valid_contracts[header] ______________
+
+mutation = 'header'
+
+    @pytest.mark.parametrize("mutation", ["delimiter", "sheet", "filter", "header", "sign"], ids=str)
+    def test_reading_errors_reject_valid_contracts(mutation):
+>       from scripts.ai_eval_mapping import evaluate_fixture
+E       ImportError: cannot import name 'evaluate_fixture' from 'scripts.ai_eval_mapping' (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\A-1-ia-openai\scripts\ai_eval_mapping.py)
+
+tests\test_ai_eval_mapping.py:80: ImportError
+______________ test_reading_errors_reject_valid_contracts[sign] _______________
+
+mutation = 'sign'
+
+    @pytest.mark.parametrize("mutation", ["delimiter", "sheet", "filter", "header", "sign"], ids=str)
+    def test_reading_errors_reject_valid_contracts(mutation):
+>       from scripts.ai_eval_mapping import evaluate_fixture
+E       ImportError: cannot import name 'evaluate_fixture' from 'scripts.ai_eval_mapping' (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\A-1-ia-openai\scripts\ai_eval_mapping.py)
+
+tests\test_ai_eval_mapping.py:80: ImportError
+_ test_local_result_detects_missing_row_or_wrong_cents_even_with_exact_fields _
+
+    def test_local_result_detects_missing_row_or_wrong_cents_even_with_exact_fields():
+>       from scripts.ai_eval_mapping import evaluate_fixture
+E       ImportError: cannot import name 'evaluate_fixture' from 'scripts.ai_eval_mapping' (C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\A-1-ia-openai\scripts\ai_eval_mapping.py)
+
+tests\test_ai_eval_mapping.py:101: ImportError
+____ test_offline_loader_keeps_header_position_without_metadata_or_answer _____
+
+    def test_offline_loader_keeps_header_position_without_metadata_or_answer():
+        from core.ai.import_mapping import build_payload
+    
+>       case = next(c for c in fixture_cases() if c["mapping"]["file"]["header_row"] > 0)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       StopIteration
+
+tests\test_ai_eval_mapping.py:117: StopIteration
+_______________ test_offline_loader_reports_native_excel_dates ________________
+
+    def test_offline_loader_reports_native_excel_dates():
+        from core.ai.import_mapping import build_payload
+    
+        path = FIXTURES / "planilha.xlsx"
+        workbook = load_workbook(path, read_only=True, data_only=True)
+        try:
+>           assert isinstance(workbook.active["A2"].value, datetime)
+E           AssertionError: assert False
+E            +  where False = isinstance('2026-11-02', datetime)
+E            +    where '2026-11-02' = <ReadOnlyCell 'Lancamentos'.A2>.value
+
+tests\test_ai_eval_mapping.py:134: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_ai_eval_mapping.py::test_exact_mapping_passes_all_fields - ...
+FAILED tests/test_ai_eval_mapping.py::test_every_fixture_has_expected_local_rows_and_passes
+FAILED tests/test_ai_eval_mapping.py::test_reading_errors_reject_valid_contracts[delimiter]
+FAILED tests/test_ai_eval_mapping.py::test_reading_errors_reject_valid_contracts[sheet]
+FAILED tests/test_ai_eval_mapping.py::test_reading_errors_reject_valid_contracts[filter]
+FAILED tests/test_ai_eval_mapping.py::test_reading_errors_reject_valid_contracts[header]
+FAILED tests/test_ai_eval_mapping.py::test_reading_errors_reject_valid_contracts[sign]
+FAILED tests/test_ai_eval_mapping.py::test_local_result_detects_missing_row_or_wrong_cents_even_with_exact_fields
+FAILED tests/test_ai_eval_mapping.py::test_offline_loader_keeps_header_position_without_metadata_or_answer
+FAILED tests/test_ai_eval_mapping.py::test_offline_loader_reports_native_excel_dates
+10 failed, 13 passed in 0.72s
+

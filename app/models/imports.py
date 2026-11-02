@@ -8,7 +8,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from core.imports.dedup import Decision, MatchKind
 from core.money.types import CategorySource, Source, TransactionKind
@@ -49,6 +49,7 @@ class CandidateOut(BaseModel):
 
 
 class RowOut(BaseModel):
+    before_opening: bool = False
     category_id: int | None = None
     category_source: CategorySource | None = None
     category_rule_id: int | None = None
@@ -73,7 +74,30 @@ class RowOut(BaseModel):
     error_code: str | None
 
 
+class MonthOverlap(BaseModel):
+    month: str
+    active_count: int
+
+
+class CategoryHintOut(BaseModel):
+    text: str
+    normalized_text: str
+    count: int
+    mapped: bool
+    category_id: int | None
+
+
 class BatchOut(BaseModel):
+    historical: bool = False
+    cutoff_on: date | None = None
+    cutoff_excluded_count: int = 0
+    first_row_on: date | None = None
+    last_row_on: date | None = None
+    before_opening_count: int = 0
+    overlap_by_month: list[MonthOverlap] = Field(default_factory=list)
+    reviewed_count: int = 0
+    unreviewed_count: int = 0
+    skipped_duplicate_count: int = 0
     id: int
     account_id: int
     profile_id: int | None
@@ -126,6 +150,7 @@ class RowDecisionIn(Strict):
 
 class CommitIn(Strict):
     expected_revision: StrictInt
+    historical: StrictBool = False
 
 
 class UndoIn(Strict):

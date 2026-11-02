@@ -408,14 +408,17 @@ plain("fechamento: carregando, erro, vazio e desatualizado", async ({ page }) =>
 
 // Correção da revisão (1.9b): estados da Importação e do Fechamento com a API simulada.
 const batchOut = (id: number, extra: Partial<BatchOut> = {}): BatchOut => ({
+  historical: false, cutoff_on: null, cutoff_excluded_count: 0, first_row_on: null, last_row_on: null,
+  before_opening_count: 0, overlap_by_month: [], reviewed_count: 0, unreviewed_count: 3, skipped_duplicate_count: 0,
   uncategorized_count: 0,
   id, account_id: 2, profile_id: null, display_name: `extrato-${id}.ofx`, format: "ofx", parser_version: "ofx-1", namespace: "ofx:260",
   period_key: null, competence_month: null, state: "committed", job_id: null, error_code: null, row_count: 3, created_count: 3, linked_count: 0,
   changed_count: 0, ignored_count: 0, pending_count: 0, sum_cents: -10000, can_undo: true, created_at: "2026-10-20T12:00:00Z",
   committed_at: "2026-10-20T12:01:00Z", undo_at: null, revision: 1, ...extra,
 });
-const openBatch = (id: number, rows: number) => batchOut(id, { state: "preview", committed_at: null, row_count: rows, created_count: 0, can_undo: false });
+const openBatch = (id: number, rows: number) => batchOut(id, { state: "preview", committed_at: null, row_count: rows, created_count: 0, unreviewed_count: 0, can_undo: false });
 const rowOut = (n: number, extra: Partial<RowOut> = {}): RowOut => ({
+  before_opening: false,
   category_id: null, category_source: null, category_rule_id: null, row_number: n, posted_on: "2026-10-02", amount_cents: -1000 - n, kind: "despesa",
   description_original: `COMPRA ${n}`, description_normalized: `COMPRA ${n}`, fitid: `F${n}`, original_currency: null, original_minor_units: null,
   original_scale: null, exchange_rate_decimal: null, installment_number: null, installment_total: null, candidates: [], decision: "nova",

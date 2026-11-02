@@ -100,8 +100,10 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | F-1 | 1 | Tela da fatura, parcelas, estorno e IOF | Opus; correção Opus xhigh | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
 | I-2 | 2 | Tela de importação genérica e Ajustes › IA | — | — | a fazer |
 | I-3 | 2 | PDF de banco sem leitor, com IA | — | — | a fazer |
-| R-2 | 2 | Tela de carga inicial e "Começar" | — | — | a fazer |
-| F-2 | 2 | Transferências entre contas | — | — | a fazer |
-| G-1 | 2 | Áreas da vida | — | — | a fazer |
-| G-2 | 2 | Google Agenda no Cabe e no MCP | — | — | a fazer |
+| R-2 | 2 | Tela de carga inicial e "Começar" | Opus; correção Opus high | Opus (1 médio corrigido) | integrado |
+| F-2 | 2 | Transferências entre contas | Opus; correção Opus high | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
+| G-1 | 2 | Áreas da vida | Opus | Opus (aprovado, 5 baixos) | integrado |
+| G-2 | 2 | Google Agenda no Cabe e no MCP | Sol; correção Sol xhigh | Astra (1 alto: títulos; corrigido tirando o título do MCP) | integrado |
+| I-1b | 2 | Carga histórica: categorias, sobreposição, lote revisado (backend) | Sol | Astra (aprovado sem achados) | integrado (migração 44) |
+| C-3 | 2 | Colar várias tarefas na captura | Opus; correção do médio pelo orquestrador | Opus (1 médio corrigido, 8 baixos) | integrado |
 | D-3 | 3 | Docs atualizados | — | — | a fazer |

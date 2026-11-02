@@ -1,0 +1,1433 @@
+﻿FFFFFFFFFFFF.FF..........................FFFF....................FF..... [ 55%]
+...........FFFFFFFFFFFFFFFFFFFF.FFFFFFFFFFFF..F..FFFF.F..F               [100%]
+================================== FAILURES ===================================
+____________________________ test_identifiers[cpf] ____________________________
+
+text = '111.222.333-44', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CPF]'
+
+tests\test_ai_masking.py:50: AssertionError
+___________________________ test_identifiers[cnpj] ____________________________
+
+text = '11222333000144', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CNPJ]'
+
+tests\test_ai_masking.py:50: AssertionError
+__________________________ test_identifiers[cnpj-p] ___________________________
+
+text = '11.222.333/0001-44', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CNPJ]'
+
+tests\test_ai_masking.py:50: AssertionError
+__________________________ test_identifiers[card-s] ___________________________
+
+text = '9876 5432 1098 7654', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CARTAO]'
+
+tests\test_ai_masking.py:50: AssertionError
+___________________________ test_identifiers[card] ____________________________
+
+text = '9876543210987654', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CARTAO]'
+
+tests\test_ai_masking.py:50: AssertionError
+__________________________ test_identifiers[card-m] ___________________________
+
+text = '**** 1234', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CARTAO]'
+
+tests\test_ai_masking.py:50: AssertionError
+__________________________ test_identifiers[card-m2] __________________________
+
+text = '9876 **** **** 1234', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CARTAO]'
+
+tests\test_ai_masking.py:50: AssertionError
+__________________________ test_identifiers[card-m3] __________________________
+
+text = '987654******1234', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CARTAO]'
+
+tests\test_ai_masking.py:50: AssertionError
+___________________________ test_identifiers[acct] ____________________________
+
+text = '1234-5', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CONTA]'
+
+tests\test_ai_masking.py:50: AssertionError
+____________________________ test_identifiers[ag] _____________________________
+
+text = 'ag 1234 cc 12345-6', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CONTA] [CONTA]'
+
+tests\test_ai_masking.py:50: AssertionError
+____________________________ test_identifiers[cc] _____________________________
+
+text = 'conta 1234', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[CONTA]'
+
+tests\test_ai_masking.py:50: AssertionError
+____________________________ test_identifiers[pix] ____________________________
+
+text = '123e4567-e89b-42d3-a456-426614174000', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[PIX]'
+
+tests\test_ai_masking.py:50: AssertionError
+___________________________ test_identifiers[phone] ___________________________
+
+text = '(21) 98888-7777', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in '[TELEFONE]'
+
+tests\test_ai_masking.py:50: AssertionError
+_________________________ test_identifiers[phone-int] _________________________
+
+text = 'tel +55 21 98888-7777', marker = 'NUMERO'
+
+    @pytest.mark.parametrize(
+        "text,marker",
+        [
+            ("111.222.333-44", "NUMERO"),
+            ("11222333000144", "NUMERO"),
+            ("11.222.333/0001-44", "NUMERO"),
+            ("9876 5432 1098 7654", "NUMERO"),
+            ("9876543210987654", "NUMERO"),
+            ("**** 1234", "NUMERO"),
+            ("9876 **** **** 1234", "NUMERO"),
+            ("987654******1234", "NUMERO"),
+            ("1234-5", "NUMERO"),
+            ("ag 1234 cc 12345-6", "NUMERO"),
+            ("conta 1234", "NUMERO"),
+            ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
+            ("pessoa@example.test", "EMAIL"),
+            ("(21) 98888-7777", "NUMERO"),
+            ("tel +55 21 98888-7777", "NUMERO"),
+            ("referencia 12345678", "NUMERO"),
+        ],
+        ids=[
+            "cpf",
+            "cnpj",
+            "cnpj-p",
+            "card-s",
+            "card",
+            "card-m",
+            "card-m2",
+            "card-m3",
+            "acct",
+            "ag",
+            "cc",
+            "pix",
+            "mail",
+            "phone",
+            "phone-int",
+            "long",
+        ],
+    )
+    def test_identifiers(text, marker):
+        masked = mask_text(text)
+>       assert marker in masked
+E       AssertionError: assert 'NUMERO' in 'tel [TELEFONE]'
+
+tests\test_ai_masking.py:50: AssertionError
+__________________ test_whole_phone_replaced[international] ___________________
+
+phone = 'tel +55 21 98888-7777'
+
+    @pytest.mark.parametrize(
+        "phone",
+        ["tel +55 21 98888-7777", "tel +5521988887777", "(21)988887777", "21 98888 7777"],
+        ids=["international", "compact", "local", "spaces"],
+    )
+    def test_whole_phone_replaced(phone):
+>       assert mask_text(phone) == "[NUMERO]"
+E       AssertionError: assert 'tel [TELEFONE]' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + tel [TELEFONE]
+
+tests\test_ai_masking.py:126: AssertionError
+_____________________ test_whole_phone_replaced[compact] ______________________
+
+phone = 'tel +5521988887777'
+
+    @pytest.mark.parametrize(
+        "phone",
+        ["tel +55 21 98888-7777", "tel +5521988887777", "(21)988887777", "21 98888 7777"],
+        ids=["international", "compact", "local", "spaces"],
+    )
+    def test_whole_phone_replaced(phone):
+>       assert mask_text(phone) == "[NUMERO]"
+E       AssertionError: assert 'tel [TELEFONE]' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + tel [TELEFONE]
+
+tests\test_ai_masking.py:126: AssertionError
+______________________ test_whole_phone_replaced[local] _______________________
+
+phone = '(21)988887777'
+
+    @pytest.mark.parametrize(
+        "phone",
+        ["tel +55 21 98888-7777", "tel +5521988887777", "(21)988887777", "21 98888 7777"],
+        ids=["international", "compact", "local", "spaces"],
+    )
+    def test_whole_phone_replaced(phone):
+>       assert mask_text(phone) == "[NUMERO]"
+E       AssertionError: assert '[TELEFONE]' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + [TELEFONE]
+
+tests\test_ai_masking.py:126: AssertionError
+______________________ test_whole_phone_replaced[spaces] ______________________
+
+phone = '21 98888 7777'
+
+    @pytest.mark.parametrize(
+        "phone",
+        ["tel +55 21 98888-7777", "tel +5521988887777", "(21)988887777", "21 98888 7777"],
+        ids=["international", "compact", "local", "spaces"],
+    )
+    def test_whole_phone_replaced(phone):
+>       assert mask_text(phone) == "[NUMERO]"
+E       AssertionError: assert '[TELEFONE]' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + [TELEFONE]
+
+tests\test_ai_masking.py:126: AssertionError
+_______________ test_review_identifiers_never_survive[cpf-sign] _______________
+
+case = 'cpf-sign', text = 'CPF: +11122233344', identifiers = ('11122233344',)
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+>       assert masked.endswith(" 03/10/2026 -14,56")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x000002D83A2370F0>(' 03/10/2026 -14,56')
+E        +    where <built-in method endswith of str object at 0x000002D83A2370F0> = '[CPF]/[NUMERO] -14,56'.endswith
+
+tests\test_ai_masking.py:170: AssertionError
+______________ test_review_identifiers_never_survive[cnpj-sign] _______________
+
+case = 'cnpj-sign', text = 'CNPJ: +11222333000144'
+identifiers = ('11222333000144',)
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+>       assert masked.endswith(" 03/10/2026 -14,56")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x000002D83A195B30>(' 03/10/2026 -14,56')
+E        +    where <built-in method endswith of str object at 0x000002D83A195B30> = '[CNPJ] -14,56'.endswith
+
+tests\test_ai_masking.py:170: AssertionError
+______________ test_review_identifiers_never_survive[cpf-spaces] ______________
+
+case = 'cpf-spaces', text = '111 222 333 44'
+identifiers = ('111', '222', '333', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+>       assert masked.endswith(" 03/10/2026 -14,56")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x000002D83A2697A0>(' 03/10/2026 -14,56')
+E        +    where <built-in method endswith of str object at 0x000002D83A2697A0> = '[CARTAO]/[NUMERO] -14,56'.endswith
+
+tests\test_ai_masking.py:170: AssertionError
+______________ test_review_identifiers_never_survive[cpf-mixed] _______________
+
+case = 'cpf-mixed', text = '111.222 333-44'
+identifiers = ('111', '222', '333', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '333' not in '[NUMERO] 333-44'
+E             
+E             '333' is contained here:
+E               [NUMERO] 333-44
+E             ?          +++
+
+tests\test_ai_masking.py:172: AssertionError
+______________ test_review_identifiers_never_survive[cpf-mixed2] ______________
+
+case = 'cpf-mixed2', text = '111 222.333 44'
+identifiers = ('111', '222', '333', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '111' not in '111 [NUMERO] 44'
+E             
+E             '111' is contained here:
+E               111 [NUMERO] 44
+E             ? +++
+
+tests\test_ai_masking.py:172: AssertionError
+_____________ test_review_identifiers_never_survive[cpf-decimals] _____________
+
+case = 'cpf-decimals', text = '111.22 2333.44'
+identifiers = ('111', '22', '2333', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '111' not in '111.22 2333.44'
+E             
+E             '111' is contained here:
+E               111.22 2333.44
+E             ? +++
+
+tests\test_ai_masking.py:172: AssertionError
+______________ test_review_identifiers_never_survive[cnpj-mixed] ______________
+
+case = 'cnpj-mixed', text = '11 222.33 30001 44'
+identifiers = ('11', '222', '33', '30001', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '11' not in '11 222.33 30001 44'
+E             
+E             '11' is contained here:
+E               11 222.33 30001 44
+E             ? ++
+
+tests\test_ai_masking.py:172: AssertionError
+______________ test_review_identifiers_never_survive[card-mixed] ______________
+
+case = 'card-mixed', text = '9876 5432.1098 7654'
+identifiers = ('9876', '5432', '1098', '7654')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '9876' not in '9876 [TELEFONE] 7654'
+E             
+E             '9876' is contained here:
+E               9876 [TELEFONE] 7654
+E             ? ++++
+
+tests\test_ai_masking.py:172: AssertionError
+_____________ test_review_identifiers_never_survive[phone-space] ______________
+
+case = 'phone-space', text = 'Tel: 98888 7777', identifiers = ('98888', '7777')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '98888' not in 'Tel: 98888 7777'
+E             
+E             '98888' is contained here:
+E               Tel: 98888 7777
+E             ?      +++++
+
+tests\test_ai_masking.py:172: AssertionError
+_____________ test_review_identifiers_never_survive[phone-short] ______________
+
+case = 'phone-short', text = 'Tel: 9888 7777', identifiers = ('9888', '7777')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '9888' not in 'Tel: 9888 7777'
+E             
+E             '9888' is contained here:
+E               Tel: 9888 7777
+E             ?      ++++
+
+tests\test_ai_masking.py:172: AssertionError
+___________ test_review_identifiers_never_survive[reference-space] ____________
+
+case = 'reference-space', text = 'refer�ncia 123 456'
+identifiers = ('123', '456')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '123' not in 'refer�ncia 123 456'
+E             
+E             '123' is contained here:
+E               refer�ncia 123 456
+E             ?            +++
+
+tests\test_ai_masking.py:172: AssertionError
+______________ test_review_identifiers_never_survive[mail-slash] ______________
+
+case = 'mail-slash', text = 'joao/conta@example.test'
+identifiers = ('joao', 'conta@example')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert 'joao' not in 'joao/[EMAIL]'
+E             
+E             'joao' is contained here:
+E               joao/[EMAIL]
+E             ? ++++
+
+tests\test_ai_masking.py:172: AssertionError
+___________ test_review_identifiers_never_survive[mail-apostrophe] ____________
+
+case = 'mail-apostrophe', text = "o'neill@example.test"
+identifiers = ("o'", 'neill')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           assert "o'" not in "o'[EMAIL]"
+E             
+E             "o'" is contained here:
+E               o'[EMAIL]
+E             ? ++
+
+tests\test_ai_masking.py:172: AssertionError
+______________ test_review_identifiers_never_survive[account-x] _______________
+
+case = 'account-x', text = 'Conta: 12345-X', identifiers = ('12345', '-X')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '-X' not in '[CONTA]-X'
+E             
+E             '-X' is contained here:
+E               [CONTA]-X
+E             ?        ++
+
+tests\test_ai_masking.py:172: AssertionError
+____________ test_review_identifiers_never_survive[account-space] _____________
+
+case = 'account-space', text = 'C/C: 12345 6', identifiers = ('12345', '6')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '6' not in '[CONTA] 6'
+E             
+E             '6' is contained here:
+E               [CONTA] 6
+E             ?         +
+
+tests\test_ai_masking.py:172: AssertionError
+____________ test_review_identifiers_never_survive[pix-sign-phone] ____________
+
+case = 'pix-sign-phone', text = 'Chave Pix: +21988887777'
+identifiers = ('21988887777',)
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '21988887777' not in 'Chave Pix: +21988887777'
+E             
+E             '21988887777' is contained here:
+E               Chave Pix: +21988887777
+
+tests\test_ai_masking.py:172: AssertionError
+_____________ test_review_identifiers_never_survive[pix-sign-cpf] _____________
+
+case = 'pix-sign-cpf', text = 'Chave Pix: +11122233344'
+identifiers = ('11122233344',)
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '11122233344' not in 'Chave Pix: +11122233344'
+E             
+E             '11122233344' is contained here:
+E               Chave Pix: +11122233344
+
+tests\test_ai_masking.py:172: AssertionError
+_____________ test_review_identifiers_never_survive[pix-decimal] ______________
+
+case = 'pix-decimal', text = 'Chave Pix: 111222333.44'
+identifiers = ('111222333', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '111222333' not in 'Chave Pix: 111222333.44'
+E             
+E             '111222333' is contained here:
+E               Chave Pix: 111222333.44
+E             ?            +++++++++
+
+tests\test_ai_masking.py:172: AssertionError
+_____________ test_review_identifiers_never_survive[cpf-adjacent] _____________
+
+case = 'cpf-adjacent', text = 'CPF: 111.222.333-44'
+identifiers = ('111', '222', '333', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+>       assert masked.endswith(" 03/10/2026 -14,56")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x000002D83A1B38B0>(' 03/10/2026 -14,56')
+E        +    where <built-in method endswith of str object at 0x000002D83A1B38B0> = '[CPF]/[NUMERO] -14,56'.endswith
+
+tests\test_ai_masking.py:170: AssertionError
+____________ test_review_identifiers_never_survive[cnpj-adjacent] _____________
+
+case = 'cnpj-adjacent', text = 'CNPJ: 11.222.333/0001-44'
+identifiers = ('11', '222', '333', '0001', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+>       assert masked.endswith(" 03/10/2026 -14,56")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x000002D83A1D1270>(' 03/10/2026 -14,56')
+E        +    where <built-in method endswith of str object at 0x000002D83A1D1270> = '[CNPJ] -14,56'.endswith
+
+tests\test_ai_masking.py:170: AssertionError
+__________ test_review_identifiers_never_survive[cpf-plain-adjacent] __________
+
+case = 'cpf-plain-adjacent', text = 'CPF: 11122233344'
+identifiers = ('11122233344',)
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+>       assert masked.endswith(" 03/10/2026 -14,56")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x000002D83A265470>(' 03/10/2026 -14,56')
+E        +    where <built-in method endswith of str object at 0x000002D83A265470> = '[CPF]/[NUMERO] -14,56'.endswith
+
+tests\test_ai_masking.py:170: AssertionError
+_____________ test_review_identifiers_never_survive[decimal-run] ______________
+
+case = 'decimal-run', text = '12,34 56,78', identifiers = ('12,34', '56,78')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '12,34' not in '12,34 56,78'
+E             
+E             '12,34' is contained here:
+E               12,34 56,78
+
+tests\test_ai_masking.py:172: AssertionError
+_______ test_generated_pix_marker_is_opaque_and_does_not_create_person ________
+
+    def test_generated_pix_marker_is_opaque_and_does_not_create_person():
+        uuid = "123e4567-e89b-42d3-a456-426614174000"
+>       assert mask_text(uuid) == "[NUMERO]"
+E       AssertionError: assert '[PIX]' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + [PIX]
+
+tests\test_ai_masking.py:177: AssertionError
+________ test_names_share_pseudonym_across_identifier_and_date_tokens _________
+
+    def test_names_share_pseudonym_across_identifier_and_date_tokens():
+        masked, stats = mask_cells(
+            [["PIX NOME SINTETICO", "TED 02/11 NOME SINTETICO", "PIX 111.222.333-44 NOME SINTETICO"]]
+        )
+>       assert masked == [["PIX [PESSOA_1]", "TED 02/11 [PESSOA_1]", "PIX [NUMERO] [PESSOA_1]"]]
+E       AssertionError: assert [['PIX [PESSO... [PESSOA_1]']] == [['PIX [PESSO... [PESSOA_1]']]
+E         
+E         At index 0 diff: ['PIX [PESSOA_1]', 'TED 02/11 [PESSOA_1]', 'PIX [CPF] [PESSOA_1]'] != ['PIX [PESSOA_1]', 'TED 02/11 [PESSOA_1]', 'PIX [NUMERO] [PESSOA_1]']
+E         Use -v to get more diff
+
+tests\test_ai_masking.py:187: AssertionError
+_________________ test_identifier_label_overrides_money[CPF] __________________
+
+label = 'CPF'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'CPF: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           CPF: R$ 123,45
+
+tests\test_ai_masking.py:193: AssertionError
+_________________ test_identifier_label_overrides_money[CNPJ] _________________
+
+label = 'CNPJ'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'CNPJ: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           CNPJ: R$ 123,45
+E         ?          ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+________________ test_identifier_label_overrides_money[conta] _________________
+
+label = 'conta'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'conta: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           conta: R$ 123,45
+E         ?           ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+_______________ test_identifier_label_overrides_money[ag?ncia] ________________
+
+label = 'ag?ncia'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'ag?ncia: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           ag?ncia: R$ 123,45
+E         ?             ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+_________________ test_identifier_label_overrides_money[Pix] __________________
+
+label = 'Pix'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'Pix: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           Pix: R$ 123,45
+
+tests\test_ai_masking.py:193: AssertionError
+________________ test_identifier_label_overrides_money[chave] _________________
+
+label = 'chave'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'chave: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           chave: R$ 123,45
+E         ?           ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+________________ test_identifier_label_overrides_money[cart?o] ________________
+
+label = 'cart?o'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'cart?o: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           cart?o: R$ 123,45
+E         ?            ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+_______________ test_identifier_label_overrides_money[telefone] _______________
+
+label = 'telefone'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'telefone: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           telefone: R$ 123,45
+E         ?              ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+_________________ test_identifier_label_overrides_money[tel] __________________
+
+label = 'tel'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'tel: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           tel: R$ 123,45
+
+tests\test_ai_masking.py:193: AssertionError
+_____________________ test_single_money_allowlist[123456] _____________________
+
+value = '123456'
+
+    @pytest.mark.parametrize("value", ["123456", "12,3", "1.234", "R$ 123.456.789", "-12345678901", "US$ -1,234.56"])
+    def test_single_money_allowlist(value):
+>       assert mask_text(value) == value
+E       AssertionError: assert '[NUMERO]' == '123456'
+E         
+E         - 123456
+E         + [NUMERO]
+
+tests\test_ai_masking.py:198: AssertionError
+_________________ test_single_money_allowlist[R$ 123.456.789] _________________
+
+value = 'R$ 123.456.789'
+
+    @pytest.mark.parametrize("value", ["123456", "12,3", "1.234", "R$ 123.456.789", "-12345678901", "US$ -1,234.56"])
+    def test_single_money_allowlist(value):
+>       assert mask_text(value) == value
+E       AssertionError: assert 'R$ [NUMERO]' == 'R$ 123.456.789'
+E         
+E         - R$ 123.456.789
+E         + R$ [NUMERO]
+
+tests\test_ai_masking.py:198: AssertionError
+____________ test_unproven_numeric_span_is_masked[111.22 2333.44] _____________
+
+value = '111.22 2333.44'
+
+    @pytest.mark.parametrize("value", ["111.22 2333.44", "12,34 56,78", "123 456", "abc123", "1234567", "99/99/2026"])
+    def test_unproven_numeric_span_is_masked(value):
+>       assert mask_text(value) == "[NUMERO]"
+E       AssertionError: assert '111.22 2333.44' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + 111.22 2333.44
+
+tests\test_ai_masking.py:203: AssertionError
+______________ test_unproven_numeric_span_is_masked[12,34 56,78] ______________
+
+value = '12,34 56,78'
+
+    @pytest.mark.parametrize("value", ["111.22 2333.44", "12,34 56,78", "123 456", "abc123", "1234567", "99/99/2026"])
+    def test_unproven_numeric_span_is_masked(value):
+>       assert mask_text(value) == "[NUMERO]"
+E       AssertionError: assert '12,34 56,78' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + 12,34 56,78
+
+tests\test_ai_masking.py:203: AssertionError
+________________ test_unproven_numeric_span_is_masked[123 456] ________________
+
+value = '123 456'
+
+    @pytest.mark.parametrize("value", ["111.22 2333.44", "12,34 56,78", "123 456", "abc123", "1234567", "99/99/2026"])
+    def test_unproven_numeric_span_is_masked(value):
+>       assert mask_text(value) == "[NUMERO]"
+E       AssertionError: assert '123 456' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + 123 456
+
+tests\test_ai_masking.py:203: AssertionError
+________________ test_unproven_numeric_span_is_masked[abc123] _________________
+
+value = 'abc123'
+
+    @pytest.mark.parametrize("value", ["111.22 2333.44", "12,34 56,78", "123 456", "abc123", "1234567", "99/99/2026"])
+    def test_unproven_numeric_span_is_masked(value):
+>       assert mask_text(value) == "[NUMERO]"
+E       AssertionError: assert 'abc123' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + abc123
+
+tests\test_ai_masking.py:203: AssertionError
+______________ test_unproven_numeric_span_is_masked[99/99/2026] _______________
+
+value = '99/99/2026'
+
+    @pytest.mark.parametrize("value", ["111.22 2333.44", "12,34 56,78", "123 456", "abc123", "1234567", "99/99/2026"])
+    def test_unproven_numeric_span_is_masked(value):
+>       assert mask_text(value) == "[NUMERO]"
+E       AssertionError: assert '99/99/2026' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + 99/99/2026
+
+tests\test_ai_masking.py:203: AssertionError
+_______ test_explicit_money_spans_and_date_sentence[Data: 03/10/2026.] ________
+
+value = 'Data: 03/10/2026.'
+
+    @pytest.mark.parametrize("value", ["R$ 38,00 R$ 1.234,56", "-12,34 +56,78", "Data: 03/10/2026."])
+    def test_explicit_money_spans_and_date_sentence(value):
+>       assert mask_text(value) == value
+E       AssertionError: assert 'Data: [NUMERO]' == 'Data: 03/10/2026.'
+E         
+E         - Data: 03/10/2026.
+E         + Data: [NUMERO]
+
+tests\test_ai_masking.py:208: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_ai_masking.py::test_identifiers[cpf] - AssertionError: asse...
+FAILED tests/test_ai_masking.py::test_identifiers[cnpj] - AssertionError: ass...
+FAILED tests/test_ai_masking.py::test_identifiers[cnpj-p] - AssertionError: a...
+FAILED tests/test_ai_masking.py::test_identifiers[card-s] - AssertionError: a...
+FAILED tests/test_ai_masking.py::test_identifiers[card] - AssertionError: ass...
+FAILED tests/test_ai_masking.py::test_identifiers[card-m] - AssertionError: a...
+FAILED tests/test_ai_masking.py::test_identifiers[card-m2] - AssertionError: ...
+FAILED tests/test_ai_masking.py::test_identifiers[card-m3] - AssertionError: ...
+FAILED tests/test_ai_masking.py::test_identifiers[acct] - AssertionError: ass...
+FAILED tests/test_ai_masking.py::test_identifiers[ag] - AssertionError: asser...
+FAILED tests/test_ai_masking.py::test_identifiers[cc] - AssertionError: asser...
+FAILED tests/test_ai_masking.py::test_identifiers[pix] - AssertionError: asse...
+FAILED tests/test_ai_masking.py::test_identifiers[phone] - AssertionError: as...
+FAILED tests/test_ai_masking.py::test_identifiers[phone-int] - AssertionError...
+FAILED tests/test_ai_masking.py::test_whole_phone_replaced[international] - A...
+FAILED tests/test_ai_masking.py::test_whole_phone_replaced[compact] - Asserti...
+FAILED tests/test_ai_masking.py::test_whole_phone_replaced[local] - Assertion...
+FAILED tests/test_ai_masking.py::test_whole_phone_replaced[spaces] - Assertio...
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cpf-sign]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cnpj-sign]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cpf-spaces]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cpf-mixed]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cpf-mixed2]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cpf-decimals]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cnpj-mixed]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[card-mixed]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[phone-space]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[phone-short]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[reference-space]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[mail-slash]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[mail-apostrophe]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[account-x]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[account-space]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[pix-sign-phone]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[pix-sign-cpf]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[pix-decimal]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cpf-adjacent]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cnpj-adjacent]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[cpf-plain-adjacent]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[decimal-run]
+FAILED tests/test_ai_masking.py::test_generated_pix_marker_is_opaque_and_does_not_create_person
+FAILED tests/test_ai_masking.py::test_names_share_pseudonym_across_identifier_and_date_tokens
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[CPF]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[CNPJ]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[conta]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[ag?ncia]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[Pix]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[chave]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[cart?o]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[telefone]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[tel]
+FAILED tests/test_ai_masking.py::test_single_money_allowlist[123456] - Assert...
+FAILED tests/test_ai_masking.py::test_single_money_allowlist[R$ 123.456.789]
+FAILED tests/test_ai_masking.py::test_unproven_numeric_span_is_masked[111.22 2333.44]
+FAILED tests/test_ai_masking.py::test_unproven_numeric_span_is_masked[12,34 56,78]
+FAILED tests/test_ai_masking.py::test_unproven_numeric_span_is_masked[123 456]
+FAILED tests/test_ai_masking.py::test_unproven_numeric_span_is_masked[abc123]
+FAILED tests/test_ai_masking.py::test_unproven_numeric_span_is_masked[99/99/2026]
+FAILED tests/test_ai_masking.py::test_explicit_money_spans_and_date_sentence[Data: 03/10/2026.]
+59 failed, 71 passed in 0.88s
+

@@ -16,6 +16,8 @@ import { Habits, Money, Tasks } from "./Support";
 import { RoomGoals, Rooms } from "./Rooms";
 import Volta from "./Volta";
 import { GoogleFreshness } from "../Ajustes/Google";
+import { useFirstUse } from "../Comecar/api";
+import StartLink from "../Comecar/StartLink";
 import "./Hoje.css";
 
 function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onNotice: (text: string) => void }) {
@@ -33,6 +35,11 @@ function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onN
     onClick={() => document.dispatchEvent(new CustomEvent("tp:anotar"))}>Anotar tarefa</Button>;
   if (step.kind === "close") action = <ButtonLink variant="primary" to="/hoje/encerrar">Encerrar o dia</ButtonLink>;
   if (step.kind === "closed") action = <ButtonLink to="/hoje/encerrar">Ver o encerramento</ButtonLink>;
+  // Hoje não tem estado vazio com "Importe…"; o link do Começar só aparece enquanto o banco não tem nada.
+  // Desligar a consulta não limpa o `true` do cache; por isso a condição entra também no teste.
+  const noTasks = view.tasks.length === 0 && view.carried.length === 0;
+  const firstUse = useFirstUse(noTasks);
+  if (noTasks && firstUse.data) action = <>{action}<StartLink /></>;
   return (
     <section className="next-step" aria-labelledby="h-proximo">
       <div className="next-step__body">

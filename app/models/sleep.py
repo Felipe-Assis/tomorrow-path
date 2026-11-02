@@ -70,5 +70,5 @@ class TodayOut(BaseModel):
     margin_offer: bool
     capacity: CapacityOut | None
     calendar_coverage: bool = Field(
-        default=False, description="Agenda ainda não integrada ao resumo."
+        default=False, description="Indica se a agenda está conectada e o cache está atualizado."
     )
