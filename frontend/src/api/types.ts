@@ -483,6 +483,23 @@ export interface paths {
         patch: operations["update_account_api_money_accounts__account_id__patch"];
         trace?: never;
     };
+    "/api/money/accounts/{account_id}/opening-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Opening Preview */
+        get: operations["opening_preview_api_money_accounts__account_id__opening_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/money/categories": {
         parameters: {
             query?: never;
@@ -5901,6 +5918,23 @@ export interface components {
             /** Target */
             target: number;
         };
+        /**
+         * OpeningPreviewOut
+         * @description Saldo de abertura sugerido para recuar a data de abertura sem mudar o saldo atual.
+         */
+        OpeningPreviewOut: {
+            /**
+             * Opening Date
+             * Format: date
+             */
+            opening_date: string;
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+            /** Transactions Count */
+            transactions_count: number;
+            /** Transactions Sum Cents */
+            transactions_sum_cents: number;
+        };
         /** OverLimit */
         OverLimit: {
             /** Category */
@@ -7290,6 +7324,10 @@ export interface components {
             columns: components["schemas"]["ColumnFormat"][];
             /** Header Fingerprint */
             header_fingerprint: string;
+            /** Sample Types */
+            sample_types: ("text" | "number" | "date" | "empty")[][];
+            /** Date1904 */
+            date1904: boolean;
         };
         /** Task */
         Task: {
@@ -11293,6 +11331,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    opening_preview_api_money_accounts__account_id__opening_preview_get: {
+        parameters: {
+            query: {
+                opening_date: string;
+            };
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningPreviewOut"];
                 };
             };
             /** @description Bad Request */

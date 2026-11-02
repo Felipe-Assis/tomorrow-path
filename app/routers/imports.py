@@ -85,7 +85,7 @@ async def inspect_file(
     except TabularError as error:
         raise api_error(422, error.code, "Não foi possível ler a planilha.") from None
     with closing(get_conn(settings.app_db_path)) as con:
-        matches = profiles.list_profiles(con, inspection.header_fingerprint)
+        matches = profiles.recognize(con, content, inspection)
     return InspectionOut(
         inspection=inspection, profiles=matches, guess_mapping=guess_mapping(inspection)
     )

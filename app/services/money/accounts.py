@@ -6,9 +6,10 @@ ou a data de abertura.
 """
 
 import sqlite3
+from datetime import date
 
 from app.errors import api_error
-from app.models.money import AccountIn, AccountOut, AccountPatch
+from app.models.money import AccountIn, AccountOut, AccountPatch, OpeningPreviewOut
 from app.services.money import now_iso, require_revision
 from core.money.cents import ensure_cents
 
@@ -62,6 +63,34 @@ def create_account(con: sqlite3.Connection, body: AccountIn) -> AccountOut:
     )
     assert cursor.lastrowid is not None
     return get_account(con, cursor.lastrowid)
+
+
+def opening_preview(
+    con: sqlite3.Connection, account_id: int, opening_date: date
+) -> OpeningPreviewOut:
+    """O saldo de abertura vale para o início da data de abertura. Os lançamentos entre a data
+    nova (inclusive) e a antiga (exclusive) já estavam nele: saem do saldo novo, para o saldo
+    atual, que soma todos os lançamentos ativos, continuar o mesmo."""
+    account = get_account(con, account_id)
+    if opening_date >= account.opening_date:
+        raise api_error(
+            422, "abertura_nao_recua", "A data nova precisa ser antes da abertura atual."
+        )
+    count, total = con.execute(
+        "SELECT COUNT(*), COALESCE(SUM(amount_cents), 0) FROM [transaction]"
+        " WHERE account_id = ? AND voided_at IS NULL AND posted_on >= ? AND posted_on < ?",
+        (account_id, opening_date.isoformat(), account.opening_date.isoformat()),
+    ).fetchone()
+    try:
+        suggested = ensure_cents(account.opening_balance_cents - total)
+    except (ValueError, TypeError):
+        raise api_error(422, "out_of_range", "Saldo fora da faixa suportada.") from None
+    return OpeningPreviewOut(
+        opening_date=opening_date,
+        opening_balance_cents=suggested,
+        transactions_count=count,
+        transactions_sum_cents=total,
+    )
 
 
 def update_account(con: sqlite3.Connection, account_id: int, body: AccountPatch) -> AccountOut:

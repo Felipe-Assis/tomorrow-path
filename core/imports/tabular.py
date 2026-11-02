@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from openpyxl import load_workbook
-from openpyxl.utils.datetime import WINDOWS_EPOCH, from_excel
+from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH, from_excel
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from core.imports.normalized import NormalizedRow, normalize_description
@@ -281,6 +281,10 @@ class TabularInspection:
     sample_rows: list[list[str]]
     columns: list[ColumnFormat]
     header_fingerprint: str
+    # A tela converte a amostra para mostrar antes de salvar: texto e número com o mesmo
+    # conteúdo leem diferente, e a série de data depende do calendário do arquivo.
+    sample_types: list[list[Literal["text", "number", "date", "empty"]]]
+    date1904: bool
 
 
 @dataclass(frozen=True)
@@ -306,6 +310,16 @@ def cell_text(value: Cell) -> str:
     if value is None:
         return ""
     return value.isoformat() if isinstance(value, (date, datetime)) else str(value).strip()
+
+
+def cell_type(value: Cell) -> Literal["text", "number", "date", "empty"]:
+    if not cell_text(value):
+        return "empty"
+    if isinstance(value, (date, datetime)):
+        return "date"
+    if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+        return "number"
+    return "text"
 
 
 def file_kind(content: bytes) -> str:
@@ -483,7 +497,7 @@ def inspect(
         config = FileMapping(
             kind="xlsx", encoding=None, delimiter=None, sheet=sheet, header_row=header_row or 0
         )
-    rows, encoding, delimiter, sheets, sheet, _ = load(content, config)
+    rows, encoding, delimiter, sheets, sheet, epoch = load(content, config)
     if not rows:
         raise TabularError("arquivo_invalido")
     if header_row is not None and header_row >= len(rows):
@@ -506,7 +520,36 @@ def inspect(
         [[cell_text(v) for v in r] for r in sample],
         columns,
         fingerprint(headers),
+        [[cell_type(v) for v in r] for r in sample],
+        epoch == MAC_EPOCH,
     )
+
+
+def fingerprints_at(content: bytes, files: list[object]) -> list[str | None]:
+    """Fingerprint do cabeçalho em cada configuração de arquivo (a aba e a linha de perfis salvos).
+
+    Lê o arquivo uma vez por aba, codificação e separador. None quando a configuração não serve
+    para este arquivo (outro tipo, aba ausente, linha depois do fim)."""
+    loaded: dict[tuple[str, str | None, str | None, str | None], list[list[Cell]] | None] = {}
+    result: list[str | None] = []
+    for raw in files:
+        try:
+            file = FileMapping.model_validate(raw)
+        except ValidationError:
+            result.append(None)
+            continue
+        key = (file.kind, file.encoding, file.delimiter, file.sheet)
+        if key not in loaded:
+            try:
+                loaded[key] = load(content, file)[0]
+            except TabularError:
+                loaded[key] = None
+        rows = loaded[key]
+        if rows is None or file.header_row >= len(rows):
+            result.append(None)
+        else:
+            result.append(fingerprint([cell_text(v) for v in rows[file.header_row]]))
+    return result
 
 
 def guess_mapping(inspection: TabularInspection) -> dict[str, object] | None:

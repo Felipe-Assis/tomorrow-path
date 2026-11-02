@@ -3488,6 +3488,128 @@
         }
       }
     },
+    "/api/money/accounts/{account_id}/opening-preview": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Opening Preview",
+        "operationId": "opening_preview_api_money_accounts__account_id__opening_preview_get",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "opening_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Opening Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningPreviewOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/money/categories": {
       "get": {
         "tags": [
@@ -34053,6 +34175,36 @@
         ],
         "title": "OpenPeriodOut"
       },
+      "OpeningPreviewOut": {
+        "properties": {
+          "opening_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Opening Date"
+          },
+          "opening_balance_cents": {
+            "type": "integer",
+            "title": "Opening Balance Cents"
+          },
+          "transactions_count": {
+            "type": "integer",
+            "title": "Transactions Count"
+          },
+          "transactions_sum_cents": {
+            "type": "integer",
+            "title": "Transactions Sum Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opening_date",
+          "opening_balance_cents",
+          "transactions_count",
+          "transactions_sum_cents"
+        ],
+        "title": "OpeningPreviewOut",
+        "description": "Saldo de abertura sugerido para recuar a data de abertura sem mudar o saldo atual."
+      },
       "OverLimit": {
         "properties": {
           "category": {
@@ -38505,6 +38657,26 @@
           "header_fingerprint": {
             "type": "string",
             "title": "Header Fingerprint"
+          },
+          "sample_types": {
+            "items": {
+              "items": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "date",
+                  "empty"
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Sample Types"
+          },
+          "date1904": {
+            "type": "boolean",
+            "title": "Date1904"
           }
         },
         "type": "object",
@@ -38518,7 +38690,9 @@
           "headers",
           "sample_rows",
           "columns",
-          "header_fingerprint"
+          "header_fingerprint",
+          "sample_types",
+          "date1904"
         ],
         "title": "TabularInspection"
       },

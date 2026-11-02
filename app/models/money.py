@@ -95,6 +95,15 @@ class AccountOut(BaseModel):
     revision: int
 
 
+class OpeningPreviewOut(BaseModel):
+    """Saldo de abertura sugerido para recuar a data de abertura sem mudar o saldo atual."""
+
+    opening_date: date
+    opening_balance_cents: int
+    transactions_count: int
+    transactions_sum_cents: int
+
+
 class CategoryIn(Strict):
     name: Name
     type: CategoryType
