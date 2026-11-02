@@ -20,6 +20,23 @@ test("mantém o que não é marcador", () => {
   expect(pastedLines("-5 graus amanhã\n2026 começa bem\n*importante*\n1.5 kg de arroz")).toEqual(["-5 graus amanhã", "2026 começa bem", "*importante*", "1.5 kg de arroz"]);
 });
 
+test("número depois de um marcador é conteúdo, não outro marcador (revisão M1)", () => {
+  expect(pastedLines("- 2. via do boleto\n1. 2. via do RG\n- 12. dezembro: IPVA")).toEqual([
+    "2. via do boleto",
+    "2. via do RG",
+    "12. dezembro: IPVA",
+  ]);
+});
+
+test("tira travessão, caixa marcada e caixa do Keep (revisão B5)", () => {
+  expect(pastedLines("– travessão\n☐ caixa do Keep\n[x] feita\n- [x] feita com hífen")).toEqual([
+    "travessão",
+    "caixa do Keep",
+    "feita",
+    "feita com hífen",
+  ]);
+});
+
 test("linha só com marcador some", () => {
   expect(pastedLines("- Uma\n-\n[ ]\n2. Duas")).toEqual(["Uma", "Duas"]);
 });

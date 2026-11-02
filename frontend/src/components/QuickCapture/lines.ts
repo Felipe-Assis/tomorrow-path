@@ -1,11 +1,12 @@
-// "-", "*", "•", "[ ]" e "1." / "1)" seguidos de espaço; "- [ ]" tira os dois.
-const MARKER = /^(?:[-*•][ \t]+|\[ \][ \t]*|\d{1,3}[.)][ \t]+)/;
+// Marcador de lista no começo da linha: "-", "*", "•", "–", "[ ]", "[x]", "☐" e "1." / "1)" seguidos de espaço.
+const MARKER = /^(?:[-*•–][ \t]+|\[[ xX]\][ \t]*|☐[ \t]*|\d{1,3}[.)][ \t]+)/;
+// Depois de um marcador só pode vir uma caixa de seleção ("- [ ]"); um número ali é conteúdo ("- 2. via do boleto").
+const CHECKBOX = /^(?:\[[ xX]\][ \t]*|☐[ \t]*)/;
 
 function clean(line: string): string {
-  let text = line.trim();
-  for (let i = 0; i < 2; i++) text = text.replace(MARKER, "").trim();
+  const text = line.trim().replace(MARKER, "").trim().replace(CHECKBOX, "").trim();
   // Linha que era só o marcador ("-", "[ ]", "2.") fica vazia.
-  return /^(?:[-*•]|\[ \]|\d{1,3}[.)])$/.test(text) ? "" : text;
+  return /^(?:[-*•–☐]|\[[ xX]\]|\d{1,3}[.)])$/.test(text) ? "" : text;
 }
 
 /** Linhas do texto colado, sem marcadores; null quando há menos de duas (a captura segue com um título só). */
