@@ -31,6 +31,7 @@ import Regras from "../views/Dinheiro/Regras";
 import Limites from "../views/Dinheiro/Limites";
 import Importar from "../views/Dinheiro/Importar";
 import Fatura from "../views/Dinheiro/Fatura";
+import Transferencias from "../views/Dinheiro/Transferencias";
 import "./routes.css";
 
 interface Placeholder {
@@ -193,6 +194,7 @@ export default function AppRoutes() {
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/tempo/agenda" element={<Agenda />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
+      <Route path="/dinheiro/transferencias" element={<Transferencias />} />
       <Route path="/metas" element={<Metas />} />
       <Route path="/metas/:id" element={<MetaDetalhe />} />
       <Route path="/listas/:id" element={<Lista />} />

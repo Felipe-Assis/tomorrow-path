@@ -1,0 +1,8 @@
+/* Dinheiro › Transferências (F-2). Reaproveita a .money-list; aqui só as pontas e a escolha da fatura. */
+.transfer-list > li { align-items: flex-start; }
+.transfer-leg { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; overflow-wrap: anywhere; }
+.transfer-leg__label { color: var(--fg-muted); font-size: var(--step--1); min-width: 4.5rem; }
+.transfer-invoice { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.transfer-invoice legend { padding: 0; margin-bottom: var(--space-1); }
+.transfer-invoice .money-check { min-width: 0; }
+.transfer-invoice .money-check span { overflow-wrap: anywhere; }

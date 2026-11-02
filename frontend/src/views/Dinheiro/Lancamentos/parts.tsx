@@ -3,7 +3,7 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon, type IconName } from "../../../app/Icons";
-import Button from "../../../components/Button";
+import Button, { ButtonLink } from "../../../components/Button";
 import { applyRule, previewRule, useRefreshMoney, useSuggestionStatus, type CategorySuggestion, type RulePreview } from "../api";
 import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
 import { Pill, Sheet, SheetActions } from "../shared";
@@ -154,8 +154,16 @@ export async function saveReview(item: Transaction, categoryId: number | null, s
   return patchJson<Transaction>(`/api/money/transactions/${item.id}`, body);
 }
 
-export function TransactionSheet({ item, categories, accounts, onClose, saved, returnFocus }: {
-  item: Transaction; categories: Category[]; accounts: Account[]; onClose: () => void;
+/** Aviso da F-2: o lançamento aparece numa sugestão de transferência e a confirmação é na outra tela. */
+export function MaybeTransfer() {
+  return <>
+    <p className="notice notice--attention"><Icon name="i-banco" />Este lançamento pode ser uma transferência entre contas suas. Confirme o par em Transferências.</p>
+    <div><ButtonLink to="/dinheiro/transferencias">Ver em Transferências</ButtonLink></div>
+  </>;
+}
+
+export function TransactionSheet({ item, suggested = false, categories, accounts, onClose, saved, returnFocus }: {
+  item: Transaction; suggested?: boolean; categories: Category[]; accounts: Account[]; onClose: () => void;
   saved: (result: Transaction, text: string) => void; returnFocus: { current: (() => HTMLElement | null) | null };
 }) {
   const options = categoryOptions(item, categories);
@@ -189,6 +197,7 @@ export function TransactionSheet({ item, categories, accounts, onClose, saved, r
           {options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select></div>}
       {!linking && <SuggestCategory item={item} onUse={(id) => setCategory(String(id))} />}
+      {suggested && <MaybeTransfer />}
       {item.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias não entra nas saídas nem nas entradas.</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>

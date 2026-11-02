@@ -13,7 +13,9 @@ import Propostas from "../../Propostas";
 import { useAccounts, useCategories, useLimits, useRefreshMoney, useTransactions, useTransactionPages, type RulePreview } from "../api";
 import { ledgerFilters, ledgerSearch, money, shiftMonth, shortDate, transactionsHeadline, type LedgerFilters, type Transaction } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
-import { Amount, categoryOptions, Details, RuleOffer, saveReview, State, SuggestCategory, TransactionSheet, type Offer } from "./parts";
+import { useSuggestedIds } from "../Transferencias/api";
+import { suggestedIds } from "../Transferencias/model";
+import { Amount, categoryOptions, Details, MaybeTransfer, RuleOffer, saveReview, State, SuggestCategory, TransactionSheet, type Offer } from "./parts";
 
 export default function Lancamentos() {
   const location = useLocation();
@@ -30,6 +32,9 @@ export default function Lancamentos() {
     account_id: filters.accountId, category_id: filters.categoryId,
   });
   const everything = useTransactions({ month, limit: 1, offset: 0 });
+  // Aviso de transferência (F-2): sem a leitura, a tela segue sem o aviso.
+  const transferHints = useSuggestedIds();
+  const suggested = suggestedIds(transferHints.data ?? []);
   const refresh = useRefreshMoney();
   const [done, setDone] = useState<Set<number>>(new Set());
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
@@ -153,7 +158,7 @@ export default function Lancamentos() {
                   {pendingCount > 1 && <Button variant="ghost" onClick={skip}>Pular por agora</Button>}
                 </div>
               </div>
-              {current.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias é revisada quando o par está confirmado.</p>}
+              {suggested.has(current.id) ? <MaybeTransfer /> : current.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias é revisada quando o par está confirmado.</p>}
               {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
             </> : <>
               <h3 className="review__title" ref={queueTitle} tabIndex={-1}>{`Nenhum lançamento de ${label.name} para revisar.`}</h3>
@@ -187,7 +192,8 @@ export default function Lancamentos() {
             <tbody>{rows.map((item) => <tr key={item.id}>
               <td className="ledger__date">{shortDate(item.posted_on)}</td>
               <td className="ledger__item"><div className="ledger__desc">{item.description_original}</div>
-                <Details item={item} category={names.get(item.category_id ?? 0)} account={accountNames.get(item.account_id)} /></td>
+                <Details item={item} category={names.get(item.category_id ?? 0)} account={accountNames.get(item.account_id)} />
+                {suggested.has(item.id) && <span className="ledger__meta"><span><Icon name="i-banco" /> Pode ser transferência entre contas suas</span></span>}</td>
               <td className="ledger__state"><State item={item} /></td>
               <td className="ledger__num"><Amount item={item} /></td>
               <td className="ledger__action"><Button variant="ghost" aria-label={`${item.review_state === "pendente" ? "Revisar" : "Editar"} ${item.description_original}`}
@@ -198,7 +204,7 @@ export default function Lancamentos() {
         </section>
       </>}
     </div>
-    {editing && categories.data && accounts.data && <TransactionSheet item={editing} categories={categories.data} accounts={accounts.data} returnFocus={returnFocus} onClose={() => setEditing(null)}
+    {editing && categories.data && accounts.data && <TransactionSheet item={editing} suggested={suggested.has(editing.id)} categories={categories.data} accounts={accounts.data} returnFocus={returnFocus} onClose={() => setEditing(null)}
       saved={(result, text) => {
         setDone((previous) => { const next = new Set(previous); next.delete(result.id); return next; });
         setStatus(text);
