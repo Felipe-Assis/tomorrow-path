@@ -9,7 +9,7 @@
     "build": "powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1",
     "dist": "npm run build && electron-builder --win",
     "smoke": "electron . --smoke smoke.json",
-    "test": "node --test"
+    "test": "node --test tests/*.test.js"
   },
   "devDependencies": {
     "electron": "45.2.0",
