@@ -4902,6 +4902,16 @@ export interface components {
              * @enum {unknown}
              */
             encoding?: "utf-8" | "utf-8-sig" | "cp1252" | null;
+            /**
+             * Header Row
+             * @default 0
+             */
+            header_row: number;
+            /**
+             * Native Date Columns
+             * @default []
+             */
+            native_date_columns: number[];
         };
         /** InitialCostIn */
         InitialCostIn: {
@@ -5651,6 +5661,16 @@ export interface components {
              * @enum {unknown}
              */
             encoding?: "utf-8" | "utf-8-sig" | "cp1252" | null;
+            /**
+             * Header Row
+             * @default 0
+             */
+            header_row: number;
+            /**
+             * Native Date Columns
+             * @default []
+             */
+            native_date_columns: number[];
             /** Payload Sha256 */
             payload_sha256?: string | null;
         };

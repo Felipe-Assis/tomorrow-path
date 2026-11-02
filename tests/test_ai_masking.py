@@ -1,29 +1,31 @@
 """Amostras inteiramente sintéticas; identificadores não pertencem a pessoas."""
 
+from itertools import product
+
 import pytest
 
 from core.ai.masking import mask_cells, mask_text
-from tests.ai_adversarial_cases import CASES
+from tests.ai_adversarial_cases import ADJACENT, CASES
 
 
 @pytest.mark.parametrize(
     "text,marker",
     [
-        ("111.222.333-44", "CPF"),
-        ("11222333000144", "CNPJ"),
-        ("11.222.333/0001-44", "CNPJ"),
-        ("9876 5432 1098 7654", "CARTAO"),
-        ("9876543210987654", "CARTAO"),
-        ("**** 1234", "CARTAO"),
-        ("9876 **** **** 1234", "CARTAO"),
-        ("987654******1234", "CARTAO"),
-        ("1234-5", "CONTA"),
-        ("ag 1234 cc 12345-6", "CONTA"),
-        ("conta 1234", "CONTA"),
-        ("123e4567-e89b-42d3-a456-426614174000", "PIX"),
+        ("111.222.333-44", "NUMERO"),
+        ("11222333000144", "NUMERO"),
+        ("11.222.333/0001-44", "NUMERO"),
+        ("9876 5432 1098 7654", "NUMERO"),
+        ("9876543210987654", "NUMERO"),
+        ("**** 1234", "NUMERO"),
+        ("9876 **** **** 1234", "NUMERO"),
+        ("987654******1234", "NUMERO"),
+        ("1234-5", "NUMERO"),
+        ("ag 1234 cc 12345-6", "NUMERO"),
+        ("conta 1234", "NUMERO"),
+        ("123e4567-e89b-42d3-a456-426614174000", "NUMERO"),
         ("pessoa@example.test", "EMAIL"),
-        ("(21) 98888-7777", "TELEFONE"),
-        ("+55 21 98888-7777", "TELEFONE"),
+        ("(21) 98888-7777", "NUMERO"),
+        ("tel +55 21 98888-7777", "NUMERO"),
         ("referencia 12345678", "NUMERO"),
     ],
     ids=[
@@ -103,7 +105,7 @@ def test_batch_stable_names_and_no_reverse_table():
 @pytest.mark.parametrize(
     "text",
     [
-        "+5521988887777",
+        "tel +5521988887777",
         "PIX NOME-SINTETICO",
         "PIX NOME A. SINTETICO",
         "AGÊNCIA 1234 CONTA 123456,7",
@@ -119,11 +121,11 @@ def test_identifier_boundaries(text):
 
 @pytest.mark.parametrize(
     "phone",
-    ["+55 21 98888-7777", "+5521988887777", "(21)988887777", "21 98888 7777"],
+    ["tel +55 21 98888-7777", "tel +5521988887777", "(21)988887777", "21 98888 7777"],
     ids=["international", "compact", "local", "spaces"],
 )
 def test_whole_phone_replaced(phone):
-    assert mask_text(phone) == "[TELEFONE]"
+    assert mask_text(phone).removeprefix("tel ") == "[NUMERO]"
 
 
 @pytest.mark.parametrize(
@@ -166,24 +168,71 @@ def test_prefix_requires_whole_word(text):
 
 @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
 def test_review_identifiers_never_survive(case, text, identifiers):
-    masked = mask_text(text + " R$ 12,34 02/11/2026")
+    masked = mask_text(text + " 03/10/2026 -14,56")
+    assert masked.endswith(" 03/10/2026 -14,56")
     for identifier in identifiers:
-        assert identifier not in masked
-    assert "R$ 12,34" in masked
-    assert "02/11/2026" in masked
+        assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
 
 
 def test_generated_pix_marker_is_opaque_and_does_not_create_person():
     uuid = "123e4567-e89b-42d3-a456-426614174000"
-    assert mask_text(uuid) == "[PIX]"
+    assert mask_text(uuid) == "[NUMERO]"
     masked, stats = mask_cells([[uuid, "PIX NOME SINTETICO"]])
-    assert masked == [["[PIX]", "PIX [PESSOA_1]"]]
-    assert stats == {"PIX": 1, "PESSOA": 1}
+    assert masked == [["[NUMERO]", "PIX [PESSOA_1]"]]
+    assert stats == {"NUMERO": 1, "PESSOA": 1}
 
 
 def test_names_share_pseudonym_across_identifier_and_date_tokens():
     masked, stats = mask_cells(
         [["PIX NOME SINTETICO", "TED 02/11 NOME SINTETICO", "PIX 111.222.333-44 NOME SINTETICO"]]
     )
-    assert masked == [["PIX [PESSOA_1]", "TED 02/11 [PESSOA_1]", "PIX [CPF] [PESSOA_1]"]]
-    assert stats == {"PESSOA": 3, "CPF": 1}
+    assert masked == [["PIX [PESSOA_1]", "TED 02/11 [PESSOA_1]", "PIX [NUMERO] [PESSOA_1]"]]
+    assert stats == {"PESSOA": 3, "NUMERO": 1}
+
+
+@pytest.mark.parametrize(
+    "label", ["CPF", "CNPJ", "conta", "agência", "Pix", "chave", "cartão", "telefone", "tel"]
+)
+def test_identifier_label_overrides_money(label):
+    assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+
+
+@pytest.mark.parametrize(
+    "value", ["123456", "12,3", "1.234", "R$ 123.456.789", "-12345678901", "US$ -1,234.56"]
+)
+def test_single_money_allowlist(value):
+    assert mask_text(value) == value
+
+
+@pytest.mark.parametrize(
+    "value", ["111.22 2333.44", "12,34 56,78", "123 456", "abc123", "1234567", "99/99/2026"]
+)
+def test_unproven_numeric_span_is_masked(value):
+    assert mask_text(value) == "[NUMERO]"
+
+
+@pytest.mark.parametrize("value", ["R$ 38,00 R$ 1.234,56", "-12,34 +56,78", "Data: 03/10/2026."])
+def test_explicit_money_spans_and_date_sentence(value):
+    assert mask_text(value) == value
+
+
+@pytest.mark.parametrize("text,expected", ADJACENT, ids=["cpf", "cnpj", "unsigned"])
+def test_document_ends_before_date_and_money(text, expected):
+    assert mask_text(text) == expected
+
+
+@pytest.mark.parametrize("text", ["12/31/2026", "31-12-2026", "31.12.2026", "29/02"])
+def test_contract_date_formats(text):
+    assert mask_text(text) == text
+
+
+@pytest.mark.parametrize("value", ["1234 -5", "12,34 +56,78", "1234 R$ 56,78"])
+def test_numeric_run_requires_a_mark_on_every_amount(value):
+    assert mask_text(value) == "[NUMERO]"
+
+
+def test_numeric_span_handles_combinations_of_loose_separators():
+    for separators in product((" ", ".", "-", "/", " . ", " - ", " / ", " - / "), repeat=3):
+        value = "111" + separators[0] + "222" + separators[1] + "333" + separators[2] + "44"
+        assert mask_text(value) == "[NUMERO]"
+        assert mask_text("CPF: " + value + " 14,56 03/10/2026") == "CPF: [NUMERO] 14,56 03/10/2026"

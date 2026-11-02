@@ -30912,6 +30912,24 @@
               null
             ],
             "title": "Encoding"
+          },
+          "header_row": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Header Row",
+            "default": 0
+          },
+          "native_date_columns": {
+            "items": {
+              "type": "integer",
+              "maximum": 63.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Native Date Columns",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -33391,6 +33409,24 @@
               null
             ],
             "title": "Encoding"
+          },
+          "header_row": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Header Row",
+            "default": 0
+          },
+          "native_date_columns": {
+            "items": {
+              "type": "integer",
+              "maximum": 63.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Native Date Columns",
+            "default": []
           },
           "payload_sha256": {
             "anyOf": [

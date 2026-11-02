@@ -28,7 +28,24 @@
       "decimal": ",",
       "sign": "natural",
       "ignore_rows_containing": []
-    }
+    },
+    "rows": [
+      {
+        "date": "2026-11-02",
+        "amount_cents": -1234,
+        "description": "PIX NOME SINTETICO"
+      },
+      {
+        "date": "2026-11-03",
+        "amount_cents": -4567,
+        "description": "LOJA EXEMPLO"
+      },
+      {
+        "date": "2026-11-04",
+        "amount_cents": 10000,
+        "description": "ENTRADA EXEMPLO"
+      }
+    ]
   },
   {
     "id": "cartao",
@@ -59,7 +76,24 @@
       "decimal": ",",
       "sign": "invertido",
       "ignore_rows_containing": []
-    }
+    },
+    "rows": [
+      {
+        "date": "2026-11-02",
+        "amount_cents": -1234,
+        "description": "LOJA EXEMPLO"
+      },
+      {
+        "date": "2026-11-03",
+        "amount_cents": -4567,
+        "description": "MERCADO EXEMPLO"
+      },
+      {
+        "date": "2026-11-04",
+        "amount_cents": 1234,
+        "description": "ESTORNO EXEMPLO"
+      }
+    ]
   },
   {
     "id": "debitos-creditos",
@@ -90,7 +124,24 @@
       "decimal": ".",
       "sign": "debit_credit",
       "ignore_rows_containing": []
-    }
+    },
+    "rows": [
+      {
+        "date": "2026-11-02",
+        "amount_cents": -1234,
+        "description": "COMPRA EXEMPLO"
+      },
+      {
+        "date": "2026-11-03",
+        "amount_cents": 10000,
+        "description": "ENTRADA EXEMPLO"
+      },
+      {
+        "date": "2026-11-04",
+        "amount_cents": -4567,
+        "description": "COMPRA SINTETICA"
+      }
+    ]
   },
   {
     "id": "planilha",
@@ -117,10 +168,75 @@
         "original_amount": null,
         "original_currency": null
       },
-      "date_format": "aaaa-mm-dd",
+      "date_format": "data_excel",
       "decimal": ".",
       "sign": "natural",
       "ignore_rows_containing": []
-    }
+    },
+    "rows": [
+      {
+        "date": "2026-11-02",
+        "amount_cents": -1200,
+        "description": "COMPRA EXEMPLO"
+      },
+      {
+        "date": "2026-11-03",
+        "amount_cents": 10000,
+        "description": "ENTRADA EXEMPLO"
+      },
+      {
+        "date": "2026-11-04",
+        "amount_cents": -4500,
+        "description": "PIX NOME SINTETICO"
+      }
+    ]
+  },
+  {
+    "id": "metadados",
+    "file": "metadados.csv",
+    "mapping": {
+      "version": 1,
+      "file": {
+        "kind": "csv",
+        "encoding": "utf-8",
+        "delimiter": ";",
+        "sheet": null,
+        "header_row": 2
+      },
+      "columns": {
+        "date": "Data",
+        "description": [
+          "Descrição"
+        ],
+        "amount": "Valor",
+        "debit": null,
+        "credit": null,
+        "installment": null,
+        "category": null,
+        "original_amount": null,
+        "original_currency": null
+      },
+      "date_format": "dd/mm/aaaa",
+      "decimal": ",",
+      "sign": "natural",
+      "ignore_rows_containing": []
+    },
+    "rows": [
+      {
+        "date": "2026-11-02",
+        "amount_cents": -1234,
+        "description": "PIX NOME SINTETICO"
+      },
+      {
+        "date": "2026-11-03",
+        "amount_cents": -4567,
+        "description": "LOJA EXEMPLO"
+      },
+      {
+        "date": "2026-11-04",
+        "amount_cents": 10000,
+        "description": "ENTRADA EXEMPLO"
+      }
+    ]
   }
 ]

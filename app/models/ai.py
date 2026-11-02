@@ -45,6 +45,10 @@ class ImportSample(Strict):
     rows: Annotated[list[Annotated[list[Cell], Field(max_length=64)]], Field(max_length=30)]
     delimiter: Literal[";", ",", "\t", "|", None] = None
     encoding: Literal["utf-8", "utf-8-sig", "cp1252", None] = None
+    header_row: Annotated[StrictInt, Field(ge=0, le=200)] = 0
+    native_date_columns: Annotated[
+        list[Annotated[StrictInt, Field(ge=0, le=63)]], Field(max_length=64)
+    ] = []
 
 
 class MappingSend(ImportSample):

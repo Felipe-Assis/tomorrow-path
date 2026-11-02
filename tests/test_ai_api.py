@@ -15,7 +15,7 @@ from app.routers.ai_import import get_client
 from app.routers.ai_settings import get_clock, get_env_path
 from app.services.ai.openai_client import OpenAIClient
 from core.integrations.secrets import Secrets
-from tests.ai_adversarial_cases import CASES
+from tests.ai_adversarial_cases import ADJACENT, CASES, CONTROLS
 from tests.test_ai_client import completion
 from tests.test_ai_mapping import SAMPLE, mapping
 from tests.test_money_api import HEADERS
@@ -71,6 +71,7 @@ def test_review_masking_from_preview_through_transport_and_record(
     client, transport, db_path, case, text, identifiers, location
 ):
     enable(client)
+    text += " 03/10/2026 -14,56"
     sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
     if location == "header":
         sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
@@ -87,12 +88,64 @@ def test_review_masking_from_preview_through_transport_and_record(
     with closing(get_conn(db_path)) as con:
         stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
     assert payload["payload_text"] == sent == stored
-    for identifier in identifiers:
-        assert identifier not in payload["payload_text"]
-        assert identifier not in transport[0].content.decode()
-        assert identifier not in stored
-    assert "02/11/2026" in stored
-    assert "-12,34" in stored
+    for content in (payload["payload_text"], sent, stored):
+        data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+        cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+        assert "03/10/2026 -14,56" in cell
+        masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+            assert identifier not in masked_identifier
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [(t, t) for t in CONTROLS] + ADJACENT,
+    ids=[f"control-{i}" for i in range(len(CONTROLS) + len(ADJACENT))],
+)
+@pytest.mark.parametrize("location", ["header", "cell"])
+def test_review_controls_survive_all_boundaries(
+    client, transport, db_path, text, expected, location
+):
+    enable(client)
+    sample = {**SAMPLE, "rows": [[text]], "headers": [text]}
+    prior = req(client, "POST", IMPORT + "/preview", sample).json()
+    result = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
+    )
+    assert result.status_code == 200
+    sent = json.loads(transport[0].content)["messages"][0]["content"]
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+    for content in (prior["payload_text"], sent, stored):
+        data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+        assert (data["headers"][0] if location == "header" else data["rows"][0][0]) == expected
+
+
+@pytest.mark.parametrize(
+    "filename", ["metadados.csv", "planilha.xlsx"], ids=["metadata", "native-date"]
+)
+def test_inspection_metadata_reaches_preview_transport_and_record(
+    client, transport, db_path, filename
+):
+    from scripts.ai_eval_mapping import FIXTURES, load_sample
+
+    enable(client)
+    sample = load_sample(FIXTURES / filename)
+    prior = req(client, "POST", IMPORT + "/preview", sample).json()
+    response = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
+    )
+    assert response.status_code == 200
+    sent = json.loads(transport[0].content)["messages"][0]["content"]
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+    assert prior["payload_text"] == sent == stored
+    data = json.loads(sent.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+    assert data["header_row"] == sample["header_row"]
+    assert data["native_date_columns"] == sample["native_date_columns"]
+    assert "CLIENTE SINTETICO" not in sent
+    assert "11122233344" not in sent
+    assert data["rows"][0][0] == sample["rows"][0][0]
 
 
 def preview(client):

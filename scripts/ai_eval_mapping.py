@@ -1,20 +1,18 @@
 """Avaliação G16 manual: só fixtures sintéticas; nunca chamada pelo gate."""
 
 import argparse
-import csv
 import json
 import re
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 from keyring.errors import KeyringError
-from openpyxl import load_workbook
 
 from app.services.ai.openai_client import AIError, OpenAIClient
 from app.services.ai.storage import DEFAULT_MODEL
 from core.ai.import_mapping import build_payload, validate_mapping
+from core.imports.tabular import TabularError, inspect, read_tabular
 from core.integrations.secrets import Secrets
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,39 +58,51 @@ def evaluate_mapping(actual: object, expected: dict[str, Any]) -> dict[str, bool
 
 def evaluation_passed(results: Sequence[Mapping[str, bool]]) -> bool:
     return bool(results) and all(
-        result.get(field) is True for result in results for field in ("data", "valor", "sinal")
+        result.get(field) is True
+        for result in results
+        for field in ("data", "valor", "sinal", "leitura")
     )
 
 
-def load_sample(path: Path, expected: dict[str, Any]) -> dict[str, Any]:
-    file = expected["file"]
-    if file["kind"] == "csv":
-        with path.open(encoding=file["encoding"], newline="") as source:
-            rows = list(csv.reader(source, delimiter=file["delimiter"]))
-    else:
-        workbook = load_workbook(path, read_only=True, data_only=True)
-        try:
-            sheet = workbook[file["sheet"]] if file["sheet"] else workbook.worksheets[0]
-            rows = [
-                [
-                    cell.isoformat()[:10]
-                    if isinstance(cell, (date, datetime))
-                    else str(cell)
-                    if cell is not None
-                    else ""
-                    for cell in row
-                ]
-                for row in sheet.iter_rows(values_only=True)
-            ]
-        finally:
-            workbook.close()
-    header = file["header_row"]
+def evaluate_fixture(actual: object, case: dict[str, Any]) -> dict[str, bool]:
+    scores = evaluate_mapping(actual, case["mapping"])
+    scores["leitura"] = False
+    if not isinstance(actual, dict) or not validate_mapping(actual):
+        return scores
+    try:
+        parsed = read_tabular((FIXTURES / case["file"]).read_bytes(), actual)
+        rows = [
+            {
+                "date": row.posted_on.isoformat(),
+                "amount_cents": row.amount_cents,
+                "description": row.description_original,
+            }
+            for row in parsed.rows
+        ]
+        scores["leitura"] = bool(rows) and rows == case["rows"]
+    except (TabularError, ValueError, KeyError, TypeError):
+        pass
+    return scores
+
+
+def load_sample(path: Path) -> dict[str, Any]:
+    # A inspeção local escolhe o cabeçalho sem consultar a resposta esperada.
+    sample = inspect(path.read_bytes())
+    native_dates = [
+        i for i, column in enumerate(sample.columns) if column.date_format == "data_excel"
+    ]
+    rows = [
+        [cell[:10] if i in native_dates else cell for i, cell in enumerate(row)]
+        for row in sample.sample_rows
+    ]
     return {
-        "file_kind": file["kind"],
-        "headers": rows[header],
-        "rows": rows[header + 1 : header + 31],
-        "delimiter": file["delimiter"],
-        "encoding": file["encoding"],
+        "file_kind": sample.kind,
+        "headers": sample.headers,
+        "rows": rows,
+        "delimiter": sample.delimiter,
+        "encoding": sample.encoding,
+        "header_row": sample.header_row,
+        "native_date_columns": native_dates,
     }
 
 
@@ -117,17 +127,16 @@ def main() -> int:
         results = []
         with OpenAIClient() as client:
             for case in cases:
-                expected = case["mapping"]
-                sample = load_sample(FIXTURES / case["file"], expected)
+                sample = load_sample(FIXTURES / case["file"])
                 try:
                     actual = client.suggest(build_payload(**sample), key, args.model).mapping
                 except AIError as error:
                     print(f"{case['id']}: {error.code}")
                     actual = None
-                scores = evaluate_mapping(actual, expected)
+                scores = evaluate_fixture(actual, case)
                 results.append(scores)
                 print(case["id"] + ": " + ", ".join(f"{k}={int(v)}" for k, v in scores.items()))
-        for field in FIELDS:
+        for field in (*FIELDS, "leitura"):
             hits = sum(result[field] for result in results)
             print(f"{field}: {hits}/{len(results)} ({hits * 100 // len(results)}%)")
         passed = evaluation_passed(results)
