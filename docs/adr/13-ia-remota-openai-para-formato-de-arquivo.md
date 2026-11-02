@@ -45,6 +45,12 @@ para LLM local.
 9. **Rede:** destino fixo `https://api.openai.com`, sem redirect, sem proxy do ambiente, cliente com transporte
    injetável; nenhum teste faz rede real.
 
+10. **Avaliação antes de ligar (G16, adaptada em 02/11/2026 pelo orquestrador):** para mapeamento de planilha a
+   unidade é o layout, não o lançamento, e a IA não toca nos valores. O kit `tests/fixtures/ai_eval/` (layouts
+   sintéticos com o mapeamento esperado) e `scripts/ai_eval_mapping.py` substituem os 200 lançamentos da G16. O
+   dono roda o script com a chave real e só liga a função se passar com 100% em data, valor e sinal. Para PDF (I-3)
+   vale o mesmo, com um kit de faturas sintéticas.
+
 ## Consequências
 
 - O mapeamento manual continua sendo o caminho principal; a IA é o atalho quando o dono não quer mapear ou
