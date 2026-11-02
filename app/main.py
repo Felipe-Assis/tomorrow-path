@@ -1,13 +1,13 @@
 # Origem: gaming-room@07eab5c, app/main.py, 2026-10-26;
 # factory sem domínio dos jogos e I/O no lifespan.
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
-from app.db import init_db
+from app.db import get_conn, init_db
 from app.errors import ERROR_RESPONSES, api_error, install_error_handlers
 from app.jobs.band_watch import BandWatch
 from app.jobs.benchmarks import DailyBenchmarks
@@ -18,6 +18,8 @@ from app.jobs.okx_sync import DailyOkx, open_client
 from app.jobs.prices import DailyPrices
 from app.jobs.queue import JobQueue
 from app.routers import goals, goals_fit, goals_portfolio, lists, pauses, time_habits, time_sleep
+from app.routers.ai_import import router as ai_import_router
+from app.routers.ai_settings import router as ai_settings_router
 from app.routers.backups import router as backups_router
 from app.routers.exports import router as exports_router
 from app.routers.health import router
@@ -54,6 +56,7 @@ from app.routers.time_google_tasks import router as time_google_tasks_router
 from app.routers.time_tasks import router as tasks_router
 from app.routers.weather import router as weather_router
 from app.security import LocalOnlyMiddleware
+from app.services.ai.storage import purge_payloads
 from app.services.imports.pluggy import enqueue_if_due as enqueue_pluggy
 from app.settings import Settings
 from core.time.capacity import FUSO
@@ -66,6 +69,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         init_db(config.app_db_path)
+        with closing(get_conn(config.app_db_path)) as con:
+            purge_payloads(con, app.state.ai_now())
         cleanup_logs(config.app_db_path.parent / "logs", datetime.now(FUSO).date())
         jobs = JobQueue(config.app_db_path)
         app.state.jobs = jobs
@@ -103,6 +108,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses=ERROR_RESPONSES,
     )
     app.state.settings = config
+    app.state.ai_previews = {}
+    app.state.ai_now = lambda: datetime.now(UTC)
     install_google(app)
     app.state.okx_client_factory = open_client
     app.state.lastfm_client_factory = open_lastfm
@@ -116,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tailscale_owner=config.tailscale_owner,
     )
     app.include_router(router)
+    app.include_router(ai_settings_router)
+    app.include_router(ai_import_router)
     app.include_router(backups_router)
     app.include_router(exports_router)
     app.include_router(tasks_router)

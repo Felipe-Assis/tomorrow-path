@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tomorrowpath/import-mapping-v1",
+  "title": "Mapeamento de planilha de lançamentos (v1)",
+  "description": "Diz como ler um CSV ou XLSX de lançamentos de uma conta. É o formato do perfil salvo (WP I-1) e da sugestão da IA (WP A-1). O leitor local aplica o mapeamento; a IA só propõe. Colunas são referidas pelo texto exato do cabeçalho, depois de tirar espaços das pontas. Todos os campos são obrigatórios e os opcionais aceitam null, para servir de schema estrito na API da OpenAI.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "file", "columns", "date_format", "decimal", "sign", "ignore_rows_containing"],
+  "properties": {
+    "version": { "const": 1 },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "encoding", "delimiter", "sheet", "header_row"],
+      "properties": {
+        "kind": { "enum": ["csv", "xlsx"], "description": "Pelo conteúdo, nunca pela extensão: XLSX com extensão .xls é xlsx. XLS antigo (BIFF) é recusado." },
+        "encoding": { "enum": ["utf-8", "utf-8-sig", "cp1252", null], "description": "Só CSV. null = detectar." },
+        "delimiter": { "enum": [";", ",", "\t", "|", null], "description": "Só CSV. null = detectar entre ; , e tab." },
+        "sheet": { "type": ["string", "null"], "description": "Só XLSX. null = primeira aba." },
+        "header_row": { "type": "integer", "minimum": 0, "maximum": 200, "description": "Índice, a partir de 0, da linha do cabeçalho. Linhas antes dela são metadados e são ignoradas." }
+      }
+    },
+    "columns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "description", "amount", "debit", "credit", "installment", "category", "original_amount", "original_currency"],
+      "properties": {
+        "date": { "type": "string", "minLength": 1 },
+        "description": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Uma ou mais colunas, unidas por um espaço na ordem dada."
+        },
+        "amount": { "type": ["string", "null"], "description": "Coluna única de valor com sinal. null quando sign = debit_credit." },
+        "debit": { "type": ["string", "null"], "description": "Só com sign = debit_credit." },
+        "credit": { "type": ["string", "null"], "description": "Só com sign = debit_credit." },
+        "installment": { "type": ["string", "null"], "description": "Coluna com 'n/N' ou 'PARC n/N'." },
+        "category": { "type": ["string", "null"], "description": "Categoria da planilha antiga. Só vale se bater com o nome de uma categoria ativa." },
+        "original_amount": { "type": ["string", "null"], "description": "Valor em moeda estrangeira, quando a planilha traz." },
+        "original_currency": { "type": ["string", "null"], "description": "Coluna com o código de três letras da moeda original." }
+      }
+    },
+    "date_format": { "enum": ["dd/mm/aaaa", "dd/mm/aa", "aaaa-mm-dd", "mm/dd/aaaa", "dd-mm-aaaa", "dd.mm.aaaa", "serial_excel", "data_excel"] },
+    "decimal": { "enum": [",", "."], "description": "Separador decimal do valor em texto. Ignorado quando a célula XLSX já é número." },
+    "sign": {
+      "enum": ["natural", "invertido", "debit_credit"],
+      "description": "natural: negativo é saída. invertido: positivo é saída (comum em fatura de cartão). debit_credit: duas colunas sem sinal."
+    },
+    "ignore_rows_containing": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 2, "maxLength": 40 },
+      "description": "Linha cuja descrição contém um destes textos (sem diferenciar caixa) é pulada, ex.: 'SALDO DO DIA'."
+    }
+  }
+}

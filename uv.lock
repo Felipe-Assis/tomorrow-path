@@ -1002,6 +1002,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "jsonschema" },
     { name = "keyring" },
     { name = "mcp" },
     { name = "openpyxl" },
@@ -1015,7 +1016,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx2" },
-    { name = "jsonschema" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "reportlab" },
@@ -1028,6 +1028,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.143,<0.144" },
     { name = "httpx", specifier = ">=0.28,<0.29" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "keyring", specifier = ">=25.7,<26" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "openpyxl", specifier = ">=3.1,<4" },
@@ -1041,7 +1042,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx2", specifier = ">=2.13,<3" },
-    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "mypy", specifier = ">=2.4,<3" },
     { name = "pytest", specifier = ">=9.1,<10" },
     { name = "reportlab", specifier = ">=4,<5" },
