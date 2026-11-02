@@ -1,0 +1,142 @@
+"""Avaliação G16 manual: só fixtures sintéticas; nunca chamada pelo gate."""
+
+import argparse
+import csv
+import json
+import re
+from collections.abc import Mapping, Sequence
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+from keyring.errors import KeyringError
+from openpyxl import load_workbook
+
+from app.services.ai.openai_client import AIError, OpenAIClient
+from app.services.ai.storage import DEFAULT_MODEL
+from core.ai.import_mapping import build_payload, validate_mapping
+from core.integrations.secrets import Secrets
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests/fixtures/ai_eval"
+FIELDS = {
+    "data": ("columns.date", "date_format", "file.header_row"),
+    "valor": ("columns.amount", "columns.debit", "columns.credit", "decimal"),
+    "sinal": ("sign",),
+    **{
+        field: (field,)
+        for field in (
+            "file.kind",
+            "file.encoding",
+            "file.delimiter",
+            "file.sheet",
+            "columns.description",
+            "columns.installment",
+            "columns.category",
+            "columns.original_amount",
+            "columns.original_currency",
+            "ignore_rows_containing",
+        )
+    },
+}
+
+
+def evaluate_mapping(actual: object, expected: dict[str, Any]) -> dict[str, bool]:
+    """Compara colunas e formatos exatos; contrato inválido reprova todos os campos."""
+    if not isinstance(actual, dict) or not validate_mapping(actual):
+        return dict.fromkeys(FIELDS, False)
+
+    def value(mapping: dict[str, Any], path: str) -> Any:
+        result: Any = mapping
+        for key in path.split("."):
+            result = result[key]
+        return result
+
+    return {
+        field: all(value(actual, path) == value(expected, path) for path in paths)
+        for field, paths in FIELDS.items()
+    }
+
+
+def evaluation_passed(results: Sequence[Mapping[str, bool]]) -> bool:
+    return bool(results) and all(
+        result.get(field) is True for result in results for field in ("data", "valor", "sinal")
+    )
+
+
+def load_sample(path: Path, expected: dict[str, Any]) -> dict[str, Any]:
+    file = expected["file"]
+    if file["kind"] == "csv":
+        with path.open(encoding=file["encoding"], newline="") as source:
+            rows = list(csv.reader(source, delimiter=file["delimiter"]))
+    else:
+        workbook = load_workbook(path, read_only=True, data_only=True)
+        try:
+            sheet = workbook[file["sheet"]] if file["sheet"] else workbook.worksheets[0]
+            rows = [
+                [
+                    cell.isoformat()[:10]
+                    if isinstance(cell, (date, datetime))
+                    else str(cell)
+                    if cell is not None
+                    else ""
+                    for cell in row
+                ]
+                for row in sheet.iter_rows(values_only=True)
+            ]
+        finally:
+            workbook.close()
+    header = file["header_row"]
+    return {
+        "file_kind": file["kind"],
+        "headers": rows[header],
+        "rows": rows[header + 1 : header + 31],
+        "delimiter": file["delimiter"],
+        "encoding": file["encoding"],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    args = parser.parse_args()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.:-]{1,63}", args.model):
+        parser.error("modelo inválido")
+    print(f"Avaliação manual G16 — modelo {args.model}; destino OpenAI, EUA.")
+    print("Envia apenas as fixtures sintéticas mascaradas. Não altera ajustes nem dados do app.")
+    try:
+        key = Secrets().get("openai.api_key")
+        if not key:
+            print(
+                "ia_sem_chave: guarde a chave no cofre antes de avaliar; mantenha a IA desligada."
+            )
+            return 1
+        cases = json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
+        if not cases:
+            raise ValueError("Avaliação sem casos.")
+        results = []
+        with OpenAIClient() as client:
+            for case in cases:
+                expected = case["mapping"]
+                sample = load_sample(FIXTURES / case["file"], expected)
+                try:
+                    actual = client.suggest(build_payload(**sample), key, args.model).mapping
+                except AIError as error:
+                    print(f"{case['id']}: {error.code}")
+                    actual = None
+                scores = evaluate_mapping(actual, expected)
+                results.append(scores)
+                print(case["id"] + ": " + ", ".join(f"{k}={int(v)}" for k, v in scores.items()))
+        for field in FIELDS:
+            hits = sum(result[field] for result in results)
+            print(f"{field}: {hits}/{len(results)} ({hits * 100 // len(results)}%)")
+        passed = evaluation_passed(results)
+        print("PASSOU" if passed else "REPROVOU — mantenha a IA desligada.")
+        return 0 if passed else 1
+    except (KeyringError, OSError, ValueError, KeyError, TypeError):
+        print("Não foi possível concluir a avaliação; mantenha a IA desligada.")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

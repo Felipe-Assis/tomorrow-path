@@ -15,6 +15,7 @@ from app.routers.ai_import import get_client
 from app.routers.ai_settings import get_clock, get_env_path
 from app.services.ai.openai_client import OpenAIClient
 from core.integrations.secrets import Secrets
+from tests.ai_adversarial_cases import CASES
 from tests.test_ai_client import completion
 from tests.test_ai_mapping import SAMPLE, mapping
 from tests.test_money_api import HEADERS
@@ -62,6 +63,36 @@ def enable(client):
         req(client, "PATCH", SETTINGS, {"enabled": True, "expected_revision": revision}).status_code
         == 200
     )
+
+
+@pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+@pytest.mark.parametrize("location", ["header", "cell"])
+def test_review_masking_from_preview_through_transport_and_record(
+    client, transport, db_path, case, text, identifiers, location
+):
+    enable(client)
+    sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+    if location == "header":
+        sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+    prior = req(client, "POST", IMPORT + "/preview", sample)
+    assert prior.status_code == 200
+    assert transport == []
+    payload = prior.json()
+    result = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+    )
+    assert result.status_code == 200
+    assert len(transport) == 1
+    sent = json.loads(transport[0].content)["messages"][0]["content"]
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+    assert payload["payload_text"] == sent == stored
+    for identifier in identifiers:
+        assert identifier not in payload["payload_text"]
+        assert identifier not in transport[0].content.decode()
+        assert identifier not in stored
+    assert "02/11/2026" in stored
+    assert "-12,34" in stored
 
 
 def preview(client):

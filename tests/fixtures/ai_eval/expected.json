@@ -1,0 +1,126 @@
+[
+  {
+    "id": "conta",
+    "file": "conta.csv",
+    "mapping": {
+      "version": 1,
+      "file": {
+        "kind": "csv",
+        "encoding": "utf-8",
+        "delimiter": ";",
+        "sheet": null,
+        "header_row": 0
+      },
+      "columns": {
+        "date": "Data",
+        "description": [
+          "Descrição"
+        ],
+        "amount": "Valor",
+        "debit": null,
+        "credit": null,
+        "installment": null,
+        "category": null,
+        "original_amount": null,
+        "original_currency": null
+      },
+      "date_format": "dd/mm/aaaa",
+      "decimal": ",",
+      "sign": "natural",
+      "ignore_rows_containing": []
+    }
+  },
+  {
+    "id": "cartao",
+    "file": "cartao.csv",
+    "mapping": {
+      "version": 1,
+      "file": {
+        "kind": "csv",
+        "encoding": "utf-8",
+        "delimiter": ";",
+        "sheet": null,
+        "header_row": 0
+      },
+      "columns": {
+        "date": "Data compra",
+        "description": [
+          "Estabelecimento"
+        ],
+        "amount": "Saída positiva / estorno negativo",
+        "debit": null,
+        "credit": null,
+        "installment": null,
+        "category": null,
+        "original_amount": null,
+        "original_currency": null
+      },
+      "date_format": "dd/mm/aa",
+      "decimal": ",",
+      "sign": "invertido",
+      "ignore_rows_containing": []
+    }
+  },
+  {
+    "id": "debitos-creditos",
+    "file": "debitos-creditos.csv",
+    "mapping": {
+      "version": 1,
+      "file": {
+        "kind": "csv",
+        "encoding": "utf-8",
+        "delimiter": ";",
+        "sheet": null,
+        "header_row": 0
+      },
+      "columns": {
+        "date": "Data",
+        "description": [
+          "Descrição"
+        ],
+        "amount": null,
+        "debit": "Débito",
+        "credit": "Crédito",
+        "installment": null,
+        "category": null,
+        "original_amount": null,
+        "original_currency": null
+      },
+      "date_format": "aaaa-mm-dd",
+      "decimal": ".",
+      "sign": "debit_credit",
+      "ignore_rows_containing": []
+    }
+  },
+  {
+    "id": "planilha",
+    "file": "planilha.xlsx",
+    "mapping": {
+      "version": 1,
+      "file": {
+        "kind": "xlsx",
+        "encoding": null,
+        "delimiter": null,
+        "sheet": null,
+        "header_row": 0
+      },
+      "columns": {
+        "date": "Data",
+        "description": [
+          "Histórico"
+        ],
+        "amount": "Valor",
+        "debit": null,
+        "credit": null,
+        "installment": null,
+        "category": null,
+        "original_amount": null,
+        "original_currency": null
+      },
+      "date_format": "aaaa-mm-dd",
+      "decimal": ".",
+      "sign": "natural",
+      "ignore_rows_containing": []
+    }
+  }
+]

@@ -3,6 +3,7 @@
 import pytest
 
 from core.ai.masking import mask_cells, mask_text
+from tests.ai_adversarial_cases import CASES
 
 
 @pytest.mark.parametrize(
@@ -161,3 +162,28 @@ def test_name_punctuation_cannot_bypass_masking(text):
 )
 def test_prefix_requires_whole_word(text):
     assert mask_text(text) == text
+
+
+@pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+def test_review_identifiers_never_survive(case, text, identifiers):
+    masked = mask_text(text + " R$ 12,34 02/11/2026")
+    for identifier in identifiers:
+        assert identifier not in masked
+    assert "R$ 12,34" in masked
+    assert "02/11/2026" in masked
+
+
+def test_generated_pix_marker_is_opaque_and_does_not_create_person():
+    uuid = "123e4567-e89b-42d3-a456-426614174000"
+    assert mask_text(uuid) == "[PIX]"
+    masked, stats = mask_cells([[uuid, "PIX NOME SINTETICO"]])
+    assert masked == [["[PIX]", "PIX [PESSOA_1]"]]
+    assert stats == {"PIX": 1, "PESSOA": 1}
+
+
+def test_names_share_pseudonym_across_identifier_and_date_tokens():
+    masked, stats = mask_cells(
+        [["PIX NOME SINTETICO", "TED 02/11 NOME SINTETICO", "PIX 111.222.333-44 NOME SINTETICO"]]
+    )
+    assert masked == [["PIX [PESSOA_1]", "TED 02/11 [PESSOA_1]", "PIX [CPF] [PESSOA_1]"]]
+    assert stats == {"PESSOA": 3, "CPF": 1}
