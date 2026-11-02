@@ -111,6 +111,8 @@ def test_card_payment_first_suggests_current_account(client, db_path, monkeypatc
             "out_transaction_id": None,
             "in_transaction_id": incoming["id"],
             "reason": "pagamento_fatura",
+            "out_leg": None,
+            "in_leg": incoming,
         }
     ]
     assert client.get("/api/money/transfer-suggestions").json() == response.json()

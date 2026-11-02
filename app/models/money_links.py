@@ -74,6 +74,13 @@ class TransferOut(BaseModel):
     revision: int
 
 
+class TransferView(TransferOut):
+    """Transferência com as pontas, para a tela mostrar e desfazer sem outra leitura."""
+
+    out_leg: TransactionOut | None = None
+    in_leg: TransactionOut | None = None
+
+
 class TransferSuggestion(BaseModel):
     from_account_id: int
     to_account_id: int
@@ -81,6 +88,9 @@ class TransferSuggestion(BaseModel):
     out_transaction_id: int | None
     in_transaction_id: int | None
     reason: Literal["par", "investimento", "pagamento_fatura"]
+    # Data, descrição e revisão das pontas: o POST exige leg_revisions.
+    out_leg: TransactionOut | None = None
+    in_leg: TransactionOut | None = None
 
 
 class InvoiceOut(BaseModel):

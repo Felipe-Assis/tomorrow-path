@@ -1165,7 +1165,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Listed */
+        get: operations["listed_api_money_transfers_get"];
         put?: never;
         /** Confirm */
         post: operations["confirm_api_money_transfers_post"];
@@ -7730,6 +7731,42 @@ export interface components {
              * @enum {string}
              */
             reason: "par" | "investimento" | "pagamento_fatura";
+            out_leg?: components["schemas"]["TransactionOut"] | null;
+            in_leg?: components["schemas"]["TransactionOut"] | null;
+        };
+        /**
+         * TransferView
+         * @description Transferência com as pontas, para a tela mostrar e desfazer sem outra leitura.
+         */
+        TransferView: {
+            /** Id */
+            id: number;
+            /** From Account Id */
+            from_account_id: number;
+            /** To Account Id */
+            to_account_id: number;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Out Transaction Id */
+            out_transaction_id: number | null;
+            /** In Transaction Id */
+            in_transaction_id: number | null;
+            /** Invoice Id */
+            invoice_id: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "propria" | "pagamento_fatura";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "proposta" | "confirmada";
+            /** Revision */
+            revision: number;
+            out_leg?: components["schemas"]["TransactionOut"] | null;
+            in_leg?: components["schemas"]["TransactionOut"] | null;
         };
         /** UndoIn */
         UndoIn: {
@@ -15957,6 +15994,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransferSuggestion"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listed_api_money_transfers_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferView"][];
                 };
             };
             /** @description Bad Request */

@@ -5,7 +5,8 @@ import sqlite3
 import unicodedata
 
 from app.errors import api_error
-from app.models.money_links import TransferIn, TransferOut, TransferSuggestion
+from app.models.money import TransactionOut
+from app.models.money_links import TransferIn, TransferOut, TransferSuggestion, TransferView
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
 
@@ -87,7 +88,48 @@ def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[Transf
                     )
                 )
             )
-    return result[offset:stop]
+    page = result[offset:stop]
+    legs = _legs(con, [s.out_transaction_id for s in page] + [s.in_transaction_id for s in page])
+    return [
+        s.model_copy(
+            update={
+                "out_leg": legs.get(s.out_transaction_id),
+                "in_leg": legs.get(s.in_transaction_id),
+            }
+        )
+        for s in page
+    ]
+
+
+def _legs(con: sqlite3.Connection, ids: list[int | None]) -> dict[int | None, TransactionOut]:
+    wanted = sorted({i for i in ids if i is not None})
+    if not wanted:
+        return {}
+    marks = ",".join("?" * len(wanted))
+    rows = con.execute(f"SELECT * FROM [transaction] WHERE id IN ({marks})", wanted)
+    return {row["id"]: TransactionOut.model_validate(dict(row)) for row in rows}
+
+
+def list_transfers(con: sqlite3.Connection, limit: int, offset: int) -> list[TransferView]:
+    rows = [
+        dict(row)
+        for row in con.execute(
+            "SELECT * FROM transfer ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset)
+        )
+    ]
+    legs = _legs(
+        con, [r["out_transaction_id"] for r in rows] + [r["in_transaction_id"] for r in rows]
+    )
+    return [
+        TransferView.model_validate(
+            {
+                **r,
+                "out_leg": legs.get(r["out_transaction_id"]),
+                "in_leg": legs.get(r["in_transaction_id"]),
+            }
+        )
+        for r in rows
+    ]
 
 
 def confirm(con: sqlite3.Connection, body: TransferIn) -> TransferOut:
