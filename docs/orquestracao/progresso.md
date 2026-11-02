@@ -105,5 +105,5 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | G-1 | 2 | Áreas da vida | Opus | Opus (aprovado, 5 baixos) | integrado |
 | G-2 | 2 | Google Agenda no Cabe e no MCP | Sol; correção Sol xhigh | Astra (1 alto: títulos; corrigido tirando o título do MCP) | integrado |
 | I-1b | 2 | Carga histórica: categorias, sobreposição, lote revisado (backend) | — | — | a fazer |
-| C-3 | 2 | Colar várias tarefas na captura | — | — | a fazer |
+| C-3 | 2 | Colar várias tarefas na captura | Opus; correção do médio pelo orquestrador | Opus (1 médio corrigido, 8 baixos) | integrado |
 | D-3 | 3 | Docs atualizados | — | — | a fazer |
