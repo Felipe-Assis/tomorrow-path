@@ -58,7 +58,7 @@ function Sheet({ id, label, sheet }: { id: string; label: string; sheet: SheetPr
 function Batch({ batch, busy, onUndo }: { batch: RoutineBatch; busy: boolean; onUndo: () => void }) {
   const created = when(batch.created_at);
   return (
-    <li className="routine-batch" id={`carga-${batch.id}`}>
+    <li className="routine-batch" id={`carga-${batch.id}`} tabIndex={-1}>
       <div className="routine-batch__body">
         <p className="routine-batch__when">Carga de {created.day} às {created.time}</p>
         <p className="routine-batch__counts">{batchLine(batch) || "Nenhum item novo"}</p>
@@ -136,7 +136,11 @@ export default function Rotina() {
   const undo = useMutation({
     mutationFn: (batch: RoutineBatch) => del<unknown>(`/api/routine-import/batches/${batch.id}`),
     onMutate: () => { setNotice(""); setUndoError(null); },
-    onSuccess: () => { setNotice("Carga desfeita."); void client.invalidateQueries(); },
+    onSuccess: (_, batch) => {
+      // O "Desfazer carga" vira a pílula "Desfeita em…"; o foco fica na própria carga, não cai no body.
+      document.getElementById(`carga-${batch.id}`)?.focus();
+      setNotice("Carga desfeita."); void client.invalidateQueries();
+    },
     onError: (failure) => {
       if (failure instanceof ApiError && failure.code === "lote_alterado") setUndoError({ text: undoConflict(failure.message), changed: true });
       else setUndoError({ text: failure instanceof ApiError ? failure.message : "Não foi possível desfazer a carga. Tente de novo.", changed: false });

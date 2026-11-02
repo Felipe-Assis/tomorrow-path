@@ -36,8 +36,10 @@ function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onN
   if (step.kind === "close") action = <ButtonLink variant="primary" to="/hoje/encerrar">Encerrar o dia</ButtonLink>;
   if (step.kind === "closed") action = <ButtonLink to="/hoje/encerrar">Ver o encerramento</ButtonLink>;
   // Hoje não tem estado vazio com "Importe…"; o link do Começar só aparece enquanto o banco não tem nada.
-  const firstUse = useFirstUse(view.tasks.length === 0 && view.carried.length === 0);
-  if (firstUse.data) action = <>{action}<StartLink /></>;
+  // Desligar a consulta não limpa o `true` do cache; por isso a condição entra também no teste.
+  const noTasks = view.tasks.length === 0 && view.carried.length === 0;
+  const firstUse = useFirstUse(noTasks);
+  if (noTasks && firstUse.data) action = <>{action}<StartLink /></>;
   return (
     <section className="next-step" aria-labelledby="h-proximo">
       <div className="next-step__body">

@@ -98,6 +98,37 @@ test("estados vazios e Ajustes levam a /comecar", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Ver como começar" })).toHaveAttribute("href", "/comecar");
 });
 
+test("no Hoje, o link do Começar some quando a primeira tarefa entra, sem recarregar", async ({ page }) => {
+  await empty(page);
+  // O dia e a criação ficam na página: o banco do e2e é dividido com os outros testes.
+  const tasks: Record<string, unknown>[] = [];
+  await page.route((url) => url.pathname === "/api/rituals/today", async (route) => {
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...body, events: [], tasks, carried: [], close_state: null, margin_offer: false } });
+  });
+  await page.route((url) => url.pathname === "/api/time/tasks", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON();
+    const created = {
+      id: 9001, title: body.title, estimate_min: body.estimate_min, area_id: null, area_name: null, planned_on: today, due_on: null,
+      state: "aberta", done_at: null, revision: 1, client_id: body.client_id,
+    };
+    tasks.push(created);
+    await route.fulfill({ status: 201, json: { ...created, actual_min: null, created_at: `${today}T12:00:00Z`, updated_at: `${today}T12:00:00Z`, source: "local" } });
+  });
+  await page.goto("/hoje");
+  const card = page.locator("section[aria-labelledby=h-proximo]");
+  await expect(card.getByRole("link", { name: "Ver como começar" })).toHaveAttribute("href", "/comecar");
+  const title = `Comprar pão ${randomUUID().slice(0, 8)}`;
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("tp:anotar")));
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await dialog.getByLabel("Tarefa", { exact: true }).fill(title);
+  await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText(title).first()).toBeVisible();
+  await expect(card.getByRole("link", { name: "Ver como começar" })).toHaveCount(0);
+});
+
 test("baixar o modelo da planilha", async ({ page }, info) => {
   await page.goto("/comecar/rotina");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tarefas, hábitos e metas entram por planilha.");
@@ -141,8 +172,12 @@ test("carga válida cria, mostra as contagens, aparece em Tarefas e no Hoje e po
 
   await page.goto("/comecar/rotina");
   const batch = page.locator(`#carga-${batchId}`);
-  await batch.getByRole("button", { name: "Desfazer carga" }).click();
+  // Pelo teclado (revisão M1): o botão sai do DOM ao desfazer; o foco fica na própria carga, nunca no body.
+  await batch.getByRole("button", { name: "Desfazer carga" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Carga desfeita." })).toBeVisible();
+  await expect(batch.getByText(/^Desfeita em/)).toBeVisible();
+  await expect(batch).toBeFocused();
   const tasks: { items: { title: string }[] } = await (await page.request.get(`/api/time/tasks?planned_on=${today}&limit=100`)).json();
   expect(tasks.items.map((item) => item.title)).not.toContain(title);
 });
