@@ -30243,6 +30243,45 @@
         ],
         "title": "InvestmentImportPreview"
       },
+      "InvoiceChoice": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "competence_month": {
+            "type": "string",
+            "title": "Competence Month"
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Due On"
+          },
+          "informed_total_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Informed Total Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "competence_month",
+          "due_on",
+          "informed_total_cents"
+        ],
+        "title": "InvoiceChoice",
+        "description": "Fatura que um pagamento pode quitar, para a pessoa conferir ou escolher."
+      },
       "InvoiceCycle": {
         "properties": {
           "account_id": {
@@ -39889,6 +39928,53 @@
         ],
         "title": "TransferIn"
       },
+      "TransferLeg": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "posted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Posted On"
+          },
+          "competence_month": {
+            "type": "string",
+            "title": "Competence Month"
+          },
+          "description_original": {
+            "type": "string",
+            "title": "Description Original"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Amount Cents"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "posted_on",
+          "competence_month",
+          "description_original",
+          "amount_cents",
+          "revision"
+        ],
+        "title": "TransferLeg",
+        "description": "Só o que a tela de transferências mostra e o POST exige: sem metadados de importação."
+      },
       "TransferOut": {
         "properties": {
           "id": {
@@ -40028,7 +40114,7 @@
           "out_leg": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TransactionOut"
+                "$ref": "#/components/schemas/TransferLeg"
               },
               {
                 "type": "null"
@@ -40038,12 +40124,24 @@
           "in_leg": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TransactionOut"
+                "$ref": "#/components/schemas/TransferLeg"
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "ambiguous": {
+            "type": "boolean",
+            "title": "Ambiguous",
+            "default": false
+          },
+          "invoice_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceChoice"
+            },
+            "type": "array",
+            "title": "Invoice Candidates"
           }
         },
         "type": "object",
@@ -40133,7 +40231,7 @@
           "out_leg": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TransactionOut"
+                "$ref": "#/components/schemas/TransferLeg"
               },
               {
                 "type": "null"
@@ -40143,7 +40241,7 @@
           "in_leg": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TransactionOut"
+                "$ref": "#/components/schemas/TransferLeg"
               },
               {
                 "type": "null"

@@ -74,11 +74,32 @@ class TransferOut(BaseModel):
     revision: int
 
 
+class TransferLeg(BaseModel):
+    """Só o que a tela de transferências mostra e o POST exige: sem metadados de importação."""
+
+    id: int
+    account_id: int
+    posted_on: date
+    competence_month: str
+    description_original: str
+    amount_cents: Cents
+    revision: int
+
+
 class TransferView(TransferOut):
     """Transferência com as pontas, para a tela mostrar e desfazer sem outra leitura."""
 
-    out_leg: TransactionOut | None = None
-    in_leg: TransactionOut | None = None
+    out_leg: TransferLeg | None = None
+    in_leg: TransferLeg | None = None
+
+
+class InvoiceChoice(BaseModel):
+    """Fatura que um pagamento pode quitar, para a pessoa conferir ou escolher."""
+
+    id: int
+    competence_month: str
+    due_on: date
+    informed_total_cents: Cents | None
 
 
 class TransferSuggestion(BaseModel):
@@ -89,8 +110,13 @@ class TransferSuggestion(BaseModel):
     in_transaction_id: int | None
     reason: Literal["par", "investimento", "pagamento_fatura"]
     # Data, descrição e revisão das pontas: o POST exige leg_revisions.
-    out_leg: TransactionOut | None = None
-    in_leg: TransactionOut | None = None
+    out_leg: TransferLeg | None = None
+    in_leg: TransferLeg | None = None
+    # Alguma ponta está em outra sugestão, contada em todas, antes da paginação.
+    ambiguous: bool = False
+    # Só em pagamento de fatura: faturas do cartão com a competência da ponta ou vencimento a até
+    # 10 dias da data dela.
+    invoice_candidates: list[InvoiceChoice] = Field(default_factory=list)
 
 
 class InvoiceOut(BaseModel):

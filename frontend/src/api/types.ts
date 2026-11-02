@@ -4841,6 +4841,23 @@ export interface components {
              */
             skipped_rows: components["schemas"]["B3Issue"][];
         };
+        /**
+         * InvoiceChoice
+         * @description Fatura que um pagamento pode quitar, para a pessoa conferir ou escolher.
+         */
+        InvoiceChoice: {
+            /** Id */
+            id: number;
+            /** Competence Month */
+            competence_month: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Informed Total Cents */
+            informed_total_cents: number | null;
+        };
         /** InvoiceCycle */
         InvoiceCycle: {
             /** Account Id */
@@ -7685,6 +7702,29 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * TransferLeg
+         * @description Só o que a tela de transferências mostra e o POST exige: sem metadados de importação.
+         */
+        TransferLeg: {
+            /** Id */
+            id: number;
+            /** Account Id */
+            account_id: number;
+            /**
+             * Posted On
+             * Format: date
+             */
+            posted_on: string;
+            /** Competence Month */
+            competence_month: string;
+            /** Description Original */
+            description_original: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Revision */
+            revision: number;
+        };
         /** TransferOut */
         TransferOut: {
             /** Id */
@@ -7731,8 +7771,15 @@ export interface components {
              * @enum {string}
              */
             reason: "par" | "investimento" | "pagamento_fatura";
-            out_leg?: components["schemas"]["TransactionOut"] | null;
-            in_leg?: components["schemas"]["TransactionOut"] | null;
+            out_leg?: components["schemas"]["TransferLeg"] | null;
+            in_leg?: components["schemas"]["TransferLeg"] | null;
+            /**
+             * Ambiguous
+             * @default false
+             */
+            ambiguous: boolean;
+            /** Invoice Candidates */
+            invoice_candidates?: components["schemas"]["InvoiceChoice"][];
         };
         /**
          * TransferView
@@ -7765,8 +7812,8 @@ export interface components {
             state: "proposta" | "confirmada";
             /** Revision */
             revision: number;
-            out_leg?: components["schemas"]["TransactionOut"] | null;
-            in_leg?: components["schemas"]["TransactionOut"] | null;
+            out_leg?: components["schemas"]["TransferLeg"] | null;
+            in_leg?: components["schemas"]["TransferLeg"] | null;
         };
         /** UndoIn */
         UndoIn: {

@@ -1,29 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
-  batchTotal, highConfidence, invoiceCandidates, invoiceLabel, linkError, suggestedIds, suggestionKey, transferBody, transfersHeadline,
-  type Invoice, type Suggestion,
+  batchStopped, batchTotal, confirmText, highConfidence, invoiceLabel, linkError, suggestedIds, suggestionKey, transferBody, transfersHeadline,
+  withoutLegs, type Invoice, type Leg, type Suggestion,
 } from "../src/views/Dinheiro/Transferencias/model";
-import { accounts, transactions, type Transaction } from "../e2e/dinheiro-data";
+import { accounts } from "../e2e/dinheiro-data";
 
 const nb = (text: string) => text.replaceAll("R$ ", "R$ ");
-const leg = (id: number, extra: Partial<Transaction> = {}): Transaction => ({ ...transactions()[0], id, ...extra });
+const leg = (id: number, extra: Partial<Leg> = {}): Leg => ({
+  id, account_id: 2, posted_on: "2026-10-20", competence_month: "2026-10", description_original: "PIX", amount_cents: -50000, revision: 1, ...extra,
+});
 
 function suggestion(extra: Partial<Suggestion> = {}): Suggestion {
   return {
     from_account_id: 2, to_account_id: 3, amount_cents: 50000, out_transaction_id: 21, in_transaction_id: 22, reason: "par",
     out_leg: leg(21, { account_id: 2, amount_cents: -50000, revision: 2 }), in_leg: leg(22, { account_id: 3, amount_cents: 50000, revision: 5 }),
+    ambiguous: false, invoice_candidates: [],
     ...extra,
   };
 }
 
 function invoice(id: number, extra: Partial<Invoice> = {}): Invoice {
-  return {
-    id, account_id: 1, competence_month: "2026-10", closes_on: "2026-10-24", due_on: "2026-11-01",
-    informed_total_cents: 431280, previous_balance_cents: null, informed_adjustments_cents: null, statement_status: "fechada",
-    reconciled_at: null, revision: 3, paid_cents: 0, remaining_cents: 431280, payment_status: "em_aberto",
-    items_total_cents: 431280, old_installments_cents: 0, new_purchases_cents: 431280, other_items_cents: 0, items: [], payments: [],
-    ...extra,
-  };
+  return { id, competence_month: "2026-10", due_on: "2026-11-01", informed_total_cents: 431280, ...extra };
 }
 
 describe("transferências", () => {
@@ -45,15 +42,17 @@ describe("transferências", () => {
     expect([body.kind, body.invoice_id]).toEqual(["pagamento_fatura", 7]);
   });
 
-  it("faturas candidatas: do cartão de destino, mesma competência ou vencimento a até 10 dias", () => {
-    const item = suggestion({ reason: "pagamento_fatura", to_account_id: 1, in_leg: null, in_transaction_id: null,
-      out_leg: leg(21, { account_id: 2, posted_on: "2026-11-01", competence_month: "2026-11" }) });
-    const october = invoice(7);
-    const november = invoice(8, { competence_month: "2026-11", due_on: "2026-12-01" });
-    const otherCard = invoice(9, { account_id: 4, competence_month: "2026-11" });
-    const farAway = invoice(10, { competence_month: "2026-06", due_on: "2026-07-01" });
-    expect(invoiceCandidates(item, [farAway, november, otherCard, october]).map((entry) => entry.id)).toEqual([7, 8]);
-    expect(invoiceCandidates(suggestion(), [october])).toEqual([]);
+  it("o botão do pagamento diz qual fatura ele quita", () => {
+    const payment = suggestion({ reason: "pagamento_fatura", to_account_id: 1 });
+    expect(confirmText(payment, invoice(7))).toBe("Confirmar pagamento da fatura de outubro");
+    expect(confirmText(payment, null)).toBe("Confirmar pagamento");
+    expect(confirmText(suggestion(), null)).toBe("Confirmar transferência");
+  });
+
+  it("confirmada, a sugestão e as que dividem uma ponta com ela saem da lista já lida", () => {
+    const rival = suggestion({ in_transaction_id: 23, in_leg: leg(23) });
+    const other = suggestion({ out_transaction_id: 31, in_transaction_id: 32, out_leg: leg(31), in_leg: leg(32) });
+    expect(withoutLegs([suggestion(), rival, other], suggestion()).map(suggestionKey)).toEqual([suggestionKey(other)]);
   });
 
   it("rótulo da fatura mostra o total impresso para comparar com o pago", () => {
@@ -81,7 +80,7 @@ describe("transferências", () => {
     expect(linkError("month_closed", "desfazer")).toBeNull();
   });
 
-  describe("lote de alta confiança", () => {
+  describe("lote", () => {
     const pair = (out: number, inc: number, outDay: string, inDay: string, extra: Partial<Suggestion> = {}) => suggestion({
       out_transaction_id: out, in_transaction_id: inc,
       out_leg: leg(out, { account_id: 2, amount_cents: -50000, posted_on: outDay }), in_leg: leg(inc, { account_id: 3, amount_cents: 50000, posted_on: inDay }),
@@ -101,10 +100,26 @@ describe("transferências", () => {
     });
 
     it("ponta que aparece em mais de um par deixa os dois de fora", () => {
-      const first = pair(51, 52, "2026-10-10", "2026-10-10");
-      const rival = pair(51, 53, "2026-10-10", "2026-10-11");
+      // O backend conta as pontas em todas as sugestões e marca as duas.
+      const first = pair(51, 52, "2026-10-10", "2026-10-10", { ambiguous: true });
+      const rival = pair(51, 53, "2026-10-10", "2026-10-11", { ambiguous: true });
       const alone = pair(54, 55, "2026-10-10", "2026-10-10");
       expect(highConfidence([first, rival, alone], accounts).map(suggestionKey)).toEqual([suggestionKey(alone)]);
+    });
+
+    it("par que o backend marcou como ambíguo fica de fora mesmo sem a rival na página", () => {
+      // Fronteira da paginação: a outra candidata da ponta só vem na próxima página.
+      const edge = pair(56, 57, "2026-10-10", "2026-10-10", { ambiguous: true });
+      const alone = pair(58, 59, "2026-10-10", "2026-10-10");
+      expect(highConfidence([alone, edge], accounts).map(suggestionKey)).toEqual([suggestionKey(alone)]);
+    });
+
+    it("parada diz quantas entraram e por que a seguinte não entrou, em frases próprias", () => {
+      const motivo = "O mês de outubro de 2026 está fechado. Reabra o mês para mudar.";
+      expect(nb(batchStopped(4, 30, "de Nubank para Itaú", 1400, motivo)))
+        .toBe(nb("4 de 30 confirmadas. A de R$ 14,00, de Nubank para Itaú, não entrou. O mês de outubro de 2026 está fechado. Reabra o mês para mudar."));
+      expect(batchStopped(1, 2, "de A para B", 100, "X.")).toMatch(/^1 de 2 confirmada\. /);
+      expect(batchStopped(0, 2, "de A para B", 100, "X.")).toMatch(/^Nenhuma das 2 foi confirmada\. /);
     });
 
     it("valor diferente entre as pontas fica de fora", () => {

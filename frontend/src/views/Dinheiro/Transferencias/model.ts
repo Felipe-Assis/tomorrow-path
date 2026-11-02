@@ -8,33 +8,19 @@ type S = components["schemas"];
 export type Suggestion = S["TransferSuggestion"];
 export type Transfer = S["TransferView"];
 export type TransferBody = S["TransferIn"];
-export type Invoice = S["InvoiceOut"];
+export type Invoice = S["InvoiceChoice"];
+export type Leg = S["TransferLeg"];
 
 /** Por que o backend sugeriu o par, nas palavras da tela. */
 export const reasonText: Record<Suggestion["reason"], string> = {
   par: "Mesmo valor saiu de uma conta e entrou em outra com até 3 dias de diferença.",
   investimento: "O extrato descreve aplicação, resgate ou remessa para investimento.",
-  pagamento_fatura: "O extrato descreve pagamento de fatura.",
+  pagamento_fatura: "Parece o pagamento da fatura do cartão.",
 };
 
 /** Uma sugestão não tem id: as pontas e as contas a identificam (a mesma ponta pode ter várias contas candidatas). */
 export const suggestionKey = (item: Suggestion) =>
   `${item.out_transaction_id ?? "x"}-${item.in_transaction_id ?? "x"}-${item.from_account_id}-${item.to_account_id}`;
-
-/** A ponta observada que dá data e mês ao pagamento: a saída, se houver; senão, a entrada. */
-const reference = (item: Suggestion) => item.out_leg ?? item.in_leg ?? null;
-
-/** Faturas que podem ser a paga: do cartão de destino, com a competência da ponta ou vencimento a até
- *  10 dias da data dela. Mais de uma candidata vira escolha da pessoa, nunca da tela. */
-export function invoiceCandidates(item: Suggestion, invoices: Invoice[]): Invoice[] {
-  const leg = reference(item);
-  if (item.reason !== "pagamento_fatura" || !leg) return [];
-  const day = Date.parse(leg.posted_on);
-  return invoices
-    .filter((invoice) => invoice.account_id === item.to_account_id
-      && (invoice.competence_month === leg.competence_month || Math.abs(Date.parse(invoice.due_on) - day) <= 10 * 86_400_000))
-    .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.id - b.id);
-}
 
 /** Corpo do POST /transfers com as revisões lidas das pontas; pagamento de fatura leva a fatura escolhida. */
 export function transferBody(item: Suggestion, invoice: Invoice | null): TransferBody {
@@ -53,6 +39,18 @@ export function transferBody(item: Suggestion, invoice: Invoice | null): Transfe
 
 export function monthName(month: string): string {
   return monthLabel(parseMonth(month)!).name;
+}
+
+/** Texto do botão: o pagamento diz a fatura que quita, depois de escolhida. */
+export function confirmText(item: Suggestion, invoice: Invoice | null): string {
+  if (item.reason !== "pagamento_fatura") return "Confirmar transferência";
+  return invoice ? `Confirmar pagamento da fatura de ${monthName(invoice.competence_month)}` : "Confirmar pagamento";
+}
+
+/** Sugestões que sobram depois de confirmar uma: as que dividiam uma ponta com ela também saem. */
+export function withoutLegs(items: Suggestion[], done: Suggestion): Suggestion[] {
+  const taken = new Set([done.out_transaction_id, done.in_transaction_id].filter((id) => id !== null));
+  return items.filter((item) => !taken.has(item.out_transaction_id ?? -1) && !taken.has(item.in_transaction_id ?? -1));
 }
 
 /** "Fatura de outubro · vence 01/11 · total R$ 4.312,80". */
@@ -100,22 +98,24 @@ const DAY = 86_400_000;
 
 /** Sugestões que o lote confirma (pedido do orquestrador, 02/11/2026): par ou investimento com as duas
  *  pontas, mesmo valor nos dois lados, contas ativas da pessoa e até 1 dia entre as datas. Pagamento de
- *  fatura fica fora (pede a fatura). Uma ponta que aparece em mais de uma sugestão é ambígua: as
- *  sugestões dela ficam para a confirmação uma a uma. */
+ *  fatura fica fora (pede a fatura). Ponta que aparece em mais de uma sugestão é ambígua: o backend conta
+ *  em todas as sugestões, antes da paginação, e as dela ficam para a confirmação uma a uma. */
 export function highConfidence(items: Suggestion[], accounts: Account[]): Suggestion[] {
   const active = new Set(accounts.filter((account) => !account.archived_at).map((account) => account.id));
-  const seen = new Map<number, number>();
-  for (const id of [...items.map((item) => item.out_transaction_id), ...items.map((item) => item.in_transaction_id)]) {
-    if (id !== null) seen.set(id, (seen.get(id) ?? 0) + 1);
-  }
   return items.filter((item) => {
     const { out_leg: out, in_leg: incoming } = item;
-    if (item.reason === "pagamento_fatura" || !out || !incoming) return false;
+    if (item.reason === "pagamento_fatura" || item.ambiguous || !out || !incoming) return false;
     if (!active.has(item.from_account_id) || !active.has(item.to_account_id)) return false;
-    if (seen.get(out.id) !== 1 || seen.get(incoming.id) !== 1) return false;
     if (BigInt(out.amount_cents) !== -BigInt(incoming.amount_cents) || BigInt(incoming.amount_cents) !== BigInt(item.amount_cents)) return false;
     return Math.abs(Date.parse(incoming.posted_on) - Date.parse(out.posted_on)) <= DAY;
   });
+}
+
+/** Parada do lote: quantas entraram e, em frase própria, a que não entrou e o motivo. */
+export function batchStopped(confirmed: number, total: number, pair: string, cents: number, reason: string): string {
+  const head = confirmed === 0 ? `Nenhuma das ${total} foi confirmada.`
+    : `${confirmed} de ${total} ${confirmed === 1 ? "confirmada" : "confirmadas"}.`;
+  return `${head} A de ${money(BigInt(cents))}, ${pair}, não entrou. ${reason}`;
 }
 
 export function batchTotal(items: Suggestion[]): bigint {

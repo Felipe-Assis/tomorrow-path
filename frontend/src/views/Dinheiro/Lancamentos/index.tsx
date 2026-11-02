@@ -153,12 +153,13 @@ export default function Lancamentos() {
                     {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select></div>}
                 <SuggestCategory item={current} onUse={(id) => setChoice((previous) => ({ ...previous, [current.id]: String(id) }))} />
+                {/* O aviso de transferência vem antes da ação: a pessoa lê antes de marcar como revisado. */}
+                {suggested.has(current.id) ? <MaybeTransfer /> : current.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias é revisada quando o par está confirmado.</p>}
                 <div className="review__actions">
                   <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void review()}>{busy ? "Salvando…" : "Marcar como revisado"}</Button>
                   {pendingCount > 1 && <Button variant="ghost" onClick={skip}>Pular por agora</Button>}
                 </div>
               </div>
-              {suggested.has(current.id) ? <MaybeTransfer /> : current.kind === "transferencia" && <p className="money-note">Transferência entre contas próprias é revisada quando o par está confirmado.</p>}
               {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
             </> : <>
               <h3 className="review__title" ref={queueTitle} tabIndex={-1}>{`Nenhum lançamento de ${label.name} para revisar.`}</h3>
