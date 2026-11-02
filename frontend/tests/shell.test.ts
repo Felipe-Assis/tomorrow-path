@@ -46,7 +46,7 @@ for (const pattern of [
       expect(html).toContain('aria-labelledby="reading-nome"');
       expect(html).toContain('aria-labelledby="gaming-nome"');
       expect(conteudo(html)).toContain("Sem consulta");
-    } else if (["/metas", "/metas/7", "/listas/7", "/tempo/agenda", "/dinheiro/faturas/7"].includes(path)) {
+    } else if (["/metas", "/metas/7", "/metas/areas", "/listas/7", "/tempo/agenda", "/dinheiro/faturas/7"].includes(path)) {
       // Telas com dados do servidor começam sem número inventado.
       expect(html).toMatch(/role="status"[^>]*>Carregando/);
     } else {

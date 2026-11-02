@@ -7,9 +7,9 @@ from typing import Any
 from app.services.goals import store
 from app.services.goals.fit import pauses_for, progress_at
 from app.services.money.installments import list_installments
+from app.services.rituals.today import agenda_snapshot, cached_agenda
 from app.services.rooms import cached_summary
 from app.services.time.habits import list_habits
-from app.services.time.sleep import today_snapshot
 from core.goals.pace import goal_pace
 from core.reviews.sheets import category_sheet, invoice_sheet, month_sheet, week_sheet
 from core.time.capacity import FUSO
@@ -17,15 +17,29 @@ from mcp_server.privacy import mask_description
 
 
 def day_agenda(conn: sqlite3.Connection, day: date) -> dict[str, Any]:
-    # A agenda Google ainda não está integrada: não representar ausência de cobertura como livre.
-    snapshot = today_snapshot(conn, day)
+    agenda = cached_agenda(conn, day)
+    snapshot = agenda_snapshot(conn, day, agenda)
     capacity = snapshot.capacity.model_dump(mode="json") if snapshot.capacity else None
     return {
         "data": day.isoformat(),
-        "eventos": [],
-        "cobertura_agenda": False,
+        "eventos": [
+            {
+                "inicio": event.start.isoformat(),
+                "fim": event.end.isoformat() if event.end else None,
+                "dia_inteiro": event.all_day,
+                "ocupado": not event.transparent,
+            }
+            for event in agenda.events
+        ],
+        "cobertura_agenda": snapshot.calendar_coverage,
         "capacidade": capacity,
-        "motivo": "agenda ainda não conectada",
+        "motivo": "agenda ainda não conectada"
+        if not agenda.connected
+        else {
+            "ok": "",
+            "atrasada": "agenda desatualizada",
+            "precisa_entrar": "entre de novo na agenda",
+        }[agenda.status],
     }
 
 
