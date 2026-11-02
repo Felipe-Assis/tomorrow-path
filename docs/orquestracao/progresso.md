@@ -101,7 +101,7 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | I-2 | 2 | Tela de importação genérica e Ajustes › IA | — | — | a fazer |
 | I-3 | 2 | PDF de banco sem leitor, com IA | — | — | a fazer |
 | R-2 | 2 | Tela de carga inicial e "Começar" | — | — | a fazer |
-| F-2 | 2 | Transferências entre contas | — | — | a fazer |
+| F-2 | 2 | Transferências entre contas | Opus; correção Opus high | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
 | G-1 | 2 | Áreas da vida | Opus | Opus (aprovado, 5 baixos) | integrado |
 | G-2 | 2 | Google Agenda no Cabe e no MCP | Sol; correção Sol xhigh | Astra (1 alto: títulos; corrigido tirando o título do MCP) | integrado |
 | I-1b | 2 | Carga histórica: categorias, sobreposição, lote revisado (backend) | Sol | Astra (aprovado sem achados) | integrado (migração 44) |
