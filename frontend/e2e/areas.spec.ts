@@ -114,7 +114,7 @@ async function graves(page: Page) {
 
 async function smallTargets(page: Page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("main a[href], main button, main input, main summary")]
+    [...document.querySelectorAll<HTMLElement>("main a[href], main button, main input, main summary, main [tabindex]")]
       .filter((el) => el.checkVisibility() && el.getClientRects().length > 0)
       .map((el) => ({ el, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.width < 44 || box.height < 44)

@@ -136,7 +136,7 @@ export default function Areas() {
         <Button type="submit" variant="primary" disabled={create.isPending}><GoalIcon name="mais" />Criar área</Button>
       </form>
 
-      <p className={message?.error ? "notice notice--attention areas-message" : "areas-message muted"} ref={messageRef} tabIndex={-1} role="status">
+      <p className={message?.error ? "notice notice--attention areas-message" : "areas-message muted"} ref={messageRef} tabIndex={message ? -1 : undefined} role="status">
         {message?.text}
       </p>
 
