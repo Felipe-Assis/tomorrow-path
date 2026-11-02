@@ -21,6 +21,48 @@
       "title": "agenda_do_diaArguments"
     },
     "outputSchema": {
+      "$defs": {
+        "AgendaEvent": {
+          "properties": {
+            "inicio": {
+              "title": "Inicio",
+              "type": "string"
+            },
+            "fim": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fim"
+            },
+            "dia_inteiro": {
+              "title": "Dia Inteiro",
+              "type": "boolean"
+            },
+            "ocupado": {
+              "title": "Ocupado",
+              "type": "boolean"
+            },
+            "titulo": {
+              "title": "Titulo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "inicio",
+            "fim",
+            "dia_inteiro",
+            "ocupado",
+            "titulo"
+          ],
+          "title": "AgendaEvent",
+          "type": "object"
+        }
+      },
       "properties": {
         "data": {
           "title": "Data",
@@ -28,8 +70,7 @@
         },
         "eventos": {
           "items": {
-            "additionalProperties": true,
-            "type": "object"
+            "$ref": "#/$defs/AgendaEvent"
           },
           "title": "Eventos",
           "type": "array"
@@ -822,6 +863,46 @@
     },
     "outputSchema": {
       "$defs": {
+        "AgendaEvent": {
+          "properties": {
+            "inicio": {
+              "title": "Inicio",
+              "type": "string"
+            },
+            "fim": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fim"
+            },
+            "dia_inteiro": {
+              "title": "Dia Inteiro",
+              "type": "boolean"
+            },
+            "ocupado": {
+              "title": "Ocupado",
+              "type": "boolean"
+            },
+            "titulo": {
+              "title": "Titulo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "inicio",
+            "fim",
+            "dia_inteiro",
+            "ocupado",
+            "titulo"
+          ],
+          "title": "AgendaEvent",
+          "type": "object"
+        },
         "Day": {
           "properties": {
             "data": {
@@ -830,8 +911,7 @@
             },
             "eventos": {
               "items": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/$defs/AgendaEvent"
               },
               "title": "Eventos",
               "type": "array"

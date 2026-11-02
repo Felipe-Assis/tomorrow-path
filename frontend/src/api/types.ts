@@ -7087,7 +7087,7 @@ export interface components {
             capacity: components["schemas"]["CapacityOut"] | null;
             /**
              * Calendar Coverage
-             * @description Agenda ainda não integrada ao resumo.
+             * @description Indica se a agenda está conectada e o cache está atualizado.
              * @default false
              */
             calendar_coverage: boolean;
@@ -7139,7 +7139,7 @@ export interface components {
             capacity: components["schemas"]["CapacityOut"] | null;
             /**
              * Calendar Coverage
-             * @description Agenda ainda não integrada ao resumo.
+             * @description Indica se a agenda está conectada e o cache está atualizado.
              * @default false
              */
             calendar_coverage: boolean;

@@ -5,18 +5,19 @@
 
 import sqlite3
 from collections.abc import Sequence
-from datetime import date, datetime
-from typing import Literal
+from datetime import date, datetime, time, timedelta
+from typing import Literal, NamedTuple
 
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.db import write_tx
 from app.models.sleep import TodayOut
 from app.services.money.invoices import get_invoice
+from app.services.time import calendar
 from app.services.time.calendar import CalendarIssue
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
-from core.time.capacity import AllDayEvent, Event
+from core.time.capacity import FUSO, AllDayEvent, Event
 
 
 class AgendaEvent(BaseModel):
@@ -28,6 +29,60 @@ class AgendaEvent(BaseModel):
     transparent: bool = False
     all_day: bool = False
     response: str | None = None
+
+
+class Agenda(NamedTuple):
+    connected: bool
+    events: list[AgendaEvent]
+    status: str = "ok"
+    last_success_at: str | None = None
+    last_error_code: str | None = None
+    calendar_errors: tuple[CalendarIssue, ...] = ()
+
+
+def cached_agenda(con: sqlite3.Connection, day: date) -> Agenda:
+    end = datetime.combine(day + timedelta(days=1), time.min, FUSO)
+    window = today_snapshot(con, day).window
+    if window and window.bed <= window.wake:
+        end = datetime.combine(day + timedelta(days=1), time.fromisoformat(window.bed), FUSO)
+    found = calendar.view(con, day, end.date() + timedelta(days=int(end.time() != time.min)))
+    events = [
+        AgendaEvent(
+            title=e.title,
+            start=e.start or datetime.combine(e.start_date or day, time.min, FUSO),
+            end=e.end
+            if e.start
+            else datetime.combine(e.end_date or day + timedelta(days=1), time.min, FUSO),
+            transparent=not e.busy,
+            all_day=e.start_date is not None,
+            response=e.response,
+        )
+        for e in found.events
+        if e.response != "declined"
+        and (e.start < end if e.start else e.start_date is not None and e.start_date <= day)
+    ]
+    return Agenda(
+        found.connected,
+        events,
+        found.status,
+        found.last_success_at,
+        found.last_error_code,
+        tuple(found.calendar_errors),
+    )
+
+
+def agenda_snapshot(con: sqlite3.Connection, day: date, agenda: Agenda) -> TodayOut:
+    """A mesma capacidade para Hoje, metas e MCP, usando só a agenda recebida."""
+    busy = [
+        AllDayEvent(e.start.date(), e.end.date(), e.transparent)
+        if e.all_day and e.end
+        else Event(e.start, e.end, e.transparent)
+        for e in agenda.events
+        if e.end is None or e.end > e.start
+    ]
+    return today_snapshot(
+        con, day, events=busy, calendar_coverage=agenda.connected and agenda.status == "ok"
+    )
 
 
 class TodayTask(BaseModel):
@@ -149,16 +204,7 @@ def today_view(
     calendar_last_error_code: str | None = None,
     calendar_errors: Sequence[CalendarIssue] = (),
 ) -> TodayView:
-    busy = [
-        AllDayEvent(e.start.date(), e.end.date(), e.transparent)
-        if e.all_day and e.end
-        else Event(e.start, e.end, e.transparent)
-        for e in events
-        if e.end is None or e.end > e.start
-    ]
-    snapshot = today_snapshot(
-        con, day, events=busy, calendar_coverage=calendar_connected and calendar_status == "ok"
-    )
+    snapshot = agenda_snapshot(con, day, Agenda(calendar_connected, list(events), calendar_status))
     close = con.execute("SELECT state FROM day_close WHERE local_date=?", (day.isoformat(),))
     close_row = close.fetchone()
     return TodayView(
