@@ -102,6 +102,6 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | I-3 | 2 | PDF de banco sem leitor, com IA | — | — | a fazer |
 | R-2 | 2 | Tela de carga inicial e "Começar" | — | — | a fazer |
 | F-2 | 2 | Transferências entre contas | — | — | a fazer |
-| G-1 | 2 | Áreas da vida | — | — | a fazer |
+| G-1 | 2 | Áreas da vida | Opus | Opus (aprovado, 5 baixos) | integrado |
 | G-2 | 2 | Google Agenda no Cabe e no MCP | — | — | a fazer |
 | D-3 | 3 | Docs atualizados | — | — | a fazer |
