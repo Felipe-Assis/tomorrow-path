@@ -4,7 +4,8 @@ const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeI
 const fs = require("node:fs");
 const path = require("node:path");
 const { Backend, PORTS, dataDir, logDir, get } = require("./backend");
-const { startNotifier, localDay } = require("./notifications");
+const { startNotifier } = require("./notifications");
+const { createCaptureHost, isAppPage } = require("./capture-core");
 
 const APP_URL = `http://127.0.0.1:${PORTS.pc}`;
 const CAPTURE_SHORTCUT = "Control+Alt+T";
@@ -14,7 +15,6 @@ const stateFile = path.join(app.getPath("userData"), "window-state.json");
 const backend = new Backend({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, repoRoot });
 let win = null;
 let tray = null;
-let captureWin = null;
 let quitting = false;
 // --smoke <arquivo>: abre, esconde, confere as portas, sai e grava o resultado (teste do pacote).
 const smokeIndex = process.argv.indexOf("--smoke");
@@ -107,41 +107,50 @@ function createTray() {
   tray.on("click", showWindow);
 }
 
-function openCapture() {
-  if (captureWin && !captureWin.isDestroyed()) {
-    captureWin.focus();
-    return;
-  }
-  captureWin = new BrowserWindow({
-    width: 460,
-    height: 110,
-    frame: false,
-    resizable: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
-  });
-  captureWin.on("blur", () => captureWin && !captureWin.isDestroyed() && captureWin.close());
-  void captureWin.loadFile(path.join(__dirname, "capture.html"));
-}
-
-// A captura grava pelo processo principal, com os cabeçalhos que o backend exige nas mudanças.
-ipcMain.handle("capture:send", async (_event, title) => {
-  if (typeof title !== "string" || !title.trim() || title.length > 200) {
-    return { ok: false, message: "Título vazio ou longo demais." };
-  }
-  try {
+// Cada janela de captura tem o seu estado em capture-core; aqui só entram o Electron e o fetch.
+const captureHost = createCaptureHost({
+  createWindow: ({ onBlur }) => {
+    const captureWin = new BrowserWindow({
+      width: 460,
+      height: 150,
+      frame: false,
+      resizable: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
+    });
+    // Perder o foco só esconde; Esc ou salvar fecham de vez e descartam o rascunho.
+    captureWin.on("blur", onBlur);
+    void captureWin.loadFile(path.join(__dirname, "capture.html"));
+    return captureWin;
+  },
+  // A captura grava pelo processo principal, com os cabeçalhos que o backend exige nas mudanças.
+  post: async (request) => {
     const res = await fetch(`${APP_URL}/api/time/tasks`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: APP_URL, "X-TomorrowPath": "1" },
-      body: JSON.stringify({ title: title.trim(), planned_on: localDay() }),
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(15000), // sem resposta vira "não respondeu" e o campo volta a ficar editável
     });
-    return res.ok ? { ok: true } : { ok: false, message: `O app recusou (${res.status}).` };
-  } catch {
-    return { ok: false, message: "O app não respondeu." };
-  }
+    return res.status;
+  },
+  onSaved: notifyTasksChanged,
 });
-ipcMain.on("capture:close", () => captureWin && !captureWin.isDestroyed() && captureWin.close());
+
+function openCapture() {
+  captureHost.open();
+}
+
+// Avisa a janela principal para recarregar as tarefas, se ela estiver no app.
+function notifyTasksChanged() {
+  if (!win || win.isDestroyed() || !isAppPage(win.webContents.getURL(), APP_URL)) return;
+  void win.webContents
+    .executeJavaScript('window.dispatchEvent(new Event("tp:tarefas-mudaram"))')
+    .catch(() => {});
+}
+
+ipcMain.handle("capture:send", (event, title) => captureHost.send(event.sender, title));
+ipcMain.on("capture:close", (event) => captureHost.close(event.sender));
 
 async function boot() {
   try {
