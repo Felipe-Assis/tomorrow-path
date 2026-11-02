@@ -15,7 +15,7 @@ from app.routers.ai_import import get_client
 from app.routers.ai_settings import get_clock, get_env_path
 from app.services.ai.openai_client import OpenAIClient
 from core.integrations.secrets import Secrets
-from tests.ai_adversarial_cases import ADJACENT, CASES, CONTROLS
+from tests.ai_adversarial_cases import ADJACENT, CASES, CONTROLS, R3_EXPECTED
 from tests.test_ai_client import completion
 from tests.test_ai_mapping import SAMPLE, mapping
 from tests.test_money_api import HEADERS
@@ -99,8 +99,9 @@ def test_review_masking_from_preview_through_transport_and_record(
 
 @pytest.mark.parametrize(
     "text,expected",
-    [(t, t) for t in CONTROLS] + ADJACENT,
-    ids=[f"control-{i}" for i in range(len(CONTROLS) + len(ADJACENT))],
+    [(t, t) for t in CONTROLS] + ADJACENT + [(t, e) for _, t, e in R3_EXPECTED],
+    ids=[f"control-{i}" for i in range(len(CONTROLS) + len(ADJACENT))]
+    + [case[0] for case in R3_EXPECTED],
 )
 @pytest.mark.parametrize("location", ["header", "cell"])
 def test_review_controls_survive_all_boundaries(

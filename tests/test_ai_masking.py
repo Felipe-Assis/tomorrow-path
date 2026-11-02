@@ -1,11 +1,13 @@
 """Amostras inteiramente sintéticas; identificadores não pertencem a pessoas."""
 
+import re
+import unicodedata
 from itertools import product
 
 import pytest
 
 from core.ai.masking import mask_cells, mask_text
-from tests.ai_adversarial_cases import ADJACENT, CASES
+from tests.ai_adversarial_cases import ADJACENT, CASES, R3_EXPECTED
 
 
 @pytest.mark.parametrize(
@@ -236,3 +238,35 @@ def test_numeric_span_handles_combinations_of_loose_separators():
         value = "111" + separators[0] + "222" + separators[1] + "333" + separators[2] + "44"
         assert mask_text(value) == "[NUMERO]"
         assert mask_text("CPF: " + value + " 14,56 03/10/2026") == "CPF: [NUMERO] 14,56 03/10/2026"
+
+
+@pytest.mark.parametrize("case,text,expected", R3_EXPECTED, ids=[case[0] for case in R3_EXPECTED])
+def test_third_review_url_and_financial_boundaries(case, text, expected):
+    assert mask_text(text) == expected
+
+
+def test_unicode_separators_never_expose_identifier_digits():
+    separators = [
+        chr(codepoint)
+        for codepoint in range(0x110000)
+        if unicodedata.category(chr(codepoint)) in {"Cf", "Pd", "Zs", "Zl", "Zp"}
+    ] + ["\u2212", "\t", "\n"]
+    identifiers = [
+        ("", ("111", "222", "333", "44")),
+        ("CNPJ: ", ("11", "222", "333", "0001", "44")),
+        ("", ("9876", "5432", "1098", "7654")),
+        ("Tel: ", ("21", "98888", "7777")),
+        ("Conta: ", ("12345", "6")),
+    ]
+    for separator, (label, groups), padding in product(separators, identifiers, ("", " ")):
+        value = label + (padding + separator + padding).join(groups)
+        masked = mask_text(value)
+        digits = "".join(groups)
+        assert not any(digits[i : i + 4] in masked for i in range(len(digits) - 3)), ascii(value)
+        assert not re.search(r"\d", masked), ascii(value)
+
+
+def test_normalized_names_keep_batch_pseudonyms_stable():
+    masked, stats = mask_cells([["PIX amélia çorrea", "pi\u200bx ame\u0301lia c\u0327orrea"]])
+    assert masked == [["PIX [PESSOA_1]", "pix [PESSOA_1]"]]
+    assert stats == {"PESSOA": 2}

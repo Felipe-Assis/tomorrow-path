@@ -81,3 +81,67 @@ CASES += [
     ("loose-slashes", "11 / 222 / 333 / 0001 / 44", ("11", "222", "333", "0001", "44")),
     ("loose-mixed", "111. 222 / 333 - 44", ("111", "222", "333", "44")),
 ]
+
+# R3: todos estes casos percorrem célula/cabeçalho, prévia, transporte e registro.
+CASES += [
+    (f"r3-sep-{i}", sep.join(("111", "222", "333", "44")), ("111", "222", "333", "44"))
+    for i, sep in enumerate(
+        (" \u2011 ", " \u2013 ", " \u2212 ", " \u200b ", "\u2009", "\u00a0", "\u202f", "\ufeff")
+    )
+]
+CASES += [
+    ("r3-cpf-label", "CPF: 111 \u2013 222 \u2013 333 \u2013 44", ("111", "222", "333", "44")),
+    ("r3-transfer-nfd", "transfere\u0302ncia amélia çorrea", ("amélia", "çorrea")),
+    ("r3-agency-nfd", "age\u0302ncia: 4321", ("4321",)),
+    ("r3-pix-zw", "pi\u200bx amélia çorrea", ("amélia", "çorrea")),
+    ("r3-pix-mn", "p\u0338i\u034fx amélia çorrea", ("amélia", "çorrea")),
+    ("r3-agency-mn", "a\u0338gência: 4321", ("4321",)),
+    ("r3-agency-accent", "ÁGÉNCÍA: 4321", ("4321",)),
+    ("r3-pix-accent", "PÍX amélia çorrea", ("amélia", "çorrea")),
+    ("r3-cpf-cf", "C\u200eP\ufeffF: 11122233344", ("11122233344",)),
+    ("r3-cpf-wide", "ＣＰＦ: １１１２２２３３３４４", ("11122233344", "１１１")),
+    (
+        "r3-card-wide",
+        "９８７６ ５４３２.１０９８ ７６５４",
+        ("9876", "5432", "1098", "7654", "９８７６"),
+    ),
+    ("r3-phone-zw", "Ｔｅｌ: 98888 \u200b 7777", ("98888", "7777")),
+    ("r3-account-dash", "C/C: 12345 \u2212 X", ("12345",)),
+    ("r3-cnpj-dash", "CNPJ: 11 \u2011 222.33 \u2013 30001 \u2212 44", ("11", "222", "30001", "44")),
+    ("r3-mail-cf", "joao/conta@exam\u200bple.test", ("joao", "conta", "example")),
+]
+
+R3_EXPECTED = [
+    (f"r3-url-{i}", url, "[URL]")
+    for i, url in enumerate(
+        (
+            "https://banco.example.test/extrato?token=segredoSinteticoAlfa",
+            "https://banco.example.test/recibo/segredoSinteticoAlfa",
+            "https://banco.example.test/extrato?token=abc123def",
+            "WWW.banco.example.test/recibo/segredoSinteticoAlfa",
+            "banco.example.test/recibo/segredoSinteticoAlfa",
+            "custom://usuario:senha@banco.example.test/caminho",
+            "https://banco.example.test/recibo/segredoSinteticoAlfa,",
+            "https\u200b://banco.example.test/extrato?token=segredoSinteticoAlfa",
+            "www.banco.example.test?token=segredoSinteticoAlfa",
+            "custom://segredoSinteticoAlfa",
+            "banco.example.test./recibo/segredoSinteticoAlfa",
+            "banco.x/recibo/segredoSinteticoAlfa",
+        )
+    )
+]
+R3_EXPECTED += [
+    (f"r3-punct-{i}-{j}", text + punct, text + punct)
+    for i, text in enumerate(
+        ("Data: 02/11/2026", "Valor: R$ -12,34", "Data: 2026-11-02", "US$ +1,234.56")
+    )
+    for j, punct in enumerate((",", ";", ".", ":", "!", "?"))
+]
+R3_EXPECTED += [
+    ("r3-adjacent", "CPF: 11122233344 R$ 12,34.", "CPF: [NUMERO] R$ 12,34."),
+    ("r3-spaces", "R$\u00a0-12,34 US$\u202f+56.78", "R$ -12,34 US$ +56.78"),
+    ("r3-minus", "R$ \u221212,34", "R$ -12,34"),
+    ("r3-words", "CAFÉ pi\u200bxel LOJA a\u0338zul", "CAFÉ pixel LOJA a\u0338zul"),
+    ("r3-bad-money", "R$ 12345678,901.", "[NUMERO]."),
+    ("r3-url-currency", "R$ www.example.test", "R$ [URL]"),
+]

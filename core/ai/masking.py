@@ -1,9 +1,11 @@
 """Lista de permissão por trecho; pseudônimos e nomes ficam somente em memória."""
 
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
+from itertools import groupby
 
 _MONEY = re.compile(
     r"(?:R\$|US\$)?\s*[+-]?\s*(?:"
@@ -17,7 +19,6 @@ _PREFIXES = {
     "doc",
     "pag",
     "transf",
-    "transferência",
     "transferencia",
     "enviado",
     "recebido",
@@ -27,13 +28,11 @@ _LABELS = {
     "cnpj",
     "conta",
     "ag",
-    "agência",
     "agencia",
     "cc",
     "c/c",
     "pix",
     "chave",
-    "cartão",
     "cartao",
     "telefone",
     "tel",
@@ -47,6 +46,47 @@ _DATE_FORMATS = [
     (r"[0-9]{2}-[0-9]{2}-[0-9]{4}", "%d-%m-%Y"),
     (r"[0-9]{2}\.[0-9]{2}\.[0-9]{4}", "%d.%m.%Y"),
 ]
+
+
+def _label_key(value: str) -> str:
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFKD", value.casefold())
+        if unicodedata.category(c) != "Mn"
+    )
+
+
+def _normalize_text(line: str) -> str:
+    normalized = []
+    for char in unicodedata.normalize("NFKC", line):
+        category = unicodedata.category(char)
+        if category == "Cf":
+            continue
+        if category == "Pd" or char == "\u2212":
+            char = "-"
+        elif category == "Zs":
+            char = " "
+        normalized.append(char)
+    result = []
+    for is_word, chars in groupby(
+        normalized, key=lambda c: c.isalpha() or unicodedata.category(c) == "Mn"
+    ):
+        word = "".join(chars)
+        # Marcas restantes não podem dividir um rótulo; outras palavras mantêm seus acentos.
+        if is_word and _label_key(word) in _PREFIXES | _LABELS:
+            word = "".join(c for c in word if unicodedata.category(c) != "Mn")
+        result.append(word)
+    return "".join(result)
+
+
+def _is_url(value: str) -> bool:
+    if "://" in value or value.casefold().startswith("www."):
+        return True
+    if "." not in value or "/" not in value:
+        return False
+    domains = re.finditer(r"[\w-]+(?:\.[\w-]+)+\.?(?::[0-9]+)?/", value)
+    # Um CNPJ também tem pontos e barra, mas não contém letras no domínio.
+    return any(any(c.isalpha() for c in domain[0]) for domain in domains)
 
 
 def _is_date(value: str) -> bool:
@@ -78,6 +118,9 @@ def _tokens(line: str) -> list[tuple[str, str]]:
         if value.isspace():
             result.append(("SPACE", value))
             continue
+        if _is_url(value):
+            result.append(("URL", value))
+            continue
         # O token inteiro com @ é opaco, inclusive barra e apóstrofo no nome.
         if "@" in value:
             result.append(("EMAIL", value))
@@ -85,32 +128,39 @@ def _tokens(line: str) -> list[tuple[str, str]]:
         if value in ("R$", "US$", "+", "-"):
             while index + 1 < len(atoms) and atoms[index].isspace():
                 following = atoms[index + 1]
+                if _is_url(following):
+                    break
                 value += atoms[index] + following
                 index += 2
                 if following not in ("+", "-"):
                     break
         if "@" in value:
             result.append(("EMAIL", value))
-        elif _is_date(value.rstrip(".")):
-            result.append(("DATE", value.rstrip(".")))
-            if value.endswith("."):
-                result.append(("PUNCT", "."))
-        elif _MONEY.fullmatch(value) and not (value.isdigit() and len(value) > 6):
-            result.append(("MONEY", value))
-        elif any(c.isdigit() for c in value) or set(value) <= {"*", "•"}:
-            result.append(("NUMERO", value))
-        elif value.casefold().rstrip(":.") == "c/c":
+            continue
+        number = value.rstrip(",;.:!?")
+        punctuation = value[len(number) :]
+        if _is_date(number):
+            result.append(("DATE", number))
+        elif _MONEY.fullmatch(number) and not (number.isdigit() and len(number) > 6):
+            result.append(("MONEY", number))
+        elif any(c.isdigit() for c in number) or (number and set(number) <= {"*", "•"}):
+            result.append(("NUMERO", number))
+        elif _label_key(value).rstrip(":.") == "c/c":
             result.append(("LABEL", value))
+            continue
         else:
             # Somente palavras de letras e pontuação estrutural atravessam esta fronteira.
             for part in re.findall(r"[^\W\d_]+|[^\w]+|_", value, re.UNICODE):
-                if part.casefold() in _PREFIXES:
+                if _label_key(part) in _PREFIXES:
                     kind = "PREFIX"
-                elif part.casefold() in _LABELS:
+                elif _label_key(part) in _LABELS:
                     kind = "LABEL"
                 else:
                     kind = "WORD" if part.isalpha() else "PUNCT"
                 result.append((kind, part))
+            continue
+        if punctuation:
+            result.append(("PUNCT", punctuation))
     return result
 
 
@@ -121,6 +171,7 @@ class _Batch:
         self.stats: Counter[str] = Counter()
 
     def text(self, line: str) -> str:
+        line = _normalize_text(line)
         tokens = _tokens(line)
         output: list[tuple[str, str]] = []
         label = ""
@@ -129,8 +180,8 @@ class _Batch:
             kind, value = tokens[index]
             if kind in ("PREFIX", "LABEL"):
                 label = (
-                    value.casefold().rstrip(":.")
-                    if value.casefold().rstrip(":.") in _LABELS
+                    _label_key(value).rstrip(":.")
+                    if _label_key(value).rstrip(":.") in _LABELS
                     else ""
                 )
             elif kind in ("WORD", "DATE"):
@@ -171,8 +222,8 @@ class _Batch:
                 label = ""
                 index = end
                 continue
-            if kind == "EMAIL":
-                output.append((kind, "[EMAIL]"))
+            if kind in ("EMAIL", "URL"):
+                output.append((kind, f"[{kind}]"))
                 self.stats[kind] += 1
                 label = ""
             else:
@@ -196,7 +247,7 @@ class _Batch:
                 )
                 # Um rótulo só deixa de fazer parte do nome quando aponta um identificador.
                 if part_kind == "WORD" or (
-                    part_kind == "LABEL" and following_kind not in ("NUMERO", "EMAIL")
+                    part_kind == "LABEL" and following_kind not in ("NUMERO", "EMAIL", "URL")
                 ):
                     positions.append(i)
             if positions:
