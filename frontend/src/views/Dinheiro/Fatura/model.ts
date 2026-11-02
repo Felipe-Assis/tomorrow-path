@@ -9,11 +9,15 @@ export type Invoice = S["InvoiceOut"];
 export type Installment = S["InstallmentOut"];
 export type Purchase = S["PurchaseOut"];
 
-/** Total impresso menos lançamentos, saldo anterior e ajustes; sem total impresso não há diferença. */
-export function invoiceDifference(invoice: Invoice): number | null {
+/** Total impresso menos lançamentos, saldo anterior e ajustes; sem total impresso não há diferença.
+ *  Em BigInt: cada operando cabe no inteiro seguro, mas a conta do meio pode não caber e perder centavo. */
+export function invoiceDifference(invoice: Invoice): bigint | null {
   if (invoice.informed_total_cents === null) return null;
-  return invoice.informed_total_cents - invoice.items_total_cents - (invoice.previous_balance_cents ?? 0) - (invoice.informed_adjustments_cents ?? 0);
+  return BigInt(invoice.informed_total_cents) - BigInt(invoice.items_total_cents)
+    - BigInt(invoice.previous_balance_cents ?? 0) - BigInt(invoice.informed_adjustments_cents ?? 0);
 }
+
+const abs = (cents: bigint) => (cents < 0n ? -cents : cents);
 
 /** Dia da conciliação em São Paulo ("09/10"). */
 export function reconciledOn(invoice: Invoice): string | null {
@@ -39,8 +43,54 @@ export function invoiceHeadline(invoice: Invoice, pending: number): string {
   if (pending > 0) return `${pending === 1 ? "Falta" : "Faltam"} ${plural(pending, "lançamento", "lançamentos")} para revisar na fatura de ${name}.`;
   const difference = invoiceDifference(invoice);
   if (difference === null) return `Fatura de ${name} sem o total impresso.`;
-  if (difference === 0) return `A fatura de ${name} bate com o total impresso.`;
-  return `A fatura de ${name} tem diferença de ${money(Math.abs(difference))}.`;
+  if (difference === 0n) return `A fatura de ${name} bate com o total impresso.`;
+  return `A fatura de ${name} tem diferença de ${money(abs(difference))}.`;
+}
+
+const capital = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`;
+const reviewWhat = (pending: number) => (pending === 1 ? "o lançamento" : "os lançamentos");
+const missingTotal = "A fatura está sem o total impresso. Informe o total para conciliar.";
+
+export interface InvoiceStep {
+  /** Qual é a primária: conciliar, revisar os pendentes, informar o total, voltar ao fechamento, ou nada (mês fechado). */
+  kind: "conciliar" | "revisar" | "total" | "conciliada" | "fechado";
+  title: string;
+  meta: string;
+}
+
+/** O próximo passo da fatura. Com lançamento para revisar ou sem total impresso o backend recusa
+ *  conciliar (invoices.py, update_invoice), então a primária é o que destrava, na ordem da manchete. */
+export function invoiceStep(invoice: Invoice, pending: number, closed: boolean): InvoiceStep {
+  const name = monthName(invoice.competence_month);
+  const why = `Conciliar confere o total impresso com os lançamentos ligados. Sem isso, o fechamento de ${name} fica esperando.`;
+  if (closed) return { kind: "fechado", title: `${capital(name)} está fechado`, meta: "Reabra o mês no Fechamento para mudar a fatura." };
+  if (invoice.reconciled_at) return { kind: "conciliada", title: "A fatura confere com os lançamentos", meta: `Volte ao fechamento para fechar ${name}.` };
+  if (pending > 0) return { kind: "revisar", title: `Revise ${reviewWhat(pending)} antes de conciliar`, meta: why };
+  if (invoice.informed_total_cents === null) return { kind: "total", title: "Conciliar a fatura", meta: missingTotal };
+  return { kind: "conciliar", title: "Conciliar a fatura", meta: why };
+}
+
+/** Recusa do PATCH de conciliar com as palavras da tela; null quando a mensagem do backend serve. */
+export function reconcileError(code: string, invoice: Invoice, pending: number): string | null {
+  if (code === "revision_conflict") return "A fatura mudou desde a última leitura. Os números foram recarregados: confira e tente de novo.";
+  if (code === "invoice_pending") return `Revise ${pending > 1 ? `os ${pending} lançamentos` : reviewWhat(pending)} antes de conciliar.`;
+  if (code !== "invoice_difference") return null;
+  const difference = invoiceDifference(invoice);
+  if (difference === null) return missingTotal;
+  const text = "A soma dos lançamentos não bate com o total impresso.";
+  return difference === 0n ? text : `${text} Diferença de ${money(abs(difference))}.`;
+}
+
+/** Estorno e IOF ligados: o nome da compra quando ela está na mesma fatura. */
+export function linkNote(item: Transaction, items: Transaction[]): string | null {
+  if (item.kind === "estorno") {
+    if (item.reversal_of_id === null) return "Estorno, reduz as saídas";
+    const bought = items.find((entry) => entry.id === item.reversal_of_id);
+    return bought ? `Estorno ligado à compra ${bought.description_original}` : "Estorno ligado à compra";
+  }
+  if (item.iof_of_id === null) return null;
+  const bought = items.find((entry) => entry.id === item.iof_of_id);
+  return bought ? `IOF da compra ${bought.description_original}` : "IOF de compra internacional";
 }
 
 /** "Parcela 2 de 10" pela identidade explícita (parcela ligada ao lançamento), nunca pela descrição. */
@@ -90,7 +140,8 @@ export const purchaseForm = (purchase: Purchase): PurchaseForm => ({
   quality: purchase.quality, cancelled: purchase.cancelled_at !== null,
 });
 
-/** Corpo do PATCH com só o que mudou; campo vazio que já era vazio fica de fora. */
+/** Corpo do PATCH com só o que mudou; campo vazio que já era vazio fica de fora, e campo que tinha
+ *  valor e foi apagado vai como null (o backend limpa). */
 export function purchaseChanges(purchase: Purchase, form: PurchaseForm): { changes: Record<string, unknown>; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   const changes: Record<string, unknown> = { expected_revision: purchase.revision };
@@ -104,11 +155,42 @@ export function purchaseChanges(purchase: Purchase, form: PurchaseForm): { chang
     const total = centsInput(form.total);
     if (total === null || total === 0) errors.total = "Use só números, como 1.600 ou 1.600,00.";
     else if (total !== purchase.total_cents) changes.total_cents = total;
-  }
+  } else if (purchase.total_cents !== null) changes.total_cents = null;
   if (form.firstMonth && !parseMonth(form.firstMonth)) errors.firstMonth = "Escolha o mês da primeira parcela.";
   else if (form.firstMonth && form.firstMonth !== purchase.first_month) changes.first_month = form.firstMonth;
+  else if (!form.firstMonth && purchase.first_month !== null) changes.first_month = null;
   if (form.purchasedOn && form.purchasedOn !== purchase.purchased_on) changes.purchased_on = form.purchasedOn;
+  else if (!form.purchasedOn && purchase.purchased_on !== null) changes.purchased_on = null;
   if (form.quality !== purchase.quality) changes.quality = form.quality;
   if (form.cancelled !== (purchase.cancelled_at !== null)) changes.cancelled = form.cancelled;
+  return { changes, errors };
+}
+
+export interface InvoiceForm { total: string; closes: string; due: string }
+
+/** Centavos no formato do campo ("4.312,80", "−10,50"): o mesmo texto de money(), sem o "R$". */
+const centsText = (cents: number) => money(cents).replace(/R\$\s/, "");
+
+export const invoiceForm = (invoice: Invoice): InvoiceForm => ({
+  total: invoice.informed_total_cents === null ? "" : centsText(invoice.informed_total_cents), closes: invoice.closes_on, due: invoice.due_on,
+});
+
+/** Corpo do PATCH da fatura com só o que mudou: um PATCH sem mudança desfaria a conciliação à toa.
+ *  O total impresso pode ser negativo (saldo credor) e pode ser apagado (vai null). */
+export function invoiceChanges(invoice: Invoice, form: InvoiceForm): { changes: Record<string, unknown>; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const changes: Record<string, unknown> = { expected_revision: invoice.revision };
+  const text = form.total.trim();
+  if (text) {
+    const negative = /^[-−]/.test(text);
+    const cents = centsInput(negative ? text.slice(1) : text);
+    if (cents === null) errors.total = "Use só números, como 1.600 ou 1.600,00.";
+    else if ((negative ? -cents : cents) !== invoice.informed_total_cents) changes.informed_total_cents = negative ? -cents : cents;
+  } else if (invoice.informed_total_cents !== null) changes.informed_total_cents = null;
+  if (!form.closes) errors.closes = "Escolha a data do fechamento.";
+  if (!form.due) errors.due = "Escolha a data do vencimento.";
+  else if (form.closes && form.due < form.closes) errors.due = "O vencimento vem depois do fechamento.";
+  if (form.closes && form.closes !== invoice.closes_on) changes.closes_on = form.closes;
+  if (form.due && form.due !== invoice.due_on) changes.due_on = form.due;
   return { changes, errors };
 }

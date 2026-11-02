@@ -1,7 +1,7 @@
 // "Ligar à compra" (F-1): estorno à compra original (decisão 60: ele passa a seguir a categoria da
 // compra) e linha de IOF à compra internacional. Desligar é o mesmo PATCH com null. As candidatas são
 // as despesas da mesma conta nos três últimos meses; a descrição só ordena e sugere, nunca esconde.
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { ApiError, patchJson, request } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
@@ -13,18 +13,30 @@ import "./Ligar.css";
 
 const looksIof = (item: Transaction) => /\bIOF\b/i.test(item.description_original);
 
-export function LinkPurchase({ item, categories, done }: {
+/** `choosing` fica com a folha: enquanto a escolha está aberta, ela esconde categoria e revisão,
+ *  para "Ligar à compra" ser a única primária e a escolha não se perder sem aviso. */
+export function LinkPurchase({ item, categories, done, choosing, setChoosing }: {
   item: Transaction; categories: Category[]; done: (result: Transaction, text: string) => void;
+  choosing: boolean; setChoosing: (value: boolean) => void;
 }) {
   const reversal = item.kind === "estorno";
   const linkedId = reversal ? item.reversal_of_id : item.iof_of_id;
   // Uma compra que já registra IOF não vira linha de IOF de outra.
   const eligible = reversal || (item.kind === "despesa" && (item.iof_of_id !== null || item.iof_mode === null));
-  const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const id = useId();
+  const legend = useRef<HTMLLegendElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const moved = useRef(false);
+  // O botão que abre e a escolha se trocam na tela: o foco vai junto, nunca para o <body>.
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    (choosing ? legend.current : opener.current)?.focus();
+  }, [choosing]);
+  const toggle = (value: boolean) => { moved.current = true; setChoosing(value); };
   const months = [shiftMonth(item.competence_month, -2), shiftMonth(item.competence_month, -1), item.competence_month];
   const pages = useQueries({ queries: months.map((month) => {
     const params = { month, account_id: item.account_id, limit: 500, offset: 0 };
@@ -71,11 +83,11 @@ export function LinkPurchase({ item, categories, done }: {
       <p className="money-note">{reversal ? "Ligue o estorno à compra original para ele seguir a categoria dela."
         : looksIof(item) ? "Este lançamento parece ser o IOF de uma compra internacional. Ligue-o à compra."
         : "Se este lançamento é o IOF de uma compra internacional, ligue-o à compra."}</p>
-      <Button onClick={() => setChoosing(true)}>Ligar à compra</Button>
+      <Button ref={opener} onClick={() => toggle(true)}>Ligar à compra</Button>
     </div>;
   }
   return <fieldset className="link-purchase" aria-describedby={`${id}-effect`}>
-    <legend>{reversal ? "Compra que o estorno desfaz" : "Compra que pagou este IOF"}</legend>
+    <legend ref={legend} tabIndex={-1}>{reversal ? "Compra que o estorno desfaz" : "Compra que pagou este IOF"}</legend>
     {loading && <p role="status">Carregando as compras desta conta…</p>}
     {failed && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />Não foi possível carregar as compras. Feche e tente de novo.</p>}
     {!loading && !failed && !candidates.length && <p>Nenhuma compra desta conta nos últimos três meses.</p>}
@@ -88,7 +100,7 @@ export function LinkPurchase({ item, categories, done }: {
     {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
     <div className="review__actions">
       <Button variant="primary" aria-disabled={busy || chosen === null || undefined} onClick={() => { if (chosen !== null) void save(chosen); }}>{busy ? "Ligando…" : "Ligar à compra"}</Button>
-      <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) { setChoosing(false); setChosen(null); setError(""); } }}>Não ligar agora</Button>
+      <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) { toggle(false); setChosen(null); setError(""); } }}>Não ligar agora</Button>
     </div>
   </fieldset>;
 }

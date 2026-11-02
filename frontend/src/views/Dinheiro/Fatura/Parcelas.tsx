@@ -13,15 +13,18 @@ import { purchaseChanges, purchaseForm, type Installment, type Purchase, type Pu
 
 const states = { prevista: "prevista", lancada: "lançada", cancelada: "cancelada" } as const;
 
-export default function Parcelas({ month, closed, installments, purchases, onSaved }: {
-  month: string; closed: boolean; installments: Installment[]; purchases: Purchase[]; onSaved: (text: string) => void;
+/** `state`: só com as duas leituras (parcelas e compras) a seção pode dizer que não há compra parcelada. */
+export default function Parcelas({ month, closed, state, installments, purchases, onSaved }: {
+  month: string; closed: boolean; state: "ready" | "loading" | "error"; installments: Installment[]; purchases: Purchase[]; onSaved: (text: string) => void;
 }) {
   const [editing, setEditing] = useState<Purchase | null>(null);
   const byId = new Map(purchases.map((purchase) => [purchase.id, purchase]));
   const rows = installments.filter((item) => byId.has(item.purchase_id) && item.expected_month === month);
   return <section aria-labelledby="invoice-installments">
     <h2 id="invoice-installments">Compras parceladas</h2>
-    {rows.length ? <ul className="money-list">{rows.map((item) => {
+    {state === "loading" ? <p>Carregando as compras parceladas…</p>
+      : state === "error" ? <p>Não foi possível carregar as compras parceladas.</p>
+      : rows.length ? <ul className="money-list">{rows.map((item) => {
       const purchase = byId.get(item.purchase_id)!;
       const total = purchase.total_cents === null ? null : `total ${money(purchase.total_cents)}`;
       return <li key={item.id}>
