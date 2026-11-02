@@ -1,0 +1,182 @@
+// Começar (R-2): primeiro uso pela raiz, os cinco passos e a carga de rotina por planilha.
+// Só dados sintéticos no banco descartável do Playwright; títulos com sufixo aleatório porque
+// os outros testes usam o mesmo banco ao mesmo tempo.
+import AxeBuilder from "@axe-core/playwright";
+import { randomUUID } from "node:crypto";
+import type { Page, TestInfo } from "@playwright/test";
+import { test, expect } from "./fixtures";
+
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const page0 = { items: [], total: 0, limit: 1, offset: 0 };
+
+/** Banco vazio para o primeiro uso e os passos; `tasks` simula uma tarefa já criada. */
+async function empty(page: Page, { tasks = 0 } = {}) {
+  await page.route((url) => url.pathname === "/api/money/accounts", (route) => route.fulfill({ json: [] }));
+  await page.route((url) => url.pathname === "/api/money/transactions", (route) => route.fulfill({ json: page0 }));
+  await page.route((url) => url.pathname === "/api/time/tasks" && url.searchParams.get("limit") === "1",
+    (route) => route.fulfill({ json: { ...page0, total: tasks } }));
+  await page.route((url) => url.pathname === "/api/time/habits", (route) => route.fulfill({ json: { date: today, habits: [] } }));
+  await page.route((url) => url.pathname === "/api/goals", (route) => route.fulfill({ json: [] }));
+  await page.route((url) => /^\/api\/rituals\/months\/\d{4}-\d{2}$/.test(url.pathname), async (route) => {
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...body, state: "importado", closed_at: null } });
+  });
+}
+
+async function graves(page: Page) {
+  return (await new AxeBuilder({ page }).analyze()).violations.filter((item) => item.impact === "serious" || item.impact === "critical");
+}
+
+async function layoutChecks(page: Page, info: TestInfo, name: string) {
+  // As capturas do relatório pedem 390 e 1280 px; o projeto desktop abre em 1440.
+  if (info.project.name !== "celular") await page.setViewportSize({ width: 1280, height: 900 });
+  expect(await graves(page), name).toEqual([]);
+  await page.evaluate(() => document.documentElement.dataset.theme = "dark");
+  expect(await graves(page), `${name} (Noite)`).toEqual([]);
+  await page.screenshot({ path: info.outputPath(`${name}-noite.png`), fullPage: true });
+  await page.evaluate(() => document.documentElement.dataset.theme = "light");
+  await page.screenshot({ path: info.outputPath(`${name}-dia.png`), fullPage: true });
+  if (info.project.name !== "celular") return;
+  const width = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  expect(width[0], `${name}: rolagem horizontal`).toBeLessThanOrEqual(width[1]);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])")]
+      .filter((el) => el.checkVisibility() && el.getClientRects().length > 0 && !el.closest(".app-nav"))
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width < 44 || box.height < 44)
+      .map(({ el, box }) => `${el.textContent?.trim() || el.className} ${Math.round(box.width)}x${Math.round(box.height)}`),
+  );
+  expect(small, `${name}: alvo menor que 44 × 44`).toEqual([]);
+}
+
+function csv(lines: string[]) {
+  return { name: "rotina.csv", mimeType: "text/csv", buffer: Buffer.from(lines.join("\n"), "utf-8") };
+}
+
+/** Carrega a prévia já aberta e devolve o id do lote, para achar a carga certa no banco compartilhado. */
+async function load(page: Page): Promise<number> {
+  const response = page.waitForResponse((item) => new URL(item.url()).pathname === "/api/routine-import/commit");
+  await page.getByRole("button", { name: "Carregar a planilha" }).click();
+  return (await (await response).json()).batch_id;
+}
+
+async function preview(page: Page, lines: string[]) {
+  await page.goto("/comecar/rotina");
+  await page.getByLabel("Arquivo da planilha").setInputFiles(csv(lines));
+  await page.getByRole("button", { name: "Ver a prévia" }).click();
+}
+
+test("banco vazio abre em /comecar com os cinco passos por fazer", async ({ page }, info) => {
+  await empty(page);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/comecar$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cinco passos levam ao primeiro fechamento do mês.");
+  const steps = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
+  await expect(steps).toHaveCount(5);
+  await expect(steps.getByText("Ainda não", { exact: true })).toHaveCount(5);
+  await expect(page.getByText("%")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Cadastrar as contas" })).toHaveAttribute("href", "/dinheiro/contas");
+  await expect(page.getByRole("link", { name: "Ir para o fechamento" })).toHaveAttribute("href", /\/mes\/\d{4}-\d{2}\/fechamento$/);
+  await expect(page).toHaveTitle("Cinco passos levam ao primeiro fechamento do mês. · TomorrowPath");
+  await layoutChecks(page, info, "comecar");
+  await page.getByRole("button", { name: "Colar uma lista de tarefas" }).click();
+  await expect(page.getByRole("dialog", { name: "Anotar tarefa" })).toBeVisible();
+});
+
+test("com uma tarefa a raiz não redireciona", async ({ page }) => {
+  await empty(page, { tasks: 1 });
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/hoje$/);
+});
+
+test("estados vazios e Ajustes levam a /comecar", async ({ page }) => {
+  await empty(page);
+  await page.goto("/dinheiro/contas");
+  await expect(page.locator(".empty-state").getByRole("link", { name: "Ver como começar" })).toHaveAttribute("href", "/comecar");
+  await page.goto("/ajustes");
+  await expect(page.getByRole("link", { name: "Ver como começar" })).toHaveAttribute("href", "/comecar");
+});
+
+test("baixar o modelo da planilha", async ({ page }, info) => {
+  await page.goto("/comecar/rotina");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tarefas, hábitos e metas entram por planilha.");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Baixar o modelo" }).click();
+  expect((await download).suggestedFilename()).toBe("modelo-rotina.xlsx");
+  await layoutChecks(page, info, "rotina");
+});
+
+test("carga com erro mostra o campo e não deixa carregar", async ({ page }, info) => {
+  const tag = randomUUID().slice(0, 8);
+  await preview(page, ["Hábito*;Vezes;A cada (dias)", `Ler ${tag};5;2`, `Alongar ${tag};1;1`]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 linha da planilha tem erro.");
+  const row = page.getByRole("listitem").filter({ hasText: `Ler ${tag}` });
+  await expect(row).toContainText("Com erro");
+  await expect(row).toContainText("Vezes não pode passar de A cada (dias).");
+  await expect(row).not.toContainText("Vezes: Vezes");
+  await expect(page.getByRole("button", { name: "Carregar a planilha" })).toHaveCount(0);
+  await expect(page.getByText("Corrija as linhas com erro na planilha e envie de novo. Nada foi gravado.")).toBeVisible();
+  await layoutChecks(page, info, "rotina-erro");
+});
+
+test("carga válida cria, mostra as contagens, aparece em Tarefas e no Hoje e pode ser desfeita", async ({ page }, info) => {
+  const tag = randomUUID().slice(0, 8);
+  const title = `Pagar a conta de luz ${tag}`;
+  await preview(page, ["Tarefa*;Para quando;Área da vida", `${title};${brDate(today)};`, `Ligar para a tia ${tag};;Família ${tag}`]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 linhas prontas para carregar.");
+  await expect(page.getByText(`Família ${tag}`)).toBeVisible();
+  const batchId = await load(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 itens carregados da planilha.");
+  await expect(page.getByText("2 tarefas · 1 área nova").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver as tarefas" })).toHaveAttribute("href", "/tempo/tarefas");
+  await expect(page.getByRole("link", { name: "Ver os hábitos" })).toHaveAttribute("href", "/tempo/habitos");
+  await expect(page.getByRole("link", { name: "Ver as metas" })).toHaveAttribute("href", "/metas");
+  await layoutChecks(page, info, "rotina-carregada");
+
+  await page.getByRole("link", { name: "Ver as tarefas" }).click();
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await page.goto("/hoje");
+  await expect(page.getByText(title).first()).toBeVisible();
+
+  await page.goto("/comecar/rotina");
+  const batch = page.locator(`#carga-${batchId}`);
+  await batch.getByRole("button", { name: "Desfazer carga" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Carga desfeita." })).toBeVisible();
+  const tasks: { items: { title: string }[] } = await (await page.request.get(`/api/time/tasks?planned_on=${today}&limit=100`)).json();
+  expect(tasks.items.map((item) => item.title)).not.toContain(title);
+});
+
+test("desfazer depois de editar mostra quantos itens mudaram", async ({ page, baseURL }) => {
+  // Como em dinheiro.spec: o 409 real do backend chega ao fetch da página sem virar "Failed to load
+  // resource" no console do Chromium, que o guard das fixtures reprova.
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await original(input, init);
+      const status = response.headers.get("x-mock-status");
+      return status ? new Response(await response.text(), { status: Number(status), headers: { "content-type": "application/json" } }) : response;
+    };
+  });
+  await page.route((url) => url.pathname.startsWith("/api/routine-import/batches/"), async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-mock-status": String(response.status()) }, body: await response.text() });
+  });
+  const tag = randomUUID().slice(0, 8);
+  const title = `Revisar o seguro ${tag}`;
+  await preview(page, ["Tarefa*", title]);
+  const batchId = await load(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 item carregado da planilha.");
+  const list: { items: { id: number; title: string; revision: number }[] } = await (await page.request.get("/api/time/tasks?unscheduled=true&limit=100")).json();
+  const task = list.items.find((item) => item.title === title)!;
+  const edited = await page.request.patch(`/api/time/tasks/${task.id}`, {
+    headers: { "X-TomorrowPath": "1", Origin: new URL(baseURL!).origin },
+    data: { expected_revision: task.revision, estimate_min: 20 },
+  });
+  expect(edited.status()).toBe(200);
+  await page.reload();
+  const batch = page.locator(`#carga-${batchId}`);
+  await batch.getByRole("button", { name: "Desfazer carga" }).click();
+  await expect(page.getByRole("alert")).toContainText("1 item mudou depois da carga. Nada foi apagado.");
+  await expect(page.getByRole("alert")).toContainText("Editar, concluir ou marcar um item conta como mudança.");
+});
