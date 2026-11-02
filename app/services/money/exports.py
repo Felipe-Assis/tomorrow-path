@@ -79,6 +79,8 @@ EXPORT_TABLES = (
     "quote_attempt",
     "quote_config",
     "room_summary_cache",
+    "routine_import_batch",
+    "routine_import_item",
     "review_config",
     "settings",
     "sgs_rate",

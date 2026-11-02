@@ -46,6 +46,7 @@ from app.routers.rituals_week import router as rituals_week_router
 from app.routers.rituals_year import router as rituals_year_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
+from app.routers.routine_import import router as routine_import_router
 from app.routers.settings import router as settings_router
 from app.routers.time_band import router as time_band_router
 from app.routers.time_blocks import router as time_blocks_router
@@ -155,6 +156,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(goals_portfolio.router)
     app.include_router(lists.router)
     app.include_router(imports_router)
+    app.include_router(routine_import_router)
     app.include_router(pluggy_router)
     app.include_router(jobs_router)
 
