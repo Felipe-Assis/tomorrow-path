@@ -1,6 +1,7 @@
 import copy
 import io
 import json
+import warnings
 from datetime import datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -170,8 +171,29 @@ def test_error_lines_are_limited_and_fully_empty_lines_are_skipped():
         (",", "1.234,56", 123456),
         (",", "12.34,56", None),
         (".", "0.001", None),
+        (",", "1.234,5.6", None),
+        (".", "1,234.5,6", None),
+        (",", "1.234,00.000", None),
+        (",", "1.234", 123400),
+        (".", "1.234", None),
+        (",", "-0,00", 0),
+        (",", "(38,00)", None),
+        (",", "R$ 1.234,56", 123456),
     ],
-    ids=["dot", "comma", "group", "fraction"],
+    ids=[
+        "dot",
+        "comma",
+        "group",
+        "fraction",
+        "fraction-group-comma",
+        "fraction-group-dot",
+        "fraction-group-zero",
+        "integer-group",
+        "subcent",
+        "negative-zero",
+        "parentheses",
+        "currency",
+    ],
 )
 def test_money_text_is_exact(decimal, amount, expected):
     content = f"Data;Descrição;Valor\n01/10/2026;Loja;{amount}\n".encode()
@@ -180,6 +202,161 @@ def test_money_text_is_exact(decimal, amount, expected):
             read_tabular(content, mapping(decimal=decimal))
     else:
         assert read_tabular(content, mapping(decimal=decimal)).rows[0].amount_cents == expected
+
+
+@pytest.mark.parametrize(
+    "amount", ["1.234,5.6", "1.234,00.000", "(38,00)"], ids=["fraction", "zeros", "parentheses"]
+)
+def test_invalid_money_between_valid_rows_rejects_entire_document(amount):
+    content = (
+        "Data;Descrição;Valor\n01/10/2026;Antes;10,00\n"
+        f"02/10/2026;Inválida;{amount}\n03/10/2026;Depois;20,00\n"
+    ).encode()
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, mapping())
+    assert (exc.value.code, exc.value.line_numbers) == ("linhas_invalidas", [3])
+
+
+@pytest.mark.parametrize("delimiter", [";", ",", "\t", "|"], ids=["semi", "comma", "tab", "pipe"])
+def test_csv_delimiters_are_detected_and_read(delimiter):
+    content = delimiter.join(["Data", "Descrição", "Valor"]) + "\n"
+    content += delimiter.join(["01/10/2026", "Sintético", "-38"]) + "\n"
+    inspection = inspect(content.encode())
+    assert inspection.delimiter == delimiter
+    assert (
+        read_tabular(
+            content.encode(),
+            mapping(
+                file={
+                    "kind": "csv",
+                    "encoding": None,
+                    "delimiter": delimiter,
+                    "sheet": None,
+                    "header_row": 0,
+                }
+            ),
+        )
+        .rows[0]
+        .amount_cents
+        == -3800
+    )
+
+
+@pytest.mark.parametrize(
+    "fmt,expected",
+    [("dd/mm/aaaa", "2026-04-03"), ("mm/dd/aaaa", "2026-03-04")],
+    ids=["day", "month"],
+)
+def test_ambiguous_dates_follow_explicit_mapping(fmt, expected):
+    content = "Data;Descrição;Valor\n03/04/2026;Sintético;-38\n".encode()
+    assert read_tabular(content, mapping(date_format=fmt)).rows[0].posted_on.isoformat() == expected
+
+
+def test_headers_allow_outer_spaces_but_reject_duplicate_mapped_columns():
+    content = " Data ; Descrição ; Valor \n01/10/2026;Sintético;-38\n".encode()
+    assert read_tabular(content, mapping()).rows[0].amount_cents == -3800
+    with pytest.raises(TabularError, match="coluna_ausente"):
+        read_tabular(
+            "Data;Descrição;Valor;Valor\n01/10/2026;Sintético;-38;10\n".encode(), mapping()
+        )
+
+
+@pytest.mark.parametrize("decimal", [",", "."], ids=["comma", "dot"])
+def test_excel_typed_date_and_numeric_money_ignore_text_decimal(decimal):
+    book = Workbook()
+    book.epoch = MAC_EPOCH
+    book.active.append(["Data", "Descrição", "Valor"])
+    book.active.append([datetime(2026, 10, 1), "Sintético", 1234.56])
+    output = io.BytesIO()
+    book.save(output)
+    book.close()
+    m = mapping(decimal=decimal, date_format="data_excel")
+    m["file"]["kind"] = "xlsx"
+    row = read_tabular(output.getvalue(), m).rows[0]
+    assert row.posted_on.isoformat() == "2026-10-01"
+    assert row.amount_cents == 123456
+
+
+def test_unsigned_debit_credit_are_signed_and_negative_debit_is_invalid():
+    m = mapping(sign="debit_credit")
+    m["columns"].update(amount=None, debit="Débito", credit="Crédito")
+    content = "Data;Descrição;Débito;Crédito\n01/10/2026;Débito;38,00;\n02/10/2026;Crédito;;38,00\n"
+    assert [r.amount_cents for r in read_tabular(content.encode(), m).rows] == [-3800, 3800]
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content.replace(";38,00;", ";-38,00;").encode(), m)
+    assert (exc.value.code, exc.value.line_numbers) == ("linhas_invalidas", [2])
+
+
+@pytest.mark.parametrize("operation", ["inspect", "read"], ids=["inspect", "read"])
+def test_out_of_range_excel_date_warnings_never_escape(operation, capsys, caplog):
+    book = Workbook()
+    book.active.append(["Data", "Descrição", "Valor"])
+    book.active.append([999999999, "SEGREDO SINTETICO", -38])
+    book.active["A2"].number_format = "yyyy-mm-dd"
+    output = io.BytesIO()
+    book.save(output)
+    book.close()
+    with warnings.catch_warnings(record=True) as emitted:
+        warnings.simplefilter("always")
+        if operation == "inspect":
+            assert inspect(output.getvalue()).headers == ["Data", "Descrição", "Valor"]
+        else:
+            m = mapping(date_format="data_excel")
+            m["file"]["kind"] = "xlsx"
+            with pytest.raises(TabularError) as exc:
+                read_tabular(output.getvalue(), m)
+            assert (str(exc.value), exc.value.line_numbers) == ("linhas_invalidas", [2])
+        assert emitted == []
+        # O silêncio vale só no leitor, sem alterar o restante do servidor.
+        warnings.warn("fora do leitor", UserWarning, stacklevel=2)
+        assert [str(item.message) for item in emitted] == ["fora do leitor"]
+    captured = capsys.readouterr()
+    assert captured.out == captured.err == ""
+    assert caplog.text == ""
+
+
+@pytest.mark.parametrize(
+    "stage", ["load", "iterate", "close", "csv"], ids=["load", "iterate", "close", "csv"]
+)
+def test_dependency_warnings_are_discarded_throughout_reader(stage, monkeypatch, capsys, caplog):
+    from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+
+    import core.imports.tabular as tabular
+
+    book = Workbook()
+    book.active.append(["Data", "Descrição", "Valor"])
+    book.active.append(["01/10/2026", "Sintético", -38])
+    output = io.BytesIO()
+    book.save(output)
+    book.close()
+    if stage == "load":
+        owner, attribute = tabular, "load_workbook"
+    elif stage == "iterate":
+        owner, attribute = ReadOnlyWorksheet, "iter_rows"
+    elif stage == "close":
+        owner, attribute = Workbook, "close"
+    else:
+        owner, attribute = tabular.csv, "reader"
+    original = getattr(owner, attribute)
+
+    def warning_then_call(*args, **kwargs):
+        warnings.warn("SEGREDO SINTETICO 999999999", RuntimeWarning, stacklevel=2)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(owner, attribute, warning_then_call)
+    content = (
+        "Data;Descrição;Valor\n01/10/2026;Sintético;-38\n".encode()
+        if stage == "csv"
+        else output.getvalue()
+    )
+    # Mesmo uma política externa que transforma warnings em erros não vaza a célula.
+    with warnings.catch_warnings(record=True) as emitted:
+        warnings.simplefilter("error")
+        assert inspect(content).headers == ["Data", "Descrição", "Valor"]
+        assert emitted == []
+    captured = capsys.readouterr()
+    assert captured.out == captured.err == ""
+    assert caplog.text == ""
 
 
 def test_category_hint_is_outside_content_key():

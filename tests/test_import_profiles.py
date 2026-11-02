@@ -144,6 +144,33 @@ def test_tabular_commit_and_undo_and_logs(client, caplog):
     assert "invalid" not in caplog.text
 
 
+@pytest.mark.parametrize(
+    "decimal,amount",
+    [(",", "1.234,5.6"), (".", "1,234.5,6"), (",", "1.234,00.000")],
+    ids=["comma", "dot", "zeros"],
+)
+def test_malformed_money_fails_entire_preview_and_blocks_commit(client, decimal, amount, caplog):
+    p = profile(client, mapping(decimal=decimal))
+    content = (
+        "Data;Descrição;Valor\n01/10/2026;Antes;10\n"
+        f"02/10/2026;Inválida;{amount}\n03/10/2026;Depois;20\n"
+    ).encode()
+    with caplog.at_level(logging.INFO):
+        batch_id = preview(client, p["id"], content).json()["batch_id"]
+        detail = client.get(f"/api/imports/{batch_id}").json()
+        batch = detail["batch"]
+        assert (batch["state"], batch["error_code"]) == ("failed", "linhas_invalidas")
+        assert detail["rows"] == []
+        response = client.post(
+            f"/api/imports/{batch_id}/commit",
+            json={"expected_revision": batch["revision"]},
+            headers=HEADERS,
+        )
+        assert response.status_code == 409 and response.json()["code"] == "batch_state"
+    assert client.get("/api/money/transactions").json()["total"] == 0
+    assert all(cell not in caplog.text for cell in ["Antes", "Inválida", "Depois", amount])
+
+
 def test_invalid_mapping_and_inspection_filename(client):
     p = profile(client)
     response = client.patch(

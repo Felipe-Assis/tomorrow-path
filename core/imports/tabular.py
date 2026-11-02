@@ -5,6 +5,7 @@ import hashlib
 import io
 import re
 import unicodedata
+import warnings
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -355,40 +356,42 @@ def load(
     encoding = delimiter = sheet_name = None
     sheets: list[str] = []
     epoch = WINDOWS_EPOCH
-    try:
-        if kind == "xlsx":
-            with ZipFile(io.BytesIO(content)) as archive:
-                if sum(item.file_size for item in archive.infolist()) > MAX_UNCOMPRESSED:
-                    raise TabularError("arquivo_grande_demais")
-            book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-            try:
-                epoch = book.epoch
-                sheets = book.sheetnames
-                sheet_name = config.sheet if config and config.sheet is not None else sheets[0]
-                if sheet_name not in sheets:
-                    raise TabularError("aba_ausente")
-                sheet = book[sheet_name]
-                if (sheet.max_row or 0) > MAX_ROWS or (sheet.max_column or 0) > MAX_COLUMNS:
-                    raise TabularError("arquivo_grande_demais")
-                # A dimensão declarada pode estar errada: percorra e confira o conteúdo real.
-                sheet.reset_dimensions()
-                for values in sheet.iter_rows(values_only=True):
-                    rows.append(list(values))
+    # Bibliotecas podem incluir células nos warnings, inclusive durante a leitura lazy.
+    with warnings.catch_warnings(action="ignore"):
+        try:
+            if kind == "xlsx":
+                with ZipFile(io.BytesIO(content)) as archive:
+                    if sum(item.file_size for item in archive.infolist()) > MAX_UNCOMPRESSED:
+                        raise TabularError("arquivo_grande_demais")
+                book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+                try:
+                    epoch = book.epoch
+                    sheets = book.sheetnames
+                    sheet_name = config.sheet if config and config.sheet is not None else sheets[0]
+                    if sheet_name not in sheets:
+                        raise TabularError("aba_ausente")
+                    sheet = book[sheet_name]
+                    if (sheet.max_row or 0) > MAX_ROWS or (sheet.max_column or 0) > MAX_COLUMNS:
+                        raise TabularError("arquivo_grande_demais")
+                    # A dimensão declarada pode estar errada: percorra e confira o conteúdo real.
+                    sheet.reset_dimensions()
+                    for values in sheet.iter_rows(values_only=True):
+                        rows.append(list(values))
+                        check_size(rows)
+                finally:
+                    book.close()
+            else:
+                text, encoding = decode(content, config.encoding if config else None)
+                delimiter = config.delimiter if config and config.delimiter else separator(text)
+                for csv_values in csv.reader(
+                    io.StringIO(text, newline=""), delimiter=delimiter, strict=True
+                ):
+                    rows.append(list(csv_values))
                     check_size(rows)
-            finally:
-                book.close()
-        else:
-            text, encoding = decode(content, config.encoding if config else None)
-            delimiter = config.delimiter if config and config.delimiter else separator(text)
-            for csv_values in csv.reader(
-                io.StringIO(text, newline=""), delimiter=delimiter, strict=True
-            ):
-                rows.append(list(csv_values))
-                check_size(rows)
-    except TabularError:
-        raise
-    except Exception:
-        raise TabularError("arquivo_invalido") from None
+        except TabularError:
+            raise
+        except Exception:
+            raise TabularError("arquivo_invalido") from None
     return rows, encoding, delimiter, sheets, sheet_name, epoch
 
 
@@ -421,13 +424,10 @@ def money(value: Cell, decimal: str) -> int:
     else:
         text = str(value).strip().replace("\u00a0", " ")
         text = re.sub(r"^(?:R\$|US\$|USD|BRL)\s*", "", text).strip()
-        if not re.fullmatch(r"[+-]?[0-9]+(?:[.,][0-9]+)*", text):
-            raise ValueError
         thousands = "." if decimal == "," else ","
-        if thousands in text:
-            integer = text.split(decimal)[0].lstrip("+-")
-            if not re.fullmatch(r"[0-9]{1,3}(?:" + re.escape(thousands) + r"[0-9]{3})+", integer):
-                raise ValueError
+        integer = r"(?:[0-9]+|[0-9]{1,3}(?:" + re.escape(thousands) + r"[0-9]{3})+)"
+        if not re.fullmatch(r"[+-]?" + integer + r"(?:" + re.escape(decimal) + r"[0-9]+)?", text):
+            raise ValueError
         number = Decimal(text.replace(thousands, "").replace(decimal, "."))
     cents = number * 100
     if not cents.is_finite() or cents != cents.to_integral_value():
