@@ -1,0 +1,74 @@
+﻿.........................................FF............................. [ 55%]
+.....................................F..F.................               [100%]
+================================== FAILURES ===================================
+__________________ test_whole_phone_replaced[international] ___________________
+
+phone = 'tel +55 21 98888-7777'
+
+    @pytest.mark.parametrize(
+        "phone",
+        ["tel +55 21 98888-7777", "tel +5521988887777", "(21)988887777", "21 98888 7777"],
+        ids=["international", "compact", "local", "spaces"],
+    )
+    def test_whole_phone_replaced(phone):
+>       assert mask_text(phone) == "[NUMERO]"
+E       AssertionError: assert 'tel [NUMERO]' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + tel [NUMERO]
+E         ? ++++
+
+tests\test_ai_masking.py:126: AssertionError
+_____________________ test_whole_phone_replaced[compact] ______________________
+
+phone = 'tel +5521988887777'
+
+    @pytest.mark.parametrize(
+        "phone",
+        ["tel +55 21 98888-7777", "tel +5521988887777", "(21)988887777", "21 98888 7777"],
+        ids=["international", "compact", "local", "spaces"],
+    )
+    def test_whole_phone_replaced(phone):
+>       assert mask_text(phone) == "[NUMERO]"
+E       AssertionError: assert 'tel [NUMERO]' == '[NUMERO]'
+E         
+E         - [NUMERO]
+E         + tel [NUMERO]
+E         ? ++++
+
+tests\test_ai_masking.py:126: AssertionError
+_______________ test_identifier_label_overrides_money[ag?ncia] ________________
+
+label = 'ag?ncia'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'ag?ncia: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           ag?ncia: R$ 123,45
+E         ?             ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+________________ test_identifier_label_overrides_money[cart?o] ________________
+
+label = 'cart?o'
+
+    @pytest.mark.parametrize("label", ["CPF", "CNPJ", "conta", "ag?ncia", "Pix", "chave", "cart?o", "telefone", "tel"])
+    def test_identifier_label_overrides_money(label):
+>       assert "123,45" not in mask_text(f"{label}: R$ 123,45")
+E       AssertionError: assert '123,45' not in 'cart?o: R$ 123,45'
+E         
+E         '123,45' is contained here:
+E           cart?o: R$ 123,45
+E         ?            ++++++
+
+tests\test_ai_masking.py:193: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_ai_masking.py::test_whole_phone_replaced[international] - A...
+FAILED tests/test_ai_masking.py::test_whole_phone_replaced[compact] - Asserti...
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[ag?ncia]
+FAILED tests/test_ai_masking.py::test_identifier_label_overrides_money[cart?o]
+4 failed, 126 passed in 0.53s
+

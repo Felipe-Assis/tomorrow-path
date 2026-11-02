@@ -1,0 +1,57 @@
+﻿FF.F                                                                     [100%]
+================================== FAILURES ===================================
+______________ test_review_identifiers_never_survive[loose-dots] ______________
+
+case = 'loose-dots', text = '111 . 222 . 333 - 44'
+identifiers = ('111', '222', '333', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '111' not in '111 . 222 . [NUMERO]'
+E             
+E             '111' is contained here:
+E               111 . 222 . [NUMERO]
+E             ? +++
+
+tests\test_ai_masking.py:173: AssertionError
+____________ test_review_identifiers_never_survive[loose-slashes] _____________
+
+case = 'loose-slashes', text = '11 / 222 / 333 / 0001 / 44'
+identifiers = ('11', '222', '333', '0001', '44')
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    def test_review_identifiers_never_survive(case, text, identifiers):
+        masked = mask_text(text + " 03/10/2026 -14,56")
+        assert masked.endswith(" 03/10/2026 -14,56")
+        for identifier in identifiers:
+>           assert identifier not in masked.removesuffix(" 03/10/2026 -14,56")
+E           AssertionError: assert '11' not in '11 / 222 / 333 / 0001 / 44'
+E             
+E             '11' is contained here:
+E               11 / 222 / 333 / 0001 / 44
+E             ? ++
+
+tests\test_ai_masking.py:173: AssertionError
+_________ test_numeric_span_handles_combinations_of_loose_separators __________
+
+    def test_numeric_span_handles_combinations_of_loose_separators():
+        for separators in product((" ", ".", "-", "/", " . ", " - ", " / "), repeat=3):
+            value = "111" + separators[0] + "222" + separators[1] + "333" + separators[2] + "44"
+>           assert mask_text(value) == "[NUMERO]"
+E           AssertionError: assert '[NUMERO] . 44' == '[NUMERO]'
+E             
+E             - [NUMERO]
+E             + [NUMERO] . 44
+E             ?         +++++
+
+tests\test_ai_masking.py:236: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[loose-dots]
+FAILED tests/test_ai_masking.py::test_review_identifiers_never_survive[loose-slashes]
+FAILED tests/test_ai_masking.py::test_numeric_span_handles_combinations_of_loose_separators
+3 failed, 1 passed, 145 deselected in 0.27s
+
