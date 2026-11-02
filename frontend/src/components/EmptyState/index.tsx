@@ -21,9 +21,11 @@ export interface EmptyStateProps {
   /** O que é a tela, por que está vazia e como começar (02-voz-e-tom §2). */
   children: ReactNode;
   action?: EmptyStateAction;
+  /** Link discreto depois da ação, como o "Ver como começar" (R-2). */
+  more?: ReactNode;
 }
 
-export default function EmptyState({ art, title, children, action }: EmptyStateProps) {
+export default function EmptyState({ art, title, children, action, more }: EmptyStateProps) {
   return (
     <div className="empty-state">
       <img className="empty-state__art" src={`/ilustracoes/${art}.png`} width="200" height="200" alt="" />
@@ -39,6 +41,7 @@ export default function EmptyState({ art, title, children, action }: EmptyStateP
             {action.label}
           </Button>
         ))}
+      {more}
     </div>
   );
 }

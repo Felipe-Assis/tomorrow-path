@@ -5,6 +5,7 @@ import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
+import StartLink from "../../Comecar/StartLink";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useRefreshMoney } from "../api";
 import { centsInput, money, plural, shortDate, type Account } from "../model";
@@ -154,7 +155,7 @@ export default function Contas() {
     <div className="money">
       <MoneyNav />
       <LoadState queries={[query]} what="as contas" staleTitle="Contas desatualizadas" />
-      {query.data && !all.length && <EmptyState art="02-dinheiro-sem-importacao" title="Nenhuma conta ainda" action={{ label: "Adicionar conta", onClick: add }}>
+      {query.data && !all.length && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title="Nenhuma conta ainda" action={{ label: "Adicionar conta", onClick: add }}>
         Cadastre a conta, o cartão ou a conta de investimento antes de importar um arquivo.
       </EmptyState>}
       {query.data && all.length > 0 && <>

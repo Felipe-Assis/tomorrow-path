@@ -33,6 +33,9 @@ import Limites from "../views/Dinheiro/Limites";
 import Importar from "../views/Dinheiro/Importar";
 import Fatura from "../views/Dinheiro/Fatura";
 import Transferencias from "../views/Dinheiro/Transferencias";
+import Comecar from "../views/Comecar";
+import Rotina from "../views/Comecar/Rotina";
+import Abertura from "../views/Comecar/Abertura";
 import "./routes.css";
 
 interface Placeholder {
@@ -180,7 +183,9 @@ function CurrentMonth() {
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/hoje" replace />} />
+      <Route path="/" element={<Abertura />} />
+      <Route path="/comecar" element={<Comecar />} />
+      <Route path="/comecar/rotina" element={<Rotina />} />
       <Route path="/m" element={<Navigate to="/m/hoje" replace />} />
       <Route path="/m/*" element={<Mobile />} />
       <Route path="/mes" element={<CurrentMonth />} />

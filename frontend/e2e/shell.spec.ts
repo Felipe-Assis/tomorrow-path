@@ -97,6 +97,9 @@ for (const tema of ["light", "dark"] as const) {
 
 test("a raiz abre o Hoje e o Mês abre o mês atual", async ({ page }) => {
   await hojeVazioANoite(page);
+  // Banco sem nenhum dado leva a raiz a /comecar (R-2); aqui o banco já tem uma tarefa.
+  await page.route((url) => url.pathname === "/api/time/tasks" && url.searchParams.get("limit") === "1",
+    (route) => route.fulfill({ json: { items: [], total: 1, limit: 1, offset: 0 } }));
   await page.goto("/");
   await expect(page).toHaveURL(/\/hoje$/);
   await expect(page.getByRole("heading", { level: 1, name: "Nenhuma tarefa ficou aberta hoje.", exact: true })).toBeVisible();
