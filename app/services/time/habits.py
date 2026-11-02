@@ -131,36 +131,42 @@ def _blank(value: Any) -> Any:
     return None if isinstance(value, str) and value == "" else value
 
 
-def create_habit(con: sqlite3.Connection, data: dict[str, Any], today: date) -> dict[str, Any]:
+def insert_habit(con: sqlite3.Connection, data: dict[str, Any], today: date) -> int:
+    """Única inserção de hábito; quem chama abre a transação."""
     start = data.get("start_date") or today
     if start < today:
         raise api_error(422, "before_today", "O hábito começa hoje ou numa data futura.")
     n, d = data["frequency_n"], data["frequency_days"]
     segments = [{"start": start.isoformat(), "n": n, "d": d}]
     stamp = now_utc()
-    with write_tx(con):
-        cursor = con.execute(
-            "INSERT INTO habit(name, trigger, minimum, frequency_n, frequency_days, period_anchor,"
-            " frequency_segments, target, unit, start_date, auto_rule, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                data["name"],
-                _blank(data.get("trigger")),
-                _blank(data.get("minimum")),
-                n,
-                d,
-                start.isoformat(),
-                json.dumps(segments),
-                data.get("target"),
-                _blank(data.get("unit")),
-                start.isoformat(),
-                json.dumps(data["auto_rule"]) if data.get("auto_rule") else None,
-                stamp,
-                stamp,
-            ),
-        )
+    cursor = con.execute(
+        "INSERT INTO habit(name, trigger, minimum, frequency_n, frequency_days, period_anchor,"
+        " frequency_segments, target, unit, start_date, auto_rule, created_at, updated_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            data["name"],
+            _blank(data.get("trigger")),
+            _blank(data.get("minimum")),
+            n,
+            d,
+            start.isoformat(),
+            json.dumps(segments),
+            data.get("target"),
+            _blank(data.get("unit")),
+            start.isoformat(),
+            json.dumps(data["auto_rule"]) if data.get("auto_rule") else None,
+            stamp,
+            stamp,
+        ),
+    )
     assert cursor.lastrowid is not None
-    return get_habit(con, cursor.lastrowid, today)
+    return cursor.lastrowid
+
+
+def create_habit(con: sqlite3.Connection, data: dict[str, Any], today: date) -> dict[str, Any]:
+    with write_tx(con):
+        habit_id = insert_habit(con, data, today)
+    return get_habit(con, habit_id, today)
 
 
 def update_habit(
