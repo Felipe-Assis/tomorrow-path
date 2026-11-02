@@ -10,9 +10,16 @@ class Proposal(TypedDict):
     status: str
 
 
+class AgendaEvent(TypedDict):
+    inicio: str
+    fim: str | None
+    dia_inteiro: bool
+    ocupado: bool
+
+
 class Day(TypedDict):
     data: str
-    eventos: list[dict[str, Any]]
+    eventos: list[AgendaEvent]
     cobertura_agenda: bool
     capacidade: dict[str, Any] | None
     motivo: str

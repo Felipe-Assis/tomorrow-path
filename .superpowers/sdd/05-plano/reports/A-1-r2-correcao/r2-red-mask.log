@@ -1,0 +1,1890 @@
+﻿........FF................FFFFFFFFFFFFFFFFFFF........FF................F [ 69%]
+FFFFFFFFFFFFFFFFFF..F...F......                                          [100%]
+================================== FAILURES ===================================
+_ test_review_masking_from_preview_through_transport_and_record[header-cpf-sign] _
+
+client = <starlette.testclient.TestClient object at 0x00000188531E0830>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ8/money.db')
+case = 'cpf-sign', text = 'CPF: +11122233344 03/10/2026 -14,56'
+identifiers = ('11122233344',), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cnpj-sign] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853289B20>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ9/money.db')
+case = 'cnpj-sign', text = 'CNPJ: +11222333000144 03/10/2026 -14,56'
+identifiers = ('11222333000144',), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CNPJ] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cpf-spaces] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853421370>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ26/money.db')
+case = 'cpf-spaces', text = '111 222 333 44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CARTAO]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cpf-mixed] _
+
+client = <starlette.testclient.TestClient object at 0x00000188531E00E0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ27/money.db')
+case = 'cpf-mixed', text = '111.222 333-44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '333' not in '[NUMERO] 333-44'
+E                 
+E                 '333' is contained here:
+E                   [NUMERO] 333-44
+E                 ?          +++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cpf-mixed2] _
+
+client = <starlette.testclient.TestClient object at 0x000001885319ED50>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ28/money.db')
+case = 'cpf-mixed2', text = '111 222.333 44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '111' not in '111 [NUMERO] 44'
+E                 
+E                 '111' is contained here:
+E                   111 [NUMERO] 44
+E                 ? +++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cpf-decimals] _
+
+client = <starlette.testclient.TestClient object at 0x00000188531E3D40>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ29/money.db')
+case = 'cpf-decimals', text = 'CPF: 111.22 2333.44 03/10/2026 -14,56'
+identifiers = ('111', '22', '2333', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cnpj-mixed] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853042CF0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ30/money.db')
+case = 'cnpj-mixed', text = '11 222.33 30001 44 03/10/2026 -14,56'
+identifiers = ('11', '222', '33', '30001', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '11' not in '11 222.33 30001 44'
+E                 
+E                 '11' is contained here:
+E                   11 222.33 30001 44
+E                 ? ++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-card-mixed] _
+
+client = <starlette.testclient.TestClient object at 0x0000018852FD1610>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ31/money.db')
+case = 'card-mixed', text = '9876 5432.1098 7654 03/10/2026 -14,56'
+identifiers = ('9876', '5432', '1098', '7654'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '9876' not in '9876 [TELEFONE] 7654'
+E                 
+E                 '9876' is contained here:
+E                   9876 [TELEFONE] 7654
+E                 ? ++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-phone-space] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853340590>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ32/money.db')
+case = 'phone-space', text = 'Tel: 98888 7777 03/10/2026 -14,56'
+identifiers = ('98888', '7777'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '98888' not in 'Tel: 98888 7777'
+E                 
+E                 '98888' is contained here:
+E                   Tel: 98888 7777
+E                 ?      +++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-phone-short] _
+
+client = <starlette.testclient.TestClient object at 0x00000188535163F0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ33/money.db')
+case = 'phone-short', text = 'Tel: 9888 7777 03/10/2026 -14,56'
+identifiers = ('9888', '7777'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '9888' not in 'Tel: 9888 7777'
+E                 
+E                 '9888' is contained here:
+E                   Tel: 9888 7777
+E                 ?      ++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-reference-space] _
+
+client = <starlette.testclient.TestClient object at 0x00000188534D42F0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ34/money.db')
+case = 'reference-space', text = 'refer�ncia 123 456 03/10/2026 -14,56'
+identifiers = ('123', '456'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '123' not in 'refer�ncia 123 456'
+E                 
+E                 '123' is contained here:
+E                   refer�ncia 123 456
+E                 ?            +++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-mail-slash] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853637560>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ35/money.db')
+case = 'mail-slash', text = 'joao/conta@example.test 03/10/2026 -14,56'
+identifiers = ('joao', 'conta@example'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert 'joao' not in 'joao/[EMAIL]'
+E                 
+E                 'joao' is contained here:
+E                   joao/[EMAIL]
+E                 ? ++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-mail-apostrophe] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853665FD0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ36/money.db')
+case = 'mail-apostrophe', text = "o'neill@example.test 03/10/2026 -14,56"
+identifiers = ("o'", 'neill'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               assert "o'" not in "o'[EMAIL]"
+E                 
+E                 "o'" is contained here:
+E                   o'[EMAIL]
+E                 ? ++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-account-x] _
+
+client = <starlette.testclient.TestClient object at 0x000001885375F920>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ37/money.db')
+case = 'account-x', text = 'Conta: 12345-X 03/10/2026 -14,56'
+identifiers = ('12345', '-X'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '-X' not in '[CONTA]-X'
+E                 
+E                 '-X' is contained here:
+E                   [CONTA]-X
+E                 ?        ++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-account-space] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853806150>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ38/money.db')
+case = 'account-space', text = 'C/C: 12345 6 03/10/2026 -14,56'
+identifiers = ('12345', '6'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '6' not in '[CONTA] 6'
+E                 
+E                 '6' is contained here:
+E                   [CONTA] 6
+E                 ?         +
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-pix-sign-phone] _
+
+client = <starlette.testclient.TestClient object at 0x000001885387D4C0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ39/money.db')
+case = 'pix-sign-phone', text = 'Chave Pix: +21988887777 03/10/2026 -14,56'
+identifiers = ('21988887777',), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '21988887777' not in 'Chave Pix: +21988887777'
+E                 
+E                 '21988887777' is contained here:
+E                   Chave Pix: +21988887777
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-pix-sign-cpf] _
+
+client = <starlette.testclient.TestClient object at 0x000001885375FAD0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ40/money.db')
+case = 'pix-sign-cpf', text = 'Chave Pix: +11122233344 03/10/2026 -14,56'
+identifiers = ('11122233344',), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '11122233344' not in 'Chave Pix: +11122233344'
+E                 
+E                 '11122233344' is contained here:
+E                   Chave Pix: +11122233344
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-pix-decimal] _
+
+client = <starlette.testclient.TestClient object at 0x000001885340EC00>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ41/money.db')
+case = 'pix-decimal', text = 'Chave Pix: 111222333.44 03/10/2026 -14,56'
+identifiers = ('111222333', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '111222333' not in 'Chave Pix: 111222333.44'
+E                 
+E                 '111222333' is contained here:
+E                   Chave Pix: 111222333.44
+E                 ?            +++++++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cpf-adjacent] _
+
+client = <starlette.testclient.TestClient object at 0x000001885306CF20>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ42/money.db')
+case = 'cpf-adjacent', text = 'CPF: 111.222.333-44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cnpj-adjacent] _
+
+client = <starlette.testclient.TestClient object at 0x000001885309CF50>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ43/money.db')
+case = 'cnpj-adjacent', text = 'CNPJ: 11.222.333/0001-44 03/10/2026 -14,56'
+identifiers = ('11', '222', '333', '0001', '44'), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CNPJ] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[header-cpf-plain-adjacent] _
+
+client = <starlette.testclient.TestClient object at 0x0000018851F94050>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ44/money.db')
+case = 'cpf-plain-adjacent', text = 'CPF: 11122233344 03/10/2026 -14,56'
+identifiers = ('11122233344',), location = 'header'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cpf-sign] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853578860>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ53/money.db')
+case = 'cpf-sign', text = 'CPF: +11122233344 03/10/2026 -14,56'
+identifiers = ('11122233344',), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cnpj-sign] _
+
+client = <starlette.testclient.TestClient object at 0x00000188534227E0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ54/money.db')
+case = 'cnpj-sign', text = 'CNPJ: +11222333000144 03/10/2026 -14,56'
+identifiers = ('11222333000144',), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CNPJ] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cpf-spaces] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853346A50>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ71/money.db')
+case = 'cpf-spaces', text = '111 222 333 44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CARTAO]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cpf-mixed] _
+
+client = <starlette.testclient.TestClient object at 0x00000188538041A0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ72/money.db')
+case = 'cpf-mixed', text = '111.222 333-44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '333' not in '[NUMERO] 333-44'
+E                 
+E                 '333' is contained here:
+E                   [NUMERO] 333-44
+E                 ?          +++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cpf-mixed2] _
+
+client = <starlette.testclient.TestClient object at 0x00000188535164B0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ73/money.db')
+case = 'cpf-mixed2', text = '111 222.333 44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '111' not in '111 [NUMERO] 44'
+E                 
+E                 '111' is contained here:
+E                   111 [NUMERO] 44
+E                 ? +++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cpf-decimals] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853434B30>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ74/money.db')
+case = 'cpf-decimals', text = 'CPF: 111.22 2333.44 03/10/2026 -14,56'
+identifiers = ('111', '22', '2333', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cnpj-mixed] _
+
+client = <starlette.testclient.TestClient object at 0x00000188536D21B0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ75/money.db')
+case = 'cnpj-mixed', text = '11 222.33 30001 44 03/10/2026 -14,56'
+identifiers = ('11', '222', '33', '30001', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '11' not in '11 222.33 30001 44'
+E                 
+E                 '11' is contained here:
+E                   11 222.33 30001 44
+E                 ? ++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-card-mixed] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853690C80>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ76/money.db')
+case = 'card-mixed', text = '9876 5432.1098 7654 03/10/2026 -14,56'
+identifiers = ('9876', '5432', '1098', '7654'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '9876' not in '9876 [TELEFONE] 7654'
+E                 
+E                 '9876' is contained here:
+E                   9876 [TELEFONE] 7654
+E                 ? ++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-phone-space] _
+
+client = <starlette.testclient.TestClient object at 0x00000188538163F0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ77/money.db')
+case = 'phone-space', text = 'Tel: 98888 7777 03/10/2026 -14,56'
+identifiers = ('98888', '7777'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '98888' not in 'Tel: 98888 7777'
+E                 
+E                 '98888' is contained here:
+E                   Tel: 98888 7777
+E                 ?      +++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-phone-short] _
+
+client = <starlette.testclient.TestClient object at 0x000001885380EED0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ78/money.db')
+case = 'phone-short', text = 'Tel: 9888 7777 03/10/2026 -14,56'
+identifiers = ('9888', '7777'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '9888' not in 'Tel: 9888 7777'
+E                 
+E                 '9888' is contained here:
+E                   Tel: 9888 7777
+E                 ?      ++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-reference-space] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853797F80>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ79/money.db')
+case = 'reference-space', text = 'refer�ncia 123 456 03/10/2026 -14,56'
+identifiers = ('123', '456'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '123' not in 'refer�ncia 123 456'
+E                 
+E                 '123' is contained here:
+E                   refer�ncia 123 456
+E                 ?            +++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-mail-slash] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853718FB0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ80/money.db')
+case = 'mail-slash', text = 'joao/conta@example.test 03/10/2026 -14,56'
+identifiers = ('joao', 'conta@example'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert 'joao' not in 'joao/[EMAIL]'
+E                 
+E                 'joao' is contained here:
+E                   joao/[EMAIL]
+E                 ? ++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-mail-apostrophe] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853744830>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ81/money.db')
+case = 'mail-apostrophe', text = "o'neill@example.test 03/10/2026 -14,56"
+identifiers = ("o'", 'neill'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               assert "o'" not in "o'[EMAIL]"
+E                 
+E                 "o'" is contained here:
+E                   o'[EMAIL]
+E                 ? ++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-account-x] _
+
+client = <starlette.testclient.TestClient object at 0x000001885340D1F0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ82/money.db')
+case = 'account-x', text = 'Conta: 12345-X 03/10/2026 -14,56'
+identifiers = ('12345', '-X'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '-X' not in '[CONTA]-X'
+E                 
+E                 '-X' is contained here:
+E                   [CONTA]-X
+E                 ?        ++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-account-space] _
+
+client = <starlette.testclient.TestClient object at 0x0000018853161D00>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ83/money.db')
+case = 'account-space', text = 'C/C: 12345 6 03/10/2026 -14,56'
+identifiers = ('12345', '6'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '6' not in '[CONTA] 6'
+E                 
+E                 '6' is contained here:
+E                   [CONTA] 6
+E                 ?         +
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-pix-sign-phone] _
+
+client = <starlette.testclient.TestClient object at 0x000001885355BE90>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ84/money.db')
+case = 'pix-sign-phone', text = 'Chave Pix: +21988887777 03/10/2026 -14,56'
+identifiers = ('21988887777',), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '21988887777' not in 'Chave Pix: +21988887777'
+E                 
+E                 '21988887777' is contained here:
+E                   Chave Pix: +21988887777
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-pix-sign-cpf] _
+
+client = <starlette.testclient.TestClient object at 0x00000188533159D0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ85/money.db')
+case = 'pix-sign-cpf', text = 'Chave Pix: +11122233344 03/10/2026 -14,56'
+identifiers = ('11122233344',), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '11122233344' not in 'Chave Pix: +11122233344'
+E                 
+E                 '11122233344' is contained here:
+E                   Chave Pix: +11122233344
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-pix-decimal] _
+
+client = <starlette.testclient.TestClient object at 0x00000188535C3320>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ86/money.db')
+case = 'pix-decimal', text = 'Chave Pix: 111222333.44 03/10/2026 -14,56'
+identifiers = ('111222333', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+            assert "03/10/2026 -14,56" in cell
+            masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
+            for identifier in identifiers:
+>               assert identifier not in masked_identifier
+E               AssertionError: assert '111222333' not in 'Chave Pix: 111222333.44'
+E                 
+E                 '111222333' is contained here:
+E                   Chave Pix: 111222333.44
+E                 ?            +++++++++
+
+tests\test_ai_api.py:97: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cpf-adjacent] _
+
+client = <starlette.testclient.TestClient object at 0x000001885387FF20>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ87/money.db')
+case = 'cpf-adjacent', text = 'CPF: 111.222.333-44 03/10/2026 -14,56'
+identifiers = ('111', '222', '333', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cnpj-adjacent] _
+
+client = <starlette.testclient.TestClient object at 0x000001885366A5D0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ88/money.db')
+case = 'cnpj-adjacent', text = 'CNPJ: 11.222.333/0001-44 03/10/2026 -14,56'
+identifiers = ('11', '222', '333', '0001', '44'), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CNPJ] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+_ test_review_masking_from_preview_through_transport_and_record[cell-cpf-plain-adjacent] _
+
+client = <starlette.testclient.TestClient object at 0x000001885323A7B0>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_masking_from_previ89/money.db')
+case = 'cpf-plain-adjacent', text = 'CPF: 11122233344 03/10/2026 -14,56'
+identifiers = ('11122233344',), location = 'cell'
+
+    @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
+    @pytest.mark.parametrize("location", ["header", "cell"])
+    def test_review_masking_from_preview_through_transport_and_record(
+        client, transport, db_path, case, text, identifiers, location
+    ):
+        enable(client)
+        text += " 03/10/2026 -14,56"
+        sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+        if location == "header":
+            sample = {**SAMPLE, "headers": ["Data", text, "Valor"]}
+        prior = req(client, "POST", IMPORT + "/preview", sample)
+        assert prior.status_code == 200
+        assert transport == []
+        payload = prior.json()
+        result = req(
+            client, "POST", IMPORT + "/send", {**sample, "payload_sha256": payload["payload_sha256"]}
+        )
+        assert result.status_code == 200
+        assert len(transport) == 1
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        assert payload["payload_text"] == sent == stored
+        for content in (payload["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+            cell = data["headers"][1] if location == "header" else data["rows"][0][1]
+>           assert "03/10/2026 -14,56" in cell
+E           AssertionError: assert '03/10/2026 -14,56' in '[CPF]/[NUMERO] -14,56'
+
+tests\test_ai_api.py:94: AssertionError
+___________ test_review_controls_survive_all_boundaries[control-2] ____________
+
+client = <starlette.testclient.TestClient object at 0x0000018853982C90>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_controls_survive_a2/money.db')
+text = 'Data: 03/10/2026.'
+
+    @pytest.mark.parametrize("text", CONTROLS, ids=[f"control-{i}" for i in range(len(CONTROLS))])
+    def test_review_controls_survive_all_boundaries(client, transport, db_path, text):
+        enable(client)
+        sample = {**SAMPLE, "rows": [[text]]}
+        prior = req(client, "POST", IMPORT + "/preview", sample).json()
+        result = req(client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]})
+        assert result.status_code == 200
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        for content in (prior["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+>           assert data["rows"] == [[text]]
+E           AssertionError: assert [['Data: [NUMERO]']] == [['Data: 03/10/2026.']]
+E             
+E             At index 0 diff: ['Data: [NUMERO]'] != ['Data: 03/10/2026.']
+E             Use -v to get more diff
+
+tests\test_ai_api.py:112: AssertionError
+___________ test_review_controls_survive_all_boundaries[control-6] ____________
+
+client = <starlette.testclient.TestClient object at 0x00000188538F7020>
+transport = [<Request('POST', 'https://api.openai.com/v1/chat/completions')>]
+db_path = WindowsPath('X:/dev-tmp/tomorrow-path/A-1/pytest/test_review_controls_survive_a6/money.db')
+text = 'R$ 123.456.789'
+
+    @pytest.mark.parametrize("text", CONTROLS, ids=[f"control-{i}" for i in range(len(CONTROLS))])
+    def test_review_controls_survive_all_boundaries(client, transport, db_path, text):
+        enable(client)
+        sample = {**SAMPLE, "rows": [[text]]}
+        prior = req(client, "POST", IMPORT + "/preview", sample).json()
+        result = req(client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]})
+        assert result.status_code == 200
+        sent = json.loads(transport[0].content)["messages"][0]["content"]
+        with closing(get_conn(db_path)) as con:
+            stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+        for content in (prior["payload_text"], sent, stored):
+            data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+>           assert data["rows"] == [[text]]
+E           AssertionError: assert [['R$ [NUMERO]']] == [['R$ 123.456.789']]
+E             
+E             At index 0 diff: ['R$ [NUMERO]'] != ['R$ 123.456.789']
+E             Use -v to get more diff
+
+tests\test_ai_api.py:112: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cpf-sign]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cnpj-sign]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cpf-spaces]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cpf-mixed]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cpf-mixed2]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cpf-decimals]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cnpj-mixed]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-card-mixed]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-phone-space]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-phone-short]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-reference-space]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-mail-slash]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-mail-apostrophe]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-account-x]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-account-space]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-pix-sign-phone]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-pix-sign-cpf]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-pix-decimal]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cpf-adjacent]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cnpj-adjacent]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[header-cpf-plain-adjacent]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cpf-sign]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cnpj-sign]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cpf-spaces]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cpf-mixed]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cpf-mixed2]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cpf-decimals]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cnpj-mixed]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-card-mixed]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-phone-space]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-phone-short]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-reference-space]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-mail-slash]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-mail-apostrophe]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-account-x]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-account-space]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-pix-sign-phone]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-pix-sign-cpf]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-pix-decimal]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cpf-adjacent]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cnpj-adjacent]
+FAILED tests/test_ai_api.py::test_review_masking_from_preview_through_transport_and_record[cell-cpf-plain-adjacent]
+FAILED tests/test_ai_api.py::test_review_controls_survive_all_boundaries[control-2]
+FAILED tests/test_ai_api.py::test_review_controls_survive_all_boundaries[control-6]
+44 failed, 59 passed, 22 deselected in 83.31s (0:01:23)
+

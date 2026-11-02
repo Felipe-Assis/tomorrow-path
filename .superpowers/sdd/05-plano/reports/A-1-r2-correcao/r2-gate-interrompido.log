@@ -1,0 +1,38 @@
+﻿
+==> Etapa 1: varredura de segredos
+0 achados em 2602 arquivos e 3 commits
+
+==> Etapa 2: privacidade das fixtures
+..                                                                       [100%]
+2 passed, 2731 deselected in 6.02s
+
+==> Etapa 3: ruff check
+All checks passed!
+
+==> Etapa 4: ruff format --check
+395 files already formatted
+
+==> Etapa 5: mypy
+Success: no issues found in 207 source files
+
+==> Etapa 6: pytest
+........................................................................ [  2%]
+........................................................................ [  5%]
+..................................................
+
+==> Resumo do gate — TomorrowPath
+HEAD c22da8e · branch wp/A-1-ia-openai · árvore limpa: não · 2026-11-02 19:43 UTC
+etapa                      resultado             tempo   última linha da ferramenta
+varredura de segredos      ok                       24 s 0 achados em 2602 arquivos e 3 commits
+privacidade das fixtures   ok                      8.5 s 2 passed, 2731 deselected in 6.02s
+ruff check                 ok                      0.8 s All checks passed!
+ruff format --check        ok                      0.8 s 395 files already formatted
+mypy                       ok                      1.8 s Success: no issues found in 207 source files
+pytest                     FALHOU (código -1)    134.4 s ..................................................
+contrato da API            não rodou                 0 s 
+oxlint                     não rodou                 0 s 
+build                      não rodou                 0 s 
+vitest                     não rodou                 0 s 
+e2e desktop                não rodou                 0 s 
+e2e celular                não rodou                 0 s 
+

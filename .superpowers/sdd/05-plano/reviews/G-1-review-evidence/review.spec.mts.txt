@@ -1,0 +1,99 @@
+import { test, expect, type Page } from "file:///C:/Users/Felipe/Documents/GitHub/tomorrow-path-wp/G-1-areas/frontend/node_modules/@playwright/test/index.mjs";
+
+const H = (baseURL: string) => ({ "X-TomorrowPath": "1", Origin: new URL(baseURL).origin });
+
+
+test("teclado, foco, 409 no renomear e meta em área arquivada", async ({ page, baseURL }, info) => {
+  const tag = `${info.project.name}-rev`;
+  const log: string[] = [];
+  await page.goto("/metas/areas");
+  await page.getByLabel("Nome da nova área").fill(`Casa ${tag}`);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 3, name: `Casa ${tag}` })).toBeVisible();
+  log.push(`após criar com Enter, foco: ${await page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName)}`);
+
+  // Enter salva
+  await page.getByRole("button", { name: `Renomear Casa ${tag}` }).click();
+  const field = page.getByLabel(`Novo nome de Casa ${tag}`);
+  await field.fill(`Lar ${tag}`);
+  await field.press("Enter");
+  await expect(page.getByRole("heading", { level: 3, name: `Lar ${tag}` })).toBeVisible();
+  log.push(`após salvar com Enter, foco: ${await page.evaluate(() => (document.activeElement as HTMLElement)?.outerHTML.slice(0, 120))}`);
+
+  // Esc cancela e foco volta
+  await page.getByRole("button", { name: `Renomear Lar ${tag}` }).click();
+  await page.getByLabel(`Novo nome de Lar ${tag}`).fill("descartar");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { level: 3, name: `Lar ${tag}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Renomear Lar ${tag}` })).toBeFocused();
+
+  // Salvar o mesmo nome: fecha, foco volta
+  await page.getByRole("button", { name: `Renomear Lar ${tag}` }).click();
+  await page.getByLabel(`Novo nome de Lar ${tag}`).press("Enter");
+  await expect(page.getByRole("button", { name: `Renomear Lar ${tag}` })).toBeFocused();
+
+  // Nome vazio ao renomear
+  await page.getByRole("button", { name: `Renomear Lar ${tag}` }).click();
+  await page.getByLabel(`Novo nome de Lar ${tag}`).fill("  ");
+  await page.keyboard.press("Enter");
+  log.push(`renomear vazio, mensagem: ${await page.locator(".areas-message").textContent()} · foco: ${await page.evaluate(() => document.activeElement?.className)}`);
+  await page.keyboard.press("Escape");
+  log.push(`Esc com foco na mensagem: form aberto? ${await page.getByLabel(`Novo nome de Lar ${tag}`).count()}`);
+  await page.getByRole("button", { name: "Cancelar" }).click().catch(() => {});
+
+  // 409 no renomear
+  const list = await (await page.request.get("/api/goals/areas")).json();
+  const area = list.find((a: { name: string }) => a.name === `Lar ${tag}`);
+  await page.getByRole("button", { name: `Renomear Lar ${tag}` }).click();
+  const r = await page.request.patch(`/api/goals/areas/${area.id}`, { headers: H(baseURL!), data: { expected_revision: area.revision, name: `Lar ${tag} B` } });
+  expect(r.status()).toBe(200);
+  await page.getByLabel(`Novo nome de Lar ${tag}`).fill(`Lar ${tag} C`);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".areas-message")).toContainText("mudou em outra aba");
+  await page.waitForTimeout(800);
+  log.push(`409 renomear: form aberto? ${await page.locator(".areas-admin__rename").count()} · rótulo: ${await page.locator(".areas-admin__rename label").textContent().catch(() => "-")} · valor: ${await page.locator(".areas-admin__rename input").inputValue().catch(() => "-")}`);
+  log.push(`409 renomear h3: ${(await page.locator(".areas-admin h3").allTextContents()).filter((t) => t.includes(tag)).join(" | ")}`);
+  await page.screenshot({ path: info.outputPath(`rev-409-rename.png`), fullPage: true });
+  await page.keyboard.press("Escape");
+
+  // Meta numa área arquivada: GoalForm
+  const g = await page.request.post("/api/goals", { headers: H(baseURL!), data: { area_id: area.id, title: `Meta ${tag}`, unit: "item", target: "3", start_date: "2026-11-01", effort_minutes: 60 } });
+  log.push(`criar meta: ${g.status()} ${g.ok() ? "" : await g.text()}`); console.log(log.join(" || "));
+  const goal = await g.json();
+  await page.reload();
+  log.push(`contagem: ${await page.locator(".areas-admin__row", { hasText: `Lar ${tag} B` }).locator(".area__count").textContent()}`);
+  await page.getByRole("button", { name: `Arquivar Lar ${tag} B` }).click();
+  await expect(page.locator(".areas-message")).toContainText("foi arquivada");
+  await page.goto(`/metas/${goal.id}`);
+  await page.getByRole("button", { name: "Mudar a meta" }).click();
+  const sel = page.getByRole("dialog").getByLabel("Área da vida");
+  log.push(`GoalForm de meta em área arquivada: selecionada=${await sel.evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.textContent)} · opções=${(await sel.locator("option").allTextContents()).join(", ")}`);
+  await page.screenshot({ path: info.outputPath(`rev-goalform-arquivada.png`), fullPage: false });
+  await page.keyboard.press("Escape");
+  await page.goto("/metas");
+  log.push(`Metas mostra a área arquivada? ${await page.getByText(`Lar ${tag} B`).count()}`);
+  await page.goto("/metas/areas");
+  await page.getByText(/^Arquivadas/).click();
+  log.push(`arquivadas: ${await page.locator(".areas-archived li").allTextContents()}`);
+  console.log(`[${info.project.name}]\n` + log.join("\n"));
+});
+
+for (const t of ["light", "dark"] as const) {
+  test(`capturas reais ${t}`, async ({ page, baseURL }, info) => {
+    if (t === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));
+    await page.route("**/api/settings", async (route) => { const res = await route.fetch(); const j = await res.json(); await route.fulfill({ json: { ...j, theme: t } }); });
+    await page.request.post("/api/goals/areas", { headers: { "X-TomorrowPath": "1", Origin: new URL(baseURL!).origin }, data: { name: `Saúde ${t}`, position: 0 } });
+    await page.goto("/metas/areas");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", t);
+    await page.screenshot({ path: info.outputPath(`rev-areas-${t}.png`), fullPage: true });
+    await page.getByText(/^Arquivadas/).click().catch(() => {});
+    const first = page.locator(".areas-admin__row").first();
+    await first.getByRole("button", { name: /^Renomear/ }).click();
+    await page.screenshot({ path: info.outputPath(`rev-areas-rename-${t}.png`), fullPage: true });
+    await page.keyboard.press("Escape");
+    await page.goto("/metas");
+    await page.screenshot({ path: info.outputPath(`rev-metas-${t}.png`), fullPage: true });
+    await page.getByRole("button", { name: /^(Nova meta|Criar uma meta)$/ }).first().click();
+    await page.screenshot({ path: info.outputPath(`rev-novameta-${t}.png`), fullPage: false });
+  });
+}

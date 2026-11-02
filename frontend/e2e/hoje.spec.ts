@@ -645,11 +645,14 @@ test("os botões que abrem a captura dizem que abrem uma janela e o atalho só q
   await expect(shell).toHaveAttribute("aria-keyshortcuts", "N");
   await page.route("**/api/settings", async (route) => {
     const response = await route.fetch();
-    return route.fulfill({ response, json: { ...(await response.json()), keyboard_shortcuts: false } });
+    const json = { ...(await response.json()), keyboard_shortcuts: false };
+    return route.fulfill({ response, json });
   });
   await page.goto("/hoje");
   await expect(page.locator(".headline__action")).not.toHaveAttribute("aria-keyshortcuts", /.*/);
   await expect(page.getByRole("button", { name: "Anotar tarefa", exact: true })).not.toHaveAttribute("aria-keyshortcuts", /.*/);
   await page.goto("/semana");
   await expect(page.getByRole("button", { name: "Anotar", exact: true })).not.toHaveAttribute("aria-keyshortcuts", /.*/);
+  // Um pedido de Ajustes ainda em voo no fim do teste não pode ler a resposta já descartada.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

@@ -1,0 +1,30 @@
+﻿........................................................................ [ 24%]
+........................................................................ [ 49%]
+........F............................................................... [ 73%]
+........................................................................ [ 98%]
+....                                                                     [100%]
+================================== FAILURES ===================================
+_______________ test_offline_loader_reports_native_excel_dates ________________
+
+    def test_offline_loader_reports_native_excel_dates():
+        from core.ai.import_mapping import build_payload
+    
+        path = FIXTURES / "planilha.xlsx"
+        workbook = load_workbook(path, read_only=True, data_only=True)
+        try:
+            assert isinstance(workbook.active["A2"].value, datetime)
+        finally:
+            workbook.close()
+        sample = load_sample(path)
+        assert sample["native_date_columns"] == [0]
+>       assert sample["rows"][0][0] == "2026-11-02"
+E       AssertionError: assert '2026-11-02T00:00:00' == '2026-11-02'
+E         
+E         - 2026-11-02
+E         + 2026-11-02T00:00:00
+
+tests\test_ai_eval_mapping.py:142: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_ai_eval_mapping.py::test_offline_loader_reports_native_excel_dates
+1 failed, 291 passed in 83.68s (0:01:23)
+

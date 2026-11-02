@@ -20794,6 +20794,23 @@
               ],
               "title": "Profile Id"
             }
+          },
+          {
+            "name": "cutoff_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cutoff On"
+            }
           }
         ],
         "responses": {
@@ -21064,6 +21081,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BatchPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/imports/batches/{batch_id}/category-hints": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Category Hints",
+        "operationId": "category_hints_api_imports_batches__batch_id__category_hints_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryHintOut"
+                  },
+                  "title": "Response Category Hints Api Imports Batches  Batch Id  Category Hints Get"
                 }
               }
             }
@@ -26088,6 +26221,46 @@
         ],
         "title": "CategoryCoverage"
       },
+      "CategoryHintOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "normalized_text": {
+            "type": "string",
+            "title": "Normalized Text"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "mapped": {
+            "type": "boolean",
+            "title": "Mapped"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "normalized_text",
+          "count",
+          "mapped",
+          "category_id"
+        ],
+        "title": "CategoryHintOut"
+      },
       "CategoryIn": {
         "properties": {
           "name": {
@@ -26557,6 +26730,11 @@
           "expected_revision": {
             "type": "integer",
             "title": "Expected Revision"
+          },
+          "historical": {
+            "type": "boolean",
+            "title": "Historical",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -32714,6 +32892,24 @@
         ],
         "title": "MonthFit"
       },
+      "MonthOverlap": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "active_count": {
+            "type": "integer",
+            "title": "Active Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "active_count"
+        ],
+        "title": "MonthOverlap"
+      },
       "MonthPending": {
         "properties": {
           "kind": {
@@ -34915,6 +35111,25 @@
               "ia"
             ],
             "title": "Origin"
+          },
+          "category_map": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Category Map"
           }
         },
         "additionalProperties": false,
@@ -34952,6 +35167,25 @@
               "ia"
             ],
             "title": "Origin"
+          },
+          "category_map": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Category Map"
           },
           "id": {
             "type": "integer",
@@ -35053,6 +35287,32 @@
               }
             ],
             "title": "Origin"
+          },
+          "category_map": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1.0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Map"
           }
         },
         "additionalProperties": false,
@@ -36321,6 +36581,11 @@
       },
       "RowOut": {
         "properties": {
+          "before_opening": {
+            "type": "boolean",
+            "title": "Before Opening",
+            "default": false
+          },
           "category_id": {
             "anyOf": [
               {
@@ -38724,7 +38989,7 @@
           "calendar_coverage": {
             "type": "boolean",
             "title": "Calendar Coverage",
-            "description": "Agenda ainda não integrada ao resumo.",
+            "description": "Indica se a agenda está conectada e o cache está atualizado.",
             "default": false
           }
         },
@@ -38905,7 +39170,7 @@
           "calendar_coverage": {
             "type": "boolean",
             "title": "Calendar Coverage",
-            "description": "Agenda ainda não integrada ao resumo.",
+            "description": "Indica se a agenda está conectada e o cache está atualizado.",
             "default": false
           },
           "calendar_connected": {
@@ -41079,6 +41344,79 @@
       },
       "app__models__imports__BatchOut": {
         "properties": {
+          "historical": {
+            "type": "boolean",
+            "title": "Historical",
+            "default": false
+          },
+          "cutoff_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoff On"
+          },
+          "cutoff_excluded_count": {
+            "type": "integer",
+            "title": "Cutoff Excluded Count",
+            "default": 0
+          },
+          "first_row_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Row On"
+          },
+          "last_row_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Row On"
+          },
+          "before_opening_count": {
+            "type": "integer",
+            "title": "Before Opening Count",
+            "default": 0
+          },
+          "overlap_by_month": {
+            "items": {
+              "$ref": "#/components/schemas/MonthOverlap"
+            },
+            "type": "array",
+            "title": "Overlap By Month"
+          },
+          "reviewed_count": {
+            "type": "integer",
+            "title": "Reviewed Count",
+            "default": 0
+          },
+          "unreviewed_count": {
+            "type": "integer",
+            "title": "Unreviewed Count",
+            "default": 0
+          },
+          "skipped_duplicate_count": {
+            "type": "integer",
+            "title": "Skipped Duplicate Count",
+            "default": 0
+          },
           "id": {
             "type": "integer",
             "title": "Id"

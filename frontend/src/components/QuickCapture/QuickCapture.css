@@ -31,3 +31,17 @@
 @media (max-width: 719px) {
   .quick-capture__dialog { margin: 0; inset: auto 0 0; width: 100%; max-width: 100%; max-height: var(--sheet-max-height); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; padding: var(--space-4) var(--gutter) calc(var(--space-4) + var(--safe-bottom)); }
 }
+/* Lista de várias linhas coladas (C-3). */
+.quick-capture__list { display: grid; gap: var(--space-2); }
+.quick-capture__count { margin: 0; font-weight: var(--weight-semibold); }
+.quick-capture__list .quick-capture__hint { margin: 0; }
+.quick-capture__list ol { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.quick-capture__line { display: flex; gap: var(--space-1); align-items: center; }
+.quick-capture__line input {
+  flex: 1; min-width: 0; min-height: var(--target-min); padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--fg); font: inherit;
+}
+.quick-capture__line input[aria-invalid="true"] { border-color: var(--danger); }
+.quick-capture__line .button { flex: none; }
+.quick-capture__line-error { margin: var(--space-1) 0 0; color: var(--danger); font-size: var(--step--1); }
