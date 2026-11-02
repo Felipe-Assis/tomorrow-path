@@ -23,6 +23,7 @@ import Semana from "../views/Semana";
 import Ano from "../views/Ano";
 import Metas from "../views/Metas";
 import MetaDetalhe from "../views/Metas/Detail";
+import Areas from "../views/Metas/Areas";
 import Lista from "../views/Salas/ListDetail";
 import Contas from "../views/Dinheiro/Contas";
 import Lancamentos from "../views/Dinheiro/Lancamentos";
@@ -113,7 +114,7 @@ const placeholders: Placeholder[] = [
 ];
 
 /** Rotas que já têm tela própria e não usam o estado vazio da lista acima. */
-const screens = new Set(["/metas", "/metas/:id", "/listas/:id"]);
+const screens = new Set(["/metas", "/metas/:id", "/metas/areas", "/listas/:id"]);
 
 /** Na ordem do 03 §7; o /ano/:year é da V1 (V-3) e tem tela própria. */
 export const mvpPaths = [
@@ -194,6 +195,7 @@ export default function AppRoutes() {
       <Route path="/tempo/agenda" element={<Agenda />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />
       <Route path="/metas" element={<Metas />} />
+      <Route path="/metas/areas" element={<Areas />} />
       <Route path="/metas/:id" element={<MetaDetalhe />} />
       <Route path="/listas/:id" element={<Lista />} />
       {placeholders.filter((item) => !screens.has(item.path)).map((item) => (

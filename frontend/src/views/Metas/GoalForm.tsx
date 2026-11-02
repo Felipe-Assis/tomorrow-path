@@ -45,11 +45,12 @@ interface Draft {
   hours: string; pace: string; money: string; tolerance: string;
 }
 
-function draftFrom(goal: Goal | undefined, areas: Area[]): Draft {
+export function draftFrom(goal: Goal | undefined, areas: Area[]): Draft {
+  const firstActive = areas.find((area) => !area.archived);
   const weekly = goal?.effort_minutes != null && goal.period_days ? (goal.effort_minutes * 7) / goal.period_days / 60 : null;
   const pace = goal?.pace != null && goal.period_days ? (Number(goal.pace) * 7) / goal.period_days : null;
   return {
-    area: goal ? String(goal.area_id) : areas[0] ? String(areas[0].id) : NEW_AREA,
+    area: goal ? String(goal.area_id) : firstActive ? String(firstActive.id) : NEW_AREA,
     newArea: "", title: goal?.title ?? "", unit: goal?.unit ?? "item",
     target: show(goal?.target, goal?.unit ?? "item"), initial: show(goal?.initial_value ?? "0", goal?.unit ?? "item"),
     due: goal?.due_date ?? "", hours: show(weekly === null ? null : Math.round(weekly * 100) / 100, "hours"),
@@ -171,7 +172,9 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
       <div className="field">
         <label className="field__label" htmlFor={`${id}-area`}>Área da vida</label>
         <select id={`${id}-area`} className="field__control" value={draft.area} onChange={set("area")}>
-          {areas.filter((area) => !area.archived).map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+          {/* A área arquivada só aparece na meta que já está nela, como na tarefa (C-1). */}
+          {areas.filter((area) => !area.archived || area.id === goal?.area_id).map((area) =>
+            <option key={area.id} value={area.id}>{area.archived ? `${area.name} (arquivada)` : area.name}</option>)}
           <option value={NEW_AREA}>Nova área…</option>
         </select>
       </div>
