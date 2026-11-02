@@ -1,0 +1,765 @@
+﻿
+==> Etapa 1: varredura de segredos
+0 achados em 1401 arquivos e 4 commits
+
+==> Etapa 2: privacidade das fixtures
+..                                                                       [100%]
+2 passed, 1280 deselected in 1.66s
+
+==> Etapa 3: ruff check
+All checks passed!
+
+==> Etapa 4: ruff format --check
+210 files already formatted
+
+==> Etapa 5: mypy
+Success: no issues found in 122 source files
+
+==> Etapa 6: pytest
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 16%]
+........................................................................ [ 22%]
+........................................................................ [ 28%]
+........................................................................ [ 33%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 61%]
+........................................................................ [ 67%]
+........................................................................ [ 73%]
+........................................................................ [ 78%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 95%]
+........................................................                 [100%]
+1280 passed, 2 deselected in 1073.50s (0:17:53)
+
+==> Etapa 7: contrato da API
+openapi.json em dia
+
+> tomorrow-path-frontend@0.1.0 check:api
+> node scripts/check-api.mjs
+
+✨ openapi-typescript 7.13.0
+🚀 openapi.json → C:\Users\Felipe\Documents\GitHub\tomorrow-path-wp\1.3-ofx\tmp\types-48056.ts [484.1ms]
+openapi.json e types.ts em dia
+
+==> Etapa 8: oxlint
+
+> tomorrow-path-frontend@0.1.0 lint
+> oxlint --deny-warnings
+
+
+==> Etapa 9: build
+
+> tomorrow-path-frontend@0.1.0 build
+> tsc -b && vite build
+
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 181 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.47 kB │ gzip:   0.30 kB
+dist/assets/index-CDm_0giI.css  125.28 kB │ gzip:  21.60 kB
+dist/assets/index-yem6tPJ0.js   664.12 kB │ gzip: 195.46 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: 
+https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 457ms[39m
+
+==> Etapa 10: vitest
+
+> tomorrow-path-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 C:/Users/Felipe/Documents/GitHub/tomorrow-path-wp/1.3-ofx/frontend
+
+
+ Test Files  23 passed (23)
+      Tests  168 passed (168)
+   Start at  05:35:40
+   Duration  6.11s (transform 1.84s, setup 0ms, import 5.64s, tests 1.30s, environment 4ms)
+
+
+==> Etapa 11: e2e desktop
+[WebServer] INFO:     Started server process [18920]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8806 (Press CTRL+C to quit)
+
+Running 233 tests using 2 workers
+
+  ok   2 [desktop] › e2e\ajustes-concorrencia.spec.ts:9:1 › rascunho da reserva mantém sua revisão após atualização em 
+outra aba (1.8s)
+  ok   1 [desktop] › e2e\ajustes-design.spec.ts:17:1 › vazio oferece acesso à importação de B3, Inter e OKX (1.8s)
+  ok   3 [desktop] › e2e\ajustes-concorrencia.spec.ts:48:1 › reserva sem edição acompanha a atualização do valor salvo 
+(476ms)
+  ok   4 [desktop] › e2e\ajustes-design.spec.ts:33:1 › fonte atrasada mostra subtítulo com origem em dia e ação para 
+atualizar (471ms)
+  ok   5 [desktop] › e2e\ajustes-concorrencia.spec.ts:63:3 › GET atrasado preserva preferência confirmada: tema (696ms)
+  ok   6 [desktop] › e2e\ajustes-design.spec.ts:47:1 › grupos segmentados indicam seleção com filete e peso nos dois 
+temas (1.2s)
+  ok   7 [desktop] › e2e\ajustes-concorrencia.spec.ts:63:3 › GET atrasado preserva preferência confirmada: barra 
+(632ms)
+  ok   8 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (584ms)
+  ok   9 [desktop] › e2e\ajustes-concorrencia.spec.ts:63:3 › GET atrasado preserva preferência confirmada: atalhos 
+(1.3s)
+  ok  10 [desktop] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado 
+(954ms)
+  ok  11 [desktop] › e2e\ajustes.spec.ts:24:1 › preferências persistem mesmo com localStorage bloqueado (1.0s)
+  ok  13 [desktop] › e2e\ajustes.spec.ts:43:1 › reserva usa centavos e exportação baixa o arquivo (902ms)
+  ok  14 [desktop] › e2e\ajustes.spec.ts:58:1 › barra muda de lado, recolhe, oculta e recupera o foco (1.8s)
+  ok  15 [desktop] › e2e\ajustes.spec.ts:77:1 › trilho automático anuncia a barra recolhida em 768 px (624ms)
+  ok  12 [desktop] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (4.7s)
+  ok  17 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (440ms)
+  ok  18 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (479ms)
+  ok  19 [desktop] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (483ms)
+  ok  16 [desktop] › e2e\ajustes.spec.ts:90:3 › Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque (Dia) 
+(2.3s)
+  ok  20 [desktop] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (500ms)
+  ok  22 [desktop] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido 
+(428ms)
+  ok  23 [desktop] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura 
+(409ms)
+  ok  24 [desktop] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (380ms)
+  ok  25 [desktop] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (543ms)
+  ok  21 [desktop] › e2e\ajustes.spec.ts:90:3 › Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque 
+(Noite) (2.2s)
+  ok  26 [desktop] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico 
+(573ms)
+  ok  28 [desktop] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (424ms)
+  ok  29 [desktop] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+(1.0s)
+  ok  30 [desktop] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (440ms)
+  ok  31 [desktop] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (508ms)
+  ok  32 [desktop] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (610ms)
+  ok  27 [desktop] › e2e\ceu.spec.ts:104:3 › céu das 05:45 (limpo): fase, nome, nascer e pôr, contraste e 
+acessibilidade (3.5s)
+  ok  33 [desktop] › e2e\dinheiro.spec.ts:137:3 › regressão A1: mudança de seleção exige confirmar a nova prévia 
+(917ms)
+  ok  35 [desktop] › e2e\dinheiro.spec.ts:137:3 › regressão A1: mudança de revisão exige confirmar a nova prévia 
+(802ms)
+  ok  36 [desktop] › e2e\dinheiro.spec.ts:154:1 › regressão A2: mês em carregamento não permite revisar a fila 
+anterior (717ms)
+  ok  37 [desktop] › e2e\dinheiro.spec.ts:174:1 › regressão M1: devolver um lançamento revisado restaura a fila (674ms)
+  ok  34 [desktop] › e2e\ceu.spec.ts:104:3 › céu das 08:40 (limpo): fase, nome, nascer e pôr, contraste e 
+acessibilidade (4.1s)
+  ok  38 [desktop] › e2e\dinheiro.spec.ts:186:1 › regressão M2: abre o lançamento 501 com páginas aceitas pela API 
+(3.2s)
+  ok  40 [desktop] › e2e\dinheiro.spec.ts:202:1 › regressão M3: a leitura congela a fonte, o mês e o arquivo (648ms)
+  ok  39 [desktop] › e2e\ceu.spec.ts:104:3 › céu das 15:30 (chuva): fase, nome, nascer e pôr, contraste e 
+acessibilidade (3.7s)
+  ok  41 [desktop] › e2e\dinheiro.spec.ts:218:1 › regressão M4: retoma a prévia sem duplicar a regra salva (802ms)
+  ok  43 [desktop] › e2e\dinheiro.spec.ts:238:1 › regressão M4: oferta repete só a aplicação quando ela falha (916ms)
+  ok  44 [desktop] › e2e\dinheiro.spec.ts:253:1 › design: limite avisa quando o gasto para revisar ultrapassa o teto 
+(550ms)
+  ok  45 [desktop] › e2e\dinheiro.spec.ts:264:1 › design: importação usa navegação do mês (524ms)
+  ok  46 [desktop] › e2e\dinheiro.spec.ts:278:1 › fila de revisão aberta pelo calendário revisa, sugere regra e cria a 
+regra da correção (790ms)
+  ok  47 [desktop] › e2e\dinheiro.spec.ts:300:1 › lista do mês mostra sinal, estorno, câmbio, parcela e transferência 
+sem virar entrada (867ms)
+  ok  42 [desktop] › e2e\ceu.spec.ts:104:3 › céu das 21:00 (limpo): fase, nome, nascer e pôr, contraste e 
+acessibilidade (3.9s)
+  ok  49 [desktop] › e2e\ceu.spec.ts:119:1 › o céu não depende do tema: a Noite só escurece a janela (587ms)
+  ok  48 [desktop] › e2e\dinheiro.spec.ts:323:1 › contas: grupos, saldo com data, cadastro validado e arquivar (1.1s)
+  ok  50 [desktop] › e2e\ceu.spec.ts:134:1 › clima: no máximo quatro nuvens e chuva a 40% (687ms)
+  ok  51 [desktop] › e2e\dinheiro.spec.ts:353:1 › categorias: saídas e entradas, filha sob a mãe, criar e renomear 
+(876ms)
+  ok  52 [desktop] › e2e\ceu.spec.ts:140:1 › poucas nuvens mostra só duas (612ms)
+  ok  54 [desktop] › e2e\ceu.spec.ts:146:1 › sem clima, o chip some e o céu continua pela hora (625ms)
+  ok  53 [desktop] › e2e\dinheiro.spec.ts:373:1 › regras: frase, desligar, nova regra e aplicar aos lançamentos para 
+revisar (934ms)
+  ok  55 [desktop] › e2e\ceu.spec.ts:155:1 › Céu de hoje lista os horários e a atribuição do tempo (714ms)
+  ok  56 [desktop] › e2e\dinheiro.spec.ts:395:1 › limites: quem passou, quanto resta, definir com revisão e erro do 
+servidor junto do campo (984ms)
+  ok  57 [desktop] › e2e\ceu.spec.ts:164:1 › o relógio para com a aba oculta e volta na hora certa (601ms)
+  ok  58 [desktop] › e2e\dinheiro.spec.ts:421:1 › importar: bancos ainda não disponíveis, B3 com prévia, mês 
+confirmado e OKX (1.2s)
+  ok  60 [desktop] › e2e\dinheiro.spec.ts:459:3 › contas: vazio, erro e desatualizado (391ms)
+  ok  61 [desktop] › e2e\dinheiro.spec.ts:459:3 › lancamentos: vazio, erro e desatualizado (471ms)
+  ok  62 [desktop] › e2e\dinheiro.spec.ts:459:3 › categorias: vazio, erro e desatualizado (477ms)
+  ok  63 [desktop] › e2e\dinheiro.spec.ts:459:3 › regras: vazio, erro e desatualizado (516ms)
+  ok  64 [desktop] › e2e\dinheiro.spec.ts:459:3 › limites: vazio, erro e desatualizado (436ms)
+  ok  65 [desktop] › e2e\dinheiro.spec.ts:459:3 › importar: vazio, erro e desatualizado (447ms)
+  ok  66 [desktop] › e2e\dinheiro.spec.ts:469:3 › contas: erro sem dado e leitura desatualizada (488ms)
+  ok  67 [desktop] › e2e\dinheiro.spec.ts:469:3 › lancamentos: erro sem dado e leitura desatualizada (649ms)
+  ok  68 [desktop] › e2e\dinheiro.spec.ts:469:3 › categorias: erro sem dado e leitura desatualizada (615ms)
+  ok  69 [desktop] › e2e\dinheiro.spec.ts:469:3 › regras: erro sem dado e leitura desatualizada (752ms)
+  ok  70 [desktop] › e2e\dinheiro.spec.ts:469:3 › limites: erro sem dado e leitura desatualizada (736ms)
+  ok  71 [desktop] › e2e\dinheiro.spec.ts:487:5 › contas: acessibilidade, texto, rolagem e alvos no tema light (2.2s)
+  ok  59 [desktop] › e2e\ceu.spec.ts:183:1 › demonstração: Ajustes › Sobre abre o Hoje em outra hora e com outro tempo 
+(11.5s)
+  ok  72 [desktop] › e2e\dinheiro.spec.ts:487:5 › lancamentos: acessibilidade, texto, rolagem e alvos no tema light 
+(3.1s)
+  ok  74 [desktop] › e2e\dinheiro.spec.ts:487:5 › categorias: acessibilidade, texto, rolagem e alvos no tema light 
+(2.8s)
+  ok  75 [desktop] › e2e\dinheiro.spec.ts:487:5 › regras: acessibilidade, texto, rolagem e alvos no tema light (2.5s)
+  ok  73 [desktop] › e2e\ceu.spec.ts:213:3 › com movimento › passar o dia anda uma vez e pausa com a aba oculta (7.8s)
+  ok  77 [desktop] › e2e\ceu.spec.ts:240:1 › sem movimento, passar o dia fica parado na hora pedida (542ms)
+  ok  76 [desktop] › e2e\dinheiro.spec.ts:487:5 › limites: acessibilidade, texto, rolagem e alvos no tema light (2.2s)
+  ok  79 [desktop] › e2e\dinheiro.spec.ts:487:5 › importar: acessibilidade, texto, rolagem e alvos no tema light (2.2s)
+  ok  78 [desktop] › e2e\ceu.spec.ts:248:1 › a volta usa o céu vivo (3.8s)
+  ok  80 [desktop] › e2e\dinheiro.spec.ts:487:5 › contas: acessibilidade, texto, rolagem e alvos no tema dark (2.4s)
+  ok  82 [desktop] › e2e\dinheiro.spec.ts:487:5 › lancamentos: acessibilidade, texto, rolagem e alvos no tema dark 
+(2.6s)
+  ok  81 [desktop] › e2e\ceu.spec.ts:257:1 › o encerramento das 22:10 tem céu de noite (3.8s)
+  ok  84 [desktop] › e2e\ceu.spec.ts:268:3 › regressão: refresh limpo para chuva chega ao céu aberto (797ms)
+  ok  85 [desktop] › e2e\ceu.spec.ts:268:3 › regressão: refresh limpo para null chega ao céu aberto (838ms)
+  ok  83 [desktop] › e2e\dinheiro.spec.ts:487:5 › categorias: acessibilidade, texto, rolagem e alvos no tema dark 
+(2.4s)
+  ok  86 [desktop] › e2e\ceu.spec.ts:268:3 › regressão: refresh null para chuva chega ao céu aberto (1.2s)
+  ok  88 [desktop] › e2e\ceu.spec.ts:294:1 › regressão: movimento reduzido muda durante a demonstração e em Sobre 
+(1.5s)
+  ok  87 [desktop] › e2e\dinheiro.spec.ts:487:5 › regras: acessibilidade, texto, rolagem e alvos no tema dark (2.2s)
+  ok  89 [desktop] › e2e\ceu.spec.ts:317:1 › regressão: rótulo do sol cede espaço ao sono e reaparece sem colisão 
+(668ms)
+  ok  91 [desktop] › e2e\ceu.spec.ts:335:3 › regressão: nome do bloco para antes do agora às 15:30 (595ms)
+  ok  92 [desktop] › e2e\ceu.spec.ts:335:3 › regressão: nome do bloco para antes do agora às 21:00 (714ms)
+  ok  90 [desktop] › e2e\dinheiro.spec.ts:487:5 › limites: acessibilidade, texto, rolagem e alvos no tema dark (2.3s)
+  ok  93 [desktop] › e2e\ceu.spec.ts:335:3 › regressão: nome do bloco para antes do agora às 15:05 (633ms)
+  ok  95 [desktop] › e2e\ceu.spec.ts:348:1 › regressão: selo da demonstração mostra o clima escolhido sem temperatura 
+real (714ms)
+  ok  96 [desktop] › e2e\ceu.spec.ts:356:1 › regressão: Sobre abre o aviso local completo da SunCalc (825ms)
+  ok  94 [desktop] › e2e\dinheiro.spec.ts:487:5 › importar: acessibilidade, texto, rolagem e alvos no tema dark (2.4s)
+  ok  97 [desktop] › e2e\ceu.spec.ts:363:1 › regressão: Sobre acompanha a preferência de movimento sem remontar (771ms)
+  ok  99 [desktop] › e2e\ceu.spec.ts:373:1 › refresh no Encerramento preserva a leitura do horário escolhido (889ms)
+  ok  98 [desktop] › e2e\goal-portfolio.spec.ts:26:3 › reserva ligada mostra guardado e permite escolher pares (light) 
+(4.0s)
+  ok 100 [desktop] › e2e\habitos.spec.ts:57:3 › hábitos: lista, axe e celular sem rolagem lateral (light) (3.8s)
+  ok 102 [desktop] › e2e\habitos.spec.ts:57:3 › hábitos: lista, axe e celular sem rolagem lateral (dark) (2.8s)
+  ok 101 [desktop] › e2e\goal-portfolio.spec.ts:26:3 › reserva ligada mostra guardado e permite escolher pares (dark) 
+(3.8s)
+  ok 103 [desktop] › e2e\habitos.spec.ts:85:1 › marcar hoje responde no lugar e marcar de novo desmarca (785ms)
+  ok 104 [desktop] › e2e\goal-portfolio.spec.ts:60:1 › sem atualização preserva a data e cripto explica uma vez (835ms)
+  ok 106 [desktop] › e2e\goal-portfolio.spec.ts:70:1 › Ajustes aponta para a meta e retira o formulário do alvo (782ms)
+  ok 105 [desktop] › e2e\habitos.spec.ts:98:1 › falha ao marcar devolve a marca anterior e oferece repetir (803ms)
+  ok 108 [desktop] › e2e\habitos.spec.ts:107:1 › criar hábito pela folha, com foco no título e volta ao botão (1.1s)
+  ok 107 [desktop] › e2e\goal-portfolio.spec.ts:76:1 › conflito mantém a seleção e não anuncia salvamento (1.2s)
+  ok 109 [desktop] › e2e\habitos.spec.ts:134:1 › Esc fecha a folha e devolve o foco a quem abriu (878ms)
+  ok 110 [desktop] › e2e\goal-portfolio.spec.ts:96:1 › seleção na tela grava o progresso no banco descartável (1.4s)
+  ok 111 [desktop] › e2e\habitos.spec.ts:148:1 › virada do dia com a janela aberta: Feito hoje não marca ontem (863ms)
+  ok 112 [desktop] › e2e\hoje.spec.ts:74:1 › sair da volta sem decidir preserva as tarefas (876ms)
+  ok 113 [desktop] › e2e\horarios-falhas.spec.ts:24:1 › erro ao carregar o registro permite tentar de novo com foco 
+(816ms)
+  ok 115 [desktop] › e2e\horarios-falhas.spec.ts:40:1 › validação preserva campos e conflito exige recarregar (846ms)
+  ok 116 [desktop] › e2e\horarios.spec.ts:36:1 › formulário compacto salva os sete dias com três pares (1.1s)
+  ok 117 [desktop] › e2e\horarios.spec.ts:65:1 › interruptor mostra o estado com trilho e responde ao teclado (736ms)
+  ok 118 [desktop] › e2e\horarios.spec.ts:79:1 › explicação da regularidade leva a Metas sem termo interno (758ms)
+  ok 114 [desktop] › e2e\hoje.spec.ts:89:1 › a ausência tem bloco próprio antes de Dinheiro (4.9s)
+  ok 119 [desktop] › e2e\horarios.spec.ts:88:1 › ajuste dia a dia preserva diferenças e expande só o grupo necessário 
+(1.7s)
+  ok 120 [desktop] › e2e\hoje.spec.ts:99:1 › o Hoje à noite mostra as tarefas para decidir (658ms)
+  ok 122 [desktop] › e2e\hoje.spec.ts:107:3 › diário concorrente sem-edicao (955ms)
+  ok 123 [desktop] › e2e\hoje.spec.ts:107:3 › diário concorrente nova (1.4s)
+  ok 121 [desktop] › e2e\horarios.spec.ts:106:1 › registro manual cria, corrige, apaga e desfaz sem perder foco (4.1s)
+  ok 125 [desktop] › e2e\horarios.spec.ts:135:1 › Horários guarda cada dia e dormir depois da meia-noite (1.3s)
+  ok 126 [desktop] › e2e\horarios.spec.ts:155:3 › Horários acessível em Dia (2.6s)
+  ok 124 [desktop] › e2e\hoje.spec.ts:107:3 › diário concorrente minha (6.1s)
+  ok 128 [desktop] › e2e\hoje.spec.ts:162:1 › diário preserva edição feita durante a gravação (985ms)
+  ok 127 [desktop] › e2e\horarios.spec.ts:155:3 › Horários acessível em Noite (2.5s)
+  ok 130 [desktop] › e2e\investimentos.spec.ts:11:1 › carteira do dia, fontes, reserva e staking separados (680ms)
+  ok 129 [desktop] › e2e\hoje.spec.ts:197:1 › Hoje com a agenda simulada: manchete, próximo passo, linha do dia e 
+fatura (4.7s)
+  ok 131 [desktop] › e2e\investimentos.spec.ts:31:3 › acessibilidade, alvos e foco no tema light (3.5s)
+  ok 132 [desktop] › e2e\hoje.spec.ts:231:1 › Hoje sem agenda conectada funciona só com as tarefas (1.1s)
+  ok 134 [desktop] › e2e\hoje.spec.ts:249:1 › o Anotar mora na linha da data e a confirmação não segue para outra 
+página (1.2s)
+  ok 133 [desktop] › e2e\investimentos.spec.ts:31:3 › acessibilidade, alvos e foco no tema dark (3.8s)
+  ok 136 [desktop] › e2e\investimentos.spec.ts:59:1 › saldo em dólar valida, salva e devolve foco (849ms)
+  ok 137 [desktop] › e2e\investimentos.spec.ts:82:1 › vazio e valores ausentes não inventam zero (832ms)
+  ok 138 [desktop] › e2e\investimentos.spec.ts:98:1 › carregamento, falha e nova tentativa mantêm foco (571ms)
+  ok 135 [desktop] › e2e\hoje.spec.ts:280:1 › a volta usa a frase de dias anteriores, sem lista vermelha, e desfaz 
+pelo aviso (4.5s)
+  ok 139 [desktop] › e2e\investimentos.spec.ts:113:1 › falha ao atualizar conserva os últimos números e suas datas 
+(607ms)
+  ok 141 [desktop] › e2e\investimentos.spec.ts:125:1 › trocar a conta não leva o saldo anterior para outra conta 
+(659ms)
+  ok 142 [desktop] › e2e\investimentos.spec.ts:135:1 › conflito preserva rascunho sem anunciar PTAX salva (776ms)
+  ok 143 [desktop] › e2e\investimentos.spec.ts:159:1 › atualização em segundo plano não troca revisão do rascunho 
+(722ms)
+  ok 144 [desktop] › e2e\investimentos.spec.ts:180:1 › ausência usa frases completas na reserva, staking e detalhe 
+(491ms)
+  ok 145 [desktop] › e2e\investimentos.spec.ts:196:1 › reserva explica ausência de vínculo sem dois-pontos (443ms)
+  ok 146 [desktop] › e2e\investimentos.spec.ts:203:1 › fontes manuais conservam os nomes das contas (420ms)
+  ok 147 [desktop] › e2e\investimentos.spec.ts:214:1 › estado vazio tem só um botão primário (450ms)
+  ok 148 [desktop] › e2e\investimentos.spec.ts:224:1 › conta internacional usa o nome do Inter na explicação (539ms)
+  ok 149 [desktop] › e2e\investimentos.spec.ts:232:3 › histórico explica quando há 0 meses de valor (501ms)
+  ok 150 [desktop] › e2e\investimentos.spec.ts:232:3 › histórico explica quando há 1 meses de valor (461ms)
+  ok 151 [desktop] › e2e\investimentos.spec.ts:232:3 › histórico explica quando há 2 meses de valor (416ms)
+  ok 152 [desktop] › e2e\metas.spec.ts:116:3 › lista de metas igual ao draft, sem violação de acessibilidade (light) 
+(2.6s)
+  ok 140 [desktop] › e2e\hoje.spec.ts:326:1 › encerramento aplica amanhã, outro dia e deixar de lado de uma vez e 
+reabre avisando (9.8s)
+  ok 154 [desktop] › e2e\hoje.spec.ts:409:1 › salas no Hoje: refresh tardio atualiza a contagem da meta (744ms)
+  ok 153 [desktop] › e2e\metas.spec.ts:116:3 › lista de metas igual ao draft, sem violação de acessibilidade (dark) 
+(3.0s)
+  ok 156 [desktop] › e2e\metas.spec.ts:148:1 › ajustar 2 h muda a manchete, mantém o foco e pode ser desfeito (1.3s)
+  ok 155 [desktop] › e2e\hoje.spec.ts:434:1 › salas no Hoje: Grande Sertão 62%, Silksong 18 h com a sala fechada e a 
+meta de leitura (5.7s)
+  ok 157 [desktop] › e2e\metas.spec.ts:172:3 › detalhe da meta com percurso, quanto pede e ações sem vermelho (light) 
+(2.9s)
+  ok 159 [desktop] › e2e\metas.spec.ts:172:3 › detalhe da meta com percurso, quanto pede e ações sem vermelho (dark) 
+(2.7s)
+  ok 160 [desktop] › e2e\metas.spec.ts:203:1 › mudar a meta abre a folha, Esc fecha e o foco volta (626ms)
+  ok 158 [desktop] › e2e\hoje.spec.ts:460:1 › sala indisponível não quebra o Hoje (4.4s)
+  ok 161 [desktop] › e2e\metas.spec.ts:215:1 › endereço inválido e erro não mostram número inventado (1.8s)
+  ok 163 [desktop] › e2e\metas.spec.ts:227:3 › nova meta pela folha valida, envia o plano e mostra o estado honesto 
+sem os horários (close normal) (739ms)
+  ok 164 [desktop] › e2e\metas.spec.ts:227:3 › nova meta pela folha valida, envia o plano e mostra o estado honesto 
+sem os horários (close adiado) (855ms)
+  ok 165 [desktop] › e2e\metas.spec.ts:289:1 › a captura de tarefa escolhe a área da vida (follow-up da 2.2) (528ms)
+  ok 166 [desktop] › e2e\metas.spec.ts:308:1 › revisão: custos desconhecidos não são total zero nem subtotal sem aviso 
+(480ms)
+  ok 167 [desktop] › e2e\metas.spec.ts:328:1 › revisão: o próximo passo do detalhe não ajusta outra meta (519ms)
+  ok 168 [desktop] › e2e\metas.spec.ts:338:1 › revisão: formulário inválido foca o resumo de erros (739ms)
+  ok 169 [desktop] › e2e\metas.spec.ts:347:1 › revisão: etapas sem data usam observações e etiquetas ficam no quadro 
+(631ms)
+  ok 170 [desktop] › e2e\metas.spec.ts:369:1 › revisão: meta sem prazo compara só o avanço desta semana (797ms)
+  ok 171 [desktop] › e2e\metas.spec.ts:390:3 › revisão: ajuste no detalhe trata conflict e impede duplicação (711ms)
+  ok 172 [desktop] › e2e\metas.spec.ts:390:3 › revisão: ajuste no detalhe trata network e impede duplicação (679ms)
+  ok 173 [desktop] › e2e\metas.spec.ts:423:1 › detalhe: hábito ligado com a força e contar pelo Reading Room (2.6s)
+  ok 174 [desktop] › e2e\semana.spec.ts:60:1 › Rever guarda a resposta antes de abrir Limites (856ms)
+  ok 175 [desktop] › e2e\semana.spec.ts:73:1 › Rever continua aberto se o rascunho não puder ser salvo (541ms)
+  ok 176 [desktop] › e2e\semana.spec.ts:86:3 › conflito entre abas preserva respostas distintas (1.1s)
+  ok 177 [desktop] › e2e\semana.spec.ts:86:3 › conflito entre abas preserva respostas minha (1.2s)
+  ok 178 [desktop] › e2e\semana.spec.ts:86:3 › conflito entre abas preserva respostas nova (1.2s)
+  ok 162 [desktop] › e2e\salas.spec.ts:36:1 › revisão: erro no detalhe da lista permite repetir e conserva o 
+percentual em cache (15.3s)
+  ok 180 [desktop] › e2e\salas.spec.ts:56:3 › salas iguais ao draft, sem botão primário (light) (802ms)
+  ok 181 [desktop] › e2e\salas.spec.ts:56:3 › salas iguais ao draft, sem botão primário (dark) (684ms)
+  ok 182 [desktop] › e2e\salas.spec.ts:79:1 › listas com porcentagem, nova lista e página da lista (927ms)
+  ok 183 [desktop] › e2e\salas.spec.ts:123:1 › nova tentativa mantém o foco durante e depois da consulta (471ms)
+  ok 184 [desktop] › e2e\salas.spec.ts:152:3 › nova tentativa anuncia consulta após erro (consulta anterior: false) 
+(563ms)
+  ok 179 [desktop] › e2e\semana.spec.ts:115:1 › Planejar mantém fases na mesma linha e ações abaixo a 1440 (4.2s)
+  ok 185 [desktop] › e2e\salas.spec.ts:152:3 › nova tentativa anuncia consulta após erro (consulta anterior: true) 
+(674ms)
+  ok 187 [desktop] › e2e\salas.spec.ts:179:1 › última consulta vem do resumo em cache, com a data e a hora da consulta 
+(966ms)
+  ok 188 [desktop] › e2e\salas.spec.ts:192:3 › portas abertas e fechadas mantêm links, ícones e acessibilidade (light) 
+(1.8s)
+  ok 186 [desktop] › e2e\semana.spec.ts:127:1 › Limpar identifica cada tarefa e permite passar todas (4.3s)
+  ok 190 [desktop] › e2e\semana.spec.ts:140:1 › tarefa sem estimativa não aparece como semana vazia (384ms)
+  ok 189 [desktop] › e2e\salas.spec.ts:192:3 › portas abertas e fechadas mantêm links, ícones e acessibilidade (dark) 
+(1.8s)
+  ok 191 [desktop] › e2e\semana.spec.ts:150:1 › autorrelato mostra minutos e cobertura (476ms)
+  ok 192 [desktop] › e2e\salas.spec.ts:225:1 › durante a consulta os links já estão disponíveis, sem inventar estado 
+(454ms)
+  ok 193 [desktop] › e2e\semana.spec.ts:161:1 › metas mostram a soma e explicam a capacidade ausente (483ms)
+  ok 194 [desktop] › e2e\salas.spec.ts:243:1 › sem consulta anterior não mostra zero e permite tentar de novo (532ms)
+  ok 196 [desktop] › e2e\salas.spec.ts:255:1 › falha inicial mantém as portas e tentar de novo recupera a consulta 
+(596ms)
+  ok 197 [desktop] › e2e\salas.spec.ts:268:1 › falha ao atualizar mantém a última consulta marcada como desatualizada 
+(581ms)
+  ok 198 [desktop] › e2e\salas.spec.ts:281:1 › leitor inexistente oferece voltar ao leitor principal (489ms)
+  ok 195 [desktop] › e2e\semana.spec.ts:226:1 › manchete, subtítulo e sete janelas com os números do dia (4.4s)
+  ok 200 [desktop] › e2e\semana.spec.ts:242:1 › Logo ali abre o Calendário no dia 24 e com Vencimentos ligado (956ms)
+  ok 201 [desktop] › e2e\semana.spec.ts:256:1 › três fases com tempo visível, rascunho retomado e versão curta que 
+conta (5.6s)
+  ok 202 [desktop] › e2e\semana.spec.ts:281:1 › Limpar leva as tarefas que ficaram para a semana que vem (721ms)
+  ok 203 [desktop] › e2e\semana.spec.ts:290:1 › o dia abre em folha e o foco volta para a janela (702ms)
+  ok 204 [desktop] › e2e\semana.spec.ts:307:1 › a seta após fechar a folha mantém o foco no próximo dia no frame 
+seguinte (619ms)
+  ok 205 [desktop] › e2e\semana.spec.ts:327:1 › em tela grande abre nas janelas, com as faixas a um toque (4.5s)
+  ok 199 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral 
+(light) (20.1s)
+  ok 206 [desktop] › e2e\semana.spec.ts:345:1 › sem a agenda do Google, diz isso em frase simples (4.8s)
+  ok 208 [desktop] › e2e\semana.spec.ts:353:1 › erro sem dados mostra o estado de erro e tenta de novo (8.1s)
+  ok 209 [desktop] › e2e\smoke.spec.ts:5:3 › SPA local e acessível (light) (2.5s)
+  ok 210 [desktop] › e2e\smoke.spec.ts:5:3 › SPA local e acessível (dark) (2.1s)
+  ok 211 [desktop] › e2e\tasks.spec.ts:4:1 › captura em até três toques, persiste e mantém datas distintas (2.0s)
+  ok 212 [desktop] › e2e\tasks.spec.ts:46:1 › N abre a captura fora de campos e Escape restaura o foco (739ms)
+  ok 213 [desktop] › e2e\tasks.spec.ts:65:1 › resposta perdida preserva rascunho e repete o mesmo id sem duplicar 
+(800ms)
+  ok 214 [desktop] › e2e\tasks.spec.ts:92:3 › captura libera correção após 403 e permite outra tarefa sem recarregar 
+(2.1s)
+  ok 215 [desktop] › e2e\tasks.spec.ts:92:3 › captura libera correção após 409 e permite outra tarefa sem recarregar 
+(1.2s)
+  ok 216 [desktop] › e2e\tasks.spec.ts:92:3 › captura libera correção após 422 e permite outra tarefa sem recarregar 
+(1.1s)
+  ok 207 [desktop] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+(22.6s)
+  ok 217 [desktop] › e2e\tasks.spec.ts:129:1 › captura mantém tentativa após 503 e permite descartá-la explicitamente 
+(1.6s)
+  ok 218 [desktop] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (873ms)
+  ok 220 [desktop] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (701ms)
+  ok 221 [desktop] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra 
+inferior no celular (665ms)
+  ok 222 [desktop] › e2e\shell.spec.ts:127:1 › atalhos 1, 2 e 3 levam a Hoje, Semana e Mês, fora de campo de texto 
+(674ms)
+  ok 219 [desktop] › e2e\tasks.spec.ts:168:3 › lista e captura acessíveis, sem rolagem lateral (light) (2.5s)
+  ok 223 [desktop] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (479ms)
+  ok 225 [desktop] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema 
+(862ms)
+  ok 226 [desktop] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado 
+(WCAG 2.4.3, 4.1.3) (770ms)
+  ok 224 [desktop] › e2e\tasks.spec.ts:168:3 › lista e captura acessíveis, sem rolagem lateral (dark) (2.3s)
+  ok 227 [desktop] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela 
+(MASTER invariante 17) (476ms)
+  ok 229 [desktop] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER 
+§5.1) (431ms)
+  ok 230 [desktop] › e2e\shell.spec.ts:214:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro 
+(MASTER §5.1) (442ms)
+  ok 231 [desktop] › e2e\shell.spec.ts:223:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de 
+recarregar (WCAG 2.1.4) (946ms)
+  ok 228 [desktop] › e2e\tasks.spec.ts:191:1 › filtro fica na URL e desfazer devolve a tarefa retirada (2.1s)
+  ok 232 [desktop] › e2e\shell.spec.ts:243:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao 
+recarregar (507ms)
+  ok 233 [desktop] › e2e\tasks.spec.ts:218:1 › carregamento, erro inicial e dados desatualizados preservam a lista 
+(539ms)
+
+  233 passed (3.6m)
+
+==> Etapa 12: e2e celular
+[WebServer] INFO:     Started server process [51692]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8806 (Press CTRL+C to quit)
+
+Running 233 tests using 2 workers
+
+  ok   1 [celular] › e2e\ajustes-concorrencia.spec.ts:9:1 › rascunho da reserva mantém sua revisão após atualização em 
+outra aba (1.7s)
+  ok   2 [celular] › e2e\ajustes-design.spec.ts:17:1 › vazio oferece acesso à importação de B3, Inter e OKX (1.9s)
+  ok   3 [celular] › e2e\ajustes-concorrencia.spec.ts:48:1 › reserva sem edição acompanha a atualização do valor salvo 
+(611ms)
+  ok   4 [celular] › e2e\ajustes-design.spec.ts:33:1 › fonte atrasada mostra subtítulo com origem em dia e ação para 
+atualizar (527ms)
+  ok   5 [celular] › e2e\ajustes-concorrencia.spec.ts:63:3 › GET atrasado preserva preferência confirmada: tema (959ms)
+  ok   6 [celular] › e2e\ajustes-design.spec.ts:47:1 › grupos segmentados indicam seleção com filete e peso nos dois 
+temas (1.2s)
+  ok   7 [celular] › e2e\ajustes-concorrencia.spec.ts:63:3 › GET atrasado preserva preferência confirmada: barra 
+(606ms)
+  ok   8 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Tema mantém foco e bloqueia envio duplicado (523ms)
+  ok  10 [celular] › e2e\ajustes-design.spec.ts:67:3 › salvar Barra lateral mantém foco e bloqueia envio duplicado 
+(540ms)
+  ok   9 [celular] › e2e\ajustes-concorrencia.spec.ts:63:3 › GET atrasado preserva preferência confirmada: atalhos 
+(1.8s)
+  ok  11 [celular] › e2e\ajustes.spec.ts:24:1 › preferências persistem mesmo com localStorage bloqueado (1.2s)
+  ok  13 [celular] › e2e\ajustes.spec.ts:43:1 › reserva usa centavos e exportação baixa o arquivo (916ms)
+  -   14 [celular] › e2e\ajustes.spec.ts:58:1 › barra muda de lado, recolhe, oculta e recupera o foco
+  -   15 [celular] › e2e\ajustes.spec.ts:77:1 › trilho automático anuncia a barra recolhida em 768 px
+  ok  16 [celular] › e2e\ajustes.spec.ts:90:3 › Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque (Dia) 
+(2.7s)
+  ok  12 [celular] › e2e\calendario.spec.ts:5:1 › calendário mantém ciclo, vencimentos e detalhe acessíveis (4.6s)
+  ok  18 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-23 (535ms)
+  ok  19 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-24 (530ms)
+  ok  20 [celular] › e2e\calendario.spec.ts:73:3 › fechamento usa a data atual 2026-10-26 (588ms)
+  ok  17 [celular] › e2e\ajustes.spec.ts:90:3 › Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque 
+(Noite) (2.5s)
+  ok  21 [celular] › e2e\calendario.spec.ts:89:1 › revisar os lançamentos é a ação principal (454ms)
+  ok  23 [celular] › e2e\calendario.spec.ts:102:1 › gastos e vencimentos têm nomes acessíveis sem valor repetido 
+(431ms)
+  ok  24 [celular] › e2e\calendario.spec.ts:115:1 › ícones distinguem fechamento, conta fixa e vencimento da fatura 
+(422ms)
+  ok  25 [celular] › e2e\calendario.spec.ts:130:1 › escala agrupa cortes iguais (367ms)
+  ok  26 [celular] › e2e\calendario.spec.ts:136:1 › vencimentos mostram o estado por escrito (454ms)
+  ok  27 [celular] › e2e\calendario.spec.ts:145:1 › conta desativada permite corrigir somente o pagamento histórico 
+(634ms)
+  ok  28 [celular] › e2e\calendario.spec.ts:165:1 › mês anterior ao cadastro permite mostrar o estado vazio (437ms)
+  ok  22 [celular] › e2e\ceu.spec.ts:104:3 › céu das 05:45 (limpo): fase, nome, nascer e pôr, contraste e 
+acessibilidade (3.4s)
+  ok  29 [celular] › e2e\calendario.spec.ts:175:1 › conta fixa pode ser cadastrada, editada e desativada na folha 
+(1.3s)
+  ok  31 [celular] › e2e\calendario.spec.ts:198:1 › carregamento, erro e nova tentativa não inventam valores (407ms)
+  ok  32 [celular] › e2e\calendario.spec.ts:217:1 › erro ao atualizar preserva a última consulta com aviso (441ms)
+  ok  33 [celular] › e2e\calendario.spec.ts:227:1 › ligar vencimentos preserva o dia aberto pelo endereço (503ms)
+  ok  34 [celular] › e2e\dinheiro.spec.ts:137:3 › regressão A1: mudança de seleção exige confirmar a nova prévia 
+(706ms)
+  ok  30 [celular] › e2e\ceu.spec.ts:104:3 › céu das 08:40 (limpo): fase, nome, nascer e pôr, contraste e 
+acessibilidade (3.4s)
+  ok  35 [celular] › e2e\dinheiro.spec.ts:137:3 › regressão A1: mudança de revisão exige confirmar a nova prévia 
+(705ms)
+  ok  37 [celular] › e2e\dinheiro.spec.ts:154:1 › regressão A2: mês em carregamento não permite revisar a fila 
+anterior (600ms)
+  ok  38 [celular] › e2e\dinheiro.spec.ts:174:1 › regressão M1: devolver um lançamento revisado restaura a fila (741ms)
+  ok  36 [celular] › e2e\ceu.spec.ts:104:3 › céu das 15:30 (chuva): fase, nome, nascer e pôr, contraste e 
+acessibilidade (3.5s)
+  ok  39 [celular] › e2e\dinheiro.spec.ts:186:1 › regressão M2: abre o lançamento 501 com páginas aceitas pela API 
+(2.3s)
+  ok  41 [celular] › e2e\dinheiro.spec.ts:202:1 › regressão M3: a leitura congela a fonte, o mês e o arquivo (485ms)
+  ok  42 [celular] › e2e\dinheiro.spec.ts:218:1 › regressão M4: retoma a prévia sem duplicar a regra salva (708ms)
+  ok  43 [celular] › e2e\dinheiro.spec.ts:238:1 › regressão M4: oferta repete só a aplicação quando ela falha (614ms)
+  ok  44 [celular] › e2e\dinheiro.spec.ts:253:1 › design: limite avisa quando o gasto para revisar ultrapassa o teto 
+(286ms)
+  ok  45 [celular] › e2e\dinheiro.spec.ts:264:1 › design: importação usa navegação do mês (309ms)
+  ok  40 [celular] › e2e\ceu.spec.ts:104:3 › céu das 21:00 (limpo): fase, nome, nascer e pôr, contraste e 
+acessibilidade (3.0s)
+  ok  46 [celular] › e2e\dinheiro.spec.ts:278:1 › fila de revisão aberta pelo calendário revisa, sugere regra e cria a 
+regra da correção (586ms)
+  ok  47 [celular] › e2e\ceu.spec.ts:119:1 › o céu não depende do tema: a Noite só escurece a janela (426ms)
+  ok  49 [celular] › e2e\ceu.spec.ts:134:1 › clima: no máximo quatro nuvens e chuva a 40% (470ms)
+  ok  48 [celular] › e2e\dinheiro.spec.ts:300:1 › lista do mês mostra sinal, estorno, câmbio, parcela e transferência 
+sem virar entrada (571ms)
+  ok  50 [celular] › e2e\ceu.spec.ts:140:1 › poucas nuvens mostra só duas (416ms)
+  ok  51 [celular] › e2e\dinheiro.spec.ts:323:1 › contas: grupos, saldo com data, cadastro validado e arquivar (791ms)
+  ok  52 [celular] › e2e\ceu.spec.ts:146:1 › sem clima, o chip some e o céu continua pela hora (443ms)
+  ok  54 [celular] › e2e\ceu.spec.ts:155:1 › Céu de hoje lista os horários e a atribuição do tempo (526ms)
+  ok  53 [celular] › e2e\dinheiro.spec.ts:353:1 › categorias: saídas e entradas, filha sob a mãe, criar e renomear 
+(805ms)
+  ok  55 [celular] › e2e\ceu.spec.ts:164:1 › o relógio para com a aba oculta e volta na hora certa (536ms)
+  ok  56 [celular] › e2e\dinheiro.spec.ts:373:1 › regras: frase, desligar, nova regra e aplicar aos lançamentos para 
+revisar (848ms)
+  ok  58 [celular] › e2e\dinheiro.spec.ts:395:1 › limites: quem passou, quanto resta, definir com revisão e erro do 
+servidor junto do campo (722ms)
+  ok  59 [celular] › e2e\dinheiro.spec.ts:421:1 › importar: bancos ainda não disponíveis, B3 com prévia, mês 
+confirmado e OKX (1.1s)
+  ok  60 [celular] › e2e\dinheiro.spec.ts:459:3 › contas: vazio, erro e desatualizado (367ms)
+  ok  61 [celular] › e2e\dinheiro.spec.ts:459:3 › lancamentos: vazio, erro e desatualizado (386ms)
+  ok  62 [celular] › e2e\dinheiro.spec.ts:459:3 › categorias: vazio, erro e desatualizado (439ms)
+  ok  63 [celular] › e2e\dinheiro.spec.ts:459:3 › regras: vazio, erro e desatualizado (470ms)
+  ok  64 [celular] › e2e\dinheiro.spec.ts:459:3 › limites: vazio, erro e desatualizado (455ms)
+  ok  65 [celular] › e2e\dinheiro.spec.ts:459:3 › importar: vazio, erro e desatualizado (442ms)
+  ok  66 [celular] › e2e\dinheiro.spec.ts:469:3 › contas: erro sem dado e leitura desatualizada (545ms)
+  ok  67 [celular] › e2e\dinheiro.spec.ts:469:3 › lancamentos: erro sem dado e leitura desatualizada (603ms)
+  ok  68 [celular] › e2e\dinheiro.spec.ts:469:3 › categorias: erro sem dado e leitura desatualizada (565ms)
+  ok  69 [celular] › e2e\dinheiro.spec.ts:469:3 › regras: erro sem dado e leitura desatualizada (576ms)
+  ok  70 [celular] › e2e\dinheiro.spec.ts:469:3 › limites: erro sem dado e leitura desatualizada (537ms)
+  ok  57 [celular] › e2e\ceu.spec.ts:183:1 › demonstração: Ajustes › Sobre abre o Hoje em outra hora e com outro tempo 
+(9.7s)
+  ok  71 [celular] › e2e\dinheiro.spec.ts:487:5 › contas: acessibilidade, texto, rolagem e alvos no tema light (2.5s)
+  ok  73 [celular] › e2e\dinheiro.spec.ts:487:5 › lancamentos: acessibilidade, texto, rolagem e alvos no tema light 
+(3.2s)
+  ok  74 [celular] › e2e\dinheiro.spec.ts:487:5 › categorias: acessibilidade, texto, rolagem e alvos no tema light 
+(2.2s)
+  ok  72 [celular] › e2e\ceu.spec.ts:213:3 › com movimento › passar o dia anda uma vez e pausa com a aba oculta (7.4s)
+  ok  76 [celular] › e2e\ceu.spec.ts:240:1 › sem movimento, passar o dia fica parado na hora pedida (432ms)
+  ok  75 [celular] › e2e\dinheiro.spec.ts:487:5 › regras: acessibilidade, texto, rolagem e alvos no tema light (2.0s)
+  ok  78 [celular] › e2e\dinheiro.spec.ts:487:5 › limites: acessibilidade, texto, rolagem e alvos no tema light (2.0s)
+  ok  77 [celular] › e2e\ceu.spec.ts:248:1 › a volta usa o céu vivo (3.5s)
+  ok  79 [celular] › e2e\dinheiro.spec.ts:487:5 › importar: acessibilidade, texto, rolagem e alvos no tema light (2.0s)
+  ok  81 [celular] › e2e\dinheiro.spec.ts:487:5 › contas: acessibilidade, texto, rolagem e alvos no tema dark (2.0s)
+  ok  80 [celular] › e2e\ceu.spec.ts:257:1 › o encerramento das 22:10 tem céu de noite (3.2s)
+  ok  83 [celular] › e2e\ceu.spec.ts:268:3 › regressão: refresh limpo para chuva chega ao céu aberto (611ms)
+  ok  84 [celular] › e2e\ceu.spec.ts:268:3 › regressão: refresh limpo para null chega ao céu aberto (540ms)
+  ok  85 [celular] › e2e\ceu.spec.ts:268:3 › regressão: refresh null para chuva chega ao céu aberto (539ms)
+  ok  82 [celular] › e2e\dinheiro.spec.ts:487:5 › lancamentos: acessibilidade, texto, rolagem e alvos no tema dark 
+(2.3s)
+  ok  86 [celular] › e2e\ceu.spec.ts:294:1 › regressão: movimento reduzido muda durante a demonstração e em Sobre 
+(1.3s)
+  -   88 [celular] › e2e\ceu.spec.ts:317:1 › regressão: rótulo do sol cede espaço ao sono e reaparece sem colisão
+  ok  89 [celular] › e2e\ceu.spec.ts:335:3 › regressão: nome do bloco para antes do agora às 15:30 (419ms)
+  ok  90 [celular] › e2e\ceu.spec.ts:335:3 › regressão: nome do bloco para antes do agora às 21:00 (433ms)
+  ok  87 [celular] › e2e\dinheiro.spec.ts:487:5 › categorias: acessibilidade, texto, rolagem e alvos no tema dark 
+(2.0s)
+  ok  91 [celular] › e2e\ceu.spec.ts:335:3 › regressão: nome do bloco para antes do agora às 15:05 (423ms)
+  ok  93 [celular] › e2e\ceu.spec.ts:348:1 › regressão: selo da demonstração mostra o clima escolhido sem temperatura 
+real (469ms)
+  ok  94 [celular] › e2e\ceu.spec.ts:356:1 › regressão: Sobre abre o aviso local completo da SunCalc (461ms)
+  ok  95 [celular] › e2e\ceu.spec.ts:363:1 › regressão: Sobre acompanha a preferência de movimento sem remontar (472ms)
+  ok  92 [celular] › e2e\dinheiro.spec.ts:487:5 › regras: acessibilidade, texto, rolagem e alvos no tema dark (1.9s)
+  ok  96 [celular] › e2e\ceu.spec.ts:373:1 › refresh no Encerramento preserva a leitura do horário escolhido (509ms)
+  ok  97 [celular] › e2e\dinheiro.spec.ts:487:5 › limites: acessibilidade, texto, rolagem e alvos no tema dark (1.9s)
+  ok  98 [celular] › e2e\goal-portfolio.spec.ts:26:3 › reserva ligada mostra guardado e permite escolher pares (light) 
+(2.6s)
+  ok  99 [celular] › e2e\dinheiro.spec.ts:487:5 › importar: acessibilidade, texto, rolagem e alvos no tema dark (2.0s)
+  ok 100 [celular] › e2e\goal-portfolio.spec.ts:26:3 › reserva ligada mostra guardado e permite escolher pares (dark) 
+(2.8s)
+  ok 102 [celular] › e2e\goal-portfolio.spec.ts:60:1 › sem atualização preserva a data e cripto explica uma vez (496ms)
+  ok 101 [celular] › e2e\habitos.spec.ts:57:3 › hábitos: lista, axe e celular sem rolagem lateral (light) (2.2s)
+  ok 103 [celular] › e2e\goal-portfolio.spec.ts:70:1 › Ajustes aponta para a meta e retira o formulário do alvo (452ms)
+  ok 105 [celular] › e2e\goal-portfolio.spec.ts:76:1 › conflito mantém a seleção e não anuncia salvamento (907ms)
+  ok 106 [celular] › e2e\goal-portfolio.spec.ts:96:1 › seleção na tela grava o progresso no banco descartável (878ms)
+  ok 104 [celular] › e2e\habitos.spec.ts:57:3 › hábitos: lista, axe e celular sem rolagem lateral (dark) (2.4s)
+  ok 107 [celular] › e2e\hoje.spec.ts:74:1 › sair da volta sem decidir preserva as tarefas (625ms)
+  ok 108 [celular] › e2e\habitos.spec.ts:85:1 › marcar hoje responde no lugar e marcar de novo desmarca (696ms)
+  ok 110 [celular] › e2e\habitos.spec.ts:98:1 › falha ao marcar devolve a marca anterior e oferece repetir (635ms)
+  ok 111 [celular] › e2e\habitos.spec.ts:107:1 › criar hábito pela folha, com foco no título e volta ao botão (653ms)
+  ok 112 [celular] › e2e\habitos.spec.ts:134:1 › Esc fecha a folha e devolve o foco a quem abriu (636ms)
+  ok 113 [celular] › e2e\habitos.spec.ts:148:1 › virada do dia com a janela aberta: Feito hoje não marca ontem (603ms)
+  ok 114 [celular] › e2e\horarios-falhas.spec.ts:24:1 › erro ao carregar o registro permite tentar de novo com foco 
+(486ms)
+  ok 109 [celular] › e2e\hoje.spec.ts:89:1 › a ausência tem bloco próprio antes de Dinheiro (3.4s)
+  ok 116 [celular] › e2e\hoje.spec.ts:99:1 › o Hoje à noite mostra as tarefas para decidir (419ms)
+  ok 115 [celular] › e2e\horarios-falhas.spec.ts:40:1 › validação preserva campos e conflito exige recarregar (690ms)
+  ok 117 [celular] › e2e\hoje.spec.ts:107:3 › diário concorrente sem-edicao (632ms)
+  ok 118 [celular] › e2e\horarios.spec.ts:36:1 › formulário compacto salva os sete dias com três pares (1.2s)
+  ok 119 [celular] › e2e\hoje.spec.ts:107:3 › diário concorrente nova (857ms)
+  ok 120 [celular] › e2e\horarios.spec.ts:65:1 › interruptor mostra o estado com trilho e responde ao teclado (808ms)
+  ok 122 [celular] › e2e\horarios.spec.ts:79:1 › explicação da regularidade leva a Metas sem termo interno (527ms)
+  ok 123 [celular] › e2e\horarios.spec.ts:88:1 › ajuste dia a dia preserva diferenças e expande só o grupo necessário 
+(1.5s)
+  ok 121 [celular] › e2e\hoje.spec.ts:107:3 › diário concorrente minha (4.2s)
+  ok 125 [celular] › e2e\hoje.spec.ts:162:1 › diário preserva edição feita durante a gravação (790ms)
+  ok 124 [celular] › e2e\horarios.spec.ts:106:1 › registro manual cria, corrige, apaga e desfaz sem perder foco (3.3s)
+  ok 127 [celular] › e2e\horarios.spec.ts:135:1 › Horários guarda cada dia e dormir depois da meia-noite (1.1s)
+  ok 128 [celular] › e2e\horarios.spec.ts:155:3 › Horários acessível em Dia (2.5s)
+  ok 126 [celular] › e2e\hoje.spec.ts:197:1 › Hoje com a agenda simulada: manchete, próximo passo, linha do dia e 
+fatura (5.0s)
+  ok 130 [celular] › e2e\hoje.spec.ts:231:1 › Hoje sem agenda conectada funciona só com as tarefas (848ms)
+  ok 131 [celular] › e2e\hoje.spec.ts:249:1 › o Anotar mora na linha da data e a confirmação não segue para outra 
+página (1.0s)
+  ok 129 [celular] › e2e\horarios.spec.ts:155:3 › Horários acessível em Noite (2.7s)
+  ok 133 [celular] › e2e\investimentos.spec.ts:11:1 › carteira do dia, fontes, reserva e staking separados (626ms)
+  ok 132 [celular] › e2e\hoje.spec.ts:280:1 › a volta usa a frase de dias anteriores, sem lista vermelha, e desfaz 
+pelo aviso (4.4s)
+  ok 134 [celular] › e2e\investimentos.spec.ts:31:3 › acessibilidade, alvos e foco no tema light (4.0s)
+  ok 136 [celular] › e2e\investimentos.spec.ts:31:3 › acessibilidade, alvos e foco no tema dark (3.6s)
+  ok 137 [celular] › e2e\investimentos.spec.ts:59:1 › saldo em dólar valida, salva e devolve foco (863ms)
+  ok 138 [celular] › e2e\investimentos.spec.ts:82:1 › vazio e valores ausentes não inventam zero (723ms)
+  ok 139 [celular] › e2e\investimentos.spec.ts:98:1 › carregamento, falha e nova tentativa mantêm foco (664ms)
+  ok 140 [celular] › e2e\investimentos.spec.ts:113:1 › falha ao atualizar conserva os últimos números e suas datas 
+(573ms)
+  ok 141 [celular] › e2e\investimentos.spec.ts:125:1 › trocar a conta não leva o saldo anterior para outra conta 
+(492ms)
+  ok 142 [celular] › e2e\investimentos.spec.ts:135:1 › conflito preserva rascunho sem anunciar PTAX salva (669ms)
+  ok 135 [celular] › e2e\hoje.spec.ts:326:1 › encerramento aplica amanhã, outro dia e deixar de lado de uma vez e 
+reabre avisando (8.8s)
+  ok 143 [celular] › e2e\investimentos.spec.ts:159:1 › atualização em segundo plano não troca revisão do rascunho 
+(617ms)
+  ok 144 [celular] › e2e\hoje.spec.ts:409:1 › salas no Hoje: refresh tardio atualiza a contagem da meta (528ms)
+  ok 145 [celular] › e2e\investimentos.spec.ts:180:1 › ausência usa frases completas na reserva, staking e detalhe 
+(532ms)
+  ok 147 [celular] › e2e\investimentos.spec.ts:196:1 › reserva explica ausência de vínculo sem dois-pontos (426ms)
+  ok 148 [celular] › e2e\investimentos.spec.ts:203:1 › fontes manuais conservam os nomes das contas (442ms)
+  ok 149 [celular] › e2e\investimentos.spec.ts:214:1 › estado vazio tem só um botão primário (402ms)
+  ok 150 [celular] › e2e\investimentos.spec.ts:224:1 › conta internacional usa o nome do Inter na explicação (542ms)
+  ok 151 [celular] › e2e\investimentos.spec.ts:232:3 › histórico explica quando há 0 meses de valor (592ms)
+  ok 152 [celular] › e2e\investimentos.spec.ts:232:3 › histórico explica quando há 1 meses de valor (633ms)
+  ok 153 [celular] › e2e\investimentos.spec.ts:232:3 › histórico explica quando há 2 meses de valor (472ms)
+  ok 146 [celular] › e2e\hoje.spec.ts:434:1 › salas no Hoje: Grande Sertão 62%, Silksong 18 h com a sala fechada e a 
+meta de leitura (4.2s)
+  ok 154 [celular] › e2e\metas.spec.ts:116:3 › lista de metas igual ao draft, sem violação de acessibilidade (light) 
+(2.7s)
+  ok 155 [celular] › e2e\hoje.spec.ts:460:1 › sala indisponível não quebra o Hoje (4.3s)
+  ok 156 [celular] › e2e\metas.spec.ts:116:3 › lista de metas igual ao draft, sem violação de acessibilidade (dark) 
+(3.1s)
+  ok 158 [celular] › e2e\metas.spec.ts:148:1 › ajustar 2 h muda a manchete, mantém o foco e pode ser desfeito (1.1s)
+  ok 159 [celular] › e2e\metas.spec.ts:172:3 › detalhe da meta com percurso, quanto pede e ações sem vermelho (light) 
+(3.0s)
+  ok 160 [celular] › e2e\metas.spec.ts:172:3 › detalhe da meta com percurso, quanto pede e ações sem vermelho (dark) 
+(3.0s)
+  ok 161 [celular] › e2e\metas.spec.ts:203:1 › mudar a meta abre a folha, Esc fecha e o foco volta (594ms)
+  ok 162 [celular] › e2e\metas.spec.ts:215:1 › endereço inválido e erro não mostram número inventado (2.0s)
+  ok 163 [celular] › e2e\metas.spec.ts:227:3 › nova meta pela folha valida, envia o plano e mostra o estado honesto 
+sem os horários (close normal) (1.1s)
+  ok 164 [celular] › e2e\metas.spec.ts:227:3 › nova meta pela folha valida, envia o plano e mostra o estado honesto 
+sem os horários (close adiado) (919ms)
+  ok 165 [celular] › e2e\metas.spec.ts:289:1 › a captura de tarefa escolhe a área da vida (follow-up da 2.2) (568ms)
+  ok 166 [celular] › e2e\metas.spec.ts:308:1 › revisão: custos desconhecidos não são total zero nem subtotal sem aviso 
+(600ms)
+  ok 167 [celular] › e2e\metas.spec.ts:328:1 › revisão: o próximo passo do detalhe não ajusta outra meta (546ms)
+  ok 168 [celular] › e2e\metas.spec.ts:338:1 › revisão: formulário inválido foca o resumo de erros (743ms)
+  ok 157 [celular] › e2e\salas.spec.ts:36:1 › revisão: erro no detalhe da lista permite repetir e conserva o 
+percentual em cache (15.8s)
+  ok 169 [celular] › e2e\metas.spec.ts:347:1 › revisão: etapas sem data usam observações e etiquetas ficam no quadro 
+(717ms)
+  ok 170 [celular] › e2e\salas.spec.ts:56:3 › salas iguais ao draft, sem botão primário (light) (716ms)
+  ok 171 [celular] › e2e\metas.spec.ts:369:1 › revisão: meta sem prazo compara só o avanço desta semana (729ms)
+  ok 172 [celular] › e2e\salas.spec.ts:56:3 › salas iguais ao draft, sem botão primário (dark) (620ms)
+  ok 173 [celular] › e2e\metas.spec.ts:390:3 › revisão: ajuste no detalhe trata conflict e impede duplicação (614ms)
+  ok 174 [celular] › e2e\salas.spec.ts:79:1 › listas com porcentagem, nova lista e página da lista (992ms)
+  ok 175 [celular] › e2e\metas.spec.ts:390:3 › revisão: ajuste no detalhe trata network e impede duplicação (715ms)
+  ok 176 [celular] › e2e\salas.spec.ts:123:1 › nova tentativa mantém o foco durante e depois da consulta (499ms)
+  ok 178 [celular] › e2e\salas.spec.ts:152:3 › nova tentativa anuncia consulta após erro (consulta anterior: false) 
+(517ms)
+  ok 179 [celular] › e2e\salas.spec.ts:152:3 › nova tentativa anuncia consulta após erro (consulta anterior: true) 
+(605ms)
+  ok 180 [celular] › e2e\salas.spec.ts:179:1 › última consulta vem do resumo em cache, com a data e a hora da consulta 
+(771ms)
+  ok 177 [celular] › e2e\metas.spec.ts:423:1 › detalhe: hábito ligado com a força e contar pelo Reading Room (2.5s)
+  ok 182 [celular] › e2e\semana.spec.ts:60:1 › Rever guarda a resposta antes de abrir Limites (816ms)
+  ok 183 [celular] › e2e\semana.spec.ts:73:1 › Rever continua aberto se o rascunho não puder ser salvo (535ms)
+  ok 181 [celular] › e2e\salas.spec.ts:192:3 › portas abertas e fechadas mantêm links, ícones e acessibilidade (light) 
+(1.9s)
+  ok 184 [celular] › e2e\semana.spec.ts:86:3 › conflito entre abas preserva respostas distintas (1.1s)
+  ok 186 [celular] › e2e\semana.spec.ts:86:3 › conflito entre abas preserva respostas minha (1.1s)
+  ok 185 [celular] › e2e\salas.spec.ts:192:3 › portas abertas e fechadas mantêm links, ícones e acessibilidade (dark) 
+(1.9s)
+  ok 188 [celular] › e2e\salas.spec.ts:225:1 › durante a consulta os links já estão disponíveis, sem inventar estado 
+(446ms)
+  ok 189 [celular] › e2e\salas.spec.ts:243:1 › sem consulta anterior não mostra zero e permite tentar de novo (462ms)
+  ok 187 [celular] › e2e\semana.spec.ts:86:3 › conflito entre abas preserva respostas nova (1.3s)
+  -  191 [celular] › e2e\semana.spec.ts:115:1 › Planejar mantém fases na mesma linha e ações abaixo a 1440
+  ok 190 [celular] › e2e\salas.spec.ts:255:1 › falha inicial mantém as portas e tentar de novo recupera a consulta 
+(455ms)
+  ok 193 [celular] › e2e\salas.spec.ts:268:1 › falha ao atualizar mantém a última consulta marcada como desatualizada 
+(529ms)
+  ok 194 [celular] › e2e\salas.spec.ts:281:1 › leitor inexistente oferece voltar ao leitor principal (481ms)
+  ok 192 [celular] › e2e\semana.spec.ts:127:1 › Limpar identifica cada tarefa e permite passar todas (4.0s)
+  ok 196 [celular] › e2e\semana.spec.ts:140:1 › tarefa sem estimativa não aparece como semana vazia (441ms)
+  ok 197 [celular] › e2e\semana.spec.ts:150:1 › autorrelato mostra minutos e cobertura (508ms)
+  ok 198 [celular] › e2e\semana.spec.ts:161:1 › metas mostram a soma e explicam a capacidade ausente (524ms)
+  ok 199 [celular] › e2e\semana.spec.ts:226:1 › manchete, subtítulo e sete janelas com os números do dia (3.6s)
+  ok 200 [celular] › e2e\semana.spec.ts:242:1 › Logo ali abre o Calendário no dia 24 e com Vencimentos ligado (613ms)
+  ok 201 [celular] › e2e\semana.spec.ts:256:1 › três fases com tempo visível, rascunho retomado e versão curta que 
+conta (4.1s)
+  ok 202 [celular] › e2e\semana.spec.ts:281:1 › Limpar leva as tarefas que ficaram para a semana que vem (508ms)
+  ok 203 [celular] › e2e\semana.spec.ts:290:1 › o dia abre em folha e o foco volta para a janela (516ms)
+  ok 204 [celular] › e2e\semana.spec.ts:307:1 › a seta após fechar a folha mantém o foco no próximo dia no frame 
+seguinte (575ms)
+  ok 205 [celular] › e2e\semana.spec.ts:327:1 › em tela grande abre nas janelas, com as faixas a um toque (448ms)
+  ok 206 [celular] › e2e\semana.spec.ts:345:1 › sem a agenda do Google, diz isso em frase simples (3.6s)
+  ok 195 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral 
+(light) (18.7s)
+  ok 207 [celular] › e2e\semana.spec.ts:353:1 › erro sem dados mostra o estado de erro e tenta de novo (8.0s)
+  ok 209 [celular] › e2e\smoke.spec.ts:5:3 › SPA local e acessível (light) (2.1s)
+  ok 210 [celular] › e2e\smoke.spec.ts:5:3 › SPA local e acessível (dark) (1.9s)
+  ok 211 [celular] › e2e\tasks.spec.ts:4:1 › captura em até três toques, persiste e mantém datas distintas (2.1s)
+  ok 212 [celular] › e2e\tasks.spec.ts:46:1 › N abre a captura fora de campos e Escape restaura o foco (681ms)
+  ok 213 [celular] › e2e\tasks.spec.ts:65:1 › resposta perdida preserva rascunho e repete o mesmo id sem duplicar 
+(671ms)
+  ok 214 [celular] › e2e\tasks.spec.ts:92:3 › captura libera correção após 403 e permite outra tarefa sem recarregar 
+(1.8s)
+  ok 215 [celular] › e2e\tasks.spec.ts:92:3 › captura libera correção após 409 e permite outra tarefa sem recarregar 
+(970ms)
+  ok 216 [celular] › e2e\tasks.spec.ts:92:3 › captura libera correção após 422 e permite outra tarefa sem recarregar 
+(1.0s)
+  ok 208 [celular] › e2e\shell.spec.ts:44:3 › toda rota do MVP: estado vazio, axe e celular sem rolagem lateral (dark) 
+(19.7s)
+  ok 217 [celular] › e2e\tasks.spec.ts:129:1 › captura mantém tentativa após 503 e permite descartá-la explicitamente 
+(904ms)
+  ok 218 [celular] › e2e\shell.spec.ts:86:1 › a raiz abre o Hoje e o Mês abre o mês atual (616ms)
+  ok 220 [celular] › e2e\shell.spec.ts:95:1 › rota fora do MVP mostra o aviso e leva de volta ao Hoje (422ms)
+  ok 221 [celular] › e2e\shell.spec.ts:102:1 › barra lateral a partir de 720 px, completa a partir de 1024; barra 
+inferior no celular (502ms)
+  ok 222 [celular] › e2e\shell.spec.ts:127:1 › atalhos 1, 2 e 3 levam a Hoje, Semana e Mês, fora de campo de texto 
+(557ms)
+  ok 223 [celular] › e2e\shell.spec.ts:153:1 › o primeiro Tab chega ao link de pular para o conteúdo (476ms)
+  ok 219 [celular] › e2e\tasks.spec.ts:168:3 › lista e captura acessíveis, sem rolagem lateral (light) (2.6s)
+  -  224 [celular] › e2e\shell.spec.ts:159:1 › Noite só por escolha explícita: o sistema escuro não troca o tema
+  ok 226 [celular] › e2e\shell.spec.ts:175:1 › trocar de tela pela navegação leva o foco ao título, que é anunciado 
+(WCAG 2.4.3, 4.1.3) (775ms)
+  ok 227 [celular] › e2e\shell.spec.ts:192:1 › atalho com o foco numa ação que some leva o foco ao título da nova tela 
+(MASTER invariante 17) (550ms)
+  -  228 [celular] › e2e\shell.spec.ts:203:1 › atalho com o foco num controle que fica na tela não move o foco (MASTER 
+§5.1)
+  ok 229 [celular] › e2e\shell.spec.ts:214:1 › Importação marca o Mês nas navegações de períodos, não o Dinheiro 
+(MASTER §5.1) (398ms)
+  ok 225 [celular] › e2e\tasks.spec.ts:168:3 › lista e captura acessíveis, sem rolagem lateral (dark) (2.5s)
+  ok 230 [celular] › e2e\shell.spec.ts:223:1 › o atalho de uma tecla desliga em Ajustes e a escolha vale depois de 
+recarregar (WCAG 2.1.4) (851ms)
+  ok 232 [celular] › e2e\shell.spec.ts:243:1 › Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao 
+recarregar (504ms)
+  ok 231 [celular] › e2e\tasks.spec.ts:191:1 › filtro fica na URL e desfazer devolve a tarefa retirada (1.3s)
+  ok 233 [celular] › e2e\tasks.spec.ts:218:1 › carregamento, erro inicial e dados desatualizados preservam a lista 
+(622ms)
+
+  6 skipped
+  227 passed (3.1m)
+
+==> Resumo do gate — TomorrowPath
+HEAD 6eef31e · branch wp/1.3-ofx · árvore limpa: não · 2026-10-28 08:17 UTC
+etapa                      resultado             tempo   última linha da ferramenta
+varredura de segredos      ok                      8.1 s 0 achados em 1401 arquivos e 4 commits
+privacidade das fixtures   ok                        3 s 2 passed, 1280 deselected in 1.66s
+ruff check                 ok                      0.8 s All checks passed!
+ruff format --check        ok                      0.5 s 210 files already formatted
+mypy                       ok                      1.1 s Success: no issues found in 122 source files
+pytest                     ok                    1075.2 s 1280 passed, 2 deselected in 1073.50s (0:17:53)
+contrato da API            ok                      5.2 s openapi.json e types.ts em dia
+oxlint                     ok                      0.5 s > oxlint --deny-warnings
+build                      ok                     10.8 s [32m✓ built in 457ms[39m
+vitest                     ok                      7.2 s    Duration  6.11s (transform 1.84s, setup 0ms, import 5.64s, 
+tests 1.30s, environment 4ms)
+e2e desktop                ok                    220.1 s   233 passed (3.6m)
+e2e celular                ok                    188.1 s   227 passed (3.1m)
+Tudo verde.
