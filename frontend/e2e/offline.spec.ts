@@ -169,3 +169,38 @@ test("celular confirma a tarefa guardada e Fechar sem guardar limpa o rascunho (
   await context.setOffline(false);
   await expect(page.getByText("1 item do celular entrou.", { exact: true })).toBeVisible();
 });
+
+test("celular offline: colar 5 linhas enfileira 5 tarefas e sincroniza cada uma uma vez (C-3)", async ({ page, context, request }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const tag = "C3 fila sintética";
+  const syncs: number[] = [];
+  page.on("requestfinished", req => { if (new URL(req.url()).pathname === "/api/mobile/sync") syncs.push((req.postDataJSON().items as unknown[]).length); });
+  await page.goto("/m/hoje");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(async () => !!await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))).toBe(true);
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const field = dialog.getByLabel("Tarefa", { exact: true });
+  await field.focus();
+  await field.evaluate((element, value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", value);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, [1, 2, 3, 4, 5].map(n => `${n}. Linha ${n} ${tag}`).join("\n"));
+  await expect(dialog.getByText("5 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toBeFocused();
+  await dialog.getByRole("button", { name: "Guardar 5 tarefas", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("5 tarefas guardadas.", { exact: true })).toBeVisible();
+  const today = page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByRole("listitem").filter({ hasText: tag });
+  await expect(today).toHaveCount(5);
+  await expect(today.filter({ hasText: "◷ Pendente de envio" })).toHaveCount(5);
+  await page.screenshot({ path: testInfo.outputPath("c3-fila-390.png"), fullPage: true });
+  await context.setOffline(false);
+  await expect(page.getByText("5 itens do celular entraram.", { exact: true })).toBeVisible();
+  const tasks = (await (await request.get("/api/time/tasks?limit=100&state=aberta&planned_on=" + new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()))).json()).items.filter((t: { title: string }) => t.title.endsWith(tag));
+  expect(tasks.map((t: { title: string }) => t.title).sort()).toEqual([1, 2, 3, 4, 5].map(n => `Linha ${n} ${tag}`));
+  expect(syncs.filter(n => n > 0)).toEqual([5]);
+});

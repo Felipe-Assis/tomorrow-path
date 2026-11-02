@@ -1,6 +1,8 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
 import Button from "../../components/Button";
 import { plannedDate } from "../../components/QuickCapture";
+import { countLabel, enteredPrefix, lineError, pastedLines, toItems, type PastedTask } from "../../components/QuickCapture/lines";
+import PastedList from "../../components/QuickCapture/PastedList";
 import type { Operation } from "../../offline/model";
 import "../../components/QuickCapture/QuickCapture.css";
 
@@ -14,10 +16,47 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
-  function clear() { setTitle(""); setWhen("Hoje"); setEstimate(null); }
+  // Várias linhas coladas: cada uma vira um item da fila, com o client_id gerado ao montar a lista.
+  const [items, setItems] = useState<PastedTask[] | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const focusSingle = useRef(false);
+  const ready = items?.filter(item => !lineError(item.title)) ?? [];
+  useEffect(() => {
+    if (items === null && focusSingle.current) input.current?.focus();
+    focusSingle.current = false;
+  }, [items]);
+  function clear() { setTitle(""); setWhen("Hoje"); setEstimate(null); setItems(null); setError(""); }
+  function backToSingle() { focusSingle.current = true; setItems(null); setError(""); }
+  function paste(event: ClipboardEvent<HTMLInputElement>) {
+    const lines = pastedLines(event.clipboardData.getData("text/plain"));
+    if (!lines) return;
+    event.preventDefault();
+    setTitle(""); setError(""); setItems(toItems(lines));
+  }
+  async function submitMany() {
+    if (!items || !ready.length) return;
+    const planned_on = plannedDate(when);
+    const done = new Set<string>();
+    setBusy(true); setError(""); setProgress({ done: 0, total: ready.length });
+    try {
+      for (const item of ready) {
+        await save({ kind: "task", client_id: item.client_id, title: item.title.trim(), planned_on, estimate_min: estimate });
+        done.add(item.client_id);
+        setProgress({ done: done.size, total: ready.length });
+      }
+      clear(); dialog.current?.close();
+      setSaved(done.size === 1 ? "Tarefa guardada." : `${done.size} tarefas guardadas.`);
+    } catch {
+      // Só as que faltam ficam na lista; as que entraram na fila não se repetem.
+      setItems(items.filter(item => !done.has(item.client_id)));
+      setError(enteredPrefix(done.size) + "Não foi possível guardar neste celular. Tente de novo.");
+    } finally { setBusy(false); setProgress(null); }
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !title.trim()) return;
+    if (busy) return;
+    if (items) return submitMany();
+    if (!title.trim()) return;
     setBusy(true); setError("");
     try {
       await save({ kind: "task", client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate });
@@ -29,19 +68,30 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
   return <>
     <Button ref={opener} aria-haspopup="dialog" onClick={() => { setError(""); setSaved(""); dialog.current?.showModal(); input.current?.focus(); }}>Anotar</Button>
     <p aria-live="polite">{saved}</p>
-    <dialog ref={dialog} className="quick-capture__dialog" aria-labelledby="mobile-capture-title" onClose={() => opener.current?.focus()} onCancel={event => { if (busy) event.preventDefault(); }}>
+    <dialog ref={dialog} className="quick-capture__dialog" aria-labelledby="mobile-capture-title" onClose={() => opener.current?.focus()}
+      onCancel={event => {
+        if (busy) event.preventDefault();
+        else if (items) { event.preventDefault(); backToSingle(); }
+      }}>
       <form className="quick-capture__form" onSubmit={submit}>
         <h2 id="mobile-capture-title">Anotar tarefa</h2>
-        <label className="quick-capture__field">Tarefa<input ref={input} autoComplete="off" required maxLength={500} value={title} onChange={e => setTitle(e.target.value)} /></label>
+        {items
+          ? <fieldset className="quick-capture__fields" disabled={busy}><PastedList id="mobile-capture-list" items={items} onChange={setItems} onEmpty={backToSingle} /></fieldset>
+          : <label className="quick-capture__field">Tarefa<input ref={input} autoComplete="off" required maxLength={500} value={title} onChange={e => setTitle(e.target.value)} onPaste={paste} /></label>}
         <fieldset className="quick-capture__choice"><legend>Para quando</legend><div className="quick-capture__options">
           {(["Hoje", "Amanhã", "Sem data"] as const).map(value => <Button key={value} aria-pressed={when === value} onClick={() => setWhen(value)}>{value}</Button>)}
         </div></fieldset>
         <fieldset className="quick-capture__choice"><legend>Quanto tempo</legend><div className="quick-capture__options quick-capture__options--four">
           {[15, 30, 60, null].map(value => <Button key={String(value)} aria-pressed={estimate === value} onClick={() => setEstimate(value)}>{value === null ? "Não sei" : value === 60 ? "1 h" : `${value} min`}</Button>)}
         </div></fieldset>
-        <p>A tarefa fica guardada neste celular e vai para o PC quando a conexão voltar.</p>
+        <p>{items ? "As tarefas ficam guardadas neste celular e vão para o PC quando a conexão voltar." : "A tarefa fica guardada neste celular e vai para o PC quando a conexão voltar."}</p>
         {error && <p role="alert">{error}</p>}
-        <div className="quick-capture__actions"><Button type="submit" variant="primary" disabled={busy || !title.trim()}>{busy ? "Guardando tarefa…" : "Guardar tarefa"}</Button><Button onClick={() => { clear(); dialog.current?.close(); }} disabled={busy}>Fechar sem guardar</Button></div>
+        <div className="quick-capture__actions">
+          {items
+            ? <Button type="submit" variant="primary" disabled={busy || !ready.length}>{progress ? `Guardando ${Math.min(progress.done + 1, progress.total)} de ${progress.total} tarefas…` : `Guardar ${countLabel(ready.length)}`}</Button>
+            : <Button type="submit" variant="primary" disabled={busy || !title.trim()}>{busy ? "Guardando tarefa…" : "Guardar tarefa"}</Button>}
+          <Button onClick={() => { clear(); dialog.current?.close(); }} disabled={busy}>Fechar sem guardar</Button>
+        </div>
       </form>
     </dialog>
   </>;

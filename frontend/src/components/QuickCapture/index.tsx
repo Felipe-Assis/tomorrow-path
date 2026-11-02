@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import Button from "../Button";
@@ -7,9 +7,12 @@ import type { components } from "../../api/types";
 import { useSettings } from "../../api/settings";
 import { readKeysOn } from "../../app/theme";
 import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
+import { countLabel, enteredPrefix, lineError, pastedLines, toItems, type PastedTask } from "./lines";
+import PastedList from "./PastedList";
 import "./QuickCapture.css";
 
 type Area = components["schemas"]["Area"];
+type Shared = Pick<Parameters<typeof createTask>[0], "planned_on" | "estimate_min" | "area_id">;
 
 export function plannedDate(when: "Hoje" | "Amanhã" | "Sem data", now = new Date()): string | null {
   if (when === "Sem data") return null;
@@ -42,11 +45,24 @@ export default function QuickCapture() {
   const [area, setArea] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState<Parameters<typeof createTask>[0] | null>(null);
+  // Várias linhas coladas viram uma lista; `locked` guarda os campos comuns de um envio de resultado incerto.
+  const [items, setItems] = useState<PastedTask[] | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [batchError, setBatchError] = useState("");
+  const [locked, setLocked] = useState<Shared | null>(null);
+  const focusSingle = useRef(false);
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const mutation = useMutation({ mutationFn: createTask, retry: false });
   const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), enabled: opened, retry: false });
   const keysOn = useKeysOn();
+  const busy = mutation.isPending || progress !== null;
+  const ready = items?.filter((item) => !lineError(item.title)) ?? [];
+
+  useEffect(() => {
+    if (items === null && focusSingle.current) input.current?.focus();
+    focusSingle.current = false;
+  }, [items]);
 
   // No Hoje o "+ Anotar" fica na linha da data (M3 da 2.2) e chama esta folha por "tp:anotar".
   const anchor = () => trigger.current ?? document.querySelector<HTMLElement>("[aria-controls=quick-capture]");
@@ -69,8 +85,9 @@ export default function QuickCapture() {
     setOpened(false);
     // Esc, "Fechar sem guardar" e a troca de página descartam o rascunho do mesmo jeito (B10, B11);
     // só a tentativa de resultado incerto fica para repetir com o mesmo id.
-    if (attempt === null) {
+    if (attempt === null && locked === null) {
       setTitle(""); setWhen("Hoje"); setEstimate(null); setArea("");
+      setItems(null); setBatchError("");
       mutation.reset();
     }
     const target = opener.current;
@@ -106,19 +123,65 @@ export default function QuickCapture() {
 
   // Clique no fundo escurecido: o alvo é o próprio dialog, fora da caixa desenhada.
   function clickOutside(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target !== dialog.current || mutation.isPending) return;
+    if (event.target !== dialog.current || busy) return;
     const box = dialog.current.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.current.close();
   }
 
   function discard() {
     setTitle(""); setWhen("Hoje"); setEstimate(null); setArea(""); setAttempt(null);
+    setItems(null); setBatchError(""); setLocked(null);
     mutation.reset();
     dialog.current?.close();
   }
 
+  function paste(event: ClipboardEvent<HTMLInputElement>) {
+    const lines = pastedLines(event.clipboardData.getData("text/plain"));
+    if (!lines) return;
+    event.preventDefault();
+    setTitle(""); setItems(toItems(lines)); setBatchError(""); mutation.reset();
+  }
+
+  function backToSingle() {
+    focusSingle.current = true;
+    setItems(null); setBatchError("");
+  }
+
+  // Uma por uma, cada qual com o client_id da lista; para no primeiro erro e mantém só as que faltam.
+  async function saveMany() {
+    if (busy || !items || !ready.length) return;
+    const shared = locked ?? { planned_on: plannedDate(when), estimate_min: estimate, area_id: area ? Number(area) : null };
+    const sent = new Set<string>();
+    let failure: unknown = null;
+    setBatchError(""); setLocked(shared);
+    setProgress({ done: 0, total: ready.length });
+    for (const item of ready) {
+      try {
+        await createTask({ client_id: item.client_id, title: item.title.trim(), ...shared });
+      } catch (error) { failure = error; break; }
+      sent.add(item.client_id);
+      setProgress({ done: sent.size, total: ready.length });
+    }
+    if (sent.size) await refreshTasks(queryClient).catch(() => {});
+    setProgress(null);
+    if (failure === null) {
+      setTitle(""); setWhen("Hoje"); setEstimate(null); setArea("");
+      setItems(null); setLocked(null);
+      setNotice(sent.size === 1 ? "Tarefa guardada." : `${sent.size} tarefas guardadas.`);
+      dialog.current?.close();
+      return;
+    }
+    setItems(items.filter((item) => !sent.has(item.client_id)));
+    // Recusa definitiva libera a edição; sem resposta, a lista fica travada para repetir com os mesmos ids.
+    if (isRejected(failure)) {
+      setLocked(null);
+      setBatchError(enteredPrefix(sent.size) + failure.message);
+    } else setBatchError(enteredPrefix(sent.size) + "Não foi possível confirmar se a próxima foi guardada. Tente guardar de novo.");
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (items) return void saveMany();
     if (mutation.isPending || !title.trim()) return;
     // Uma resposta perdida repete exatamente a captura anterior, inclusive ao reabrir a folha.
     const payload = attempt ?? { client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate, area_id: area ? Number(area) : null };
@@ -145,13 +208,18 @@ export default function QuickCapture() {
         </Button>}
       </div>
       <dialog id="quick-capture" ref={dialog} className="quick-capture__dialog" aria-labelledby="capture-title" onClose={restoreFocus} onClick={clickOutside}
-        onCancel={(event) => { if (mutation.isPending) event.preventDefault(); }}>
+        onCancel={(event) => {
+          if (busy) event.preventDefault();
+          else if (items && !locked) { event.preventDefault(); backToSingle(); }
+        }}>
         <form onSubmit={save} className="quick-capture__form">
           <h2 id="capture-title">Anotar tarefa</h2>
-          <fieldset className="quick-capture__fields" disabled={attempt !== null}>
-            <label className="quick-capture__field">Tarefa
-              <input ref={input} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={500} required autoComplete="off" />
-            </label>
+          <fieldset className="quick-capture__fields" disabled={attempt !== null || locked !== null}>
+            {items
+              ? <PastedList id="capture-list" items={items} onChange={setItems} onEmpty={backToSingle} />
+              : <label className="quick-capture__field">Tarefa
+                <input ref={input} value={title} onChange={(event) => setTitle(event.target.value)} onPaste={paste} maxLength={500} required autoComplete="off" />
+              </label>}
             <fieldset className="quick-capture__choice"><legend>Para quando</legend>
               <div className="quick-capture__options">
                 {(["Hoje", "Amanhã", "Sem data"] as const).map((value) => <Button key={value} aria-pressed={when === value} onClick={() => setWhen(value)}>{value}</Button>)}
@@ -171,11 +239,15 @@ export default function QuickCapture() {
               </div>
             </fieldset>
           </fieldset>
-          {mutation.isError && <p role="alert">{isRejected(mutation.error) ? mutation.error.message : "Não foi possível confirmar se a tarefa foi guardada. Tente guardar de novo."}</p>}
+          {batchError && <p role="alert">{batchError}</p>}
+          {!items && mutation.isError && <p role="alert">{isRejected(mutation.error) ? mutation.error.message : "Não foi possível confirmar se a tarefa foi guardada. Tente guardar de novo."}</p>}
           <div className="quick-capture__actions">
-            <Button type="submit" variant="primary" disabled={mutation.isPending || !title.trim()}>{mutation.isPending ? "Guardando tarefa…" : "Guardar tarefa"}</Button>
-            <Button onClick={() => attempt ? dialog.current?.close() : discard()} disabled={mutation.isPending}>{attempt ? "Fechar" : "Fechar sem guardar"}</Button>
+            {items
+              ? <Button type="submit" variant="primary" disabled={busy || !ready.length}>{progress ? `Guardando ${Math.min(progress.done + 1, progress.total)} de ${progress.total} tarefas…` : `Guardar ${countLabel(ready.length)}`}</Button>
+              : <Button type="submit" variant="primary" disabled={mutation.isPending || !title.trim()}>{mutation.isPending ? "Guardando tarefa…" : "Guardar tarefa"}</Button>}
+            <Button onClick={() => attempt || locked ? dialog.current?.close() : discard()} disabled={busy}>{attempt || locked ? "Fechar" : "Fechar sem guardar"}</Button>
             {attempt && mutation.isError && <Button onClick={discard} disabled={mutation.isPending}>Descartar esta tarefa</Button>}
+            {locked && !progress && batchError && <Button onClick={discard}>Descartar estas tarefas</Button>}
           </div>
         </form>
       </dialog>
