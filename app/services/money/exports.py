@@ -46,6 +46,7 @@ EXPORT_TABLES = (
     "habit",
     "habit_record",
     "import_batch",
+    "import_profile",
     "import_row",
     "installment",
     "installment_purchase",

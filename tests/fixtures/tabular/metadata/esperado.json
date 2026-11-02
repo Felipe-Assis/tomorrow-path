@@ -1,0 +1,32 @@
+{
+  "file": "extrato.csv",
+  "mapping": {
+    "version": 1,
+    "file": {
+      "kind": "csv",
+      "encoding": null,
+      "delimiter": ";",
+      "sheet": null,
+      "header_row": 4
+    },
+    "columns": {
+      "amount": "Valor",
+      "debit": null,
+      "credit": null,
+      "installment": null,
+      "category": null,
+      "original_amount": null,
+      "original_currency": null,
+      "date": "Data",
+      "description": [
+        "Descrição"
+      ]
+    },
+    "date_format": "dd/mm/aaaa",
+    "decimal": ",",
+    "sign": "natural",
+    "ignore_rows_containing": []
+  },
+  "rows": 2,
+  "sum_cents": -15514
+}

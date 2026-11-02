@@ -21,6 +21,7 @@ from app.routers import goals, goals_fit, goals_portfolio, lists, pauses, time_h
 from app.routers.backups import router as backups_router
 from app.routers.exports import router as exports_router
 from app.routers.health import router
+from app.routers.import_profiles import router as import_profiles_router
 from app.routers.imports import router as imports_router
 from app.routers.investment_benchmarks import router as investment_benchmarks_router
 from app.routers.investment_imports import router as investment_imports_router
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(goals_fit.router)
     app.include_router(goals_portfolio.router)
     app.include_router(lists.router)
+    app.include_router(import_profiles_router)
     app.include_router(imports_router)
     app.include_router(pluggy_router)
     app.include_router(jobs_router)

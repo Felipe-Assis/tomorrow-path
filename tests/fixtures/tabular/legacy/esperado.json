@@ -1,0 +1,32 @@
+{
+  "file": "extrato.xlsx",
+  "mapping": {
+    "version": 1,
+    "file": {
+      "kind": "xlsx",
+      "encoding": null,
+      "delimiter": null,
+      "sheet": null,
+      "header_row": 0
+    },
+    "columns": {
+      "amount": "Valor",
+      "debit": null,
+      "credit": null,
+      "installment": null,
+      "category": "Categoria",
+      "original_amount": null,
+      "original_currency": null,
+      "date": "Data",
+      "description": [
+        "Descrição"
+      ]
+    },
+    "date_format": "data_excel",
+    "decimal": ",",
+    "sign": "natural",
+    "ignore_rows_containing": []
+  },
+  "rows": 2,
+  "sum_cents": -15514
+}
