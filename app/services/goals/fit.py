@@ -10,8 +10,8 @@ from pydantic import BaseModel
 from app.errors import api_error
 from app.services.goals import room_progress, store
 from app.services.money.installments import list_installments
+from app.services.rituals.today import agenda_snapshot, cached_agenda
 from app.services.settings import get_settings
-from app.services.time import sleep
 from core.goals.fit import (
     CategoryCost,
     FitStatus,
@@ -47,13 +47,12 @@ class GoalFit(BaseModel):
     months: list[MonthFit]
     missing_categories: dict[str, list[int | None]]
     missing: list[str]
-    # A capacidade vem só das janelas de Ajustes › Horários enquanto a agenda do Google não entra.
     calendar_coverage: bool = False
 
 
 def day_capacity_minutes(con: sqlite3.Connection, day: date) -> int | None:
     """Livre do dia já com a margem, como no Hoje; None quando não há janela configurada."""
-    capacity = sleep.today_snapshot(con, day).capacity
+    capacity = agenda_snapshot(con, day, cached_agenda(con, day)).capacity
     return None if capacity is None else capacity.capacidade_min
 
 
@@ -218,8 +217,12 @@ def evaluate(
         missing_categories={},
         missing=[],
     )
+    agenda = cached_agenda(con, start)
+    result.calendar_coverage = agenda.connected and agenda.status == "ok"
+    if not result.calendar_coverage:
+        result.missing.append(f"calendar_{agenda.status}")
     if goal.state != "ativa":
-        result.missing = ["goal_inactive"]
+        result.missing.append("goal_inactive")
         return result
     goals = store.list_goals(con, None, "ativa")
     remaining_by_goal = {
