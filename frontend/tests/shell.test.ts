@@ -32,7 +32,7 @@ test("rotas do MVP seguem a tabela do 03 §7", () => {
 });
 
 // Hábitos, calendário, Hoje, Encerramento, Semana e Dinheiro têm dados do servidor e testes no e2e.
-// A fatura ainda é só o estado vazio.
+// A fatura (F-1) também lê o servidor: começa carregando, sem número inventado.
 for (const pattern of [
   "/dinheiro/faturas/:id",
   "/tempo/agenda", "/tempo/tarefas",
@@ -46,7 +46,7 @@ for (const pattern of [
       expect(html).toContain('aria-labelledby="reading-nome"');
       expect(html).toContain('aria-labelledby="gaming-nome"');
       expect(conteudo(html)).toContain("Sem consulta");
-    } else if (["/metas", "/metas/7", "/listas/7", "/tempo/agenda"].includes(path)) {
+    } else if (["/metas", "/metas/7", "/listas/7", "/tempo/agenda", "/dinheiro/faturas/7"].includes(path)) {
       // Telas com dados do servidor começam sem número inventado.
       expect(html).toMatch(/role="status"[^>]*>Carregando/);
     } else {

@@ -1,0 +1,31 @@
+/* Dinheiro › Fatura (F-1). Composição das telas de Dinheiro: próximo passo, fatos em pares rótulo e
+   valor, a tabela .ledger e a lista .money-list. Só tokens; nada de cor fora deles. */
+.invoice-next .next-step__body > span:first-child { display: flex; }
+/* Em Dinheiro, `.money section` faz do próximo passo uma grade; com o space-between do .next-step a
+   coluna não estica e, com texto curto (fatura conciliada), as ações ficam mais estreitas que o cartão. */
+.money .invoice-next { justify-content: normal; }
+
+.invoice-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+/* align-content: um valor que quebra a linha não empurra rótulo e valor das vizinhas para baixo. */
+.invoice-facts > div { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
+.invoice-facts dt { color: var(--fg-muted); font-size: var(--step--1); }
+.invoice-facts dd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.invoice-facts__diff dd .icon { flex: none; color: var(--status-attention); }
+
+/* Na lista empilhada a tabela vira bloco; a legenda ocupa a largura toda, não a de uma coluna. */
+@container (max-width: 560px) {
+  .invoice-ledger caption { display: block; }
+}
