@@ -152,7 +152,8 @@ Na execução, usar worktrees isolados pelo mecanismo adotado no ambiente e uma 
 - [x] Conferir amostra real apenas em ambiente local descartável: contagens, soma, parcelas, IOF, USD e pagamento anterior. Isso não autoriza importar a amostra no banco pessoal. Limpar o banco/capturas após conferência.
 - [x] Executar regressões relevantes de importação e fatura e checks de lint/tipos/API; revisor independente examina contrato, dinheiro, privacidade, atomicidade e undo. Não aceitar só screenshots ou soma final como prova.
 - [x] Atualizar documentos: suporte restrito ao layout validado, procedimento, limites e PDF como único formato disponível do Inter. Adicionar anotação de correção ao brainstorming antigo; retirar indicação de que CSV/OFX resolve essa fatura. Revisar referências a T-1/0.2/1.5 sem declarar outros bancos concluídos.
-- [ ] Commit da integração e documentação. Integrar commits na `main` local; antes de remover worktree, conferir árvore limpa e HEAD contido no destino. Remover worktrees/branches mescladas pelo dono e limpar temporários. Preservar alterações preexistentes de outras tarefas.
+- [x] Commit da integração e documentação. Commits integrados na `main` local; árvore do worktree limpa e HEAD contido no destino conferidos. Worktree e branch de integração removidos pelo Orca; alterações preexistentes de outras tarefas preservadas.
+- [ ] Remover os temporários em `X:/dev-tmp/tomorrow-path/inter-pdf/`: bloqueado pela revisão automática, inclusive com caminho literal conferido. A implementação e os aceites estão concluídos; esta limpeza permanece pendente.
 
 ## Critério de conclusão e oportunidades posteriores
 

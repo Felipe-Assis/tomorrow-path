@@ -39,6 +39,7 @@ A revisão técnica reproduziu e corrigiu três temas: linhas desconhecidas igno
 - Integração real: oito cenários PDF e dois de edição de parcela passaram no build final, com PDF sintético, HTTP, SQLite, revisão, conciliação, fechamento, repetição, desfazer e envio pelo celular. Seis regressões legadas também passaram na rodada final: são 16 cenários distintos, sem somar repetições.
 - Harness: 25 testes de segurança dos caminhos temporários, incluindo a remoção via Node e rejeição da raiz de outro drive, passaram. O helper de fixture/SQLite usa o mesmo Python do servidor; o caminho padrão com uv foi testado sem criar ambiente nem instalar dependências.
 - Amostra real: leitura e pipeline completos conferidos localmente em banco descartável, com 116 itens, um pagamento anterior separado e 47 parcelas. Commit repetido e undo passaram. Foram usadas datas artificiais apenas para o teste; nenhum dado foi importado no banco pessoal e o banco descartável foi removido.
+- Depois da integração na main: 91 testes de leitor, serviço da fatura e segurança do harness passaram; os 335 testes unitários do frontend também passaram. O build principal foi gerado com a configuração do projeto, incluindo app e service worker; os caches e saídas intermediárias ficaram em X.
 
 Uma rodada adicional de toda a suíte backend foi interrompida, sem falhas observadas até ali, para concentrar a verificação nas áreas alteradas. Ela não é declarada aprovada. O auditor genérico strict do frontend registrou 58 pendências globais; esta entrega não declara ter corrigido toda a acessibilidade ou todo o design do aplicativo.
 
@@ -50,4 +51,4 @@ Nenhum Docker foi criado ou utilizado. Os bancos e saídas dos testes ficaram em
 
 A revisão automática bloqueou a remoção recursiva das pastas temporárias, inclusive uma tentativa com caminho literal previamente conferido, com a mensagem `blocked by policy`. Esses arquivos devem ser removidos após encerrar todos os workers; a restrição não foi contornada por outro comando. As capturas e relatórios intermediários contêm dados sintéticos.
 
-Integração na main local e remoção do worktree: pendentes até os aceites finais.
+Os aceites finais foram aprovados. Os commits foram integrados por fast-forward na `main` local até `a0ac259`; o worktree e a branch de integração foram removidos pelo Orca após conferir árvore limpa e HEAD contido na main. As junctions de dependências/build foram removidas sem recursão, preservando os destinos. Todos os nove workers foram liberados e os servidores de teste foram encerrados. Alterações preexistentes de outras tarefas no checkout principal foram preservadas.
