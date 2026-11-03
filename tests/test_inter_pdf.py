@@ -75,6 +75,23 @@ def test_card_label_is_not_a_layout_identifier():
     )
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Ajuste desconhecido R$ 0,00",
+        "03 de out. 2026 COMPRA IGNORADA - R$ 0,00",
+        "03 de out. 2026 COMPRA INCOMPLETA",
+        "03/10/2026",
+    ],
+)
+def test_unknown_money_or_date_cannot_masquerade_as_repeated_page_holder(line):
+    lines = linhas_inter()
+    repeated_holder = [index for index, value in enumerate(lines) if value == "CLIENTE EXEMPLO"][1]
+    lines[repeated_holder] = line
+    with pytest.raises(PdfReadError, match="pdf_layout_unknown"):
+        parse(lines)
+
+
 def test_explicit_current_dates_are_preserved():
     lines = linhas_inter()
     lines[1:1] = ["Competência: 2026-10", "Data de fechamento: 30/10/2026"]

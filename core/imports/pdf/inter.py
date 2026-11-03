@@ -18,6 +18,7 @@ _MONTHS = dict(
 _HEADER = "Data Movimentação Beneficiário Valor"
 _CARD = r"[0-9]{4}\*{4}[0-9]{4}"
 _PAGE_SUMMARY = re.compile(rf"{_CARD} [0-9]{{2}}/[0-9]{{2}}/[0-9]{{4}} R\$ {_MONEY}")
+_HOLDER_NAME = re.compile(r"[^\W\d_]+(?:[ .'’-][^\W\d_]+)*\.?")
 _INSTALLMENT = re.compile(r"\(Parcela ([0-9]{2}) de ([0-9]{2})\)")
 
 
@@ -129,7 +130,11 @@ def _parse(text: str) -> ImportBatch:
             continue
         if (
             _PAGE_SUMMARY.fullmatch(line)
-            or (index + 1 < len(lines) and _PAGE_SUMMARY.fullmatch(lines[index + 1]))
+            or (
+                _HOLDER_NAME.fullmatch(line)
+                and index + 1 < len(lines)
+                and _PAGE_SUMMARY.fullmatch(lines[index + 1])
+            )
             or (
                 re.fullmatch(rf".+ {_CARD}", line)
                 and index + 1 < len(lines)
