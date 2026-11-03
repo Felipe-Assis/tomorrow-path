@@ -5,7 +5,10 @@ import { defineConfig } from "@playwright/test";
 
 delete process.env.NO_COLOR;
 const port = Number(process.env.TOMORROW_PATH_E2E_PORT ?? 8793);
-process.env.TOMORROW_PATH_E2E_DATA_DIR ??= path.resolve(import.meta.dirname, "../tmp", `e2e-${randomUUID()}`);
+const tempRoot = process.env.TOMORROW_PATH_E2E_TEMP_ROOT ?? path.resolve(import.meta.dirname, "../tmp");
+process.env.TOMORROW_PATH_E2E_DATA_DIR ??= path.join(tempRoot, `e2e-${randomUUID()}`);
+const python = process.env.TOMORROW_PATH_E2E_PYTHON;
+if (python && (!path.isAbsolute(python) || python.includes('"'))) throw new Error("Python do e2e inválido.");
 
 export default defineConfig({
   testDir: "./e2e", outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "./test-results", workers: 2, retries: 0, forbidOnly: !!process.env.CI,
@@ -20,7 +23,7 @@ export default defineConfig({
     { name: "celular", use: { browserName: "chromium", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
-    command: "uv run python -m tests.e2e_server", cwd: "..",
+    command: python ? `"${python}" -m tests.e2e_server` : "uv run python -m tests.e2e_server", cwd: "..",
     url: `http://127.0.0.1:${port}/api/health`, reuseExistingServer: false,
     env: { TOMORROW_PATH_E2E_PORT: String(port), TOMORROW_PATH_E2E_DATA_DIR: process.env.TOMORROW_PATH_E2E_DATA_DIR },
   },

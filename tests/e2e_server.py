@@ -2,6 +2,7 @@
 # banco descartável e cofre em memória.
 import json
 import os
+import re
 import shutil
 from datetime import date
 from pathlib import Path
@@ -19,20 +20,44 @@ from app.settings import ROOT, Settings
 from tests.memory_keyring import MemoryKeyring
 
 
-def main() -> None:
-    directory = Path(os.environ["TOMORROW_PATH_E2E_DATA_DIR"])
-    if directory.resolve().parent != (ROOT / "tmp").resolve() or not directory.name.startswith(
-        "e2e-"
+def temp_directory(value: str) -> Path:
+    root_value = os.environ.get("TOMORROW_PATH_E2E_TEMP_ROOT", str(ROOT / "tmp"))
+    root = Path(root_value)
+    directory = Path(value)
+    if (
+        not root.is_absolute()
+        or root_value.startswith(("//", "\\\\"))
+        or not directory.is_absolute()
+        or value.startswith(("//", "\\\\"))
+        or directory.parent != root
     ):
         raise ValueError("Diretório temporário inválido.")
+    resolved_root = root.resolve()
+    protected = {
+        ROOT.resolve(),
+        *ROOT.resolve().parents,
+        Path.home().resolve(),
+        *Path.home().resolve().parents,
+    }
+    if (
+        resolved_root in protected
+        or directory.resolve().parent != resolved_root
+        or directory.is_symlink()
+        or not re.fullmatch(r"e2e-[A-Za-z0-9][A-Za-z0-9_-]*", directory.name)
+    ):
+        raise ValueError("Diretório temporário inválido.")
+    return directory.resolve()
+
+
+def main() -> None:
+    directory = temp_directory(os.environ["TOMORROW_PATH_E2E_DATA_DIR"])
     directory.mkdir(parents=True, exist_ok=False)
-    keyring.set_keyring(MemoryKeyring())
-    # Os e2e usam outubro de 2026 (page.clock em 26/10). Contas fixas desativadas dependem do dia do
-    # servidor, então o dia do calendário fica fixo, como em test_rituals_calendar.
-    calendar.today = lambda: date(2026, 10, 26)
-    port = int(os.environ.get("TOMORROW_PATH_E2E_PORT", "8793"))
-    config = Settings(port=port, app_db_path=directory / "test.db")
     try:
+        keyring.set_keyring(MemoryKeyring())
+        # O calendário usa o mesmo dia fixo dos testes de rituais e do relógio do navegador.
+        calendar.today = lambda: date(2026, 10, 26)
+        port = int(os.environ.get("TOMORROW_PATH_E2E_PORT", "8793"))
+        config = Settings(port=port, app_db_path=directory / "test.db")
         app = create_app(config)
 
         async def fake_probe_client():
