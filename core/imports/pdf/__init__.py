@@ -16,6 +16,7 @@ from pdfplumber.utils.exceptions import PdfminerException
 
 from core.imports.investment_rows import InvestmentRow
 from core.imports.normalized import NormalizedRow
+from core.imports.pdf.card_statement import CardStatementMetadata
 
 
 class PdfReadError(ValueError):
@@ -31,6 +32,7 @@ class ImportBatch:
     parser_version: str
     period_key: str | None = None
     warnings: tuple[str, ...] = ()
+    card_statement: CardStatementMetadata | None = None
 
 
 Reader = Callable[[str], ImportBatch]
@@ -69,5 +71,7 @@ def read_pdf(path: Path) -> ImportBatch:
 
 
 from core.imports.pdf.drivewealth import parse_text  # noqa: E402
+from core.imports.pdf.inter import parse_text as parse_inter  # noqa: E402
 
 register(r"Account Statement Inter Co Securities LLC", parse_text)
+register(r"Resumo da fatura", parse_inter)

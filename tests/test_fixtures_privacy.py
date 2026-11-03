@@ -105,3 +105,19 @@ def test_fixture_folder_requires_origin_readme(tmp_path):
         "Origem: sintética. Data: 2026-10-26. Todos os dados inventados.", encoding="utf-8"
     )
     assert inspect_fixture_folder(tmp_path) == []
+
+
+@pytest.mark.privacidade
+def test_inter_generated_pdf_is_synthetic(tmp_path):
+    import pdfplumber
+
+    from tests.fixtures.pdf.gerador import gerar_pdf, linhas_inter
+
+    path = gerar_pdf(linhas_inter(), tmp_path / "inter-sintetico.pdf")
+    with pdfplumber.open(path) as pdf:
+        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+        assert len(pdf.pages) > 2
+        assert pdf.metadata["Author"] == "Exemplo"
+        assert pdf.metadata["Title"] == "Documento sintético"
+    assert inspect_fixture_text(text) == []
+    assert "CLIENTE EXEMPLO" in text and "MERCADO EXEMPLO" in text
