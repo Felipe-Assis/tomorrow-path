@@ -13,7 +13,7 @@ Algumas coisas do plano ainda não estão no app. Ele funciona sem elas.
 | O que | Como está hoje | O que falta |
 |---|---|---|
 | Perfis prontos por banco | CSV e XLSX de qualquer banco ou planilha entram pelo mapeamento de colunas (veja "Importar planilha ou extrato em CSV ou XLSX"). O app não traz um perfil pronto para cada banco. | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Com eles, os perfis por banco (WP 1.4) viram perfis salvos do mesmo formato. Você confere cada um no seu PC. |
-| Fatura do cartão em PDF | A fatura entra em OFX, CSV ou XLSX. Fatura em PDF não é lida. | O mesmo passo T-1, com as faturas em PDF. O leitor de PDF (WP 1.5) espera esses arquivos. |
+| Outros layouts de fatura em PDF | O layout Inter validado já tem leitor local; outros layouts e bancos ainda não. | Amostras de outros meses/layouts permitem ampliar o leitor e seus testes. PDF escaneado ou protegido por senha não é aceito nesta entrega. |
 | IA para ler arquivo de formato desconhecido | Ainda não está no app. Está em revisão de segurança (ADR-13, em [adr/13-ia-remota-openai-para-formato-de-arquivo.md](adr/13-ia-remota-openai-para-formato-de-arquivo.md)). | Quando entrar, esta linha e as seções de importação e de Ajustes mudam. A IA só vai propor como ler o arquivo, nunca os números. |
 | Celular no endereço Tailscale | As telas `/m` e a fila offline existem e foram testadas no PC (veja "Celular e fila offline"). | Você instala o Tailscale, liga o HTTPS e confere o Host recebido (passo P-T, em [dev/celular.md](dev/celular.md)). |
 | Widget do Windows e bot de mensagem | Não existem. | Ficam para depois. |
@@ -93,7 +93,8 @@ Fechamento e Importação.
    |---|---|---|
    | Conta e cartão do Nubank, do Inter e do Banco do Brasil | OFX do extrato, e da fatura quando o banco oferece | Mês › Importação |
    | Conta e cartão, quando o banco só dá CSV ou planilha | CSV ou XLSX | Mês › Importação, com mapeamento de colunas |
-   | Fatura em PDF | PDF | Ainda não (veja "O que ainda não existe") |
+   | Fatura Inter | PDF com texto, no layout validado | Mês › Importação, em uma conta de cartão em reais |
+   | Fatura em PDF de outro layout/banco | PDF | Ainda não (veja "O que ainda não existe") |
    | B3 | Relatório Consolidado mensal, em Excel, da Área do Investidor | Dinheiro › Importar |
    | B3, para dividendos e negociações | Relatório de Movimentação ou de Negociação, em Excel | Dinheiro › Importar |
    | OKX | CSV de Funding History e de Trading History | Dinheiro › Importar |
@@ -102,8 +103,8 @@ Fechamento e Importação.
    O Banco do Brasil só deixa baixar cerca de 60 dias por vez, e só no computador. Baixe todo mês para não
    perder dias.
 
-2. **Importe o extrato ou a fatura.** Em Mês › Importação, escolha a conta, escolha o arquivo (OFX, CSV ou
-   XLSX; para CSV e XLSX veja a próxima seção) e leia a prévia. Nada é gravado antes de você conferir. Cada linha parecida com uma que já está no app aparece em
+2. **Importe o extrato ou a fatura.** Em Mês › Importação, escolha a conta, escolha o arquivo (OFX, CSV,
+   XLSX ou PDF da fatura Inter; para CSV e XLSX veja a próxima seção) e leia a prévia. Nenhum lançamento é importado antes de você confirmar. Cada linha parecida com uma que já está no app aparece em
    "Para conferir", e você diz "É o mesmo lançamento" ou "São lançamentos diferentes". Depois use
    "Importar N lançamentos". Se o arquivo já foi importado, o app avisa e mostra o lote em "Últimas
    importações". Dá para descartar a prévia ou desfazer uma importação, desde que os lançamentos dela não
@@ -145,6 +146,20 @@ alerta. Ao fechar, os alertas entram na foto do mês e só mudam se você reabri
 
 Se fechar antes do fim do mês (a fatura do Nubank fecha no dia 24), o fechamento usa só os dados conhecidos
 até aquele dia. Os investimentos entram avaliados na mesma data.
+
+## Importar a fatura Inter em PDF
+
+O Inter fornece essa fatura apenas em PDF. O app lê localmente o layout validado com a amostra de outubro de 2026. Outros layouts, PDFs sem texto e arquivos protegidos por senha são recusados nesta entrega; a leitura não usa IA nem envia o arquivo a um serviço externo.
+
+1. Em **Mês › Importação**, escolha uma conta de cartão ativa em reais e o PDF.
+2. Confira total impresso, total interpretado e diferença. Se não conferirem, nenhum lançamento é importado; descarte a prévia e confira o arquivo.
+3. Informe e confirme competência e fechamento. Não use a data de corte da próxima fatura nem deduza a competência apenas pelo vencimento. Parcelas antigas entram na competência confirmada, preservando a data original da compra.
+4. Revise os lançamentos parecidos com os existentes e confirme a importação. Conflitos de datas ou de fatura existente exigem correção explícita; o app não substitui a fatura anterior em silêncio.
+5. Use **Revisar fatura** para categorizar e conciliar. “Total do PDF confere” confirma a leitura; não substitui a revisão dos itens.
+
+O pagamento do ciclo anterior aparece separado, só para conferência. Ele não vira receita nem novo pagamento: confira e vincule o pagamento pelo extrato no fluxo de transferências. Projeções da próxima fatura não entram como gastos atuais. IOF já presente nas linhas não é somado novamente pelo resumo de encargos.
+
+No celular, escolha **Fatura Inter em PDF** em **Enviar para o PC**. A prévia continua no PC; o arquivo não fica na fila offline. O desfazer respeita edições, pagamentos posteriores e meses fechados, como as demais importações.
 
 ## Importar planilha ou extrato em CSV ou XLSX
 

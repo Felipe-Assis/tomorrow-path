@@ -4,6 +4,13 @@ Ainda não há versão lançada. A primeira é a 0.1.0 (fechamento do mês), e a
 (`docs/plan/05-plano-de-implementacao.md`, WPs 1.12, 2.8 e 3.8) preenchem este arquivo. Até lá, as seções abaixo
 contam o que entrou, da mais recente para a mais antiga.
 
+## Rodada de 03/11/2026: fatura Inter em PDF
+
+- Leitura local do layout validado da fatura Inter em PDF, com prévia e confirmação de competência e fechamento.
+- Parcelas, estornos, moeda original e IOF preservados; pagamento anterior e projeções futuras separados dos gastos do ciclo.
+- Criação e vínculo da fatura na confirmação do lote, com proteção contra duplicação, conflito de revisão e desfazer com dependências.
+- Entrada pela Importação do Mês e envio pelo celular, com acesso à revisão da fatura. Outros layouts, PDFs escaneados e protegidos por senha seguem fora desta entrega.
+
 ## Rodada de 02/11/2026: importação, fatura, captura e docs
 
 - Começar: página de primeiro uso com cinco passos (contas, histórico, mês atual, rotina e fechamento). O app

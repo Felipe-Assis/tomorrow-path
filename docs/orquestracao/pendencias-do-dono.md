@@ -4,6 +4,8 @@ O que falta no plano depende de um passo seu. Cada item diz o que fazer, onde es
 
 ## Destravam pacotes de código
 
+Desde 03/11/2026, a amostra da fatura Inter foi fornecida e destravou o leitor local desse layout. Para esse cartão o arquivo disponível é PDF. A pendência T-1 continua para outros bancos/layouts e perfis; não bloqueia mais o início do suporte ao Inter. Plano e acompanhamento: `docs/superpowers/plans/2026-11-03-fatura-inter-pdf.md`.
+
 | # | Passo | Onde está explicado | Destrava |
 |---|---|---|---|
 | 1 | Opcional desde 02/11/2026: os extratos CSV e XLSX de qualquer banco já entram pelo mapeamento de colunas (Mês › Importação). Pôr os extratos de Inter, BB e Nubank em `C:\Users\Felipe\Documents\Extratos` só serve para criar perfis prontos e fixtures de teste; um script local lê só a estrutura. | `docs/plan/09-fase-menos-1.md`, `docs/research/15-extratos-do-dono.md` | 0.2 e os perfis prontos da 1.4; a 1.5 (PDF de fatura) e a conferência do OFX com arquivo real |

@@ -20,7 +20,7 @@ estão no código. O que falta depende de arquivos ou contas do dono (veja "O qu
 - **Hoje, Semana, Mês e Ano:** o Hoje diz quanto do dia sobra e tem plano, encerramento e volta (quando você fica dias sem abrir o app). A Semana é uma
   revisão guiada. O Mês tem calendário, importação e fechamento. Quando o mês é fechado, o app guarda uma cópia que não muda. O Ano é um almanaque.
 - **Dinheiro:** contas, lançamentos, categorias, regras que aprendem e limites. Importa extrato e fatura em OFX,
-  CSV e XLSX (com mapeamento de colunas e perfil salvo), e carrega o histórico de uma planilha antiga. A tela da
+  CSV e XLSX (com mapeamento de colunas e perfil salvo), a fatura Inter em PDF no layout validado e o histórico de uma planilha antiga. A tela da
   fatura concilia com o total impresso e mostra parcelas, estorno e IOF. Transferências entre contas (inclusive
   o pagamento de fatura) são sugeridas e confirmadas, também em lote. Alertas de cobrança em dobro e de
   assinatura que subiu.
@@ -45,8 +45,7 @@ estão no código. O que falta depende de arquivos ou contas do dono (veja "O qu
 - **IA remota (OpenAI) para ler arquivo de formato desconhecido:** em revisão de segurança, ainda não está no app.
 - **Dados no PC:** banco SQLite no próprio PC, segredos no cofre do Windows, nada de nuvem obrigatória.
 
-Ainda não existem os leitores prontos por banco (os perfis de CSV de cada banco e o leitor de PDF de fatura
-esperam os arquivos reais do dono), o widget do Windows e o bot de mensagem. Também faltam passos que dependem de você para ligar o que já está pronto: as chaves da OKX, do Tiingo e do Last.fm, o projeto do Google, o Tailscale, o Gadgetbridge
+Ainda faltam perfis prontos de CSV por banco e leitores de fatura PDF além do layout Inter validado, o widget do Windows e o bot de mensagem. Para a fatura Inter, o PDF é o formato disponível; a leitura é local e exige confirmação das datas e revisão da prévia. Também faltam passos que dependem de você para ligar o que já está pronto: as chaves da OKX, do Tiingo e do Last.fm, o projeto do Google, o Tailscale, o Gadgetbridge
 com o Syncthing, o login do Claude da automação e a tarefa no Agendador (veja "Passos que dependem de você" no
 guia).
 
