@@ -166,10 +166,14 @@ def decide_row(batch_id: int, row_number: int, body: RowDecisionIn, con: Db) -> 
 
 
 @router.post("/{batch_id}/commit")
-def commit_batch(batch_id: int, body: CommitIn, con: Db) -> BatchOut:
+def commit_batch(batch_id: int, body: CommitIn, request: Request, con: Db) -> BatchOut:
     with write_tx(con):
         return batches.commit_batch(
-            con, batch_id, expected_revision=body.expected_revision, historical=body.historical
+            con,
+            batch_id,
+            expected_revision=body.expected_revision,
+            historical=body.historical,
+            db_path=request.app.state.settings.app_db_path,
         )
 
 
