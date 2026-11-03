@@ -99,13 +99,15 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | R-1 | 1 | Carga de rotina por planilha (backend) | Sonnet; correção Sonnet high | Terra (3 médios corrigidos) | integrado (migração 42) |
 | F-1 | 1 | Tela da fatura, parcelas, estorno e IOF | Opus; correção Opus xhigh | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
 | I-2 | 2 | Tela de importação genérica (fase 1, sem IA) | Opus; correção Opus xhigh | Sol + Opus (2 altos, 7 médios corrigidos) | integrado; a parte de IA vira I-2b |
-| I-3 | 2 | PDF de banco sem leitor, com IA | — | — | a fazer |
+| I-3 | 2 | PDF de banco sem leitor, com IA | — | — | adiada para a próxima rodada (depende da A-1 e de um banco que só exporte PDF) |
 | R-2 | 2 | Tela de carga inicial e "Começar" | Opus; correção Opus high | Opus (1 médio corrigido) | integrado |
 | F-2 | 2 | Transferências entre contas | Opus; correção Opus high | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
 | G-1 | 2 | Áreas da vida | Opus | Opus (aprovado, 5 baixos) | integrado |
 | G-2 | 2 | Google Agenda no Cabe e no MCP | Sol; correção Sol xhigh | Astra (1 alto: títulos; corrigido tirando o título do MCP) | integrado |
 | I-1b | 2 | Carga histórica: categorias, sobreposição, lote revisado (backend) | Sol | Astra (aprovado sem achados) | integrado (migração 44) |
 | C-3 | 2 | Colar várias tarefas na captura | Opus; correção do médio pelo orquestrador | Opus (1 médio corrigido, 8 baixos) | integrado |
+| I-2b | 3 | Tela da IA: "Pedir sugestão à IA" e Ajustes › IA | — | — | espera a A-1 |
+| B-1 | 3 | Backup antes da primeira carga e saldo coerente em Contas | Sonnet | — | em andamento |
 | FX-1 | 3 | Pendências de tela da rodada | Opus | Opus (aprovado, 4 baixos) | integrado |
 | FX-2 | 3 | Teste instável e fila do celular | Sonnet; correção Sonnet high | Terra (1 alto, 1 médio corrigidos) | integrado |
 | D-3 | 3 | Docs atualizados | Sonnet | Haiku (linguagem) + orquestrador (conteúdo) | integrado |
