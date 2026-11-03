@@ -177,3 +177,58 @@ for (const theme of ["light", "dark"] as const) {
     await page.screenshot({ path: info.outputPath(`g1-areas-vazio-${theme}.png`), fullPage: true });
   });
 }
+
+async function mockAreas(page: Page) {
+  await page.route("**/api/goals", (route) => route.fulfill({ json: goals }));
+  await page.route("**/api/goals/areas", (route) => route.fulfill({ json: fake }));
+}
+
+test("renomear com nome vazio: o erro fica junto do campo, o foco não sai e o Esc cancela", async ({ page }, info) => {
+  await mockAreas(page);
+  // As capturas do relatório pedem 1280 no desktop (o projeto abre em 1440).
+  if (info.project.name !== "celular") await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/metas/areas");
+  await page.getByRole("button", { name: "Renomear Estudo" }).click();
+  const field = page.getByLabel("Novo nome de Estudo");
+  await field.fill("");
+  await field.press("Enter");
+  const error = page.locator(".areas-admin__rename").getByRole("alert");
+  await expect(error).toHaveText("Escreva o novo nome da área.");
+  await expect(error.locator("svg.icon")).toHaveCount(1);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  // No desktop, o formulário de renomear para na mesma medida do formulário de criar.
+  const width = async (selector: string) => (await page.locator(selector).boundingBox())!.width;
+  expect(await width(".areas-admin__rename")).toBeLessThanOrEqual(await width(".areas-new") + 1);
+  expect(await graves(page)).toEqual([]);
+  await page.screenshot({ path: info.outputPath("areas-renomear-vazio-dia.png"), fullPage: true });
+  await page.evaluate(() => document.documentElement.dataset.theme = "dark");
+  expect(await graves(page)).toEqual([]);
+  await page.screenshot({ path: info.outputPath("areas-renomear-vazio-noite.png"), fullPage: true });
+  await page.evaluate(() => document.documentElement.dataset.theme = "light");
+  if (info.project.name === "celular") {
+    const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(scroll).toBeLessThanOrEqual(client);
+    expect(await smallTargets(page)).toEqual([]);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Renomear Estudo" })).toBeFocused();
+  await expect(field).toHaveCount(0);
+  // Reabrir começa sem o erro anterior.
+  await page.getByRole("button", { name: "Renomear Estudo" }).click();
+  await expect(page.locator(".areas-admin__rename").getByRole("alert")).toHaveCount(0);
+});
+
+// A resposta 409 vira erro de recurso no console: fora da fixture que exige console limpo.
+plain("o aviso de erro da área traz o ícone de atenção, além do texto", async ({ page, context, baseURL }) => {
+  await context.route("**/*", (route) => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
+  await mockAreas(page);
+  await page.route("**/api/goals/areas/2", (route) => route.fulfill({ status: 409, json: { detail: { code: "revision_conflict", message: "Mudou." } } }));
+  await page.goto("/metas/areas");
+  await page.getByRole("button", { name: "Renomear Estudo" }).click();
+  await page.getByLabel("Novo nome de Estudo").fill("Estudos");
+  await page.getByLabel("Novo nome de Estudo").press("Enter");
+  const message = page.locator(".areas-message");
+  await expect(message).toHaveText("Esta área mudou em outra aba. A lista foi atualizada; confira e tente de novo.");
+  await expect(message.locator("svg.icon")).toHaveCount(1);
+});

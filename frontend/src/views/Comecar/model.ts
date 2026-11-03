@@ -22,6 +22,8 @@ export interface StartFacts {
   accounts: number;
   previousTransactions: number;
   currentTransactions: number;
+  /** Mês do lançamento mais antigo, quando é anterior ao mês atual; null sem histórico. */
+  history: string | null;
   tasks: number;
   habits: number;
   goals: number;
@@ -41,6 +43,7 @@ export interface StartStep {
 }
 
 const name = (month: string) => monthLabel(parseMonth(month)!).name;
+const full = (month: string) => monthLabel(parseMonth(month)!).full;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function listed(parts: string[]): string {
@@ -61,6 +64,8 @@ export function startSteps(facts: StartFacts): StartStep[] {
   ].filter((part): part is string => Boolean(part));
   const importing = `/mes/${month}/importacao`;
   const ledger = (target: string) => ({ label: `Ver os lançamentos de ${name(target)}`, to: `/dinheiro/lancamentos?mes=${target}` });
+  // No começo do mês o atual ainda está vazio: o primeiro fechamento possível é o do mês anterior.
+  const closing = !facts.currentTransactions && facts.previousTransactions ? previous : month;
   return [
     {
       id: "contas", title: "Cadastrar as contas", done: facts.accounts > 0,
@@ -69,10 +74,10 @@ export function startSteps(facts: StartFacts): StartStep[] {
       actions: [{ label: facts.accounts ? "Ver as contas" : "Cadastrar as contas", to: "/dinheiro/contas" }],
     },
     {
-      id: "historico", title: "Trazer o histórico", done: facts.previousTransactions > 0,
+      id: "historico", title: "Trazer o histórico", done: facts.history !== null,
       text: "Uma planilha antiga ou os extratos dos meses anteriores, em Mês › Importação. Os últimos 12 meses bastam para começar.",
-      state: transactionsState(previous, facts.previousTransactions),
-      actions: [facts.previousTransactions ? ledger(previous) : { label: "Importar o histórico", to: importing }],
+      state: facts.history ? `Lançamentos desde ${full(facts.history)}.` : `Nenhum lançamento antes de ${name(month)}.`,
+      actions: [facts.history ? ledger(facts.previousTransactions ? previous : facts.history) : { label: "Importar o histórico", to: importing }],
     },
     {
       id: "mes", title: "Importar o mês atual", done: facts.currentTransactions > 0,
@@ -88,15 +93,19 @@ export function startSteps(facts: StartFacts): StartStep[] {
     },
     {
       id: "fechamento", title: "Fechar o mês", done: facts.closed !== null,
-      text: `Revisar os lançamentos de ${name(month)} e fechar o mês no Fechamento.`,
+      text: `Revisar os lançamentos de ${name(closing)} e fechar o mês no Fechamento.`,
       state: facts.closed ? `${capital(name(facts.closed))} fechado.` : "Nenhum mês fechado ainda.",
-      actions: [{ label: "Ir para o fechamento", to: `/mes/${month}/fechamento` }],
+      actions: [{ label: "Ir para o fechamento", to: `/mes/${closing}/fechamento` }],
     },
   ];
 }
 
+/** A manchete diz o estado: o mês fechado, o próximo passo ou, no banco vazio, o caminho todo. */
 export function startHeadline(steps: StartStep[]): string {
-  return steps.find((step) => step.id === "fechamento")?.done ? "O primeiro mês está fechado." : "Cinco passos levam ao primeiro fechamento do mês.";
+  if (steps.find((step) => step.id === "fechamento")?.done) return "O primeiro mês está fechado.";
+  const next = steps.find((step) => !step.done);
+  if (!next || steps.every((step) => !step.done)) return "Cinco passos levam ao primeiro fechamento do mês.";
+  return `O próximo passo é ${next.title.charAt(0).toLowerCase()}${next.title.slice(1)}.`;
 }
 
 // --- carga de rotina --------------------------------------------------------------------------

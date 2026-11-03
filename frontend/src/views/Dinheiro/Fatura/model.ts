@@ -125,6 +125,17 @@ export function linkCandidates(item: Transaction, pool: Transaction[]): Transact
   });
 }
 
+export const looksIof = (item: Transaction) => /\bIOF\b/i.test(item.description_original);
+
+/** O convite de ligar fica em destaque no estorno e quando há indício de IOF: a descrição diz IOF ou a
+ *  conta tem compra em moeda estrangeira no período lido. Nas outras despesas, um link discreto. */
+export function linkInvite(item: Transaction, pool: Transaction[]): "destaque" | "discreto" {
+  if (item.kind === "estorno" || looksIof(item)) return "destaque";
+  const foreign = pool.some((entry) => entry.id !== item.id && entry.account_id === item.account_id && entry.kind === "despesa"
+    && entry.voided_at === null && entry.original_currency !== null);
+  return foreign ? "destaque" : "discreto";
+}
+
 export function linkEffect(item: Transaction, categoryName: string | undefined): string {
   if (item.kind === "estorno") return `O estorno passa a seguir a categoria da compra: ${categoryName ?? "sem categoria"}.`;
   return `A compra passa a mostrar o IOF de ${money(Math.abs(item.amount_cents))} à parte.`;

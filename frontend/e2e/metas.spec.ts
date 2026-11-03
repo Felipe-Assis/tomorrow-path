@@ -491,3 +491,15 @@ test("anotar com Metas aberta atualiza o Cabe (C-1)", async ({ page }) => {
   await expect(capture.getByRole("button", { name: "Guardar tarefa" })).toBeHidden();
   await expect(headline).toHaveText("Cabem no dinheiro, mas faltam 3 h por semana.");
 });
+
+test("o grupo de uma área arquivada diz que ela está arquivada", async ({ page }, info) => {
+  await mockGoals(page);
+  // Uma meta ativa continua listada na área arquivada; o cabeçalho explica por que a área sumiu das escolhas.
+  await page.route("**/api/goals/areas", (route) => route.fulfill({ json: areas.map((area) => area.id === 2 ? { ...area, archived: true, revision: 2 } : area) }));
+  if (info.project.name !== "celular") await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/metas");
+  await expect(page.getByRole("heading", { level: 2, name: "Estudo (arquivada)" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Hobbies", exact: true })).toBeVisible();
+  await page.getByRole("heading", { level: 2, name: "Estudo (arquivada)" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("metas-area-arquivada.png") });
+});

@@ -41,3 +41,20 @@ export function countLabel(n: number): string {
 export function enteredPrefix(done: number): string {
   return done ? `${countLabel(done)} ${done === 1 ? "entrou" : "entraram"}. ` : "";
 }
+
+/** Título da lista: o total e, havendo linha com erro, quantas ficam de fora (o botão conta só as válidas). */
+export function listCount(items: PastedTask[]): string {
+  const out = items.filter((item) => lineError(item.title)).length;
+  return out ? `${countLabel(items.length)}, ${out} ${out === 1 ? "fica" : "ficam"} de fora` : countLabel(items.length);
+}
+
+export function saveLabel(ready: number): string {
+  return ready ? `Guardar ${countLabel(ready)}` : "Nenhuma tarefa para guardar";
+}
+
+/** No celular, "entrou" quer dizer "chegou ao PC"; aqui as tarefas só ficaram na fila deste celular. */
+export function phoneFailure(done: number, left: number): string {
+  if (!done) return "Não foi possível guardar neste celular. Tente de novo.";
+  const kept = `${countLabel(done)} ${done === 1 ? "ficou guardada" : "ficaram guardadas"} neste celular.`;
+  return `${kept} Não foi possível guardar ${left === 1 ? "a outra" : "as outras"}. Tente de novo.`;
+}

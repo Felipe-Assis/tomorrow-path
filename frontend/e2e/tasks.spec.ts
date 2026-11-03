@@ -408,6 +408,7 @@ test("uma linha só segue como hoje e Esc volta da lista ao campo único (C-3)",
   const field = dialog.getByLabel("Tarefa", { exact: true });
   await paste(field, "Uma\nDuas");
   await expect(dialog.getByText("2 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Cada linha vira uma tarefa. Esc volta para uma tarefa só.", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
   await expect(field).toBeFocused();
@@ -427,7 +428,8 @@ test("linha com 501 caracteres fica de fora e as outras entram (C-3)", async ({ 
   await page.getByRole("button", { name: "Anotar", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
   await paste(dialog.getByLabel("Tarefa", { exact: true }), `Primeira ${tag}\n${long}\nTerceira ${tag}`);
-  await expect(dialog.getByText("3 tarefas", { exact: true })).toBeVisible();
+  // O título conta todas as linhas e diz quantas ficam de fora; o botão conta só as que vão (C-3 B6).
+  await expect(dialog.getByText("3 tarefas, 1 fica de fora", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Tarefa 2", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect(dialog.getByText("Passa de 500 caracteres e não vai ser guardada.", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Guardar 2 tarefas" }).click();
@@ -456,6 +458,11 @@ test("falha de rede no meio: diz quantas entraram e o reenvio usa os mesmos ids 
   await paste(dialog.getByLabel("Tarefa", { exact: true }), [1, 2, 3, 4, 5].map((n) => `- Item ${n} ${tag}`).join("\n"));
   await dialog.getByRole("button", { name: "Guardar 5 tarefas" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("2 tarefas entraram. Não foi possível confirmar se a próxima foi guardada. Tente guardar de novo.");
+  // O botão ficou desabilitado no envio: o foco vai para o aviso, não para o <body> (C-3 B1).
+  await expect(dialog.getByRole("alert")).toBeFocused();
+  // Com a lista travada, o Esc fecha a folha: a dica do Esc some (C-3 B2).
+  await expect(dialog.getByText("Cada linha vira uma tarefa.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/Esc volta/)).toHaveCount(0);
   await expect(dialog.getByText("3 tarefas", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toHaveValue(`Item 3 ${tag}`);
   await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toBeDisabled();
@@ -487,6 +494,7 @@ test("recusa no meio para, mantém as que faltam e libera a edição (C-3)", asy
   await paste(dialog.getByLabel("Tarefa", { exact: true }), `A ${tag}\nB ${tag}\nC ${tag}`);
   await dialog.getByRole("button", { name: "Guardar 3 tarefas" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("1 tarefa entrou. Confira os dados e tente de novo.");
+  await expect(dialog.getByRole("alert")).toBeFocused();
   await expect(dialog.getByText("2 tarefas", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toBeEnabled();
   await dialog.getByLabel("Tarefa 1", { exact: true }).fill(`B corrigida ${tag}`);
@@ -495,13 +503,39 @@ test("recusa no meio para, mantém as que faltam e libera a edição (C-3)", asy
   expect((await created(request, tag)).map((t) => t.title).sort()).toEqual([`A ${tag}`, `B corrigida ${tag}`, `C ${tag}`]);
 });
 
+test("lista longa: Guardar fica visível, só a lista rola e as contagens batem (C-3 B6)", async ({ page }, info) => {
+  if (info.project.name !== "celular") await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const lines = Array.from({ length: 14 }, (_, n) => `- Item ${n + 1} da lista longa`);
+  lines.splice(5, 0, `- ${"y".repeat(501)}`);
+  await paste(dialog.getByLabel("Tarefa", { exact: true }), lines.join("\n"));
+  await expect(dialog.getByText("15 tarefas, 1 fica de fora", { exact: true })).toBeVisible();
+  const save = dialog.getByRole("button", { name: "Guardar 14 tarefas" });
+  const boxes = await dialog.evaluate((root) => {
+    const list = root.querySelector("ol")!;
+    const button = [...root.querySelectorAll("button")].find((item) => item.textContent === "Guardar 14 tarefas")!.getBoundingClientRect();
+    const sheet = root.getBoundingClientRect();
+    return { sheetScrolls: root.scrollHeight > root.clientHeight + 1, listScrolls: list.scrollHeight > list.clientHeight,
+      buttonInside: button.top >= sheet.top && button.bottom <= sheet.bottom && sheet.bottom <= innerHeight + 1 };
+  });
+  expect(boxes).toEqual({ sheetScrolls: false, listScrolls: true, buttonInside: true });
+  await expect(save).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("c3-lista-longa.png") });
+  // Todas fora: o botão não promete "0 tarefas".
+  for (let n = 15; n >= 1; n -= 1) if (n !== 6) await dialog.getByRole("button", { name: `Tirar tarefa ${n} da lista` }).click();
+  await expect(dialog.getByText("1 tarefa, 1 fica de fora", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Nenhuma tarefa para guardar" })).toBeDisabled();
+});
+
 for (const theme of ["light", "dark"]) {
   test(`lista colada acessível, sem rolagem lateral (${theme}) (C-3)`, async ({ page }, info) => {
     await page.goto("/hoje");
     await page.getByRole("button", { name: "Anotar", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
     await paste(dialog.getByLabel("Tarefa", { exact: true }), `- Pão\n- ${"z".repeat(501)}\n- Ligar para a escola`);
-    await expect(dialog.getByText("3 tarefas", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("3 tarefas, 1 fica de fora", { exact: true })).toBeVisible();
     // A preferência do banco reaplica o tema ao carregar; por isso ele entra depois, direto no documento.
     await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

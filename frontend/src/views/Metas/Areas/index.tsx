@@ -37,6 +37,8 @@ export default function Areas() {
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const renameInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const messageRef = useRef<HTMLParagraphElement>(null);
   const createInput = useRef<HTMLInputElement>(null);
@@ -47,6 +49,7 @@ export default function Areas() {
   const refresh = () => client.invalidateQueries({ queryKey: goalKeys.areas });
   const closeRename = (id: number) => {
     setEditing(null);
+    setRenameError(null);
     requestAnimationFrame(() => document.getElementById(`area-${id}-rename`)?.focus());
   };
   const announce = (text: string, error = false) => {
@@ -91,7 +94,12 @@ export default function Areas() {
   function submitRename(event: FormEvent<HTMLFormElement>, area: Area) {
     event.preventDefault();
     const value = editing?.name.trim() ?? "";
-    if (!value) return announce("Escreva o novo nome da área.", true);
+    // Como no criar: o erro fica junto do campo e o foco não sai do formulário, para o Esc cancelar.
+    if (!value) {
+      setRenameError("Escreva o novo nome da área.");
+      renameInput.current?.focus();
+      return;
+    }
     if (value === area.name) return closeRename(area.id);
     patch.mutate({ area, changes: { name: value } });
   }
@@ -137,7 +145,7 @@ export default function Areas() {
       </form>
 
       <p className={message?.error ? "notice notice--attention areas-message" : "areas-message muted"} ref={messageRef} tabIndex={message ? -1 : undefined} role="status">
-        {message?.text}
+        {message?.error && <GoalIcon name="atencao" />}{message?.text}
       </p>
 
       {!active.length && !archived.length ? (
@@ -162,11 +170,13 @@ export default function Areas() {
                         <div className="field">
                           <label className="field__label" htmlFor={`area-${area.id}-name`}>Novo nome de {area.name}</label>
                           <input
-                            id={`area-${area.id}-name`} className="field__control" value={editing.name} maxLength={MAX_NAME} autoComplete="off" autoFocus
-                            aria-describedby={renameDuplicate ? `area-${area.id}-dup` : undefined}
-                            onChange={(event) => setEditing({ id: area.id, name: event.target.value })}
+                            id={`area-${area.id}-name`} ref={renameInput} className="field__control" value={editing.name} maxLength={MAX_NAME} autoComplete="off" autoFocus
+                            aria-invalid={renameError ? true : undefined}
+                            aria-describedby={[renameError && `area-${area.id}-error`, renameDuplicate && `area-${area.id}-dup`].filter(Boolean).join(" ") || undefined}
+                            onChange={(event) => { setEditing({ id: area.id, name: event.target.value }); setRenameError(null); }}
                           />
                           <DuplicateHint id={`area-${area.id}-dup`} area={renameDuplicate} />
+                          {renameError && <p className="field__error" id={`area-${area.id}-error`} role="alert"><GoalIcon name="atencao" />{renameError}</p>}
                         </div>
                         <div className="areas-admin__actions">
                           <Button type="submit" variant="primary" disabled={busy}>Salvar o nome</Button>
@@ -181,7 +191,7 @@ export default function Areas() {
                         </div>
                         <div className="areas-admin__actions">
                           <Button id={`area-${area.id}-rename`} variant="ghost" aria-label={`Renomear ${area.name}`} disabled={busy}
-                            onClick={() => setEditing({ id: area.id, name: area.name })}>Renomear</Button>
+                            onClick={() => { setEditing({ id: area.id, name: area.name }); setRenameError(null); }}>Renomear</Button>
                           <Button variant="ghost" aria-label={`Arquivar ${area.name}`} aria-describedby="areas-arquivar" disabled={busy}
                             onClick={() => patch.mutate({ area, changes: { archived: true } })}>Arquivar</Button>
                         </div>

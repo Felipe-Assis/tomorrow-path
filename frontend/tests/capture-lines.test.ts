@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { pastedLines, lineError } from "../src/components/QuickCapture/lines";
+import { pastedLines, lineError, listCount, phoneFailure, saveLabel } from "../src/components/QuickCapture/lines";
 
 test("uma linha só não vira lista", () => {
   expect(pastedLines("Comprar pão")).toBeNull();
@@ -47,4 +47,20 @@ test("linha acima de 500 caracteres continua na lista, com erro", () => {
   expect(lineError(long)).toBe("Passa de 500 caracteres e não vai ser guardada.");
   expect(lineError("a".repeat(500))).toBeNull();
   expect(lineError("   ")).toBe("Sem texto, não vai ser guardada.");
+});
+
+test("contagem da lista bate com o botão: diz quantas ficam de fora (C-3 B6)", () => {
+  const item = (title: string) => ({ client_id: title || "vazia", title });
+  expect(listCount([item("Pão"), item("Luz")])).toBe("2 tarefas");
+  expect(listCount([item("Pão"), item("")])).toBe("2 tarefas, 1 fica de fora");
+  expect(listCount([item("Pão"), item(""), item("x".repeat(501))])).toBe("3 tarefas, 2 ficam de fora");
+  expect(saveLabel(2)).toBe("Guardar 2 tarefas");
+  expect(saveLabel(1)).toBe("Guardar 1 tarefa");
+  expect(saveLabel(0)).toBe("Nenhuma tarefa para guardar");
+});
+
+test("falha no celular diz o que ficou guardado neste celular, sem 'entraram' (C-3 B7)", () => {
+  expect(phoneFailure(0, 5)).toBe("Não foi possível guardar neste celular. Tente de novo.");
+  expect(phoneFailure(2, 3)).toBe("2 tarefas ficaram guardadas neste celular. Não foi possível guardar as outras. Tente de novo.");
+  expect(phoneFailure(1, 1)).toBe("1 tarefa ficou guardada neste celular. Não foi possível guardar a outra. Tente de novo.");
 });

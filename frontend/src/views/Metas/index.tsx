@@ -278,7 +278,7 @@ export default function Metas() {
             <section key={area.id} aria-labelledby={`area-${area.id}`} data-cat={slug ?? undefined}>
               <div className="area__head">
                 <GoalIcon name={areaIcon(slug)} />
-                <h2 id={`area-${area.id}`}>{area.name}</h2>
+                <h2 id={`area-${area.id}`}>{area.archived ? `${area.name} (arquivada)` : area.name}</h2>
                 <span className="area__count">{list.length} {list.length === 1 ? "meta" : "metas"}</span>
               </div>
               <ul className="goal-list">

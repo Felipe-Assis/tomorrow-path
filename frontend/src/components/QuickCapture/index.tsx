@@ -7,7 +7,7 @@ import type { components } from "../../api/types";
 import { useSettings } from "../../api/settings";
 import { readKeysOn } from "../../app/theme";
 import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
-import { countLabel, enteredPrefix, lineError, pastedLines, toItems, type PastedTask } from "./lines";
+import { enteredPrefix, lineError, pastedLines, saveLabel, toItems, type PastedTask } from "./lines";
 import PastedList from "./PastedList";
 import "./QuickCapture.css";
 
@@ -51,6 +51,8 @@ export default function QuickCapture() {
   const [batchError, setBatchError] = useState("");
   const [locked, setLocked] = useState<Shared | null>(null);
   const focusSingle = useRef(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  const alertFocus = useRef(false);
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const mutation = useMutation({ mutationFn: createTask, retry: false });
@@ -142,6 +144,16 @@ export default function QuickCapture() {
     setTitle(""); setItems(toItems(lines)); setBatchError(""); mutation.reset();
   }
 
+  // O botão de guardar fica desabilitado no envio e perde o foco; depois da falha, o foco vai para o aviso
+  // assim que ele estiver na tela.
+  const [, rerender] = useState(0);
+  const focusAlert = () => { alertFocus.current = true; rerender((n) => n + 1); };
+  useEffect(() => {
+    if (!alertFocus.current || !alert.current) return;
+    alertFocus.current = false;
+    alert.current.focus();
+  });
+
   function backToSingle() {
     focusSingle.current = true;
     setItems(null); setBatchError("");
@@ -177,6 +189,7 @@ export default function QuickCapture() {
       setLocked(null);
       setBatchError(enteredPrefix(sent.size) + failure.message);
     } else setBatchError(enteredPrefix(sent.size) + "Não foi possível confirmar se a próxima foi guardada. Tente guardar de novo.");
+    focusAlert();
   }
 
   async function save(event: FormEvent) {
@@ -196,6 +209,7 @@ export default function QuickCapture() {
     } catch (error) {
       // Só uma rejeição definitiva libera a edição; o resultado incerto conserva ID e payload.
       if (isRejected(error)) setAttempt(null);
+      focusAlert();
     }
   }
 
@@ -216,7 +230,7 @@ export default function QuickCapture() {
           <h2 id="capture-title">Anotar tarefa</h2>
           <fieldset className="quick-capture__fields" disabled={attempt !== null || locked !== null}>
             {items
-              ? <PastedList id="capture-list" items={items} onChange={setItems} onEmpty={backToSingle} />
+              ? <PastedList id="capture-list" items={items} onChange={setItems} onEmpty={backToSingle} escBack={!locked} />
               : <label className="quick-capture__field">Tarefa
                 <input ref={input} value={title} onChange={(event) => setTitle(event.target.value)} onPaste={paste} maxLength={500} required autoComplete="off" />
               </label>}
@@ -239,11 +253,11 @@ export default function QuickCapture() {
               </div>
             </fieldset>
           </fieldset>
-          {batchError && <p role="alert">{batchError}</p>}
-          {!items && mutation.isError && <p role="alert">{isRejected(mutation.error) ? mutation.error.message : "Não foi possível confirmar se a tarefa foi guardada. Tente guardar de novo."}</p>}
+          {batchError && <p role="alert" ref={alert} tabIndex={-1}>{batchError}</p>}
+          {!items && mutation.isError && <p role="alert" ref={alert} tabIndex={-1}>{isRejected(mutation.error) ? mutation.error.message : "Não foi possível confirmar se a tarefa foi guardada. Tente guardar de novo."}</p>}
           <div className="quick-capture__actions">
             {items
-              ? <Button type="submit" variant="primary" disabled={busy || !ready.length}>{progress ? `Guardando ${Math.min(progress.done + 1, progress.total)} de ${progress.total} tarefas…` : `Guardar ${countLabel(ready.length)}`}</Button>
+              ? <Button type="submit" variant="primary" disabled={busy || !ready.length}>{progress ? `Guardando ${Math.min(progress.done + 1, progress.total)} de ${progress.total} tarefas…` : saveLabel(ready.length)}</Button>
               : <Button type="submit" variant="primary" disabled={mutation.isPending || !title.trim()}>{mutation.isPending ? "Guardando tarefa…" : "Guardar tarefa"}</Button>}
             <Button onClick={() => attempt || locked ? dialog.current?.close() : discard()} disabled={busy}>{attempt || locked ? "Fechar" : "Fechar sem guardar"}</Button>
             {attempt && mutation.isError && <Button onClick={discard} disabled={mutation.isPending}>Descartar esta tarefa</Button>}

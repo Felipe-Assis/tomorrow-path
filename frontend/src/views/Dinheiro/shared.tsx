@@ -18,10 +18,12 @@ export function MoneyNav() {
   </nav>;
 }
 
-/** Carregando, erro sem dado e leitura desatualizada num só aviso, mesmo com várias consultas. */
+/** Carregando, erro sem dado e leitura desatualizada num só aviso, mesmo com várias consultas.
+ *  Consulta desligada (dependente de outra que ainda não chegou ou falhou) fica pendente sem buscar
+ *  nada: não conta como carregando, senão o erro da consulta principal nunca aparece. */
 export function LoadState({ queries, what, staleTitle }: { queries: UseQueryResult<unknown>[]; what: string; staleTitle: string }) {
   const failed = queries.filter((query) => query.isError);
-  if (queries.some((query) => query.isPending && !query.isError)) {
+  if (queries.some((query) => query.isPending && query.fetchStatus !== "idle")) {
     return <div className="money-loading" aria-busy="true"><p role="status">Carregando {what}…</p><div className="skeleton" aria-hidden="true"><span className="skeleton__line" /><span className="skeleton__line" /><span className="skeleton__line" /></div></div>;
   }
   if (!failed.length) return null;

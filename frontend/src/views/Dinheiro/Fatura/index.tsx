@@ -94,9 +94,6 @@ function InvoiceScreen({ id }: { id: number }) {
   const diff = data ? invoiceDifference(data) : null;
   const closing = `/mes/${month}/fechamento`;
   const categoryNames = new Map((categories.data ?? []).map((item) => [item.id, item.name]));
-  // As leituras que dependem da fatura ficam desligadas até ela chegar; se ela falha, contariam como
-  // "carregando" para sempre e o erro nunca apareceria.
-  const loads = data ? [invoice, accounts, categories, monthView, installments, purchases] : [invoice, accounts, categories];
   // Compras parceladas só se afirmam ausentes depois das duas leituras.
   const parcels = installments.data && purchases.data ? "ready" : installments.isError || purchases.isError ? "error" : "loading";
 
@@ -120,7 +117,7 @@ function InvoiceScreen({ id }: { id: number }) {
     <PageHeader kicker={`Dinheiro · ${owner ? `Fatura do ${owner}` : "Fatura"}${name ? ` de ${name}` : ""}`} title={title} long={Boolean(ready)} sub={ready ? sub : undefined} />
     <div className="money">
       <MoneyNav />
-      <LoadState queries={loads} what="a fatura" staleTitle="Fatura desatualizada" />
+      <LoadState queries={[invoice, accounts, categories, monthView, installments, purchases]} what="a fatura" staleTitle="Fatura desatualizada" />
       {ready && step && <>
         <section className="next-step invoice-next" aria-labelledby="invoice-next">
           <div className="next-step__body">
@@ -148,7 +145,7 @@ function InvoiceScreen({ id }: { id: number }) {
             {data.previous_balance_cents !== null && <div><dt>Saldo anterior</dt><dd>{money(data.previous_balance_cents)}</dd></div>}
             {data.informed_adjustments_cents !== null && <div><dt>Ajustes</dt><dd>{money(data.informed_adjustments_cents)}</dd></div>}
             <div className={diff ? "invoice-facts__diff" : undefined}><dt>Diferença</dt><dd>{diff ? <Icon name="i-atencao" /> : null}{difference(diff)}</dd></div>
-            <div><dt>Pago</dt><dd>{money(data.paid_cents)}</dd></div>
+            <div className="invoice-facts__paid"><dt>Pago</dt><dd>{money(data.paid_cents)}</dd></div>
             <div><dt>Restante</dt><dd>{data.remaining_cents === null ? "Sem o total impresso" : money(data.remaining_cents)}</dd></div>
           </dl>
           <p className="money-note">O pagamento da fatura é uma transferência e não entra outra vez nas saídas.</p>

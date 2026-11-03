@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   installmentLabel, invoiceChanges, invoiceDifference, invoiceForm, invoiceHeadline, invoiceOwner, invoiceStep, iofNote,
-  linkCandidates, linkEffect, linkNote, purchaseChanges, reconcileError, reconciledOn, type Invoice, type Installment, type Purchase,
+  linkCandidates, linkEffect, linkInvite, linkNote, purchaseChanges, reconcileError, reconciledOn, type Invoice, type Installment, type Purchase,
 } from "../src/views/Dinheiro/Fatura/model";
 import { accounts, transactions, type Transaction } from "../e2e/dinheiro-data";
 
@@ -104,6 +104,22 @@ describe("fatura", () => {
     expect(linkCandidates(iof, linked).map((item) => item.id)).not.toContain(15);
     const included = pool.map((item) => item.id === 15 ? { ...item, iof_cents: 437, iof_mode: "included" as const } : item);
     expect(linkCandidates(iof, included).map((item) => item.id)).not.toContain(15);
+  });
+
+  it("convite de ligar o IOF em destaque só com indício: descrição de IOF ou compra em moeda estrangeira na conta", () => {
+    const pool = transactions();
+    const find = (id: number) => pool.find((item) => item.id === id)!;
+    // Estorno sempre em destaque; a descrição com IOF também, mesmo sem a lista da conta.
+    expect(linkInvite(find(12), [])).toBe("destaque");
+    expect(linkInvite(find(13), [])).toBe("destaque");
+    // Despesa comum numa conta com compra em dólar no período: pode ser o IOF dela.
+    expect(linkInvite(find(11), pool)).toBe("destaque");
+    // Sem compra estrangeira na conta (a de outra conta não conta, nem a própria linha): link discreto.
+    const domestic = pool.filter((item) => item.id !== 15);
+    expect(linkInvite(find(11), domestic)).toBe("discreto");
+    expect(linkInvite(find(11), [...domestic, { ...find(15), account_id: 2 }])).toBe("discreto");
+    expect(linkInvite(find(15), [find(15)])).toBe("discreto");
+    expect(linkInvite(find(11), [...domestic, { ...find(15), voided_at: "2026-10-30T12:00:00Z" }])).toBe("discreto");
   });
 
   it("o que muda ao ligar", () => {

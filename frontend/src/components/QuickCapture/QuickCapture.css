@@ -45,3 +45,14 @@
 .quick-capture__line input[aria-invalid="true"] { border-color: var(--danger); }
 .quick-capture__line .button { flex: none; }
 .quick-capture__line-error { margin: var(--space-1) 0 0; color: var(--danger); font-size: var(--step--1); }
+/* Lista longa (C-3 B6): a folha vira coluna e só a lista encolhe e rola; "Guardar" fica sempre à vista.
+   Vale no PC e no celular (/m), que usam as mesmas classes. */
+.quick-capture__dialog[open]:has(.quick-capture__list) { display: flex; flex-direction: column; }
+.quick-capture__dialog:has(.quick-capture__list) .quick-capture__form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.quick-capture__dialog:has(.quick-capture__list) .quick-capture__form > *,
+.quick-capture__dialog:has(.quick-capture__list) .quick-capture__fields > * { flex: none; }
+/* O fieldset (que trava os campos no envio) não repassa a altura no flex: some da caixa e os filhos viram itens do form. */
+.quick-capture__dialog:has(.quick-capture__list) .quick-capture__fields:has(.quick-capture__list) { display: contents; }
+.quick-capture__dialog .quick-capture__fields > .quick-capture__list { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* Linhas no topo mesmo com sobra de altura; a folga de 3 px não deixa a rolagem cortar o anel de foco. */
+.quick-capture__list ol { flex: 1 1 auto; min-height: calc(var(--target-min) * 2.5); overflow-y: auto; align-content: start; padding: 3px; margin: -3px; }
