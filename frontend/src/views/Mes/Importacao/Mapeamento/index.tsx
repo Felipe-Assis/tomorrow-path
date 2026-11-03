@@ -19,6 +19,13 @@ export type Profile = components["schemas"]["ProfileOut"];
 
 const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "planilha";
 
+/** "Cabeçalho lido na linha 5: Data, Descrição, Valor." Com muitas colunas, as seis primeiras e quantas faltam. */
+function headerRead(inspection: Inspection): string {
+  const names = inspection.headers.filter(Boolean);
+  const shown = !names.length ? "nenhum nome de coluna" : names.length > 6 ? `${names.slice(0, 6).join(", ")} e mais ${names.length - 6}` : names.join(", ");
+  return `Cabeçalho lido na linha ${inspection.header_row + 1}: ${shown}.`;
+}
+
 export default function Mapeamento({ file, inspection: first, start, profile, onSaved, onCancel }: {
   file: File;
   inspection: Inspection;
@@ -149,7 +156,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
               <Button aria-disabled={busy || undefined} onClick={applyHeaderRow}>Ler esta linha como cabeçalho</Button>
             </div>
             <p id={`${id}-header-hint`} className="field__hint">A linha do arquivo com os nomes das colunas. As linhas antes dela são ignoradas.</p>
-            <p className="mapping__header-read">{`Cabeçalho lido na linha ${inspection.header_row + 1}: ${inspection.headers.filter(Boolean).join(", ")}.`}</p>
+            <p className="money-note mapping__header-read">{headerRead(inspection)}</p>
             <FieldError id={`${id}-header-error`} message={errors.header} />
           </div>
         </fieldset>
