@@ -1,6 +1,6 @@
 # 06 — Decisões do dono
 
-Atualizado em 2026-10-25 com as respostas do dono à lista da revisão final. "Decidido" vale como
+Atualizado em 25/10/2026 com as respostas do dono à lista da revisão final; revisto em 02/11/2026 (WP D-3) com as decisões da execução e da rodada de 02/11. "Decidido" vale como
 requisito; "em estudo" está numa pesquisa da iteração 4.
 
 ## Respostas e decisões
@@ -12,7 +12,7 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | 3 | Celular | **Android** (Health Connect, Gadgetbridge e push da PWA disponíveis) | decidido |
 | 4 | Estado | **Rio de Janeiro**: cidade padrão do céu vivo e do clima, calendário financeiro do RJ (IPVA e IPTU do Rio) | decidido |
 | 5 | Dados das salas no Hoje | o que estou lendo e jogando agora, com o progresso | decidido |
-| 6 | Frase de marca | proposta: **"Você traça o caminho."**; reserva: "Um caminho traçado por você." (12 opções em `docs/brand/01-plataforma-de-marca.md` §5) | **aguarda o dono** |
+| 6 | Frase de marca | proposta: **"Você traça o caminho."**; reserva: "Um caminho traçado por você." (12 opções em `docs/brand/01-plataforma-de-marca.md` §5) | decidido: o dono escolheu "Trace your path" (veja o 21) |
 | 7 | Sono e pulseira | Mi Band pelo **Gadgetbridge** com exportação automática do banco SQLite e Syncthing até uma pasta no PC; reserva: exportação do Health Connect. Só o sono entra (V2); passos e frequência cardíaca opcionais (`11-sono-e-smart-band.md` §6) | decidido, depende do modelo |
 | 8 | Arrastar tarefa para a linha do dia | depois do MVP | decidido pelo coordenador |
 | 9 | Atalhos de teclado | números: 1 Hoje, 2 Semana, 3 Mês, 4 Ano | decidido pelo coordenador |
@@ -97,7 +97,7 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 |---|---|---|
 | 47 | Guardado sem movimento (WPs 1.13 e 1.16) | na tela Investimentos, conta sem movimento elegível até a data mostra guardado e rendeu como "sem dado" (`sem_movimentacao`). `GET /investments/summary` ainda devolve zero nesse caso. **Alinhar o summary** com o overview, para o fechamento e a tela dizerem a mesma coisa |
 | 48 | Fechar o mês em um clique (WP 1.9b) | "Fechar outubro" faz a conferência das contas e das faturas listadas e o fechamento juntos, e a tela mostra o que será conferido antes. O passo a passo continua no guia. Reabrir pede motivo |
-| 49 | Importação de banco só em OFX | extrato e fatura entram em OFX (WP 1.3, tela da 1.9b). CSV e PDF dos bancos esperam os arquivos do passo T-1 (WPs 1.4 e 1.5). O guia e o brief dizem "ainda não" |
+| 49 | Importação de banco (atualizada em 02/11/2026) | extrato e fatura entram em OFX (WP 1.3, tela da 1.9b) e, desde a rodada de 02/11, em CSV e XLSX por mapeamento de colunas e perfil salvo (I-1, I-2), com carga histórica (I-1b). Os perfis prontos por banco (1.4) e o PDF da fatura (1.5) esperam os arquivos do passo T-1 |
 | 50 | Meu Pluggy só em reais (V-1) | outra moeda é recusada com `pluggy_currency`. O sinal das faturas do cartão (crédito inverte o sinal da API) é hipótese a conferir na primeira busca real do dono. Segue desligado por padrão |
 | 51 | OKX, DriveWealth e cotações (V-7 a V-9) | registrados como ajustes no ADR-11 (28/10/2026). Falta conferir com o PDF real, a primeira leitura da OKX e a do Tiingo e da PTAX |
 
@@ -117,19 +117,33 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 | 61 | Guardado sem movimentação no resumo de investimentos (follow-up 1.13, 29/10/2026) | a regra "sem movimentação elegível dá guardado desconhecido (`sem_movimentacao`)" passa da tela para `valuation.summary`, e vale para a API, o MCP, o fechamento do mês e os índices. Meses já fechados guardam o que foi congelado |
 | 62 | Ano sem livros e jogos um por um, viagem e camada Agenda (29/10/2026, dono) | ficam de fora. Livro e jogo um por um exigiriam mudar o Reading Room e o Gaming Room, e o S-1 ainda espera o merge do dono; viagem não tem fonte de dado e volta com a Agenda do Google (eventos de dia inteiro); a camada Agenda depende da 2.1 |
 
+## Decisões da rodada de 02/11/2026
+
+Detalhes e motivos em `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md` (decisões do dono e
+do orquestrador).
+
+| # | Assunto | Decisão |
+|---|---|---|
+| 63 | Importação genérica | o leitor tabular com mapeamento entra antes dos perfis por banco. Contrato único em `docs/contracts/import-mapping-v1.schema.json`, usado pelo perfil salvo, pela sugestão da IA e pela tela. Arquivo com formato desconhecido nunca é gravado por palpite |
+| 64 | IA remota (ADR-13) | a OpenAI só propõe como ler o arquivo, nunca os números; para PDF, cada valor proposto tem de aparecer literalmente na linha de origem e a soma tem de bater com o total impresso. Chave no cofre. Em revisão de segurança (A-1); ainda não está no app |
+| 65 | Carga inicial | cobre dinheiro (planilha antiga ou extrato de qualquer banco, com perfil salvo) e rotina (modelo de planilha para tarefas, hábitos e metas, sem IA, com lote que se desfaz) |
+| 66 | Uma inserção de tarefa | `insert_task` em `app/services/time/tasks.py` serve a todas as entradas. Tarefa do Google Tasks com prazo entra com `planned_on = due_on`. Área arquivada é recusada na criação |
+| 67 | Fatura, transferências e áreas | tela da fatura (F-1), transferências entre contas com lote de alta confiança (F-2) e tela das áreas da vida (G-1). Nenhuma regra de dinheiro mudou |
+| 68 | Google Agenda no "Cabe" e no MCP | o Cabe usa a agenda guardada, com a mesma conta de tempo livre do Hoje. O MCP devolve evento só com início, fim, dia inteiro, se ocupa tempo e título mascarado (G-2) |
+| 69 | Celular e CSV | o envio pelo celular não oferece CSV: sem perfil não há leitura, e o mapeamento é no PC |
+
 ## Pendências baixas da fase 1
 
 Sem decisão do dono. Cada uma tem dono no WP que a toca.
 
-- Texto de Dinheiro › Importar: para extrato e fatura de banco ele ainda diz "ainda não está disponível" e
-  que os lançamentos dos bancos "não entram por arquivo", mas Mês › Importação já lê OFX. Alinhar o texto
-  (WP 1.10 e 1.9b).
+- ~~Texto de Dinheiro › Importar sobre extrato e fatura de banco.~~ Resolvido na I-2: a opção "banco" diz que OFX,
+  CSV e XLSX entram por Mês › Importação e leva ao mês atual.
 - Ajustes › Meu Pluggy: o link "Revisar" leva a `/dinheiro/importar`, que só tem investimentos. A prévia do Pluggy
   se continua em Mês › Importação, em "Últimas importações" (V-1).
 - O estorno herda a categoria ao ser ligado, mas não acompanha uma categorização posterior da compra (1.6, B1).
 - Regra de categoria com prioridade 0 em conflito exige ajuste manual da regra anterior (1.7).
-- Ajustes aponta B3, Inter e OKX para `/dinheiro/importar` sem escolher o tipo (1.10). A DriveWealth já abre
-  com `?origem=drivewealth`.
+- ~~Ajustes aponta B3, Inter e OKX para `/dinheiro/importar` sem escolher o tipo (1.10).~~ Resolvido na I-2: os
+  links abrem `?origem=b3`, `?origem=drivewealth` e `?origem=okx`.
 - Renda fixa da B3 só guarda a soma por emissor, indexador e vencimento. O lote individual não é guardado
   (1.14).
 - O leitor da OKX não separa airdrop de staking em tipo próprio (1.16).

@@ -1,12 +1,11 @@
 # Celular: PWA pelo Tailscale
 
-**Estado em 29/10/2026: base pronta, uso no celular ainda pendente.** O WP 1.11 acrescentou
-manifesto, ícones, service worker e a checagem de identidade e rotas do Serve, testados sem Tailscale.
+**Estado em 02/11/2026: telas e fila prontas e testadas no PC; falta o Tailscale real.** O WP 1.11 trouxe
+o manifesto, os ícones, o service worker e a conferência de identidade e de rotas do Tailscale Serve. O WP 2.6 trouxe as telas `/m`, a
+captura, a marcação de hábito, o envio de arquivo para a prévia e a fila offline. Nada disso foi conferido com o
+Tailscale de verdade: o Host real e o seu celular ainda precisam do passo P-T.
 O PC continua em `http://127.0.0.1:8792`; o Serve usa a entrada própria `http://127.0.0.1:8794`.
-O Tailscale ainda precisa ser instalado e o Host real
-conferido. **Até a 2.6, abrir o endereço `.ts.net` não mostra uma tela útil**: as telas `/m`, a captura,
-a marcação de hábito, o envio pelo celular e a fila offline entram juntas naquele WP.
-O PDF sintético da DriveWealth já chega à prévia em 390 px pelo endereço local do PC.
+O PDF sintético da DriveWealth chega à prévia em 390 px pelo endereço local do PC.
 
 ## Passo P-T: o que você faz
 
@@ -56,10 +55,11 @@ Toda mutação remota exige `X-TomorrowPath: 1` e `Origin` HTTPS do mesmo Host, 
 mesma origem quando não houver `Origin`. Cabeçalhos duplicados são recusados.
 Toda resposta da entrada do Serve usa `Cache-Control: no-store`, inclusive recusas.
 
-O manifesto aponta para `/m/hoje`, reservado à 2.6. O service worker desta base guarda **somente
-os três ícones da marca**: nenhuma resposta da API, página HTML, arquivo enviado ou senha de PDF.
-Ele não oferece Hoje offline nem fila. É registrado no build de produção; `npm run dev` não o registra.
-No PC, o loopback é contexto seguro para testar; no celular será necessário o HTTPS do Serve.
+O manifesto aponta para `/m/hoje`, e a raiz do endereço Tailscale redireciona para lá. O service worker guarda
+o shell do app, os arquivos estáticos permitidos e uma projeção do último Hoje (data, hora da leitura, agenda,
+tarefas e hábitos). Não guarda resposta de dinheiro, importação, arquivo enviado nem senha de PDF. Resposta 401 ou
+403 apaga o Hoje guardado. É registrado no build de produção; `npm run dev` não o registra.
+No PC, o loopback é contexto seguro para testar; no celular é necessário o HTTPS do Serve.
 
 ## Conferência no primeiro dia com Tailscale
 
@@ -71,17 +71,29 @@ No PC, o loopback é contexto seguro para testar; no celular será necessário o
 - Com o SNI do serviço HTTPS e `Host: 127.0.0.1:8792`, confirme 403 tanto com outra identidade
   quanto sem login, em leitura e POST. Repita com Host normal `.ts.net` na porta local 8792:
   também deve retornar 403. Essa conferência cobre o Host preservado pelo proxy.
-- Quando a 2.6 entrar, abra `/m/hoje` no Chrome do Android e use "Adicionar à tela inicial".
-  Confira captura, hábito e envio de PDF; a confirmação da importação continua no PC.
+- Abra `/m/hoje` no Chrome do Android e use "Adicionar à tela inicial". Confira a captura, a marca de hábito e o
+  envio de OFX ou PDF; a confirmação da importação continua no PC.
+- Desligue o PC (ou o Tailscale) e confira que o celular mostra o último Hoje com a hora da leitura e guarda a
+  tarefa e a marca na fila. Ligue de novo e confira que cada item chega uma vez só.
 - Registre a data da conferência e a renovação do certificado. O item 3 das
   [pendências do dono](../orquestracao/pendencias-do-dono.md) continua aberto até essa conferência.
 
-## O que o app vai fazer (WP 2.6)
+## O que o app faz no celular (WP 2.6)
 
-- Sem o PC ligado, o celular mostra o último Hoje guardado, com a hora da leitura.
-- Marcar hábito e anotar tarefa ficam numa fila no celular e vão quando o PC voltar. Cada item tem um
-  identificador, então repetir o envio não duplica nada.
-- Dinheiro não fica no celular. Só a fila de tarefa e de hábito é guardada ali.
+- **Hoje** (`/m/hoje`): próxima ação, agenda, tarefas e hábitos do dia, com o céu.
+- **Anotar tarefa:** só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista, e cada
+  linha vira um item da fila.
+- **Marcar hábito:** marcar e remover a marca do dia.
+- **Enviar arquivo:** OFX e PDF vão para a prévia, e a tela manda confirmar no PC. A opção "Extrato CSV" saiu:
+  planilha e CSV precisam de mapeamento, que é no PC (Mês › Importação).
+- **Sem o PC:** o celular mostra o último Hoje guardado, com a hora da leitura, e avisa "Sem conexão com o PC.".
+  Marcar hábito e anotar tarefa ficam numa fila no celular (IndexedDB) e vão quando o PC volta, sozinhos ou por
+  "Atualizar e enviar pendentes". Cada item tem um identificador, então repetir o envio não duplica nada
+  (`POST /api/mobile/sync`, até 100 itens por lote).
+- **Conflitos:** o PC vence. Tarefa do celular só entra como nova; nunca troca a do PC. A marca do celular só preenche um dia vazio; correção ou
+  exclusão feita no PC fica, e um registro de exclusão impede que um envio atrasado desfaça a exclusão. O relógio
+  do celular não decide nada. O que o PC recusa aparece em "Não foi enviado", com o motivo.
+- Dinheiro não fica no celular. Só a fila de tarefa e de hábito e o último Hoje são guardados ali.
 
 ## Limites que já valem
 

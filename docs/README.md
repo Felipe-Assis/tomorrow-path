@@ -1,11 +1,21 @@
 # Documentação do TomorrowPath
 
-Fase de **planejamento** (outubro de 2026). Nada aqui é código de produto: são pesquisa,
-decisões, identidade visual e mockups estáticos com dados de exemplo.
+O TomorrowPath é um app que já roda no PC do dono (uso local). Este diretório guarda a documentação:
+o [guia do usuário](guia-do-usuario.md), o [guia de desenvolvimento](dev/rodar-e-verificar.md) e os
+documentos de planejamento (pesquisa, decisões, plano, marca e mockups), que ficam como histórico do que foi
+decidido e por quê. Onde um documento de planejamento diz "ainda não" e o app já tem a função, vale o app e o
+[progresso](orquestracao/progresso.md).
 
-Por onde começar: o [brief de produto](plan/01-product-brief.md), as
-[decisões pendentes](plan/06-decisoes-pendentes.md), a [síntese da pesquisa](research/05-sintese.md)
-e a galeria de telas (link no `README.md` da raiz).
+Por onde começar: o [guia do usuário](guia-do-usuario.md) para usar o app; o
+[brief de produto](plan/01-product-brief.md), as [decisões pendentes](plan/06-decisoes-pendentes.md) e a
+[síntese da pesquisa](research/05-sintese.md) para entender o porquê; a galeria de telas (link no `README.md`
+da raiz).
+
+## Usar
+
+| Arquivo | O que tem |
+|---|---|
+| [guia-do-usuario.md](guia-do-usuario.md) | Como usar cada tela, o que falta você fazer (chaves, Google, pulseira) e o que ainda não existe |
 
 ## Brainstorm
 
@@ -16,6 +26,7 @@ e a galeria de telas (link no `README.md` da raiz).
 | [02a-visualizacoes-mes-e-semana.md](brainstorm/02a-visualizacoes-mes-e-semana.md) | 16 ideias, 4 calendários e 2 semanas prototipados; recomendação |
 | [02b-visualizacoes-ano-e-situacionais.md](brainstorm/02b-visualizacoes-ano-e-situacionais.md) | 24 ideias para o Ano, 5 protótipos, 9 modos situacionais |
 | [03-interacoes.md](brainstorm/03-interacoes.md) | inventário de 41 elementos, 42 ideias de interação, 12 escolhidas, padrão acessível |
+| [04-rodada-1102-etapa1.md](brainstorm/04-rodada-1102-etapa1.md) | Brainstorm de 02/11/2026 sobre o que a primeira etapa da rodada entregou: lacunas e oportunidades |
 
 ## Pesquisa
 
@@ -32,6 +43,10 @@ e a galeria de telas (link no `README.md` da raiz).
 | [09-ia-e-privacidade.md](research/09-ia-e-privacidade.md) | Onde IA ajuda, opções locais e remotas, LGPD, segurança local, guardrails |
 | [10-ceu-vivo.md](research/10-ceu-vivo.md) | Sol calculado localmente, escala de cor do céu, APIs gratuitas de clima (Open-Meteo recomendada) |
 | [11-sono-e-smart-band.md](research/11-sono-e-smart-band.md) | Metas de sono com evidência; 14 integrações de pulseira; recomendação |
+| [12-investimentos.md](research/12-investimentos.md) | O que dá para importar de investimentos e como mostrar o progresso, por classe de ativo |
+| [13-inspiracao-murano.md](research/13-inspiracao-murano.md) | O que aproveitar do Murano: resumo da carteira e conferência de arquivos |
+| [14-okx-api.md](research/14-okx-api.md) | API da OKX: chave só de leitura, endpoints e limites |
+| [15-extratos-do-dono.md](research/15-extratos-do-dono.md) | Quais extratos reais do dono servem para ver o progresso dos investimentos (só a estrutura; os arquivos ficam fora do repositório) |
 
 ## Desenvolvimento
 
@@ -39,6 +54,8 @@ e a galeria de telas (link no `README.md` da raiz).
 |---|---|
 | [dev/rodar-e-verificar.md](dev/rodar-e-verificar.md) | Como instalar, rodar, passar o gate (`check.ps1`), portas, variáveis e onde ficam os relatórios |
 | [dev/automacao.md](dev/automacao.md) | Agendador do Windows e Claude: a tarefa, a trava, o comando do `claude -p`, o que o app confere e o que falta conferir |
+| [dev/celular.md](dev/celular.md) | Celular pelo Tailscale: passos do dono, configuração do Serve, telas `/m`, fila offline e conferência do primeiro dia |
+| [contracts/](contracts/) | Contratos congelados: resumo das salas (`hub-summary-v1`) e mapeamento de planilha (`import-mapping-v1`), com exemplos |
 
 ## Plano
 
@@ -48,9 +65,13 @@ e a galeria de telas (link no `README.md` da raiz).
 | [02-integracao-com-as-salas.md](plan/02-integracao-com-as-salas.md) | Reuso de componentes, por que não submódulos, contrato de resumo das salas |
 | [03-arquitetura.md](plan/03-arquitetura.md) | Componentes, modelo de dados, cálculos (capacidade, força do hábito, ritmo, custo da meta), API, segurança, testes |
 | [04-integracoes.md](plan/04-integracoes.md) | Google Calendar, Meu Pluggy, contrato das salas, Tailscale Serve, MCP |
-| [05-plano-de-implementacao.md](plan/05-plano-de-implementacao.md) | 34 pacotes de trabalho do MVP, DAG em ondas, papéis Claude × Codex, Fase −1 |
-| [06-decisoes-pendentes.md](plan/06-decisoes-pendentes.md) | **O que só o dono decide**, com recomendação |
-| [adr/](adr/README.md) | 10 decisões de arquitetura |
+| [05-plano-de-implementacao.md](plan/05-plano-de-implementacao.md) | 77 pacotes de trabalho (MVP, V1 e "Depois") e os 17 da rodada de 02/11. Mostra a ordem de execução, quem faz o quê (Claude ou Codex) e a Fase −1. |
+| [06-decisoes-pendentes.md](plan/06-decisoes-pendentes.md) | **O que só o dono decide**, com recomendação, e as decisões tomadas na execução |
+| [07-mcp-e-automacao.md](plan/07-mcp-e-automacao.md) | Servidor MCP de leitura e revisão agendada pelo Claude |
+| [08-gate-e-verificacao.md](plan/08-gate-e-verificacao.md) | O gate `check.ps1`: etapas, o que cada uma confere |
+| [09-fase-menos-1.md](plan/09-fase-menos-1.md) | Testes T-1 a T-4 antes dos leitores de banco |
+| [10-app-desktop-electron.md](plan/10-app-desktop-electron.md) | App desktop (Electron): bandeja, captura Ctrl+Alt+T, avisos |
+| [adr/](adr/README.md) | 13 decisões de arquitetura (a 10 foi substituída) |
 
 ## Marca e design
 
@@ -74,5 +95,8 @@ e a galeria de telas (link no `README.md` da raiz).
 
 ## Como foi feito
 
-[orquestracao/README.md](orquestracao/README.md): as ondas de agentes no Orca (Claude e Codex), os
-briefs de cada worker e as mudanças pedidas pelo dono no meio do caminho.
+[orquestracao/README.md](orquestracao/README.md): as ondas de agentes no Orca (Claude e Codex), as instruções de cada agente e as mudanças pedidas pelo dono durante a execução. O estado de cada pacote está em
+[orquestracao/progresso.md](orquestracao/progresso.md), as decisões e pendências em
+[orquestracao/execucao.md](orquestracao/execucao.md) e o que depende do dono em
+[orquestracao/pendencias-do-dono.md](orquestracao/pendencias-do-dono.md). A rodada de 02/11/2026 está em
+[superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md](superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md).
