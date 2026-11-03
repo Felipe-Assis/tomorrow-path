@@ -17,8 +17,8 @@ estão no código. O que falta depende de arquivos ou contas do dono (veja "O qu
 
 - **Começar:** na primeira abertura, uma página com cinco passos (contas, histórico, mês atual, rotina e
   fechamento do mês). A rotina entra por uma planilha-modelo (tarefas, hábitos e metas) ou colando uma lista.
-- **Hoje, Semana, Mês e Ano:** o Hoje diz quanto do dia sobra, com plano, encerramento e volta. A Semana é uma
-  revisão guiada. O Mês tem calendário, importação e fechamento com foto que não muda. O Ano é um almanaque.
+- **Hoje, Semana, Mês e Ano:** o Hoje diz quanto do dia sobra e tem plano, encerramento e volta (quando você fica dias sem abrir o app). A Semana é uma
+  revisão guiada. O Mês tem calendário, importação e fechamento. Quando o mês é fechado, o app guarda uma cópia que não muda. O Ano é um almanaque.
 - **Dinheiro:** contas, lançamentos, categorias, regras que aprendem e limites. Importa extrato e fatura em OFX,
   CSV e XLSX (com mapeamento de colunas e perfil salvo), e carrega o histórico de uma planilha antiga. A tela da
   fatura concilia com o total impresso e mostra parcelas, estorno e IOF. Transferências entre contas (inclusive
@@ -27,7 +27,7 @@ estão no código. O que falta depende de arquivos ou contas do dono (veja "O qu
 - **Investimentos:** B3 (consolidado, Movimentação e Negociação), OKX por arquivo e pela API só de leitura,
   conta dos EUA (DriveWealth), cotações do Tiingo e PTAX, CDI e inflação, com a origem e a data de cada número.
   Meu Pluggy opcional para contas e cartões.
-- **Tempo:** tarefas, hábitos sem sequência que zera e horários (janela do dia, margem e sono). Lê o Google
+- **Tempo:** tarefas, hábitos com força, sem contador que zera e horários (janela do dia, margem e sono). Lê o Google
   Agenda, importa o Google Tasks e cria blocos de tempo numa agenda própria. As três ligações com o Google foram
   testadas com a API simulada; falta conectar a sua conta. O céu do Hoje segue a hora e o clima.
 - **Anotar tarefa:** pelo botão **Anotar** ou pela tecla `N` em qualquer tela, colando uma lista de várias
@@ -36,18 +36,17 @@ estão no código. O que falta depende de arquivos ou contas do dono (veja "O qu
   na conta). As áreas se criam, renomeiam e arquivam em Metas.
 - **Salas:** o Reading Room e o Gaming Room continuam apps independentes. O TomorrowPath lê um resumo de cada um.
 - **Celular:** páginas `/m` pelo Tailscale Serve: Hoje, anotar tarefa, marcar hábito, enviar extrato OFX para a
-  prévia e fila offline. Falta instalar o Tailscale e conferir no seu celular ([docs/dev/celular.md](docs/dev/celular.md)).
+  prévia e fila para quando o PC não responde. Falta instalar o Tailscale e conferir no seu celular ([docs/dev/celular.md](docs/dev/celular.md)).
 - **App desktop (Electron):** janela, ícone na bandeja, captura rápida e avisos do Windows (evento nos próximos
   10 minutos e fatura que vence hoje). Veja [desktop/README.md](desktop/README.md).
 - **Claude, só se você ligar:** um servidor MCP (consultas e propostas que você aplica com um toque) e um
   rascunho da revisão da semana, do mês e da fatura, que o app confere antes de mostrar
   ([guia do desenvolvedor](docs/dev/automacao.md)). O Claude não escreve nos seus dados.
-- **IA remota (OpenAI) para ler arquivo sem leitor:** em revisão de segurança, ainda não está no app.
-- **Local-first:** SQLite no PC, segredos no cofre do Windows, nada de nuvem obrigatória.
+- **IA remota (OpenAI) para ler arquivo de formato desconhecido:** em revisão de segurança, ainda não está no app.
+- **Dados no PC:** banco SQLite no próprio PC, segredos no cofre do Windows, nada de nuvem obrigatória.
 
-Ainda não existem: os leitores prontos por banco (os perfis de CSV de cada banco e o leitor de PDF de fatura
-esperam os arquivos reais do dono), o widget do Windows e o bot de mensagem. Também faltam passos seus para ligar
-o que já está pronto: as chaves da OKX, do Tiingo e do Last.fm, o projeto do Google, o Tailscale, o Gadgetbridge
+Ainda não existem os leitores prontos por banco (os perfis de CSV de cada banco e o leitor de PDF de fatura
+esperam os arquivos reais do dono), o widget do Windows e o bot de mensagem. Também faltam passos que dependem de você para ligar o que já está pronto: as chaves da OKX, do Tiingo e do Last.fm, o projeto do Google, o Tailscale, o Gadgetbridge
 com o Syncthing, o login do Claude da automação e a tarefa no Agendador (veja "Passos que dependem de você" no
 guia).
 

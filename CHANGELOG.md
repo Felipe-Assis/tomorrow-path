@@ -7,25 +7,23 @@ contam o que entrou, da mais recente para a mais antiga.
 ## Rodada de 02/11/2026: importação, fatura, captura e docs
 
 - Começar: página de primeiro uso com cinco passos (contas, histórico, mês atual, rotina e fechamento). O app
-  abre nela quando o banco está vazio.
-- Carga de rotina por planilha: modelo `.xlsx` com Tarefas, Hábitos e Metas, prévia linha a linha, carga que se
-  desfaz. Também dá para colar uma lista de tarefas na captura.
+  abre nela quando ainda não há dados.
+- Rotina por planilha: modelo `.xlsx` com tarefas, hábitos e metas, prévia linha a linha e opção de desfazer. Também dá para colar uma lista de tarefas na captura.
 - Importação de CSV e XLSX em Mês › Importação, com mapeamento de colunas, perfil salvo e reconhecido pelo
   cabeçalho. Perfis em Ajustes › Importação de planilhas. Contrato em `docs/contracts/import-mapping-v1.schema.json`.
-- Carga histórica: correspondência de categorias, data de corte, aviso de linhas antes da abertura da conta e
-  lote que entra já revisado quando tem categoria. Botão **Nova conta** na própria tela.
+- Carga histórica: categorias da planilha ligadas às suas, data de corte e aviso de linhas anteriores à abertura da conta. O lote entra revisado quando a linha tem categoria. Botão **Nova conta** na própria tela.
 - Tela da fatura: conciliar com o total impresso, editar datas, parcelas ("Parcela n de N"), estorno e IOF ligados
   à compra.
 - Transferências entre contas: sugerir, confirmar, desfazer, pagamento de fatura e lote de alta confiança.
 - Áreas da vida: criar, renomear, arquivar e reativar em Metas.
-- Captura de tarefa coerente: uma só inserção para todas as entradas; título de até 500 caracteres; o Hoje, o
+- Captura de tarefa unificada: todas as entradas são gravadas do mesmo jeito; título de até 500 caracteres; o Hoje, o
   Encerramento e a Semana atualizam na hora; tarefa do Google Tasks com prazo aparece no dia do prazo.
-- App desktop: **Ctrl+Alt+T** sem duplicar tarefa quando a resposta se perde.
-- Google Agenda entra no "Cabe / não cabe" das metas e nas ferramentas de agenda do Claude (título mascarado).
-- Celular: o envio não oferece mais "Extrato CSV" (o mapeamento é no PC); a fila não perde item em silêncio.
+- App desktop: **Ctrl+Alt+T** sem duplicar tarefa quando a confirmação não chega.
+- Google Agenda entra no "Cabe / não cabe" das metas e nas ferramentas de agenda do Claude (sem mostrar o título do evento).
+- Celular: o envio não oferece mais "Extrato CSV" (o mapeamento é no PC); nenhum item da fila some sem aviso.
 - Docs atualizados: README, índice, guia do usuário, brief, arquitetura, plano, decisões pendentes e
   `docs/dev/celular.md`.
-- Em revisão de segurança, ainda fora do app: IA remota (OpenAI) para sugerir como ler um arquivo sem leitor
+- Em revisão de segurança, ainda fora do app: IA remota (OpenAI) para sugerir como ler um arquivo de formato desconhecido
   (ADR-13).
 
 ## Google, celular e app desktop (29 e 30/10/2026)

@@ -1,7 +1,7 @@
 # Celular: PWA pelo Tailscale
 
 **Estado em 02/11/2026: telas e fila prontas e testadas no PC; falta o Tailscale real.** O WP 1.11 trouxe
-manifesto, ícones, service worker e a checagem de identidade e rotas do Serve. O WP 2.6 trouxe as telas `/m`, a
+o manifesto, os ícones, o service worker e a conferência de identidade e de rotas do Tailscale Serve. O WP 2.6 trouxe as telas `/m`, a
 captura, a marcação de hábito, o envio de arquivo para a prévia e a fila offline. Nada disso foi conferido com o
 Tailscale de verdade: o Host real e o seu celular ainda precisam do passo P-T.
 O PC continua em `http://127.0.0.1:8792`; o Serve usa a entrada própria `http://127.0.0.1:8794`.
@@ -90,8 +90,8 @@ No PC, o loopback é contexto seguro para testar; no celular é necessário o HT
   Marcar hábito e anotar tarefa ficam numa fila no celular (IndexedDB) e vão quando o PC volta, sozinhos ou por
   "Atualizar e enviar pendentes". Cada item tem um identificador, então repetir o envio não duplica nada
   (`POST /api/mobile/sync`, até 100 itens por lote).
-- **Conflitos:** o PC vence. Tarefa só se acrescenta. A marca do celular só preenche um dia vazio; correção ou
-  exclusão feita no PC fica, e um registro de exclusão impede que um envio atrasado ressuscite a marca. O relógio
+- **Conflitos:** o PC vence. Tarefa do celular só entra como nova; nunca troca a do PC. A marca do celular só preenche um dia vazio; correção ou
+  exclusão feita no PC fica, e um registro de exclusão impede que um envio atrasado desfaça a exclusão. O relógio
   do celular não decide nada. O que o PC recusa aparece em "Não foi enviado", com o motivo.
 - Dinheiro não fica no celular. Só a fila de tarefa e de hábito e o último Hoje são guardados ali.
 

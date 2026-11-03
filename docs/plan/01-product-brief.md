@@ -123,8 +123,7 @@ Notas da fase 1:
 - Estado da fase 1 em 28/10/2026: entregues F-10, F-14 a F-19 (com OFX), F-50 a F-52, F-54 e F-55, e na V1 a
   OKX por API, as cotações, o Meu Pluggy e a B3 anual. Em 02/11/2026: CSV e XLSX de qualquer banco ou planilha
   entram por mapeamento de colunas e perfil salvo (I-1), com carga histórica (I-1b); a tela da fatura (F-1) e as
-  transferências entre contas (F-2) existem. Ainda não: os perfis prontos por banco (F-12) e o PDF da fatura
-  (F-13), que esperam os arquivos do passo T-1.
+  transferências entre contas (F-2) existem. Ainda não existem os perfis prontos por banco (F-12) nem o PDF da fatura (F-13); eles esperam os arquivos do passo T-1.
 - Pesquisas: `docs/research/12-investimentos.md`, `14-okx-api.md` e `15-extratos-do-dono.md`. As
   fixtures da F-50 e da F-51 são sintéticas (`docs/research/fixtures-extratos/`).
 
@@ -135,7 +134,7 @@ Requisito do dono: o suporte a celular faz parte do MVP, não da V1.
 | ID | Item |
 |---|---|
 | F-02 | Layout responsivo em toda tela do MVP (desktop 1440 px, tablet, celular 390 px), alvos de toque de 44 px, navegação inferior no celular |
-| F-03 | **Entregue (1.11 e 2.6), falta o Tailscale real.** PWA instalável servida por Tailscale Serve (HTTPS na tailnet, app continua preso ao loopback), com identidade do Serve validada; entra no fim da fase 1 para o envio de arquivos e se completa na fase 2 |
+| F-03 | **Entregue (1.11 e 2.6), falta o Tailscale real.** App instalável no celular, servido pelo Tailscale (HTTPS só na sua rede privada; no PC, o app continua acessível só pelo próprio computador), com a identidade do Tailscale conferida; entra no fim da fase 1 para o envio de arquivos e se completa na fase 2 |
 | F-04 | No celular: consultar o Hoje, capturar tarefa, marcar hábito, encerramento, enviar PDF/CSV/OFX da fatura ou extrato, revisar lançamentos do fechamento. **Entregue em parte (2.6):** Hoje, anotar tarefa, marcar hábito e enviar OFX ou PDF para a prévia. Planilha e CSV pedem mapeamento e ficam no PC. Encerramento e revisão de lançamentos ficam no PC |
 | F-05 | **Entregue (2.6).** Fila offline (IndexedDB) só para captura de tarefa e marcação de hábito, sincronizada quando o PC responder; o resto mostra "sem conexão com o PC" |
 
@@ -144,7 +143,7 @@ Requisito do dono: o suporte a celular faz parte do MVP, não da V1.
 | ID | Item |
 |---|---|
 | F-20 | Google Calendar só leitura (OAuth desktop com loopback, `syncToken`, tokens no cofre do Windows). **Entregue (2.1), com a API simulada.** Entra também no "Cabe / não cabe" e nas ferramentas de agenda do MCP (G-2) |
-| F-21 | Tarefas locais mínimas (título, data, meta, estado) com captura rápida por atalho. **Entregue (2.2).** Hoje há uma só inserção para todas as entradas (PC, colar lista, celular, app desktop com Ctrl+Alt+T, proposta do Claude e Google Tasks) |
+| F-21 | Tarefas locais mínimas (título, data, meta, estado) com captura rápida por atalho. **Entregue (2.2).** Hoje todas as entradas usam a mesma gravação (PC, colar lista, celular, app desktop com Ctrl+Alt+T, proposta do Claude e Google Tasks) |
 | F-22 | Hoje: plano com capacidade e encerramento |
 | F-23 | Hábitos com força (fórmula do Loop), "não falhe duas vezes", pausa, versão mínima |
 | F-24 | Semana: revisão guiada em 3 fases, versão curta |

@@ -4,10 +4,7 @@ Como usar o que já está pronto. O app abre em `http://127.0.0.1:8792` (como in
 [dev/rodar-e-verificar.md](dev/rodar-e-verificar.md)). Tudo fica neste PC: o banco é um arquivo local e as
 chaves ficam no cofre do Windows.
 
-Este guia cobre o primeiro uso (Começar), o dinheiro (importar planilha ou extrato, carga histórica, fatura,
-transferências, fechar o mês, investimentos), o tempo (Hoje, Semana, tarefas, hábitos, horários, sono, céu e o
-Google), o celular, o Ano, as metas e as áreas da vida, as salas e a ligação com o Claude (ferramentas de leitura
-e revisão agendada). Os passos que só você pode fazer estão em "Passos que dependem de você".
+Este guia explica o primeiro uso (Começar), o dinheiro, o tempo, o celular, o Ano, as metas, as áreas da vida, as salas e a ligação com o Claude. Os passos que dependem de você estão em "Passos que dependem de você".
 
 ## O que ainda não existe
 
@@ -17,7 +14,7 @@ Algumas coisas do plano ainda não estão no app. Ele funciona sem elas.
 |---|---|---|
 | Perfis prontos por banco | CSV e XLSX de qualquer banco ou planilha entram pelo mapeamento de colunas (veja "Importar planilha ou extrato em CSV ou XLSX"). O app não traz um perfil pronto para cada banco. | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Com eles, os perfis por banco (WP 1.4) viram perfis salvos do mesmo formato. Você confere cada um no seu PC. |
 | Fatura do cartão em PDF | A fatura entra em OFX, CSV ou XLSX. Fatura em PDF não é lida. | O mesmo passo T-1, com as faturas em PDF. O leitor de PDF (WP 1.5) espera esses arquivos. |
-| IA para ler arquivo sem leitor | Ainda não está no app. Está em revisão de segurança (ADR-13, em [adr/13-ia-remota-openai-para-formato-de-arquivo.md](adr/13-ia-remota-openai-para-formato-de-arquivo.md)). | Quando entrar, esta linha e as seções de importação e de Ajustes mudam. Ela só vai propor como ler o arquivo, nunca os números. |
+| IA para ler arquivo de formato desconhecido | Ainda não está no app. Está em revisão de segurança (ADR-13, em [adr/13-ia-remota-openai-para-formato-de-arquivo.md](adr/13-ia-remota-openai-para-formato-de-arquivo.md)). | Quando entrar, esta linha e as seções de importação e de Ajustes mudam. A IA só vai propor como ler o arquivo, nunca os números. |
 | Celular no endereço Tailscale | As telas `/m` e a fila offline existem e foram testadas no PC (veja "Celular e fila offline"). | Você instala o Tailscale, liga o HTTPS e confere o Host recebido (passo P-T, em [dev/celular.md](dev/celular.md)). |
 | Widget do Windows e bot de mensagem | Não existem. | Ficam para depois. |
 
@@ -40,17 +37,17 @@ Nenhum é obrigatório: sem eles, o app mostra "sem dado" ou "sem atualização"
 | Login do Claude da automação | Rascunho da revisão da semana e do mês | Veja "Revisão agendada pelo Claude". |
 | Tarefa no Agendador do Windows | A revisão rodar sozinha | Veja "Revisão agendada pelo Claude" e [dev/automacao.md](dev/automacao.md). |
 
-Até lá, algumas conferências ficam abertas: a primeira leitura real da OKX, o primeiro PDF real da DriveWealth,
-o sinal do cartão no Meu Pluggy, a primeira leitura real do Google e o Host real do Tailscale.
+Até lá, faltam estas conferências com dados reais: a primeira leitura da OKX, o primeiro PDF real da DriveWealth,
+o sinal do cartão no Meu Pluggy, a primeira leitura do Google e o Host do Tailscale.
 
 ## Começar: o primeiro uso
 
-Na primeira vez que você abre o app (o banco ainda não tem conta, lançamento, tarefa, hábito nem meta), ele abre
+Na primeira vez que você abre o app (o app ainda não tem conta, lançamento, tarefa, hábito nem meta), ele abre
 em **Começar**. Depois que há qualquer dado, abre no Hoje. Dá para voltar à página quando quiser pelo link
 "Ver como começar", que aparece em Ajustes, nas telas vazias de Dinheiro, Mês e Investimentos e no Hoje
 enquanto não há nenhum dado.
 
-São cinco passos, sempre nesta ordem. Cada um mostra "Feito" ou "Ainda não" (ícone e texto) e o gesto seguinte.
+São cinco passos, sempre nesta ordem. Cada um mostra "Feito" ou "Ainda não" (ícone e texto) e a ação seguinte.
 Não há barra de progresso nem contagem do que falta.
 
 1. **Cadastrar as contas.** Leva a Dinheiro › Contas.
@@ -61,7 +58,7 @@ Não há barra de progresso nem contagem do que falta.
 
 ### Carga de rotina por planilha
 
-Em Começar › Carregar a planilha você leva tarefas, hábitos e metas de uma vez.
+Em Começar › Carregar a planilha, você traz tarefas, hábitos e metas de uma vez.
 
 1. Baixe o modelo (`modelo-rotina.xlsx`). Ele tem as abas Leia-me, Tarefas, Hábitos e Metas, cada uma com uma
    linha de exemplo.
@@ -151,9 +148,8 @@ até aquele dia. Os investimentos entram avaliados na mesma data.
 
 ## Importar planilha ou extrato em CSV ou XLSX
 
-Mês › Importação aceita `.ofx`, `.csv`, `.xlsx` e `.xls`. O OFX segue o fluxo de sempre. CSV e XLSX passam por um
-mapeamento, porque cada banco e cada planilha tem colunas diferentes. O app nunca grava um arquivo de layout
-desconhecido por palpite.
+Mês › Importação aceita `.ofx`, `.csv`, `.xlsx` e `.xls` (o app olha o conteúdo, não a extensão: um arquivo XLSX com extensão `.xls` é aceito). O OFX segue o fluxo de sempre. CSV e XLSX passam por um
+mapeamento, porque cada banco e cada planilha tem colunas diferentes. O app nunca grava um arquivo cujo formato ele não reconhece, só por palpite.
 
 1. Escolha a conta (ou **Nova conta**, ao lado do seletor: nome, tipo, saldo e data de abertura) e o arquivo.
 2. **Arquivo já conhecido.** Se o cabeçalho bate com um perfil salvo, a tela diz "Reconhecido como “nome do
@@ -170,14 +166,14 @@ desconhecido por palpite.
    - A linha do cabeçalho e a aba, quando o XLSX tem mais de uma.
 
    Ao lado, as 5 primeiras linhas úteis aparecem já convertidas, com "Data não lida" ou "Valor não lido" quando o
-   mapeamento não serve. Quem lê de verdade é o servidor; essa conversão é só para você conferir.
+   mapeamento não serve. A leitura do arquivo é feita pelo app; esta prévia serve só para você conferir.
 4. Dê um **Nome do perfil** e escolha **Salvar perfil e ver a prévia**. Na próxima vez, o mesmo tipo de arquivo é
    reconhecido.
 5. A prévia é a de sempre: o que é novo, o que parece repetido ("Para conferir"), importar ou descartar. Desfazer
    continua em "Últimas importações".
 
 Se a leitura falhar (linha inválida, coluna ou aba que sumiu, formato diferente), o perfil volta para edição com
-o motivo. Arquivo `.xls` antigo não é lido: salve como `.xlsx`. Arquivo grande demais ou inválido também é
+o motivo. O `.xls` antigo do Excel 97-2003 é recusado, com a mensagem para salvar como `.xlsx`. Arquivo grande demais ou inválido também é
 recusado, sem gravar nada.
 
 Os perfis ficam em **Ajustes › Importação de planilhas**: lista com a origem e o último uso, **Renomear** e
@@ -196,9 +192,9 @@ na prévia de CSV ou XLSX. A tela sugere começar pelos últimos 12 meses.
   com a quantidade de cada um. Para cada texto você escolhe uma categoria que já existe, **Criar categoria nova**
   (nome e tipo), **Deixar sem categoria** ou **Seguir as regras de categoria**. A escolha fica salva no perfil. Uma
   escolha explícita vence as regras, e "Deixar sem categoria" também vence.
-- **Data de corte.** Se a planilha tem meses que o app já tem, a tela mostra a sobreposição por mês e sugere um
+- **Data de corte.** Se a planilha tem meses que o app já tem, a tela mostra quais meses já estão no app e sugere um
   corte no último dia antes do primeiro mês ocupado. O campo **Importar até** muda a data, e **Importar sem data
-  de corte** traz tudo. Linhas depois do corte ficam fora da prévia, da deduplicação e do total, e a tela conta
+  de corte** traz tudo. Linhas depois do corte ficam fora da prévia, da checagem de repetidos e do total, e a tela conta
   quantas ficaram.
 - **Data de abertura.** Se há linhas anteriores à abertura da conta, a tela avisa e oferece **Mover a abertura
   para dd/mm/aaaa**. Importar não muda o saldo nem a data da conta.
@@ -215,36 +211,35 @@ diz em que pé ela está: conciliada em tal dia, falta revisar, sem total impres
 
 - **Totais.** Total impresso, lançamentos ligados, saldo anterior e ajustes (quando houver), diferença, pago e
   restante.
-- **Conciliar fatura.** Confere os lançamentos com o total impresso. Se há diferença, o app recusa, diz quanto é e
-  mantém o botão. Se há lançamento por revisar, o botão vira "Revisar os N lançamentos". Depois de conciliar, a
+- **Conciliar fatura.** Confere os lançamentos com o total impresso. Se há diferença, o app não concilia e diz quanto é. Se há lançamento por revisar, o botão vira "Revisar os N lançamentos". Depois de conciliar, a
   tela oferece "Voltar ao fechamento".
 - **Editar datas.** Muda quando a fatura fecha e quando vence.
 - **Parcelas.** A tabela mostra "Parcela 3 de 10" pela parcela ligada ao lançamento, nunca pela descrição. Em
   "Editar" da compra parcelada você muda descrição, data, número de parcelas, valor total, mês da primeira
   parcela, o valor (informado ou estimado) e se a compra foi cancelada.
-- **Estorno e IOF.** Em Dinheiro › Lançamentos, na folha do lançamento, um estorno sem compra e uma despesa sem
+- **Estorno e IOF.** Em Dinheiro › Lançamentos, no detalhe do lançamento, um estorno sem compra e uma despesa sem
   IOF têm **Ligar à compra**. Quem já está ligado pode ser desligado. O estorno ligado segue a categoria da
   compra. O IOF fica à parte ou incluído no valor da compra.
-- **Mês fechado.** Se o mês da fatura está fechado, a tela diz "<Mês> está fechado" e tira conciliar e editar.
+- **Mês fechado.** Se o mês da fatura está fechado, a tela diz "<Mês> está fechado" e não deixa conciliar nem editar.
 
 Sem conciliar a fatura, o fechamento do mês fica parado em "Fatura sem conciliar".
 
 ## Transferências entre contas
 
 Em Dinheiro › Transferências, o app só **sugere** pares: uma saída e uma entrada de contas suas. Nada vira
-transferência sem o seu toque.
+transferência sem a sua confirmação.
 
 - **Para confirmar.** Cada sugestão mostra "De conta para conta", as duas pontas (Saída e Entrada, com data e
   descrição), o valor e "Por que apareceu". **Confirmar transferência** liga as duas pontas.
 - **Pagamento de fatura.** Se a entrada é num cartão, o app procura a fatura certa (a do cartão de destino, com
-  vencimento perto da data). Com uma candidata, o botão confirma o pagamento dela. Com mais de uma, você escolhe
+  vencimento perto da data). Com uma fatura que bate, o botão confirma o pagamento dela. Com mais de uma, você escolhe
   antes. Sem nenhuma, a tela pede para importar a fatura.
-- **Lote.** Com 2 ou mais pares do mesmo valor, entre contas suas e com até 1 dia entre as pontas, aparece
+- **Lote.** Com 2 ou mais transferências do mesmo valor, entre contas suas e com até 1 dia entre a saída e a entrada, aparece
   "Confirmar as N de alta confiança", com a lista e a soma antes de confirmar. O app confirma uma por uma e para no
   primeiro erro, dizendo quantas entraram.
 - **Confirmadas.** A lista mostra cada transferência com **Desfazer**. Transferência e pagamento de fatura não
   entram nas saídas.
-- Se algo mudou enquanto você olhava (outra aba, mês fechado), a linha avisa e a lista é relida.
+- Se algo mudou enquanto você olhava (outra aba, mês fechado), a linha avisa e a lista é atualizada.
 
 ## Dinheiro
 
@@ -351,7 +346,7 @@ cartão ainda não foi conferido com dados reais.
 
 ## Google Agenda, Google Tasks e blocos de tempo
 
-As três ligações com o Google já estão prontas e foram testadas com uma API simulada. Falta criar o projeto na
+As três ligações com o Google já estão prontas e foram testadas num ambiente simulado, sem a sua conta. Falta criar o projeto na
 sua conta, conectar e conferir a primeira leitura real. Cada uma pede a sua permissão, na hora em que você a liga.
 
 ### Google Agenda
@@ -409,7 +404,7 @@ metas numa agenda própria do Google, chamada TomorrowPath. Nenhuma outra agenda
 - **Ligar blocos de tempo** (ou "Criar blocos de tempo na agenda TomorrowPath") pede uma permissão a mais: criar
   e editar eventos só nessa agenda. O app cria a agenda no primeiro bloco.
 - O título do bloco vem da meta. Repetir o mesmo pedido não cria outro bloco.
-- **Desligar blocos de tempo** para a escrita. Como o Google revoga a permissão inteira, o app pede para entrar de
+- **Desligar blocos de tempo** tira a permissão de escrita. Como o Google revoga a permissão inteira, o app pede para entrar de
   novo, só com leitura. Os eventos que já estão no Google ficam lá.
 - Ao conectar outra conta Google, os blocos locais da conta antiga são descartados; os eventos no Google ficam.
 - Por enquanto a tela de Ajustes liga e desliga a função; ainda não há botão para criar o bloco dentro de uma meta.
@@ -453,16 +448,15 @@ de lado tira a tarefa do plano sem apagar o histórico. O título aceita até 50
 - **Colando uma lista:** cole várias linhas no campo Tarefa. A captura vira uma lista com um campo por linha,
   contagem ("12 tarefas") e **Tirar** em cada uma. Marcadores no começo (`-`, `*`, `•`, `[ ]`, `1.`, `1)`)
   saem; `-5 graus` e `1.5 kg` ficam como estão. Os campos "Para quando", "Área da vida" e "Quanto tempo" valem
-  para todas. O botão vira **Guardar N tarefas** e mostra "Guardando 3 de 12 tarefas…". Se uma falhar, o envio
-  para, diz quantas entraram e deixa na lista só as que faltam. Repetir não duplica. Vale também no celular.
+  para todas. O botão vira **Guardar N tarefas** e mostra "Guardando 3 de 12 tarefas…". Se alguma falhar, o envio para, diz quantas entraram e deixa na lista só as que faltam. Enviar de novo não duplica. Vale também no celular.
 - **No celular:** a tela `/m` (veja "Celular e fila offline").
 - **No app desktop:** **Ctrl+Alt+T** abre uma janelinha de captura de qualquer lugar do Windows, mesmo com o app
   na bandeja. Enter guarda uma vez só, mostra "Tarefa guardada." e fecha. Esc descarta. Se você clicar fora, a
-  janela só se esconde e o texto volta ao reabrir. Se a resposta se perder, repetir o mesmo texto não duplica. A
+  janela só se esconde e o texto volta ao reabrir. Se a confirmação não chegar, enviar o mesmo texto de novo não duplica. A
   tarefa vai para hoje, no fuso de São Paulo.
 - **Do Google Tasks e do Claude:** pelas importações e propostas (veja as seções delas).
 
-Anotar por qualquer caminho atualiza o Hoje, o Encerramento, a Semana e o "Cabe / não cabe" na hora. Se a
+Anotar de qualquer jeito atualiza o Hoje, o Encerramento, a Semana e o "Cabe / não cabe" na hora. Se a
 gravação falhar, o texto continua na tela para você tentar de novo, sem perder o que escreveu. A lista completa
 fica em Tempo › Tarefas.
 
@@ -517,7 +511,7 @@ PC." Tarefa e marca de hábito ficam numa fila no celular: "A tarefa fica guarda
 quando a conexão voltar." A fila é enviada sozinha quando o PC volta, e também por **Atualizar e enviar
 pendentes**. Cada item tem um número próprio, então repetir o envio não duplica nada.
 
-**Quando o PC e o celular discordam, o PC vence.** Tarefa do celular só se acrescenta. A marca de hábito do
+**Quando o PC e o celular discordam, o PC vence.** Tarefa do celular só entra como nova. A marca de hábito do
 celular só preenche um dia vazio: se você corrigiu ou apagou no PC, a correção fica e a tela diz "As marcações do
 PC foram mantidas." Um item que o PC recusa (hábito arquivado, data que ainda não chegou) aparece em "Não foi enviado",
 com o motivo, e você o remove do celular.
@@ -590,8 +584,7 @@ unidade (item, livro, jogo, filme, página, minuto ou reais), um alvo, a data de
   o tempo livre das suas janelas (as de Ajustes › Horários) e com o orçamento do mês. A frase principal diz as duas
   coisas, por exemplo "Cabem no dinheiro, mas faltam 2 h por semana." Quando o motivo de não caber é
   falta de dado, a tela diz qual. Sem janelas configuradas, ela pede os horários. Os eventos do Google Agenda
-  entram na conta, descontados do tempo livre antes da margem, como no Hoje. Se o Google estiver desligado ou
-  atrasado, a tela diz que a cobertura está incompleta.
+  entram na conta, descontados do tempo livre antes da margem, como no Hoje. Se o Google estiver desligado ou sem atualizar, a tela diz que a conta pode estar incompleta.
 - **Ritmo.** Se a meta tem ritmo (3 livros por mês) ou prazo, a tela diz se você está no ritmo. Meta sem
   prazo e sem ritmo não mostra "atrás" nem "adiantada".
 - **Pausar ou desistir.** As duas coisas são normais e ficam no histórico. A pausa suspende o ritmo, e as
@@ -669,7 +662,7 @@ Livros e jogos aparecem como totais do ano, e viagem e agenda ainda não entram.
 - **Meses.** Cada mês até hoje, com a sobra, o céu da estação e os acontecimentos. Mês fechado vem da foto do
   fechamento e não muda. Mês aberto é calculado na hora. Mês sem lançamento fica "sem dado", nunca zero.
 - **Dias.** Uma célula por dia, em camadas: Gastos, Agenda, Feito, Hábitos e Tudo. Há também a tabela
-  equivalente. A camada Agenda ainda não tem dado: o Ano não lê os eventos do Google.
+  equivalente. Na parte Agenda do Ano ainda não há dado: o Ano não lê os eventos do Google.
 - **Dinheiro.** Categorias do ano, saídas por mês, o guardado de 2026 e o que mudou desde o ano anterior,
   contado com o mesmo número de meses.
 - **Prateleira.** O que tem data: itens de lista concluídos, última parcela, meta concluída, hábito pausado,

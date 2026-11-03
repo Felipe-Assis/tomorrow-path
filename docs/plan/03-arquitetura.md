@@ -10,7 +10,7 @@ O Google Agenda é lido sem escrita; a única escrita no Google é a de blocos d
 As salas continuam independentes, consultadas pelo backend por um resumo pequeno e versionado.
 Segredos ficam no cofre do Windows, separados do banco e das exportações.
 Copiar somente a infraestrutura e os componentes necessários do Gaming Room, com origem registrada.
-Este documento nasceu como proposta (24/10/2026) e foi atualizado em 02/11/2026 (WP D-3) com o que existe: onde uma linha diz "Ainda não existe", vale o texto da própria linha; o resto descreve o desenho, que o código seguiu com os ajustes registrados em `06-decisoes-pendentes.md` e nos ADRs.
+Este documento nasceu como proposta em 24/10/2026. Em 02/11/2026 (WP D-3) ele ganhou o que já existe. Onde uma linha diz "Ainda não existe", vale essa linha. O resto descreve o desenho; o código seguiu com os ajustes de `06-decisoes-pendentes.md` e dos ADRs.
 
 **Data:** 24/10/2026. **Autoridade de escopo:** [brief do produto](01-product-brief.md), depois [integração com as salas](02-integracao-com-as-salas.md). Os IDs F-xx abaixo são desse brief, não dos apps irmãos. Decisões novas são **inferidas/recomendadas**. Fatos externos **verificados** têm URL e data na seção 10; observações locais vêm da [auditoria A1](../research/04-reuso-dos-apps-irmaos.md), lida nesta data. [Índice dos ADRs](../adr/README.md).
 

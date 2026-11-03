@@ -65,7 +65,7 @@ da raiz).
 | [02-integracao-com-as-salas.md](plan/02-integracao-com-as-salas.md) | Reuso de componentes, por que não submódulos, contrato de resumo das salas |
 | [03-arquitetura.md](plan/03-arquitetura.md) | Componentes, modelo de dados, cálculos (capacidade, força do hábito, ritmo, custo da meta), API, segurança, testes |
 | [04-integracoes.md](plan/04-integracoes.md) | Google Calendar, Meu Pluggy, contrato das salas, Tailscale Serve, MCP |
-| [05-plano-de-implementacao.md](plan/05-plano-de-implementacao.md) | 77 pacotes de trabalho (MVP, V1 e "Depois") mais os 17 da rodada de 02/11, DAG em ondas, papéis Claude × Codex, Fase −1 |
+| [05-plano-de-implementacao.md](plan/05-plano-de-implementacao.md) | 77 pacotes de trabalho (MVP, V1 e "Depois") e os 17 da rodada de 02/11. Mostra a ordem de execução, quem faz o quê (Claude ou Codex) e a Fase −1. |
 | [06-decisoes-pendentes.md](plan/06-decisoes-pendentes.md) | **O que só o dono decide**, com recomendação, e as decisões tomadas na execução |
 | [07-mcp-e-automacao.md](plan/07-mcp-e-automacao.md) | Servidor MCP de leitura e revisão agendada pelo Claude |
 | [08-gate-e-verificacao.md](plan/08-gate-e-verificacao.md) | O gate `check.ps1`: etapas, o que cada uma confere |
@@ -95,8 +95,7 @@ da raiz).
 
 ## Como foi feito
 
-[orquestracao/README.md](orquestracao/README.md): as ondas de agentes no Orca (Claude e Codex), os
-briefs de cada worker e as mudanças pedidas pelo dono no meio do caminho. O estado de cada pacote está em
+[orquestracao/README.md](orquestracao/README.md): as ondas de agentes no Orca (Claude e Codex), as instruções de cada agente e as mudanças pedidas pelo dono durante a execução. O estado de cada pacote está em
 [orquestracao/progresso.md](orquestracao/progresso.md), as decisões e pendências em
 [orquestracao/execucao.md](orquestracao/execucao.md) e o que depende do dono em
 [orquestracao/pendencias-do-dono.md](orquestracao/pendencias-do-dono.md). A rodada de 02/11/2026 está em

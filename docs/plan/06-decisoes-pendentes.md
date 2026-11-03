@@ -1,6 +1,6 @@
 # 06 — Decisões do dono
 
-Atualizado em 2026-10-25 com as respostas do dono à lista da revisão final; revisto em 2026-11-02 (WP D-3) com as decisões da execução e da rodada de 02/11. "Decidido" vale como
+Atualizado em 25/10/2026 com as respostas do dono à lista da revisão final; revisto em 02/11/2026 (WP D-3) com as decisões da execução e da rodada de 02/11. "Decidido" vale como
 requisito; "em estudo" está numa pesquisa da iteração 4.
 
 ## Respostas e decisões
@@ -124,12 +124,12 @@ do orquestrador).
 
 | # | Assunto | Decisão |
 |---|---|---|
-| 63 | Importação genérica | o leitor tabular com mapeamento entra antes dos perfis por banco. Contrato único em `docs/contracts/import-mapping-v1.schema.json`, usado pelo perfil salvo, pela sugestão da IA e pela tela. Arquivo de layout desconhecido nunca é gravado por palpite |
+| 63 | Importação genérica | o leitor tabular com mapeamento entra antes dos perfis por banco. Contrato único em `docs/contracts/import-mapping-v1.schema.json`, usado pelo perfil salvo, pela sugestão da IA e pela tela. Arquivo com formato desconhecido nunca é gravado por palpite |
 | 64 | IA remota (ADR-13) | a OpenAI só propõe como ler o arquivo, nunca os números; para PDF, cada valor proposto tem de aparecer literalmente na linha de origem e a soma tem de bater com o total impresso. Chave no cofre. Em revisão de segurança (A-1); ainda não está no app |
 | 65 | Carga inicial | cobre dinheiro (planilha antiga ou extrato de qualquer banco, com perfil salvo) e rotina (modelo de planilha para tarefas, hábitos e metas, sem IA, com lote que se desfaz) |
 | 66 | Uma inserção de tarefa | `insert_task` em `app/services/time/tasks.py` serve a todas as entradas. Tarefa do Google Tasks com prazo entra com `planned_on = due_on`. Área arquivada é recusada na criação |
 | 67 | Fatura, transferências e áreas | tela da fatura (F-1), transferências entre contas com lote de alta confiança (F-2) e tela das áreas da vida (G-1). Nenhuma regra de dinheiro mudou |
-| 68 | Google Agenda no "Cabe" e no MCP | o Cabe usa o cache da agenda com a mesma capacidade do Hoje. O MCP devolve evento só com início, fim, dia inteiro, se ocupa tempo e título mascarado (G-2) |
+| 68 | Google Agenda no "Cabe" e no MCP | o Cabe usa a agenda guardada, com a mesma conta de tempo livre do Hoje. O MCP devolve evento só com início, fim, dia inteiro, se ocupa tempo e título mascarado (G-2) |
 | 69 | Celular e CSV | o envio pelo celular não oferece CSV: sem perfil não há leitura, e o mapeamento é no PC |
 
 ## Pendências baixas da fase 1

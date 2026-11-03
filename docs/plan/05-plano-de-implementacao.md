@@ -8,7 +8,7 @@
   abertos os que dependem do dono: 0.2, 1.4 e 1.5 (esperam os extratos reais), os releases 1.12, 2.8, 3.8 e
   V-12, e X-11 e X-12. O estado de cada WP está em `docs/orquestracao/progresso.md`. O texto abaixo é o plano
   original; onde ele descreve "o que fazer", o código já fez, e vale o que o progresso diz. O dono aprovou em
-  26/10/2026 começar a execução logo depois desta consolidação e ajustar os documentos no caminho.
+  26/10/2026 começar a execução logo depois desta consolidação e ajustar os documentos ao longo da execução.
 - A **Fase -1** (§9) continua com os testes T-1 a T-4, mas os pacotes **0.1** (esqueleto) e **0.3** (design
   system no código) **não esperam** por ela. Só os leitores de arquivo bancário (F-11 a F-13) esperam os
   arquivos do dono.
