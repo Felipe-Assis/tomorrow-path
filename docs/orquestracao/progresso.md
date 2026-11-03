@@ -107,5 +107,5 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | I-1b | 2 | Carga histórica: categorias, sobreposição, lote revisado (backend) | Sol | Astra (aprovado sem achados) | integrado (migração 44) |
 | C-3 | 2 | Colar várias tarefas na captura | Opus; correção do médio pelo orquestrador | Opus (1 médio corrigido, 8 baixos) | integrado |
 | FX-1 | 3 | Pendências de tela da rodada | Opus | Opus (aprovado, 4 baixos) | integrado |
-| FX-2 | 3 | Teste instável e fila do celular | Sonnet | Terra | em correção |
+| FX-2 | 3 | Teste instável e fila do celular | Sonnet; correção Sonnet high | Terra (1 alto, 1 médio corrigidos) | integrado |
 | D-3 | 3 | Docs atualizados | — | — | a fazer |
