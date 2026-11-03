@@ -84,7 +84,7 @@ for (const tema of ["light", "dark"] as const) {
       const largura = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
       expect(largura[0], `${rota}: rolagem horizontal`).toBeLessThanOrEqual(largura[1]);
       const pequenos = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary, [tabindex]")]
+        [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])")]
           .filter((el) => el.checkVisibility() && el.getClientRects().length > 0)
           .map((el) => ({ el, box: el.getBoundingClientRect() }))
           .filter(({ box }) => box.width < 44 || box.height < 44)

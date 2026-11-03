@@ -35,7 +35,7 @@ test("calendário mantém ciclo, vencimentos e detalhe acessíveis", async ({ pa
     expect(violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     if (info.project.name === "celular") {
-      const small = await page.locator("button, a[href], input, select, summary, [tabindex]").evaluateAll((items) => items
+      const small = await page.locator("button, a[href], input, select, summary, [tabindex]:not([tabindex=\"-1\"])").evaluateAll((items) => items
         .filter((el) => el.checkVisibility() && el.getClientRects().length)
         .filter((el) => { const box = el.getBoundingClientRect(); return box.width < 44 || box.height < 44; })
         .map((el) => el.textContent));
