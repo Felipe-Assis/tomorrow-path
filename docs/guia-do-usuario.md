@@ -152,8 +152,8 @@ até aquele dia. Os investimentos entram avaliados na mesma data.
 O Inter fornece essa fatura apenas em PDF. O app lê localmente o layout validado com a amostra de outubro de 2026. Outros layouts, PDFs sem texto e arquivos protegidos por senha são recusados nesta entrega; a leitura não usa IA nem envia o arquivo a um serviço externo.
 
 1. Em **Mês › Importação**, escolha uma conta de cartão ativa em reais e o PDF.
-2. Confira total impresso, total interpretado e diferença. Se não conferirem, nenhum lançamento é importado; descarte a prévia e confira o arquivo.
-3. Informe e confirme competência e fechamento. Não use a data de corte da próxima fatura nem deduza a competência apenas pelo vencimento. Parcelas antigas entram na competência confirmada, preservando a data original da compra.
+2. Confira total impresso, soma dos lançamentos lidos e diferença. Se não conferirem, nenhum lançamento é importado; descarte a prévia e confira o arquivo.
+3. Informe e confirme o mês em que a fatura entra no orçamento (competência) e o fechamento; se a data não aparecer no PDF, confira no app do Inter. Não use a data de corte da próxima fatura nem deduza a competência apenas pelo vencimento. Parcelas antigas entram na competência confirmada, preservando a data original da compra e sem exigir recuar a abertura da conta.
 4. Revise os lançamentos parecidos com os existentes e confirme a importação. Conflitos de datas ou de fatura existente exigem correção explícita; o app não substitui a fatura anterior em silêncio.
 5. Use **Revisar fatura** para categorizar e conciliar. “Total do PDF confere” confirma a leitura; não substitui a revisão dos itens.
 

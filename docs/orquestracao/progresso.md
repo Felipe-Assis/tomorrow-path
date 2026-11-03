@@ -18,7 +18,7 @@ Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orques
 | 1.2 | 1 | Importação, deduplicação e desfazer | Fable; correção Astra | Fable; Astra | integrado |
 | 1.3 | 1 | Leitor OFX | Sonnet; correção Sonnet | Sol | integrado |
 | 1.4 | 1 | Perfis CSV/XLSX por banco | — | — | bloqueado pela 0.2 |
-| 1.5 | 1 | Leitor de fatura PDF | — | — | bloqueado pela 0.2 |
+| 1.5 | 1 | Leitor de fatura PDF | Sol 6.1 high/xhigh | Astra high (código), Opus high (UI) | Layout Inter entregue e validado na rodada de 03/11; outros bancos/layouts ainda dependem de amostras. Evidências em `2026-11-03-fatura-inter-pdf.md`; a WP permanece parcial para os demais bancos |
 | 1.6 | 1 | Fatura, parcelas, transferências e estorno | Astra | Astra | integrado |
 | 1.7 | 1 | Regras de categoria que aprendem | Astra | Astra | integrado |
 | 1.8 | 1 | Limites, fluxo, parcelas futuras, exportação e backup | Astra | Astra | integrado |

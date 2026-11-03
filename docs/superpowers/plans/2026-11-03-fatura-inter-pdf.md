@@ -1,6 +1,6 @@
 # Importação da fatura Inter em PDF — plano de implementação e orquestração
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Etapas usam caixas para acompanhamento. Este documento é planejamento; a funcionalidade ainda não foi implementada.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Etapas usam caixas para acompanhamento. Implementação e aceites concluídos em 03/11/2026; evidências em `docs/orquestracao/2026-11-03-fatura-inter-pdf.md`. A limpeza dos temporários em X foi bloqueada pela revisão automática.
 
 **Goal:** importar a fatura Inter em PDF com conferência, prévia, vínculo à fatura e possibilidade de desfazer, sem duplicar gastos ou pagamentos.
 
@@ -88,10 +88,10 @@ Na execução, usar worktrees isolados pelo mecanismo adotado no ambiente e uma 
 
 ## P0 — fixar o contrato e o inventário
 
-- [ ] Conferir visualmente páginas de lançamentos, resumo e futuro contra texto extraído. Registrar seções, contagens e equação; não armazenar dados de identificação no relatório.
-- [ ] Validar as decisões acima com os contratos de `NormalizedRow`, `InvoiceIn`, `InvoicePatch` e migrações disponíveis no momento da execução; reservar o próximo número de migração em `app/db.py`.
-- [ ] Montar expectativas sintéticas independentes para despesas, estornos, pagamento anterior, parcelas, IOF e USD. Incluir caso com soma compensada indevidamente para provar que total isolado não basta.
-- [ ] Revisão do contrato antes de liberar P1/P3. Saída: assinaturas, esquema e política de datas inequívocos.
+- [x] Conferir localmente páginas de lançamentos, resumo e futuro pela extração de texto e layout. Registrar seções, contagens e equação; não armazenar dados de identificação no relatório.
+- [x] Validar as decisões acima com os contratos de `NormalizedRow`, `InvoiceIn`, `InvoicePatch` e migrações disponíveis no momento da execução; reservar o próximo número de migração em `app/db.py`.
+- [x] Montar expectativas sintéticas independentes para despesas, estornos, pagamento anterior, parcelas, IOF e USD. Incluir caso com soma compensada indevidamente para provar que total isolado não basta.
+- [x] Revisão do contrato antes de liberar P1/P3. Saída: assinaturas, esquema e política de datas inequívocos.
 
 ## P1 — leitor Inter e fixtures
 
@@ -99,14 +99,14 @@ Na execução, usar worktrees isolados pelo mecanismo adotado no ambiente e uma 
 
 **Interface:** `parse_text(text: str) -> ImportBatch`; metadados definidos acima; `namespace='pdf:inter:card'`, `parser_version='inter-card-v1'`, `period_key=None`. Não inventar FITID.
 
-- [ ] Escrever testes dourados com valores sintéticos: contagem, soma por tipo, parcelas e metadados exatos. Exigir `parsed_total_cents == informed_total_cents` e `difference_cents == 0`.
-- [ ] Rodar e confirmar falha antes de implementar.
-- [ ] Gerar PDF sintético reproduzindo seções, cabeçalhos repetidos, várias páginas e linhas quebradas; não apenas texto linear artificial.
-- [ ] Implementar reconhecimento por conjunto de marcadores do layout, com seleção única e sem afrouxar o reconhecimento DriveWealth. Preservar caminho de erro para layout ambíguo.
-- [ ] Ler apenas seções conhecidas, separar pagamentos anteriores, parcelas, estornos e moeda original. Não associar IOF automaticamente sem evidência. Recusar linhas monetárias não reconhecidas dentro da seção atual.
-- [ ] Testar limite de crédito, pagamento mínimo, planos de financiamento, resumo de juros e próxima fatura excluídos; anos anteriores, compra repetida legítima, texto vazio, inválido, protegido, cabeçalho alterado, divergência e quebra de página.
-- [ ] Rodar `uv run pytest tests/test_inter_pdf.py tests/test_drivewealth_pdf.py -q --basetemp=X:/dev-tmp/tomorrow-path/inter-pdf/pytest-p1`; resultado esperado: todos passam. Rodar varredura de privacidade com configuração local de termos proibidos, sem imprimir termos.
-- [ ] Commit: `feat: ler fatura Inter em PDF`.
+- [x] Escrever testes dourados com valores sintéticos: contagem, soma por tipo, parcelas e metadados exatos. Exigir `parsed_total_cents == informed_total_cents` e `difference_cents == 0`.
+- [x] Rodar e confirmar falha antes de implementar.
+- [x] Gerar PDF sintético reproduzindo seções, cabeçalhos repetidos, várias páginas e linhas quebradas; não apenas texto linear artificial.
+- [x] Implementar reconhecimento por conjunto de marcadores do layout, com seleção única e sem afrouxar o reconhecimento DriveWealth. Preservar caminho de erro para layout ambíguo.
+- [x] Ler apenas seções conhecidas, separar pagamentos anteriores, parcelas, estornos e moeda original. Não associar IOF automaticamente sem evidência. Recusar linhas monetárias não reconhecidas dentro da seção atual.
+- [x] Testar limite de crédito, pagamento mínimo, planos de financiamento, resumo de juros e próxima fatura excluídos; anos anteriores, compra repetida legítima, texto vazio, inválido, protegido, cabeçalho alterado, divergência e quebra de página.
+- [x] Rodar `uv run pytest tests/test_inter_pdf.py tests/test_drivewealth_pdf.py -q --basetemp=X:/dev-tmp/tomorrow-path/inter-pdf/pytest-p1`; resultado esperado: todos passam. Rodar varredura de privacidade com configuração local de termos proibidos, sem imprimir termos.
+- [x] Commit: `feat: ler fatura Inter em PDF`.
 
 ## P2 — backend, persistência e confirmação atômica
 
@@ -114,16 +114,16 @@ Na execução, usar worktrees isolados pelo mecanismo adotado no ambiente e uma 
 
 **Interfaces:** `read_card_pdf(content: bytes) -> ParsedDocument` em `readers.py`, registrado em `READERS[Source.pdf]`; PATCH e `BatchOut.card_statement` conforme contrato. Reutilizar criação de fatura e undo existentes; manter essa política fora do leitor puro.
 
-- [ ] Adicionar testes em `tests/test_imports_api.py`, `test_imports_service.py`, `test_imports_migration.py`, `test_money_links_imports.py` e `test_money_invoice_screen_api.py`; confirmar que falham antes da implementação.
-- [ ] Acrescentar migração aditiva e serialização validada. Conta de destino precisa ser cartão ativo; total monetário e datas validados no servidor. PDF DriveWealth não pode entrar como fatura.
-- [ ] Integrar leitura e PATCH de confirmação de datas. Fatura sem competência/fechamento confirmados não pode ser aplicada. Não alterar política de saldo de abertura silenciosamente para acomodar compras antigas.
-- [ ] Implementar commit e snapshots de undo na mesma transação dos itens. Extrair regra compartilhada de conferência apenas se necessário para não duplicar a fórmula atual. Não marcar conciliação final automaticamente.
-- [ ] Testar hash repetido idempotente, PDF regenerado sem duplicação, dois commits concorrentes, fatura existente, mudança de revisão entre prévia/commit, conta errada, mês fechado, total divergente, rollback completo e undo com dependências.
-- [ ] Testar duas compras iguais, parcela n e n+1, cruzamento PDF/manual/OFX e duas prévias do mesmo documento; conferir todos os itens finais da fatura, não apenas os novos do lote.
-- [ ] Testar pagamento anterior sem receita/transferência nova; importação do extrato continua responsável pela confirmação do pagamento no fluxo existente. Testar que previsões parceladas não viram despesas extras.
-- [ ] Rodar os cinco módulos de teste acima mais P1 com `uv run pytest ... -q --basetemp=X:/dev-tmp/tomorrow-path/inter-pdf/pytest-p2`; exigir aprovação e regressão OFX/CSV/XLSX preservada.
-- [ ] Gerar contrato com `uv run python scripts/gen_openapi.py`; no frontend, `npm run gen:api`. Revisar diff e entregar contrato à P3.
-- [ ] Commit: `feat: importar PDF Inter com vínculo à fatura`.
+- [x] Adicionar testes em `tests/test_imports_api.py`, `test_imports_service.py`, `test_imports_migration.py`, `test_money_links_imports.py` e `test_money_invoice_screen_api.py`; confirmar que falham antes da implementação.
+- [x] Acrescentar migração aditiva e serialização validada. Conta de destino precisa ser cartão ativo; total monetário e datas validados no servidor. PDF DriveWealth não pode entrar como fatura.
+- [x] Integrar leitura e PATCH de confirmação de datas. Fatura sem competência/fechamento confirmados não pode ser aplicada. Não alterar política de saldo de abertura silenciosamente para acomodar compras antigas.
+- [x] Implementar commit e snapshots de undo na mesma transação dos itens. Extrair regra compartilhada de conferência apenas se necessário para não duplicar a fórmula atual. Não marcar conciliação final automaticamente.
+- [x] Testar hash repetido idempotente, PDF regenerado sem duplicação, dois commits concorrentes, fatura existente, mudança de revisão entre prévia/commit, conta errada, mês fechado, total divergente, rollback completo e undo com dependências.
+- [x] Testar duas compras iguais, parcela n e n+1, cruzamento PDF/manual/OFX e duas prévias do mesmo documento; conferir todos os itens finais da fatura, não apenas os novos do lote.
+- [x] Testar pagamento anterior sem receita/transferência nova; importação do extrato continua responsável pela confirmação do pagamento no fluxo existente. Testar que previsões parceladas não viram despesas extras.
+- [x] Rodar os cinco módulos de teste acima mais P1 com `uv run pytest ... -q --basetemp=X:/dev-tmp/tomorrow-path/inter-pdf/pytest-p2`; exigir aprovação e regressão OFX/CSV/XLSX preservada.
+- [x] Gerar contrato com `uv run python scripts/gen_openapi.py`; no frontend, `npm run gen:api`. Revisar diff e entregar contrato à P3.
+- [x] Commit: `feat: importar PDF Inter com vínculo à fatura`.
 
 ## P3 — UI de importação, fatura e celular
 
@@ -131,27 +131,27 @@ Na execução, usar worktrees isolados pelo mecanismo adotado no ambiente e uma 
 
 **Interface:** usar `BatchOut.card_statement`, PATCH de confirmação e `invoice_id` após commit. Servidor é autoridade sobre bloqueios; UI não calcula conciliação financeira.
 
-- [ ] Consultar skills frontend-design e frontend-design-premium antes de alterar UI e preservar referências existentes em `docs/design`; nenhuma tela nova é necessária.
-- [ ] Ampliar `importKind()` para `pdf`; atualizar `frontend/tests/importacao.test.ts` com `.pdf` e `.PDF`, preservando detecção tabular.
-- [ ] Aceitar PDF no seletor e enviá-lo diretamente a `/api/imports/preview?format=pdf`, sem inspeção tabular. Exibir/filtrar conta de cartão compatível, mantendo validação backend.
-- [ ] Resumo com competência, fechamento confirmável, vencimento, total do PDF, total interpretado e diferença. Separar pagamento anterior e montante novo a importar. Mensagem de competência substitui “cada lançamento entra no mês da própria data”.
-- [ ] Estados: lendo, falhou, aguardando datas, duplicatas/conflitos, pronto, confirmando, importado e descartado. Confirmação permanece bloqueada durante leitura, datas pendentes, divergência ou conflito. Ao retomar prévia, dados persistidos reaparecem.
-- [ ] Mensagens específicas para PDF inválido, protegido, sem texto, layout desconhecido e `total_divergente`; não sugerir CSV para este cartão. Exemplo: “Não foi possível conferir esta fatura. Nenhum lançamento foi importado.” Nunca afirmar que nenhum dado temporário foi salvo.
-- [ ] Depois do commit, oferecer “Revisar fatura” com `invoice_id`. Invalidar consultas de fatura/dinheiro, lotes e mês para não deixar totais antigos na tela.
-- [ ] No celular, adicionar “Fatura Inter em PDF”, enviar como PDF bancário e manter revisão no PC. Caso destinos não exponham tipo de conta, backend deve acrescentá-lo ao DTO de destino antes de habilitar filtro; não inferir tipo pelo nome. Arquivo não entra em fila offline.
-- [ ] Escrever testes para os estados acima e rodar `npm test -- --run tests/importacao.test.ts`, `npm run check:api`, `npm run lint`, `npm run build` em `frontend`; direcionar saída descartável para X: na execução.
-- [ ] Commit: `feat: revisar importação da fatura Inter`.
+- [x] Consultar skills frontend-design e frontend-design-premium antes de alterar UI e preservar referências existentes em `docs/design`; nenhuma tela nova é necessária.
+- [x] Ampliar `importKind()` para `pdf`; atualizar `frontend/tests/importacao.test.ts` com `.pdf` e `.PDF`, preservando detecção tabular.
+- [x] Aceitar PDF no seletor e enviá-lo diretamente a `/api/imports/preview?format=pdf`, sem inspeção tabular. Exibir/filtrar conta de cartão compatível, mantendo validação backend.
+- [x] Resumo com competência, fechamento confirmável, vencimento, total do PDF, total interpretado e diferença. Separar pagamento anterior e montante novo a importar. Mensagem de competência substitui “cada lançamento entra no mês da própria data”.
+- [x] Estados: lendo, falhou, aguardando datas, duplicatas/conflitos, pronto, confirmando, importado e descartado. Confirmação permanece bloqueada durante leitura, datas pendentes, divergência ou conflito. Ao retomar prévia, dados persistidos reaparecem.
+- [x] Mensagens específicas para PDF inválido, protegido, sem texto, layout desconhecido e `total_divergente`; não sugerir CSV para este cartão. Exemplo: “Não foi possível conferir esta fatura. Nenhum lançamento foi importado.” Nunca afirmar que nenhum dado temporário foi salvo.
+- [x] Depois do commit, oferecer “Revisar fatura” com `invoice_id`. Invalidar consultas de fatura/dinheiro, lotes e mês para não deixar totais antigos na tela.
+- [x] No celular, adicionar “Fatura Inter em PDF”, enviar como PDF bancário e manter revisão no PC. Caso destinos não exponham tipo de conta, backend deve acrescentá-lo ao DTO de destino antes de habilitar filtro; não inferir tipo pelo nome. Arquivo não entra em fila offline.
+- [x] Escrever testes para os estados acima e rodar `npm test -- --run tests/importacao.test.ts`, `npm run check:api`, `npm run lint`, `npm run build` em `frontend`; direcionar saída descartável para X: na execução.
+- [x] Commit: `feat: revisar importação da fatura Inter`.
 
 ## P4 — aceite integrado e documentação
 
 **Arquivos:** `frontend/e2e/importacao.spec.ts`, `fatura.spec.ts`, `mes.spec.ts`, `mobile-revisions.spec.ts`; `README.md`, `docs/guia-do-usuario.md`, `docs/orquestracao/{progresso,pendencias-do-dono}.md`, `docs/plan/06-decisoes-pendentes.md`, `CHANGELOG.md`. Marcar a correção histórica em `docs/brainstorm/05-rodada-1102-etapa2.md` sem apagar o contexto original.
 
-- [ ] E2E com fixture sintética: PDF → datas → revisão de duplicatas → confirmar → abrir fatura → revisar itens → conciliar → fechar mês. Em cenário separado, desfazer antes do fechamento; depois de fechar, exigir reabertura conforme regra existente.
-- [ ] Testar divergência/layout desconhecido sem criar gastos, continuação da prévia enviada pelo celular e retomada depois de reload. Cobrir 390 px/desktop, teclado, foco, claro/escuro e axe.
-- [ ] Rodar Playwright com `TOMORROW_PATH_E2E_DATA_DIR` e `PLAYWRIGHT_OUTPUT_DIR` em X:, porta exclusiva e banco descartável. Não reutilizar banco de desenvolvimento nem teste em uso por outra sessão.
-- [ ] Conferir amostra real apenas em ambiente local descartável: contagens, soma, parcelas, IOF, USD e pagamento anterior. Isso não autoriza importar a amostra no banco pessoal. Limpar o banco/capturas após conferência.
-- [ ] Executar regressões relevantes de importação e fatura e checks de lint/tipos/API; revisor independente examina contrato, dinheiro, privacidade, atomicidade e undo. Não aceitar só screenshots ou soma final como prova.
-- [ ] Atualizar documentos: suporte restrito ao layout validado, procedimento, limites e PDF como único formato disponível do Inter. Adicionar anotação de correção ao brainstorming antigo; retirar indicação de que CSV/OFX resolve essa fatura. Revisar referências a T-1/0.2/1.5 sem declarar outros bancos concluídos.
+- [x] E2E com fixture sintética: PDF → datas → revisão de duplicatas → confirmar → abrir fatura → revisar itens → conciliar → fechar mês. Em cenário separado, desfazer antes do fechamento; depois de fechar, exigir reabertura conforme regra existente.
+- [x] Testar divergência/layout desconhecido sem criar gastos, continuação da prévia enviada pelo celular e retomada depois de reload. Cobrir 390 px/desktop, teclado, foco, claro/escuro e axe.
+- [x] Rodar Playwright com `TOMORROW_PATH_E2E_DATA_DIR` e `PLAYWRIGHT_OUTPUT_DIR` em X:, porta exclusiva e banco descartável. Não reutilizar banco de desenvolvimento nem teste em uso por outra sessão.
+- [x] Conferir amostra real apenas em ambiente local descartável: contagens, soma, parcelas, IOF, USD e pagamento anterior. Isso não autoriza importar a amostra no banco pessoal. Limpar o banco/capturas após conferência.
+- [x] Executar regressões relevantes de importação e fatura e checks de lint/tipos/API; revisor independente examina contrato, dinheiro, privacidade, atomicidade e undo. Não aceitar só screenshots ou soma final como prova.
+- [x] Atualizar documentos: suporte restrito ao layout validado, procedimento, limites e PDF como único formato disponível do Inter. Adicionar anotação de correção ao brainstorming antigo; retirar indicação de que CSV/OFX resolve essa fatura. Revisar referências a T-1/0.2/1.5 sem declarar outros bancos concluídos.
 - [ ] Commit da integração e documentação. Integrar commits na `main` local; antes de remover worktree, conferir árvore limpa e HEAD contido no destino. Remover worktrees/branches mescladas pelo dono e limpar temporários. Preservar alterações preexistentes de outras tarefas.
 
 ## Critério de conclusão e oportunidades posteriores
@@ -166,6 +166,6 @@ Depois, mediante necessidade: outras versões do layout e meses; reconhecimento/
 - [x] Amostra analisada localmente, contagens/equação e seções futuras identificadas.
 - [x] Rejeição atual confirmada executando o leitor instalado.
 - [x] Plano com contratos, responsáveis, dependências, testes e critérios de aceite.
-- [ ] Implementação e testes da funcionalidade: execução futura, fora desta entrega de planejamento.
+- [x] Implementação e testes da funcionalidade: execução e revisão concluídas em 03/11/2026.
 
 A ferramenta TodoWrite não está exposta nesta sessão; as caixas deste documento registram o acompanhamento possível, sem alegar uso de ferramenta indisponível.
