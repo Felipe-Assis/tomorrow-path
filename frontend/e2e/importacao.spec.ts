@@ -284,6 +284,7 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
     await page.getByRole("button", { name: "Importar 2 lançamentos" }).click();
     await expect(h1).toHaveText(/2 lançamentos importados em/);
     await expect(page.getByText("Histórico: 2 lançamentos entraram revisados e 0 ficaram para revisar.")).toBeVisible();
+    await expect(page.getByText("Backup feito antes da carga.")).toBeVisible();
     // As linhas antes da abertura já estavam no saldo de abertura: importadas, somam de novo.
     expect((await accountNow()).balance_cents).toBe(before + 195000);
 

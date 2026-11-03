@@ -26,11 +26,14 @@ const inputText = (cents: number) => money(cents).replace(/R\$\s/, "");
 // Depois de mover, o foco vai para a frase que diz o que mudou; sem mover, volta para o botão.
 const toStatus = { current: () => document.getElementById("import-done-status") };
 
-export default function MoverAbertura({ account, date, onClose, onMoved }: {
+export default function MoverAbertura({ account, date, onClose, onMoved, extra, returnFocus = toStatus }: {
   account: Account;
   date: string;
   onClose: () => void;
   onMoved: (account: Account, cents: number) => void;
+  /** Outros campos da conta que seguem no mesmo PATCH (Dinheiro › Contas). */
+  extra?: object;
+  returnFocus?: { current: (() => HTMLElement | null) | null };
 }) {
   const preview = useQuery({
     // Fora de ["money", "accounts"]: mover invalida as contas, e a prévia não deve ser lida de novo
@@ -53,7 +56,7 @@ export default function MoverAbertura({ account, date, onClose, onMoved }: {
     if (cents === null) { setFieldError("Use só números, como 1.600 ou 1.600,00."); document.getElementById("move-opening-balance")?.focus(); return; }
     setFieldError(""); setBusy(true); setError("");
     try {
-      const saved = await patchJson<Account>(`/api/money/accounts/${account.id}`, { expected_revision: account.revision, opening_date: date, opening_balance_cents: cents });
+      const saved = await patchJson<Account>(`/api/money/accounts/${account.id}`, { expected_revision: account.revision, ...extra, opening_date: date, opening_balance_cents: cents });
       onMoved(saved, cents);
       close();
     } catch (failure) {
@@ -66,7 +69,7 @@ export default function MoverAbertura({ account, date, onClose, onMoved }: {
   const summary = !data ? "" : data.transactions_count === 0 ? `Não há lançamentos ${range}. O saldo de abertura continua o mesmo.`
     : data.transactions_count === 1 ? `O lançamento ${range} soma ${signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita")} e sai do saldo de abertura.`
     : `Os ${data.transactions_count} lançamentos ${range} somam ${signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita")} e saem do saldo de abertura.`;
-  return <Sheet title={`Mover a abertura para ${fullDate(date)}`} onClose={onClose} busy={busy} returnFocus={toStatus}>
+  return <Sheet title={`Mover a abertura para ${fullDate(date)}`} onClose={onClose} busy={busy} returnFocus={returnFocus}>
     {(close) => <form onSubmit={(event) => void submit(event, close)} noValidate aria-busy={busy || preview.isPending}>
       {preview.isPending && <p role="status">Calculando o saldo desse dia…</p>}
       {preview.isError && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />

@@ -10,6 +10,8 @@ import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useRefreshMoney } from "../api";
 import { centsInput, money, plural, shortDate, type Account } from "../model";
 import { FieldError, LoadState, MoneyNav, Sheet, SheetActions } from "../shared";
+import MoverAbertura from "../../Mes/Importacao/MoverAbertura";
+import { fullDate } from "../../Mes/Importacao/Mapeamento/model";
 
 const kinds = { corrente: "Conta corrente", cartao: "Cartão de crédito", carteira: "Carteira", investimento: "Investimento" } as const;
 const custodians = [["B3", "B3"], ["OKX", "OKX"], ["DriveWealth", "Conta internacional do Inter"]] as const;
@@ -25,7 +27,9 @@ function signedCents(value: string): number | null {
   return cents === null ? null : /^[−-]/.test(value.trim()) ? -cents : cents;
 }
 
-function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Account; onClose: () => void; saved: (text: string, archived?: boolean) => void; returnFocus: { current: (() => HTMLElement | null) | null } }) {
+type Move = { account: Account; date: string; extra: object };
+
+function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { account?: Account; onClose: () => void; saved: (text: string, archived?: boolean) => void; onMove: (move: Move) => void; returnFocus: { current: (() => HTMLElement | null) | null } }) {
   const [name, setName] = useState(account?.name ?? "");
   const [institution, setInstitution] = useState(account?.institution ?? "");
   const [kind, setKind] = useState<Account["kind"]>(account?.kind ?? "corrente");
@@ -38,7 +42,11 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Data de abertura mais tarde: o primeiro envio só avisa; o segundo, com a data igual, confirma.
+  const [confirmedLater, setConfirmedLater] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const earlier = Boolean(account && openingDate && openingDate < account.opening_date);
+  const later = Boolean(account && openingDate && openingDate > account.opening_date);
 
   async function send(close: () => void, body: object, text: string, archived?: boolean) {
     setBusy(true); setError("");
@@ -65,6 +73,16 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
     setErrors(problems);
     if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
     const card = kind === "cartao";
+    if (account && later && confirmedLater !== openingDate) { setConfirmedLater(openingDate); return; }
+    // Abertura mais cedo: o saldo desse dia vem da prévia do servidor (a mesma da importação), e
+    // data e saldo vão juntos no mesmo PATCH.
+    if (account && earlier) {
+      onMove({ account, date: openingDate, extra: {
+        name: name.trim(), institution: institution.trim() || null, kind, currency: kind === "investimento" ? currency : "BRL",
+        custodian: kind === "investimento" ? custodian : null, closing_day: card ? day(closing) : null, due_day: card ? day(due) : null,
+      } });
+      return;
+    }
     void send(close, {
       name: name.trim(), institution: institution.trim() || null, kind, currency: kind === "investimento" ? currency : "BRL",
       custodian: kind === "investimento" ? custodian : null, opening_balance_cents: balance, opening_date: openingDate,
@@ -97,12 +115,13 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
         {field("closing", "Dia do fechamento", <input {...describe("closing")} className="field__control" inputMode="numeric" autoComplete="off" value={closing} onChange={(event) => setClosing(event.target.value)} />)}
         {field("due", "Dia do vencimento", <input {...describe("due")} className="field__control" inputMode="numeric" autoComplete="off" value={due} onChange={(event) => setDue(event.target.value)} />)}
       </>}
-      {field("opening", "Saldo inicial", <input {...describe("opening")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={opening} onChange={(event) => setOpening(event.target.value)} />,
-        kind === "cartao" ? "Fatura em aberto entra com o sinal de menos, como −1.200,50. O saldo inicial não conta como entrada." : "O saldo inicial não conta como entrada.")}
-      {field("openingDate", "Data do saldo inicial", <input {...describe("openingDate")} className="field__control" type="date" value={openingDate} onChange={(event) => setOpeningDate(event.target.value)} />)}
+      {field("opening", "Saldo inicial", <input {...describe("opening")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={opening} disabled={earlier} onChange={(event) => setOpening(event.target.value)} />,
+        earlier ? "O saldo do dia novo é calculado no próximo passo, e você pode corrigir." : kind === "cartao" ? "Fatura em aberto entra com o sinal de menos, como −1.200,50. O saldo inicial não conta como entrada." : "O saldo inicial não conta como entrada.")}
+      {field("openingDate", "Data do saldo inicial", <input {...describe("openingDate")} className="field__control" type="date" value={openingDate} onChange={(event) => { setOpeningDate(event.target.value); setConfirmedLater(null); }} />)}
+      {account && later && confirmedLater === openingDate && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{`O saldo inicial passa a valer para ${fullDate(openingDate)} e deve já incluir os lançamentos de antes dessa data. Hoje eles continuam somados à conta, então o saldo pode mudar. Confirme para salvar.`}</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
-        <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : "Salvar conta"}</Button>
+        <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : earlier ? "Continuar" : account && later && confirmedLater === openingDate ? "Confirmar e salvar" : "Salvar conta"}</Button>
         {account && <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) void send(close, { archived: !account.archived_at }, account.archived_at ? "Conta reativada." : "Conta arquivada.", !account.archived_at); }}>
           {account.archived_at ? "Reativar conta" : "Arquivar conta"}
         </Button>}
@@ -134,6 +153,7 @@ export default function Contas() {
   const refresh = useRefreshMoney();
   const [editing, setEditing] = useState<{ account?: Account } | null>(null);
   const [status, setStatus] = useState("");
+  const [moving, setMoving] = useState<Move | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<(() => HTMLElement | null) | null>(null);
   const all = query.data ?? [];
@@ -181,7 +201,9 @@ export default function Contas() {
         </details>}
       </>}
     </div>
-    {editing && <AccountSheet account={editing.account} returnFocus={returnFocus} onClose={() => setEditing(null)} saved={(text, archivedNow) => {
+    {moving && <MoverAbertura account={moving.account} date={moving.date} extra={moving.extra} returnFocus={returnFocus}
+      onClose={() => setMoving(null)} onMoved={(saved, cents) => { setStatus(`Abertura movida para ${fullDate(saved.opening_date)}, com saldo de ${money(cents)} nesse dia.`); void refresh(); }} />}
+    {editing && <AccountSheet account={editing.account} returnFocus={returnFocus} onMove={(move) => { setEditing(null); returnFocus.current = () => addButton.current; setMoving(move); }} onClose={() => setEditing(null)} saved={(text, archivedNow) => {
       setStatus(text);
       // A conta arquivada sai da lista: o foco vai para o botão de adicionar (MASTER inv. 17).
       if (archivedNow) returnFocus.current = () => addButton.current;
