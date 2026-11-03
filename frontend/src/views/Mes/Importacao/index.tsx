@@ -1,5 +1,5 @@
 // Mês › Importação (F-11 a F-13, F-04; draft mes-importacao.html, crítica D7 iteração 6; I-2). Extrato e
-// fatura dos bancos pelas rotas /api/imports: OFX vai direto para a prévia; CSV e XLSX passam pela
+// fatura dos bancos pelas rotas /api/imports: OFX e PDF Inter vão para a prévia; CSV e XLSX passam pela
 // inspeção, que reconhece um perfil salvo ou abre o mapeamento. O que parece repetido pede uma
 // decisão, e só a confirmação grava. Investimentos (B3, OKX) seguem na importação de Dinheiro.
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -23,6 +23,8 @@ import Mapeamento, { type Profile } from "./Mapeamento";
 import { fullDate, importKind, type Inspection, type Mapping } from "./Mapeamento/model";
 import MoverAbertura from "./MoverAbertura";
 import NovaConta from "./NovaConta";
+import FaturaResumo from "./FaturaResumo";
+import { pdfFailure, statementReady, type StatementDates } from "./cardStatement";
 import "../../Metas/Kit.css";
 import "../Mes.css";
 import "./Importacao.css";
@@ -85,6 +87,8 @@ export default function Importacao({ month }: { month: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [statementDates, setStatementDates] = useState<StatementDates>({ competence_month: "", closes_on: "" });
+  const [statementConflict, setStatementConflict] = useState(false);
   const [done, setDone] = useState<Batch | null>(null);
   const [chosen, setChosen] = useState<Record<number, number>>({});
   const [unchosen, setUnchosen] = useState<number | null>(null);
@@ -106,16 +110,21 @@ export default function Importacao({ month }: { month: string }) {
   const focusOn = (id: string) => setFocusTarget({ id });
 
   const usable = (accounts.data ?? []).filter((item) => !item.archived_at && item.kind !== "investimento");
-  const account = usable.find((item) => String(item.id) === accountId) ?? usable[0];
+  const pdf = file !== null && importKind(file.name) === "pdf";
+  const destinations = pdf ? usable.filter((item) => item.kind === "cartao" && item.currency === "BRL") : usable;
+  const account = destinations.find((item) => String(item.id) === accountId) ?? destinations[0];
   const nameOf = (id: number) => (accounts.data ?? []).find((item) => item.id === id)?.name ?? "Conta";
   const batch = preview?.batch;
+  const statement = batch?.card_statement;
+  const statementAllowed = batch?.format !== "pdf" || Boolean(statement && !statementConflict && statementReady(statement, statementDates));
   const tabular = batch ? TABULAR.has(batch.format) : false;
   const toCheck = batch?.pending_count ?? 0;
   const toCreate = preview?.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").length ?? 0;
   const already = preview?.rows.filter((row) => row.decision === "duplicata").length ?? 0;
   const matches = sheet?.data.profiles ?? [];
   const recognized = !preview && !done && !mapping && sheet && matches.length > 0 ? matches.find((item) => item.id === profileId) ?? matches[0] : null;
-  const title = done ? `${plural(done.created_count, "lançamento importado", "lançamentos importados")} em ${label.name}.`
+  const doneMonth = done?.card_statement?.competence_month ?? month;
+  const title = done ? `${plural(done.created_count, "lançamento importado", "lançamentos importados")} em ${monthLabel(parseMonth(doneMonth)!).name}.`
     : batch ? bankImportHeadline(batch.row_count, toCheck)
     : mapping ? (mapping.profile ? `Editar o perfil “${mapping.profile.name}”.` : "Escolha as colunas desta planilha.")
     : recognized ? `Planilha reconhecida como “${recognized.name}”.`
@@ -135,7 +144,12 @@ export default function Importacao({ month }: { month: string }) {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError("");
     try { await action(); }
-    catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível ler o arquivo. Nada foi gravado."); }
+    catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409 && statement) setStatementConflict(true);
+      setError(failure instanceof ApiError
+        ? failure.code.startsWith("pdf_") || failure.code === "total_divergente" ? pdfFailure(failure.code) : failure.message
+        : "Não foi possível concluir. Tente de novo.");
+    }
     finally { busyRef.current = false; setBusy(false); }
   }
   const refreshAll = () => Promise.all([client.invalidateQueries({ queryKey: ["imports"] }), client.invalidateQueries({ queryKey: ["money", "accounts"] }), refreshMonth()]);
@@ -145,6 +159,7 @@ export default function Importacao({ month }: { month: string }) {
       const code = data.batch.error_code ?? "failed";
       throw new ApiError(0, code, TABULAR.has(data.batch.format)
         ? TABULAR_FAILURE[code] ?? "Não foi possível ler esta planilha com o perfil escolhido. Nada foi gravado."
+        : data.batch.format === "pdf" ? pdfFailure(code)
         : "Não foi possível ler este arquivo como OFX do banco. Nada foi gravado.");
     }
     if (data.batch.state !== "preview") throw new ApiError(0, "already", "Este arquivo já foi importado. Ele aparece em Últimas importações.");
@@ -157,6 +172,8 @@ export default function Importacao({ month }: { month: string }) {
     }
     focusOn(focus);
     setDone(null); setChosen({}); setUnchosen(null); setMapping(null); setPreview({ ...data, rows });
+    setStatementDates({ competence_month: data.batch.card_statement?.competence_month ?? "", closes_on: data.batch.card_statement?.closes_on ?? "" });
+    if (batch?.id !== batchId) setStatementConflict(false);
     setHistorical((current) => current || data.batch.historical || data.batch.cutoff_on !== null);
   }
   /** A amostra para editar um perfil: reconhecido pela aba e linha dele (cabeçalho detectado diferente),
@@ -197,12 +214,14 @@ export default function Importacao({ month }: { month: string }) {
     const problems: Record<string, string> = {};
     const kind = file ? importKind(file.name) : null;
     if (!file) problems.file = "Escolha o arquivo do extrato ou da fatura.";
-    else if (!kind) problems.file = "Escolha um arquivo OFX, CSV ou XLSX.";
+    else if (!kind) problems.file = "Escolha um arquivo OFX, CSV, XLSX ou PDF Inter.";
+    if (!account || (kind === "pdf" && (account.kind !== "cartao" || account.currency !== "BRL"))) problems.account = "Escolha uma conta de cartão ativa em reais para a fatura Inter.";
     setErrors(problems);
     if (problems.file) { form.current?.querySelector<HTMLElement>('[name="file"]')?.focus(); return; }
+    if (problems.account) { document.getElementById("bank-account")?.focus(); return; }
     void run(async () => {
-      if (kind === "ofx") {
-        const params = new URLSearchParams({ account_id: String(account!.id), format: "ofx", filename: fileName(file!) });
+      if (kind === "ofx" || kind === "pdf") {
+        const params = new URLSearchParams({ account_id: String(account!.id), format: kind, filename: fileName(file!) });
         const accepted = await postFile<Accepted>(`/api/imports/preview?${params}`, file!);
         if (accepted.job_id !== null) await waitJob(accepted.job_id);
         try { await load(accepted.batch_id); } finally { void client.invalidateQueries({ queryKey: ["imports"] }); }
@@ -235,15 +254,22 @@ export default function Importacao({ month }: { month: string }) {
     });
   }
   const commit = () => run(async () => {
+    if (toCheck || !statementAllowed) return;
     const result = await postJson<Batch>(`/api/imports/${batch!.id}/commit`, { expected_revision: batch!.revision, ...(tabular ? { historical } : {}) });
     focusOn("h1");
     setPreview(null); setFile(null); setSheet(null); setStatus(""); setDoneStatus(""); setDone(result);
     await refreshAll();
   });
+  const confirmStatement = () => run(async () => {
+    await patchJson<Batch>(`/api/imports/${batch!.id}/card-statement`, { expected_revision: batch!.revision, ...statementDates });
+    await load(batch!.id, "statement-title");
+    setStatementConflict(false);
+    await refreshAll();
+  });
   const discard = () => run(async () => {
     await del(`/api/imports/${batch!.id}/preview`);
     focusOn("h1");
-    setPreview(null); setFile(null); setSheet(null); setStatus("");
+    setPreview(null); setFile(null); setSheet(null); setStatus("Prévia descartada. Nenhum lançamento foi importado.");
     await refreshAll();
   });
   function reset() {
@@ -286,15 +312,16 @@ export default function Importacao({ month }: { month: string }) {
   const doneAccount = done ? (accounts.data ?? []).find((item) => item.id === done.account_id) : undefined;
   const checking = preview?.rows.filter((row) => TO_CHECK.has(row.decision)) ?? [];
   const read = preview?.rows.filter((row) => !TO_CHECK.has(row.decision)) ?? [];
-  const notice = error ? <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p> : null;
+  const notice = error ? <div className="notice notice--attention" role="alert"><Icon name="i-atencao" /><span>{error}</span>
+    {batch && <Button variant="ghost" disabled={busy} onClick={() => void run(() => load(batch.id))}>Atualizar prévia</Button>}</div> : null;
   return <>
-    <PageHeader kicker={`Mês · ${label.full}`} title={title} long sub={batch ? `${nameOf(batch.account_id)} · ${batch.display_name} · total lido ${money(batch.sum_cents)}` : sheet && !done ? `${account?.name ?? "Conta"} · ${sheet.file.name}` : undefined} />
+    <PageHeader kicker={`Mês · ${label.full}`} title={title} long sub={batch ? `${nameOf(batch.account_id)} · ${batch.display_name}${statement ? "" : ` · total lido ${money(batch.sum_cents)}`}` : sheet && !done ? `${account?.name ?? "Conta"} · ${sheet.file.name}` : undefined} />
     <MesNav month={month} />
     <div className="money month-import">
       <LoadState queries={[accounts]} what="as contas" staleTitle="Contas desatualizadas" />
       {done && <section className="next-step" aria-labelledby="import-done">
-        <div className="next-step__body"><h2 id="import-done" className="next-step__title">{`Revisar e fechar ${label.name}`}</h2>
-          <p className="next-step__meta">{plural(done.created_count, "lançamento novo entra", "lançamentos novos entram")} para revisar no Fechamento{done.linked_count ? `; ${plural(done.linked_count, "já estava", "já estavam")} no TomorrowPath` : ""}.</p>
+        <div className="next-step__body"><h2 id="import-done" className="next-step__title">{done.card_statement ? "Revisar os itens da fatura" : `Revisar e fechar ${monthLabel(parseMonth(doneMonth)!).name}`}</h2>
+          <p className="next-step__meta">{plural(done.created_count, "lançamento novo entra", "lançamentos novos entram")} para revisar {done.card_statement ? "na fatura" : "no Fechamento"}{done.linked_count ? `; ${plural(done.linked_count, "já estava", "já estavam")} no TomorrowPath` : ""}.</p>
           {done.historical && <p className="next-step__meta">{`Histórico: ${plural(done.reviewed_count, "lançamento entrou revisado", "lançamentos entraram revisados")} e ${plural(done.unreviewed_count, "ficou", "ficaram")} para revisar.`}</p>}
           {doneAccount && done.before_opening_count > 0 && done.first_row_on && !doneStatus && <>
             <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(done.before_opening_count, "lançamento é", "lançamentos são")} de antes da abertura de ${doneAccount.name}, em ${fullDate(doneAccount.opening_date)}. O saldo de abertura já ${done.before_opening_count === 1 ? "o inclui" : "os inclui"}: mova a abertura para o saldo da conta continuar o mesmo.`}</p>
@@ -302,7 +329,9 @@ export default function Importacao({ month }: { month: string }) {
           </>}
           {doneStatus && <p id="import-done-status" className="next-step__meta" role="status" tabIndex={-1}>{doneStatus}</p>}
           {notice}</div>
-        <div className="next-step__actions"><ButtonLink variant="primary" to={`/mes/${month}/fechamento`}>Ir para o fechamento</ButtonLink><Button onClick={reset}>Importar outro arquivo</Button></div>
+        <div className="next-step__actions">{done.card_statement?.invoice_id != null
+          ? <ButtonLink variant="primary" to={`/dinheiro/faturas/${done.card_statement.invoice_id}`}>Revisar fatura</ButtonLink>
+          : <ButtonLink variant="primary" to={`/mes/${doneMonth}/fechamento`}>Ir para o fechamento</ButtonLink>}<Button onClick={reset}>Importar outro arquivo</Button></div>
       </section>}
       {accounts.data && !done && !preview && !sheet && <section className="stage" aria-label="Arquivo"><div className="stage__frame">
         {!usable.length ? <div className="import-form">
@@ -313,17 +342,19 @@ export default function Importacao({ month }: { month: string }) {
           <h2>Extrato ou fatura do banco</h2>
           <div className="field"><label className="field__label" htmlFor="bank-account">Conta</label>
             <div className="bank-import__account">
-              <select id="bank-account" disabled={busy} className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
-                {usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              <select id="bank-account" disabled={busy} className="field__control" value={account?.id ?? ""} aria-invalid={Boolean(errors.account) || undefined} aria-describedby={errors.account ? "bank-account-error" : pdf ? "bank-account-hint" : undefined} onChange={(event) => setAccountId(event.target.value)}>
+                {!destinations.length && <option value="">Cadastre um cartão em reais</option>}
+                {destinations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
               <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) setCreating(true); }}>Nova conta</Button>
-            </div></div>
+            </div>{pdf && <p id="bank-account-hint" className="field__hint">Fatura Inter em PDF: escolha uma conta de cartão ativa em reais.</p>}<FieldError id="bank-account-error" message={errors.account} /></div>
           <div className="field"><label className="field__label" htmlFor="bank-file">Arquivo do banco</label>
-            <input id="bank-file" disabled={busy} name="file" className="field__control" type="file" accept=".ofx,.csv,.xlsx,.xls" aria-invalid={Boolean(errors.file) || undefined}
+            <input id="bank-file" disabled={busy} name="file" className="field__control" type="file" accept=".ofx,.csv,.xlsx,.xls,.pdf" aria-invalid={Boolean(errors.file) || undefined}
               aria-describedby={errors.file ? "bank-file-error" : "bank-file-hint"} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-            <p id="bank-file-hint" className="field__hint">OFX, CSV ou planilha XLSX do extrato ou da fatura.</p>
+            <p id="bank-file-hint" className="field__hint">OFX, CSV ou planilha XLSX do banco. Fatura Inter: PDF no layout aceito.</p>
             <FieldError id="bank-file-error" message={errors.file} /></div>
-          <p className="money-note">Nada é gravado antes de você conferir a prévia.</p>
+          <p className="money-note">Nenhum lançamento é importado antes de você conferir e confirmar a prévia.</p>
+          {status && <p className="money-note" role="status">{status}</p>}
           {notice}
           <div className="review__actions"><Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Lendo o arquivo…" : "Ver a prévia"}</Button></div>
         </form>}
@@ -349,6 +380,9 @@ export default function Importacao({ month }: { month: string }) {
           onCancel={reset} onSaved={(saved) => run(() => previewSheet(saved, null))} />
       </>}
       {preview && batch && <>
+        {statement && <FaturaResumo statement={statement} dates={statementDates} busy={busy} needsConfirmation={statementConflict}
+          newAmount={preview.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").reduce((sum, row) => sum - row.amount_cents, 0)}
+          onChange={setStatementDates} onConfirm={() => void confirmStatement()} />}
         {tabular && <section className="stage" aria-label="Tipo de importação"><div className="stage__frame import-kind">
           <fieldset className="import-kinds" disabled={busy}>
             <legend>O que é esta planilha</legend>
@@ -393,11 +427,13 @@ export default function Importacao({ month }: { month: string }) {
         <section className="next-step" aria-labelledby="import-next">
           <div className="next-step__body">
             <h2 id="import-next" className="next-step__title">{toCheck ? `Falta conferir ${plural(toCheck, "valor", "valores")}.` : `${plural(batch.row_count, "lançamento conferido", "lançamentos conferidos")}.`}</h2>
-            <p className="next-step__meta">Cada lançamento entra no mês da própria data, em {nameOf(batch.account_id)}.</p>
+            <p className="next-step__meta">{batch.format === "pdf"
+              ? statementAllowed ? `As compras entram na competência confirmada da fatura, em ${nameOf(batch.account_id)}.` : "Confirme a competência e o fechamento da fatura antes de importar."
+              : `Cada lançamento entra no mês da própria data, em ${nameOf(batch.account_id)}.`}</p>
             {notice}
           </div>
           <div className="next-step__actions">
-            {!toCheck && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void commit()}>{busy ? "Importando…" : `Importar ${plural(toCreate, "lançamento", "lançamentos")}`}</Button>}
+            {!toCheck && <Button variant="primary" disabled={busy || !statementAllowed} onClick={() => void commit()}>{busy ? "Importando…" : `Importar ${plural(toCreate, "lançamento", "lançamentos")}`}</Button>}
             <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => void discard()}>Descartar prévia</Button>
           </div>
         </section>

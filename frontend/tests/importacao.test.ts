@@ -32,12 +32,13 @@ const mapping = (changes: Partial<Mapping> = {}, columns: Partial<Mapping["colum
 });
 
 describe("arquivo da importação", () => {
-  it("separa OFX de planilha pela extensão e ainda não oferece PDF", () => {
+  it("separa OFX e PDF de planilha pela extensão", () => {
     expect(importKind("extrato.OFX")).toBe("ofx");
     expect(importKind("extrato.csv")).toBe("tabular");
     expect(importKind("fatura.xlsx")).toBe("tabular");
     expect(importKind("antigo.xls")).toBe("tabular");
-    expect(importKind("fatura.pdf")).toBeNull();
+    expect(importKind("fatura.pdf")).toBe("pdf");
+    expect(importKind("fatura.PDF")).toBe("pdf");
     expect(importKind("sem-extensao")).toBeNull();
   });
 

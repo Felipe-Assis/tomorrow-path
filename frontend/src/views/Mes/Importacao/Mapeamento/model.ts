@@ -34,10 +34,11 @@ export const DATE_FORMATS: [DateFormat, string][] = [
   ["serial_excel", "Número de série do Excel"], ["data_excel", "Data do Excel"],
 ];
 
-/** Por onde o arquivo entra. PDF de banco é da I-3: quando chegar, entra aqui. */
-export function importKind(filename: string): "ofx" | "tabular" | null {
+/** Por onde o arquivo entra; PDF Inter não passa pelo mapeamento de planilha. */
+export function importKind(filename: string): "ofx" | "pdf" | "tabular" | null {
   const extension = filename.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
   if (extension === "ofx") return "ofx";
+  if (extension === "pdf") return "pdf";
   if (extension === "csv" || extension === "xlsx" || extension === "xls") return "tabular";
   return null;
 }

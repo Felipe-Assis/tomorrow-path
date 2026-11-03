@@ -14,6 +14,17 @@
 .history__state .icon { width: 16px; height: 16px; flex: none; }
 .history__cutoff { display: grid; gap: var(--space-3); }
 .history__cutoff .field { margin: 0; max-width: 16rem; }
+.statement-summary { display: grid; gap: var(--space-4); min-width: 0; }
+.statement-summary h2, .statement-summary h3, .statement-summary p { margin: 0; }
+.statement-summary h2 { font-size: var(--step-1); }
+.statement-summary h3 { font-size: var(--step-0); }
+.statement-summary__totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-4); margin: 0; }
+.statement-summary__totals dt { color: var(--fg-muted); }
+.statement-summary__totals dd { margin: var(--space-1) 0 0; }
+.statement-summary form, .statement-summary__payment { display: grid; gap: var(--space-3); }
+.statement-summary__dates { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.statement-summary__dates .field { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.statement-summary__payment ul { margin: 0; padding-inline-start: var(--space-4); }
 
 @media (max-width: 760px) {
   .bank-import__account .button, .history .review__actions .button { flex: 1 1 100%; }

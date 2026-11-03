@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, del, postJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
-import Button from "../../../components/Button";
+import Button, { ButtonLink } from "../../../components/Button";
+import { pdfFailure } from "./cardStatement";
 import { plural, shortDate, type Account } from "../../Dinheiro/model";
 import { Pill, Sheet } from "../../Dinheiro/shared";
 import { useRefreshMonth } from "../api";
@@ -85,6 +86,7 @@ export default function Batches({ accounts, openId, onOpen }: { accounts: Accoun
       {batch.state === "failed" && <Pill tone="attention" icon="i-atencao">Não foi lida</Pill>}
       {batch.state === "preview" && <Pill tone="attention" icon="i-atencao">Prévia aberta</Pill>}
       <div className="import-batches__actions">
+        {batch.state === "committed" && batch.card_statement?.invoice_id != null && <ButtonLink to={`/dinheiro/faturas/${batch.card_statement.invoice_id}`}>Revisar fatura</ButtonLink>}
         {batch.state === "committed" && batch.can_undo && <Button onClick={() => void act(async () => {
           setUndoing({ batch, plan: await postJson<UndoPreview>(`/api/imports/${batch.id}/undo-preview`) });
         })}>Desfazer importação</Button>}
@@ -93,6 +95,7 @@ export default function Batches({ accounts, openId, onOpen }: { accounts: Accoun
           <Button variant="ghost" onClick={() => void act(async () => { await del(`/api/imports/${batch.id}/preview`); await refresh(); return "Prévia descartada."; })}>Descartar prévia</Button>
         </>}
       </div>
+      {batch.state === "failed" && batch.format === "pdf" && <p className="money-note">{pdfFailure(batch.error_code ?? "failed")}</p>}
     </li>)}</ul>}
     {error && <p className="notice notice--attention" role="alert">{error}</p>}
     <p className="money-status" role="status">{status}</p>
