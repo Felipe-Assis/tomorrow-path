@@ -315,6 +315,7 @@ def test_full_rollback_if_a_row_fails_after_invoice_creation(path, monkeypatch):
         assert batches.get_batch(con, batch_id).state == "preview"
 
 
+
 def test_dates_cannot_follow_due_date(path, monkeypatch):
     batch_id = pdf_preview(path, monkeypatch)
     fail_code(lambda: confirm(path, batch_id, closes=date(2026, 11, 6)), "invoice_dates")
@@ -418,6 +419,88 @@ def test_duplicate_transaction_edited_after_confirmation_conflicts(path, monkeyp
     with closing(get_conn(path)) as con, con:
         con.execute("UPDATE [transaction] SET revision=revision+1")
     fail_code(lambda: commit(path, batch_id), "preview_stale")
+
+
+@pytest.mark.parametrize("source", ["ofx", "manual"])
+@pytest.mark.parametrize("stage", ["confirmation", "commit"])
+def test_receipt_cannot_be_linked_as_statement_refund(path, monkeypatch, source, stage):
+    existing = preview(path, b"2026-10-05;2000;ESTORNO EXEMPLO", account_id=2)
+    commit(path, existing)
+    with closing(get_conn(path)) as con, con:
+        con.execute(
+            "UPDATE [transaction] SET source=?, category_id=2, category_source='manual'",
+            (source,),
+        )
+        if stage == "commit":
+            con.execute("UPDATE [transaction] SET kind='estorno'")
+    batch_id = pdf_preview(
+        path,
+        monkeypatch,
+        rows=[
+            NormalizedRow(
+                date(2026, 10, 4), -10000, "COMPRA", "COMPRA", kind=TransactionKind.despesa
+            ),
+            NormalizedRow(
+                date(2026, 10, 5),
+                2000,
+                "ESTORNO EXEMPLO",
+                "ESTORNO EXEMPLO",
+                kind=TransactionKind.estorno,
+            ),
+        ],
+    )
+    if source == "manual" or stage == "commit":
+        checked = confirm(path, batch_id)
+        if source == "manual":
+
+            def link():
+                with closing(get_conn(path)) as con, write_tx(con):
+                    return batches.decide_row(
+                        con,
+                        batch_id,
+                        2,
+                        decision="duplicata",
+                        transaction_id=1,
+                        expected_revision=checked.revision,
+                    )
+
+            if stage == "confirmation":
+                fail_code(link, "card_statement_kind_conflict")
+            else:
+                link()
+        if stage == "commit":
+            with closing(get_conn(path)) as con, con:
+                con.execute("UPDATE [transaction] SET kind='receita'")
+            fail_code(lambda: commit(path, batch_id), "card_statement_kind_conflict")
+    else:
+        fail_code(lambda: confirm(path, batch_id), "card_statement_kind_conflict")
+    with closing(get_conn(path)) as con:
+        items = con.execute("SELECT * FROM [transaction]").fetchall()
+        assert len(items) == 1
+        assert items[0]["kind"] == "receita" and items[0]["invoice_id"] is None
+        assert items[0]["category_id"] == 2 and items[0]["category_source"] == "manual"
+        assert items[0]["source"] == source and items[0]["voided_at"] is None
+        assert con.execute("SELECT COUNT(*) FROM invoice").fetchone()[0] == 0
+        assert batches.get_batch(con, batch_id).state == "preview"
+    with closing(get_conn(path)) as con, con:
+        con.execute("UPDATE [transaction] SET kind='estorno', revision=revision+1")
+    corrected = confirm(path, batch_id)
+    if source == "manual":
+        with closing(get_conn(path)) as con, write_tx(con):
+            batches.decide_row(
+                con,
+                batch_id,
+                2,
+                decision="duplicata",
+                transaction_id=1,
+                expected_revision=corrected.revision,
+            )
+    applied = commit(path, batch_id)
+    assert (applied.created_count, applied.linked_count) == (1, 1)
+    with closing(get_conn(path)) as con:
+        item = con.execute("SELECT * FROM [transaction] WHERE id=1").fetchone()
+        assert item["kind"] == "estorno" and item["source"] == source
+        assert item["category_id"] == 2 and item["category_source"] == "manual"
 
 
 def test_later_installment_does_not_merge_with_prior_number(path, monkeypatch):

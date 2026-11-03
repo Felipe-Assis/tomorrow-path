@@ -663,7 +663,7 @@ def decide_row(
         if batch["card_statement_json"]:
             statement = card_statement.load(batch)
             if statement.confirmed:
-                card_statement.validate_link(con, batch, transaction_id, statement)
+                card_statement.validate_link(con, batch, transaction_id, statement, row["kind"])
         effect = Effect.vincular
         if (
             row["fitid"] is not None

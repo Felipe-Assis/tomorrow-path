@@ -121,6 +121,7 @@ def validate_link(
     batch: sqlite3.Row,
     transaction_id: int,
     statement: CardStatementOut,
+    kind: str,
 ) -> sqlite3.Row:
     target = fetch_one(
         con, "SELECT * FROM [transaction] WHERE id=? AND voided_at IS NULL", transaction_id
@@ -141,6 +142,12 @@ def validate_link(
         raise api_error(
             409, "card_statement_link_conflict", "Uma duplicata está vinculada a pagamento."
         )
+    if target["kind"] != kind:
+        raise api_error(
+            409,
+            "card_statement_kind_conflict",
+            "Uma duplicata tem outro tipo de lançamento. Corrija o tipo antes de continuar.",
+        )
     return target
 
 
@@ -150,7 +157,7 @@ def validate_links(
     for row in con.execute(
         "SELECT * FROM import_row WHERE batch_id=? AND transaction_id IS NOT NULL", (batch["id"],)
     ).fetchall():
-        target = validate_link(con, batch, row["transaction_id"], statement)
+        target = validate_link(con, batch, row["transaction_id"], statement, row["kind"])
         candidate = next(
             (
                 item
@@ -284,7 +291,7 @@ def after_commit(con: sqlite3.Connection, batch_id: int) -> None:
         "SELECT * FROM import_row WHERE batch_id=? AND effect IN ('vincular','alterar')",
         (batch_id,),
     ).fetchall():
-        target = validate_link(con, batch, row["transaction_id"], statement)
+        target = validate_link(con, batch, row["transaction_id"], statement, row["kind"])
         if target["invoice_id"] is None:
             before = json.loads(row["before_json"] or "{}")
             before["invoice_id"] = None
