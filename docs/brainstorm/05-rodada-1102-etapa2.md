@@ -1,5 +1,7 @@
 # Brainstorm do fim da etapa 2 (rodada de 02/11/2026)
 
+> Correção de 03/11/2026: o dono confirmou que a fatura do cartão Inter chega apenas em PDF e forneceu uma amostra com texto extraível. A premissa do item 4 abaixo não vale para esse cartão. O leitor local dedicado passa a ser necessário; sua implementação não depende da I-3 com IA. Plano: `docs/superpowers/plans/2026-11-03-fatura-inter-pdf.md`.
+
 Tema: o que falta para o dono fazer a carga inicial real e o primeiro fechamento, e se a I-3 (PDF de banco com IA)
 vale a pena agora. Feito pelo orquestrador com `/product-management:brainstorm`, sem o dono na conversa. Fatos
 conferidos: a API de backup (`POST /api/backups`) existe e nenhuma tela a chama; Dinheiro › Contas muda a data de
