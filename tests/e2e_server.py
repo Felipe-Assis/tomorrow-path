@@ -41,6 +41,7 @@ def temp_directory(value: str) -> Path:
     }
     if (
         resolved_root in protected
+        or resolved_root == Path(resolved_root.anchor)
         or directory.resolve().parent != resolved_root
         or directory.is_symlink()
         or not re.fullmatch(r"e2e-[A-Za-z0-9][A-Za-z0-9_-]*", directory.name)

@@ -9,14 +9,19 @@ import pytest
 from tests import e2e_server
 
 
-def run_cleanup(root: str | None, directory: Path):
+def run_cleanup(root: str | None, directory: Path, *, validation_only=False):
     env = {**os.environ, "TOMORROW_PATH_E2E_DATA_DIR": str(directory)}
     env.pop("TOMORROW_PATH_E2E_TEMP_ROOT", None)
     if root is not None:
         env["TOMORROW_PATH_E2E_TEMP_ROOT"] = root
     cleanup = (e2e_server.ROOT / "frontend/e2e/cleanup.ts").as_uri()
+    script = (
+        f"import {{ tempDirectory }} from '{cleanup}'; tempDirectory();"
+        if validation_only
+        else f"import cleanup from '{cleanup}'; cleanup();"
+    )
     return subprocess.run(
-        ["node", "--input-type=module", "-e", f"import cleanup from '{cleanup}'; cleanup();"],
+        ["node", "--input-type=module", "-e", script],
         env=env,
         capture_output=True,
         text=True,
@@ -67,6 +72,19 @@ def test_explicit_root_accepts_only_its_direct_child(monkeypatch, tmp_path):
     monkeypatch.setenv("TOMORROW_PATH_E2E_TEMP_ROOT", str(tmp_path))
     directory = tmp_path / "e2e-p4"
     assert e2e_server.temp_directory(str(directory)) == directory.resolve()
+
+
+@pytest.mark.parametrize("validator", ["python", "node"])
+def test_rejects_temp_drive_root_without_mutating_it(monkeypatch, tmp_path, validator):
+    root = Path(tmp_path.anchor)
+    directory = root / "e2e-path-validation-missing-synthetic"
+    monkeypatch.setenv("TOMORROW_PATH_E2E_TEMP_ROOT", str(root))
+    if validator == "python":
+        with pytest.raises(ValueError, match="temporário inválido"):
+            e2e_server.temp_directory(str(directory))
+    else:
+        result = run_cleanup(str(root), directory, validation_only=True)
+        assert result.returncode != 0 and "inválido" in result.stderr
 
 
 @pytest.mark.parametrize("name", ["e2e-", "app.db", "e2e-p4/nested", "../e2e-escape", "."])

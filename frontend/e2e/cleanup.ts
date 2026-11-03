@@ -24,6 +24,7 @@ export function tempDirectory(): string {
   if (!directory || !path.isAbsolute(directory) || !path.isAbsolute(rootValue)
     || /^(\\\\|\/\/)/.test(rootValue) || /^(\\\\|\/\/)/.test(directory)
     || protectedRoots.has(resolved(root).toLowerCase())
+    || resolved(root).toLowerCase() === path.parse(resolved(root)).root.toLowerCase()
     || path.dirname(path.resolve(directory)) !== root
     || path.dirname(resolved(path.resolve(directory))) !== resolved(root)
     || (existsSync(directory) && lstatSync(directory).isSymbolicLink())
