@@ -13,8 +13,8 @@ const statement: CardStatement = {
 };
 const dates = { competence_month: "2026-10", closes_on: "2026-10-31" };
 const confirmed = { ...statement, ...dates, confirmed: true };
-const render = (data = statement, busy = false) => renderToStaticMarkup(h(MemoryRouter, null, h(FaturaResumo, {
-  statement: data, dates: { competence_month: data.competence_month ?? "", closes_on: data.closes_on ?? "" },
+const render = (data = statement, busy = false, editedDates?: typeof dates) => renderToStaticMarkup(h(MemoryRouter, null, h(FaturaResumo, {
+  statement: data, dates: editedDates ?? { competence_month: data.competence_month ?? "", closes_on: data.closes_on ?? "" },
   busy, newAmount: 10000, onChange: () => {}, onConfirm: () => {},
 })));
 
@@ -36,13 +36,15 @@ describe("conferência da fatura Inter", () => {
     expect(html).toContain('value=""');
     expect(html).toContain("Aguardando confirmação das datas");
     expect(html).toContain("Total do PDF");
-    expect(html).toContain("Total interpretado");
+    expect(html).toContain("Soma dos lançamentos lidos");
+    expect(html).toContain("mês em que esta fatura entra no orçamento");
+    expect(html).toContain("app do Inter");
     expect(html).toContain("Diferença");
     expect(html).toContain("Montante novo a importar");
     expect(html).toContain("125,00");
     expect(html).toContain("100,00");
     expect(html).toContain("83,00");
-    expect(html).toContain("não cria receita nem transferência");
+    expect(html).toContain("Esse pagamento é da fatura anterior e não entra nesta importação");
     expect(html).not.toContain("Fatura conciliada");
   });
   it("retoma confirmação e vínculo persistidos e impede reconfirmar enquanto ocupado", () => {
@@ -51,13 +53,16 @@ describe("conferência da fatura Inter", () => {
     expect(html).toContain('value="2026-10-31"');
     expect(html).toContain("Datas confirmadas");
     expect(html).toContain('/dinheiro/faturas/42');
-    expect(html).toContain('disabled=""');
+    expect(html).toContain('type="submit" class="button button--secondary" aria-disabled="true"');
+  });
+  it("explica a reconfirmação depois de editar datas persistidas", () => {
+    expect(render(confirmed, false, { ...dates, closes_on: "2026-10-30" })).toContain("Datas alteradas. Confirme de novo para importar.");
   });
   it("divergência não apresenta o PDF como conferido", () => {
     const html = render({ ...statement, difference_cents: -100 });
     expect(html).toContain("Não foi possível conferir esta fatura");
     expect(html).not.toContain("Total do PDF confere");
-    expect(html).toContain('disabled=""');
+    expect(html).toContain('aria-disabled="true"');
   });
   it("não mostra link quando o campo opcional da fatura está ausente", () => {
     const html = render({ ...statement, invoice_id: undefined });
@@ -66,6 +71,11 @@ describe("conferência da fatura Inter", () => {
 });
 
 describe("falhas do PDF", () => {
+  it("oferece recuperação para divergência e usa linguagem simples", () => {
+    expect(pdfFailure("total_divergente")).toContain("Baixe o PDF de novo no Inter e envie outra vez");
+    expect(pdfFailure("pdf_invalid")).toContain("Não foi possível abrir este PDF");
+    expect(pdfFailure("pdf_layout_unknown")).not.toMatch(/layout|leitor/i);
+  });
   it.each(["pdf_invalid", "pdf_password_required", "pdf_no_text", "pdf_layout_unknown", "total_divergente"])("explica %s sem sugerir CSV ou afirmar ausência de temporários", (code) => {
     const message = pdfFailure(code);
     expect(message).toContain("Nenhum lançamento foi importado");

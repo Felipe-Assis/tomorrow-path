@@ -35,7 +35,7 @@ export default function Parcelas({ month, closed, state, installments, purchases
         </div>
         <div className="money-list__side">
           <b className="money-list__value">{money(item.obligation_cents)}</b>
-          {!closed && <Button aria-label={`Editar a compra ${purchase.description}`} onClick={() => setEditing(purchase)}>Editar compra</Button>}
+          {!closed && <Button aria-label={`Editar compra ${purchase.description}`} onClick={() => setEditing(purchase)}>Editar compra</Button>}
         </div>
       </li>;
     })}</ul> : <p>Nenhuma compra parcelada nesta fatura.</p>}

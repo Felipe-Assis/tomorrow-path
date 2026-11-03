@@ -54,13 +54,16 @@ export default function Upload({ destinations, connected }: { destinations: Dest
     {opened && (!connected ? <p role="status">Sem conexão com o PC.</p> : !destinations.length ? <p>Crie uma conta no PC antes de enviar o arquivo.</p> : <form className="mobile__form" onSubmit={send}>
       <label className="quick-capture__field">Conta<select value={account} required disabled={busy} onChange={e => setAccount(e.target.value)}><option value="">Escolha a conta</option>{available.map(d => <option key={d.id} value={d.id}>{d.name} · {d.currency}</option>)}</select></label>
       <label className="quick-capture__field">Formato<select value={source} disabled={busy} onChange={e => {
-        setSource(e.target.value); setAccount(""); setFile(null); setBatch(null); setJobId(null); setNotice("");
+        const next = e.target.value;
+        setSource(next);
+        if (next === "pdf" && !destinations.some(item => String(item.id) === account && item.kind === "cartao" && item.currency === "BRL")) setAccount("");
+        setFile(null); setBatch(null); setJobId(null); setNotice("");
         if (fileInput.current) fileInput.current.value = "";
       }}>
         <option value="ofx">Extrato OFX</option><option value="pdf">Fatura Inter em PDF</option><option value="drivewealth">PDF DriveWealth</option><option value="b3">Planilha B3</option><option value="okx">CSV OKX</option>
       </select></label>
       {source === "pdf" && <p>{available.length ? "Escolha o cartão em reais. As datas e os lançamentos serão conferidos no PC." : "Cadastre uma conta de cartão em reais no PC para enviar a fatura Inter."}</p>}
-      <p>Planilhas e CSV: mapeie no PC, em Mês › Importação.</p>
+      {source !== "pdf" && source !== "drivewealth" && <p>Planilhas e CSV: mapeie no PC, em Mês › Importação.</p>}
       {source === "b3" && <label className="quick-capture__field">Mês<input type="month" value={month} required onChange={e => setMonth(e.target.value)} /></label>}
       <label className="quick-capture__field">Arquivo<input ref={fileInput} type="file" disabled={busy} accept={source === "pdf" || source === "drivewealth" ? ".pdf" : ".ofx,.csv,.xlsx"} onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
       <Button type="submit" disabled={busy || !file || !destination}>{busy ? "Enviando arquivo…" : "Ver a prévia"}</Button>

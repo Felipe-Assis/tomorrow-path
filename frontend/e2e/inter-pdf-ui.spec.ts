@@ -16,10 +16,12 @@ async function setup(page: Page, failure: string | null = null) {
   let reading = false;
   let conflict = false;
   let commitConflict = false;
+  let commitWait: Promise<void> | null = null;
+  let releaseCommit = () => {};
   let batch = {
     id: 88, account_id: 2, format: "pdf", display_name: "fatura.PDF", state: "preview", revision: 1,
     row_count: 1, pending_count: 0, sum_cents: -12500, created_count: 0, linked_count: 0,
-    historical: false, cutoff_on: null, uncategorized_count: 1, before_opening_count: 0,
+    historical: false, cutoff_on: null, uncategorized_count: 1, before_opening_count: 1, first_row_on: "2024-02-05",
     card_statement: {
       bank: "inter", competence_month: null as string | null, closes_on: null as string | null, due_on: "2026-11-10",
       informed_total_cents: 12500, parsed_total_cents: 12500, difference_cents: 0,
@@ -55,6 +57,7 @@ async function setup(page: Page, failure: string | null = null) {
       return route.fulfill({ json: rows[0] });
     }
     if (path === "/api/imports/88/commit") {
+      if (commitWait) await commitWait;
       if (commitConflict) return route.fulfill({ status: 409, json: { code: "invoice_changed", message: "A fatura foi alterada. Confirme as datas novamente." } });
       batch = { ...batch, state: "committed", created_count: 1, revision: batch.revision + 1, card_statement: { ...batch.card_statement, invoice_id: 42, invoice_revision: 1 } };
       return route.fulfill({ json: batch });
@@ -65,6 +68,8 @@ async function setup(page: Page, failure: string | null = null) {
     return route.fulfill({ json: {} });
   });
   return { calls, setReading: (value: boolean) => { reading = value; }, setConflict: (value: boolean) => { conflict = value; },
+    holdCommit: () => { commitWait = new Promise<void>(resolve => { releaseCommit = resolve; }); },
+    releaseCommit: () => releaseCommit(),
     setCommitConflict: (value: boolean) => { commitConflict = value; },
     duplicate: () => {
       batch.pending_count = 1; rows[0].decision = "revisar";
@@ -87,6 +92,8 @@ test("PDF vai direto, exige datas, retoma e abre fatura da competência confirma
   expect(mock.calls.some(call => call.path.includes("/inspect"))).toBe(false);
   expect(mock.calls.some(call => call.path.includes("format=pdf") && call.path.includes("account_id=2"))).toBe(true);
   await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("");
+  await expect(page.locator("#import-next")).toHaveText("Falta confirmar as datas da fatura.");
+  await expect(page.locator(".import-row__date")).toHaveText("05/02/2024");
   await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeDisabled();
   await page.getByLabel("Competência", { exact: true }).fill("2026-10");
   await page.getByLabel("Fechamento", { exact: true }).fill("2026-10-31");
@@ -95,7 +102,10 @@ test("PDF vai direto, exige datas, retoma e abre fatura da competência confirma
   await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeEnabled();
   expect(mock.calls.find(call => call.method === "PATCH")?.body).toEqual({ expected_revision: 1, competence_month: "2026-10", closes_on: "2026-10-31" });
   await expect(page.locator("#statement-title")).toBeFocused();
+  await expect(page.locator("#import-next")).toHaveText("1 lançamento pronto para importar.");
+  await expect(page.getByText("As compras entram em outubro de 2026, em Cartão sintético.", { exact: true })).toBeVisible();
   await page.getByLabel("Fechamento", { exact: true }).fill("2026-10-30");
+  await expect(page.getByText("Datas alteradas. Confirme de novo para importar.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeDisabled();
   await page.reload();
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
@@ -107,10 +117,21 @@ test("PDF vai direto, exige datas, retoma e abre fatura da competência confirma
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`fatura-${theme}.png`), fullPage: true });
   }
-  await page.getByRole("button", { name: "Importar 1 lançamento", exact: true }).click();
+  mock.holdCommit();
+  const importButton = page.getByRole("button", { name: "Importar 1 lançamento", exact: true });
+  await importButton.focus();
+  await importButton.press("Enter");
+  const importing = page.getByRole("button", { name: "Importando…", exact: true });
+  await expect(importing).toBeFocused();
+  await expect(importing).toHaveAttribute("aria-disabled", "true");
+  await importing.press("Enter");
+  expect(mock.calls.filter(call => call.path.endsWith("/commit"))).toHaveLength(1);
+  mock.releaseCommit();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 lançamento importado em outubro.");
   await expect(page.getByRole("link", { name: "Revisar fatura", exact: true }).first()).toHaveAttribute("href", "/dinheiro/faturas/42");
   expect(mock.calls.find(call => call.path.endsWith("/commit"))?.body).toEqual({ expected_revision: 2 });
+  await expect(page.getByText(/O saldo de abertura já/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Mover a abertura/ })).toHaveCount(0);
 });
 
 test("leitura em curso e descarte não liberam commit", async ({ page }) => {
@@ -125,6 +146,37 @@ test("leitura em curso e descarte não liberam commit", async ({ page }) => {
   expect(mock.calls.some(call => call.path.endsWith("/commit"))).toBe(false);
 });
 
+test("histórico aponta datas pendentes e confirmação bloqueada continua no teclado", async ({ page }) => {
+  const mock = await setup(page);
+  await upload(page);
+  await page.reload();
+  await expect(page.locator(".import-batches")).toContainText("Falta confirmar as datas da fatura.");
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await page.getByLabel("Fechamento", { exact: true }).focus();
+  const confirm = page.getByRole("button", { name: "Confirmar datas da fatura", exact: true });
+  // O controle nativo de data tem segmentos de teclado diferentes no desktop e no celular.
+  for (let tab = 0; tab < 5 && !await confirm.evaluate(element => element === document.activeElement); tab++) await page.keyboard.press("Tab");
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toHaveAttribute("aria-disabled", "true");
+  await confirm.press("Enter");
+  expect(mock.calls.some(call => call.method === "PATCH")).toBe(false);
+  await page.getByRole("button", { name: "Importar 1 lançamento", exact: true }).press("Enter");
+  expect(mock.calls.some(call => call.path.endsWith("/commit"))).toBe(false);
+});
+
+test("erro de validação de datas fica no resumo e recebe foco", async ({ page }) => {
+  await setup(page);
+  await upload(page);
+  await page.route("**/api/imports/88/card-statement", route => route.fulfill({ status: 422, json: { code: "invoice_dates", message: "Confira a competência e o fechamento da fatura." } }));
+  await page.getByLabel("Competência", { exact: true }).fill("2026-10");
+  await page.getByLabel("Fechamento", { exact: true }).fill("2026-10-31");
+  await page.getByRole("button", { name: "Confirmar datas da fatura", exact: true }).click();
+  await expect(page.locator(".statement-summary #statement-error")).toBeFocused();
+  await expect(page.locator("#statement-error")).toContainText("Confira a competência e o fechamento da fatura.");
+  await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeDisabled();
+});
+
 test("conflito na confirmação mantém dados e oferece atualizar a prévia", async ({ page }) => {
   const mock = await setup(page);
   await upload(page);
@@ -133,11 +185,18 @@ test("conflito na confirmação mantém dados e oferece atualizar a prévia", as
   mock.setConflict(true);
   await page.getByRole("button", { name: "Confirmar datas da fatura", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("A fatura foi alterada");
+  await expect(page.locator("#statement-error")).toBeFocused();
+  await expect(page.locator(".statement-summary #statement-error")).toBeVisible();
+  const alertBox = await page.locator("#statement-error").boundingBox();
+  expect(alertBox && alertBox.y >= 0 && alertBox.y < page.viewportSize()!.height).toBeTruthy();
   await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeDisabled();
   await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("2026-10");
   mock.setConflict(false);
   await page.getByRole("button", { name: "Atualizar prévia", exact: true }).click();
-  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("2026-10");
+  await expect(page.getByLabel("Fechamento", { exact: true })).toHaveValue("2026-10-31");
+  await page.getByRole("button", { name: "Confirmar datas da fatura", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeEnabled();
 });
 
 test("confirmação relê duplicatas e só decisão explícita libera o commit", async ({ page }) => {
@@ -148,6 +207,7 @@ test("confirmação relê duplicatas e só decisão explícita libera o commit",
   mock.duplicate();
   await page.getByRole("button", { name: "Confirmar datas da fatura", exact: true }).click();
   await expect(page.getByRole("button", { name: /Importar \d+ lançamento/ })).toHaveCount(0);
+  await expect(page.getByText("Já existe: 05/02/2024", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "É o mesmo lançamento", exact: true }).click();
   await page.getByRole("button", { name: "Importar 0 lançamentos", exact: true }).click();
   expect(mock.calls.find(call => call.path.endsWith("/rows/1"))?.body).toEqual({ expected_revision: 2, decision: "duplicata", transaction_id: 7 });
@@ -184,7 +244,10 @@ test("celular envia PDF bancário, filtra cartão e aguarda leitura no PC", asyn
   mock.setReading(true);
   await page.goto("/m/hoje");
   await page.getByRole("button", { name: "Enviar arquivo", exact: true }).click();
+  await page.getByRole("combobox", { name: "Conta", exact: true }).selectOption("2");
   await page.getByRole("combobox", { name: "Formato", exact: true }).selectOption("pdf");
+  await expect(page.getByRole("combobox", { name: "Conta", exact: true })).toHaveValue("2");
+  await expect(page.getByText("Planilhas e CSV: mapeie no PC, em Mês › Importação.", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Conta", exact: true }).locator("option")).toHaveText(["Escolha a conta", "Cartão sintético · BRL"]);
   await page.getByRole("combobox", { name: "Conta", exact: true }).selectOption("2");
   await page.getByLabel("Arquivo", { exact: true }).setInputFiles(pdf);

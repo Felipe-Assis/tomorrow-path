@@ -183,7 +183,7 @@ test("mês fechado: a tela diz que está fechado e não oferece mudança", async
   await expect(next.getByRole("heading", { level: 2 })).toHaveText(`${Name} está fechado`);
   await expect(next).toContainText("Reabra o mês no Fechamento para mudar a fatura.");
   await expect(next).toContainText("Sem conciliar");
-  for (const name of ["Conciliar fatura", "Editar fatura", "Informar o total", /^Editar a compra/]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  for (const name of ["Conciliar fatura", "Editar fatura", "Informar o total", /^Editar compra/]) await expect(page.getByRole("button", { name })).toHaveCount(0);
   await expect(next.getByRole("link", { name: "Voltar ao fechamento" })).toHaveAttribute("href", `/mes/${data.month}/fechamento`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -402,7 +402,7 @@ test("edita uma compra parcelada da fatura", async ({ page }, info) => {
   await expect(page.getByRole("table")).toContainText("Parcela 2 de 10");
   const list = page.getByRole("region", { name: "Compras parceladas" });
   await expect(list).toContainText(nb(`Parcela 2 de 10 · lançada · total R$ 1.579,00`));
-  await press(info, page.getByRole("button", { name: `Editar a compra LOJA PARCELADA ${data.tag}` }));
+  await press(info, page.getByRole("button", { name: `Editar compra LOJA PARCELADA ${data.tag}` }));
   const sheet = page.getByRole("dialog", { name: `Editar LOJA PARCELADA ${data.tag}` });
   await sheet.getByLabel("Número de parcelas").fill("0");
   await press(info, sheet.getByRole("button", { name: "Salvar compra" }));
@@ -418,7 +418,7 @@ test("edita uma compra parcelada da fatura", async ({ page }, info) => {
   await expect(page.getByRole("table")).toContainText("Parcela 2 de 12");
 
   // Apagar o total e o mês da primeira parcela que existiam manda null, não some do PATCH.
-  await press(info, page.getByRole("button", { name: `Editar a compra LOJA PARCELADA ${data.tag}` }));
+  await press(info, page.getByRole("button", { name: `Editar compra LOJA PARCELADA ${data.tag}` }));
   await sheet.getByLabel("Valor total").fill("");
   await sheet.getByLabel("Mês da primeira parcela").fill("");
   await press(info, sheet.getByRole("button", { name: "Salvar compra" }));

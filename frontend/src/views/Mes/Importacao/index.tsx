@@ -41,7 +41,7 @@ const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0
 const todayText = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const PAGE = 500;
-const candidateText = (item: Candidate) => `${shortDate(item.posted_on)} · ${item.description_original} · ${signedMoney(item.amount_cents, item.kind)}`;
+const candidateText = (item: Candidate, pdf: boolean) => `${(pdf ? fullDate : shortDate)(item.posted_on)} · ${item.description_original} · ${signedMoney(item.amount_cents, item.kind)}`;
 
 /** Erros da inspeção (422 com o código do leitor) que pedem uma ação diferente da mensagem genérica. */
 const INSPECT_FAILURE: Record<string, string> = {
@@ -69,9 +69,9 @@ async function waitJob(id: number) {
   throw new ApiError(0, "job_timeout", "A leitura está demorando. Veja a prévia em Últimas importações daqui a pouco.");
 }
 
-function RowLine({ row }: { row: Row }) {
+function RowLine({ row, pdf }: { row: Row; pdf: boolean }) {
   const kind = row.kind ?? (row.amount_cents < 0 ? "despesa" : "receita");
-  return <><span className="import-row__date">{shortDate(row.posted_on)}</span>
+  return <><span className="import-row__date">{(pdf ? fullDate : shortDate)(row.posted_on)}</span>
     <span className="import-row__text">{row.description_original}</span>
     <span className="import-row__amount tabular-nums">{signedMoney(row.amount_cents, kind)}</span></>;
 }
@@ -89,6 +89,7 @@ export default function Importacao({ month }: { month: string }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [statementDates, setStatementDates] = useState<StatementDates>({ competence_month: "", closes_on: "" });
   const [statementConflict, setStatementConflict] = useState(false);
+  const [statementError, setStatementError] = useState("");
   const [done, setDone] = useState<Batch | null>(null);
   const [chosen, setChosen] = useState<Record<number, number>>({});
   const [unchosen, setUnchosen] = useState<number | null>(null);
@@ -140,15 +141,17 @@ export default function Importacao({ month }: { month: string }) {
     element.focus();
   }, [focusTarget]);
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, datesError = false) {
     if (busyRef.current) return;
-    busyRef.current = true; setBusy(true); setError("");
+    busyRef.current = true; setBusy(true); setError(""); setStatementError("");
     try { await action(); }
     catch (failure) {
       if (failure instanceof ApiError && failure.status === 409 && statement) setStatementConflict(true);
-      setError(failure instanceof ApiError
+      const message = failure instanceof ApiError
         ? failure.code.startsWith("pdf_") || failure.code === "total_divergente" ? pdfFailure(failure.code) : failure.message
-        : "Não foi possível concluir. Tente de novo.");
+        : "Não foi possível concluir. Tente de novo.";
+      if (datesError) { setStatementError(message); focusOn("statement-error"); }
+      else setError(message);
     }
     finally { busyRef.current = false; setBusy(false); }
   }
@@ -172,7 +175,10 @@ export default function Importacao({ month }: { month: string }) {
     }
     focusOn(focus);
     setDone(null); setChosen({}); setUnchosen(null); setMapping(null); setPreview({ ...data, rows });
-    setStatementDates({ competence_month: data.batch.card_statement?.competence_month ?? "", closes_on: data.batch.card_statement?.closes_on ?? "" });
+    setStatementDates((current) => ({
+      competence_month: data.batch.card_statement?.competence_month ?? (batch?.id === batchId ? current.competence_month : ""),
+      closes_on: data.batch.card_statement?.closes_on ?? (batch?.id === batchId ? current.closes_on : ""),
+    }));
     if (batch?.id !== batchId) setStatementConflict(false);
     setHistorical((current) => current || data.batch.historical || data.batch.cutoff_on !== null);
   }
@@ -253,19 +259,24 @@ export default function Importacao({ month }: { month: string }) {
       setPreview((current) => current && { ...current, batch: head.batch, rows: current.rows.map((item) => (item.row_number === saved.row_number ? saved : item)) });
     });
   }
-  const commit = () => run(async () => {
-    if (toCheck || !statementAllowed) return;
-    const result = await postJson<Batch>(`/api/imports/${batch!.id}/commit`, { expected_revision: batch!.revision, ...(tabular ? { historical } : {}) });
-    focusOn("h1");
-    setPreview(null); setFile(null); setSheet(null); setStatus(""); setDoneStatus(""); setDone(result);
-    await refreshAll();
-  });
-  const confirmStatement = () => run(async () => {
-    await patchJson<Batch>(`/api/imports/${batch!.id}/card-statement`, { expected_revision: batch!.revision, ...statementDates });
-    await load(batch!.id, "statement-title");
-    setStatementConflict(false);
-    await refreshAll();
-  });
+  const commit = () => {
+    if (busyRef.current || toCheck || !statementAllowed) return;
+    return run(async () => {
+      const result = await postJson<Batch>(`/api/imports/${batch!.id}/commit`, { expected_revision: batch!.revision, ...(tabular ? { historical } : {}) });
+      focusOn("h1");
+      setPreview(null); setFile(null); setSheet(null); setStatus(""); setDoneStatus(""); setDone(result);
+      await refreshAll();
+    });
+  };
+  const confirmStatement = () => {
+    if (busyRef.current || !statement || statement.difference_cents !== 0 || !statementDates.competence_month || !statementDates.closes_on) return;
+    return run(async () => {
+      await patchJson<Batch>(`/api/imports/${batch!.id}/card-statement`, { expected_revision: batch!.revision, ...statementDates });
+      await load(batch!.id, "statement-title");
+      setStatementConflict(false);
+      await refreshAll();
+    }, true);
+  };
   const discard = () => run(async () => {
     await del(`/api/imports/${batch!.id}/preview`);
     focusOn("h1");
@@ -323,7 +334,7 @@ export default function Importacao({ month }: { month: string }) {
         <div className="next-step__body"><h2 id="import-done" className="next-step__title">{done.card_statement ? "Revisar os itens da fatura" : `Revisar e fechar ${monthLabel(parseMonth(doneMonth)!).name}`}</h2>
           <p className="next-step__meta">{plural(done.created_count, "lançamento novo entra", "lançamentos novos entram")} para revisar {done.card_statement ? "na fatura" : "no Fechamento"}{done.linked_count ? `; ${plural(done.linked_count, "já estava", "já estavam")} no TomorrowPath` : ""}.</p>
           {done.historical && <p className="next-step__meta">{`Histórico: ${plural(done.reviewed_count, "lançamento entrou revisado", "lançamentos entraram revisados")} e ${plural(done.unreviewed_count, "ficou", "ficaram")} para revisar.`}</p>}
-          {doneAccount && done.before_opening_count > 0 && done.first_row_on && !doneStatus && <>
+          {!done.card_statement && doneAccount && done.before_opening_count > 0 && done.first_row_on && !doneStatus && <>
             <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(done.before_opening_count, "lançamento é", "lançamentos são")} de antes da abertura de ${doneAccount.name}, em ${fullDate(doneAccount.opening_date)}. O saldo de abertura já ${done.before_opening_count === 1 ? "o inclui" : "os inclui"}: mova a abertura para o saldo da conta continuar o mesmo.`}</p>
             <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) setMoving(true); }}>{`Mover a abertura para ${fullDate(done.first_row_on)}`}</Button></div>
           </>}
@@ -351,7 +362,7 @@ export default function Importacao({ month }: { month: string }) {
           <div className="field"><label className="field__label" htmlFor="bank-file">Arquivo do banco</label>
             <input id="bank-file" disabled={busy} name="file" className="field__control" type="file" accept=".ofx,.csv,.xlsx,.xls,.pdf" aria-invalid={Boolean(errors.file) || undefined}
               aria-describedby={errors.file ? "bank-file-error" : "bank-file-hint"} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-            <p id="bank-file-hint" className="field__hint">OFX, CSV ou planilha XLSX do banco. Fatura Inter: PDF no layout aceito.</p>
+            <p id="bank-file-hint" className="field__hint">OFX, CSV ou planilha XLSX do banco. Para a fatura do cartão Inter, envie o PDF baixado no app ou site do Inter. Alguns formatos de fatura ainda não são reconhecidos.</p>
             <FieldError id="bank-file-error" message={errors.file} /></div>
           <p className="money-note">Nenhum lançamento é importado antes de você conferir e confirmar a prévia.</p>
           {status && <p className="money-note" role="status">{status}</p>}
@@ -381,6 +392,7 @@ export default function Importacao({ month }: { month: string }) {
       </>}
       {preview && batch && <>
         {statement && <FaturaResumo statement={statement} dates={statementDates} busy={busy} needsConfirmation={statementConflict}
+          error={statementError} onRefresh={() => void run(() => load(batch.id))}
           newAmount={preview.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").reduce((sum, row) => sum - row.amount_cents, 0)}
           onChange={setStatementDates} onConfirm={() => void confirmStatement()} />}
         {tabular && <section className="stage" aria-label="Tipo de importação"><div className="stage__frame import-kind">
@@ -396,17 +408,17 @@ export default function Importacao({ month }: { month: string }) {
         </div></section>}
         <section className="stage" aria-label="Prévia do arquivo"><div className="stage__frame import-preview">
           {(toCheck > 0 || already > 0) && <p className="import-preview__counts">{batch.row_count > toCheck && <span>{plural(batch.row_count - toCheck, "lido", "lidos")}</span>}{toCheck > 0 && <span>{toCheck} para conferir</span>}{already > 0 && <span>{already} já {already === 1 ? "estava" : "estavam"} no TomorrowPath</span>}</p>}
-          {checking.length > 0 && <ul className="import-rows">{checking.map((row) => <li key={row.row_number} className="import-row import-row--check">
-            <RowLine row={row} />
+          {checking.length > 0 && <ul className="import-rows">{checking.map((row) => <li key={row.row_number} className={`import-row import-row--check${batch.format === "pdf" ? " import-row--pdf" : ""}`}>
+            <RowLine row={row} pdf={batch.format === "pdf"} />
             <Pill tone="attention" icon="i-atencao">Para conferir</Pill>
             <p className="import-row__note">{row.decision === "conflito" ? "O banco repetiu o código deste lançamento com outro conteúdo." : "Parece com um lançamento que já está no TomorrowPath."}</p>
-            {row.candidates.length === 1 && <p className="import-row__match tabular-nums">Já existe: {candidateText(row.candidates[0])}</p>}
+            {row.candidates.length === 1 && <p className="import-row__match tabular-nums">Já existe: {candidateText(row.candidates[0], batch.format === "pdf")}</p>}
             {row.candidates.length > 1 && <fieldset className="import-row__match" aria-describedby={unchosen === row.row_number ? `match-error-${row.row_number}` : undefined}>
               <legend>Qual lançamento é o mesmo?</legend>
               {row.candidates.map((item) => <label key={item.transaction_id} className="import-row__choice tabular-nums">
                 <input type="radio" name={`match-${row.row_number}`} checked={chosen[row.row_number] === item.transaction_id}
                   onChange={() => { setChosen((previous) => ({ ...previous, [row.row_number]: item.transaction_id })); setUnchosen(null); }} />
-                {candidateText(item)}
+                {candidateText(item, batch.format === "pdf")}
               </label>)}
               <FieldError id={`match-error-${row.row_number}`} message={unchosen === row.row_number ? "Escolha qual lançamento é o mesmo." : undefined} />
             </fieldset>}
@@ -417,8 +429,8 @@ export default function Importacao({ month }: { month: string }) {
           </li>)}</ul>}
           {read.length > 0 && <details className="fold import-read" open={checking.length === 0 || undefined}>
             <summary><Icon name="i-chevron" />{plural(read.length, "lançamento lido", "lançamentos lidos")}</summary>
-            <ul className="import-rows">{read.map((row) => <li key={row.row_number} className="import-row">
-              <RowLine row={row} />
+            <ul className="import-rows">{read.map((row) => <li key={row.row_number} className={`import-row${batch.format === "pdf" ? " import-row--pdf" : ""}`}>
+              <RowLine row={row} pdf={batch.format === "pdf"} />
               <span className="import-row__state">{row.decision === "duplicata" ? "Já estava" : "Lido"}</span>
             </li>)}</ul>
           </details>}
@@ -426,14 +438,18 @@ export default function Importacao({ month }: { month: string }) {
         </div></section>
         <section className="next-step" aria-labelledby="import-next">
           <div className="next-step__body">
-            <h2 id="import-next" className="next-step__title">{toCheck ? `Falta conferir ${plural(toCheck, "valor", "valores")}.` : `${plural(batch.row_count, "lançamento conferido", "lançamentos conferidos")}.`}</h2>
+            <h2 id="import-next" className="next-step__title">{batch.format === "pdf" && !statementAllowed
+              ? statement?.difference_cents !== 0 ? "Não foi possível conferir esta fatura." : "Falta confirmar as datas da fatura."
+              : toCheck ? `Falta conferir ${plural(toCheck, "valor", "valores")}.`
+              : batch.format === "pdf" ? `${plural(batch.row_count, "lançamento pronto", "lançamentos prontos")} para importar.`
+              : `${plural(batch.row_count, "lançamento conferido", "lançamentos conferidos")}.`}</h2>
             <p className="next-step__meta">{batch.format === "pdf"
-              ? statementAllowed ? `As compras entram na competência confirmada da fatura, em ${nameOf(batch.account_id)}.` : "Confirme a competência e o fechamento da fatura antes de importar."
+              ? statementAllowed ? `As compras entram em ${monthLabel(parseMonth(statement!.competence_month!)!).full}, em ${nameOf(batch.account_id)}.` : statement?.difference_cents !== 0 ? pdfFailure("total_divergente") : "Confirme a competência e o fechamento da fatura antes de importar."
               : `Cada lançamento entra no mês da própria data, em ${nameOf(batch.account_id)}.`}</p>
             {notice}
           </div>
           <div className="next-step__actions">
-            {!toCheck && <Button variant="primary" disabled={busy || !statementAllowed} onClick={() => void commit()}>{busy ? "Importando…" : `Importar ${plural(toCreate, "lançamento", "lançamentos")}`}</Button>}
+            {!toCheck && <Button variant="primary" aria-disabled={busy || !statementAllowed || undefined} onClick={() => void commit()}>{busy ? "Importando…" : `Importar ${plural(toCreate, "lançamento", "lançamentos")}`}</Button>}
             <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => void discard()}>Descartar prévia</Button>
           </div>
         </section>
@@ -446,7 +462,7 @@ export default function Importacao({ month }: { month: string }) {
         <ButtonLink to="/dinheiro/importar">Importar investimentos</ButtonLink>
       </section>
     </div>
-    {moving && done?.first_row_on && doneAccount && <MoverAbertura account={doneAccount} date={done.first_row_on} onClose={() => setMoving(false)} onMoved={moved} />}
+    {moving && !done?.card_statement && done?.first_row_on && doneAccount && <MoverAbertura account={doneAccount} date={done.first_row_on} onClose={() => setMoving(false)} onMoved={moved} />}
     {creating && <NovaConta today={todayText()} onClose={() => setCreating(false)} onCreated={(created) => {
       setAccountId(String(created.id));
       void client.invalidateQueries({ queryKey: ["money", "accounts"] });

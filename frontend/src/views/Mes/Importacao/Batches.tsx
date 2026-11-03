@@ -81,6 +81,7 @@ export default function Batches({ accounts, openId, onOpen }: { accounts: Accoun
         <span className="money-note">{name(batch.account_id)} · {batch.state === "committed" && batch.committed_at
           ? `importado em ${shortDate(localDate(batch.committed_at))} · ${plural(batch.created_count, "lançamento novo", "lançamentos novos")}`
           : batch.state === "preview" ? plural(batch.row_count, "linha lida", "linhas lidas") : `${plural(batch.row_count, "linha", "linhas")}`}</span>
+        {batch.state === "preview" && batch.card_statement && !batch.card_statement.confirmed && <span className="money-note">Falta confirmar as datas da fatura.</span>}
       </div>
       {batch.state === "undone" && <Pill tone="neutral" icon="i-estorno">Desfeita</Pill>}
       {batch.state === "failed" && <Pill tone="attention" icon="i-atencao">Não foi lida</Pill>}
