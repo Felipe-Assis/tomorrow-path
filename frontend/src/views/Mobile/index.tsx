@@ -50,6 +50,8 @@ export default function Mobile() {
   const [error, setError] = useState("");
   const [denied, setDenied] = useState(false);
   const busy = useRef(false);
+  // Pedido que chegou durante um envio: roda de novo ao terminar, para não esperar o ciclo de 15 s.
+  const again = useRef(false);
   const marking = useRef(false);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const habitsHeading = useRef<HTMLHeadingElement>(null);
@@ -59,7 +61,7 @@ export default function Mobile() {
     setRefused(await rejected());
   }
   async function refresh() {
-    if (busy.current) return;
+    if (busy.current) { again.current = true; return; }
     busy.current = true;
     try {
       await readQueue();
@@ -82,7 +84,10 @@ export default function Mobile() {
       if (sent.results.length) await today.refetch();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Não foi possível ler ou enviar a fila. Tente de novo.");
-    } finally { busy.current = false; }
+    } finally {
+      busy.current = false;
+      if (again.current) { again.current = false; void refresh(); }
+    }
   }
   useEffect(() => {
     void refresh();

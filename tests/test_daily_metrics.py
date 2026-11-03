@@ -186,13 +186,47 @@ def test_exportacao_completa_inclui_a_tabela(client, folder, db_path):
     assert b"passos" in zipped.read("daily_metric.csv")
 
 
+def log_text(records):
+    # Só mensagem e argumentos: created, msecs e relativeCreated podem conter qualquer número.
+    return " ".join(f"{r.getMessage()} {r.args}" for r in records)
+
+
+def assert_log_sem_valores(records):
+    text = log_text(records)
+    assert "12000" not in text
+    assert "8000" not in text
+
+
+def make_record(**fields):
+    base = {"name": "t", "levelno": logging.INFO, "pathname": "x", "lineno": 1}
+    return logging.makeLogRecord({**base, **fields})
+
+
+def test_log_ignora_campos_de_tempo():
+    quiet = make_record(msg="leitura ok", relativeCreated=12000.5, msecs=8000.1, created=18000.0)
+    assert_log_sem_valores([quiet])
+
+
+def test_log_com_valor_so_na_mensagem_falha_a_checagem():
+    leaky = make_record(msg="passos 12000")
+    assert not leaky.args
+    with pytest.raises(AssertionError):
+        assert_log_sem_valores([leaky])
+
+
+def test_log_com_valor_so_nos_args_falha_a_checagem():
+    # Os args não entram na mensagem (sem %s): getMessage() não traz o valor.
+    leaky = make_record(msg="leitura ok", args={"passos": 12000})
+    assert "12000" not in leaky.getMessage()
+    with pytest.raises(AssertionError):
+        assert_log_sem_valores([leaky])
+
+
 def test_log_da_leitura_nao_traz_valores(client, folder, caplog):
     caplog.set_level(logging.DEBUG)
     configure(client, folder, enabled=True)
     read(client)
-    text = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
-    assert "12000" not in text
-    assert "8000" not in text
+    assert_log_sem_valores(caplog.records)
 
 
 def test_fichas_do_mcp_nao_trazem_passos_nem_frequencia(client, folder, db_path):

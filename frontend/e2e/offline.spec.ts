@@ -205,6 +205,161 @@ test("celular offline: colar 5 linhas enfileira 5 tarefas e sincroniza cada uma 
   expect(syncs.filter(n => n > 0)).toEqual([5]);
 });
 
+async function pasteLines(page: import("@playwright/test").Page, lines: string[]) {
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const field = dialog.getByLabel("Tarefa", { exact: true });
+  await field.focus();
+  await field.evaluate((element, value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", value);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, lines.join("\n"));
+  return dialog;
+}
+
+async function titlesWith(request: import("@playwright/test").APIRequestContext, tag: string) {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const body = await (await request.get(`/api/time/tasks?limit=100&state=aberta&planned_on=${day}`)).json();
+  return (body.items as { title: string }[]).map(t => t.title).filter(t => t.endsWith(tag)).sort();
+}
+
+test("celular online: o que entra na fila durante um envio não espera o ciclo de 15 s (FX-2)", async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const tag = "FX2 online sintética";
+  const lines = [1, 2, 3, 4, 5].map(n => `Linha ${n} ${tag}`);
+  const sent: string[] = [];
+  page.on("request", req => {
+    if (new URL(req.url()).pathname === "/api/mobile/sync") for (const item of req.postDataJSON().items as { title: string }[]) sent.push(item.title);
+  });
+  // Envio lento: o primeiro ainda está no ar quando as outras linhas entram na fila.
+  await page.route("**/api/mobile/sync", async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue(); });
+  await page.goto("/m/hoje");
+  await expect(page.getByRole("button", { name: "Anotar", exact: true })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await dialog.getByLabel("Tarefa", { exact: true }).fill(lines[0]);
+  const firstSync = page.waitForRequest(req => new URL(req.url()).pathname === "/api/mobile/sync");
+  await dialog.getByRole("button", { name: "Guardar tarefa", exact: true }).click();
+  await firstSync;
+  const rest = await pasteLines(page, lines.slice(1));
+  await rest.getByRole("button", { name: "Guardar 4 tarefas", exact: true }).click();
+  await expect(rest).not.toBeVisible();
+  // O ciclo automático é de 15 s: antes disso as cinco já têm de estar no PC.
+  await expect.poll(() => titlesWith(request, tag), { timeout: 8000 }).toEqual(lines);
+  expect([...sent].sort()).toEqual(lines);
+  await expect(page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByText("◷ Pendente de envio")).toHaveCount(0);
+});
+
+test("celular: item que entrou na fila antes de um erro não trava o reenvio da lista (FX-2)", async ({ page, context, request }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const tag = "FX2 reenvio sintética";
+  const lines = [1, 2, 3].map(n => `Linha ${n} ${tag}`);
+  await page.goto("/m/hoje");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Anotar", exact: true })).toBeVisible();
+  await context.setOffline(true);
+  const dialog = await pasteLines(page, lines);
+  // A gravação da primeira confirma e a leitura da fila logo depois falha: a linha fica na lista.
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.getAll;
+    let failed = false;
+    IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args: Parameters<typeof original>) {
+      if (!failed) { failed = true; throw new Error("leitura sintética falhou"); }
+      return original.apply(this, args);
+    };
+  });
+  await dialog.getByRole("button", { name: "Guardar 3 tarefas", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Não foi possível guardar neste celular. Tente de novo.");
+  await expect(dialog.getByText("3 tarefas", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar 3 tarefas", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("3 tarefas guardadas.", { exact: true })).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("3 itens do celular entraram.", { exact: true })).toBeVisible();
+  expect(await titlesWith(request, tag)).toEqual(lines);
+});
+
+// Estado do achado da revisão: a gravação da primeira linha confirmou, a leitura da fila falhou e a lista continua aberta.
+async function listStuckAfterFailedRead(page: import("@playwright/test").Page, context: import("@playwright/test").BrowserContext, lines: string[]) {
+  await page.goto("/m/hoje");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Anotar", exact: true })).toBeVisible();
+  await context.setOffline(true);
+  const dialog = await pasteLines(page, lines);
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.getAll;
+    let failed = false;
+    IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args: Parameters<typeof original>) {
+      if (!failed) { failed = true; throw new Error("leitura sintética falhou"); }
+      return original.apply(this, args);
+    };
+  });
+  const submit = dialog.getByRole("button", { name: `Guardar ${lines.length} tarefas`, exact: true });
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Não foi possível guardar neste celular. Tente de novo.");
+  return { dialog, submit };
+}
+
+async function storedQueue(page: import("@playwright/test").Page) {
+  return page.evaluate(() => new Promise<{ title: string; rejection?: string }[]>((resolve, reject) => {
+    const open = indexedDB.open("tomorrowpath-mobile");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const req = open.result.transaction("queue").objectStore("queue").getAll();
+      req.onsuccess = () => { open.result.close(); resolve(req.result); };
+      req.onerror = () => reject(req.error);
+    };
+  }));
+}
+
+test("celular: reenviar a linha com outro título não diz que guardou a versão nova (FX-2 revisão)", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const { dialog, submit } = await listStuckAfterFailedRead(page, context, ["Linha 1 FX2 conflito", "Linha 2 FX2 conflito"]);
+  await dialog.getByLabel("Tarefa 1", { exact: true }).fill("Linha 1 FX2 conflito editada");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Não foi possível guardar neste celular. Tente de novo.");
+  await expect(page.getByText(/tarefas? guardadas?\./)).toHaveCount(0);
+  expect((await storedQueue(page)).map(item => item.title)).toEqual(["Linha 1 FX2 conflito"]);
+});
+
+test("celular: item já recusado na fila não vira 'guardada' no reenvio (FX-2 revisão)", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const { dialog, submit } = await listStuckAfterFailedRead(page, context, ["Linha 1 FX2 recusada", "Linha 2 FX2 recusada"]);
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("tomorrowpath-mobile");
+    open.onsuccess = () => {
+      const tx = open.result.transaction("queue", "readwrite");
+      const store = tx.objectStore("queue");
+      store.getAll().onsuccess = event => { for (const value of (event.target as IDBRequest).result) store.put({ ...value, rejection: "not_accepted" }); };
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }));
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Não foi possível guardar neste celular. Tente de novo.");
+  await expect(page.getByText(/tarefas? guardadas?\./)).toHaveCount(0);
+  expect((await storedQueue(page)).map(item => item.rejection)).toEqual(["not_accepted"]);
+});
+
+test("celular: erro do IndexedDB ao conferir o item existente aparece na captura (FX-2 revisão)", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const { dialog, submit } = await listStuckAfterFailedRead(page, context, ["Linha 1 FX2 leitura", "Linha 2 FX2 leitura"]);
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.get;
+    let failed = false;
+    IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...args: Parameters<typeof original>) {
+      if (!failed) { failed = true; throw new Error("conferência sintética falhou"); }
+      return original.apply(this, args);
+    };
+  });
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Não foi possível guardar neste celular. Tente de novo.");
+  await expect(page.getByText(/tarefas? guardadas?\./)).toHaveCount(0);
+});
+
 test("celular: falha ao guardar a lista diz o que ficou neste celular e leva o foco ao aviso (C-3 B1, B2, B7)", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "celular");
   const tag = "C3 falha fila sintética";

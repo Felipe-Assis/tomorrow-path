@@ -477,6 +477,33 @@ test("falha de rede no meio: diz quantas entraram e o reenvio usa os mesmos ids 
   expect((await created(request, tag)).map((t) => t.title).sort()).toEqual([1, 2, 3, 4, 5].map((n) => `Item ${n} ${tag}`));
 });
 
+test("lista travada por resposta perdida sobrevive a Fechar e Reabrir e reenvia sem duplicar (FX-2)", async ({ page, request }, info) => {
+  const tag = `FX2 reabrir ${info.project.name}`;
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    let posts = 0;
+    window.fetch = async (input, init) => {
+      if (input === "/api/time/tasks" && init?.method === "POST" && ++posts === 2) { await fetch(input, init); throw new TypeError("Failed to fetch"); }
+      return fetch(input, init);
+    };
+  });
+  await page.goto("/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  await paste(dialog.getByLabel("Tarefa", { exact: true }), [1, 2, 3].map((n) => `Item ${n} ${tag}`).join("\n"));
+  await dialog.getByRole("button", { name: "Guardar 3 tarefas" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("1 tarefa entrou. Não foi possível confirmar se a próxima foi guardada. Tente guardar de novo.");
+  await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await expect(dialog.getByText("2 tarefas", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toHaveValue(`Item 2 ${tag}`);
+  await expect(dialog.getByLabel("Tarefa 1", { exact: true })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Guardar 2 tarefas" }).click();
+  await expect(dialog).not.toBeVisible();
+  expect((await created(request, tag)).map((t) => t.title).sort()).toEqual([1, 2, 3].map((n) => `Item ${n} ${tag}`));
+});
+
 test("recusa no meio para, mantém as que faltam e libera a edição (C-3)", async ({ page, request }, info) => {
   const tag = `C3 recusa ${info.project.name}`;
   await page.addInitScript(() => {
