@@ -72,9 +72,11 @@ Regras adicionais fechadas na revisão do plano:
 | P3 — UI desktop e móvel | Agente frontend | P0; integração após P2 | Importação, resumo, envio móvel, erros e testes frontend |
 | P4 — integração e revisão | Revisor independente + coordenador | P2, P3 | E2E, regressões, documentos e conferência local da amostra |
 
-P1 e estrutura da P3 podem ocorrer em paralelo depois do contrato, com mocks apenas nos testes. P2 espera P1. O backend é dono do OpenAPI e entrega a geração ao frontend após congelar o contrato; não permitir edições concorrentes em tipos gerados. Revisor não implementa a mesma tarefa que revisa. Cada worker recebe escopo, caminhos, interfaces, critérios de aceite e aviso de que há outros agentes trabalhando; não reverter mudanças alheias.
+P1 e estrutura da P3 podem ocorrer em paralelo depois do contrato, com mocks apenas nos testes. P2 pode preparar schema/API em paralelo contra o contrato ratificado; sua validação integrada espera P1. O backend é dono do OpenAPI e entrega a geração ao frontend após congelar o contrato; não permitir edições concorrentes em tipos gerados. Revisor não implementa a mesma tarefa que revisa. Cada worker recebe escopo, caminhos, interfaces, critérios de aceite e aviso de que há outros agentes trabalhando; não reverter mudanças alheias.
 
-Na execução, usar worktrees isolados pelo mecanismo adotado no ambiente e uma branch de integração. Se executar sob Orca, criar Run/Tasks/Dispatches com dependências acima, aguardar e validar `worker_done` e liberar workers conforme a skill. Este planejamento não iniciou workers de implementação nem um Run Orca. Modelos ficam na escolha vigente da sessão; não há exigência de provedor novo.
+Modelos aprovados para execução: P1 e P3 com GPT-6.1 Sol/high; P2 com GPT-6.1 Sol/xhigh; revisão técnica com GPT-6 Astra/high; revisão da UI com Claude Opus/high, após P3 e antes do aceite final. A revisão da UI inclui a interface funcionando, estados de erro e uso em celular, além do código. Conferir modelo e esforço efetivos no recibo de cada lançamento.
+
+Na execução, usar worktrees isolados pelo mecanismo adotado no ambiente e uma branch de integração. Se executar sob Orca, criar Run/Tasks/Dispatches com dependências acima, aguardar e validar `worker_done` e liberar workers conforme a skill. Execução autorizada em 03/11/2026; Run `run_ba527ffe3f9e`, branch de integração `feat/inter-pdf`.
 
 ## Foco da revisão
 
