@@ -45,8 +45,9 @@ export default function Upload({ destinations, connected }: { destinations: Dest
     {opened && (!connected ? <p role="status">Sem conexão com o PC.</p> : !destinations.length ? <p>Crie uma conta no PC antes de enviar o arquivo.</p> : <form className="mobile__form" onSubmit={send}>
       <label className="quick-capture__field">Conta<select value={account} required onChange={e => setAccount(e.target.value)}><option value="">Escolha a conta</option>{destinations.map(d => <option key={d.id} value={d.id}>{d.name} · {d.currency}</option>)}</select></label>
       <label className="quick-capture__field">Formato<select value={source} onChange={e => setSource(e.target.value)}>
-        <option value="ofx">Extrato OFX</option><option value="csv">Extrato CSV</option><option value="drivewealth">PDF DriveWealth</option><option value="b3">Planilha B3</option><option value="okx">CSV OKX</option>
+        <option value="ofx">Extrato OFX</option><option value="drivewealth">PDF DriveWealth</option><option value="b3">Planilha B3</option><option value="okx">CSV OKX</option>
       </select></label>
+      <p>Planilhas e CSV: mapeie no PC, em Mês › Importação.</p>
       {source === "b3" && <label className="quick-capture__field">Mês<input type="month" value={month} required onChange={e => setMonth(e.target.value)} /></label>}
       <label className="quick-capture__field">Arquivo<input ref={fileInput} type="file" accept=".ofx,.csv,.pdf,.xlsx" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
       <Button type="submit" disabled={busy || !file || !account}>{busy ? "Enviando arquivo…" : "Ver a prévia"}</Button>

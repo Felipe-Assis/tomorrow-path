@@ -1,7 +1,7 @@
 // Dinheiro › Importar (F-11 a F-13, F-50, F-51; 03 §6 e §8). Entram os relatórios da B3 e
 // os CSVs da OKX pelas rotas da 1.20: o arquivo fica só na memória, a prévia vem antes de gravar e a
 // confirmação reenvia os bytes com o hash da prévia. O OFX dos bancos entra por Mês › Importação; a tela
-// manda para lá. CSV e PDF dos bancos esperam os leitores e a tela diz isso em vez de oferecer um botão que não faz nada.
+// manda para lá, assim como o CSV e o XLSX (I-2). `?origem=` abre a origem certa a partir de Ajustes.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, useSearchParams } from "react-router-dom";
@@ -20,7 +20,8 @@ import DriveWealth from "./DriveWealth";
 type Preview = components["schemas"]["InvestmentImportPreview"];
 type B3Result = components["schemas"]["BatchResult"];
 type OkxResult = components["schemas"]["OkxImportResult"];
-type Source = "b3" | "okx" | "banco" | "drivewealth";
+const SOURCES = ["b3", "okx", "banco", "drivewealth"] as const;
+type Source = (typeof SOURCES)[number];
 
 const movementText: Record<components["schemas"]["MovementKind"], string> = {
   entrada_de_dinheiro: "Entrada de dinheiro", retirada: "Retirada", compra: "Compra", venda: "Venda", conversao: "Conversão",
@@ -50,7 +51,7 @@ export default function Importar() {
   const settings = useSettings();
   const today = currentMonth(new Date());
   const [searchParams] = useSearchParams();
-  const [source, setSource] = useState<Source>(() => searchParams.get("origem") === "drivewealth" ? "drivewealth" : "b3");
+  const [source, setSource] = useState<Source>(() => SOURCES.find((item) => item === searchParams.get("origem")) ?? "b3");
   const [driveWealthTitle, setDriveWealthTitle] = useState("O extrato da DriveWealth entra por aqui.");
   const [accountId, setAccountId] = useState("");
   const [month, setMonth] = useState(shiftMonth(today, -1));
@@ -158,15 +159,14 @@ export default function Importar() {
       {accounts.data && !result && !preview && <>
         <fieldset className="import-kinds" disabled={busy}>
           <legend>O que você vai importar</legend>
-          {([["b3", "Relatório da B3", "Consolidado mensal, Movimentação ou Negociação em Excel"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["drivewealth", "Extrato mensal da DriveWealth", "PDF da conta internacional do Inter"], ["banco", "Extrato ou fatura do banco", "OFX, CSV ou PDF"]] as const).map(([value, label, hint]) =>
+          {([["b3", "Relatório da B3", "Consolidado mensal, Movimentação ou Negociação em Excel"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["drivewealth", "Extrato mensal da DriveWealth", "PDF da conta internacional do Inter"], ["banco", "Extrato ou fatura do banco", "OFX, CSV ou XLSX"]] as const).map(([value, label, hint]) =>
             <label key={value} className="money-check"><input type="radio" name="source" value={value} checked={source === value} onChange={() => { setSource(value); setAccountId(""); setFile(null); setErrors({}); setError(""); }} /><span>{label} <span className="money-note">· {hint}</span></span></label>)}
         </fieldset>
         {source === "drivewealth" ? <DriveWealth onTitleChange={setDriveWealthTitle} accounts={accounts.data.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD")} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
           {source === "banco" ? <div className="import-form">
             <h2>Extratos e faturas dos bancos</h2>
-            <p>O OFX do banco entra por Mês &gt; Importação.</p>
-            <p className="money-note">CSV e PDF dos bancos ainda não estão disponíveis.</p>
-            <ButtonLink to={`/mes/${today}/importacao`}>Importar o OFX do mês</ButtonLink>
+            <p>OFX, CSV e planilhas XLSX do banco entram por Mês &gt; Importação, com a prévia antes de gravar.</p>
+            <ButtonLink variant="primary" to={`/mes/${today}/importacao`}>Importar extrato ou fatura do mês</ButtonLink>
           </div> : !usable.length ? <div className="import-form">
             <h2>{source === "b3" ? "Relatório da B3" : "Arquivo da OKX"}</h2>
             <p>{source === "b3" ? "Cadastre a conta de investimento da B3, em reais, antes de importar o relatório." : "Cadastre a conta de investimento da OKX antes de importar o arquivo."}</p>

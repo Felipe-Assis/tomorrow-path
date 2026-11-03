@@ -77,7 +77,7 @@ async function closingFlow(page: Page, info: TestInfo) {
   await expect(page.getByRole("navigation", { name: "Visões do mês" }).getByRole("link", { name: "Importação" })).toHaveAttribute("aria-current", "page");
   const form = page.locator("form.bank-import");
   await form.getByLabel("Conta").selectOption({ label: `Conta sintética ${tag}` });
-  await form.getByLabel("Arquivo OFX").setInputFiles({ name: `extrato-${tag}.ofx`, mimeType: "application/x-ofx", buffer: ofxFor(month) });
+  await form.getByLabel("Arquivo do banco").setInputFiles({ name: `extrato-${tag}.ofx`, mimeType: "application/x-ofx", buffer: ofxFor(month) });
   await press(info, form.getByRole("button", { name: "Ver a prévia" }));
   await expect(h1).toHaveText("6 lançamentos lidos.");
   await expect(page.locator(".headline__sub")).toHaveText(nb(`Conta sintética ${tag} · extrato-${tag}.ofx · total lido R$ 3.814,06`));
@@ -158,7 +158,7 @@ async function closingFlow(page: Page, info: TestInfo) {
   // Um segundo extrato depois de reabrir; o primeiro lote, já revisado, não pode ser desfeito.
   await press(info, page.getByRole("navigation", { name: "Visões do mês" }).getByRole("link", { name: "Importação" }));
   await form.getByLabel("Conta").selectOption({ label: `Conta sintética ${tag}` });
-  await form.getByLabel("Arquivo OFX").setInputFiles({ name: `extrato2-${tag}.ofx`, mimeType: "application/x-ofx", buffer: ofxFor(month, "conta-xml-utf8.ofx") });
+  await form.getByLabel("Arquivo do banco").setInputFiles({ name: `extrato2-${tag}.ofx`, mimeType: "application/x-ofx", buffer: ofxFor(month, "conta-xml-utf8.ofx") });
   await press(info, form.getByRole("button", { name: "Ver a prévia" }));
   await expect(h1).toHaveText("3 lançamentos lidos.");
   await press(info, page.getByRole("button", { name: "Importar 3 lançamentos" }));

@@ -6,6 +6,7 @@ import sqlite3
 from app.errors import api_error
 from app.models.import_profiles import ProfileIn, ProfileOut, ProfilePatch
 from app.services.money import now_iso
+from core.imports.tabular import TabularInspection, fingerprints_at
 
 
 def to_profile(row: sqlite3.Row) -> ProfileOut:
@@ -33,6 +34,38 @@ def list_profiles(con: sqlite3.Connection, fingerprint: str | None = None) -> li
             (fingerprint, fingerprint),
         )
     ]
+
+
+def recognize(
+    con: sqlite3.Connection, content: bytes, inspection: TabularInspection
+) -> list[ProfileOut]:
+    """Perfis do cabeçalho detectado e perfis salvos com aba ou cabeçalho escolhido à mão cujo
+    cabeçalho, lido neste arquivo na posição do próprio perfil, tem o mesmo fingerprint."""
+    found = {item.id: item for item in list_profiles(con, inspection.header_fingerprint)}
+    detected = {
+        "kind": inspection.kind,
+        "encoding": inspection.encoding,
+        "delimiter": inspection.delimiter,
+        "sheet": inspection.sheet,
+        "header_row": inspection.header_row,
+    }
+    others = []
+    for item in list_profiles(con):
+        file = item.mapping.get("file")
+        if item.id in found or not isinstance(file, dict) or file.get("kind") != inspection.kind:
+            continue
+        # Na mesma posição e com a mesma leitura, o cabeçalho é o detectado, que já não bateu.
+        first_sheet = inspection.sheets[0] if inspection.sheets else None
+        position = {**file, "sheet": file.get("sheet") or first_sheet}
+        if position == detected:
+            continue
+        others.append(item)
+    for item, value in zip(
+        others, fingerprints_at(content, [item.mapping["file"] for item in others]), strict=True
+    ):
+        if value == item.header_fingerprint:
+            found[item.id] = item
+    return [found[key] for key in sorted(found)]
 
 
 def create_profile(con: sqlite3.Connection, body: ProfileIn) -> ProfileOut:

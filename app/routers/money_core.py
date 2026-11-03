@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -15,6 +16,7 @@ from app.models.money import (
     CategoryIn,
     CategoryOut,
     CategoryPatch,
+    OpeningPreviewOut,
     TransactionCreated,
     TransactionIn,
     TransactionOut,
@@ -50,6 +52,11 @@ def create_account(body: AccountIn, con: Db) -> AccountOut:
 def update_account(account_id: int, body: AccountPatch, con: Db) -> AccountOut:
     with write_tx(con):
         return accounts.update_account(con, account_id, body)
+
+
+@router.get("/accounts/{account_id}/opening-preview")
+def opening_preview(account_id: int, opening_date: date, con: Db) -> OpeningPreviewOut:
+    return accounts.opening_preview(con, account_id, opening_date)
 
 
 @router.get("/categories")

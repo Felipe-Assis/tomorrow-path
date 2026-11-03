@@ -1,0 +1,40 @@
+/* Mapeamento de planilha (I-2). A amostra rola dentro do próprio quadro; a página não rola de lado. */
+.mapping__frame { display: grid; gap: var(--space-4); min-width: 0; }
+.mapping__frame > h2 { margin: 0; font-size: var(--step-1); }
+.mapping__sample { max-height: 22rem; overflow: auto; border: var(--line-width) solid var(--border); border-radius: var(--radius); }
+.mapping__sample table { min-width: max-content; }
+.mapping__sample thead th { position: sticky; top: 0; background: var(--surface-2); white-space: nowrap; }
+.mapping__sample tbody th { font-weight: var(--weight-regular, 400); color: var(--fg-muted); }
+.mapping__sample td { white-space: nowrap; }
+.mapping__sample caption { padding: var(--space-2); }
+.mapping__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); gap: var(--space-5); align-items: start; }
+.mapping__fields { display: grid; gap: var(--space-4); min-width: 0; }
+.mapping__group { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.mapping__group > legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--step-0); font-weight: var(--weight-semibold); }
+.mapping__group .field { margin: 0; max-width: 26rem; }
+.mapping__choice { display: grid; gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
+.mapping__choice > legend { padding: 0; margin-bottom: var(--space-1); font-weight: var(--weight-medium); }
+.mapping__inline { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.mapping__inline .field__control { flex: 0 1 6rem; min-width: 0; }
+.mapping__example { margin: 0; padding: var(--space-2) var(--space-3); border-left: calc(var(--line-width) * 3) solid var(--accent); background: var(--surface-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mapping__header-read { margin: 0; overflow-wrap: anywhere; }
+.mapping__ignore { min-height: 5rem; resize: vertical; }
+.mapping__result { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: var(--line-width) solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.mapping__result h3 { margin: 0; font-size: var(--step-0); }
+.mapping__result .import-row { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
+.mapping__result .import-row__date .icon { width: 16px; height: 16px; }
+.mapping__save { grid-column: 1 / -1; display: grid; gap: var(--space-3); }
+.mapping__save .field { margin: 0; max-width: 26rem; }
+.mapping__ai { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+@media (max-width: 760px) {
+  .mapping__grid { grid-template-columns: minmax(0, 1fr); }
+  .mapping__result { position: static; }
+  .mapping__sample { max-height: 16rem; }
+  .mapping__save .review__actions .button { flex: 1 1 100%; }
+  .mapping__inline .button { flex: 1 1 100%; }
+}
+@media (max-width: 480px) {
+  .mapping__result .import-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .mapping__result .import-row__date { grid-column: 1 / -1; }
+}

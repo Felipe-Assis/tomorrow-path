@@ -1,5 +1,6 @@
-// Mês › Importação (F-11 a F-13, F-04; draft mes-importacao.html, crítica D7 iteração 6). Extrato e
-// fatura dos bancos pelas rotas /api/imports: o arquivo vira prévia, o que parece repetido pede uma
+// Mês › Importação (F-11 a F-13, F-04; draft mes-importacao.html, crítica D7 iteração 6; I-2). Extrato e
+// fatura dos bancos pelas rotas /api/imports: OFX vai direto para a prévia; CSV e XLSX passam pela
+// inspeção, que reconhece um perfil salvo ou abre o mapeamento. O que parece repetido pede uma
 // decisão, e só a confirmação grava. Investimentos (B3, OKX) seguem na importação de Dinheiro.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,28 +11,50 @@ import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts } from "../../Dinheiro/api";
-import { money, plural, shortDate, signedMoney } from "../../Dinheiro/model";
+import { money, plural, shortDate, signedMoney, type Account } from "../../Dinheiro/model";
 import { FieldError, LoadState, Pill } from "../../Dinheiro/shared";
 import { useRefreshMonth } from "../api";
 import MesNav from "../MesNav";
 import { bankImportHeadline } from "../model";
 import Batches, { type Batch } from "./Batches";
+import Historico, { type Choice, type NewCategory } from "./Historico";
 import Manual from "./Manual";
+import Mapeamento, { type Profile } from "./Mapeamento";
+import { fullDate, importKind, type Inspection, type Mapping } from "./Mapeamento/model";
+import MoverAbertura from "./MoverAbertura";
+import NovaConta from "./NovaConta";
 import "../../Metas/Kit.css";
 import "../Mes.css";
+import "./Importacao.css";
 
 type Preview = components["schemas"]["BatchPreview"];
 type Row = components["schemas"]["RowOut"];
 type Accepted = components["schemas"]["PreviewAccepted"];
 type Job = components["schemas"]["JobOut"];
+type Inspected = components["schemas"]["InspectionOut"];
 type Candidate = Row["candidates"][number];
 
 const TO_CHECK = new Set<Row["decision"]>(["revisar", "conflito"]);
-const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "arquivo.ofx";
+const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "arquivo";
 const todayText = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const PAGE = 500;
 const candidateText = (item: Candidate) => `${shortDate(item.posted_on)} · ${item.description_original} · ${signedMoney(item.amount_cents, item.kind)}`;
+
+/** Erros da inspeção (422 com o código do leitor) que pedem uma ação diferente da mensagem genérica. */
+const INSPECT_FAILURE: Record<string, string> = {
+  xls_antigo: "Este arquivo está no formato antigo do Excel. Abra no Excel, salve como .xlsx e escolha de novo.",
+  arquivo_grande_demais: "A planilha passa de 20 mil linhas ou 60 colunas. Divida o arquivo e importe por partes.",
+  arquivo_invalido: "Não foi possível ler a planilha. Confira se o arquivo é CSV ou XLSX. Nada foi gravado.",
+};
+/** Leitura com o perfil que falhou no job: o perfil volta para edição com o motivo. */
+const TABULAR_FAILURE: Record<string, string> = {
+  linhas_invalidas: "Algumas linhas não puderam ser lidas com este perfil. Confira o formato da data, o separador decimal e o sinal. Nada foi gravado.",
+  coluna_ausente: "Uma coluna do perfil não está neste arquivo. Edite o perfil ou crie outro. Nada foi gravado.",
+  aba_ausente: "A aba do perfil não está neste arquivo. Edite o perfil. Nada foi gravado.",
+  formato_incompativel: "O perfil é de outro tipo de arquivo. Escolha outro perfil ou crie um novo. Nada foi gravado.",
+};
+const TABULAR = new Set(["csv", "xlsx"]);
 
 /** A leitura roda num job (03 §6 `/jobs`); a prévia só existe depois que ele termina. */
 async function waitJob(id: number) {
@@ -65,27 +88,48 @@ export default function Importacao({ month }: { month: string }) {
   const [done, setDone] = useState<Batch | null>(null);
   const [chosen, setChosen] = useState<Record<number, number>>({});
   const [unchosen, setUnchosen] = useState<number | null>(null);
+  // Planilha: o arquivo e a inspeção ficam só na memória da tela, para gerar a prévia de novo.
+  const [sheet, setSheet] = useState<{ file: File; data: Inspected } | null>(null);
+  const [profileId, setProfileId] = useState<number | null>(null);
+  const [mapping, setMapping] = useState<{ start: Mapping | null; profile?: Profile; inspection?: Inspection } | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [historical, setHistorical] = useState(false);
+  const [creating, setCreating] = useState(false);
+  // Frases que dizem o que acabou de mudar quando o título fica igual (prévia refeita, abertura movida).
+  const [status, setStatus] = useState("");
+  const [doneStatus, setDoneStatus] = useState("");
+  const [moving, setMoving] = useState(false);
+  // Cada pedido é um objeto novo: o foco vai para o alvo mesmo quando o título não muda.
+  const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
   const busyRef = useRef(false);
-  const focusHeading = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  const focusOn = (id: string) => setFocusTarget({ id });
 
   const usable = (accounts.data ?? []).filter((item) => !item.archived_at && item.kind !== "investimento");
   const account = usable.find((item) => String(item.id) === accountId) ?? usable[0];
   const nameOf = (id: number) => (accounts.data ?? []).find((item) => item.id === id)?.name ?? "Conta";
   const batch = preview?.batch;
+  const tabular = batch ? TABULAR.has(batch.format) : false;
   const toCheck = batch?.pending_count ?? 0;
   const toCreate = preview?.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").length ?? 0;
   const already = preview?.rows.filter((row) => row.decision === "duplicata").length ?? 0;
+  const matches = sheet?.data.profiles ?? [];
+  const recognized = !preview && !done && !mapping && sheet && matches.length > 0 ? matches.find((item) => item.id === profileId) ?? matches[0] : null;
   const title = done ? `${plural(done.created_count, "lançamento importado", "lançamentos importados")} em ${label.name}.`
-    : batch ? bankImportHeadline(batch.row_count, toCheck) : `Extratos e faturas de ${label.name} entram por aqui.`;
+    : batch ? bankImportHeadline(batch.row_count, toCheck)
+    : mapping ? (mapping.profile ? `Editar o perfil “${mapping.profile.name}”.` : "Escolha as colunas desta planilha.")
+    : recognized ? `Planilha reconhecida como “${recognized.name}”.`
+    : `Extratos e faturas de ${label.name} entram por aqui.`;
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   useEffect(() => {
-    if (!focusHeading.current) return;
-    // O título muda com a etapa (arquivo, prévia, resultado); o foco acompanha para não cair no body.
-    focusHeading.current = false;
-    const h1 = document.querySelector<HTMLHeadingElement>("h1.headline__title");
-    if (h1) { h1.tabIndex = -1; h1.focus(); }
-  }, [title]);
+    if (!focusTarget) return;
+    // A etapa troca o conteúdo (arquivo, mapeamento, prévia, resultado); o foco vai para o título ou para
+    // a frase do que mudou, para não cair no body quando o botão some.
+    const element = focusTarget.id === "h1" ? document.querySelector<HTMLElement>("h1.headline__title") : document.getElementById(focusTarget.id);
+    if (!element) return;
+    if (!element.hasAttribute("tabindex")) element.tabIndex = -1;
+    element.focus();
+  }, [focusTarget]);
 
   async function run(action: () => Promise<void>) {
     if (busyRef.current) return;
@@ -94,10 +138,15 @@ export default function Importacao({ month }: { month: string }) {
     catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível ler o arquivo. Nada foi gravado."); }
     finally { busyRef.current = false; setBusy(false); }
   }
-  const refreshAll = () => Promise.all([client.invalidateQueries({ queryKey: ["imports"] }), refreshMonth()]);
-  async function load(batchId: number) {
+  const refreshAll = () => Promise.all([client.invalidateQueries({ queryKey: ["imports"] }), client.invalidateQueries({ queryKey: ["money", "accounts"] }), refreshMonth()]);
+  async function load(batchId: number, focus = "h1") {
     const data = await request<Preview>(`/api/imports/${batchId}?limit=${PAGE}`);
-    if (data.batch.state === "failed") throw new ApiError(0, data.batch.error_code ?? "failed", "Não foi possível ler este arquivo como OFX do banco. Nada foi gravado.");
+    if (data.batch.state === "failed") {
+      const code = data.batch.error_code ?? "failed";
+      throw new ApiError(0, code, TABULAR.has(data.batch.format)
+        ? TABULAR_FAILURE[code] ?? "Não foi possível ler esta planilha com o perfil escolhido. Nada foi gravado."
+        : "Não foi possível ler este arquivo como OFX do banco. Nada foi gravado.");
+    }
     if (data.batch.state !== "preview") throw new ApiError(0, "already", "Este arquivo já foi importado. Ele aparece em Últimas importações.");
     // A API pagina a prévia, mas a decisão e o commit valem para o lote inteiro: a tela lê todas as linhas.
     const rows = [...data.rows];
@@ -106,20 +155,68 @@ export default function Importacao({ month }: { month: string }) {
       if (!next.rows.length) break;
       rows.push(...next.rows);
     }
-    focusHeading.current = true;
-    setDone(null); setChosen({}); setUnchosen(null); setPreview({ ...data, rows });
+    focusOn(focus);
+    setDone(null); setChosen({}); setUnchosen(null); setMapping(null); setPreview({ ...data, rows });
+    setHistorical((current) => current || data.batch.historical || data.batch.cutoff_on !== null);
+  }
+  /** A amostra para editar um perfil: reconhecido pela aba e linha dele (cabeçalho detectado diferente),
+   * o arquivo é lido de novo nessa posição, para a tela mostrar o que o perfil vai ler. */
+  async function profileInspection(target: Profile): Promise<Inspection> {
+    const current = sheet!;
+    const saved = (target.mapping as unknown as Mapping).file;
+    const detected = current.data.inspection;
+    if (target.header_fingerprint === detected.header_fingerprint || saved.kind !== detected.kind) return detected;
+    const params = new URLSearchParams({ filename: fileName(current.file), header_row: String(saved.header_row) });
+    if (saved.kind === "xlsx" && saved.sheet) params.set("sheet", saved.sheet);
+    return (await postFile<Inspected>(`/api/imports/inspect?${params}`, current.file)).inspection;
+  }
+  async function editProfile(target: Profile) {
+    const inspection = await profileInspection(target).catch(() => sheet!.data.inspection);
+    focusOn("h1");
+    setPreview(null); setMapping({ start: target.mapping as unknown as Mapping, profile: target, inspection });
+  }
+  /** Prévia de planilha com o perfil; uma prévia anterior do mesmo arquivo é descartada. */
+  async function previewSheet(chosenProfile: Profile, cutoff: string | null, replaces?: number, focus = "h1") {
+    const current = sheet!;
+    const params = new URLSearchParams({ account_id: String(account!.id), format: current.data.inspection.kind, filename: fileName(current.file), profile_id: String(chosenProfile.id) });
+    if (cutoff) params.set("cutoff_on", cutoff);
+    const accepted = await postFile<Accepted>(`/api/imports/preview?${params}`, current.file);
+    if (accepted.job_id !== null) await waitJob(accepted.job_id);
+    setProfile(chosenProfile);
+    try {
+      await load(accepted.batch_id, focus);
+      if (replaces !== undefined && replaces !== accepted.batch_id) await del(`/api/imports/${replaces}/preview`).catch(() => undefined);
+    } catch (failure) {
+      // O perfil não serve para este arquivo: ele volta para edição, com o motivo acima.
+      if (failure instanceof ApiError && failure.code in TABULAR_FAILURE) await editProfile(chosenProfile);
+      throw failure;
+    } finally { void client.invalidateQueries({ queryKey: ["imports"] }); }
   }
   function askPreview(event: FormEvent) {
     event.preventDefault();
     const problems: Record<string, string> = {};
-    if (!file) problems.file = "Escolha o arquivo OFX do extrato ou da fatura.";
+    const kind = file ? importKind(file.name) : null;
+    if (!file) problems.file = "Escolha o arquivo do extrato ou da fatura.";
+    else if (!kind) problems.file = "Escolha um arquivo OFX, CSV ou XLSX.";
     setErrors(problems);
     if (problems.file) { form.current?.querySelector<HTMLElement>('[name="file"]')?.focus(); return; }
     void run(async () => {
-      const params = new URLSearchParams({ account_id: String(account!.id), format: "ofx", filename: fileName(file!) });
-      const accepted = await postFile<Accepted>(`/api/imports/preview?${params}`, file!);
-      if (accepted.job_id !== null) await waitJob(accepted.job_id);
-      try { await load(accepted.batch_id); } finally { void client.invalidateQueries({ queryKey: ["imports"] }); }
+      if (kind === "ofx") {
+        const params = new URLSearchParams({ account_id: String(account!.id), format: "ofx", filename: fileName(file!) });
+        const accepted = await postFile<Accepted>(`/api/imports/preview?${params}`, file!);
+        if (accepted.job_id !== null) await waitJob(accepted.job_id);
+        try { await load(accepted.batch_id); } finally { void client.invalidateQueries({ queryKey: ["imports"] }); }
+        return;
+      }
+      let data: Inspected;
+      try { data = await postFile<Inspected>(`/api/imports/inspect?${new URLSearchParams({ filename: fileName(file!) })}`, file!); }
+      catch (failure) {
+        if (failure instanceof ApiError && INSPECT_FAILURE[failure.code]) throw new ApiError(failure.status, failure.code, INSPECT_FAILURE[failure.code]);
+        throw failure;
+      }
+      focusOn("h1");
+      setSheet({ file: file!, data }); setProfileId(data.profiles[0]?.id ?? null); setHistorical(false); setStatus("");
+      setMapping(data.profiles.length ? null : { start: data.guess_mapping as unknown as Mapping | null });
     });
   }
   function decide(row: Row, decision: "duplicata" | "distinta") {
@@ -138,54 +235,131 @@ export default function Importacao({ month }: { month: string }) {
     });
   }
   const commit = () => run(async () => {
-    const result = await postJson<Batch>(`/api/imports/${batch!.id}/commit`, { expected_revision: batch!.revision });
-    focusHeading.current = true;
-    setPreview(null); setFile(null); setDone(result);
+    const result = await postJson<Batch>(`/api/imports/${batch!.id}/commit`, { expected_revision: batch!.revision, ...(tabular ? { historical } : {}) });
+    focusOn("h1");
+    setPreview(null); setFile(null); setSheet(null); setStatus(""); setDoneStatus(""); setDone(result);
     await refreshAll();
   });
   const discard = () => run(async () => {
     await del(`/api/imports/${batch!.id}/preview`);
-    focusHeading.current = true;
-    setPreview(null); setFile(null);
+    focusOn("h1");
+    setPreview(null); setFile(null); setSheet(null); setStatus("");
     await refreshAll();
   });
-  function reset() { focusHeading.current = true; setDone(null); setPreview(null); setFile(null); setError(""); setErrors({}); }
+  function reset() {
+    focusOn("h1");
+    setDone(null); setPreview(null); setFile(null); setSheet(null); setMapping(null); setProfile(null); setError(""); setErrors({}); setStatus(""); setDoneStatus("");
+  }
+  async function saveCategories(choices: Record<string, Choice>, create: NewCategory[], created: (keys: string[], id: number) => void) {
+    const ids: Record<string, number> = {};
+    try {
+      // Cada nome novo uma vez; o que já foi criado vira escolha de categoria na tela, para repetir
+      // depois de uma falha não criar de novo.
+      for (const item of create) {
+        const category = await postJson<{ id: number }>("/api/money/categories", { name: item.name, type: item.type });
+        for (const key of item.keys) ids[key] = category.id;
+        created(item.keys, category.id);
+      }
+    } finally { await client.invalidateQueries({ queryKey: ["money", "categories"] }); }
+    const map: Record<string, number | null> = { ...profile!.category_map };
+    for (const [key, choice] of Object.entries(choices)) {
+      if (choice.kind === "regras") delete map[key];
+      else if (choice.kind === "nenhuma") map[key] = null;
+      else if (choice.kind === "categoria") map[key] = choice.id;
+      else map[key] = ids[key];
+    }
+    const saved = await patchJson<Profile>(`/api/imports/profiles/${profile!.id}`, { expected_revision: profile!.revision, category_map: map });
+    await redo("Prévia refeita com a correspondência das categorias.", () => previewSheet(saved, batch!.cutoff_on ?? null, batch!.id, "import-status"));
+  }
+  /** A frase entra antes da prévia nova, para o foco ter onde cair quando o título não muda. */
+  async function redo(text: string, action: () => Promise<void>) {
+    setStatus(text);
+    try { await action(); } catch (failure) { setStatus(""); throw failure; }
+  }
+  const redoCutoff = (cutoff: string | null) => redo(cutoff ? `Prévia refeita com a data de corte em ${fullDate(cutoff)}.` : "Prévia refeita sem a data de corte.",
+    () => previewSheet(profile!, cutoff, batch!.id, "import-status"));
+  function moved(saved: Account, cents: number) {
+    setDoneStatus(`Abertura movida para ${fullDate(saved.opening_date)}, com saldo de ${money(cents)} nesse dia.`);
+    void client.invalidateQueries({ queryKey: ["money", "accounts"] });
+  }
 
+  const doneAccount = done ? (accounts.data ?? []).find((item) => item.id === done.account_id) : undefined;
   const checking = preview?.rows.filter((row) => TO_CHECK.has(row.decision)) ?? [];
   const read = preview?.rows.filter((row) => !TO_CHECK.has(row.decision)) ?? [];
+  const notice = error ? <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p> : null;
   return <>
-    <PageHeader kicker={`Mês · ${label.full}`} title={title} long sub={batch ? `${nameOf(batch.account_id)} · ${batch.display_name} · total lido ${money(batch.sum_cents)}` : undefined} />
+    <PageHeader kicker={`Mês · ${label.full}`} title={title} long sub={batch ? `${nameOf(batch.account_id)} · ${batch.display_name} · total lido ${money(batch.sum_cents)}` : sheet && !done ? `${account?.name ?? "Conta"} · ${sheet.file.name}` : undefined} />
     <MesNav month={month} />
     <div className="money month-import">
       <LoadState queries={[accounts]} what="as contas" staleTitle="Contas desatualizadas" />
       {done && <section className="next-step" aria-labelledby="import-done">
         <div className="next-step__body"><h2 id="import-done" className="next-step__title">{`Revisar e fechar ${label.name}`}</h2>
           <p className="next-step__meta">{plural(done.created_count, "lançamento novo entra", "lançamentos novos entram")} para revisar no Fechamento{done.linked_count ? `; ${plural(done.linked_count, "já estava", "já estavam")} no TomorrowPath` : ""}.</p>
-          {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}</div>
+          {done.historical && <p className="next-step__meta">{`Histórico: ${plural(done.reviewed_count, "lançamento entrou revisado", "lançamentos entraram revisados")} e ${plural(done.unreviewed_count, "ficou", "ficaram")} para revisar.`}</p>}
+          {doneAccount && done.before_opening_count > 0 && done.first_row_on && !doneStatus && <>
+            <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(done.before_opening_count, "lançamento é", "lançamentos são")} de antes da abertura de ${doneAccount.name}, em ${fullDate(doneAccount.opening_date)}. O saldo de abertura já ${done.before_opening_count === 1 ? "o inclui" : "os inclui"}: mova a abertura para o saldo da conta continuar o mesmo.`}</p>
+            <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) setMoving(true); }}>{`Mover a abertura para ${fullDate(done.first_row_on)}`}</Button></div>
+          </>}
+          {doneStatus && <p id="import-done-status" className="next-step__meta" role="status" tabIndex={-1}>{doneStatus}</p>}
+          {notice}</div>
         <div className="next-step__actions"><ButtonLink variant="primary" to={`/mes/${month}/fechamento`}>Ir para o fechamento</ButtonLink><Button onClick={reset}>Importar outro arquivo</Button></div>
       </section>}
-      {accounts.data && !done && !preview && <section className="stage" aria-label="Arquivo"><div className="stage__frame">
+      {accounts.data && !done && !preview && !sheet && <section className="stage" aria-label="Arquivo"><div className="stage__frame">
         {!usable.length ? <div className="import-form">
           <h2>Extrato ou fatura do banco</h2>
           <p>Cadastre a conta corrente ou o cartão antes de importar.</p>
-          <ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink>
+          <div className="review__actions"><Button variant="primary" onClick={() => setCreating(true)}>Nova conta</Button><ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></div>
         </div> : <form ref={form} className="import-form bank-import" onSubmit={askPreview} noValidate aria-busy={busy}>
           <h2>Extrato ou fatura do banco</h2>
           <div className="field"><label className="field__label" htmlFor="bank-account">Conta</label>
-            <select id="bank-account" disabled={busy} className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
-              {usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></div>
-          <div className="field"><label className="field__label" htmlFor="bank-file">Arquivo OFX</label>
-            <input id="bank-file" disabled={busy} name="file" className="field__control" type="file" accept=".ofx" aria-invalid={Boolean(errors.file) || undefined}
+            <div className="bank-import__account">
+              <select id="bank-account" disabled={busy} className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
+                {usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) setCreating(true); }}>Nova conta</Button>
+            </div></div>
+          <div className="field"><label className="field__label" htmlFor="bank-file">Arquivo do banco</label>
+            <input id="bank-file" disabled={busy} name="file" className="field__control" type="file" accept=".ofx,.csv,.xlsx,.xls" aria-invalid={Boolean(errors.file) || undefined}
               aria-describedby={errors.file ? "bank-file-error" : "bank-file-hint"} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-            <p id="bank-file-hint" className="field__hint">Por enquanto, só OFX. CSV e PDF dos bancos chegam com os próximos leitores.</p>
+            <p id="bank-file-hint" className="field__hint">OFX, CSV ou planilha XLSX do extrato ou da fatura.</p>
             <FieldError id="bank-file-error" message={errors.file} /></div>
           <p className="money-note">Nada é gravado antes de você conferir a prévia.</p>
-          {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
+          {notice}
           <div className="review__actions"><Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Lendo o arquivo…" : "Ver a prévia"}</Button></div>
         </form>}
       </div></section>}
+      {recognized && sheet && <section className="stage" aria-label="Perfil da planilha"><div className="stage__frame import-form" aria-busy={busy}>
+        <h2>{`Perfil “${recognized.name}”`}</h2>
+        <p className="money-note">As colunas deste arquivo são as do perfil salvo. A prévia usa o mesmo mapeamento.</p>
+        {matches.length > 1 && <div className="field"><label className="field__label" htmlFor="sheet-profile">Perfil</label>
+          <select id="sheet-profile" className="field__control" disabled={busy} value={recognized.id} onChange={(event) => setProfileId(Number(event.target.value))}>
+            {matches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></div>}
+        {notice}
+        <div className="review__actions">
+          <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void run(() => previewSheet(recognized, null))}>{busy ? "Lendo o arquivo…" : "Ver a prévia"}</Button>
+          <Button aria-disabled={busy || undefined} onClick={() => void run(() => editProfile(recognized))}>Editar o perfil</Button>
+          <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) { focusOn("h1"); setMapping({ start: sheet.data.guess_mapping as unknown as Mapping | null }); } }}>Criar outro perfil</Button>
+          <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) reset(); }}>Escolher outro arquivo</Button>
+        </div>
+      </div></section>}
+      {mapping && sheet && !preview && !done && <>
+        {notice}
+        <Mapeamento key={mapping.profile?.id ?? "novo"} file={sheet.file} inspection={mapping.inspection ?? sheet.data.inspection} start={mapping.start} profile={mapping.profile}
+          onCancel={reset} onSaved={(saved) => run(() => previewSheet(saved, null))} />
+      </>}
       {preview && batch && <>
+        {tabular && <section className="stage" aria-label="Tipo de importação"><div className="stage__frame import-kind">
+          <fieldset className="import-kinds" disabled={busy}>
+            <legend>O que é esta planilha</legend>
+            <label className="money-check"><input type="radio" name="import-mode" checked={!historical} onChange={() => setHistorical(false)} /><span>Extrato do mês <span className="money-note">· os lançamentos entram para revisar</span></span></label>
+            <label className="money-check"><input type="radio" name="import-mode" checked={historical} onChange={() => setHistorical(true)} /><span>Histórico (planilha antiga) <span className="money-note">· o que já tem categoria entra revisado</span></span></label>
+          </fieldset>
+          {status && <p id="import-status" className="money-note" role="status" tabIndex={-1}>{status}</p>}
+          <Historico key={batch.id} batch={batch} historical={historical} account={(accounts.data ?? []).find((item) => item.id === batch.account_id)} canRedo={Boolean(sheet && profile)} busy={busy}
+            onCutoff={(cutoff) => void run(() => redoCutoff(cutoff))}
+            onCategories={(choices, create, created) => void run(() => saveCategories(choices, create, created))} />
+        </div></section>}
         <section className="stage" aria-label="Prévia do arquivo"><div className="stage__frame import-preview">
           {(toCheck > 0 || already > 0) && <p className="import-preview__counts">{batch.row_count > toCheck && <span>{plural(batch.row_count - toCheck, "lido", "lidos")}</span>}{toCheck > 0 && <span>{toCheck} para conferir</span>}{already > 0 && <span>{already} já {already === 1 ? "estava" : "estavam"} no TomorrowPath</span>}</p>}
           {checking.length > 0 && <ul className="import-rows">{checking.map((row) => <li key={row.row_number} className="import-row import-row--check">
@@ -214,12 +388,13 @@ export default function Importacao({ month }: { month: string }) {
               <span className="import-row__state">{row.decision === "duplicata" ? "Já estava" : "Lido"}</span>
             </li>)}</ul>
           </details>}
+          {tabular && batch.uncategorized_count > 0 && <p className="money-note">{`${plural(batch.uncategorized_count, "lançamento fica", "lançamentos ficam")} sem categoria por enquanto.`}</p>}
         </div></section>
         <section className="next-step" aria-labelledby="import-next">
           <div className="next-step__body">
             <h2 id="import-next" className="next-step__title">{toCheck ? `Falta conferir ${plural(toCheck, "valor", "valores")}.` : `${plural(batch.row_count, "lançamento conferido", "lançamentos conferidos")}.`}</h2>
             <p className="next-step__meta">Cada lançamento entra no mês da própria data, em {nameOf(batch.account_id)}.</p>
-            {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
+            {notice}
           </div>
           <div className="next-step__actions">
             {!toCheck && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void commit()}>{busy ? "Importando…" : `Importar ${plural(toCreate, "lançamento", "lançamentos")}`}</Button>}
@@ -228,12 +403,17 @@ export default function Importacao({ month }: { month: string }) {
         </section>
       </>}
       {accounts.data && <Manual month={month} accounts={usable} today={todayText()} />}
-      {accounts.data && <Batches accounts={accounts.data} openId={batch?.id} onOpen={(item) => void run(() => load(item.id))} />}
+      {accounts.data && <Batches accounts={accounts.data} openId={batch?.id} onOpen={(item) => void run(async () => { setSheet(null); setProfile(null); setHistorical(false); setStatus(""); await load(item.id); })} />}
       <section className="import-links" aria-labelledby="investments-title">
         <h2 id="investments-title">Relatórios de investimentos</h2>
         <p className="money-note">O relatório mensal da B3 e os arquivos da OKX entram pela importação de investimentos.</p>
         <ButtonLink to="/dinheiro/importar">Importar investimentos</ButtonLink>
       </section>
     </div>
+    {moving && done?.first_row_on && doneAccount && <MoverAbertura account={doneAccount} date={done.first_row_on} onClose={() => setMoving(false)} onMoved={moved} />}
+    {creating && <NovaConta today={todayText()} onClose={() => setCreating(false)} onCreated={(created) => {
+      setAccountId(String(created.id));
+      void client.invalidateQueries({ queryKey: ["money", "accounts"] });
+    }} />}
   </>;
 }

@@ -18,14 +18,18 @@ test("vazio oferece acesso à importação de B3, Inter e OKX", async ({ page })
   await page.goto("/ajustes");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum arquivo importado.");
   await expect(page.locator(".headline__sub")).toContainText("Importe um arquivo");
-  for (const [id, label] of [["b3", "Importar um arquivo da B3"], ["inter", "Importar um arquivo do Inter"], ["okx", "Importar um arquivo da OKX"]]) {
+  for (const [id, label, origin, title] of [
+    ["b3", "Importar um arquivo da B3", "b3", "Relatórios da B3 e arquivos da OKX entram por aqui."],
+    ["inter", "Importar um arquivo do Inter", "drivewealth", "O extrato da DriveWealth entra por aqui."],
+    ["okx", "Importar um arquivo da OKX", "okx", "Relatórios da B3 e arquivos da OKX entram por aqui."],
+  ]) {
     const source = page.locator(`#integration-${id}`);
     await expect(source).toContainText("Nenhum arquivo importado");
     const link = source.getByRole("link", { name: label });
-    await expect(link).toHaveAttribute("href", "/dinheiro/importar");
+    await expect(link).toHaveAttribute("href", `/dinheiro/importar?origem=${origin}`);
     await link.click();
-    await expect(page).toHaveURL(/\/dinheiro\/importar$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Relatórios da B3 e arquivos da OKX entram por aqui.");
+    await expect(page).toHaveURL(`/dinheiro/importar?origem=${origin}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     await page.goto("/ajustes");
   }
 });
@@ -41,7 +45,7 @@ test("fonte atrasada mostra subtítulo com origem em dia e ação para atualizar
   await expect(page.locator(".headline__sub")).toContainText("Conta internacional do Inter");
   await expect(page.locator(".headline__sub")).toContainText("26/10");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("B3 não atualiza desde 20/10.");
-  await expect(page.locator("#integration-b3").getByRole("link", { name: "Importar um arquivo da B3" })).toHaveAttribute("href", "/dinheiro/importar");
+  await expect(page.locator("#integration-b3").getByRole("link", { name: "Importar um arquivo da B3" })).toHaveAttribute("href", "/dinheiro/importar?origem=b3");
 });
 
 test("grupos segmentados indicam seleção com filete e peso nos dois temas", async ({ page }) => {

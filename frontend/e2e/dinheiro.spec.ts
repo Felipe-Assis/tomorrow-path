@@ -438,14 +438,14 @@ test("limites: quem passou, quanto resta, definir com revisão e erro do servido
   await expect(page).toHaveURL(/mes=2026-09/);
 });
 
-test("importar: bancos ainda não disponíveis, B3 com prévia, mês confirmado e OKX", async ({ page }) => {
+test("importar: banco vai para Mês › Importação, B3 com prévia, mês confirmado e OKX", async ({ page }) => {
   const writes = await mockMoney(page);
   await page.goto("/dinheiro/importar");
   await page.getByRole("radio", { name: /Extrato ou fatura do banco/ }).check();
   const bank = page.getByRole("region", { name: "Arquivo" });
-  await expect(bank).toContainText("O OFX do banco entra por Mês > Importação.");
-  await expect(bank).toContainText("CSV e PDF dos bancos ainda não estão disponíveis.");
-  await expect(bank.getByRole("link", { name: "Importar o OFX do mês" })).toHaveAttribute("href", /^\/mes\/\d{4}-\d{2}\/importacao$/);
+  await expect(bank).toContainText("OFX, CSV e planilhas XLSX do banco entram por Mês > Importação, com a prévia antes de gravar.");
+  await expect(bank).not.toContainText("ainda não estão disponíveis");
+  await expect(bank.getByRole("link", { name: "Importar extrato ou fatura do mês" })).toHaveAttribute("href", /^\/mes\/\d{4}-\d{2}\/importacao$/);
   await expect(bank.getByRole("button")).toHaveCount(0);
   await page.getByRole("radio", { name: /Relatório da B3/ }).check();
   await page.getByLabel("Mês do relatório").fill("2026-10");
