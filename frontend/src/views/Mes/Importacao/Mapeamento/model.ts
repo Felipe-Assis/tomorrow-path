@@ -6,7 +6,9 @@ import { money, shortDate } from "../../../Dinheiro/model";
 
 type S = components["schemas"];
 export type Inspection = S["TabularInspection"];
-export type Sample = Pick<Inspection, "kind" | "encoding" | "delimiter" | "sheet" | "sheets" | "header_row" | "headers" | "sample_rows">;
+export type Sample = Pick<Inspection, "kind" | "encoding" | "delimiter" | "sheet" | "sheets" | "header_row" | "headers" | "sample_rows" | "sample_types" | "date1904">;
+/** Tipo da célula na amostra: no XLSX, texto e número com o mesmo conteúdo leem diferente. */
+export type CellType = Inspection["sample_types"][number][number];
 export type DateFormat = "dd/mm/aaaa" | "dd/mm/aa" | "aaaa-mm-dd" | "mm/dd/aaaa" | "dd-mm-aaaa" | "dd.mm.aaaa" | "serial_excel" | "data_excel";
 export type Sign = "natural" | "invertido" | "debit_credit";
 
@@ -67,17 +69,19 @@ const PATTERNS: Partial<Record<DateFormat, [RegExp, ...("d" | "m" | "y" | "yy")[
 };
 
 /** Data da amostra em ISO, ou null. Ano de dois dígitos segue o Python: 69–99 é 1900. */
-export function parseDate(text: string, format: DateFormat): string | null {
+export function parseDate(text: string, format: DateFormat, type: CellType = "text", date1904 = false): string | null {
   const value = text.trim();
   if (format === "data_excel") {
-    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}:\d{2})?$/);
+    // O leitor só aceita célula de data do Excel; texto com cara de data não serve.
+    const match = type === "date" ? value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?)?$/) : null;
     return match ? isoDate(Number(match[1]), Number(match[2]), Number(match[3])) : null;
   }
   if (format === "serial_excel") {
     if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
     const days = Math.floor(Number(value));
-    // Calendário de 1900 do Excel, que conta um 29/02/1900 que não existiu.
-    const base = Date.UTC(1899, 11, days >= 61 ? 30 : 31);
+    // Como o openpyxl: o calendário de 1904 conta de 01/01/1904; o de 1900 conta um 29/02/1900
+    // que não existiu, por isso a série abaixo de 60 anda um dia.
+    const base = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, days >= 60 ? 30 : 31);
     const date = new Date(base + days * 86_400_000);
     return days < 1 ? null : `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
   }
@@ -90,12 +94,11 @@ export function parseDate(text: string, format: DateFormat): string | null {
   return isoDate(year, found.m, found.d);
 }
 
-/** Centavos, ou null. Célula numérica do XLSX vem como texto do número, com ponto. */
-export function parseCents(text: string, decimal: "," | ".", kind: "csv" | "xlsx"): number | null {
+/** Centavos, ou null. Célula numérica do XLSX vem como texto do número, com ponto; célula de
+ * texto segue a gramática do separador escolhido, como no leitor. */
+export function parseCents(text: string, decimal: "," | ".", type: CellType = "text"): number | null {
+  if (type === "number") return toCents(text.trim());
   let value = text.trim().replace(/ /g, " ").replace(/^(?:R\$|US\$|USD|BRL)\s*/, "").trim();
-  if (kind === "xlsx" && /^-?\d+(?:\.\d+)?$/.test(value) && !(decimal === "," && /^-?\d{1,3}(?:\.\d{3})+$/.test(value))) {
-    return toCents(value);
-  }
   const thousands = decimal === "," ? "." : ",";
   const grouped = `(?:[0-9]+|[0-9]{1,3}(?:\\${thousands}[0-9]{3})+)`;
   if (!new RegExp(`^[+-]?${grouped}(?:\\${decimal}[0-9]+)?$`).test(value)) return null;
@@ -112,6 +115,22 @@ function toCents(value: string): number | null {
   return match[1] === "-" ? -cents : cents;
 }
 
+/** O perfil passa a ler o arquivo como a amostra na tela: tipo, codificação, separador, aba e linha
+ * do cabeçalho vêm da inspeção, e as colunas que não existem mais saem. */
+export function fitToInspection(mapping: Mapping, inspection: Sample): Mapping {
+  const has = (name: string | null) => (name && inspection.headers.includes(name) ? name : null);
+  const columns = mapping.columns;
+  return {
+    ...mapping,
+    file: { ...baseMapping(inspection).file },
+    columns: {
+      date: has(columns.date) ?? "", description: columns.description.map((name) => has(name) ?? "").filter((name, index) => name || index === 0),
+      amount: has(columns.amount), debit: has(columns.debit), credit: has(columns.credit), installment: has(columns.installment),
+      category: has(columns.category), original_amount: has(columns.original_amount), original_currency: has(columns.original_currency),
+    },
+  };
+}
+
 export function baseMapping(sample: Sample): Mapping {
   return {
     version: 1,
@@ -121,21 +140,22 @@ export function baseMapping(sample: Sample): Mapping {
   };
 }
 
-function convertRow(values: string[], headers: string[], mapping: Mapping, kind: "csv" | "xlsx"): Converted | "ignorar" | "vazia" {
+function convertRow(values: string[], types: CellType[], headers: string[], mapping: Mapping, date1904: boolean): Converted | "ignorar" | "vazia" {
   if (!values.some((value) => value.trim())) return "vazia";
   const cell = (name: string | null) => (name ? values[headers.indexOf(name)] ?? "" : "").trim();
+  const type = (name: string | null): CellType => (name ? types[headers.indexOf(name)] ?? "text" : "text");
   const description = mapping.columns.description.filter(Boolean).map(cell).join(" ").trim();
   if (mapping.ignore_rows_containing.some((text) => text && description.toLowerCase().includes(text.toLowerCase()))) return "ignorar";
-  const date = parseDate(cell(mapping.columns.date), mapping.date_format);
+  const date = parseDate(cell(mapping.columns.date), mapping.date_format, type(mapping.columns.date), date1904);
   if (!date) return { ok: false, reason: "data", description };
   let cents: number | null;
   if (mapping.sign === "debit_credit") {
     const debitText = cell(mapping.columns.debit), creditText = cell(mapping.columns.credit);
-    const debit = debitText ? parseCents(debitText, mapping.decimal, kind) : 0;
-    const credit = creditText ? parseCents(creditText, mapping.decimal, kind) : 0;
+    const debit = debitText ? parseCents(debitText, mapping.decimal, type(mapping.columns.debit)) : 0;
+    const credit = creditText ? parseCents(creditText, mapping.decimal, type(mapping.columns.credit)) : 0;
     cents = debit === null || credit === null || debit < 0 || credit < 0 || (!debitText && !creditText) ? null : credit - debit;
   } else {
-    const amount = parseCents(cell(mapping.columns.amount), mapping.decimal, kind);
+    const amount = parseCents(cell(mapping.columns.amount), mapping.decimal, type(mapping.columns.amount));
     cents = amount === null ? null : mapping.sign === "invertido" ? -amount : amount;
   }
   if (cents === null) return { ok: false, reason: "valor", description };
@@ -144,10 +164,9 @@ function convertRow(values: string[], headers: string[], mapping: Mapping, kind:
 
 /** As primeiras linhas úteis da amostra convertidas pelo mapeamento atual. */
 export function convertSample(sample: Sample, mapping: Mapping, count = 5): Converted[] {
-  const kind = sample.kind as "csv" | "xlsx";
   const result: Converted[] = [];
-  for (const values of sample.sample_rows) {
-    const row = convertRow(values, sample.headers, mapping, kind);
+  for (const [index, values] of sample.sample_rows.entries()) {
+    const row = convertRow(values, sample.sample_types[index] ?? [], sample.headers, mapping, sample.date1904);
     if (row === "vazia" || row === "ignorar") continue;
     result.push(row);
     if (result.length === count) break;
@@ -195,6 +214,30 @@ export function cleanMapping(mapping: Mapping): Mapping {
       credit: debitCredit ? mapping.columns.credit : null,
     },
   };
+}
+
+export type Choice = { kind: "categoria"; id: number } | { kind: "nova"; name: string; type: "despesa" | "receita" } | { kind: "nenhuma" } | { kind: "regras" };
+export type NewCategory = { name: string; type: "despesa" | "receita"; keys: string[] };
+
+export const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
+
+/** Categorias novas da correspondência: cada nome uma vez (sem caixa e acento), e o motivo, por
+ * linha, quando o nome falta, já existe ou aparece com tipos diferentes. */
+export function newCategories(choices: Record<string, Choice>, existing: { name: string }[]): { create: NewCategory[]; problems: Record<string, string> } {
+  const create = new Map<string, NewCategory>();
+  const problems: Record<string, string> = {};
+  for (const [key, choice] of Object.entries(choices)) {
+    if (choice.kind !== "nova") continue;
+    const name = choice.name.trim();
+    const same = existing.find((item) => fold(item.name) === fold(name));
+    const planned = create.get(fold(name));
+    if (!name) problems[key] = "Dê um nome à categoria nova.";
+    else if (same) problems[key] = `Já existe “${same.name}”. Escolha ela na lista.`;
+    else if (planned && planned.type !== choice.type) problems[key] = `Use o mesmo tipo nas linhas que criam “${planned.name}”.`;
+    else if (planned) planned.keys.push(key);
+    else create.set(fold(name), { name, type: choice.type, keys: [key] });
+  }
+  return { create: [...create.values()], problems };
 }
 
 /** Último dia do mês anterior ao primeiro mês que a conta já tem; null se nenhum mês está ocupado. */

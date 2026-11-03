@@ -3,7 +3,8 @@
 .mapping__frame > h2 { margin: 0; font-size: var(--step-1); }
 .mapping__sample { max-height: 22rem; overflow: auto; border: var(--line-width) solid var(--border); border-radius: var(--radius); }
 .mapping__sample table { min-width: max-content; }
-.mapping__sample th { position: sticky; top: 0; background: var(--surface-2); white-space: nowrap; }
+.mapping__sample thead th { position: sticky; top: 0; background: var(--surface-2); white-space: nowrap; }
+.mapping__sample tbody th { font-weight: var(--weight-regular, 400); color: var(--fg-muted); }
 .mapping__sample td { white-space: nowrap; }
 .mapping__sample caption { padding: var(--space-2); }
 .mapping__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); gap: var(--space-5); align-items: start; }
@@ -16,6 +17,7 @@
 .mapping__inline { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .mapping__inline .field__control { flex: 0 1 6rem; min-width: 0; }
 .mapping__example { margin: 0; padding: var(--space-2) var(--space-3); border-left: calc(var(--line-width) * 3) solid var(--accent); background: var(--surface-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mapping__header-read { margin: 0; overflow-wrap: anywhere; }
 .mapping__ignore { min-height: 5rem; resize: vertical; }
 .mapping__result { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: var(--line-width) solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .mapping__result h3 { margin: 0; font-size: var(--step-0); }

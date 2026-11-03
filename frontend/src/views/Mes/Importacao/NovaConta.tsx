@@ -10,7 +10,7 @@ import { FieldError, Sheet, SheetActions } from "../../Dinheiro/shared";
 const kinds = [["corrente", "Conta corrente"], ["cartao", "Cartão de crédito"], ["carteira", "Carteira"]] as const;
 
 /** "1.200,50" ou "−1.200,50": cartão começa devendo, então o sinal é aceito. */
-function signedCents(value: string): number | null {
+export function signedCents(value: string): number | null {
   const text = value.trim().replace(/^[−-]\s*/, "");
   const cents = centsInput(text || "0");
   return cents === null ? null : /^[−-]/.test(value.trim()) ? -cents : cents;

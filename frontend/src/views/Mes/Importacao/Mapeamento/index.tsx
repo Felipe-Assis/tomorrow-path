@@ -10,7 +10,7 @@ import Button from "../../../../components/Button";
 import { signedMoney } from "../../../Dinheiro/model";
 import { FieldError } from "../../../Dinheiro/shared";
 import {
-  baseMapping, cleanMapping, convertSample, DATE_FORMATS, fullDate, mappingProblems, profileNameFrom, signExample,
+  baseMapping, cleanMapping, convertSample, DATE_FORMATS, fitToInspection, fullDate, mappingProblems, profileNameFrom, signExample,
   type Inspection, type Mapping, type Problems,
 } from "./model";
 import "./Mapeamento.css";
@@ -18,21 +18,6 @@ import "./Mapeamento.css";
 export type Profile = components["schemas"]["ProfileOut"];
 
 const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "planilha";
-
-/** Mantém as colunas que ainda existem depois de ler de novo com outra aba ou outra linha. */
-function keepColumns(mapping: Mapping, inspection: Inspection): Mapping {
-  const has = (name: string | null) => (name && inspection.headers.includes(name) ? name : null);
-  const columns = mapping.columns;
-  return {
-    ...mapping,
-    file: { ...mapping.file, sheet: inspection.sheet, header_row: inspection.header_row },
-    columns: {
-      date: has(columns.date) ?? "", description: columns.description.map((name) => has(name) ?? "").filter((name, index) => name || index === 0),
-      amount: has(columns.amount), debit: has(columns.debit), credit: has(columns.credit), installment: has(columns.installment),
-      category: has(columns.category), original_amount: has(columns.original_amount), original_currency: has(columns.original_currency),
-    },
-  };
-}
 
 export default function Mapeamento({ file, inspection: first, start, profile, onSaved, onCancel }: {
   file: File;
@@ -45,7 +30,8 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
   onCancel: () => void;
 }) {
   const [inspection, setInspection] = useState(first);
-  const [mapping, setMapping] = useState<Mapping>(() => keepColumns(start ?? baseMapping(first), first));
+  // O perfil salvo lê como a amostra na tela (tipo, codificação, separador, aba, linha do cabeçalho).
+  const [mapping, setMapping] = useState<Mapping>(() => fitToInspection(start ?? baseMapping(first), first));
   const [name, setName] = useState(profile?.name ?? profileNameFrom(file.name));
   const [ignore, setIgnore] = useState((start?.ignore_rows_containing ?? []).join("\n"));
   const [headerRow, setHeaderRow] = useState(String(first.header_row + 1));
@@ -83,7 +69,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
       try {
         const next = await postFile<components["schemas"]["InspectionOut"]>(`/api/imports/inspect?${params}`, file);
         setInspection(next.inspection);
-        setMapping((previous) => keepColumns(previous, next.inspection));
+        setMapping((previous) => fitToInspection(previous, next.inspection));
         setHeaderRow(String(next.inspection.header_row + 1));
         setErrors((previous) => ({ ...previous, header: undefined }));
       } catch (failure) {
@@ -142,8 +128,8 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
     <div className="import-table mapping__sample" role="region" aria-labelledby={`${id}-sample`} tabIndex={0}>
       <table>
         <caption id={`${id}-sample`}>{`Amostra do arquivo: ${inspection.sample_rows.length === 1 ? "1 linha" : `${inspection.sample_rows.length} linhas`} depois do cabeçalho`}</caption>
-        <thead><tr>{inspection.headers.map((header, index) => <th key={index} scope="col">{header || `Coluna ${index + 1}`}</th>)}</tr></thead>
-        <tbody>{inspection.sample_rows.map((row, index) => <tr key={index}>{inspection.headers.map((_, column) => <td key={column}>{row[column] ?? ""}</td>)}</tr>)}</tbody>
+        <thead><tr><th scope="col" className="num">Linha</th>{inspection.headers.map((header, index) => <th key={index} scope="col">{header || `Coluna ${index + 1}`}</th>)}</tr></thead>
+        <tbody>{inspection.sample_rows.map((row, index) => <tr key={index}><th scope="row" className="num">{inspection.header_row + 2 + index}</th>{inspection.headers.map((_, column) => <td key={column}>{row[column] ?? ""}</td>)}</tr>)}</tbody>
       </table>
     </div>
     <form ref={form} className="mapping__grid" onSubmit={save} noValidate aria-busy={busy}>
@@ -163,6 +149,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
               <Button aria-disabled={busy || undefined} onClick={applyHeaderRow}>Ler esta linha como cabeçalho</Button>
             </div>
             <p id={`${id}-header-hint`} className="field__hint">A linha do arquivo com os nomes das colunas. As linhas antes dela são ignoradas.</p>
+            <p className="mapping__header-read">{`Cabeçalho lido na linha ${inspection.header_row + 1}: ${inspection.headers.filter(Boolean).join(", ")}.`}</p>
             <FieldError id={`${id}-header-error`} message={errors.header} />
           </div>
         </fieldset>

@@ -1,6 +1,7 @@
-// Carga histórica na prévia de planilha (I-2, item 9; rotas da I-1b): a correspondência das
-// categorias da planilha, a sobreposição com o que a conta já tem e a data de corte, e as linhas
-// antes da abertura da conta. Mudar o corte ou a correspondência gera outra prévia do mesmo arquivo.
+// Datas e histórico na prévia de planilha (I-2, item 9; rotas da I-1b). Em qualquer modo: a
+// sobreposição com o que a conta já tem, com a data de corte, e as linhas antes da abertura da conta.
+// Só no histórico: a correspondência das categorias da planilha. Mudar o corte ou a correspondência
+// gera outra prévia do mesmo arquivo. A abertura só muda depois de importar (MoverAbertura).
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "../../../api/client";
@@ -10,31 +11,31 @@ import Button from "../../../components/Button";
 import { useCategories } from "../../Dinheiro/api";
 import { plural, type Account } from "../../Dinheiro/model";
 import { FieldError } from "../../Dinheiro/shared";
-import { fullDate, suggestedCutoff } from "./Mapeamento/model";
+import { fold, fullDate, newCategories, suggestedCutoff, type Choice, type NewCategory } from "./Mapeamento/model";
 
 type Batch = components["schemas"]["BatchPreview"]["batch"];
 type Hint = components["schemas"]["CategoryHintOut"];
-export type Choice = { kind: "categoria"; id: number } | { kind: "nova"; name: string; type: "despesa" | "receita" } | { kind: "nenhuma" } | { kind: "regras" };
+export type { Choice, NewCategory };
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const monthShort = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]}/${month.slice(0, 4)}`;
-const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
 
 function choiceValue(choice: Choice): string {
   return choice.kind === "categoria" ? String(choice.id) : choice.kind;
 }
 
-export default function Historico({ batch, account, canRedo, busy, onCutoff, onCategories, onMoveOpening }: {
+export default function Historico({ batch, historical, account, canRedo, busy, onCutoff, onCategories }: {
   batch: Batch;
+  historical: boolean;
   account?: Account;
   /** Sem o arquivo na memória (prévia aberta por "Continuar"), não dá para gerar outra prévia. */
   canRedo: boolean;
   busy: boolean;
   onCutoff: (cutoff: string | null) => void;
-  onCategories: (choices: Record<string, Choice>) => void;
-  onMoveOpening: (date: string) => void;
+  /** `created` marca as categorias já criadas, para repetir depois de uma falha não criar de novo. */
+  onCategories: (choices: Record<string, Choice>, create: NewCategory[], created: (keys: string[], id: number) => void) => void;
 }) {
-  const hints = useQuery({ queryKey: ["imports", "hints", batch.id], queryFn: () => request<Hint[]>(`/api/imports/batches/${batch.id}/category-hints`), retry: false });
+  const hints = useQuery({ queryKey: ["imports", "hints", batch.id], queryFn: () => request<Hint[]>(`/api/imports/batches/${batch.id}/category-hints`), retry: false, enabled: historical });
   const categories = useCategories();
   const overlap = batch.overlap_by_month ?? [];
   const beforeOpening = batch.before_opening_count ?? 0;
@@ -42,9 +43,13 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
   const [cutoff, setCutoff] = useState(batch.cutoff_on ?? suggestion ?? "");
   const [cutoffError, setCutoffError] = useState("");
   const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const [problems, setProblems] = useState<Record<string, string>>({});
   const active = (categories.data ?? []).filter((item) => !item.archived_at);
   const occupied = overlap.filter((item) => item.active_count > 0);
+  const showOverlap = historical || occupied.length > 0 || batch.cutoff_on !== null;
+  const showOpening = beforeOpening > 0 && account;
 
+  const fieldOf = (hint: Hint) => `history-category-${hint.normalized_text.replace(/[^a-z0-9]+/g, "-")}`;
   const initial = (hint: Hint): Choice => {
     if (hint.mapped) return hint.category_id === null ? { kind: "nenhuma" } : { kind: "categoria", id: hint.category_id };
     const same = active.find((item) => fold(item.name) === hint.normalized_text);
@@ -54,20 +59,30 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
   function choose(hint: Hint, value: string) {
     const next: Choice = value === "nova" ? { kind: "nova", name: hint.text, type: "despesa" } : value === "nenhuma" ? { kind: "nenhuma" } : value === "regras" ? { kind: "regras" } : { kind: "categoria", id: Number(value) };
     setChoices((previous) => ({ ...previous, [hint.normalized_text]: next }));
+    setProblems((previous) => ({ ...previous, [hint.normalized_text]: "" }));
+  }
+  function saveCategories(list: Hint[]) {
+    const all = Object.fromEntries(list.map((hint) => [hint.normalized_text, choiceOf(hint)]));
+    const plan = newCategories(all, active);
+    setProblems(plan.problems);
+    const first = list.find((hint) => plan.problems[hint.normalized_text]);
+    if (first) { document.getElementById(`${fieldOf(first)}-name`)?.focus(); return; }
+    onCategories(all, plan.create, (keys, id) => setChoices((previous) => ({ ...previous, ...Object.fromEntries(keys.map((key) => [key, { kind: "categoria", id } as Choice])) })));
   }
   function applyCutoff() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) { setCutoffError("Escolha a data de corte."); document.getElementById("history-cutoff")?.focus(); return; }
     setCutoffError("");
     onCutoff(cutoff);
   }
+  if (!historical && !showOverlap && !showOpening) return null;
   const lockedNote = !canRedo && <p className="money-note">Para mudar o corte ou as categorias, escolha o arquivo de novo.</p>;
 
   return <section className="history" aria-labelledby="history-title">
-    <h2 id="history-title">Histórico da planilha</h2>
-    <p className="money-note">Comece pelos últimos 12 meses. O resto pode entrar depois, em outra importação.</p>
-    {lockedNote}
+    <h2 id="history-title">{historical ? "Histórico da planilha" : "Datas da planilha"}</h2>
+    {historical && <p className="money-note">Comece pelos últimos 12 meses. O resto pode entrar depois, em outra importação.</p>}
+    {(historical || showOverlap) && lockedNote}
 
-    <div className="history__part">
+    {historical && <div className="history__part">
       <h3>Categorias da planilha</h3>
       {hints.isPending && <p role="status">Carregando as categorias da planilha…</p>}
       {hints.isError && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />Não foi possível carregar as categorias da planilha. <Button variant="ghost" onClick={() => void hints.refetch()}>Tentar de novo</Button></p>}
@@ -79,7 +94,8 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
           <thead><tr><th scope="col">Na planilha</th><th scope="col" className="num">Linhas</th><th scope="col">No TomorrowPath</th></tr></thead>
           <tbody>{hints.data.map((hint) => {
             const choice = choiceOf(hint);
-            const field = `history-category-${hint.normalized_text.replace(/[^a-z0-9]+/g, "-")}`;
+            const field = fieldOf(hint);
+            const problem = problems[hint.normalized_text];
             return <tr key={hint.normalized_text}>
               <td>{hint.text}</td><td className="num">{hint.count}</td>
               <td className="history__choice">
@@ -94,7 +110,10 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
                 </select>
                 {choice.kind === "nova" && <div className="history__new">
                   <label className="field__label" htmlFor={`${field}-name`}>Nome da categoria nova</label>
-                  <input id={`${field}-name`} className="field__control" maxLength={120} value={choice.name} disabled={busy} onChange={(event) => setChoices((previous) => ({ ...previous, [hint.normalized_text]: { ...choice, name: event.target.value } }))} />
+                  <input id={`${field}-name`} className="field__control" maxLength={120} value={choice.name} disabled={busy}
+                    aria-invalid={Boolean(problem) || undefined} aria-describedby={problem ? `${field}-name-error` : undefined}
+                    onChange={(event) => { setChoices((previous) => ({ ...previous, [hint.normalized_text]: { ...choice, name: event.target.value } })); setProblems((previous) => ({ ...previous, [hint.normalized_text]: "" })); }} />
+                  <FieldError id={`${field}-name-error`} message={problem || undefined} />
                   <label className="field__label" htmlFor={`${field}-type`}>Tipo</label>
                   <select id={`${field}-type`} className="field__control" value={choice.type} disabled={busy} onChange={(event) => setChoices((previous) => ({ ...previous, [hint.normalized_text]: { ...choice, type: event.target.value as "despesa" | "receita" } }))}>
                     <option value="despesa">Saída</option><option value="receita">Entrada</option>
@@ -104,11 +123,11 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
             </tr>;
           })}</tbody>
         </table></div>
-        {canRedo && <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) onCategories(Object.fromEntries(hints.data.map((hint) => [hint.normalized_text, choiceOf(hint)]))); }}>Salvar correspondência e refazer a prévia</Button></div>}
+        {canRedo && <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) saveCategories(hints.data); }}>Salvar correspondência e refazer a prévia</Button></div>}
       </>}
-    </div>
+    </div>}
 
-    <div className="history__part">
+    {showOverlap && <div className="history__part">
       <h3>O que a conta já tem</h3>
       {batch.first_row_on && batch.last_row_on && <p>{`A planilha vai de ${fullDate(batch.first_row_on)} a ${fullDate(batch.last_row_on)}.`}</p>}
       {overlap.length > 0 && <div className="import-table" role="region" aria-labelledby="history-overlap" tabIndex={0}><table>
@@ -131,12 +150,12 @@ export default function Historico({ batch, account, canRedo, busy, onCutoff, onC
           {batch.cutoff_on && <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) onCutoff(null); }}>Importar sem data de corte</Button>}
         </div>
       </div>}
-    </div>
+    </div>}
 
-    {beforeOpening > 0 && account && <div className="history__part">
+    {showOpening && <div className="history__part">
       <h3>Antes da abertura da conta</h3>
-      <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(beforeOpening, "linha é", "linhas são")} de antes da abertura de ${account.name}, em ${fullDate(account.opening_date)}.`}</p>
-      {batch.first_row_on && <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) onMoveOpening(batch.first_row_on!); }}>{`Mover a abertura para ${fullDate(batch.first_row_on)}`}</Button></div>}
+      <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(beforeOpening, "linha é", "linhas são")} de antes da abertura de ${account.name}, em ${fullDate(account.opening_date)}. ${beforeOpening === 1 ? "Ela somaria ao saldo de abertura, que já a inclui." : "Elas somariam ao saldo de abertura, que já as inclui."}`}</p>
+      {batch.first_row_on && <p className="money-note">{`Depois de importar, mova a abertura para ${fullDate(batch.first_row_on)}. O saldo de abertura muda para o saldo da conta continuar o mesmo.`}</p>}
     </div>}
   </section>;
 }

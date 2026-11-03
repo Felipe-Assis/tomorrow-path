@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  baseMapping, convertSample, importKind, mappingProblems, parseCents, parseDate, profileNameFrom, signExample, suggestedCutoff,
-  type Mapping, type Sample,
+  baseMapping, convertSample, fitToInspection, importKind, mappingProblems, newCategories, parseCents, parseDate, profileNameFrom, signExample, suggestedCutoff,
+  type Inspection, type Mapping, type Sample,
 } from "../src/views/Mes/Importacao/Mapeamento/model";
 
 // O money() de Dinheiro põe espaço sem quebra depois de R$ (voz §4).
@@ -20,7 +20,10 @@ const csv: Sample = {
     ["25/10/2026", "Posto sintético", "-12,5", ""],
     ["26/10/2026", "Sexta linha", "-1,00", ""],
   ],
+  sample_types: [],
+  date1904: false,
 };
+csv.sample_types = csv.sample_rows.map((row) => row.map((value) => (value ? "text" : "empty")));
 
 const mapping = (changes: Partial<Mapping> = {}, columns: Partial<Mapping["columns"]> = {}): Mapping => ({
   ...baseMapping(csv),
@@ -57,26 +60,60 @@ describe("leitura da amostra", () => {
     expect(parseDate("10/03/2026", "mm/dd/aaaa")).toBe("2026-10-03");
     expect(parseDate("03-10-2026", "dd-mm-aaaa")).toBe("2026-10-03");
     expect(parseDate("03.10.2026", "dd.mm.aaaa")).toBe("2026-10-03");
-    expect(parseDate("46298", "serial_excel")).toBe("2026-10-03");
-    expect(parseDate("2026-10-03T00:00:00", "data_excel")).toBe("2026-10-03");
+    expect(parseDate("46298", "serial_excel", "number")).toBe("2026-10-03");
+    expect(parseDate("2026-10-03T00:00:00", "data_excel", "date")).toBe("2026-10-03");
+    expect(parseDate("2026-10-03", "data_excel", "date")).toBe("2026-10-03");
     expect(parseDate("31/02/2026", "dd/mm/aaaa")).toBeNull();
     expect(parseDate("03/10/2026", "aaaa-mm-dd")).toBeNull();
     expect(parseDate("", "dd/mm/aaaa")).toBeNull();
   });
 
   it("lê o valor como o leitor local: centavos inteiros, sem adivinhar", () => {
-    expect(parseCents("-109,15", ",", "csv")).toBe(-10915);
-    expect(parseCents("1.600,00", ",", "csv")).toBe(160000);
-    expect(parseCents("R$ 38", ",", "csv")).toBe(3800);
-    expect(parseCents("1,600.50", ".", "csv")).toBe(160050);
-    expect(parseCents("12,5", ",", "csv")).toBe(1250);
-    expect(parseCents("1.60,00", ",", "csv")).toBeNull();
-    expect(parseCents("38,005", ",", "csv")).toBeNull();
-    expect(parseCents("abc", ",", "csv")).toBeNull();
+    expect(parseCents("-109,15", ",")).toBe(-10915);
+    expect(parseCents("1.600,00", ",")).toBe(160000);
+    expect(parseCents("R$ 38", ",")).toBe(3800);
+    expect(parseCents("1,600.50", ".")).toBe(160050);
+    expect(parseCents("12,5", ",")).toBe(1250);
+    expect(parseCents("1.60,00", ",")).toBeNull();
+    expect(parseCents("38,005", ",")).toBeNull();
+    expect(parseCents("abc", ",")).toBeNull();
     // Célula numérica do XLSX chega como o número em texto, com ponto, qualquer que seja o separador.
-    expect(parseCents("-38.0", ",", "xlsx")).toBe(-3800);
-    expect(parseCents("109.15", ",", "xlsx")).toBe(10915);
-    expect(parseCents("1.600", ",", "xlsx")).toBe(160000);
+    expect(parseCents("-38.0", ",", "number")).toBe(-3800);
+    expect(parseCents("109.15", ",", "number")).toBe(10915);
+    expect(parseCents("1600", ",", "number")).toBe(160000);
+  });
+
+  // Os mesmos valores de tests/test_import_inspect_options.py::test_reader_values_that_the_screen_repeats.
+  it("célula de texto do XLSX lê como texto, não como número", () => {
+    expect(parseCents("109.15", ",", "text")).toBeNull();
+    expect(parseCents("109.15", ".", "text")).toBe(10915);
+    expect(parseDate("2026-10-03", "data_excel", "text")).toBeNull();
+    expect(parseDate("2026-10-03T00:00:00", "data_excel", "text")).toBeNull();
+  });
+
+  it("número de série segue o calendário do arquivo", () => {
+    expect(parseDate("44836", "serial_excel", "number")).toBe("2022-10-02");
+    expect(parseDate("44836", "serial_excel", "number", true)).toBe("2026-10-03");
+    expect(parseDate("60", "serial_excel", "number")).toBe("1900-02-28");
+    expect(parseDate("61", "serial_excel", "number")).toBe("1900-03-01");
+    expect(parseDate("2026-10-03T00:00:00", "serial_excel", "date")).toBeNull();
+  });
+
+  it("converte a amostra do XLSX pelo tipo de cada célula", () => {
+    const xlsx: Sample = {
+      kind: "xlsx", encoding: null, delimiter: null, sheet: "Plan1", sheets: ["Plan1"], header_row: 0,
+      headers: ["Data", "Serial", "Descrição", "Obs", "Valor"],
+      sample_rows: [["2026-10-01T00:00:00", "44836", "Loja sintética", "nota", "109.15"], ["2026-10-02T00:00:00", "44837", "Padaria sintética", "", "109.15"]],
+      sample_types: [["date", "number", "text", "text", "text"], ["date", "number", "text", "empty", "number"]],
+      date1904: true,
+    };
+    const typed = { ...baseMapping(xlsx), date_format: "data_excel" as const, columns: { ...baseMapping(xlsx).columns, date: "Data", description: ["Descrição"], amount: "Valor" } };
+    expect(convertSample(xlsx, typed)).toEqual([
+      { ok: false, reason: "valor", description: "Loja sintética" },
+      { ok: true, date: "2026-10-02", description: "Padaria sintética", cents: 10915 },
+    ]);
+    const serial = { ...typed, date_format: "serial_excel" as const, decimal: "." as const, columns: { ...typed.columns, date: "Serial" } };
+    expect(convertSample(xlsx, serial)[0]).toEqual({ ok: true, date: "2026-10-03", description: "Loja sintética", cents: 10915 });
   });
 
   it("converte as cinco primeiras linhas úteis, pulando as vazias e as ignoradas", () => {
@@ -130,6 +167,58 @@ describe("mapeamento", () => {
     expect(mappingProblems(mapping({}, { original_amount: "Valor" }))).toEqual({ original_currency: "Escolha também a coluna da moeda original." });
     expect(mappingProblems(mapping({ ignore_rows_containing: ["x"] }))).toEqual({ ignore: "Cada texto precisa ter de 2 a 40 letras." });
     expect(mappingProblems(mapping({ ignore_rows_containing: Array.from({ length: 11 }, (_, i) => `texto ${i}`) }))).toEqual({ ignore: "Use no máximo 10 textos." });
+  });
+});
+
+describe("editar um perfil com outro arquivo", () => {
+  const inspection = (changes: Partial<Inspection>): Inspection => ({
+    ...csv, columns: [], header_fingerprint: "f", ...changes,
+  } as Inspection);
+  const saved = mapping({ file: { kind: "csv", encoding: "cp1252", delimiter: ";", sheet: null, header_row: 4 } }, { category: "Categoria" });
+
+  it("o perfil passa a ler como a amostra que está na tela", () => {
+    const fitted = fitToInspection(saved, inspection({ encoding: "utf-8", delimiter: ",", header_row: 0 }));
+    expect(fitted.file).toEqual({ kind: "csv", encoding: "utf-8", delimiter: ",", sheet: null, header_row: 0 });
+    expect(fitted.columns).toMatchObject({ date: "Data", description: ["Descrição"], amount: "Valor", category: null });
+  });
+
+  it("CSV que virou XLSX leva o tipo e a aba do arquivo novo", () => {
+    const fitted = fitToInspection(saved, inspection({ kind: "xlsx", encoding: null, delimiter: null, sheet: "Plan1", sheets: ["Plan1"], header_row: 2 }));
+    expect(fitted.file).toEqual({ kind: "xlsx", encoding: null, delimiter: null, sheet: "Plan1", header_row: 2 });
+  });
+});
+
+describe("categorias novas do histórico", () => {
+  const existing = [{ name: "Mercado" }, { name: "Saúde" }];
+
+  it("cria cada nome uma vez, sem diferença de maiúsculas e acentos", () => {
+    const plan = newCategories({
+      padaria: { kind: "nova", name: "Padaria", type: "despesa" },
+      "padaria e cafe": { kind: "nova", name: " padária ", type: "despesa" },
+      salario: { kind: "nova", name: "Salário", type: "receita" },
+      lazer: { kind: "categoria", id: 4 },
+    }, existing);
+    expect(plan.problems).toEqual({});
+    expect(plan.create).toEqual([
+      { name: "Padaria", type: "despesa", keys: ["padaria", "padaria e cafe"] },
+      { name: "Salário", type: "receita", keys: ["salario"] },
+    ]);
+  });
+
+  it("recusa nome vazio, nome de categoria que já existe e tipos diferentes para o mesmo nome", () => {
+    const plan = newCategories({
+      vazio: { kind: "nova", name: "  ", type: "despesa" },
+      mercado: { kind: "nova", name: "mercado", type: "despesa" },
+      saude: { kind: "nova", name: "Saude", type: "despesa" },
+      pix: { kind: "nova", name: "Pix", type: "despesa" },
+      "pix recebido": { kind: "nova", name: "PIX", type: "receita" },
+    }, existing);
+    expect(plan.problems).toEqual({
+      vazio: "Dê um nome à categoria nova.",
+      mercado: "Já existe “Mercado”. Escolha ela na lista.",
+      saude: "Já existe “Saúde”. Escolha ela na lista.",
+      "pix recebido": "Use o mesmo tipo nas linhas que criam “Pix”.",
+    });
   });
 });
 
