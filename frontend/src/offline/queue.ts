@@ -43,11 +43,30 @@ export async function rejected(): Promise<RejectedOperation[]> {
   return (await entries()).flatMap(entry => entry.rejection === null ? [] : [{ item: entry.item, rejection: entry.rejection }]);
 }
 export async function enqueue(item: Operation): Promise<void> {
-  await transaction("readwrite", store => {
-    const request = store.add(normalizeOperation(item));
-    // O mesmo client_id já gravado numa tentativa anterior conta como "já está na fila", não como erro.
-    request.onerror = event => { if (request.error?.name === "ConstraintError") event.preventDefault(); };
-    return request;
+  const next = normalizeOperation(item);
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const request = store.add(next);
+    request.onerror = event => {
+      if (request.error?.name !== "ConstraintError") return; // qualquer outro erro aborta a transação
+      // O mesmo client_id só conta como "já está na fila" se o item gravado for igual a este e ainda estiver pendente.
+      event.preventDefault();
+      try {
+        const read = store.get(next.client_id);
+        read.onsuccess = () => {
+          try {
+            const { rejection, ...stored } = read.result ?? {};
+            if (rejection === undefined && JSON.stringify(normalizeOperation(stored)) === JSON.stringify(next)) return;
+          } catch { /* item gravado inválido: tratado como conflito */ }
+          tx.abort();
+        };
+      } catch { tx.abort(); }
+    };
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = () => { db.close(); reject(new Error("Não foi possível guardar neste celular. Tente de novo.")); };
+    tx.onerror = () => {};
   });
 }
 export async function discard(client_id: string): Promise<void> {
