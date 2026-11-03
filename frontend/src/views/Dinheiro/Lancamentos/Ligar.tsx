@@ -7,11 +7,9 @@ import { ApiError, patchJson, request } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
 import type { TransactionPage } from "../api";
-import { linkCandidates, linkEffect } from "../Fatura/model";
+import { linkCandidates, linkEffect, linkInvite, looksIof } from "../Fatura/model";
 import { money, shiftMonth, shortDate, type Category, type Transaction } from "../model";
 import "./Ligar.css";
-
-const looksIof = (item: Transaction) => /\bIOF\b/i.test(item.description_original);
 
 /** `choosing` fica com a folha: enquanto a escolha está aberta, ela esconde categoria e revisão,
  *  para "Ligar à compra" ser a única primária e a escolha não se perder sem aviso. */
@@ -43,7 +41,8 @@ export function LinkPurchase({ item, categories, done, choosing, setChoosing }: 
     return {
       queryKey: ["money", "transactions", params],
       queryFn: () => request<TransactionPage>(`/api/money/transactions?month=${month}&account_id=${item.account_id}&limit=500&offset=0`),
-      enabled: eligible && (choosing || linkedId !== null),
+      // Na despesa comum, as compras da conta dizem se o convite merece destaque (há compra estrangeira?).
+      enabled: eligible && (choosing || linkedId !== null || (!reversal && !looksIof(item))),
       retry: false,
     };
   }) });
@@ -76,6 +75,11 @@ export function LinkPurchase({ item, categories, done, choosing, setChoosing }: 
       {reversal && <p className="money-note">Desligado, o estorno fica com a categoria atual e aceita outra.</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <Button aria-disabled={busy || undefined} onClick={() => void save(null)}>{busy ? "Desligando…" : "Desligar da compra"}</Button>
+    </div>;
+  }
+  if (!choosing && linkInvite(item, pool) === "discreto") {
+    return <div className="link-purchase">
+      <Button ref={opener} variant="ghost" className="link-purchase__quiet" onClick={() => toggle(true)}>Ligar como IOF de uma compra</Button>
     </div>;
   }
   if (!choosing) {

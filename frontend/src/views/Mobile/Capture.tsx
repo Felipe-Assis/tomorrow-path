@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
 import Button from "../../components/Button";
 import { plannedDate } from "../../components/QuickCapture";
-import { countLabel, enteredPrefix, lineError, pastedLines, toItems, type PastedTask } from "../../components/QuickCapture/lines";
+import { lineError, pastedLines, phoneFailure, saveLabel, toItems, type PastedTask } from "../../components/QuickCapture/lines";
 import PastedList from "../../components/QuickCapture/PastedList";
 import type { Operation } from "../../offline/model";
 import "../../components/QuickCapture/QuickCapture.css";
@@ -20,6 +20,17 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
   const [items, setItems] = useState<PastedTask[] | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const focusSingle = useRef(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  const alertFocus = useRef(false);
+  // O botão de guardar fica desabilitado no envio e perde o foco; depois da falha, o foco vai para o aviso
+  // assim que ele estiver na tela.
+  const [, rerender] = useState(0);
+  const focusAlert = () => { alertFocus.current = true; rerender((n) => n + 1); };
+  useEffect(() => {
+    if (!alertFocus.current || !alert.current) return;
+    alertFocus.current = false;
+    alert.current.focus();
+  });
   const ready = items?.filter(item => !lineError(item.title)) ?? [];
   useEffect(() => {
     if (items === null && focusSingle.current) input.current?.focus();
@@ -49,7 +60,8 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
     } catch {
       // Só as que faltam ficam na lista; as que entraram na fila não se repetem.
       setItems(items.filter(item => !done.has(item.client_id)));
-      setError(enteredPrefix(done.size) + "Não foi possível guardar neste celular. Tente de novo.");
+      setError(phoneFailure(done.size, ready.length - done.size));
+      focusAlert();
     } finally { setBusy(false); setProgress(null); }
   }
   async function submit(event: FormEvent) {
@@ -62,7 +74,7 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
       await save({ kind: "task", client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate });
       clear(); dialog.current?.close();
       setSaved("Tarefa guardada.");
-    } catch { setError("Não foi possível guardar neste celular. Tente de novo."); }
+    } catch { setError("Não foi possível guardar neste celular. Tente de novo."); focusAlert(); }
     finally { setBusy(false); }
   }
   return <>
@@ -76,7 +88,7 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
       <form className="quick-capture__form" onSubmit={submit}>
         <h2 id="mobile-capture-title">Anotar tarefa</h2>
         {items
-          ? <fieldset className="quick-capture__fields" disabled={busy}><PastedList id="mobile-capture-list" items={items} onChange={setItems} onEmpty={backToSingle} /></fieldset>
+          ? <fieldset className="quick-capture__fields" disabled={busy}><PastedList id="mobile-capture-list" items={items} onChange={setItems} onEmpty={backToSingle} escBack={false} /></fieldset>
           : <label className="quick-capture__field">Tarefa<input ref={input} autoComplete="off" required maxLength={500} value={title} onChange={e => setTitle(e.target.value)} onPaste={paste} /></label>}
         <fieldset className="quick-capture__choice"><legend>Para quando</legend><div className="quick-capture__options">
           {(["Hoje", "Amanhã", "Sem data"] as const).map(value => <Button key={value} aria-pressed={when === value} onClick={() => setWhen(value)}>{value}</Button>)}
@@ -85,10 +97,10 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
           {[15, 30, 60, null].map(value => <Button key={String(value)} aria-pressed={estimate === value} onClick={() => setEstimate(value)}>{value === null ? "Não sei" : value === 60 ? "1 h" : `${value} min`}</Button>)}
         </div></fieldset>
         <p>{items ? "As tarefas ficam guardadas neste celular e vão para o PC quando a conexão voltar." : "A tarefa fica guardada neste celular e vai para o PC quando a conexão voltar."}</p>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert" ref={alert} tabIndex={-1}>{error}</p>}
         <div className="quick-capture__actions">
           {items
-            ? <Button type="submit" variant="primary" disabled={busy || !ready.length}>{progress ? `Guardando ${Math.min(progress.done + 1, progress.total)} de ${progress.total} tarefas…` : `Guardar ${countLabel(ready.length)}`}</Button>
+            ? <Button type="submit" variant="primary" disabled={busy || !ready.length}>{progress ? `Guardando ${Math.min(progress.done + 1, progress.total)} de ${progress.total} tarefas…` : saveLabel(ready.length)}</Button>
             : <Button type="submit" variant="primary" disabled={busy || !title.trim()}>{busy ? "Guardando tarefa…" : "Guardar tarefa"}</Button>}
           <Button onClick={() => { clear(); dialog.current?.close(); }} disabled={busy}>Fechar sem guardar</Button>
         </div>

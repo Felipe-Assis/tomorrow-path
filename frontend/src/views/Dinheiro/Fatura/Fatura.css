@@ -24,6 +24,8 @@
   overflow-wrap: anywhere;
 }
 .invoice-facts__diff dd .icon { flex: none; color: var(--status-attention); }
+/* "Pago" abre a linha do pagamento: "Restante" nunca fica sozinho na última linha (a 1280 px eram 4 colunas). */
+.invoice-facts__paid { grid-column-start: 1; }
 
 /* Na lista empilhada a tabela vira bloco; a legenda ocupa a largura toda, não a de uma coluna. */
 @container (max-width: 560px) {

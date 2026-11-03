@@ -204,3 +204,35 @@ test("celular offline: colar 5 linhas enfileira 5 tarefas e sincroniza cada uma 
   expect(tasks.map((t: { title: string }) => t.title).sort()).toEqual([1, 2, 3, 4, 5].map(n => `Linha ${n} ${tag}`));
   expect(syncs.filter(n => n > 0)).toEqual([5]);
 });
+
+test("celular: falha ao guardar a lista diz o que ficou neste celular e leva o foco ao aviso (C-3 B1, B2, B7)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "celular");
+  const tag = "C3 falha fila sintética";
+  // A terceira gravação na fila falha, como um IndexedDB cheio.
+  await page.addInitScript(() => {
+    const add = IDBObjectStore.prototype.add;
+    let calls = 0;
+    IDBObjectStore.prototype.add = function (...args: Parameters<IDBObjectStore["add"]>) {
+      if (++calls === 3) throw new DOMException("Cheio.", "QuotaExceededError");
+      return add.apply(this, args);
+    };
+  });
+  await page.goto("/m/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+  const field = dialog.getByLabel("Tarefa", { exact: true });
+  await field.focus();
+  await field.evaluate((element, value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", value);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, [1, 2, 3].map(n => `${n}. Linha ${n} ${tag}`).join("\n"));
+  // No celular não há tecla Esc: a dica não fala dela.
+  await expect(dialog.getByText("Cada linha vira uma tarefa.", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar 3 tarefas", exact: true }).click();
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toHaveText("2 tarefas ficaram guardadas neste celular. Não foi possível guardar a outra. Tente de novo.");
+  await expect(alert).toBeFocused();
+  await expect(dialog.getByText("1 tarefa", { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("c3-celular-falha.png") });
+});

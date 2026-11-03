@@ -119,6 +119,11 @@ test("abre pelo fechamento, concilia a fatura que bate e o fechamento deixa de e
   await layoutChecks(page, info);
   if (info.project.name === "celular") expect(await shortActions(page)).toEqual([0, 0]);
   await capture(page, info, "fatura-sem-conciliar.png");
+  if (info.project.name !== "celular") {
+    // A 1280 px, "Restante" não fica sozinho numa linha dos Totais: "Pago" e "Restante" andam juntos.
+    const tops = await facts.locator(":scope > div").evaluateAll((divs) => divs.map((div) => Math.round(div.getBoundingClientRect().top)));
+    expect(tops.at(-2), "Pago e Restante na mesma linha").toBe(tops.at(-1));
+  }
 
   await press(info, page.getByRole("button", { name: "Conciliar fatura" }));
   await expect(page.locator(".invoice-next .money-status")).toHaveText("Fatura conciliada.");
@@ -332,6 +337,43 @@ test("liga o estorno à compra, a categoria segue a compra, e desliga", async ({
   await press(info, row.getByRole("button", { name: `Revisar ESTORNO ${tag}` }));
   await expect(sheet.getByLabel("Categoria")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Ligar à compra" })).toBeVisible();
+});
+
+test("o convite de ligar o IOF fica discreto sem compra estrangeira na conta e em destaque com ela", async ({ page }, info) => {
+  const { month } = monthFor(info, 9);
+  // A etiqueta não pode ter "IOF": a descrição com IOF já põe o convite em destaque.
+  const tag = `${info.project.name}-pao-${Date.now().toString(36)}`;
+  const account = await call<S["AccountOut"]>(page, "post", "/api/money/accounts", { name: `Cartão ${tag}`, kind: "cartao", opening_date: "2023-01-01" });
+  await call(page, "post", "/api/money/transactions", { account_id: account.id, posted_on: `${month}-05`, amount_cents: -4200, kind: "despesa", description: `PADARIA ${tag}` });
+  await call(page, "post", "/api/money/transactions", { account_id: account.id, posted_on: `${month}-08`, amount_cents: -3100, kind: "despesa", description: `MERCADO ${tag}` });
+  const invite = "Se este lançamento é o IOF de uma compra internacional, ligue-o à compra.";
+  await page.goto(`/dinheiro/lancamentos?mes=${month}&conta=${account.id}`);
+  const row = page.getByRole("row").filter({ hasText: `PADARIA ${tag}` });
+  const sheet = page.getByRole("dialog", { name: `PADARIA ${tag}` });
+  await press(info, row.getByRole("button", { name: `Revisar PADARIA ${tag}` }));
+  const quiet = sheet.getByRole("button", { name: "Ligar como IOF de uma compra" });
+  await expect(quiet).toBeVisible();
+  await expect(quiet).toHaveClass(/button--ghost/);
+  await expect(sheet.getByText(invite)).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
+  await layoutChecks(page, info);
+  await capture(page, info, "lancamentos-ligar-discreto.png");
+  // O link discreto abre a mesma escolha, com o foco na legenda.
+  await press(info, quiet);
+  await expect(sheet.getByRole("group", { name: "Compra que pagou este IOF" }).locator("legend")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  await call(page, "post", "/api/money/transactions", {
+    account_id: account.id, posted_on: `${month}-10`, amount_cents: -10915, kind: "despesa", description: `STEAM ${tag}`,
+    original_currency: "USD", original_minor_units: 1999, original_scale: 2,
+  });
+  await page.reload();
+  await press(info, row.getByRole("button", { name: `Revisar PADARIA ${tag}` }));
+  await expect(sheet.getByText(invite)).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Ligar à compra" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Ligar como IOF de uma compra" })).toHaveCount(0);
+  await capture(page, info, "lancamentos-ligar-destaque.png");
 });
 
 test("edita uma compra parcelada da fatura", async ({ page }, info) => {

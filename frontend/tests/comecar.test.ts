@@ -9,7 +9,7 @@ type Preview = components["schemas"]["RoutinePreview"];
 type Sheet = components["schemas"]["SheetPreview"];
 
 const empty: StartFacts = {
-  month: "2026-11", accounts: 0, previousTransactions: 0, currentTransactions: 0, tasks: 0, habits: 0, goals: 0, closed: null,
+  month: "2026-11", accounts: 0, previousTransactions: 0, currentTransactions: 0, history: null, tasks: 0, habits: 0, goals: 0, closed: null,
 };
 const sheet = (ok: number, ja_existe: number, erro: number): Sheet => ({ rows: [], ok, ja_existe, erro });
 const preview = (tarefas: Sheet, habitos = sheet(0, 0, 0), metas = sheet(0, 0, 0)): Preview => ({
@@ -31,7 +31,7 @@ describe("passos do Começar", () => {
     expect(steps.every((step) => !step.done)).toBe(true);
     expect(steps.map((step) => step.state)).toEqual([
       "Nenhuma conta ainda.",
-      "Outubro ainda não tem lançamentos.",
+      "Nenhum lançamento antes de novembro.",
       "Novembro ainda não tem lançamentos.",
       "Nenhuma tarefa, hábito ou meta ainda.",
       "Nenhum mês fechado ainda.",
@@ -49,10 +49,10 @@ describe("passos do Começar", () => {
   });
 
   it("o estado real de cada passo vem dos números da API", () => {
-    const steps = startSteps({ ...empty, accounts: 2, previousTransactions: 40, currentTransactions: 1, tasks: 3, habits: 0, goals: 1, closed: "2026-10" });
+    const steps = startSteps({ ...empty, accounts: 2, previousTransactions: 40, currentTransactions: 1, history: "2026-01", tasks: 3, habits: 0, goals: 1, closed: "2026-10" });
     expect(steps.every((step) => step.done)).toBe(true);
     expect(steps.map((step) => step.state)).toEqual([
-      "2 contas cadastradas.", "Outubro tem 40 lançamentos.", "Novembro tem 1 lançamento.", "3 tarefas e 1 meta.", "Outubro fechado.",
+      "2 contas cadastradas.", "Lançamentos desde janeiro de 2026.", "Novembro tem 1 lançamento.", "3 tarefas e 1 meta.", "Outubro fechado.",
     ]);
     expect(steps[0].actions).toEqual([{ label: "Ver as contas", to: "/dinheiro/contas" }]);
     expect(steps[1].actions).toEqual([{ label: "Ver os lançamentos de outubro", to: "/dinheiro/lancamentos?mes=2026-10" }]);
@@ -62,8 +62,32 @@ describe("passos do Começar", () => {
     expect(startSteps({ ...empty, tasks: 1, habits: 1, goals: 2 })[3].state).toBe("1 tarefa, 1 hábito e 2 metas.");
   });
 
-  it("janeiro olha o dezembro do ano anterior", () => {
-    expect(startSteps({ ...empty, month: "2027-01" })[1].state).toBe("Dezembro ainda não tem lançamentos.");
+  it("o histórico conta qualquer mês antes do atual, não só o anterior", () => {
+    const [, historico] = startSteps({ ...empty, history: "2026-06" });
+    expect(historico.done).toBe(true);
+    expect(historico.state).toBe("Lançamentos desde junho de 2026.");
+    expect(historico.actions).toEqual([{ label: "Ver os lançamentos de junho", to: "/dinheiro/lancamentos?mes=2026-06" }]);
+    expect(startSteps({ ...empty, month: "2027-01" })[1].state).toBe("Nenhum lançamento antes de janeiro.");
+  });
+
+  it("no começo do mês, sem nada no atual, o fechamento é o do mês anterior", () => {
+    const fechamento = (facts: Partial<StartFacts>) => startSteps({ ...empty, ...facts })[4];
+    const early = fechamento({ previousTransactions: 30, history: "2026-10" });
+    expect(early.actions).toEqual([{ label: "Ir para o fechamento", to: "/mes/2026-10/fechamento" }]);
+    expect(early.text).toBe("Revisar os lançamentos de outubro e fechar o mês no Fechamento.");
+    expect(fechamento({ previousTransactions: 30, currentTransactions: 2, history: "2026-10" }).actions[0])
+      .toEqual({ label: "Ir para o fechamento", to: "/mes/2026-11/fechamento" });
+    expect(fechamento({}).actions[0]).toEqual({ label: "Ir para o fechamento", to: "/mes/2026-11/fechamento" });
+  });
+
+  it("a manchete diz o próximo passo conforme o avanço", () => {
+    const headline = (facts: Partial<StartFacts>) => startHeadline(startSteps({ ...empty, ...facts }));
+    expect(headline({})).toBe("Cinco passos levam ao primeiro fechamento do mês.");
+    expect(headline({ accounts: 1 })).toBe("O próximo passo é trazer o histórico.");
+    expect(headline({ tasks: 2 })).toBe("O próximo passo é cadastrar as contas.");
+    expect(headline({ accounts: 1, history: "2026-09", currentTransactions: 4 })).toBe("O próximo passo é carregar a rotina.");
+    expect(headline({ accounts: 1, history: "2026-09", currentTransactions: 4, goals: 1 })).toBe("O próximo passo é fechar o mês.");
+    expect(headline({ closed: "2026-10" })).toBe("O primeiro mês está fechado.");
   });
 });
 

@@ -16,6 +16,9 @@ const habits = () => request<S["HabitList"]>("/api/time/habits").then((list) => 
 const goals = () => request<unknown[]>("/api/goals").then((list) => list.length);
 const transactions = (month?: string) =>
   request<Page>(`/api/money/transactions?${month ? `month=${month}&` : ""}limit=1`).then((page) => page.total);
+/** A lista sem mês vem pela data do lançamento: o primeiro item é o mais antigo. */
+const oldest = () =>
+  request<S["TransactionPage"]>("/api/money/transactions?limit=1").then((page) => page.items[0]?.competence_month ?? null);
 const monthState = (month: string) => request<S["MonthView"]>(`/api/rituals/months/${month}`).then((view) => view.state);
 
 /** Primeiro uso: nenhuma conta, lançamento, tarefa, hábito nem meta (R-2 item 3). */
@@ -29,10 +32,11 @@ export const useFirstUse = (enabled = true) => useQuery({ queryKey: ["comecar", 
 
 export async function startFacts(month: string): Promise<StartFacts> {
   const previous = shiftMonth(month, -1);
-  const [accountList, previousTransactions, currentTransactions, taskCount, habitCount, goalCount, previousState, currentState] =
-    await Promise.all([accounts(), transactions(previous), transactions(month), tasks(), habits(), goals(), monthState(previous), monthState(month)]);
+  const [accountList, previousTransactions, currentTransactions, first, taskCount, habitCount, goalCount, previousState, currentState] =
+    await Promise.all([accounts(), transactions(previous), transactions(month), oldest(), tasks(), habits(), goals(), monthState(previous), monthState(month)]);
   return {
     month, previousTransactions, currentTransactions, tasks: taskCount, habits: habitCount, goals: goalCount,
+    history: first && first < month ? first : null,
     accounts: accountList.filter((item) => !item.archived_at).length,
     closed: currentState === "fechado" ? month : previousState === "fechado" ? previous : null,
   };

@@ -84,6 +84,27 @@ test("banco vazio abre em /comecar com os cinco passos por fazer", async ({ page
   await expect(page.getByRole("dialog", { name: "Anotar tarefa" })).toBeVisible();
 });
 
+test("com histórico e o mês atual vazio, a manchete diz o próximo passo e o fechamento é o do mês anterior", async ({ page }, info) => {
+  await empty(page);
+  const month = today.slice(0, 7);
+  const [year, number] = month.split("-").map(Number);
+  const previous = number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, "0")}`;
+  // Uma conta e lançamentos só no mês anterior: o começo de mês típico.
+  await page.route((url) => url.pathname === "/api/money/accounts", (route) => route.fulfill({ json: [{ id: 1, archived_at: null }] }));
+  await page.route((url) => url.pathname === "/api/money/transactions", (route) => {
+    const asked = new URL(route.request().url()).searchParams.get("month");
+    const total = asked === month ? 0 : 12;
+    const items = asked ? [] : [{ id: 1, posted_on: `${previous}-03`, competence_month: previous }];
+    return route.fulfill({ json: { ...page0, items, total } });
+  });
+  await page.goto("/comecar");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("O próximo passo é importar o mês atual.");
+  const historico = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Trazer o histórico" }) });
+  await expect(historico.getByText("Feito", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ir para o fechamento" })).toHaveAttribute("href", `/mes/${previous}/fechamento`);
+  await layoutChecks(page, info, "comecar-avanco");
+});
+
 test("com uma tarefa a raiz não redireciona", async ({ page }) => {
   await empty(page, { tasks: 1 });
   await page.goto("/");
