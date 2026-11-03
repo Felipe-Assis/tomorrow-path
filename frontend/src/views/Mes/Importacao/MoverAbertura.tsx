@@ -1,8 +1,5 @@
-// Mover a abertura da conta para antes, depois de importar um histórico (I-2, revisão de tela A1).
-// O saldo de abertura vale para o dia da abertura e já inclui o que aconteceu antes dele. O servidor
-// sugere o saldo novo (GET opening-preview: o antigo menos os lançamentos ativos entre a data nova e a
-// antiga), o dono confere ou corrige, e data e saldo vão juntos no mesmo PATCH, para o saldo da conta
-// não mudar.
+// Compartilhado por Contas e Importação: a prévia preserva o saldo ao mover a abertura nas duas
+// direções. Data e saldo vão juntos no PATCH; o dono pode corrigir a sugestão pelo extrato.
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, patchJson, request } from "../../../api/client";
@@ -65,22 +62,24 @@ export default function MoverAbertura({ account, date, onClose, onMoved, extra, 
   }
 
   const data = preview.data;
-  const range = `de ${fullDate(date)} até ${fullDate(dayBefore(account.opening_date))}`;
+  const earlier = date < account.opening_date;
+  const range = `de ${fullDate(earlier ? date : account.opening_date)} até ${fullDate(dayBefore(earlier ? account.opening_date : date))}`;
+  const destination = earlier ? "saem do saldo de abertura" : "entram no saldo de abertura e ficam fora do saldo a partir da nova data";
   const summary = !data ? "" : data.transactions_count === 0 ? `Não há lançamentos ${range}. O saldo de abertura continua o mesmo.`
-    : data.transactions_count === 1 ? `O lançamento ${range} soma ${signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita")} e sai do saldo de abertura.`
-    : `Os ${data.transactions_count} lançamentos ${range} somam ${signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita")} e saem do saldo de abertura.`;
+    : data.transactions_count === 1 ? `O lançamento ${range} soma ${signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita")} e ${earlier ? "sai do saldo de abertura" : "entra no saldo de abertura e fica fora do saldo a partir da nova data"}.`
+    : `Os ${data.transactions_count} lançamentos ${range} somam ${signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita")} e ${destination}.`;
   return <Sheet title={`Mover a abertura para ${fullDate(date)}`} onClose={onClose} busy={busy} returnFocus={returnFocus}>
     {(close) => <form onSubmit={(event) => void submit(event, close)} noValidate aria-busy={busy || preview.isPending}>
       {preview.isPending && <p role="status">Calculando o saldo desse dia…</p>}
       {preview.isError && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />
         {preview.error instanceof ApiError ? preview.error.message : "Não foi possível calcular o saldo desse dia."} <Button variant="ghost" onClick={() => void preview.refetch()}>Tentar de novo</Button></p>}
       {data && balance !== null && <>
-        <p>{summary} Assim o saldo da conta não muda.</p>
+        <p>{summary} Com o saldo sugerido, o saldo da conta não muda.</p>
         <div className="field"><label className="field__label" htmlFor="move-opening-balance">{`Saldo em ${fullDate(date)}`}</label>
           <input id="move-opening-balance" className="field__control field__control--money" inputMode="decimal" autoComplete="off" value={balance} disabled={busy}
             aria-invalid={Boolean(fieldError) || undefined} aria-describedby={fieldError ? "move-opening-balance-error move-opening-balance-hint" : "move-opening-balance-hint"}
             onChange={(event) => setBalance(event.target.value)} />
-          <p id="move-opening-balance-hint" className="field__hint">Calculado pelo saldo de abertura atual menos esses lançamentos. Mude se o extrato do banco mostrar outro saldo nesse dia.</p>
+          <p id="move-opening-balance-hint" className="field__hint">{`Calculado pelo saldo de abertura atual ${earlier ? "menos" : "mais"} esses lançamentos. Mude se o extrato do banco mostrar outro saldo nesse dia.`}</p>
           <FieldError id="move-opening-balance-error" message={fieldError} /></div>
       </>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}

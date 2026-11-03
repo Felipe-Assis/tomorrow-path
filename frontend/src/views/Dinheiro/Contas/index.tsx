@@ -42,8 +42,6 @@ function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { accoun
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // Data de abertura mais tarde: o primeiro envio só avisa; o segundo, com a data igual, confirma.
-  const [confirmedLater, setConfirmedLater] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const earlier = Boolean(account && openingDate && openingDate < account.opening_date);
   const later = Boolean(account && openingDate && openingDate > account.opening_date);
@@ -73,10 +71,8 @@ function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { accoun
     setErrors(problems);
     if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
     const card = kind === "cartao";
-    if (account && later && confirmedLater !== openingDate) { setConfirmedLater(openingDate); return; }
-    // Abertura mais cedo: o saldo desse dia vem da prévia do servidor (a mesma da importação), e
-    // data e saldo vão juntos no mesmo PATCH.
-    if (account && earlier) {
+    // Nas duas direções, a prévia ajusta o saldo e manda data e saldo no mesmo PATCH.
+    if (account && (earlier || later)) {
       onMove({ account, date: openingDate, extra: {
         name: name.trim(), institution: institution.trim() || null, kind, currency: kind === "investimento" ? currency : "BRL",
         custodian: kind === "investimento" ? custodian : null, closing_day: card ? day(closing) : null, due_day: card ? day(due) : null,
@@ -115,13 +111,12 @@ function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { accoun
         {field("closing", "Dia do fechamento", <input {...describe("closing")} className="field__control" inputMode="numeric" autoComplete="off" value={closing} onChange={(event) => setClosing(event.target.value)} />)}
         {field("due", "Dia do vencimento", <input {...describe("due")} className="field__control" inputMode="numeric" autoComplete="off" value={due} onChange={(event) => setDue(event.target.value)} />)}
       </>}
-      {field("opening", "Saldo inicial", <input {...describe("opening")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={opening} disabled={earlier} onChange={(event) => setOpening(event.target.value)} />,
-        earlier ? "O saldo do dia novo é calculado no próximo passo, e você pode corrigir." : kind === "cartao" ? "Fatura em aberto entra com o sinal de menos, como −1.200,50. O saldo inicial não conta como entrada." : "O saldo inicial não conta como entrada.")}
-      {field("openingDate", "Data do saldo inicial", <input {...describe("openingDate")} className="field__control" type="date" value={openingDate} onChange={(event) => { setOpeningDate(event.target.value); setConfirmedLater(null); }} />)}
-      {account && later && confirmedLater === openingDate && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{`O saldo inicial passa a valer para ${fullDate(openingDate)} e deve já incluir os lançamentos de antes dessa data. Hoje eles continuam somados à conta, então o saldo pode mudar. Confirme para salvar.`}</p>}
+      {field("opening", "Saldo inicial", <input {...describe("opening")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={opening} disabled={earlier || later} onChange={(event) => setOpening(event.target.value)} />,
+        earlier || later ? "O saldo do dia novo é calculado no próximo passo, e você pode corrigir." : kind === "cartao" ? "Fatura em aberto entra com o sinal de menos, como −1.200,50. O saldo inicial não conta como entrada." : "O saldo inicial não conta como entrada.")}
+      {field("openingDate", "Data do saldo inicial", <input {...describe("openingDate")} className="field__control" type="date" value={openingDate} onChange={(event) => setOpeningDate(event.target.value)} />, "O saldo soma o saldo inicial e os lançamentos a partir desta data. Lançamentos anteriores ficam só no histórico.")}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
-        <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : earlier ? "Continuar" : account && later && confirmedLater === openingDate ? "Confirmar e salvar" : "Salvar conta"}</Button>
+        <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : earlier || later ? "Continuar" : "Salvar conta"}</Button>
         {account && <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) void send(close, { archived: !account.archived_at }, account.archived_at ? "Conta reativada." : "Conta arquivada.", !account.archived_at); }}>
           {account.archived_at ? "Reativar conta" : "Arquivar conta"}
         </Button>}

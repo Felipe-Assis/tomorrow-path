@@ -49,11 +49,11 @@ plain("Ajustes › Backup: erro mostra a próxima ação", async ({ page }) => {
   await expect(page.locator("#backup").getByRole("alert")).toContainText("Veja se há espaço livre no disco e tente de novo.");
 });
 
-test("Contas: recuar a abertura mantém o saldo; avançar pede confirmação", async ({ page }, info) => {
+test("Contas: recuar e avançar a abertura mantêm o saldo com lançamentos no intervalo", async ({ page }, info) => {
   const tag = tagOf(info);
   const year = info.project.name === "celular" ? "2021" : "2020";
   const account = await created(page, "/api/money/accounts", { name: `Abertura ${tag}`, kind: "corrente", opening_balance_cents: 100000, opening_date: `${year}-03-01` });
-  // Sem lançamento entre a data nova e a abertura: o saldo sugerido é o atual e o saldo da conta não muda.
+  await created(page, "/api/money/transactions", { account_id: account.id, posted_on: `${year}-02-10`, kind: "receita", description: `Antes ${tag}`, amount_cents: 20000 });
   await created(page, "/api/money/transactions", { account_id: account.id, posted_on: `${year}-03-10`, kind: "despesa", description: `Depois ${tag}`, amount_cents: -5000 });
   const balance = async () => ((await (await page.request.get("/api/money/accounts")).json()) as { id: number; balance_cents: number; opening_date: string }[]).find((item) => item.id === account.id)!;
   const before = (await balance()).balance_cents;
@@ -64,12 +64,12 @@ test("Contas: recuar a abertura mantém o saldo; avançar pede confirmação", a
   await edit.getByLabel("Data do saldo inicial").fill(`${year}-02-01`);
   await edit.getByRole("button", { name: "Continuar" }).click();
   const move = page.getByRole("dialog", { name: /Mover a abertura para/ });
-  await expect(move.getByLabel(/Saldo em/)).toHaveValue("1.000,00");
+  await expect(move.getByLabel(/Saldo em/)).toHaveValue("800,00");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await move.screenshot({ path: info.outputPath("contas-recuar.png") });
   await move.getByRole("button", { name: "Mover a abertura", exact: true }).click();
   await expect(move).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Abertura movida" })).toContainText(nb(`com saldo de R$ 1.000,00 nesse dia.`));
+  await expect(page.getByRole("status").filter({ hasText: "Abertura movida" })).toContainText(nb(`com saldo de R$ 800,00 nesse dia.`));
   const after = await balance();
   expect(after.opening_date).toBe(`${year}-02-01`);
   expect(after.balance_cents).toBe(before);
@@ -77,11 +77,13 @@ test("Contas: recuar a abertura mantém o saldo; avançar pede confirmação", a
   await page.getByRole("button", { name: `Editar Abertura ${tag}` }).click();
   const again = page.getByRole("dialog", { name: `Editar Abertura ${tag}` });
   await again.getByLabel("Data do saldo inicial").fill(`${year}-03-15`);
-  await again.getByRole("button", { name: "Salvar conta" }).click();
-  await expect(again.getByRole("alert")).toContainText("deve já incluir os lançamentos de antes dessa data");
+  await again.getByRole("button", { name: "Continuar" }).click();
+  await expect(move.getByLabel(/Saldo em/)).toHaveValue("950,00");
+  await expect(move).toContainText("ficam fora do saldo a partir da nova data");
   expect((await balance()).opening_date).toBe(`${year}-02-01`);
-  await again.screenshot({ path: info.outputPath("contas-avancar.png") });
-  await again.getByRole("button", { name: "Confirmar e salvar" }).click();
-  await expect(again).toBeHidden();
+  await move.screenshot({ path: info.outputPath("contas-avancar.png") });
+  await move.getByRole("button", { name: "Mover a abertura", exact: true }).click();
+  await expect(move).toBeHidden();
   expect((await balance()).opening_date).toBe(`${year}-03-15`);
+  expect((await balance()).balance_cents).toBe(before);
 });

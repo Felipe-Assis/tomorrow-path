@@ -240,7 +240,7 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
     // Extrato do mês também avisa a abertura e o que a conta já tem.
     await expect(page.getByRole("radio", { name: /Extrato do mês/ })).toBeChecked();
     const dates = page.getByRole("region", { name: "Datas da planilha" });
-    await expect(dates).toContainText(`2 linhas são de antes da abertura de Histórico ${tag}, em 01/03/${year}. Elas somariam ao saldo de abertura, que já as inclui.`);
+    await expect(dates).toContainText(`2 linhas são de antes da abertura de Histórico ${tag}, em 01/03/${year}. Elas ficam no histórico, sem mudar o saldo da conta.`);
     await expect(dates.getByRole("row", { name: `mar/${year} 1 Já tem lançamentos` })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -275,7 +275,7 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
 
     // A abertura só muda depois de importar, quando os lançamentos já estão na conta.
     await expect(history).toContainText(`2 linhas são de antes da abertura de Histórico ${tag}, em 01/03/${year}.`);
-    await expect(history).toContainText(`Depois de importar, mova a abertura para 05/02/${year}.`);
+    await expect(history).toContainText(`Se quiser incluir esses lançamentos no cálculo do saldo, depois de importar você pode mover a abertura para 05/02/${year}.`);
     await expect(history.getByRole("button", { name: /Mover a abertura/ })).toHaveCount(0);
 
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -285,8 +285,8 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
     await expect(h1).toHaveText(/2 lançamentos importados em/);
     await expect(page.getByText("Histórico: 2 lançamentos entraram revisados e 0 ficaram para revisar.")).toBeVisible();
     await expect(page.getByText("Backup feito antes da carga.")).toBeVisible();
-    // As linhas antes da abertura já estavam no saldo de abertura: importadas, somam de novo.
-    expect((await accountNow()).balance_cents).toBe(before + 195000);
+    // O histórico anterior à abertura entra sem mudar o saldo da conta.
+    expect((await accountNow()).balance_cents).toBe(before);
 
     await page.getByRole("button", { name: `Mover a abertura para 05/02/${year}` }).click();
     const move = page.getByRole("dialog", { name: `Mover a abertura para 05/02/${year}` });
