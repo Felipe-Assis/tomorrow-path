@@ -43,7 +43,12 @@ export async function rejected(): Promise<RejectedOperation[]> {
   return (await entries()).flatMap(entry => entry.rejection === null ? [] : [{ item: entry.item, rejection: entry.rejection }]);
 }
 export async function enqueue(item: Operation): Promise<void> {
-  await transaction("readwrite", store => store.add(normalizeOperation(item)));
+  await transaction("readwrite", store => {
+    const request = store.add(normalizeOperation(item));
+    // O mesmo client_id já gravado numa tentativa anterior conta como "já está na fila", não como erro.
+    request.onerror = event => { if (request.error?.name === "ConstraintError") event.preventDefault(); };
+    return request;
+  });
 }
 export async function discard(client_id: string): Promise<void> {
   await transaction("readwrite", store => store.delete(client_id));

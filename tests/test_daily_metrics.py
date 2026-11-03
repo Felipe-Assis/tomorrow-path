@@ -186,11 +186,25 @@ def test_exportacao_completa_inclui_a_tabela(client, folder, db_path):
     assert b"passos" in zipped.read("daily_metric.csv")
 
 
+def log_text(records):
+    # Só mensagem e argumentos: created, msecs e relativeCreated podem conter qualquer número.
+    return " ".join(f"{r.getMessage()} {r.args}" for r in records)
+
+
+def test_log_text_ignora_campos_de_tempo_e_pega_valor_na_mensagem():
+    base = {"name": "t", "levelno": logging.INFO, "pathname": "x", "lineno": 1}
+    times = {"relativeCreated": 12000.5, "msecs": 8000.1, "created": 18000.0}
+    quiet = logging.makeLogRecord({**base, **times, "msg": "leitura ok"})
+    assert "12000" not in log_text([quiet]) and "8000" not in log_text([quiet])
+    leaky = logging.makeLogRecord({**base, "msg": "passos %s", "args": (12000,)})
+    assert "12000" in log_text([leaky])
+
+
 def test_log_da_leitura_nao_traz_valores(client, folder, caplog):
     caplog.set_level(logging.DEBUG)
     configure(client, folder, enabled=True)
     read(client)
-    text = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+    text = log_text(caplog.records)
     assert "12000" not in text
     assert "8000" not in text
 
