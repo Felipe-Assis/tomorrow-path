@@ -136,7 +136,7 @@ def _parse(text: str) -> ImportBatch:
                 and _PAGE_SUMMARY.fullmatch(lines[index + 1])
             )
             or (
-                re.fullmatch(rf".+ {_CARD}", line)
+                re.fullmatch(rf"{_HOLDER_NAME.pattern} {_CARD}", line)
                 and index + 1 < len(lines)
                 and lines[index + 1] == _HEADER
             )

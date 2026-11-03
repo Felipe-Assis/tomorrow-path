@@ -92,6 +92,25 @@ def test_unknown_money_or_date_cannot_masquerade_as_repeated_page_holder(line):
         parse(lines)
 
 
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Ajuste desconhecido R$ 0,00",
+        "03 de out. 2026 COMPRA IGNORADA - R$ 0,00",
+        "03 de out. 2026 COMPRA INCOMPLETA",
+        "03/10/2026",
+    ],
+)
+def test_unknown_money_or_date_cannot_masquerade_as_card_label(label):
+    lines = linhas_inter()
+    repeated_label = [
+        index for index, value in enumerate(lines) if value == "Virtual 0000****0000"
+    ][1]
+    lines[repeated_label] = label + " 0000****0000"
+    with pytest.raises(PdfReadError, match="pdf_layout_unknown"):
+        parse(lines)
+
+
 def test_explicit_current_dates_are_preserved():
     lines = linhas_inter()
     lines[1:1] = ["Competência: 2026-10", "Data de fechamento: 30/10/2026"]
