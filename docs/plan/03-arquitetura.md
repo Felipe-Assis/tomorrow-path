@@ -3,14 +3,14 @@
 ## 1. Resumo
 
 O TomorrowPath será um app pessoal local, em `127.0.0.1:8792`, com um processo FastAPI e SQLite.
-React organiza Hoje, Semana e Mês; o almanaque do Ano fica na V1.
+React organiza Hoje, Semana, Mês e o almanaque do Ano.
 Importações passam por prévia, revisão e confirmação; cada lote pode ser desfeito com controle de dependências.
 Compras e parcelas contam como gasto; pagamento da fatura e transferências próprias não contam.
-Google Calendar é somente leitura; tarefas, hábitos, metas e revisões pertencem ao TomorrowPath.
+O Google Agenda é lido sem escrita; a única escrita no Google é a de blocos de tempo, numa agenda própria do TomorrowPath, e só se o dono ligar. Tarefas, hábitos, metas e revisões pertencem ao TomorrowPath.
 As salas continuam independentes, consultadas pelo backend por um resumo pequeno e versionado.
 Segredos ficam no cofre do Windows, separados do banco e das exportações.
 Copiar somente a infraestrutura e os componentes necessários do Gaming Room, com origem registrada.
-Este documento é uma proposta de implementação; nenhum componente descrito aqui foi implementado nesta tarefa.
+Este documento nasceu como proposta (24/10/2026) e foi atualizado em 02/11/2026 (WP D-3) com o que existe: onde uma linha diz "Ainda não existe", vale o texto da própria linha; o resto descreve o desenho, que o código seguiu com os ajustes registrados em `06-decisoes-pendentes.md` e nos ADRs.
 
 **Data:** 24/10/2026. **Autoridade de escopo:** [brief do produto](01-product-brief.md), depois [integração com as salas](02-integracao-com-as-salas.md). Os IDs F-xx abaixo são desse brief, não dos apps irmãos. Decisões novas são **inferidas/recomendadas**. Fatos externos **verificados** têm URL e data na seção 10; observações locais vêm da [auditoria A1](../research/04-reuso-dos-apps-irmaos.md), lida nesta data. [Índice dos ADRs](../adr/README.md).
 
@@ -60,20 +60,30 @@ Meu Pluggy é F-40/V1 e já existe (V-1, desligado por padrão): reaproveita o c
 
 ## 3. Repositório e origem das cópias
 
-Layout **atual**, conferido no repositório em 26/10/2026 (WP 0.5), com a separação do Gaming Room. Pasta ou arquivo que ainda não existe não aparece aqui; cada um nasce no WP que o `05` indica.
+Layout **atual**, conferido no repositório em 02/11/2026 (WP D-3). Os módulos novos de cada WP entram em `app/routers`, `app/services`, `app/models`, `core` e `frontend/src/views`.
 
 ```text
 tomorrow-path/
-  app/                 main.py, settings.py, security.py, errors.py, db.py
-    routers/           health.py
-    jobs/              queue.py (fila local, um worker)
-    migrations/pending/  foundation.sql (o orquestrador numera no merge)
-  core/
-    integrations/      secrets.py (cofre do Windows)
-    time/              capacity.py (capacidade do dia)
+  app/                 main.py, settings.py, security.py, errors.py, db.py, oauth.py
+    routers/           um arquivo por área: money_*, imports, import_profiles, investments, goals*, time_*,
+                       rituals_*, rooms*, mobile, routine_import, review_proposals, settings, jobs ...
+    services/          money/, imports/, investments/, goals/, time/, rituals/, reviews/, rooms.py, weather.py ...
+    models/            modelos Pydantic de entrada e saída (geram o OpenAPI)
+    jobs/              queue.py (fila local, um worker) e jobs de sincronização
+    migrations/        SQL numerado pelo orquestrador no merge (pending/ guarda o que ainda não tem número)
+  core/                lógica pura, sem I/O do app
+    imports/           ofx.py, tabular.py (CSV/XLSX), routine_sheet.py, b3_*, okx_csv.py, dedup.py, pdf/
+    money/ investments/ goals/ time/ reviews/
+    integrations/      secrets.py (cofre do Windows) e um cliente por fonte externa (google_calendar,
+                       google_tasks, pluggy, okx, tiingo, ptax, sgs, coingecko, lastfm, weather, rooms ...)
+  mcp_server/          servidor MCP de leitura e propostas (desligado por padrão)
+  desktop/             app Electron: janela, bandeja, captura Ctrl+Alt+T, avisos (plano 10)
   frontend/
-    src/app/           App, AppShell, rotas, navegação, tema, mês
-    src/components/    Button, EmptyState, ErrorState, PageHeader (Nome/index.tsx + Nome.css, BEM)
+    src/app/           App, AppShell, rotas, navegação, tema
+    src/views/         uma pasta por tela: Hoje, Semana, Mes, Ano, Dinheiro, Investimentos, Metas, Salas,
+                       Tempo, Ajustes, Comecar, Propostas, Mobile
+    src/components/    Button, EmptyState, QuickCapture, ... (Nome/index.tsx + Nome.css, BEM)
+    src/offline/       fila do celular (IndexedDB) e projeção do último Hoje
     src/api/           client.ts e types.ts (gerado)
     src/styles/        tokens.css, fonts.css, base.css
     public/            fonts/ (woff2 e licenças), ilustracoes/, preferencias.js
@@ -82,12 +92,13 @@ tomorrow-path/
     scripts/           check-api.mjs
     openapi.json       contrato gerado e versionado
   design-system/tomorrow-path/   referência visual e tokens aprovados
-  docs/                plan, research, adr, brand, design, contracts, dev, orquestracao
+  docs/                plan, research, adr, brand, design, contracts, dev, orquestracao, superpowers
   scripts/             run_dev.ps1, check.ps1, gen_openapi.py, scan_secrets.py
   tests/               unidades, API, contrato das salas, gate, fixtures sintéticas
   assets/              marca e aplicações
+  automacao/           script e prompt da revisão agendada
   pyproject.toml       Python 3.12/uv; ferramentas do projeto
-  run.py               inicia o servidor local
+  run.py               inicia o servidor local (8792 e 8794)
 ```
 
 Banco, backups e uploads temporários ficam em diretório de dados local próprio, fora dos arquivos versionados. Não usar caminhos do Reading Room/Gaming Room. Em desenvolvimento, propor Vite em `127.0.0.1:5175` com `strictPort` e proxy `/api` para 8792; não mudar portas dos irmãos. Em uso normal, FastAPI serve o build e tudo passa por 8792.
@@ -340,15 +351,22 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /money/invoices` | Faturas, vencimentos e situação de pagamento — F-14. |
 | `GET /money/invoices/{id}` | Itens, parcelas, estornos e pagamentos — F-14. |
 | `POST /money/invoices` | Cadastro manual excepcional ou preparação do primeiro arquivo — F-14. |
-| `PATCH /money/invoices/{id}` | Corrige datas/total e confirma conciliação — F-14, F-17. |
+| `PATCH /money/invoices/{id}` | Corrige datas/total e confirma conciliação — F-14, F-17. A tela é `/dinheiro/faturas/:id` (F-1). |
 | `GET /money/installments?from=&to=` | Compromissos com fonte/qualidade por mês — F-18. |
 | `PATCH /money/installment-purchases/{id}` | Confirma identidade, total ou cancelamento; revalida previsões — F-14. |
-| `GET /money/transfer-suggestions` | Candidatos próprios/fatura sem casamento automático — F-15. |
+| `GET /money/transfer-suggestions` | Candidatos próprios/fatura sem casamento automático, com as duas pontas — F-15. |
+| `GET /money/transfers` | Lista as transferências confirmadas, com as pontas (F-2). |
+| `GET /money/installment-purchases?account_id=` | Compras parceladas do cartão, com a revisão exigida pelo `PATCH` (F-1). |
 | `POST /money/transfers` | Confirma par ou ponta identificada aguardando extrato — F-14, F-15. |
 | `DELETE /money/transfers/{id}` | Desfaz vínculo em período aberto e devolve pontas à revisão — F-15. |
-| `GET /imports/profiles` | Perfis por banco/formato — F-12, F-13. **Ainda não existe** (WP 1.4, espera os arquivos do T-1). |
-| `POST /imports/profiles` | Salva mapeamento validado — F-12. **Ainda não existe** (WP 1.4, espera os arquivos do T-1). |
-| `PATCH /imports/profiles/{id}` | Nova revisão do perfil, exigindo nova prévia — F-12. **Ainda não existe** (WP 1.4, espera os arquivos do T-1). |
+| `POST /imports/inspect` | Lê CSV/XLSX sem gravar: amostra, formatos, palpite de mapeamento e perfis que batem pelo cabeçalho; `sheet` e `header_row` opcionais — F-12. Existe (I-1, I-2). |
+| `GET /imports/profiles` | Perfis salvos (mapeamento validado pelo contrato `import-mapping-v1`). Existe (I-1). Os perfis prontos por banco esperam os arquivos do T-1 (WP 1.4). |
+| `POST /imports/profiles` | Salva mapeamento validado e o `category_map` da carga histórica — F-12. Existe (I-1, I-1b). |
+| `PATCH /imports/profiles/{id}` | Nova revisão do perfil, exigindo nova prévia — F-12. Existe (I-1). |
+| `DELETE /imports/profiles/{id}` | Apaga o perfil; recusa com `perfil_em_uso` se uma prévia ou lote confirmado o usa. Existe (I-2). |
+| `GET /imports/batches/{id}/category-hints` | Textos de categoria do lote, com contagem e correspondência atual — carga histórica. Existe (I-1b). |
+| `POST /imports/preview` | Aceita `cutoff_on` para CSV/XLSX; `POST /imports/{id}/commit` aceita `historical: true` em lote tabular. Existe (I-1b). |
+| `GET /routine-import/template.xlsx`, `POST /routine-import/preview`, `POST /routine-import/commit`, `GET /routine-import/batches`, `DELETE /routine-import/batches/{id}` | Carga de rotina por planilha (tarefas, hábitos e metas): prévia sem estado, commit tudo-ou-nada com `preview_sha256`, desfazer que recusa se algo mudou. Existe (R-1). |
 | `GET /imports` | Histórico dos lotes e possibilidade de undo — F-19. |
 | `POST /imports/preview` | Recebe upload e conta/perfil; retorna job de parsing, sem lançar valores — F-11–13. |
 | `GET /imports/{id}` | Prévia paginada, totais, duplicatas e erros por linha — F-11–13. |
@@ -379,12 +397,16 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /jobs/{id}` | Progresso e resultado seguro — F-11–13, F-20, F-35. |
 | `POST /jobs/{id}/cancel` | Solicita cancelamento antes de aplicação atômica — F-11–13. **Ainda não existe**: só `GET /jobs/{id}`. |
 | `POST /jobs/{id}/retry` | Repete falha usando checkpoint/IDs, sem duplicar aplicação — F-11–13, F-20, F-35. **Ainda não existe.** |
-| `GET /time/calendar/status` | Conexão, agendas e última atualização — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
-| `POST /time/calendar/connect` | Inicia OAuth e retorna URL de autorização — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
-| `DELETE /time/calendar/connect` | Desconecta; opção explícita de remover cache — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
-| `PUT /time/calendar/calendars` | Seleciona `primary` e IDs adicionais, sem ampliar escopos — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
-| `POST /time/calendar/sync` | Agenda job incremental ou completo necessário — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
-| `GET /time/events?from=&to=` | Ocorrências do cache no intervalo, com atualidade — F-20. **Ainda não existe** (WP 2.1, depende do P-G). |
+| `GET /time/calendar/status` | Conexão, agendas e última atualização — F-20. Existe (2.1). |
+| `GET /time/calendar` | Eventos do cache no intervalo, com a atualidade — F-20. Existe (2.1). |
+| `PUT /time/calendar/credentials` | Guarda o Client ID e o Client Secret no cofre — F-20. Existe (2.1). |
+| `POST /time/calendar/connect` | Inicia OAuth e retorna URL de autorização — F-20. Existe (2.1). |
+| `DELETE /time/calendar/connection` | Desconecta, revoga o acesso e apaga o cache — F-20. Existe (2.1). |
+| `PUT /time/calendar/calendars` | Seleciona `primary` e IDs adicionais, sem ampliar escopos — F-20. Existe (2.1). |
+| `POST /time/calendar/sync` | Sincronização incremental ou completa, quando necessária — F-20. Existe (2.1). |
+| `GET /time/google-tasks/status`, `POST /time/google-tasks/connect`, `POST /time/google-tasks/import`, `DELETE /time/google-tasks/connection` | Importação manual das tarefas abertas do Google Tasks, com consentimento incremental (`tasks.readonly`) — X-6. Existe. |
+| `GET /time/blocks/status`, `GET /time/blocks`, `POST /time/blocks/enable`, `POST /time/blocks/disable`, `PUT /time/blocks/{id}`, `DELETE /time/blocks/{id}` | Blocos de tempo numa agenda própria do Google (`calendar.app.created`), só depois de o dono ligar — F-42, V-2. Existe. |
+| `POST /mobile/sync` | Fila do celular: só tarefa e marca de hábito, até 100 itens por lote, com recibo por identificador; o PC vence conflitos — F-05 (2.6). Existe. |
 | `GET /time/tasks` | Tarefas por data/estado/meta — F-21. |
 | `POST /time/tasks` | Captura rápida; estimativa pode ser preenchida depois — F-21. |
 | `PATCH /time/tasks/{id}` | Agenda, conclui, larga ou corrige tarefa — F-21. |

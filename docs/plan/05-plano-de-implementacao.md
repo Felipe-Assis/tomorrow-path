@@ -2,8 +2,13 @@
 
 ## Resumo
 
-- Este é o plano completo: MVP (fases 0 a 3), V1 inteira e o que vem depois. Nada foi implementado. O dono
-  aprovou em 26/10/2026 começar a execução logo depois desta consolidação e ajustar os documentos no caminho.
+- Este é o plano completo: MVP (fases 0 a 3), V1 inteira e o que vem depois. **Estado em 02/11/2026:** o plano
+  foi executado quase todo. Dos 77 WPs, 68 estavam integrados no início da rodada de 02/11, e a rodada somou
+  mais 17 WPs (importação genérica, fatura, transferências, áreas, captura, rotina por planilha, docs). Ficam
+  abertos os que dependem do dono: 0.2, 1.4 e 1.5 (esperam os extratos reais), os releases 1.12, 2.8, 3.8 e
+  V-12, e X-11 e X-12. O estado de cada WP está em `docs/orquestracao/progresso.md`. O texto abaixo é o plano
+  original; onde ele descreve "o que fazer", o código já fez, e vale o que o progresso diz. O dono aprovou em
+  26/10/2026 começar a execução logo depois desta consolidação e ajustar os documentos no caminho.
 - A **Fase -1** (§9) continua com os testes T-1 a T-4, mas os pacotes **0.1** (esqueleto) e **0.3** (design
   system no código) **não esperam** por ela. Só os leitores de arquivo bancário (F-11 a F-13) esperam os
   arquivos do dono.

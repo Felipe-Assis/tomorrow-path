@@ -121,8 +121,10 @@ Notas da fase 1:
 - A meta ligada da F-52 entrou na fase 3 (WP 3.9): a reserva de emergência é uma meta, ligada aos pares
   conta–ativo que você escolhe, e conta o guardado.
 - Estado da fase 1 em 28/10/2026: entregues F-10, F-14 a F-19 (com OFX), F-50 a F-52, F-54 e F-55, e na V1 a
-  OKX por API, as cotações, o Meu Pluggy e a B3 anual. Ainda não: o CSV dos bancos (F-12) e o PDF da fatura
-  (F-13), que esperam os arquivos do passo T-1, e o envio pelo celular (F-03, F-04), que espera o passo P-T.
+  OKX por API, as cotações, o Meu Pluggy e a B3 anual. Em 02/11/2026: CSV e XLSX de qualquer banco ou planilha
+  entram por mapeamento de colunas e perfil salvo (I-1), com carga histórica (I-1b); a tela da fatura (F-1) e as
+  transferências entre contas (F-2) existem. Ainda não: os perfis prontos por banco (F-12) e o PDF da fatura
+  (F-13), que esperam os arquivos do passo T-1.
 - Pesquisas: `docs/research/12-investimentos.md`, `14-okx-api.md` e `15-extratos-do-dono.md`. As
   fixtures da F-50 e da F-51 são sintéticas (`docs/research/fixtures-extratos/`).
 
@@ -133,16 +135,16 @@ Requisito do dono: o suporte a celular faz parte do MVP, não da V1.
 | ID | Item |
 |---|---|
 | F-02 | Layout responsivo em toda tela do MVP (desktop 1440 px, tablet, celular 390 px), alvos de toque de 44 px, navegação inferior no celular |
-| F-03 | PWA instalável servida por Tailscale Serve (HTTPS na tailnet, app continua preso ao loopback), com identidade do Serve validada; entra no fim da fase 1 para o envio de arquivos e se completa na fase 2 |
-| F-04 | No celular: consultar o Hoje, capturar tarefa, marcar hábito, encerramento, enviar PDF/CSV/OFX da fatura ou extrato, revisar lançamentos do fechamento |
-| F-05 | Fila offline (IndexedDB) só para captura de tarefa e marcação de hábito, sincronizada quando o PC responder; o resto mostra "sem conexão com o PC" |
+| F-03 | **Entregue (1.11 e 2.6), falta o Tailscale real.** PWA instalável servida por Tailscale Serve (HTTPS na tailnet, app continua preso ao loopback), com identidade do Serve validada; entra no fim da fase 1 para o envio de arquivos e se completa na fase 2 |
+| F-04 | No celular: consultar o Hoje, capturar tarefa, marcar hábito, encerramento, enviar PDF/CSV/OFX da fatura ou extrato, revisar lançamentos do fechamento. **Entregue em parte (2.6):** Hoje, anotar tarefa, marcar hábito e enviar OFX ou PDF para a prévia. Planilha e CSV pedem mapeamento e ficam no PC. Encerramento e revisão de lançamentos ficam no PC |
+| F-05 | **Entregue (2.6).** Fila offline (IndexedDB) só para captura de tarefa e marcação de hábito, sincronizada quando o PC responder; o resto mostra "sem conexão com o PC" |
 
 ### MVP — fase 2: Tempo
 
 | ID | Item |
 |---|---|
-| F-20 | Google Calendar só leitura (OAuth desktop com loopback, `syncToken`, tokens no cofre do Windows) |
-| F-21 | Tarefas locais mínimas (título, data, meta, estado) com captura rápida por atalho |
+| F-20 | Google Calendar só leitura (OAuth desktop com loopback, `syncToken`, tokens no cofre do Windows). **Entregue (2.1), com a API simulada.** Entra também no "Cabe / não cabe" e nas ferramentas de agenda do MCP (G-2) |
+| F-21 | Tarefas locais mínimas (título, data, meta, estado) com captura rápida por atalho. **Entregue (2.2).** Hoje há uma só inserção para todas as entradas (PC, colar lista, celular, app desktop com Ctrl+Alt+T, proposta do Claude e Google Tasks) |
 | F-22 | Hoje: plano com capacidade e encerramento |
 | F-23 | Hábitos com força (fórmula do Loop), "não falhe duas vezes", pausa, versão mínima |
 | F-24 | Semana: revisão guiada em 3 fases, versão curta |
@@ -153,7 +155,7 @@ Requisito do dono: o suporte a celular faz parte do MVP, não da V1.
 
 | ID | Item |
 |---|---|
-| F-30 | Áreas da vida → metas → etapas → hábitos/tarefas, sem tipos definidos pelo usuário |
+| F-30 | Áreas da vida → metas → etapas → hábitos/tarefas, sem tipos definidos pelo usuário. A tela para criar, renomear e arquivar áreas é a G-1 |
 | F-31 | Meta com custo em horas e em reais; aviso de "não cabe" contra agenda e orçamento |
 | F-32 | Linha de ritmo com tolerância; metas sem prazo por padrão; pausar e desistir visíveis |
 | F-33 | Listas finitas nativas (filmes, séries, cursos) com % |
@@ -178,7 +180,7 @@ Requisito do dono: o suporte a celular faz parte do MVP, não da V1.
 
 **Estado em 28/10/2026.** Entregues e integrados: F-40 (V-1), F-43 (V-3), F-44 (V-4), F-45 (V-5), F-46 (V-6, com a
 tarefa do Agendador por registrar), F-60 (V-7), F-61 (V-8), F-62 (V-9) e F-63 (V-10). O F-42 (blocos de tempo no
-Google) espera o passo P-G e a V-2: ainda não. Cada fonte entregue nasce desligada ou sem chave, e o app mostra
+Google) entrou com a V-2, testado com a API simulada; falta a conta Google real (passo P-G). Cada fonte entregue nasce desligada ou sem chave, e o app mostra
 "sem dado" ou "sem atualização desde" até o dono fazer o passo dele (chaves em Ajustes, Gadgetbridge com
 Syncthing, login do Claude da automação, tarefa no Agendador). O release 1.0 (V-12) e as medições da V1 vêm depois.
 
@@ -216,9 +218,10 @@ ferramentas MCP que propõem rascunhos, importar Google Tasks, widget do Windows
 
 | Fonte | Como entra | Escopo ou chave | Fase |
 |---|---|---|---|
-| Extrato da conta (Inter, BB, Nubank) | arquivo OFX/CSV | — | MVP 1 (F-11, F-12). OFX entregue; CSV ainda não, espera o T-1 |
-| Fatura do cartão (Nubank, Inter, BB) | PDF (leitor por banco) ou CSV | senha do PDF só em memória | MVP 1 (F-13). Ainda não: espera o T-1. Hoje entra em OFX, quando o banco oferece |
-| Planilhas antigas | CSV/XLSX com mapeamento | — | MVP 1 |
+| Extrato da conta (Inter, BB, Nubank) | arquivo OFX/CSV | — | MVP 1 (F-11, F-12). OFX entregue. CSV e XLSX entram por mapeamento com perfil salvo (I-1, I-2); o perfil pronto por banco espera o T-1 |
+| Fatura do cartão (Nubank, Inter, BB) | PDF (leitor por banco) ou CSV | senha do PDF só em memória | MVP 1 (F-13). O PDF ainda não: espera o T-1. Entra em OFX (quando o banco oferece), CSV ou XLSX |
+| Planilhas antigas | CSV/XLSX com mapeamento | — | MVP 1. Entregue (I-1, I-1b, I-2): mapeamento, perfil salvo, carga histórica com categorias e data de corte |
+| Planilha de rotina (tarefas, hábitos e metas) | modelo `.xlsx` ou CSV, cabeçalhos fixos em pt-BR | — | Entregue (R-1, R-2), em Começar |
 | B3, Área do Investidor | Relatório Consolidado mensal (Excel), baixado pelo dono; Movimentação e Negociação do ano (X-1) | — | MVP 1 (F-50). Entregue |
 | OKX, histórico | CSVs de Funding History e Trading History, baixados pelo dono | — | MVP 1 (F-51). Entregue |
 | OKX, dia a dia | API só leitura, uma vez por dia | chave `read_only` no cofre | V1 (F-60). Entregue (V-7); falta a primeira leitura real |
@@ -227,7 +230,9 @@ ferramentas MCP que propõem rascunhos, importar Google Tasks, widget do Windows
 | PTAX (Banco Central) | dados abertos, cotação de venda do dia útil | sem chave | V1 (F-62). Entregue (V-9) |
 | Open-Meteo (reserva: MET Norway) | API pelo backend; só a cidade sai; cache de 60 min | sem chave; atribuição CC BY 4.0 | MVP 2 (F-53) |
 | Nascer e pôr do sol | SunCalc no aparelho, sem rede | — | MVP 2 (F-53) |
-| Google Calendar | API, só leitura | `calendar.events.readonly` | MVP 2 (F-20) |
+| Google Calendar | API, só leitura | `calendar.events.readonly` | MVP 2 (F-20). Entregue (2.1), com a API simulada |
+| Google Tasks | API, só leitura, importação manual das tarefas abertas | `tasks.readonly`, pedido só quando o dono liga | Depois (X-6). Entregue, com a API simulada |
+| Agenda própria no Google (blocos de tempo) | cria e edita eventos só numa agenda TomorrowPath | `calendar.app.created`, pedido só quando o dono liga | V1 (F-42, V-2). Entregue, com a API simulada |
 | Reading Room / Gaming Room | `GET /api/hub/summary` no loopback | resumo | MVP 3 (F-35) |
 | Xiaomi Smart Band 8 | Gadgetbridge exporta o banco SQLite; Syncthing leva a pasta ao PC; o app lê uma cópia | pasta local, fora do repositório | V1 (F-63). Entregue (V-10; passos e FC em X-3, desligados); falta montar a pulseira e conferir as unidades com um arquivo real |
 | CDI e IPCA (Banco Central, SGS 12 e 433) | dados abertos, uma vez por dia, depois que o dono liga em Ajustes › Cotações | sem chave | Depois (X-2). Entregue, desligado |
