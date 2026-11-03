@@ -6,10 +6,11 @@ linha normalizada, os candidatos e a decisão; o lote expõe estado, contagens e
 
 from datetime import date
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
+from app.models.money import Cents, Month
 from core.imports.dedup import Decision, MatchKind
 from core.money.types import CategorySource, Source, TransactionKind
 
@@ -87,7 +88,33 @@ class CategoryHintOut(BaseModel):
     category_id: int | None
 
 
+class StatementPaymentOut(Strict):
+    posted_on: date
+    amount_cents: Annotated[Cents, Field(gt=0)]
+
+
+class CardStatementOut(Strict):
+    bank: Literal["inter"]
+    competence_month: Month | None
+    closes_on: date | None
+    due_on: date
+    informed_total_cents: Cents
+    parsed_total_cents: Cents
+    difference_cents: Cents
+    previous_payments: list[StatementPaymentOut]
+    invoice_id: int | None = None
+    confirmed: StrictBool = False
+    invoice_revision: int | None = None
+
+
+class CardStatementIn(Strict):
+    expected_revision: Annotated[StrictInt, Field(gt=0)]
+    competence_month: Month
+    closes_on: date
+
+
 class BatchOut(BaseModel):
+    card_statement: CardStatementOut | None = None
     historical: bool = False
     cutoff_on: date | None = None
     cutoff_excluded_count: int = 0

@@ -129,6 +129,20 @@ def error(call):
     return info.value.status_code, info.value.detail["code"], info.value.detail["message"]
 
 
+def test_statement_undo_restoration_does_not_block_original_import_undo(path, monkeypatch):
+    from tests.test_card_statement_import import confirm, pdf_preview
+
+    existing = preview(path, b"2026-09-20;-1200;COMPRA", account_id=2)
+    commit(path, existing)
+    with closing(get_conn(path)) as con, con:
+        con.execute("UPDATE [transaction] SET competence_month='2026-10'")
+    statement = pdf_preview(path, monkeypatch)
+    confirm(path, statement)
+    commit(path, statement)
+    undo(path, statement)
+    assert undo(path, existing).state == "undone"
+
+
 OUTUBRO = b"""
 2026-10-20;-10915;STEAMGAMES.COM;F1
 2026-10-21;-4599;PADARIA DO BAIRRO;F2
@@ -557,7 +571,8 @@ def test_commit_and_undo_log_only_ids_and_counts(path, caplog):
         assert secret not in caplog.text
 
 
-def test_format_without_reader_is_refused(path):
+def test_format_without_reader_is_refused(path, monkeypatch):
+    monkeypatch.delitem(READERS, Source.pdf)
     with closing(get_conn(path)) as con:
         status, code, _ = error(
             lambda: batches.create_preview(

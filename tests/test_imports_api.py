@@ -68,6 +68,157 @@ def wait_jobs(client):
     client.app.state.jobs.join()
 
 
+def upload_card_pdf(client, tmp_path, *, lines=None, content=None):
+    from tests.fixtures.pdf.gerador import gerar_pdf, linhas_inter
+
+    client.app.state.settings.import_max_bytes = 100_000
+    account = client.post(
+        "/api/money/accounts",
+        headers=HEADERS,
+        json={"name": "Cartão PDF", "kind": "cartao", "opening_date": "2025-01-01"},
+    )
+    assert account.status_code == 201
+    if content is None:
+        content = gerar_pdf(
+            linhas_inter() if lines is None else lines, tmp_path / "card.pdf"
+        ).read_bytes()
+    response = client.post(
+        "/api/imports/preview",
+        headers=HEADERS,
+        content=content,
+        params={"account_id": account.json()["id"], "format": "pdf", "filename": "fatura.pdf"},
+    )
+    assert response.status_code == 202, response.text
+    wait_jobs(client)
+    return client.get(f"/api/imports/{response.json()['batch_id']}").json()
+
+
+def test_inter_pdf_http_confirm_commit_invoice_and_undo(client, tmp_path):
+    result = upload_card_pdf(client, tmp_path)
+    batch_id = result["batch"]["id"]
+    assert result["total"] == 116
+    statement = result["batch"]["card_statement"]
+    assert statement == {
+        "bank": "inter",
+        "competence_month": None,
+        "closes_on": None,
+        "due_on": "2026-11-10",
+        "informed_total_cents": 16880,
+        "parsed_total_cents": 16880,
+        "difference_cents": 0,
+        "previous_payments": [{"posted_on": "2026-10-10", "amount_cents": 8000}],
+        "invoice_id": None,
+        "invoice_revision": None,
+        "confirmed": False,
+    }
+    checked = client.patch(
+        f"/api/imports/{batch_id}/card-statement",
+        headers=HEADERS,
+        json={
+            "expected_revision": result["batch"]["revision"],
+            "competence_month": "2026-10",
+            "closes_on": "2026-10-30",
+        },
+    )
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["card_statement"]["confirmed"] is True
+    assert client.get("/api/money/invoices").json() == []
+    applied = client.post(
+        f"/api/imports/{batch_id}/commit",
+        headers=HEADERS,
+        json={"expected_revision": checked.json()["revision"]},
+    )
+    assert applied.status_code == 200, applied.text
+    invoice_id = applied.json()["card_statement"]["invoice_id"]
+    invoice = client.get(f"/api/money/invoices/{invoice_id}").json()
+    assert len(invoice["items"]) == 116
+    assert invoice["items_total_cents"] == 16880
+    assert invoice["paid_cents"] == 0 and invoice["payments"] == []
+    assert invoice["reconciled_at"] is None
+    assert all(item["competence_month"] == "2026-10" for item in invoice["items"])
+    assert client.get("/api/money/transactions").json()["total"] == 116
+    undone = client.post(
+        f"/api/imports/{batch_id}/undo",
+        headers=HEADERS,
+        json={"expected_revision": applied.json()["revision"]},
+    )
+    assert undone.status_code == 200, undone.text
+    assert client.get("/api/money/invoices").json() == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"due_on": "2026-12-01"},
+        {"informed_total_cents": 10},
+        {"expected_revision": True},
+        {"closes_on": None},
+    ],
+)
+def test_card_statement_patch_is_strict(client, tmp_path, extra):
+    result = upload_card_pdf(client, tmp_path)
+    response = client.patch(
+        f"/api/imports/{result['batch']['id']}/card-statement",
+        headers=HEADERS,
+        json={
+            "expected_revision": result["batch"]["revision"],
+            "competence_month": "2026-10",
+            "closes_on": "2026-10-30",
+            **extra,
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_card_statement_patch_checks_batch_revision(client, tmp_path):
+    result = upload_card_pdf(client, tmp_path)
+    payload = {
+        "expected_revision": result["batch"]["revision"],
+        "competence_month": "2026-10",
+        "closes_on": "2026-10-30",
+    }
+    route = f"/api/imports/{result['batch']['id']}/card-statement"
+    assert client.patch(route, headers=HEADERS, json=payload).status_code == 200
+    stale = client.patch(route, headers=HEADERS, json=payload)
+    assert stale.status_code == 409 and stale.json()["code"] == "revision_conflict"
+
+
+def test_inter_pdf_divergence_fails_without_confirmable_summary(client, tmp_path):
+    from tests.fixtures.pdf.gerador import linhas_inter
+
+    lines = [line.replace("R$ 168,80", "R$ 168,81") for line in linhas_inter()]
+    result = upload_card_pdf(client, tmp_path, lines=lines)
+    assert result["batch"]["state"] == "failed"
+    assert result["batch"]["error_code"] == "total_divergente"
+    assert result["batch"]["card_statement"] is None
+    assert result["rows"] == []
+    assert client.get("/api/money/transactions").json()["total"] == 0
+
+
+def test_drivewealth_pdf_cannot_enter_card_pipeline(client, tmp_path):
+    from tests.test_drivewealth_pdf import TEXT
+
+    result = upload_card_pdf(client, tmp_path, lines=TEXT.splitlines())
+    assert result["batch"]["state"] == "failed"
+    assert result["batch"]["error_code"] == "pdf_layout_unknown"
+
+
+def test_protected_pdf_returns_safe_recoverable_error(client, tmp_path, caplog):
+    from reportlab.lib.pdfencrypt import StandardEncryption
+    from reportlab.pdfgen.canvas import Canvas
+
+    path = tmp_path / "protected.pdf"
+    pdf = Canvas(str(path), encrypt=StandardEncryption("synthetic-password"))
+    pdf.drawString(10, 10, "SYNTHETIC-PRIVATE-CONTENT")
+    pdf.save()
+    result = upload_card_pdf(client, tmp_path, content=path.read_bytes())
+    assert result["batch"]["state"] == "failed"
+    assert result["batch"]["error_code"] == "pdf_password_required"
+    assert result["batch"]["card_statement"] is None
+    assert "synthetic-password" not in caplog.text
+    assert "SYNTHETIC-PRIVATE-CONTENT" not in caplog.text
+
+
 def test_settings_have_one_new_key_with_default(monkeypatch):
     assert Settings().import_max_bytes == 20 * 1024 * 1024
     monkeypatch.setenv("TOMORROW_PATH_IMPORT_MAX_BYTES", "1024")
@@ -234,9 +385,9 @@ def test_upload_above_the_limit_is_refused_by_header_and_by_stream(client):
     assert client.get("/api/imports").json() == []
 
 
-def test_empty_upload_and_unsupported_format_are_refused(client):
+def test_empty_upload_wrong_pdf_destination_and_unknown_format_are_refused(client):
     assert upload(client, b"", status=400)["code"] == "upload_empty"
-    assert upload(client, fmt="pdf", filename="f.pdf", status=400)["code"] == "format_unsupported"
+    assert upload(client, fmt="pdf", filename="f.pdf", status=422)["code"] == "invoice_account"
     assert upload(client, fmt="txt", filename="f.txt", status=422)["code"] == "validation_error"
 
 

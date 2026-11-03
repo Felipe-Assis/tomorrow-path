@@ -2556,6 +2556,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/{batch_id}/card-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Confirm Card Statement */
+        patch: operations["confirm_card_statement_api_imports__batch_id__card_statement_patch"];
+        trace?: never;
+    };
     "/api/imports/{batch_id}/undo-preview": {
         parameters: {
             query?: never;
@@ -3661,6 +3678,52 @@ export interface components {
             planned_on?: string | null;
             /** Estimate Min */
             estimate_min?: number | null;
+        };
+        /** CardStatementIn */
+        CardStatementIn: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Competence Month */
+            competence_month: string;
+            /**
+             * Closes On
+             * Format: date
+             */
+            closes_on: string;
+        };
+        /** CardStatementOut */
+        CardStatementOut: {
+            /**
+             * Bank
+             * @constant
+             */
+            bank: "inter";
+            /** Competence Month */
+            competence_month: string | null;
+            /** Closes On */
+            closes_on: string | null;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Informed Total Cents */
+            informed_total_cents: number;
+            /** Parsed Total Cents */
+            parsed_total_cents: number;
+            /** Difference Cents */
+            difference_cents: number;
+            /** Previous Payments */
+            previous_payments: components["schemas"]["StatementPaymentOut"][];
+            /** Invoice Id */
+            invoice_id?: number | null;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Invoice Revision */
+            invoice_revision?: number | null;
         };
         /** CategoryCoverage */
         CategoryCoverage: {
@@ -7239,6 +7302,16 @@ export interface components {
              */
             operation_id: string;
         };
+        /** StatementPaymentOut */
+        StatementPaymentOut: {
+            /**
+             * Posted On
+             * Format: date
+             */
+            posted_on: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
         /** Suggestion */
         Suggestion: {
             /** Texto */
@@ -8301,6 +8374,7 @@ export interface components {
         };
         /** BatchOut */
         app__models__imports__BatchOut: {
+            card_statement?: components["schemas"]["CardStatementOut"] | null;
             /**
              * Historical
              * @default false
@@ -26038,6 +26112,104 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CommitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__models__imports__BatchOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    confirm_card_statement_api_imports__batch_id__card_statement_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardStatementIn"];
             };
         };
         responses: {

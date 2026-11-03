@@ -19,6 +19,7 @@ from app.models.import_profiles import InspectionOut
 from app.models.imports import (
     BatchOut,
     BatchPreview,
+    CardStatementIn,
     CategoryHintOut,
     CommitIn,
     PreviewAccepted,
@@ -170,6 +171,18 @@ def commit_batch(batch_id: int, body: CommitIn, con: Db) -> BatchOut:
     with write_tx(con):
         return batches.commit_batch(
             con, batch_id, expected_revision=body.expected_revision, historical=body.historical
+        )
+
+
+@router.patch("/{batch_id}/card-statement")
+def confirm_card_statement(batch_id: int, body: CardStatementIn, con: Db) -> BatchOut:
+    with write_tx(con):
+        return batches.confirm_card_statement(
+            con,
+            batch_id,
+            expected_revision=body.expected_revision,
+            competence_month=body.competence_month,
+            closes_on=body.closes_on,
         )
 
 

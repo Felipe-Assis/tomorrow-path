@@ -68,6 +68,18 @@ def test_batch_state_and_format_are_closed_sets(con):
         )
 
 
+def test_card_statement_columns_are_additive_and_validate_json(con):
+    con.execute(SQL_BATCH, ("e" * 64, "preview"))
+    row = con.execute(
+        "SELECT card_statement_json, card_statement_undo_json FROM import_batch"
+    ).fetchone()
+    assert tuple(row) == (None, None)
+    for column in ("card_statement_json", "card_statement_undo_json"):
+        with pytest.raises(sqlite3.IntegrityError):
+            con.execute(f"UPDATE import_batch SET {column}='invalid json'")
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
 def test_row_is_unique_per_batch_and_number_with_closed_decisions(con):
     con.execute(SQL_BATCH, ("a" * 64, "preview"))
     con.execute(SQL_ROW, (1, 1, "nova"))

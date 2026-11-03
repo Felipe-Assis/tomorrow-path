@@ -43,6 +43,43 @@ def card_invoice(client):
     )
 
 
+def test_invoice_created_by_pdf_is_available_for_item_review(client, tmp_path):
+    from tests.fixtures.pdf.gerador import gerar_pdf, linhas_inter
+
+    post(client, "/api/money/accounts", {**CARTAO, "opening_date": "2025-01-01"})
+    content = gerar_pdf(linhas_inter(), tmp_path / "screen.pdf").read_bytes()
+    accepted = client.post(
+        "/api/imports/preview",
+        params={"account_id": 1, "format": "pdf", "filename": "screen.pdf"},
+        content=content,
+        headers={"X-TomorrowPath": "1"},
+    )
+    assert accepted.status_code == 202
+    client.app.state.jobs.join()
+    batch_id = accepted.json()["batch_id"]
+    batch = client.get(f"/api/imports/{batch_id}").json()["batch"]
+    checked = patch(
+        client,
+        f"/api/imports/{batch_id}/card-statement",
+        {
+            "expected_revision": batch["revision"],
+            "competence_month": "2026-10",
+            "closes_on": "2026-10-30",
+        },
+    )
+    applied = post(
+        client,
+        f"/api/imports/{batch_id}/commit",
+        {"expected_revision": checked["revision"]},
+        status=200,
+    )
+    invoice = client.get(f"/api/money/invoices/{applied['card_statement']['invoice_id']}").json()
+    assert invoice["reconciled_at"] is None
+    assert invoice["payment_status"] == "em_aberto"
+    assert len(invoice["items"]) == 116 and len(invoice["payments"]) == 0
+    assert invoice["items_total_cents"] == invoice["informed_total_cents"] == 16880
+
+
 def test_iof_unlink_restores_purchase_and_totals(client):
     inv = card_invoice(client)
     purchase = created(client, {**STEAM, "invoice_id": inv["id"]})

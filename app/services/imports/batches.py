@@ -31,7 +31,7 @@ from app.models.imports import (
     UserDecision,
 )
 from app.models.money import sign_matches
-from app.services.imports import profiles
+from app.services.imports import card_statement, profiles
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError, read_tabular
 from app.services.money import fetch_one, installments, now_iso, transfers
 from app.services.money import rules as category_rules
@@ -99,6 +99,9 @@ BATCH_SQL = (
 
 def to_batch_out(row: sqlite3.Row) -> BatchOut:
     data = dict(row)
+    data["card_statement"] = (
+        json.loads(data["card_statement_json"]) if data["card_statement_json"] else None
+    )
     data["overlap_by_month"] = json.loads(data.pop("overlap_by_month_json"))
     data["can_undo"] = data["state"] == BatchState.committed
     return BatchOut.model_validate(data)
@@ -154,6 +157,8 @@ def create_preview(
     )
     if account is None:
         raise api_error(422, "account_unknown", "Conta não encontrada.")
+    if fmt == Source.pdf:
+        card_statement.require_account(con, account_id)
     digest = hashlib.sha256(content).hexdigest()
     if profile is not None:
         con.execute("UPDATE import_profile SET last_used_at=? WHERE id=?", (now_iso(), profile.id))
@@ -230,6 +235,12 @@ def parse_batch(path: Path, batch_id: int) -> int:
                 document = read_tabular(bytes(upload["content"]), profile.mapping)
             else:
                 document = READERS[Source(batch["format"])](bytes(upload["content"]))
+            if batch["format"] == Source.pdf:
+                if document.card_statement is None or document.namespace != "pdf:inter:card":
+                    raise ReaderError("pdf_layout_unknown")
+                card_statement.validate_total(
+                    card_statement.from_metadata(document.card_statement), document.rows
+                )
         except ReaderError as exc:
             logger.warning(
                 "Leitura do arquivo falhou.", extra={"batch_id": batch_id, "error_code": exc.code}
@@ -251,6 +262,10 @@ def parse_batch(path: Path, batch_id: int) -> int:
 
 def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedDocument) -> None:
     batch_id, account_id = int(batch["id"]), int(batch["account_id"])
+    if document.card_statement is not None:
+        statement = card_statement.from_metadata(document.card_statement)
+        card_statement.save(con, batch_id, statement)
+        document = replace(document, competence_month=statement.competence_month, period_key=None)
     if batch["format"] in (Source.csv, Source.xlsx):
         document = historical_preview(con, batch, document)
     invalid_month = (
@@ -329,6 +344,16 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             consumed.add(verdict.linked_id)
             target = next(item for item in existing if item.id == verdict.linked_id)
             effect = link_effect(row, target.fitid)
+        candidate_data = []
+        for candidate in verdict.candidates:
+            item = {"transaction_id": candidate.transaction_id, "match": candidate.match}
+            if batch["format"] == Source.pdf:
+                target_row = fetch_one(
+                    con, "SELECT revision FROM [transaction] WHERE id=?", candidate.transaction_id
+                )
+                assert target_row is not None
+                item["revision"] = target_row[0]
+            candidate_data.append(item)
         con.execute(
             "INSERT INTO import_row(batch_id, row_number, posted_on, amount_cents, kind,"
             " description_original, description_normalized, fitid, original_currency,"
@@ -352,12 +377,7 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
                 row.installment_number,
                 row.installment_total,
                 content_key(account_id=account_id, row=row),
-                json.dumps(
-                    [
-                        {"transaction_id": c.transaction_id, "match": c.match}
-                        for c in verdict.candidates
-                    ]
-                ),
+                json.dumps(candidate_data),
                 verdict.decision,
                 effect,
                 verdict.linked_id,
@@ -552,6 +572,47 @@ def require_batch(con: sqlite3.Connection, batch_id: int, expected_revision: int
     return batch
 
 
+def confirm_card_statement(
+    con: sqlite3.Connection,
+    batch_id: int,
+    *,
+    expected_revision: int,
+    competence_month: str,
+    closes_on: date,
+) -> BatchOut:
+    batch = require_batch(con, batch_id, expected_revision)
+    if batch["state"] != BatchState.preview:
+        raise api_error(409, "batch_state", "Só uma prévia aceita confirmação.")
+    statement = card_statement.load(batch)
+    card_statement.require_account(con, batch["account_id"])
+    statement.confirmed = False
+    statement.competence_month, statement.closes_on = competence_month, closes_on
+    card_statement.validate_dates(statement)
+    open_months(con, {month for month in (batch["competence_month"], competence_month) if month})
+    target = card_statement.target_invoice(con, batch["account_id"], competence_month)
+    if target is not None:
+        card_statement.validate_invoice(target, statement)
+    statement.invoice_id = None if target is None else target["id"]
+    statement.invoice_revision = None if target is None else target["revision"]
+    document = ParsedDocument(
+        rows=card_statement.normalized_rows(con, batch_id),
+        namespace=batch["namespace"],
+        parser_version=batch["parser_version"],
+        competence_month=competence_month,
+    )
+    card_statement.validate_total(statement, document.rows)
+    # Toda confirmação refaz a deduplicação contra o estado atual, inclusive após concorrência.
+    write_preview(con, batch, document)
+    card_statement.validate_links(con, batch, statement)
+    statement.confirmed = True
+    card_statement.save(con, batch_id, statement)
+    con.execute(
+        "UPDATE import_batch SET revision=revision+1, updated_at=? WHERE id=?",
+        (now_iso(), batch_id),
+    )
+    return get_batch(con, batch_id)
+
+
 def decide_row(
     con: sqlite3.Connection,
     batch_id: int,
@@ -599,6 +660,10 @@ def decide_row(
         )
         if target is None:
             raise api_error(409, "preview_stale", "O lançamento mudou; gere a prévia de novo.")
+        if batch["card_statement_json"]:
+            statement = card_statement.load(batch)
+            if statement.confirmed:
+                card_statement.validate_link(con, batch, transaction_id, statement)
         effect = Effect.vincular
         if (
             row["fitid"] is not None
@@ -684,6 +749,8 @@ def commit_batch(
         raise api_error(
             409, "rows_pending", f"{plural(pending, 'linha aguarda', 'linhas aguardam')} decisão."
         )
+    if batch["card_statement_json"]:
+        card_statement.before_commit(con, batch)
     if batch["namespace"] == "pluggy":
         from app.services.imports.pluggy import before_commit
 
@@ -708,6 +775,8 @@ def commit_batch(
         "SELECT * FROM import_row WHERE batch_id = ? ORDER BY row_number", (batch_id,)
     ).fetchall():
         counts[apply_row(con, batch, row, now)] += 1
+    if batch["card_statement_json"]:
+        card_statement.after_commit(con, batch_id)
     if batch["namespace"] == "pluggy":
         from app.services.imports.pluggy import after_commit
 
@@ -898,7 +967,10 @@ def attach_money_links(
             (batch["account_id"], transaction_id),
         )
         installments.imported_purchase(con, row, transaction_id)
-    if transfers.recognized_reason(row["description_normalized"]) is not None:
+    if (
+        not batch["card_statement_json"]
+        and transfers.recognized_reason(row["description_normalized"]) is not None
+    ):
         con.execute(
             "UPDATE [transaction] SET kind = 'transferencia', review_state ="
             " 'pendente' WHERE id = ?"
@@ -938,11 +1010,13 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
         if target is None or target["voided_at"] is not None:
             continue
         effect = Effect(row["effect"])
-        if effect is Effect.alterar:
+        before = json.loads(row["before_json"] or "{}")
+        if effect is Effect.alterar or "invoice_id" in before:
             if target["revision"] == row["after_revision"]:
                 plan.restore_rows.append(
                     (int(row["row_number"]), int(target["id"]), int(row["after_revision"]))
                 )
+                months.add(str(target["competence_month"]))
             else:
                 plan.edited += 1
             continue
@@ -965,7 +1039,8 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
         expected_revision = int(creator["after_revision"])
         restored = con.execute(
             "SELECT r.after_revision FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
-            " WHERE r.transaction_id = ? AND r.effect = 'alterar' AND b.state = 'undone'"
+            " WHERE r.transaction_id = ? AND b.state = 'undone' AND (r.effect = 'alterar'"
+            " OR (r.effect='vincular' AND json_type(r.before_json,'$.invoice_id') IS NOT NULL))"
             " ORDER BY r.after_revision",
             (target["id"],),
         )
@@ -997,7 +1072,7 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
         )
         plan.dependent = int(dependents) + installment_dependents
         months.update(installment_months)
-        plan.closed_months = closed_months(con, months)
+    plan.closed_months = closed_months(con, months)
     changed_ids = set(plan.void_ids) | {
         transaction_id for _, transaction_id, _ in plan.restore_rows
     }
@@ -1013,6 +1088,8 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
         from app.services.imports.pluggy import undo_dependencies
 
         plan.dependent += undo_dependencies(con, batch_id)
+    if batch["card_statement_undo_json"]:
+        card_statement.undo_dependencies(con, batch, plan)
     return plan
 
 
@@ -1086,11 +1163,19 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
         )
         assert row is not None
         before = json.loads(row["before_json"])
+        changes = {
+            key: before[key]
+            for key in ("fitid", "external_namespace", "invoice_id")
+            if key in before
+        }
         con.execute(
-            "UPDATE [transaction] SET fitid = ?, external_namespace = ?, updated_at = ?,"
-            " revision = revision + 1 WHERE id = ? AND revision = ?",
-            (before["fitid"], before["external_namespace"], now, transaction_id, revision),
+            "UPDATE [transaction] SET "
+            + ", ".join(f"{key}=?" for key in changes)
+            + ", updated_at=?, revision=revision+1 WHERE id=? AND revision=?",
+            (*changes.values(), now, transaction_id, revision),
         )
+    if batch["card_statement_undo_json"]:
+        card_statement.after_undo(con, batch)
     con.execute(
         "UPDATE import_batch SET state = 'undone', undo_at = ?, updated_at = ?,"
         " revision = revision + 1 WHERE id = ?",

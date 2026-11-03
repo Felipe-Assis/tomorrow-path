@@ -8,11 +8,15 @@ por uma linha cada, como o registro de PDF da 05 §7. Formato sem leitor é recu
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from core.imports.normalized import NormalizedRow
 from core.imports.ofx import PARSER_VERSION as OFX_PARSER_VERSION
 from core.imports.ofx import OfxError, parse_ofx
 from core.money.types import Source
+
+if TYPE_CHECKING:
+    from core.imports.pdf.card_statement import CardStatementMetadata
 
 
 class ReaderError(Exception):
@@ -39,6 +43,7 @@ class ParsedDocument:
     # Fatura: competência do mês da fatura aplicada a todas as linhas (03 §4.1).
     competence_month: str | None = None
     warnings: list[str] = field(default_factory=list)
+    card_statement: "CardStatementMetadata | None" = None
 
 
 Reader = Callable[[bytes], ParsedDocument]
@@ -54,7 +59,32 @@ def read_ofx(content: bytes) -> ParsedDocument:
     )
 
 
-READERS: dict[Source, Reader] = {Source.ofx: read_ofx}
+def read_card_pdf(content: bytes) -> ParsedDocument:
+    from app.services.imports.card_statement import from_metadata, validate_total
+    from core.imports.pdf import PdfReadError, extract_pdf
+
+    try:
+        document = extract_pdf(content)
+    except PdfReadError as error:
+        raise ReaderError(error.code) from None
+    if document.card_statement is None or document.namespace != "pdf:inter:card":
+        raise ReaderError("pdf_layout_unknown")
+    if any(not isinstance(row, NormalizedRow) for row in document.rows):
+        raise ReaderError("pdf_layout_unknown")
+    rows = [row for row in document.rows if isinstance(row, NormalizedRow)]
+    statement = from_metadata(document.card_statement)
+    validate_total(statement, rows)
+    return ParsedDocument(
+        rows=rows,
+        namespace=document.namespace,
+        parser_version=document.parser_version,
+        competence_month=statement.competence_month,
+        warnings=list(document.warnings),
+        card_statement=document.card_statement,
+    )
+
+
+READERS: dict[Source, Reader] = {Source.ofx: read_ofx, Source.pdf: read_card_pdf}
 
 
 def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:

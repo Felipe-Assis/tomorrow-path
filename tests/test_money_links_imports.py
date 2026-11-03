@@ -20,6 +20,32 @@ from tests.test_imports_service import path as import_path
 path = import_path
 
 
+def test_card_pdf_installments_are_forecasts_and_keep_original_purchase_date(path, monkeypatch):
+    from tests.test_card_statement_import import confirm, pdf_preview
+
+    rows = [
+        NormalizedRow(
+            date(2025, 12, 2),
+            -1200,
+            "COMPRA PARC 3/5",
+            "COMPRA PARC 3/5",
+            kind=TransactionKind.despesa,
+            installment_number=3,
+            installment_total=5,
+        )
+    ]
+    batch_id = pdf_preview(path, monkeypatch, rows=rows)
+    confirm(path, batch_id)
+    commit(path, batch_id)
+    with closing(get_conn(path)) as con:
+        assert con.execute("SELECT COUNT(*) FROM [transaction]").fetchone()[0] == 1
+        item = con.execute("SELECT posted_on,competence_month FROM [transaction]").fetchone()
+        assert tuple(item) == ("2025-12-02", "2026-10")
+        future = installments.list_installments(con, "2026-11", "2026-12")
+        assert len(future) == 2
+        assert all(row.source == "previsao" for row in future)
+
+
 def test_undo_of_import_linked_to_closed_statement_is_atomic_conflict(path, monkeypatch):
     monkeypatch.setitem(READERS, "ofx", parcel_reader)
     with closing(get_conn(path)) as con, con:

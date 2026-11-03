@@ -115,7 +115,9 @@ def list_invoices(con: sqlite3.Connection, limit: int, offset: int) -> list[Invo
     ]
 
 
-def create_invoice(con: sqlite3.Connection, body: InvoiceIn) -> InvoiceOut:
+def create_invoice(
+    con: sqlite3.Connection, body: InvoiceIn, *, attach_unassigned: bool = True
+) -> InvoiceOut:
     account = fetch_one(
         con,
         "SELECT * FROM account WHERE id = ? AND kind = 'cartao' AND archived_at IS NULL",
@@ -160,12 +162,13 @@ def create_invoice(con: sqlite3.Connection, body: InvoiceIn) -> InvoiceOut:
         ),
     )
     assert cursor.lastrowid is not None
-    con.execute(
-        "UPDATE [transaction] SET invoice_id = ?, revision = revision + 1, updated_at = ?"
-        " WHERE account_id = ? AND competence_month = ?"
-        " AND invoice_id IS NULL AND voided_at IS NULL",
-        (cursor.lastrowid, now_iso(), body.account_id, body.competence_month),
-    )
+    if attach_unassigned:
+        con.execute(
+            "UPDATE [transaction] SET invoice_id = ?, revision = revision + 1, updated_at = ?"
+            " WHERE account_id = ? AND competence_month = ?"
+            " AND invoice_id IS NULL AND voided_at IS NULL",
+            (cursor.lastrowid, now_iso(), body.account_id, body.competence_month),
+        )
     return get_invoice(con, cursor.lastrowid)
 
 
