@@ -570,6 +570,23 @@ export interface paths {
         patch: operations["update_transaction_api_money_transactions__transaction_id__patch"];
         trace?: never;
     };
+    "/api/money/transactions/resolve-quick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Quick */
+        post: operations["resolve_quick_api_money_transactions_resolve_quick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/money/invoices": {
         parameters: {
             query?: never;
@@ -6601,6 +6618,29 @@ export interface components {
             /** Links */
             links?: components["schemas"]["InstallmentLink"][];
         };
+        /** QuickResolveIn */
+        QuickResolveIn: {
+            /** Items */
+            items: components["schemas"]["QuickResolveItem"][];
+            /** Rules */
+            rules?: components["schemas"]["RuleIn"][];
+        };
+        /** QuickResolveItem */
+        QuickResolveItem: {
+            /** Transaction Id */
+            transaction_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Category Id */
+            category_id: number;
+        };
+        /** QuickResolveOut */
+        QuickResolveOut: {
+            /** Resolved Count */
+            resolved_count: number;
+            /** Saved Rule Count */
+            saved_rule_count: number;
+        };
         /**
          * QuoteCurrency
          * @enum {string}
@@ -12080,6 +12120,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    resolve_quick_api_money_transactions_resolve_quick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickResolveOut"];
                 };
             };
             /** @description Bad Request */

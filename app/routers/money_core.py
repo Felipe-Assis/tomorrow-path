@@ -23,7 +23,8 @@ from app.models.money import (
     TransactionPage,
     TransactionPatch,
 )
-from app.services.money import accounts, categories, transactions
+from app.models.money_quick import QuickResolveIn, QuickResolveOut
+from app.services.money import accounts, categories, quick_resolution, transactions
 from core.money.types import ReviewState
 
 router = APIRouter(prefix="/api/money", tags=["money"])
@@ -107,3 +108,9 @@ def create_transaction(body: TransactionIn, con: Db) -> TransactionCreated:
 def update_transaction(transaction_id: int, body: TransactionPatch, con: Db) -> TransactionOut:
     with write_tx(con):
         return transactions.update_transaction(con, transaction_id, body)
+
+
+@router.post("/transactions/resolve-quick")
+def resolve_quick(body: QuickResolveIn, con: Db) -> QuickResolveOut:
+    with write_tx(con):
+        return quick_resolution.resolve_quick(con, body)
