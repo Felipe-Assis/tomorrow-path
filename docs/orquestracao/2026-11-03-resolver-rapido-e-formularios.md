@@ -45,6 +45,14 @@ Frontend entregue em `546631b`: TypeScript, lint, build de app e service worker,
 
 A revisão da interface motivou quatro ajustes: resumo da categoria efetiva em cada grupo, indicador de abertura do atalho, limpeza do erro ao editar o campo e foco no resultado após salvar. A validação móvel também passou a reservar espaço para a mensagem de erro, evitando que o botão se mova antes do clique.
 
-Opus aprovou a versão final sem bloqueios em `de112dd`. Os quatro workers concluíram suas tarefas e foram liberados. A integração e a verificação do servidor principal ficam com o coordenador.
+Opus aprovou a versão final sem bloqueios em `de112dd`. Os quatro workers concluíram suas tarefas e foram liberados.
 
-Não houve instalação de dependências nem uso de Docker. A revisão automática bloqueou a exclusão recursiva dos temporários do backend por política; o diretório `X:/dev-tmp/tomorrow-path/quick-resolution/backend` permanece identificado para limpeza posterior.
+## Integração e acesso
+
+Integração por fast-forward na `main` local concluída. No código integrado, passaram mais 42 testes focados de resolução rápida e contrato OpenAPI, além de TypeScript e build com a configuração original, incluindo `sw.js`. O aviso já existente de chunk maior que 500 kB não impede o build.
+
+O servidor anterior foi encerrado pela sessão que o iniciou e a versão nova foi iniciada em `http://127.0.0.1:8792`. Health, página principal, novo endpoint no OpenAPI, bundle com a operação em lote e service worker foram conferidos por HTTP. O bundle desta verificação foi `app-C1L19xiW.js`. Para a fatura de outubro: `/dinheiro/lancamentos?mes=2026-10&resolver=rapido`.
+
+O worktree `quick-resolution` foi removido pelo Orca depois de confirmar árvore limpa e HEAD contido na main; as junctions de dependências/build foram removidas preservando seus destinos. Alterações preexistentes de outros trabalhos na main foram preservadas.
+
+Não houve instalação de dependências nem uso de Docker. O servidor e os bancos sintéticos do navegador foram encerrados e limpos. A revisão automática bloqueou a exclusão recursiva dos temporários do backend por política; não houve tentativa de contornar a restrição. Os demais artefatos do trabalho, incluindo capturas, build de teste e saídas da verificação na main, permanecem identificados em `X:/dev-tmp/tomorrow-path/quick-resolution/` para limpeza posterior. Nenhuma categoria ou regra do banco pessoal foi alterada pelo desenvolvimento ou pelos testes.
