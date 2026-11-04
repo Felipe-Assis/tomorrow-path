@@ -48,10 +48,10 @@ Criar um `components/FormInput` reutilizável para mês/data, com label, exemplo
 ## Orquestração e aceite
 
 - [x] Diagnóstico: zero regras ativas; categorização existente na prévia não implica revisão em lote; `type=month` explica o valor inválido da captura.
-- [ ] Backend: endpoint atômico e testes de revisão, categorias, mês fechado, vínculos e rollback; gerar contrato cedo.
-- [ ] Frontend: resolver rápido, visibilidade das categorias e campos formatados; testes de parsers e navegador com dados sintéticos.
-- [ ] Revisões independentes: Astra/high para backend e Opus/high para UI, focadas nesta alteração.
-- [ ] Aceite real em desktop/390 px: grupo categorizado/revisado, regra salva e usada na próxima importação, itens revisados preservados, falha sem efeito parcial; datas brasileiras válidas e inválidas, sem 422 genérico.
+- [x] Backend: endpoint atômico e testes de revisão, categorias, mês fechado, vínculos e rollback; gerar contrato cedo. Commit 965db3d, 112 testes aprovados; revisão Astra sem bloqueios em 713ce52.
+- [x] Frontend: resolver rápido, visibilidade das categorias e campos formatados; testes de parsers e navegador com dados sintéticos. Commit 546631b; build/lint/TypeScript, 360 testes unitários e 62 cenários desktop/390 aprovados.
+- [x] Revisões independentes: Astra/high para backend e Opus/high para UI, focadas nesta alteração. Aprovações em 713ce52 e de112dd; quatro ajustes da UI corrigidos antes da aprovação final.
+- [x] Aceite real em desktop/390 px: grupo categorizado/revisado, regra salva e usada na próxima importação, itens revisados preservados, falha sem efeito parcial; datas brasileiras válidas e inválidas, sem 422 genérico. PDF sintético confirmou categoria/origem por regra na prévia e no commit.
 - [ ] Integrar na main local, build e reiniciar o servidor do repositório para o dono usar, preservando o banco pessoal. Remover worktree/branch integrados e temporários próprios quando a política permitir.
 
 Workers: Sol/high ou xhigh no backend conforme risco, Sol/high no frontend; revisores conforme acima. Compartilhar checkout isolado com ownership separado. Testar com Python e node_modules compatíveis da main, saídas em `X:/dev-tmp/tomorrow-path/quick-resolution/`; não instalar nem usar Docker. A ferramenta TodoWrite não está disponível; este checklist e o ledger local registram o andamento.
