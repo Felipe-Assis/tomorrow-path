@@ -1,3 +1,4 @@
+import { displayInput, inputError, parseDateInput } from "../../../components/FormInput/parse";
 // Regras de texto da tela da fatura (F-1; ADR-04; 03 §4.1). Sem I/O: testado em tests/fatura.test.ts.
 // A diferença repete a conta que o backend faz ao conciliar; quem decide é sempre o PATCH.
 import type { components } from "../../../api/types";
@@ -183,7 +184,7 @@ export interface InvoiceForm { total: string; closes: string; due: string }
 const centsText = (cents: number) => money(cents).replace(/R\$\s/, "");
 
 export const invoiceForm = (invoice: Invoice): InvoiceForm => ({
-  total: invoice.informed_total_cents === null ? "" : centsText(invoice.informed_total_cents), closes: invoice.closes_on, due: invoice.due_on,
+  total: invoice.informed_total_cents === null ? "" : centsText(invoice.informed_total_cents), closes: displayInput(invoice.closes_on, "date"), due: displayInput(invoice.due_on, "date"),
 });
 
 /** Corpo do PATCH da fatura com só o que mudou: um PATCH sem mudança desfaria a conciliação à toa.
@@ -198,10 +199,12 @@ export function invoiceChanges(invoice: Invoice, form: InvoiceForm): { changes: 
     if (cents === null) errors.total = "Use só números, como 1.600 ou 1.600,00.";
     else if ((negative ? -cents : cents) !== invoice.informed_total_cents) changes.informed_total_cents = negative ? -cents : cents;
   } else if (invoice.informed_total_cents !== null) changes.informed_total_cents = null;
-  if (!form.closes) errors.closes = "Escolha a data do fechamento.";
-  if (!form.due) errors.due = "Escolha a data do vencimento.";
-  else if (form.closes && form.due < form.closes) errors.due = "O vencimento vem depois do fechamento.";
-  if (form.closes && form.closes !== invoice.closes_on) changes.closes_on = form.closes;
-  if (form.due && form.due !== invoice.due_on) changes.due_on = form.due;
+  const closes = parseDateInput(form.closes);
+  const due = parseDateInput(form.due);
+  if (!closes) errors.closes = form.closes ? inputError("date") : "Escolha a data do fechamento.";
+  if (!due) errors.due = form.due ? inputError("date") : "Escolha a data do vencimento.";
+  else if (closes && due < closes) errors.due = "O vencimento vem depois do fechamento.";
+  if (closes && closes !== invoice.closes_on) changes.closes_on = closes;
+  if (due && due !== invoice.due_on) changes.due_on = due;
   return { changes, errors };
 }

@@ -1,0 +1,2 @@
+/* Reserva a mensagem para o botão não sair debaixo do ponteiro ao validar no blur. */
+.form-input-feedback { min-block-size: 3lh; }

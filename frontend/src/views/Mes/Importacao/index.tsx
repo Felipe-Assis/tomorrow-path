@@ -1,3 +1,4 @@
+import { parseDateInput, parseMonthInput } from "../../../components/FormInput/parse";
 // Mês › Importação (F-11 a F-13, F-04; draft mes-importacao.html, crítica D7 iteração 6; I-2). Extrato e
 // fatura dos bancos pelas rotas /api/imports: OFX e PDF Inter vão para a prévia; CSV e XLSX passam pela
 // inspeção, que reconhece um perfil salvo ou abre o mapeamento. O que parece repetido pede uma
@@ -10,7 +11,7 @@ import { monthLabel, parseMonth } from "../../../app/month";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
-import { useAccounts } from "../../Dinheiro/api";
+import { useAccounts, useCategories, useRules } from "../../Dinheiro/api";
 import { money, plural, shortDate, signedMoney, type Account } from "../../Dinheiro/model";
 import { FieldError, LoadState, Pill } from "../../Dinheiro/shared";
 import { useRefreshMonth } from "../api";
@@ -69,10 +70,10 @@ async function waitJob(id: number) {
   throw new ApiError(0, "job_timeout", "A leitura está demorando. Veja a prévia em Últimas importações daqui a pouco.");
 }
 
-function RowLine({ row, pdf }: { row: Row; pdf: boolean }) {
+function RowLine({ row, pdf, category }: { row: Row; pdf: boolean; category?: string }) {
   const kind = row.kind ?? (row.amount_cents < 0 ? "despesa" : "receita");
   return <><span className="import-row__date">{(pdf ? fullDate : shortDate)(row.posted_on)}</span>
-    <span className="import-row__text">{row.description_original}</span>
+    <span className="import-row__text">{row.description_original}{pdf && <span className="ledger__meta">{category ?? "Sem categoria"}{row.category_source === "regra" ? " · por regra" : row.category_source === "manual" ? " · manual" : ""}</span>}</span>
     <span className="import-row__amount tabular-nums">{signedMoney(row.amount_cents, kind)}</span></>;
 }
 
@@ -80,6 +81,8 @@ export default function Importacao({ month }: { month: string }) {
   const label = monthLabel(parseMonth(month)!);
   const client = useQueryClient();
   const accounts = useAccounts();
+  const categories = useCategories();
+  const rules = useRules();
   const refreshMonth = useRefreshMonth();
   const [accountId, setAccountId] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -270,8 +273,11 @@ export default function Importacao({ month }: { month: string }) {
   };
   const confirmStatement = () => {
     if (busyRef.current || !statement || statement.difference_cents !== 0 || !statementDates.competence_month || !statementDates.closes_on) return;
+    const competence_month = parseMonthInput(statementDates.competence_month);
+    const closes_on = parseDateInput(statementDates.closes_on);
+    if (!competence_month || !closes_on || closes_on > statement.due_on) return;
     return run(async () => {
-      await patchJson<Batch>(`/api/imports/${batch!.id}/card-statement`, { expected_revision: batch!.revision, ...statementDates });
+      await patchJson<Batch>(`/api/imports/${batch!.id}/card-statement`, { expected_revision: batch!.revision, competence_month, closes_on });
       await load(batch!.id, "statement-title");
       setStatementConflict(false);
       await refreshAll();
@@ -342,7 +348,7 @@ export default function Importacao({ month }: { month: string }) {
           {notice}</div>
         <div className="next-step__actions">{done.card_statement?.invoice_id != null
           ? <ButtonLink variant="primary" to={`/dinheiro/faturas/${done.card_statement.invoice_id}`}>Revisar fatura</ButtonLink>
-          : <ButtonLink variant="primary" to={`/mes/${doneMonth}/fechamento`}>Ir para o fechamento</ButtonLink>}<Button onClick={reset}>Importar outro arquivo</Button></div>
+          : <ButtonLink variant="primary" to={`/mes/${doneMonth}/fechamento`}>Ir para o fechamento</ButtonLink>}<ButtonLink to={`/dinheiro/lancamentos?mes=${doneMonth}&conta=${done.account_id}&resolver=rapido`}>Resolver rápido os lançamentos</ButtonLink><Button onClick={reset}>Importar outro arquivo</Button></div>
       </section>}
       {accounts.data && !done && !preview && !sheet && <section className="stage" aria-label="Arquivo"><div className="stage__frame">
         {!usable.length ? <div className="import-form">
@@ -391,6 +397,7 @@ export default function Importacao({ month }: { month: string }) {
           onCancel={reset} onSaved={(saved) => run(() => previewSheet(saved, null))} />
       </>}
       {preview && batch && <>
+        {statement && <p className="money-note"><ButtonLink variant="ghost" to="/dinheiro/regras">Dinheiro › Regras</ButtonLink> · {rules.data ? `${rules.data.filter(rule => rule.active).length} regras ativas` : rules.isError ? "Não foi possível carregar a contagem de regras." : "Carregando regras…"}. Categorias atribuídas por regras são preservadas.</p>}
         {statement && <FaturaResumo statement={statement} dates={statementDates} busy={busy} needsConfirmation={statementConflict}
           error={statementError} onRefresh={() => void run(() => load(batch.id))}
           newAmount={preview.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").reduce((sum, row) => sum - row.amount_cents, 0)}
@@ -409,7 +416,7 @@ export default function Importacao({ month }: { month: string }) {
         <section className="stage" aria-label="Prévia do arquivo"><div className="stage__frame import-preview">
           {(toCheck > 0 || already > 0) && <p className="import-preview__counts">{batch.row_count > toCheck && <span>{plural(batch.row_count - toCheck, "lido", "lidos")}</span>}{toCheck > 0 && <span>{toCheck} para conferir</span>}{already > 0 && <span>{already} já {already === 1 ? "estava" : "estavam"} no TomorrowPath</span>}</p>}
           {checking.length > 0 && <ul className="import-rows">{checking.map((row) => <li key={row.row_number} className={`import-row import-row--check${batch.format === "pdf" ? " import-row--pdf" : ""}`}>
-            <RowLine row={row} pdf={batch.format === "pdf"} />
+            <RowLine row={row} pdf={batch.format === "pdf"} category={categories.data?.find(category => category.id === row.category_id)?.name} />
             <Pill tone="attention" icon="i-atencao">Para conferir</Pill>
             <p className="import-row__note">{row.decision === "conflito" ? "O banco repetiu o código deste lançamento com outro conteúdo." : "Parece com um lançamento que já está no TomorrowPath."}</p>
             {row.candidates.length === 1 && <p className="import-row__match tabular-nums">Já existe: {candidateText(row.candidates[0], batch.format === "pdf")}</p>}
@@ -430,11 +437,11 @@ export default function Importacao({ month }: { month: string }) {
           {read.length > 0 && <details className="fold import-read" open={checking.length === 0 || undefined}>
             <summary><Icon name="i-chevron" />{plural(read.length, "lançamento lido", "lançamentos lidos")}</summary>
             <ul className="import-rows">{read.map((row) => <li key={row.row_number} className={`import-row${batch.format === "pdf" ? " import-row--pdf" : ""}`}>
-              <RowLine row={row} pdf={batch.format === "pdf"} />
+              <RowLine row={row} pdf={batch.format === "pdf"} category={categories.data?.find(category => category.id === row.category_id)?.name} />
               <span className="import-row__state">{row.decision === "duplicata" ? "Já estava" : "Lido"}</span>
             </li>)}</ul>
           </details>}
-          {tabular && batch.uncategorized_count > 0 && <p className="money-note">{`${plural(batch.uncategorized_count, "lançamento fica", "lançamentos ficam")} sem categoria por enquanto.`}</p>}
+          {(batch.format === "pdf" || tabular && batch.uncategorized_count > 0) && <p className="money-note">{`${plural(batch.uncategorized_count, "lançamento fica", "lançamentos ficam")} sem categoria por enquanto.`}</p>}
         </div></section>
         <section className="next-step" aria-labelledby="import-next">
           <div className="next-step__body">

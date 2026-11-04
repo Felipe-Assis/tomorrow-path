@@ -151,7 +151,7 @@ describe("fatura", () => {
   });
 
   it("folha da fatura: total impresso, fecha em e vence em pelo mesmo PATCH, só o que mudou", () => {
-    expect(invoiceForm(invoice())).toEqual({ total: "4.312,80", closes: "2026-10-24", due: "2026-11-01" });
+    expect(invoiceForm(invoice())).toEqual({ total: "4.312,80", closes: "24/10/2026", due: "01/11/2026" });
     expect(invoiceForm(invoice({ informed_total_cents: null })).total).toBe("");
     expect(invoiceForm(invoice({ informed_total_cents: -1050 })).total).toBe("−10,50");
     const form = invoiceForm(invoice());

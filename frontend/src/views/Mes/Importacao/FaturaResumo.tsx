@@ -1,4 +1,6 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import FormInput from "../../../components/FormInput";
+import { inputError, parseDateInput, parseMonthInput } from "../../../components/FormInput/parse";
 import Button, { ButtonLink } from "../../../components/Button";
 import { money } from "../../Dinheiro/model";
 import { fullDate } from "./Mapeamento/model";
@@ -8,12 +10,21 @@ export default function FaturaResumo({ statement, dates, busy, newAmount, needsC
   statement: CardStatement; dates: StatementDates; busy: boolean; newAmount: number; needsConfirmation?: boolean; error?: string;
   onChange: (dates: StatementDates) => void; onConfirm: () => void; onRefresh?: () => void;
 }) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const month = parseMonthInput(dates.competence_month);
+  const closes = parseDateInput(dates.closes_on);
   const ready = !needsConfirmation && statementReady(statement, dates);
   const balanced = statement.difference_cents === 0;
-  const edited = statement.confirmed && (statement.competence_month !== dates.competence_month || statement.closes_on !== dates.closes_on);
+  const edited = statement.confirmed && (statement.competence_month !== month || statement.closes_on !== closes);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!busy && balanced && dates.competence_month && dates.closes_on) onConfirm();
+    const problems: Record<string, string> = {};
+    if (!month) problems["statement-month"] = inputError("month");
+    if (!closes) problems["statement-closes"] = inputError("date");
+    else if (closes > statement.due_on) problems["statement-closes"] = "O fechamento deve ser até o vencimento da fatura.";
+    setErrors(problems);
+    if (Object.keys(problems).length) { document.getElementById(Object.keys(problems)[0])?.focus(); return; }
+    if (!busy && balanced) onConfirm();
   }
   return <section className="stage" aria-labelledby="statement-title"><div className="stage__frame statement-summary">
     <h2 id="statement-title">Fatura Inter</h2>
@@ -30,18 +41,22 @@ export default function FaturaResumo({ statement, dates, busy, newAmount, needsC
     <form onSubmit={submit} noValidate aria-busy={busy}>
       <p id="statement-dates-hint" className="money-note">Informe o mês em que esta fatura entra no orçamento (competência) e a data de fechamento. Se o fechamento não aparecer no PDF, consulte o app do Inter. O vencimento e o nome do arquivo não definem esse mês.</p>
       <div className="statement-summary__dates">
-        <div className="field"><label className="field__label" htmlFor="statement-month">Competência</label>
-          <input id="statement-month" className="field__control" type="month" required disabled={busy} value={dates.competence_month}
-            aria-describedby="statement-dates-hint" onChange={(event) => onChange({ ...dates, competence_month: event.target.value })} /></div>
-        <div className="field"><label className="field__label" htmlFor="statement-closes">Fechamento</label>
-          <input id="statement-closes" className="field__control" type="date" required disabled={busy} value={dates.closes_on}
-            aria-describedby="statement-dates-hint" onChange={(event) => onChange({ ...dates, closes_on: event.target.value })} /></div>
+        <FormInput id="statement-month" label="Competência" kind="month" value={dates.competence_month} disabled={busy}
+          describedBy="statement-dates-hint" error={errors["statement-month"]} onChange={value => {
+            setErrors(previous => { const next = { ...previous }; delete next["statement-month"]; return next; });
+            onChange({ ...dates, competence_month: value });
+          }} />
+        <FormInput id="statement-closes" label="Fechamento" kind="date" value={dates.closes_on} disabled={busy}
+          describedBy="statement-dates-hint" error={errors["statement-closes"]} onChange={value => {
+            setErrors(previous => { const next = { ...previous }; delete next["statement-closes"]; return next; });
+            onChange({ ...dates, closes_on: value });
+          }} />
       </div>
       <p id="statement-dates-status" className="money-note" role="status">{ready ? "Datas confirmadas." : edited ? "Datas alteradas. Confirme de novo para importar." : "Aguardando confirmação das datas."}</p>
       {error && <div id="statement-error" className="notice notice--attention" role="alert" tabIndex={-1}>
         <span>{error}</span>{onRefresh && <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) onRefresh(); }}>Atualizar prévia</Button>}
       </div>}
-      <div className="review__actions"><Button type="submit" aria-disabled={busy || !balanced || !dates.competence_month || !dates.closes_on || undefined} aria-describedby="statement-dates-hint statement-dates-status">
+      <div className="review__actions"><Button type="submit" aria-disabled={busy || !balanced || undefined} aria-describedby="statement-dates-hint statement-dates-status">
         Confirmar datas da fatura
       </Button>{statement.invoice_id != null && <ButtonLink to={`/dinheiro/faturas/${statement.invoice_id}`}>Ver fatura existente</ButtonLink>}</div>
     </form>

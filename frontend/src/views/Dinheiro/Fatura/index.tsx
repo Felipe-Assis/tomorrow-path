@@ -1,3 +1,4 @@
+import FormInput from "../../../components/FormInput";
 // Dinheiro › Fatura (F-1; ADR-04; 03 §4.1 e §6). Destino do "Ver a fatura" do Fechamento: mostra o
 // total impresso contra a soma dos lançamentos ligados e concilia pelo único PATCH que concilia.
 // A diferença na tela é só leitura; quem recusa é o backend, e a tela mostra o motivo sem esconder
@@ -195,7 +196,10 @@ function InvoiceSheet({ invoice, onClose, saved }: { invoice: Invoice; onClose: 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const refresh = useRefreshMonth();
-  const set = (key: keyof InvoiceForm) => (value: string) => setForm((previous) => ({ ...previous, [key]: value }));
+  const set = (key: keyof InvoiceForm) => (value: string) => {
+    setForm(previous => ({ ...previous, [key]: value }));
+    setErrors(previous => { const next = { ...previous }; delete next[key]; return next; });
+  };
   async function submit(event: FormEvent, close: () => void) {
     event.preventDefault();
     if (busy) return;
@@ -221,12 +225,8 @@ function InvoiceSheet({ invoice, onClose, saved }: { invoice: Invoice; onClose: 
       <div className="field"><label className="field__label" htmlFor="invoice-total">Total impresso</label>
         <input {...describe("total")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.total} onChange={(event) => set("total")(event.target.value)} />
         <FieldError id="invoice-total-error" message={errors.total} /></div>
-      <div className="field"><label className="field__label" htmlFor="invoice-closes">Fecha em</label>
-        <input {...describe("closes")} className="field__control" type="date" value={form.closes} onChange={(event) => set("closes")(event.target.value)} />
-        <FieldError id="invoice-closes-error" message={errors.closes} /></div>
-      <div className="field"><label className="field__label" htmlFor="invoice-due">Vence em</label>
-        <input {...describe("due")} className="field__control" type="date" value={form.due} onChange={(event) => set("due")(event.target.value)} />
-        <FieldError id="invoice-due-error" message={errors.due} /></div>
+      <FormInput id="invoice-closes" label="Fecha em" kind="date" value={form.closes} onChange={set("closes")} error={errors.closes} disabled={busy} />
+      <FormInput id="invoice-due" label="Vence em" kind="date" value={form.due} onChange={set("due")} error={errors.due} disabled={busy} />
       {invoice.reconciled_at && <p className="money-note">Salvar a fatura desfaz a conciliação. Concilie de novo depois.</p>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>

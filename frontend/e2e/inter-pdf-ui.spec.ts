@@ -1,6 +1,7 @@
 // UI com contrato sintético: não lê PDF real nem altera banco. O fluxo integrado do leitor fica em P4.
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { categories } from "./dinheiro-data";
 
 const accounts = [
   { id: 1, name: "Conta corrente", kind: "corrente", currency: "BRL", archived_at: null },
@@ -30,7 +31,7 @@ async function setup(page: Page, failure: string | null = null) {
     },
     error_code: failure,
   };
-  const rows = [{ row_number: 1, posted_on: "2024-02-05", description_original: "Compra parcelada sintética", amount_cents: -12500, kind: "despesa", decision: "nova", candidates: [] as { transaction_id: number; posted_on: string; description_original: string; amount_cents: number; kind: string }[] }];
+  const rows = [{ row_number: 1, posted_on: "2024-02-05", description_original: "Compra parcelada sintética", amount_cents: -12500, kind: "despesa", decision: "nova", category_id: null as number | null, category_source: null as "regra" | null, candidates: [] as { transaction_id: number; posted_on: string; description_original: string; amount_cents: number; kind: string }[] }];
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -38,6 +39,8 @@ async function setup(page: Page, failure: string | null = null) {
     if (!path.startsWith("/api/")) return route.continue();
     const method = request.method();
     calls.push({ method, path: `${path}${url.search}`, body: method === "PATCH" || path.endsWith("/commit") ? request.postDataJSON() : null });
+    if (path === "/api/money/categories") return route.fulfill({ json: categories });
+    if (path === "/api/money/category-rules") return route.fulfill({ json: [] });
     if (path === "/api/money/accounts") return route.fulfill({ json: accounts });
     if (path === "/api/rituals/today") return route.fulfill({ json: { date: "2026-11-03", read_at: "2026-11-03T12:00:00Z", events: [], tasks: [], habits: [], upload_destinations: accounts.filter(account => !account.archived_at) } });
     if (path === "/api/imports/preview") {
@@ -68,6 +71,7 @@ async function setup(page: Page, failure: string | null = null) {
     return route.fulfill({ json: {} });
   });
   return { calls, setReading: (value: boolean) => { reading = value; }, setConflict: (value: boolean) => { conflict = value; },
+    categorize: () => { rows[0].category_id = 3; rows[0].category_source = "regra"; batch.uncategorized_count = 0; },
     holdCommit: () => { commitWait = new Promise<void>(resolve => { releaseCommit = resolve; }); },
     releaseCommit: () => releaseCommit(),
     setCommitConflict: (value: boolean) => { commitConflict = value; },
@@ -84,6 +88,16 @@ async function upload(page: Page) {
   await expect(page.locator("#bank-account option")).toHaveText(["Cartão sintético"]);
   await page.getByRole("button", { name: "Ver a prévia", exact: true }).click();
 }
+
+test("prévia mostra categoria, origem e contagem sem categoria sem revisar os itens", async ({ page }) => {
+  const mock = await setup(page);
+  mock.categorize();
+  await upload(page);
+  await expect(page.locator(".import-row").getByText("Mercado · por regra", { exact: true })).toBeVisible();
+  await expect(page.getByText("0 lançamentos ficam sem categoria por enquanto.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dinheiro › Regras", exact: true })).toBeVisible();
+  expect(mock.calls.some(call => call.path.endsWith("/commit") || call.path.endsWith("/resolve-quick"))).toBe(false);
+});
 
 test("PDF vai direto, exige datas, retoma e abre fatura da competência confirmada", async ({ page }, info) => {
   const mock = await setup(page);
@@ -109,8 +123,8 @@ test("PDF vai direto, exige datas, retoma e abre fatura da competência confirma
   await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeDisabled();
   await page.reload();
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await expect(page.getByLabel("Fechamento", { exact: true })).toHaveValue("2026-10-31");
-  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("2026-10");
+  await expect(page.getByLabel("Fechamento", { exact: true })).toHaveValue("31/10/2026");
+  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("10/2026");
   for (const theme of ["light", "dark"]) {
     await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -146,7 +160,7 @@ test("leitura em curso e descarte não liberam commit", async ({ page }) => {
   expect(mock.calls.some(call => call.path.endsWith("/commit"))).toBe(false);
 });
 
-test("histórico aponta datas pendentes e confirmação bloqueada continua no teclado", async ({ page }) => {
+test("histórico aponta datas pendentes e confirmação valida os campos pelo teclado", async ({ page }) => {
   const mock = await setup(page);
   await upload(page);
   await page.reload();
@@ -155,11 +169,11 @@ test("histórico aponta datas pendentes e confirmação bloqueada continua no te
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.getByLabel("Fechamento", { exact: true }).focus();
   const confirm = page.getByRole("button", { name: "Confirmar datas da fatura", exact: true });
-  // O controle nativo de data tem segmentos de teclado diferentes no desktop e no celular.
   for (let tab = 0; tab < 5 && !await confirm.evaluate(element => element === document.activeElement); tab++) await page.keyboard.press("Tab");
   await expect(confirm).toBeFocused();
-  await expect(confirm).toHaveAttribute("aria-disabled", "true");
   await confirm.press("Enter");
+  await expect(page.getByLabel("Competência", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Competência", { exact: true })).toHaveAttribute("aria-invalid", "true");
   expect(mock.calls.some(call => call.method === "PATCH")).toBe(false);
   await page.getByRole("button", { name: "Importar 1 lançamento", exact: true }).press("Enter");
   expect(mock.calls.some(call => call.path.endsWith("/commit"))).toBe(false);
@@ -190,13 +204,45 @@ test("conflito na confirmação mantém dados e oferece atualizar a prévia", as
   const alertBox = await page.locator("#statement-error").boundingBox();
   expect(alertBox && alertBox.y >= 0 && alertBox.y < page.viewportSize()!.height).toBeTruthy();
   await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeDisabled();
-  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("2026-10");
+  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("10/2026");
   mock.setConflict(false);
   await page.getByRole("button", { name: "Atualizar prévia", exact: true }).click();
-  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("2026-10");
-  await expect(page.getByLabel("Fechamento", { exact: true })).toHaveValue("2026-10-31");
+  await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("10/2026");
+  await expect(page.getByLabel("Fechamento", { exact: true })).toHaveValue("31/10/2026");
   await page.getByRole("button", { name: "Confirmar datas da fatura", exact: true }).click();
   await expect(page.getByRole("button", { name: "Importar 1 lançamento", exact: true })).toBeEnabled();
+});
+
+test("campos brasileiros validam antes de enviar, formatam ao sair e preservam edição parcial", async ({ page }) => {
+  const mock = await setup(page);
+  await upload(page);
+  const month = page.getByLabel("Competência", { exact: true });
+  const closes = page.getByLabel("Fechamento", { exact: true });
+  const confirm = page.getByRole("button", { name: "Confirmar datas da fatura", exact: true });
+  await month.fill("24/10/2026");
+  await closes.fill("31/02/2026");
+  await confirm.click();
+  await expect(month).toBeFocused();
+  await expect(month).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Informe só mês e ano", { exact: false })).toBeVisible();
+  expect(mock.calls.filter(call => call.method === "PATCH")).toHaveLength(0);
+  await month.fill("10/");
+  await expect(month).toHaveValue("10/");
+  await month.fill("102026");
+  await closes.focus();
+  await expect(month).toHaveValue("10/2026");
+  await expect(month).not.toHaveAttribute("aria-invalid", "true");
+  await confirm.click();
+  await expect(closes).toBeFocused();
+  expect(mock.calls.filter(call => call.method === "PATCH")).toHaveLength(0);
+  await closes.fill("12/11/2026");
+  await confirm.click();
+  await expect(page.getByText("O fechamento deve ser até o vencimento da fatura.")).toBeVisible();
+  await closes.fill("31102026");
+  await confirm.click();
+  await expect(page.getByText("Datas confirmadas.", { exact: true })).toBeVisible();
+  expect(mock.calls.find(call => call.method === "PATCH")?.body).toEqual({ expected_revision: 1, competence_month: "2026-10", closes_on: "2026-10-31" });
+  await expect(closes).toHaveValue("31/10/2026");
 });
 
 test("confirmação relê duplicatas e só decisão explícita libera o commit", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { parseDateInput, parseMonthInput } from "../../../components/FormInput/parse";
 import type { components } from "../../../api/types";
 
 export type CardStatement = NonNullable<components["schemas"]["BatchPreview"]["batch"]["card_statement"]>;
@@ -5,7 +6,7 @@ export type StatementDates = { competence_month: string; closes_on: string };
 
 export function statementReady(statement: CardStatement, dates: StatementDates): boolean {
   return statement.confirmed && statement.difference_cents === 0 && Boolean(statement.competence_month && statement.closes_on)
-    && statement.competence_month === dates.competence_month && statement.closes_on === dates.closes_on;
+    && statement.competence_month === parseMonthInput(dates.competence_month) && statement.closes_on === parseDateInput(dates.closes_on);
 }
 
 const PDF_FAILURES: Record<string, string> = {

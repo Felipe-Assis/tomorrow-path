@@ -32,7 +32,7 @@ describe("conferência da fatura Inter", () => {
   });
   it("não deduz as datas pelo vencimento e separa pagamento anterior e valor novo", () => {
     const html = render();
-    expect(html).toContain('type="month"');
+    expect(html).toContain('type="text"');
     expect(html).toContain('value=""');
     expect(html).toContain("Aguardando confirmação das datas");
     expect(html).toContain("Total do PDF");
@@ -49,8 +49,8 @@ describe("conferência da fatura Inter", () => {
   });
   it("retoma confirmação e vínculo persistidos e impede reconfirmar enquanto ocupado", () => {
     const html = render({ ...confirmed, invoice_id: 42, invoice_revision: 2 }, true);
-    expect(html).toContain('value="2026-10"');
-    expect(html).toContain('value="2026-10-31"');
+    expect(html).toContain('value="10/2026"');
+    expect(html).toContain('value="31/10/2026"');
     expect(html).toContain("Datas confirmadas");
     expect(html).toContain('/dinheiro/faturas/42');
     expect(html).toContain('type="submit" class="button button--secondary" aria-disabled="true"');

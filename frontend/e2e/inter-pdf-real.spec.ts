@@ -148,13 +148,20 @@ async function accessible(page: Page) {
 test("PDF real: duplicata manual, metadados, repetição sem duplicar, revisão, conciliação e fechamento", async ({ page }, info) => {
   await exclusive(async () => {
     const data = await seed(page, info, 0, true);
+    await mutate<S["RuleOut"]>(page, "post", "/api/money/category-rules", {
+      account_id: data.account.id, description: "LOJA PARCELADA", match_mode: "contains", category_id: data.category.id,
+    }, 201);
     const id = await upload(page, data);
+    const parcelPreview = (await batch(page, id)).rows.find(row => row.description_original.includes("LOJA PARCELADA"));
+    expect(parcelPreview).toMatchObject({ category_id: data.category.id, category_source: "regra" });
+    await page.locator(".import-read > summary").click();
+    await expect(page.locator(".import-row").filter({ hasText: "LOJA PARCELADA" }).getByText(`${data.category.name} · por regra`, { exact: true })).toBeVisible();
     await expect(page.getByLabel("Competência", { exact: true })).toHaveValue("");
     await expect(page.getByRole("button", { name: /Importar \d+ lançamentos?$/ })).toHaveCount(0);
     await dates(page, data.month, true);
     await page.reload();
     await page.locator(".import-batches li", { hasText: data.pdf.name }).getByRole("button", { name: "Continuar", exact: true }).click();
-    await expect(page.getByLabel("Competência", { exact: true })).toHaveValue(data.month);
+    await expect(page.getByLabel("Competência", { exact: true })).toHaveValue(`${data.month.slice(5)}/${data.month.slice(0, 4)}`);
     await accessible(page);
     const applied = await commitUi(page);
     expect(applied.id).toBe(id);
@@ -169,6 +176,7 @@ test("PDF real: duplicata manual, metadados, repetição sem duplicar, revisão,
     expect(saved.rows.find(row => row.id === data.prior!.id)).toMatchObject({ source: "manual", category_id: data.category.id, category_source: "manual" });
     expect(saved.rows.find(row => row.original_currency === "USD")).toMatchObject({ original_minor_units: -1000, exchange_rate_decimal: "2.0000" });
     expect(saved.rows.some(row => row.posted_on === "2021-12-02")).toBe(true);
+    expect(saved.rows.find(row => row.installment_number === 3)).toMatchObject({ category_id: data.category.id, category_source: "regra" });
     await page.getByRole("link", { name: "Revisar fatura", exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/dinheiro/faturas/${invoiceId}$`));
     const invoice = await (await page.request.get(`/api/money/invoices/${invoiceId}`)).json() as S["InvoiceOut"];
@@ -181,9 +189,11 @@ test("PDF real: duplicata manual, metadados, repetição sem duplicar, revisão,
       entradas_pendentes_cents: 0, saidas_pendentes_cents: 10100 });
     await accessible(page);
     await page.goto(`/mes/${data.month}/fechamento`);
-    await page.getByRole("button", { name: "Revisar os 4 lançamentos", exact: true }).click();
+    await page.getByRole("button", { name: "Confirmar 1 lançamento com categoria pela regra", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Confirmar 1 lançamento com categoria pela regra", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Revisar os 3 lançamentos", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Revisar lançamentos" });
-    for (let left = 4; left > 0; left--) {
+    for (let left = 3; left > 0; left--) {
       await expect(sheet.locator(".sheet__ctx")).toContainText(`${left} lançamento`);
       await sheet.getByLabel("Categoria", { exact: true }).selectOption(String(data.category.id));
       await sheet.getByRole("button", { name: "Marcar como revisado", exact: true }).click();

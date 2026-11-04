@@ -18,6 +18,8 @@ import { useSuggestedIds } from "../Transferencias/api";
 import { suggestedIds } from "../Transferencias/model";
 import { Amount, categoryOptions, Details, MaybeTransfer, RuleOffer, saveReview, State, SuggestCategory, TransactionSheet, type Offer } from "./parts";
 
+import ResolverRapido from "./ResolverRapido";
+
 export default function Lancamentos() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -27,7 +29,7 @@ export default function Lancamentos() {
   const accounts = useAccounts();
   const categories = useCategories();
   const limits = useLimits(month);
-  const pending = useTransactions({ month, review_state: "pendente", limit: 500, offset: 0 });
+  const pending = useTransactions({ month, review_state: "pendente", account_id: filters.accountId, category_id: filters.categoryId, limit: 500, offset: 0 });
   const ledger = useTransactionPages({
     month, review_state: filters.state === "revisar" ? "pendente" : filters.state === "revisados" ? "revisado" : null,
     account_id: filters.accountId, category_id: filters.categoryId,
@@ -67,7 +69,9 @@ export default function Lancamentos() {
   useEffect(() => { setDone(new Set()); }, [pending.dataUpdatedAt]);
 
   function setFilters(next: Partial<LedgerFilters>) {
-    navigate({ search: `?${ledgerSearch({ ...filters, ...next })}` }, { replace: true });
+    const search = ledgerSearch({ ...filters, ...next });
+    const quick = new URLSearchParams(location.search).get("resolver") === "rapido";
+    navigate({ search: `?${search}${quick ? "&resolver=rapido" : ""}` }, { replace: true });
   }
 
   async function suggest(result: Transaction) {
@@ -133,6 +137,8 @@ export default function Lancamentos() {
           if (text) { setStatus(text); void refresh(); }
           queueTitle.current?.focus();
         }} />}
+        <ResolverRapido key={`${month}-${filters.accountId}-${filters.categoryId}`} items={pending.data?.items ?? []} total={pending.data?.total ?? 0}
+          categories={categories.data} accounts={accounts.data} fetching={pending.isFetching || pending.isError} openInitially={new URLSearchParams(location.search).get("resolver") === "rapido"} />
         <section className="stage" aria-labelledby="queue-label">
           <div className="stage__frame review">
             <h2 id="queue-label" className="visually-hidden">Para revisar</h2>
