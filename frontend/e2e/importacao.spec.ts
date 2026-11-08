@@ -223,7 +223,8 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
   test.setTimeout(150_000);
   await exclusive(async () => {
     const tag = tagOf(info);
-    const year = info.project.name === "celular" ? "2022" : "2023";
+    // Ano só deste cenário no celular: 2022 tem março fechado pelo inter-pdf-real, e a trava só serializa a execução.
+    const year = info.project.name === "celular" ? "2018" : "2023";
     const h1 = page.locator("h1");
     const account = await created(page, "/api/money/accounts", { name: `Histórico ${tag}`, kind: "corrente", opening_date: `${year}-03-01` });
     const market = await created(page, "/api/money/categories", { name: `Mercado ${tag}`, type: "despesa" });
