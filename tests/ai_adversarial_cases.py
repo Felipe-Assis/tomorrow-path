@@ -145,3 +145,48 @@ R3_EXPECTED += [
     ("r3-bad-money", "R$ 12345678,901.", "[NUMERO]."),
     ("r3-url-currency", "R$ www.example.test", "R$ [URL]"),
 ]
+
+R4_URLS = [
+    (f"r4-url-{i}", url, "[URL]")
+    for i, url in enumerate(
+        (
+            "banco.example.test?token=segredoSinteticoAlfa",
+            "https://banco.example.test?token=segredoSinteticoAlfa",
+            "banco.example.test#segredoSinteticoAlfa",
+            "banco.example.test:443?token=segredoSinteticoAlfa",
+            "banco.example.test./#segredoSinteticoAlfa",
+            "banco.x#segredoSinteticoAlfa",
+            "banco.exam\u200bple.test?token=segredoSinteticoAlfa",
+        )
+    )
+]
+
+R4_CELLS = [
+    ("r4-pix-phone", "+5521988887777", "[NUMERO]"),
+    ("r4-pix-label", "Chave Pix", "[TEXTO]"),
+    ("r4-pix-type", "PIX", "[TEXTO]"),
+    ("r4-name", "AMELIA CORREA", "[TEXTO]"),
+    ("r4-cpf-value", "CPF:11122233344 14,56", "[NUMERO]"),
+    ("r4-cnpj-value", "CNPJ:11.222.333/0001-44 R$ 12,34.", "[NUMERO]"),
+    ("r4-cpf-paren", "Compra (CPF:11122233344) -12,34", "[NUMERO]"),
+    ("r4-two-values", "R$ -12,34, R$ 56,78.", "[NUMERO]"),
+    ("r4-ocr", "D0C AMELIA CORREA", "[NUMERO]"),
+    ("r4-cyrillic", "P\u0406X AMELIA CORREA", "[TEXTO]"),
+    ("r4-control-prefix", "pi\u0000x AMELIA CORREA", "[TEXTO]"),
+    ("r4-control-number", "111 \u0081 222 \u0081 333 \u0081 44", "[NUMERO]"),
+]
+
+R4_HEADERS = [
+    ("r4-header-cpf", "CPF:11122233344 14,56", "CPF:[NUMERO] 14,56"),
+    (
+        "r4-header-cnpj",
+        "CNPJ:11.222.333/0001-44 R$ 12,34.",
+        "CNPJ:[NUMERO] R$ 12,34.",
+    ),
+    (
+        "r4-header-cpf-paren",
+        "Compra (CPF:11122233344) -12,34",
+        "Compra (CPF:[NUMERO]) -12,34",
+    ),
+    ("r4-header-money-comma", "R$ -12,34, R$ 56,78.", "R$ -12,34, R$ 56,78."),
+]

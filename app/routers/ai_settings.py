@@ -1,6 +1,6 @@
 """Configuração de IA no PC. Chave só no cofre; banco guarda apenas preferências."""
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -17,6 +17,12 @@ from app.services.ai import storage
 from app.settings import ROOT
 
 router = APIRouter(prefix="/api/settings/ai", tags=["ai"], dependencies=[Depends(pc_only)])
+
+
+async def serialize_ai_operation(request: Request) -> AsyncIterator[None]:
+    # Revogação confirmada espera o envio em curso terminar; não mantém transação na rede.
+    async with request.app.state.ai_operation_lock:
+        yield
 
 
 def get_clock(request: Request) -> Callable[[], datetime]:
@@ -49,7 +55,7 @@ def read_settings(con: Db, env_path: EnvPath) -> AISettingsOut:
     return state(con, env_path)
 
 
-@router.patch("")
+@router.patch("", dependencies=[Depends(serialize_ai_operation)])
 def patch_settings(body: AISettingsPatch, con: Db, env_path: EnvPath) -> AISettingsOut:
     with write_tx(con):
         row = storage.settings(con)
@@ -65,7 +71,7 @@ def patch_settings(body: AISettingsPatch, con: Db, env_path: EnvPath) -> AISetti
     return state(con, env_path)
 
 
-@router.put("/key")
+@router.put("/key", dependencies=[Depends(serialize_ai_operation)])
 def put_key(body: AIKeyIn, con: Db) -> KeySaved:
     with write_tx(con):
         keys.vault_set(body.key.get_secret_value())
@@ -73,7 +79,7 @@ def put_key(body: AIKeyIn, con: Db) -> KeySaved:
     return KeySaved(key_present=True)
 
 
-@router.delete("/key")
+@router.delete("/key", dependencies=[Depends(serialize_ai_operation)])
 def delete_key(con: Db) -> KeySaved:
     with write_tx(con):
         keys.vault_delete()
@@ -81,7 +87,7 @@ def delete_key(con: Db) -> KeySaved:
     return KeySaved(key_present=False)
 
 
-@router.post("/key/import-env")
+@router.post("/key/import-env", dependencies=[Depends(serialize_ai_operation)])
 def import_env(con: Db, env_path: EnvPath) -> KeyImported:
     with write_tx(con):
         if keys.vault_get():

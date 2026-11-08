@@ -7,7 +7,7 @@ from itertools import product
 import pytest
 
 from core.ai.masking import mask_cells, mask_text
-from tests.ai_adversarial_cases import ADJACENT, CASES, R3_EXPECTED
+from tests.ai_adversarial_cases import ADJACENT, CASES, R3_EXPECTED, R4_HEADERS, R4_URLS
 
 
 @pytest.mark.parametrize(
@@ -243,6 +243,21 @@ def test_numeric_span_handles_combinations_of_loose_separators():
 @pytest.mark.parametrize("case,text,expected", R3_EXPECTED, ids=[case[0] for case in R3_EXPECTED])
 def test_third_review_url_and_financial_boundaries(case, text, expected):
     assert mask_text(text) == expected
+
+
+@pytest.mark.parametrize("case,text,expected", R4_URLS, ids=[case[0] for case in R4_URLS])
+def test_fourth_review_header_url_boundaries(case, text, expected):
+    assert mask_text(text) == expected
+
+
+@pytest.mark.parametrize("case,text,expected", R4_HEADERS, ids=[case[0] for case in R4_HEADERS])
+def test_fourth_review_header_document_and_money_boundaries(case, text, expected):
+    assert mask_text(text) == expected
+
+
+@pytest.mark.parametrize("value", ["CPF:-111 +222 +333 +44", "CPF:R$ 111, R$ 222 R$ 333 R$ 44"])
+def test_attached_document_label_keeps_its_numeric_groups_private(value):
+    assert mask_text(value) == "CPF:[NUMERO]"
 
 
 def test_unicode_separators_never_expose_identifier_digits():

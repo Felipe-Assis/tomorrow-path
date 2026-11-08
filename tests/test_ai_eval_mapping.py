@@ -4,11 +4,12 @@ import json
 from copy import deepcopy
 from datetime import datetime
 
+import httpx
 import pytest
 from openpyxl import load_workbook
 
 from scripts.ai_eval_mapping import FIXTURES, evaluate_mapping, evaluation_passed, load_sample
-from tests.test_ai_mapping import mapping
+from tests.test_ai_mapping import mapping, payload_data
 
 
 def test_exact_mapping_passes_all_fields():
@@ -66,12 +67,103 @@ def fixture_cases():
     return json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
 
 
+def test_g16_runner_restores_aliases_before_evaluating_original_files(monkeypatch, capsys):
+    from app.services.ai.openai_client import OpenAIClient
+    from core.integrations.secrets import Secrets
+    from scripts import ai_eval_mapping as runner
+    from tests.test_ai_client import completion
+
+    cases = fixture_cases()
+    seen = []
+
+    def reply(request):
+        case = cases[len(seen)]
+        sample = load_sample(FIXTURES / case["file"])
+        data = json.loads(
+            json.loads(request.content)["messages"][0]["content"]
+            .split("<<<DADOS\n")[1]
+            .split("\nDADOS>>>")[0]
+        )
+        assert data == payload_data(sample)
+        aliases = dict(zip(sample["headers"], data["headers"], strict=True))
+        proposed = deepcopy(case["mapping"])
+        for field, column in proposed["columns"].items():
+            if column is not None:
+                proposed["columns"][field] = (
+                    [aliases[name] for name in column]
+                    if isinstance(column, list)
+                    else aliases[column]
+                )
+        seen.append(request)
+        return httpx.Response(200, json=completion(proposed))
+
+    Secrets().set("openai.api_key", "sk-teste-" + "x" * 32)
+    monkeypatch.setattr("sys.argv", ["ai_eval_mapping"])
+    monkeypatch.setattr(
+        runner, "OpenAIClient", lambda: OpenAIClient(transport=httpx.MockTransport(reply))
+    )
+    assert runner.main() == 0
+    assert len(seen) == 5
+    output = capsys.readouterr().out
+    assert "PASSOU" in output and "leitura: 5/5" in output
+
+
 def test_every_fixture_has_expected_local_rows_and_passes():
     from scripts.ai_eval_mapping import evaluate_fixture
 
     for case in fixture_cases():
         assert case["rows"]
         assert evaluation_passed([evaluate_fixture(case["mapping"], case)])
+
+
+@pytest.mark.parametrize(
+    "case_id,date_values,amount_values,description_index",
+    [
+        (
+            "conta",
+            ["02/11/2026", "03/11/2026", "04/11/2026"],
+            [["-12,34"], ["-45,67"], ["+100,00"]],
+            1,
+        ),
+        ("cartao", ["02/11/26", "03/11/26", "04/11/26"], [["12,34"], ["45,67"], ["-12,34"]], 1),
+        (
+            "debitos-creditos",
+            ["2026-11-02", "2026-11-03", "2026-11-04"],
+            [["12.34", "[VAZIO]"], ["[VAZIO]", "100.00"], ["45.67", "[VAZIO]"]],
+            1,
+        ),
+        ("planilha", ["2026-11-02", "2026-11-03", "2026-11-04"], [["-12"], ["100"], ["-45"]], 1),
+        (
+            "metadados",
+            ["02/11/2026", "03/11/2026", "04/11/2026"],
+            [["-12,34"], ["-45,67"], ["+100,00"]],
+            1,
+        ),
+    ],
+    ids=["conta", "cartao", "debitos-creditos", "planilha", "metadados"],
+)
+def test_g16_payload_keeps_layout_evidence_without_descriptions(
+    case_id, date_values, amount_values, description_index
+):
+    case = next(c for c in fixture_cases() if c["id"] == case_id)
+    sample = load_sample(FIXTURES / case["file"])
+    data = payload_data(sample)
+    assert data["headers"] == [f"coluna_{i + 1}" for i in range(len(sample["headers"]))]
+    assert "data" in data["header_hints"][0]
+    assert data["header_hints"][description_index] in [
+        ["descricao"],
+        ["historico"],
+        ["estabelecimento"],
+    ]
+    assert data["header_row"] == case["mapping"]["file"]["header_row"]
+    assert data["native_date_columns"] == ([0] if case_id == "planilha" else [])
+    assert [row[0] for row in data["rows"]] == date_values
+    assert [row[2:] for row in data["rows"]] == amount_values
+    assert [row[description_index] for row in data["rows"]] == ["[TEXTO]"] * 3
+    assert data["column_stats"][description_index]["distinct_values"] == 3
+    assert data["column_stats"][description_index]["average_length"] > 10
+    for row in case["rows"]:
+        assert row["description"] not in json.dumps(data, ensure_ascii=False)
 
 
 @pytest.mark.parametrize("mutation", ["delimiter", "sheet", "filter", "header", "sign"], ids=str)

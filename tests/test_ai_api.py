@@ -3,8 +3,10 @@
 import io
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from threading import Event
 from zipfile import ZipFile
 
 import httpx
@@ -15,7 +17,15 @@ from app.routers.ai_import import get_client
 from app.routers.ai_settings import get_clock, get_env_path
 from app.services.ai.openai_client import OpenAIClient
 from core.integrations.secrets import Secrets
-from tests.ai_adversarial_cases import ADJACENT, CASES, CONTROLS, R3_EXPECTED
+from tests.ai_adversarial_cases import (
+    ADJACENT,
+    CASES,
+    CONTROLS,
+    R3_EXPECTED,
+    R4_CELLS,
+    R4_HEADERS,
+    R4_URLS,
+)
 from tests.test_ai_client import completion
 from tests.test_ai_mapping import SAMPLE, mapping
 from tests.test_money_api import HEADERS
@@ -42,7 +52,13 @@ def transport(client):
 
     def reply(request):
         requests.append(request)
-        return httpx.Response(200, json=completion())
+        payload = json.loads(request.content)["messages"][0]["content"]
+        aliases = json.loads(payload.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])["headers"]
+        proposed = mapping()
+        proposed["columns"].update(
+            date=aliases[0], description=[aliases[min(1, len(aliases) - 1)]], amount=aliases[-1]
+        )
+        return httpx.Response(200, json=completion(proposed))
 
     def factory():
         with OpenAIClient(transport=httpx.MockTransport(reply)) as api:
@@ -63,6 +79,143 @@ def enable(client):
         req(client, "PATCH", SETTINGS, {"enabled": True, "expected_revision": revision}).status_code
         == 200
     )
+
+
+@pytest.mark.parametrize("action", ["delete", "disable", "rotate", "model"])
+def test_ai_mutation_waits_for_admitted_send(client, transport, monkeypatch, action):
+    from app.routers import ai_import
+
+    enable(client)
+    prior = req(client, "POST", IMPORT + "/preview", SAMPLE).json()
+    reached, resume, mutation_started = Event(), Event(), Event()
+    original_get = ai_import.vault_get
+    revision = client.get(SETTINGS).json()["revision"]
+    new_key = "sk-teste-nova-" + "y" * 32
+
+    def paused_key():
+        key = original_get()
+        reached.set()
+        assert resume.wait(10)
+        return key
+
+    def delete_key():
+        mutation_started.set()
+        if action == "delete":
+            return req(client, "DELETE", SETTINGS + "/key")
+        if action == "rotate":
+            return req(client, "PUT", SETTINGS + "/key", {"key": new_key})
+        fields = {"enabled": False} if action == "disable" else {"model": "outro-modelo"}
+        return req(client, "PATCH", SETTINGS, {**fields, "expected_revision": revision})
+
+    monkeypatch.setattr(ai_import, "vault_get", paused_key)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        sending = pool.submit(
+            req,
+            client,
+            "POST",
+            IMPORT + "/send",
+            {**SAMPLE, "payload_sha256": prior["payload_sha256"]},
+        )
+        try:
+            assert reached.wait(10)
+            deleting = pool.submit(delete_key)
+            assert mutation_started.wait(10)
+            # A mutação não pode concluir enquanto o envio usa a chave anterior.
+            from concurrent.futures import TimeoutError
+
+            with pytest.raises(TimeoutError):
+                deleting.result(timeout=0.2)
+        finally:
+            resume.set()
+        assert sending.result(timeout=10).status_code == 200
+        assert deleting.result(timeout=10).status_code == 200
+    assert len(transport) == 1
+    state = client.get(SETTINGS).json()
+    assert state["enabled"] is (action in {"rotate", "model"})
+    assert state["key_present"] is (action != "delete")
+    next_preview = req(client, "POST", IMPORT + "/preview", SAMPLE).json()
+    response = req(
+        client,
+        "POST",
+        IMPORT + "/send",
+        {**SAMPLE, "payload_sha256": next_preview["payload_sha256"]},
+    )
+    if action in {"delete", "disable"}:
+        assert response.json()["code"] == "ia_desligada"
+        assert len(transport) == 1
+    else:
+        assert response.status_code == 200
+        assert len(transport) == 2
+        if action == "rotate":
+            assert transport[-1].headers["Authorization"] == f"Bearer {new_key}"
+        else:
+            assert json.loads(transport[-1].content)["model"] == "outro-modelo"
+
+
+def test_private_header_never_leaves_pc_and_public_mapping_reads_original_file(
+    client, transport, db_path, caplog
+):
+    from core.imports.tabular import inspect, read_tabular
+
+    raw = b"Data;Titular AMELIA CORREA;Valor\n02/11/2026;PIX OUTRA PESSOA;-12,34\n"
+    inspected = inspect(raw)
+    sample = {**SAMPLE, "headers": inspected.headers, "rows": inspected.sample_rows}
+    caplog.set_level(logging.DEBUG)
+    enable(client)
+    prior = req(client, "POST", IMPORT + "/preview", sample).json()
+    assert not transport
+    result = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
+    )
+    assert result.status_code == 200
+    public_mapping = result.json()["mapping"]
+    assert public_mapping["columns"]["description"] == ["Titular AMELIA CORREA"]
+    local = read_tabular(raw, public_mapping)
+    assert local.rows[0].description_original == "PIX OUTRA PESSOA"
+    assert local.rows[0].amount_cents == -1234
+    sent = json.loads(transport[0].content)["messages"][0]["content"]
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+    assert prior["payload_text"] == sent == stored
+    assert "AMELIA" not in sent + caplog.text
+    assert "CORREA" not in sent + caplog.text
+    assert "OUTRA PESSOA" not in sent + caplog.text
+    assert "Titular" not in json.dumps(json.loads(transport[0].content)["response_format"])
+
+
+@pytest.mark.parametrize("case", ["unknown", "raw-name", "duplicate", "optional"])
+def test_invalid_remote_column_reference_is_refused_and_recorded(client, db_path, case):
+    enable(client)
+    proposed = mapping()
+    proposed["columns"].update(date="coluna_1", description=["coluna_2"], amount="coluna_3")
+    sample = SAMPLE
+    if case == "unknown":
+        proposed["columns"]["description"] = ["coluna_999"]
+    elif case == "raw-name":
+        proposed["columns"]["date"] = "Data"
+    elif case == "optional":
+        proposed["columns"]["category"] = "coluna_999"
+    else:
+        sample = {**SAMPLE, "headers": ["Data", "Data", "Valor"]}
+
+    def factory():
+        with OpenAIClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(200, json=completion(proposed)))
+        ) as api:
+            yield api
+
+    client.app.dependency_overrides[get_client] = factory
+    prior = req(client, "POST", IMPORT + "/preview", sample).json()
+    result = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
+    )
+    assert result.status_code == 503
+    assert result.json()["code"] == "ia_resposta_invalida"
+    assert "mapping" not in result.json()
+    with closing(get_conn(db_path)) as con:
+        row = con.execute("SELECT * FROM ai_request").fetchone()
+        assert row["resultado"] == "recusada"
+        assert row["tokens_entrada"] == 100 and row["tokens_saida"] == 200
 
 
 @pytest.mark.parametrize("case,text,identifiers", CASES, ids=[case[0] for case in CASES])
@@ -91,7 +244,12 @@ def test_review_masking_from_preview_through_transport_and_record(
     for content in (payload["payload_text"], sent, stored):
         data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
         cell = data["headers"][1] if location == "header" else data["rows"][0][1]
-        assert "03/10/2026 -14,56" in cell
+        assert data["rows"][0][0] == "02/11/2026"
+        assert data["rows"][0][2] == "-12,34"
+        if location == "header":
+            assert cell == "coluna_2"
+        else:
+            assert cell == "[NUMERO]"
         masked_identifier = cell.removesuffix(" 03/10/2026 -14,56")
         for identifier in identifiers:
             assert identifier not in masked_identifier
@@ -99,16 +257,17 @@ def test_review_masking_from_preview_through_transport_and_record(
 
 @pytest.mark.parametrize(
     "text,expected",
-    [(t, t) for t in CONTROLS] + ADJACENT + [(t, e) for _, t, e in R3_EXPECTED],
+    [(t, t) for t in CONTROLS]
+    + ADJACENT
+    + [(t, e) for _, t, e in R3_EXPECTED + R4_URLS + R4_HEADERS],
     ids=[f"control-{i}" for i in range(len(CONTROLS) + len(ADJACENT))]
-    + [case[0] for case in R3_EXPECTED],
+    + [case[0] for case in R3_EXPECTED + R4_URLS + R4_HEADERS],
 )
-@pytest.mark.parametrize("location", ["header", "cell"])
-def test_review_controls_survive_all_boundaries(
-    client, transport, db_path, text, expected, location
+def test_review_headers_expose_only_aliases_at_all_boundaries(
+    client, transport, db_path, text, expected
 ):
     enable(client)
-    sample = {**SAMPLE, "rows": [[text]], "headers": [text]}
+    sample = {**SAMPLE, "headers": [text]}
     prior = req(client, "POST", IMPORT + "/preview", sample).json()
     result = req(
         client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
@@ -119,7 +278,114 @@ def test_review_controls_survive_all_boundaries(
         stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
     for content in (prior["payload_text"], sent, stored):
         data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
-        assert (data["headers"][0] if location == "header" else data["rows"][0][0]) == expected
+        assert data["headers"] == ["coluna_1"]
+        assert text not in json.dumps(data["header_hints"], ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [(t, e) for _, t, e in R4_CELLS]
+    + [(t, "[NUMERO]" if i == 3 else "[TEXTO]") for i, (_, t, _) in enumerate(R4_URLS)]
+    + [
+        ("-38", "-38"),
+        ("1.234,56", "1.234,56"),
+        ("R$ 12,34", "R$ 12,34"),
+        ("-1234567,89", "-1234567,89"),
+        ("", "[VAZIO]"),
+    ],
+    ids=[f"cell-{i}" for i in range(len(R4_CELLS + R4_URLS) + 5)],
+)
+def test_fourth_review_cells_preview_transport_and_record(
+    client, transport, db_path, text, expected
+):
+    enable(client)
+    sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+    prior = req(client, "POST", IMPORT + "/preview", sample).json()
+    assert not transport
+    response = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
+    )
+    assert response.status_code == 200
+    sent = json.loads(transport[0].content)["messages"][0]["content"]
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+    assert prior["payload_text"] == sent == stored
+    for content in (prior["payload_text"], sent, stored):
+        data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+        assert data["rows"] == [["02/11/2026", expected, "-12,34"]]
+        assert len(data["column_stats"]) == 3
+
+
+@pytest.mark.parametrize("case,text,expected", R3_EXPECTED, ids=[case[0] for case in R3_EXPECTED])
+def test_third_review_cells_keep_no_fragments(client, transport, db_path, case, text, expected):
+    enable(client)
+    sample = {**SAMPLE, "rows": [["02/11/2026", text, "-12,34"]]}
+    prior = req(client, "POST", IMPORT + "/preview", sample).json()
+    assert not transport
+    response = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
+    )
+    assert response.status_code == 200
+    sent = json.loads(transport[0].content)["messages"][0]["content"]
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+    assert prior["payload_text"] == sent == stored
+    for content in (prior["payload_text"], sent, stored):
+        data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+        cell = data["rows"][0][1]
+        if case == "r3-minus":
+            assert cell == "R$ -12,34"
+        else:
+            assert cell in {"[TEXTO]", "[NUMERO]"}
+        assert data["rows"][0][0] == "02/11/2026"
+        assert data["rows"][0][2] == "-12,34"
+
+
+@pytest.mark.parametrize(
+    "headers,row,expected",
+    [
+        (
+            ["Data", "Chave Pix", "Valor"],
+            ["02/11/2026", "+5521988887777", "-12,34"],
+            ["02/11/2026", "[NUMERO]", "-12,34"],
+        ),
+        (
+            ["Data", "Campo", "Conteudo", "Valor"],
+            ["02/11/2026", "Chave Pix", "+5521988887777", "-12,34"],
+            ["02/11/2026", "[TEXTO]", "[NUMERO]", "-12,34"],
+        ),
+        (
+            ["Data", "Tipo", "Favorecido", "Valor"],
+            ["02/11/2026", "PIX", "AMELIA CORREA", "-12,34"],
+            ["02/11/2026", "[TEXTO]", "[TEXTO]", "-12,34"],
+        ),
+    ],
+    ids=["pix-header", "pix-other-cell", "payee-other-cell"],
+)
+def test_fourth_review_csv_layouts_never_send_identifiers(
+    client, transport, db_path, headers, row, expected
+):
+    from core.imports.tabular import inspect
+
+    inspected = inspect((";".join(headers) + "\n" + ";".join(row) + "\n").encode())
+    assert inspected.headers == headers
+    enable(client)
+    sample = {**SAMPLE, "headers": inspected.headers, "rows": inspected.sample_rows}
+    prior = req(client, "POST", IMPORT + "/preview", sample).json()
+    assert not transport
+    response = req(
+        client, "POST", IMPORT + "/send", {**sample, "payload_sha256": prior["payload_sha256"]}
+    )
+    assert response.status_code == 200
+    sent = json.loads(transport[0].content)["messages"][0]["content"]
+    with closing(get_conn(db_path)) as con:
+        stored = con.execute("SELECT payload_mascarado FROM ai_request").fetchone()[0]
+    assert prior["payload_text"] == sent == stored
+    for content in (prior["payload_text"], sent, stored):
+        data = json.loads(content.split("<<<DADOS\n")[1].split("\nDADOS>>>")[0])
+        assert data["rows"] == [expected]
+        assert "+5521988887777" not in content
+        assert "AMELIA CORREA" not in content
 
 
 @pytest.mark.parametrize(

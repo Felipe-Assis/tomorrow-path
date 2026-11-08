@@ -11,7 +11,7 @@ from keyring.errors import KeyringError
 
 from app.services.ai.openai_client import AIError, OpenAIClient
 from app.services.ai.storage import DEFAULT_MODEL
-from core.ai.import_mapping import build_payload, validate_mapping
+from core.ai.import_mapping import build_payload, restore_mapping_columns, validate_mapping
 from core.imports.tabular import TabularError, inspect, read_tabular
 from core.integrations.secrets import Secrets
 
@@ -113,7 +113,8 @@ def main() -> int:
     if not re.fullmatch(r"[a-z0-9][a-z0-9.:-]{1,63}", args.model):
         parser.error("modelo inválido")
     print(f"Avaliação manual G16 — modelo {args.model}; destino OpenAI, EUA.")
-    print("Envia apenas as fixtures sintéticas mascaradas. Não altera ajustes nem dados do app.")
+    print("Envia datas, valores, tipos e estatísticas locais das fixtures sintéticas.")
+    print("Cabeçalhos viram aliases e pistas fechadas; descrições não saem. Não altera o app.")
     try:
         key = Secrets().get("openai.api_key")
         if not key:
@@ -129,9 +130,11 @@ def main() -> int:
             for case in cases:
                 sample = load_sample(FIXTURES / case["file"])
                 try:
-                    actual = client.suggest(build_payload(**sample), key, args.model).mapping
-                except AIError as error:
-                    print(f"{case['id']}: {error.code}")
+                    remote = client.suggest(build_payload(**sample), key, args.model).mapping
+                    actual = restore_mapping_columns(remote, sample["headers"])
+                except (AIError, ValueError) as error:
+                    code = error.code if isinstance(error, AIError) else "ia_resposta_invalida"
+                    print(f"{case['id']}: {code}")
                     actual = None
                 scores = evaluate_fixture(actual, case)
                 results.append(scores)

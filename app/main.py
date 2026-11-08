@@ -1,5 +1,6 @@
 # Origem: gaming-room@07eab5c, app/main.py, 2026-10-26;
 # factory sem domínio dos jogos e I/O no lifespan.
+from asyncio import Lock
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = config
     app.state.ai_previews = {}
+    app.state.ai_operation_lock = Lock()
     app.state.ai_now = lambda: datetime.now(UTC)
     install_google(app)
     app.state.okx_client_factory = open_client

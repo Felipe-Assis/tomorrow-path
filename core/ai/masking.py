@@ -82,9 +82,9 @@ def _normalize_text(line: str) -> str:
 def _is_url(value: str) -> bool:
     if "://" in value or value.casefold().startswith("www."):
         return True
-    if "." not in value or "/" not in value:
+    if "." not in value:
         return False
-    domains = re.finditer(r"[\w-]+(?:\.[\w-]+)+\.?(?::[0-9]+)?/", value)
+    domains = re.finditer(r"[\w-]+(?:\.[\w-]+)+\.?(?::[0-9]+)?[/?#]", value)
     # Um CNPJ também tem pontos e barra, mas não contém letras no domínio.
     return any(any(c.isalpha() for c in domain[0]) for domain in domains)
 
@@ -125,6 +125,12 @@ def _tokens(line: str) -> list[tuple[str, str]]:
         if "@" in value:
             result.append(("EMAIL", value))
             continue
+        document = re.fullmatch(r"([\(\[]*)(cpf|cnpj):(.+)", value, flags=re.IGNORECASE)
+        if document:
+            opening, label, value = document.groups()
+            if opening:
+                result.append(("PUNCT", opening))
+            result.append(("LABEL", label + ":"))
         if value in ("R$", "US$", "+", "-"):
             while index + 1 < len(atoms) and atoms[index].isspace():
                 following = atoms[index + 1]
@@ -137,7 +143,7 @@ def _tokens(line: str) -> list[tuple[str, str]]:
         if "@" in value:
             result.append(("EMAIL", value))
             continue
-        number = value.rstrip(",;.:!?")
+        number = value.rstrip(",;.:!?)]")
         punctuation = value[len(number) :]
         if _is_date(number):
             result.append(("DATE", number))
@@ -205,6 +211,20 @@ class _Batch:
                     if next_index == end or next_index == len(tokens):
                         break
                     if tokens[next_index][0] not in ("MONEY", "NUMERO"):
+                        break
+                    # Vírgula de frase entre valores marcados não une identificadores.
+                    if (
+                        not label
+                        and kind == "MONEY"
+                        and value.startswith(("R$", "US$"))
+                        and tokens[next_index][0] == "MONEY"
+                        and tokens[next_index][1].startswith(("R$", "US$"))
+                        and ("PUNCT", ",") in tokens[end:next_index]
+                        and all(
+                            k == "SPACE" or (k == "PUNCT" and v == ",")
+                            for k, v in tokens[end:next_index]
+                        )
+                    ):
                         break
                     if document_length and digits >= document_length:
                         break
@@ -280,3 +300,34 @@ def mask_cells(rows: Sequence[Sequence[str]]) -> tuple[list[list[str]], dict[str
     batch = _Batch(numbered=True)
     result = [[batch.text(cell) for cell in row] for row in rows]
     return result, dict(batch.stats)
+
+
+def mask_data_cells(
+    rows: Sequence[Sequence[str]], *, columns: int
+) -> tuple[list[list[str]], list[dict[str, int | float]]]:
+    """Só células inteiras de data/valor atravessam; estatísticas usam o texto local."""
+    normalized = [[_normalize_text(cell).strip() for cell in row] for row in rows]
+    masked = []
+    for row in normalized:
+        output = []
+        for value in row:
+            currency = value.startswith(("R$", "US$"))
+            decimal = bool(re.search(r"[.,][0-9]{1,2}$", value))
+            # Inteiro longo com sinal também pode ser telefone/chave Pix (R4-1).
+            long_integer = sum(c.isdigit() for c in value) > 6 and not (currency or decimal)
+            if _is_date(value) or (_MONEY.fullmatch(value) and not long_integer):
+                output.append(value)
+            else:
+                kind = "NUMERO" if any(c.isdigit() for c in value) else "TEXTO"
+                output.append(f"[{kind}]" if value else "[VAZIO]")
+        masked.append(output)
+    stats: list[dict[str, int | float]] = []
+    for index in range(max(columns, max(map(len, normalized), default=0))):
+        values = [row[index] if index < len(row) else "" for row in normalized]
+        stats.append(
+            {
+                "average_length": round(sum(map(len, values)) / len(values), 2) if values else 0.0,
+                "distinct_values": len(set(values)),
+            }
+        )
+    return masked, stats

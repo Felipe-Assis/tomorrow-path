@@ -21,6 +21,27 @@ A amostra é produzida pela inspeção local, sem consultar o mapeamento esperad
 envia a posição original do cabeçalho e os índices das colunas de data nativa.
 As linhas anteriores ao cabeçalho ficam fora do pedido.
 
+Depois da quarta revisão, o runner usa o mesmo payload da prévia: apenas datas e
+valores que ocupam a célula inteira permanecem; as demais células viram tipos.
+Inteiros com mais de seis dígitos sem moeda nem decimal viram `[NUMERO]`, mesmo
+com sinal. Cabeçalhos saem como aliases únicos por posição, com pistas de vocabulário
+fechado; nenhum trecho livre sai, inclusive nomes sem prefixo. Todas as referências
+da resposta são restauradas localmente antes da avaliação e da leitura do arquivo
+original. Alias desconhecido e nome original duplicado em uma coluna referida são
+recusados. O resultado esperado continua usando os nomes originais.
+Por coluna saem tamanho médio do
+texto normalizado (vazio conta zero) e quantidade de valores distintos, contando
+vazio. As estatísticas usam somente as até 30 linhas da amostra local.
+
+Conferência offline dos cinco layouts: as datas/valores, a posição do cabeçalho,
+as datas nativas do XLSX e os cabeçalhos que identificam descrição, débito/crédito
+e sentido do sinal continuam disponíveis. O esperado permanece inferível; não
+há layout novo ambíguo neste kit. Isso não mede a inferência de um modelo real.
+Colunas de texto com cabeçalhos genéricos e estatísticas iguais podem continuar
+ambíguas; o kit atual não cobre esse caso. Não se deve inventar texto para filtros
+de linhas nem recuperar descrições a partir dos marcadores. A leitura local usa
+o arquivo original e continua exigindo as descrições e centavos esperados.
+
 O dono executa `uv run python -m scripts.ai_eval_mapping --model gpt-6-luna` na raiz,
 com a chave no cofre e a função ainda desligada. A execução faz cinco chamadas
 reais à OpenAI e pode consumir créditos; imprime apenas acertos e códigos seguros,
