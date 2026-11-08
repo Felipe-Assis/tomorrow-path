@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { accounts, b3Preview, categories, limits, okxPreview, rules, transactions, type Transaction } from "./dinheiro-data";
 import { investmentSettings } from "./investimentos-data";
@@ -674,10 +674,16 @@ test("X-7: a sugestão não desloca o campo nem as ações da fila", async ({ pa
   await expect(queue.getByLabel("Categoria")).toBeVisible();
   // A troca da fonte após a primeira medida não é um deslocamento causado pela sugestão.
   await page.evaluate(() => document.fonts.ready);
+  // Posição na página, não na janela: clicar em "Sugerir categoria" rola a tela quando a fila está
+  // abaixo da dobra, e a rolagem mudaria as três caixas por igual sem que nada tenha se movido.
+  const box = (locator: Locator) => locator.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x: x + window.scrollX, y: y + window.scrollY, width, height };
+  });
   const geometry = async () => ({
-    field: await queue.getByLabel("Categoria").boundingBox(),
-    review: await queue.getByRole("button", { name: "Marcar como revisado" }).boundingBox(),
-    ask: await queue.getByRole("button", { name: /Sugerir categoria|Pedindo sugestão/ }).boundingBox(),
+    field: await box(queue.getByLabel("Categoria")),
+    review: await box(queue.getByRole("button", { name: "Marcar como revisado" })),
+    ask: await box(queue.getByRole("button", { name: /Sugerir categoria|Pedindo sugestão/ })),
   });
   const before = await geometry();
   await queue.getByRole("button", { name: "Sugerir categoria" }).click();
