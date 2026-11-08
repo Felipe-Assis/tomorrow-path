@@ -703,6 +703,36 @@ categorias vão ao modelo, nunca valor, conta ou data. A resposta aparece como "
 Nada foi salvo." e "Usar X" só preenche o campo; salvar continua no botão da revisão. Um modelo "cloud" é
 recusado.
 
+## OpenAI para sugerir o formato de uma planilha
+
+Esta função começa desligada. Antes de ligá-la, avalie o modelo com os cinco
+layouts sintéticos em `tests/fixtures/ai_eval/`. Guarde a chave no cofre pela
+configuração de IA, mantenha a função desligada e rode na raiz do projeto:
+
+```powershell
+uv run python -m scripts.ai_eval_mapping --model gpt-6-luna
+```
+
+O comando faz cinco chamadas reais à OpenAI, nos EUA, e pode consumir créditos.
+Envia só as amostras sintéticas mascaradas. A chave vem do cofre; não passe a chave
+no comando nem em arquivo. A API não usa esses dados para treino por padrão e pode
+reter registros de abuso por até 30 dias, com exceções legais ou de segurança.
+
+O resultado mostra os acertos por campo. **Só ligue a função depois de PASSOU:
+100% em data, valor e sinal.** Data inclui coluna, formato e linha do cabeçalho;
+valor inclui as colunas de valor, débito e crédito e o separador decimal. Qualquer
+erro nesses campos reprova. A leitura local também precisa reproduzir todas as linhas,
+datas, descrições e centavos esperados; erros de aba, delimitador ou filtro reprovam.
+Confira também os demais campos impressos. Guarde o
+modelo, a data e a saída da avaliação; repita ao trocar o modelo, o prompt ou o
+mascaramento. Essa é uma avaliação inicial de cinco layouts, não uma garantia
+para qualquer arquivo. O comando não liga a função nem altera seus dados, e não
+é executado pelos testes ou pelo gate.
+
+Ao usar a função, confira a prévia do texto mascarado, o destino, a retenção e o
+custo antes de confirmar cada envio. A sugestão só diz como ler as colunas: os
+lançamentos continuam sendo lidos localmente e dependem da sua conferência.
+
 ## Claude (ferramentas de leitura)
 
 O app oferece ao Claude um servidor MCP, desligado por padrão, com consultas e propostas. Quando o Claude usa uma

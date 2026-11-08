@@ -25,12 +25,16 @@ para LLM local.
    "Trazer do .env" uma vez, quando o cofre está vazio e existe `OPENAI_API_KEY` no `.env` da raiz: o app lê
    só essa linha, em memória, grava no cofre e pede para apagar a linha. O app continua sem ler o `.env` para
    qualquer outra coisa.
-4. **O que sai** (revisto em 02/11/2026 depois de quatro revisões de segurança): até 30 linhas do arquivo, célula
+4. **O que sai** (revisto em 02/11/2026 e 08/11/2026 após revisão de segurança): até 30 linhas do arquivo, célula
    por célula. Sai intacta só a célula que é inteira uma **data** num formato aceito ou um **valor monetário** bem
    formado. Toda outra célula sai como o **tipo** dela, calculado no PC, sem conteúdo: `[TEXTO]`, `[NUMERO]`,
    `[VAZIO]`, mais, por coluna, o tamanho médio e quantos valores distintos a coluna tem na amostra (para a IA
-   distinguir descrição de categoria). Os cabeçalhos passam pelo mascaramento de texto (lista de permissão,
-   normalização Unicode, URL e rótulos de identificador). Nunca sai o arquivo inteiro, o nome do arquivo, o nome da
+   distinguir descrição de categoria). Os cabeçalhos saem como aliases únicos pela posição (`coluna_1` etc.),
+   acompanhados apenas de pistas de vocabulário fechado calculadas localmente, como `data`, `descricao`,
+   `valor`, `debito` e `credito`. Nenhum trecho livre do cabeçalho sai. O app traduz todas as referências
+   da sugestão de volta aos nomes originais no PC e valida novamente o contrato integral; alias desconhecido
+   ou nome original duplicado em uma coluna referida é recusado. A API pública continua usando os nomes
+   originais, como o leitor local e os perfis salvos. Nunca sai o arquivo inteiro, o nome do arquivo, o nome da
    conta, saldo de cabeçalho nem metadados antes do cabeçalho. Motivo: o mascaramento de texto livre reprovou
    quatro vezes com variações plausíveis (contexto em outra coluna, URL sem esquema); para descobrir o formato, a IA
    não precisa ler a descrição. No PDF (I-3) vale o mesmo: cada linha sai como sequência de tokens em que só data e
@@ -49,6 +53,9 @@ para LLM local.
    enviado (apagado após 90 dias), tokens e custo. Ajustes › IA mostra "O que saiu deste PC".
 9. **Rede:** destino fixo `https://api.openai.com`, sem redirect, sem proxy do ambiente, cliente com transporte
    injetável; nenhum teste faz rede real.
+   Envios e mutações dos ajustes/chave de IA são serializados no app: apagar, desligar ou rotacionar
+   espera o envio já admitido terminar antes de confirmar. Depois da confirmação não começa envio com
+   autorização antiga. A espera é assíncrona, restrita à IA e sem transação de banco durante a rede.
 
 10. **Avaliação antes de ligar (G16, adaptada em 02/11/2026 pelo orquestrador):** para mapeamento de planilha a
    unidade é o layout, não o lançamento, e a IA não toca nos valores. O kit `tests/fixtures/ai_eval/` (layouts

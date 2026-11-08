@@ -18,6 +18,8 @@ XML_ILLEGAL_CHARACTERS_RE = re.compile(
 
 # Lista explícita: novas tabelas precisam ser avaliadas antes de sair do banco.
 EXPORT_TABLES = (
+    "ai_settings",
+    "ai_request",
     "google_disconnect",
     "block_calendar",
     "time_block",
@@ -110,8 +112,11 @@ def export_data(con: sqlite3.Connection, fmt: str) -> bytes:
         rows_by_table = {}
         for table in EXPORT_TABLES:
             columns = list(con.execute(f'PRAGMA table_info("{table}")'))
+            if table == "ai_request":
+                columns = [column for column in columns if column["name"] != "payload_mascarado"]
             names = [column["name"] for column in columns]
-            rows = list(con.execute(f'SELECT * FROM "{table}"'))
+            projection = ",".join(f'"{name}"' for name in names)
+            rows = list(con.execute(f'SELECT {projection} FROM "{table}"'))
             rows_by_table[table] = (names, rows)
             tables[table] = {
                 "columns": {column["name"]: column["type"] for column in columns},
