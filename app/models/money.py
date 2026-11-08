@@ -69,6 +69,8 @@ class AccountPatch(Strict):
     custodian: str | None = Field(default=None, max_length=120)
     opening_balance_cents: Cents | None = None
     opening_date: date | None = None
+    transactions_sum_cents: Cents | None = None
+    transactions_count: Annotated[StrictInt, Field(ge=0)] | None = None
     closing_day: Day | None = None
     due_day: Day | None = None
     archived: bool | None = None

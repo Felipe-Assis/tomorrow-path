@@ -38,10 +38,12 @@ async function noHorizontalScroll(page: Page) {
 
 async function targets(page: Page, info: TestInfo) {
   if (info.project.name !== "celular") return;
-  for (const element of await page.locator("main button:visible, main a:visible, main summary:visible, main select:visible, main input:visible").all()) {
-    const box = await element.boundingBox();
-    expect(box!.width, await element.evaluate((node) => node.outerHTML.slice(0, 80))).toBeGreaterThanOrEqual(44);
-    expect(box!.height, await element.evaluate((node) => node.outerHTML.slice(0, 80))).toBeGreaterThanOrEqual(44);
+  // Uma leitura só: a lista de controles não muda entre uma medida e outra.
+  const sizes = await page.locator("main button:visible, main a:visible, main summary:visible, main select:visible, main input:visible").evaluateAll((nodes) =>
+    nodes.map((node) => { const box = node.getBoundingClientRect(); return { width: box.width, height: box.height, html: node.outerHTML.slice(0, 80) }; }));
+  for (const item of sizes) {
+    expect(item.width, item.html).toBeGreaterThanOrEqual(44);
+    expect(item.height, item.html).toBeGreaterThanOrEqual(44);
   }
 }
 
@@ -240,7 +242,7 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
     // Extrato do mês também avisa a abertura e o que a conta já tem.
     await expect(page.getByRole("radio", { name: /Extrato do mês/ })).toBeChecked();
     const dates = page.getByRole("region", { name: "Datas da planilha" });
-    await expect(dates).toContainText(`2 linhas são de antes da abertura de Histórico ${tag}, em 01/03/${year}. Elas somariam ao saldo de abertura, que já as inclui.`);
+    await expect(dates).toContainText(`2 linhas são de antes da abertura de Histórico ${tag}, em 01/03/${year}. Elas ficam no histórico, sem mudar o saldo da conta.`);
     await expect(dates.getByRole("row", { name: `mar/${year} 1 Já tem lançamentos` })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -275,8 +277,10 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
 
     // A abertura só muda depois de importar, quando os lançamentos já estão na conta.
     await expect(history).toContainText(`2 linhas são de antes da abertura de Histórico ${tag}, em 01/03/${year}.`);
-    await expect(history).toContainText(`Depois de importar, mova a abertura para 05/02/${year}.`);
+    await expect(history).toContainText(`Se quiser incluir esses lançamentos no cálculo do saldo, depois de importar você pode mover a abertura para 05/02/${year}.`);
     await expect(history.getByRole("button", { name: /Mover a abertura/ })).toHaveCount(0);
+    // Mover é opção, não problema: a nota é neutra, sem a caixa de atenção.
+    await expect(history.locator("p", { hasText: "linhas são de antes da abertura" })).not.toHaveClass(/notice/);
 
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await noHorizontalScroll(page);
@@ -284,13 +288,15 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
     await page.getByRole("button", { name: "Importar 2 lançamentos" }).click();
     await expect(h1).toHaveText(/2 lançamentos importados em/);
     await expect(page.getByText("Histórico: 2 lançamentos entraram revisados e 0 ficaram para revisar.")).toBeVisible();
-    // As linhas antes da abertura já estavam no saldo de abertura: importadas, somam de novo.
-    expect((await accountNow()).balance_cents).toBe(before + 195000);
+    await expect(page.getByText("Backup feito antes da carga.")).toBeVisible();
+    // O histórico anterior à abertura entra sem mudar o saldo da conta.
+    expect((await accountNow()).balance_cents).toBe(before);
 
+    await expect(page.locator("p", { hasText: "lançamentos são de antes da abertura" })).not.toHaveClass(/notice/);
     await page.getByRole("button", { name: `Mover a abertura para 05/02/${year}` }).click();
     const move = page.getByRole("dialog", { name: `Mover a abertura para 05/02/${year}` });
     await expect(move.getByLabel(`Saldo em 05/02/${year}`)).toHaveValue("−1.950,00");
-    await expect(move).toContainText(nb("Os 2 lançamentos de 05/02/" + year + " até 28/02/" + year + " somam +R$ 1.950,00 e saem do saldo de abertura."));
+    await expect(move).toContainText(nb("Os 2 lançamentos de 05/02/" + year + " a 28/02/" + year + " somam +R$ 1.950,00 e saem do saldo de abertura."));
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.screenshot({ path: info.outputPath("mover-abertura.png"), fullPage: true });
     await move.getByRole("button", { name: "Mover a abertura", exact: true }).click();
@@ -358,8 +364,11 @@ for (const theme of ["light", "dark"] as const) {
     const wide = Array.from({ length: 12 }, (_, index) => `Coluna larga ${index + 1} ${tag}`);
     const csv = Buffer.from([["Data", "Descrição", "Valor", ...wide].join(";"), ...Array.from({ length: 30 }, (_, index) =>
       [`${String(index + 1).padStart(2, "0")}/01/2024`, `Linha sintética ${index + 1} com texto comprido`, "-1,00", ...wide].join(";"))].join("\r\n"), "utf8");
+    // Conta própria do caso: o formulário só aparece com conta, e o caso roda sozinho.
+    const account = await created(page, "/api/money/accounts", { name: `Mapeamento ${tag}`, kind: "corrente", opening_date: "2024-01-01" });
     await page.goto("/mes/2024-01/importacao");
     const form = page.locator("form.bank-import");
+    await form.getByLabel("Conta", { exact: true }).selectOption(String(account.id));
     await form.getByLabel("Arquivo do banco").setInputFiles({ name: `largo-${tag}.csv`, mimeType: "text/csv", buffer: csv });
     await form.getByRole("button", { name: "Ver a prévia" }).click();
     await expect(page.locator("h1")).toHaveText("Escolha as colunas desta planilha.");

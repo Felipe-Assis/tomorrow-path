@@ -1,6 +1,7 @@
 // Dinheiro › Contas (F-10; 03 §4.1 e §7). Conta própria com saldo inicial, cartão com os dias de
 // fechamento e vencimento previstos, conta de investimento com a custódia que a importação exige.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
@@ -10,6 +11,8 @@ import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useRefreshMoney } from "../api";
 import { centsInput, money, plural, shortDate, type Account } from "../model";
 import { FieldError, LoadState, MoneyNav, Sheet, SheetActions } from "../shared";
+import MoverAbertura, { accountMoney } from "../../Mes/Importacao/MoverAbertura";
+import { fullDate } from "../../Mes/Importacao/Mapeamento/model";
 
 const kinds = { corrente: "Conta corrente", cartao: "Cartão de crédito", carteira: "Carteira", investimento: "Investimento" } as const;
 const custodians = [["B3", "B3"], ["OKX", "OKX"], ["DriveWealth", "Conta internacional do Inter"]] as const;
@@ -25,7 +28,10 @@ function signedCents(value: string): number | null {
   return cents === null ? null : /^[−-]/.test(value.trim()) ? -cents : cents;
 }
 
-function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Account; onClose: () => void; saved: (text: string, archived?: boolean) => void; returnFocus: { current: (() => HTMLElement | null) | null } }) {
+type Move = { account: Account; date: string; extra: object };
+
+function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { account?: Account; onClose: () => void; saved: (text: string, archived?: boolean) => void; onMove: (move: Move) => void; returnFocus: { current: (() => HTMLElement | null) | null } }) {
+  const client = useQueryClient();
   const [name, setName] = useState(account?.name ?? "");
   const [institution, setInstitution] = useState(account?.institution ?? "");
   const [kind, setKind] = useState<Account["kind"]>(account?.kind ?? "corrente");
@@ -39,13 +45,23 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const earlier = Boolean(account && openingDate && openingDate < account.opening_date);
+  const later = Boolean(account && openingDate && openingDate > account.opening_date);
 
   async function send(close: () => void, body: object, text: string, archived?: boolean) {
     setBusy(true); setError("");
     try {
-      if (account) await patchJson(`/api/money/accounts/${account.id}`, { expected_revision: account.revision, ...body });
+      if (account) {
+        const updated = await patchJson<Account>(`/api/money/accounts/${account.id}`, { expected_revision: account.revision, ...body });
+        await client.cancelQueries({ queryKey: ["money", "accounts"] });
+        client.setQueryData<Account[]>(["money", "accounts"], (current) => current?.map((item) => item.id === updated.id ? updated : item));
+      }
       else await postJson("/api/money/accounts", body);
       saved(text, archived); close();
+      void Promise.all([
+        client.invalidateQueries({ queryKey: ["opening-preview"], refetchType: "none" }),
+        client.invalidateQueries({ queryKey: ["month"] }),
+      ]);
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : "Não foi possível salvar a conta. Tente de novo.");
     } finally { setBusy(false); }
@@ -55,7 +71,8 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
     event.preventDefault();
     if (busy) return;
     const problems: Record<string, string> = {};
-    const balance = signedCents(opening);
+    // Com a data nova, o saldo vem da prévia; o texto digitado antes não vale.
+    const balance = account && (earlier || later) ? 0 : signedCents(opening);
     const day = (value: string) => (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31 ? Number(value) : null);
     if (!name.trim()) problems.name = "Dê um nome à conta.";
     if (balance === null) problems.opening = "Use só números, como 1.600 ou 1.600,00.";
@@ -65,6 +82,14 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
     setErrors(problems);
     if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
     const card = kind === "cartao";
+    // Nas duas direções, a prévia ajusta o saldo e manda data e saldo no mesmo PATCH.
+    if (account && (earlier || later)) {
+      onMove({ account, date: openingDate, extra: {
+        name: name.trim(), institution: institution.trim() || null, kind, currency: kind === "investimento" ? currency : "BRL",
+        custodian: kind === "investimento" ? custodian : null, closing_day: card ? day(closing) : null, due_day: card ? day(due) : null,
+      } });
+      return;
+    }
     void send(close, {
       name: name.trim(), institution: institution.trim() || null, kind, currency: kind === "investimento" ? currency : "BRL",
       custodian: kind === "investimento" ? custodian : null, opening_balance_cents: balance, opening_date: openingDate,
@@ -97,12 +122,15 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
         {field("closing", "Dia do fechamento", <input {...describe("closing")} className="field__control" inputMode="numeric" autoComplete="off" value={closing} onChange={(event) => setClosing(event.target.value)} />)}
         {field("due", "Dia do vencimento", <input {...describe("due")} className="field__control" inputMode="numeric" autoComplete="off" value={due} onChange={(event) => setDue(event.target.value)} />)}
       </>}
-      {field("opening", "Saldo inicial", <input {...describe("opening")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={opening} onChange={(event) => setOpening(event.target.value)} />,
+      {earlier || later ? <div className="field"><span className="field__label">Saldo inicial</span>
+        <p>{`Saldo inicial atual: ${accountMoney(account!, account!.opening_balance_cents)} em ${fullDate(account!.opening_date)}.`}</p>
+        <p className="field__hint">O saldo do dia novo é calculado no próximo passo, e você pode corrigir.</p></div>
+      : field("opening", "Saldo inicial", <input {...describe("opening")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={opening} onChange={(event) => setOpening(event.target.value)} />,
         kind === "cartao" ? "Fatura em aberto entra com o sinal de menos, como −1.200,50. O saldo inicial não conta como entrada." : "O saldo inicial não conta como entrada.")}
-      {field("openingDate", "Data do saldo inicial", <input {...describe("openingDate")} className="field__control" type="date" value={openingDate} onChange={(event) => setOpeningDate(event.target.value)} />)}
+      {field("openingDate", "Data do saldo inicial", <input {...describe("openingDate")} className="field__control" type="date" value={openingDate} onChange={(event) => setOpeningDate(event.target.value)} />, "O saldo soma o saldo inicial e os lançamentos a partir desta data. Lançamentos anteriores ficam só no histórico.")}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
-        <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : "Salvar conta"}</Button>
+        <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : earlier || later ? "Conferir o saldo do dia novo" : "Salvar conta"}</Button>
         {account && <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) void send(close, { archived: !account.archived_at }, account.archived_at ? "Conta reativada." : "Conta arquivada.", !account.archived_at); }}>
           {account.archived_at ? "Reativar conta" : "Arquivar conta"}
         </Button>}
@@ -111,7 +139,7 @@ function AccountSheet({ account, onClose, saved, returnFocus }: { account?: Acco
   </Sheet>;
 }
 
-function AccountRow({ account, edit }: { account: Account; edit: (account: Account, opener: HTMLElement) => void }) {
+function AccountRow({ account, edit }: { account: Account; edit: (account: Account) => void }) {
   const details = [account.institution, kinds[account.kind]];
   if (account.kind === "cartao" && (account.closing_day || account.due_day)) {
     details.push([account.closing_day && `fecha dia ${account.closing_day}`, account.due_day && `vence dia ${account.due_day}`].filter(Boolean).join(" · "));
@@ -124,7 +152,7 @@ function AccountRow({ account, edit }: { account: Account; edit: (account: Accou
     </div>
     <div className="money-list__side">
       {account.kind !== "investimento" && <span><b className="money-list__value">{account.currency === "BRL" ? money(account.balance_cents) : `US$ ${money(account.balance_cents).replace("R$ ", "")}`}</b> <span className="money-note">saldo em {shortDate(account.balance_as_of)}</span></span>}
-      <Button aria-label={`Editar ${account.name}`} onClick={(event) => edit(account, event.currentTarget)}>Editar</Button>
+      <Button aria-label={`Editar ${account.name}`} onClick={() => edit(account)}>Editar</Button>
     </div>
   </li>;
 }
@@ -134,6 +162,7 @@ export default function Contas() {
   const refresh = useRefreshMoney();
   const [editing, setEditing] = useState<{ account?: Account } | null>(null);
   const [status, setStatus] = useState("");
+  const [moving, setMoving] = useState<Move | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<(() => HTMLElement | null) | null>(null);
   const all = query.data ?? [];
@@ -147,7 +176,7 @@ export default function Contas() {
     ? `${[others && plural(others, "conta", "contas"), cards && plural(cards, "cartão", "cartões")].filter(Boolean).join(" e ") || plural(investments.length, "conta de investimento", "contas de investimento")} em uso.`
     : "Contas";
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
-  const edit = (account: Account, _opener: HTMLElement) => { returnFocus.current = null; setEditing({ account }); };
+  const edit = (account: Account) => { returnFocus.current = null; setEditing({ account }); };
   const add = () => { returnFocus.current = null; setEditing({}); };
 
   return <>
@@ -181,7 +210,9 @@ export default function Contas() {
         </details>}
       </>}
     </div>
-    {editing && <AccountSheet account={editing.account} returnFocus={returnFocus} onClose={() => setEditing(null)} saved={(text, archivedNow) => {
+    {moving && <MoverAbertura account={moving.account} date={moving.date} extra={moving.extra} returnFocus={returnFocus}
+      onClose={() => setMoving(null)} onMoved={(saved, cents) => { setEditing(null); setStatus(`Abertura movida para ${fullDate(saved.opening_date)}, com saldo de ${money(cents)} nesse dia.`); void refresh(); }} />}
+    {editing && <AccountSheet account={editing.account} returnFocus={returnFocus} onMove={setMoving} onClose={() => setEditing(null)} saved={(text, archivedNow) => {
       setStatus(text);
       // A conta arquivada sai da lista: o foco vai para o botão de adicionar (MASTER inv. 17).
       if (archivedNow) returnFocus.current = () => addButton.current;

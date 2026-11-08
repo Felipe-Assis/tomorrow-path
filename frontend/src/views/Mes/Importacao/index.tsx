@@ -339,9 +339,10 @@ export default function Importacao({ month }: { month: string }) {
       {done && <section className="next-step" aria-labelledby="import-done">
         <div className="next-step__body"><h2 id="import-done" className="next-step__title">{done.card_statement ? "Revisar os itens da fatura" : `Revisar e fechar ${monthLabel(parseMonth(doneMonth)!).name}`}</h2>
           <p className="next-step__meta">{plural(done.created_count, "lançamento novo entra", "lançamentos novos entram")} para revisar {done.card_statement ? "na fatura" : "no Fechamento"}{done.linked_count ? `; ${plural(done.linked_count, "já estava", "já estavam")} no TomorrowPath` : ""}.</p>
+          {done.historical && <p className="next-step__meta">Backup feito antes da carga.</p>}
           {done.historical && <p className="next-step__meta">{`Histórico: ${plural(done.reviewed_count, "lançamento entrou revisado", "lançamentos entraram revisados")} e ${plural(done.unreviewed_count, "ficou", "ficaram")} para revisar.`}</p>}
           {!done.card_statement && doneAccount && done.before_opening_count > 0 && done.first_row_on && !doneStatus && <>
-            <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(done.before_opening_count, "lançamento é", "lançamentos são")} de antes da abertura de ${doneAccount.name}, em ${fullDate(doneAccount.opening_date)}. O saldo de abertura já ${done.before_opening_count === 1 ? "o inclui" : "os inclui"}: mova a abertura para o saldo da conta continuar o mesmo.`}</p>
+            <p className="next-step__meta">{`${plural(done.before_opening_count, "lançamento é", "lançamentos são")} de antes da abertura de ${doneAccount.name}, em ${fullDate(doneAccount.opening_date)}. O saldo da conta não mudou. Se quiser incluir esses lançamentos no cálculo do saldo, você pode mover a abertura; o saldo de abertura será ajustado para manter o saldo atual.`}</p>
             <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) setMoving(true); }}>{`Mover a abertura para ${fullDate(done.first_row_on)}`}</Button></div>
           </>}
           {doneStatus && <p id="import-done-status" className="next-step__meta" role="status" tabIndex={-1}>{doneStatus}</p>}

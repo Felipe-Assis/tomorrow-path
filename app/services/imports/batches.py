@@ -41,6 +41,7 @@ from core.imports.normalized import NormalizedRow, content_key, effective_exchan
 from core.imports.tabular import fold
 from core.money.cents import competence_month
 from core.money.types import ReviewState, Source, TransactionKind
+from scripts.backup import create_backup
 
 logger = logging.getLogger(__name__)
 PENDING = (Decision.revisar, Decision.conflito)
@@ -706,7 +707,12 @@ def decide_row(
 
 
 def commit_batch(
-    con: sqlite3.Connection, batch_id: int, *, expected_revision: int, historical: bool = False
+    con: sqlite3.Connection,
+    batch_id: int,
+    *,
+    expected_revision: int,
+    historical: bool = False,
+    db_path: Path | None = None,
 ) -> BatchOut:
     batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
     if batch is None:
@@ -749,6 +755,22 @@ def commit_batch(
         raise api_error(
             409, "rows_pending", f"{plural(pending, 'linha aguarda', 'linhas aguardam')} decisão."
         )
+    if historical and db_path is None:
+        raise api_error(
+            503,
+            "backup_before_import_failed",
+            "Não foi possível fazer o backup antes da carga. Nada foi importado.",
+        )
+    if historical and db_path is not None:
+        # A carga histórica grava muito e de uma vez: a cópia sai antes de qualquer escrita.
+        try:
+            create_backup(db_path)
+        except (OSError, sqlite3.Error):
+            raise api_error(
+                503,
+                "backup_before_import_failed",
+                "Não foi possível fazer o backup antes da carga. Nada foi importado.",
+            ) from None
     if batch["card_statement_json"]:
         card_statement.before_commit(con, batch)
     if batch["namespace"] == "pluggy":

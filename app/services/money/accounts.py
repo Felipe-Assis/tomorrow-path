@@ -1,8 +1,8 @@
 """Contas próprias (F-10, F-14, F-15; ADR-11 item 1).
 
-Saldo inicial não é receita. O saldo usa a data de lançamento e inclui as transferências
-observadas, sem inventar contrapartida; `balance_as_of` é a cobertura: a última data lançada
-ou a data de abertura.
+Saldo inicial não é receita. O saldo soma os lançamentos ativos a partir da abertura,
+inclusive as transferências observadas, sem inventar contrapartida; `balance_as_of` é a
+cobertura: a última data lançada ou a data de abertura.
 """
 
 import sqlite3
@@ -17,10 +17,12 @@ SELECT = """
 SELECT a.*,
     a.opening_balance_cents + COALESCE((
         SELECT SUM(t.amount_cents) FROM [transaction] t
-        WHERE t.account_id = a.id AND t.voided_at IS NULL), 0) AS balance_cents,
+        WHERE t.account_id = a.id AND t.voided_at IS NULL
+            AND t.posted_on >= a.opening_date), 0) AS balance_cents,
     MAX(COALESCE((
         SELECT MAX(t.posted_on) FROM [transaction] t
-        WHERE t.account_id = a.id AND t.voided_at IS NULL), a.opening_date),
+        WHERE t.account_id = a.id AND t.voided_at IS NULL
+            AND t.posted_on >= a.opening_date), a.opening_date),
         a.opening_date) AS balance_as_of
 FROM account a
 """
@@ -68,21 +70,19 @@ def create_account(con: sqlite3.Connection, body: AccountIn) -> AccountOut:
 def opening_preview(
     con: sqlite3.Connection, account_id: int, opening_date: date
 ) -> OpeningPreviewOut:
-    """O saldo de abertura vale para o início da data de abertura. Os lançamentos entre a data
-    nova (inclusive) e a antiga (exclusive) já estavam nele: saem do saldo novo, para o saldo
-    atual, que soma todos os lançamentos ativos, continuar o mesmo."""
+    """Preserva o saldo atual ao trocar a abertura: recuar subtrai o intervalo que passa a
+    contar; avançar soma o intervalo que deixa de contar. O limite final fica de fora."""
     account = get_account(con, account_id)
-    if opening_date >= account.opening_date:
-        raise api_error(
-            422, "abertura_nao_recua", "A data nova precisa ser antes da abertura atual."
-        )
+    start, end = sorted((opening_date, account.opening_date))
     count, total = con.execute(
         "SELECT COUNT(*), COALESCE(SUM(amount_cents), 0) FROM [transaction]"
         " WHERE account_id = ? AND voided_at IS NULL AND posted_on >= ? AND posted_on < ?",
-        (account_id, opening_date.isoformat(), account.opening_date.isoformat()),
+        (account_id, start.isoformat(), end.isoformat()),
     ).fetchone()
     try:
-        suggested = ensure_cents(account.opening_balance_cents - total)
+        ensure_cents(total)
+        adjustment = -total if opening_date < account.opening_date else total
+        suggested = ensure_cents(account.opening_balance_cents + adjustment)
     except (ValueError, TypeError):
         raise api_error(422, "out_of_range", "Saldo fora da faixa suportada.") from None
     return OpeningPreviewOut(
@@ -95,7 +95,32 @@ def opening_preview(
 
 def update_account(con: sqlite3.Connection, account_id: int, body: AccountPatch) -> AccountOut:
     current = require_revision(con, "account", account_id, body.expected_revision)
-    changes = body.model_dump(exclude={"expected_revision", "archived"}, exclude_unset=True)
+    changes = body.model_dump(
+        exclude={"expected_revision", "archived", "transactions_sum_cents", "transactions_count"},
+        exclude_unset=True,
+    )
+    if body.opening_date is not None and body.opening_date.isoformat() != current["opening_date"]:
+        if (
+            body.opening_balance_cents is None
+            or body.transactions_sum_cents is None
+            or body.transactions_count is None
+        ):
+            raise api_error(
+                422, "opening_preview_required", "Confira uma prévia antes de mudar a abertura."
+            )
+        # O router mantém BEGIN IMMEDIATE desde a leitura até a escrita: outro lançamento
+        # não pode entrar entre esta conferência e a atualização da abertura.
+        preview = opening_preview(con, account_id, body.opening_date)
+        if (
+            preview.transactions_sum_cents != body.transactions_sum_cents
+            or preview.transactions_count != body.transactions_count
+        ):
+            raise api_error(
+                409,
+                "opening_preview_changed",
+                "Os lançamentos desse intervalo mudaram. "
+                "Calcule uma nova prévia antes de confirmar.",
+            )
     effective = {**dict(current), **changes}
     if effective["kind"] != "cartao" and (
         effective["closing_day"] is not None or effective["due_day"] is not None
