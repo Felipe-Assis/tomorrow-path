@@ -690,6 +690,12 @@ def commit_batch(
         raise api_error(
             409, "rows_pending", f"{plural(pending, 'linha aguarda', 'linhas aguardam')} decisão."
         )
+    if historical and db_path is None:
+        raise api_error(
+            503,
+            "backup_before_import_failed",
+            "Não foi possível fazer o backup antes da carga. Nada foi importado.",
+        )
     if historical and db_path is not None:
         # A carga histórica grava muito e de uma vez: a cópia sai antes de qualquer escrita.
         try:

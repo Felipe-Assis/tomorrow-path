@@ -24190,6 +24190,31 @@
             ],
             "title": "Opening Date"
           },
+          "transactions_sum_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transactions Sum Cents"
+          },
+          "transactions_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transactions Count"
+          },
           "closing_day": {
             "anyOf": [
               {

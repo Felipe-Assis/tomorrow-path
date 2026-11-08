@@ -154,7 +154,7 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
 
     {showOpening && <div className="history__part">
       <h3>Antes da abertura da conta</h3>
-      <p className="notice notice--attention"><Icon name="i-atencao" />{`${plural(beforeOpening, "linha é", "linhas são")} de antes da abertura de ${account.name}, em ${fullDate(account.opening_date)}. ${beforeOpening === 1 ? "Ela fica" : "Elas ficam"} no histórico, sem mudar o saldo da conta.`}</p>
+      <p>{`${plural(beforeOpening, "linha é", "linhas são")} de antes da abertura de ${account.name}, em ${fullDate(account.opening_date)}. ${beforeOpening === 1 ? "Ela fica" : "Elas ficam"} no histórico, sem mudar o saldo da conta.`}</p>
       {batch.first_row_on && <p className="money-note">{`Se quiser incluir esses lançamentos no cálculo do saldo, depois de importar você pode mover a abertura para ${fullDate(batch.first_row_on)}. O saldo de abertura será ajustado para manter o saldo atual.`}</p>}
     </div>}
   </section>;

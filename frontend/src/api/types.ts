@@ -2948,6 +2948,10 @@ export interface components {
             opening_balance_cents?: number | null;
             /** Opening Date */
             opening_date?: string | null;
+            /** Transactions Sum Cents */
+            transactions_sum_cents?: number | null;
+            /** Transactions Count */
+            transactions_count?: number | null;
             /** Closing Day */
             closing_day?: number | null;
             /** Due Day */

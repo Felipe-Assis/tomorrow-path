@@ -419,7 +419,12 @@ def test_opening_warning_refreshes_after_account_date_is_moved(client):
     account = client.get("/api/money/accounts").json()[0]
     response = client.patch(
         "/api/money/accounts/1",
-        json={"expected_revision": account["revision"], "opening_date": "2026-09-03"},
+        json={
+            "expected_revision": account["revision"],
+            **client.get(
+                "/api/money/accounts/1/opening-preview", params={"opening_date": "2026-09-03"}
+            ).json(),
+        },
         headers=HEADERS,
     )
     assert response.status_code == 200, response.text
@@ -434,7 +439,12 @@ def test_opening_warning_refreshes_after_account_date_is_moved(client):
     assert decided.json()["before_opening"] is True
     response = client.patch(
         "/api/money/accounts/1",
-        json={"expected_revision": response.json()["revision"], "opening_date": "2026-09-01"},
+        json={
+            "expected_revision": response.json()["revision"],
+            **client.get(
+                "/api/money/accounts/1/opening-preview", params={"opening_date": "2026-09-01"}
+            ).json(),
+        },
         headers=HEADERS,
     )
     assert response.status_code == 200, response.text
@@ -450,7 +460,9 @@ def test_importing_history_before_opening_does_not_change_balance(client):
         "/api/money/accounts/1",
         json={
             "expected_revision": account["revision"],
-            "opening_date": "2026-10-01",
+            **client.get(
+                "/api/money/accounts/1/opening-preview", params={"opening_date": "2026-10-01"}
+            ).json(),
             "opening_balance_cents": 100000,
         },
         headers=HEADERS,

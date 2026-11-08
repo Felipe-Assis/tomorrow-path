@@ -108,6 +108,8 @@ def test_moving_with_the_suggestion_keeps_the_current_balance(client):
             "expected_revision": account["revision"],
             "opening_date": body["opening_date"],
             "opening_balance_cents": body["opening_balance_cents"],
+            "transactions_count": body["transactions_count"],
+            "transactions_sum_cents": body["transactions_sum_cents"],
         },
     )
     assert moved["opening_date"] == "2026-02-05"
@@ -163,6 +165,8 @@ def test_advance_includes_old_day_excludes_new_day_and_voided_and_preserves_bala
             "expected_revision": before["revision"],
             "opening_date": body["opening_date"],
             "opening_balance_cents": body["opening_balance_cents"],
+            "transactions_count": body["transactions_count"],
+            "transactions_sum_cents": body["transactions_sum_cents"],
         },
     )
     assert moved["balance_cents"] == before["balance_cents"] == 501000
@@ -194,4 +198,123 @@ def test_preview_writes_nothing(client, db_path):
     lancamento(client, "2026-02-10", -1000)
     before = conta(client)
     previa(client, "2026-02-01")
+    assert conta(client) == before
+
+
+@pytest.mark.parametrize("target", ["2026-02-01", "2026-04-01"], ids=["recuar", "avancar"])
+@pytest.mark.parametrize("change", ["insert", "void", "amount", "zero_sum"])
+def test_changed_interval_requires_new_preview(client, db_path, target, change):
+    post(client, "/api/money/accounts", {**ABERTA, "opening_balance_cents": 100000})
+    day = "2026-02-10" if target < ABERTA["opening_date"] else "2026-03-10"
+    transaction = lancamento(client, day, 20000)
+    preview = previa(client, target)
+    if change == "void":
+        with closing(get_conn(db_path)) as con, con:
+            con.execute(
+                "UPDATE [transaction] SET voided_at='2026-04-02' WHERE id=?", (transaction["id"],)
+            )
+    elif change == "amount":
+        with closing(get_conn(db_path)) as con, con:
+            con.execute(
+                "UPDATE [transaction] SET amount_cents=30000 WHERE id=?", (transaction["id"],)
+            )
+    else:
+        lancamento(client, day, 7000)
+        if change == "zero_sum":
+            lancamento(client, day, -7000)
+    before = conta(client)
+    response = client.patch(
+        "/api/money/accounts/1",
+        headers=HEADERS,
+        json={"expected_revision": before["revision"], **preview, "name": "Nome novo"},
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "opening_preview_changed"
+    assert conta(client) == before
+    # Uma nova conferência permite gravar e preserva o saldo observado antes da mudança.
+    refreshed = previa(client, target)
+    moved = patch(
+        client, "/api/money/accounts/1", {"expected_revision": before["revision"], **refreshed}
+    )
+    assert moved["balance_cents"] == before["balance_cents"]
+
+
+@pytest.mark.parametrize("target", ["2026-02-01", "2026-04-01"], ids=["recuar", "avancar"])
+@pytest.mark.parametrize(
+    "missing", ["all", "transactions_sum_cents", "transactions_count", "opening_balance_cents"]
+)
+def test_date_change_without_preview_is_refused(client, target, missing):
+    post(client, "/api/money/accounts", {**ABERTA, "opening_balance_cents": 100000})
+    body = {"expected_revision": 1, **previa(client, target)}
+    if missing == "all":
+        del body["transactions_sum_cents"], body["transactions_count"]
+    else:
+        del body[missing]
+    before = conta(client)
+    response = client.patch("/api/money/accounts/1", headers=HEADERS, json=body)
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "opening_preview_required"
+    assert conta(client) == before
+
+
+def test_fresh_preview_allows_manual_balance_and_ignores_transactions_outside_interval(client):
+    post(client, "/api/money/accounts", {**ABERTA, "opening_balance_cents": 100000})
+    preview = previa(client, "2026-02-01")
+    lancamento(client, "2026-01-31", 7000)
+    lancamento(client, "2026-03-01", 2000)
+    moved = patch(
+        client,
+        "/api/money/accounts/1",
+        {"expected_revision": 1, **preview, "opening_balance_cents": 90000},
+    )
+    assert moved["opening_balance_cents"] == 90000
+    assert moved["balance_cents"] == 92000
+
+
+@pytest.mark.parametrize("sign", [-1, 1], ids=["minimo", "maximo"])
+def test_manual_opening_with_balance_out_of_range_rolls_back(client, sign):
+    post(client, "/api/money/accounts", ABERTA)
+    lancamento(client, "2026-03-10", sign)
+    preview = previa(client, "2026-02-01")
+    before = conta(client)
+    response = client.patch(
+        "/api/money/accounts/1",
+        headers=HEADERS,
+        json={
+            "expected_revision": before["revision"],
+            **preview,
+            "opening_balance_cents": sign * (2**53 - 1),
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "out_of_range"
+    assert conta(client) == before
+
+
+@pytest.mark.parametrize("sign", [-1, 1], ids=["minimo", "maximo"])
+def test_preview_refuses_unsafe_interval_sum_even_when_suggestion_fits(client, sign):
+    post(client, "/api/money/accounts", {**ABERTA, "opening_balance_cents": sign * (2**53 - 1)})
+    lancamento(client, "2026-02-10", sign * (2**53 - 1))
+    lancamento(client, "2026-02-11", sign * 2)
+    before = conta(client)
+    body = previa(client, "2026-02-01", status=422)
+    assert body["code"] == "out_of_range"
+    assert conta(client) == before
+
+
+@pytest.mark.parametrize("sign", [-1, 1], ids=["minimo", "maximo"])
+def test_patch_refuses_interval_sum_outside_exact_integer_range(client, sign):
+    post(client, "/api/money/accounts", ABERTA)
+    before = conta(client)
+    response = client.patch(
+        "/api/money/accounts/1",
+        headers=HEADERS,
+        json={
+            "expected_revision": 1,
+            **previa(client, "2026-02-01"),
+            "transactions_sum_cents": sign * 2**53,
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "validation_error"
     assert conta(client) == before

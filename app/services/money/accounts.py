@@ -80,6 +80,7 @@ def opening_preview(
         (account_id, start.isoformat(), end.isoformat()),
     ).fetchone()
     try:
+        ensure_cents(total)
         adjustment = -total if opening_date < account.opening_date else total
         suggested = ensure_cents(account.opening_balance_cents + adjustment)
     except (ValueError, TypeError):
@@ -94,7 +95,32 @@ def opening_preview(
 
 def update_account(con: sqlite3.Connection, account_id: int, body: AccountPatch) -> AccountOut:
     current = require_revision(con, "account", account_id, body.expected_revision)
-    changes = body.model_dump(exclude={"expected_revision", "archived"}, exclude_unset=True)
+    changes = body.model_dump(
+        exclude={"expected_revision", "archived", "transactions_sum_cents", "transactions_count"},
+        exclude_unset=True,
+    )
+    if body.opening_date is not None and body.opening_date.isoformat() != current["opening_date"]:
+        if (
+            body.opening_balance_cents is None
+            or body.transactions_sum_cents is None
+            or body.transactions_count is None
+        ):
+            raise api_error(
+                422, "opening_preview_required", "Confira uma prévia antes de mudar a abertura."
+            )
+        # O router mantém BEGIN IMMEDIATE desde a leitura até a escrita: outro lançamento
+        # não pode entrar entre esta conferência e a atualização da abertura.
+        preview = opening_preview(con, account_id, body.opening_date)
+        if (
+            preview.transactions_sum_cents != body.transactions_sum_cents
+            or preview.transactions_count != body.transactions_count
+        ):
+            raise api_error(
+                409,
+                "opening_preview_changed",
+                "Os lançamentos desse intervalo mudaram. "
+                "Calcule uma nova prévia antes de confirmar.",
+            )
     effective = {**dict(current), **changes}
     if effective["kind"] != "cartao" and (
         effective["closing_day"] is not None or effective["due_day"] is not None
