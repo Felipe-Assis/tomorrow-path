@@ -12,6 +12,7 @@ import keyring
 import uvicorn
 
 from app.main import create_app
+from app.routers.ai_settings import get_env_path
 from app.routers.rooms import get_probe_client
 from app.routers.rooms_summary import get_summary_client
 from app.routers.weather import get_weather_client
@@ -60,6 +61,7 @@ def main() -> None:
         port = int(os.environ.get("TOMORROW_PATH_E2E_PORT", "8793"))
         config = Settings(port=port, app_db_path=directory / "test.db")
         app = create_app(config)
+        app.dependency_overrides[get_env_path] = lambda: None
 
         async def fake_probe_client():
             async with httpx.AsyncClient(
