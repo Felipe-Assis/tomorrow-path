@@ -315,7 +315,6 @@ def test_full_rollback_if_a_row_fails_after_invoice_creation(path, monkeypatch):
         assert batches.get_batch(con, batch_id).state == "preview"
 
 
-
 def test_dates_cannot_follow_due_date(path, monkeypatch):
     batch_id = pdf_preview(path, monkeypatch)
     fail_code(lambda: confirm(path, batch_id, closes=date(2026, 11, 6)), "invoice_dates")
