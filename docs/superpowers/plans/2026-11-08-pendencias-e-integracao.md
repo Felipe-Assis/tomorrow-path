@@ -26,7 +26,7 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 | 1 | Claude | alto solicitado ao agente; configuração herdada | Revisar achados, explorar pelo menos sete abordagens com product-brainstorming e registrar propostas aceitas/rejeitadas com evidência |
 | 2 | Codex | high | IOF reassociado limpa compra anterior atomicamente; hábito futuro preserva início; regressões RED/GREEN |
 | 3 | Codex A-1 | high | Concluir correções existentes de segurança, testar sem rede real e commitar branch limpa |
-| 4 | Codex/Claude B-1 | high | Concluir saldo e backup, resolver revisão de tela, testar prévia concorrente e falha de backup, commitar branch limpa |
+| 4 | Codex/Claude B-1 | xhigh herdado no Codex retomado; high no helper Claude | Concluir saldo e backup, resolver revisão de tela, testar prévia concorrente e falha de backup, commitar branch limpa |
 | 5 | Claude | high | Corrigir metas (área reaproveitada, ritmo, precisão/datas), formulários pendentes, feedback de listas, tarefas filtradas, texto Ano e atalhos; testes de falha/demora e temas/mobile |
 | 6 | Coordenador + revisão Codex | high | Revisar e integrar B-1 e A-1 sequencialmente, resolver conflitos e regenerar contratos quando necessário |
 | 7 | Claude I-2b | high | Ajustes IA e sugestão de mapeamento conforme contrato A-1 atualizado; prévia exata e consentimento, sem envio automático; testes simulados |
@@ -46,7 +46,7 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 - [x] Revisão Claude e brainstorming incorporados; decisão 45 preservada e A-1 condicionada à revisão técnica atual.
 - [x] Bugs backend corrigidos e verificados: commit `ec2f53a`, 203 testes focados e revisão independente com 42 testes e seis cenários adicionais.
 - [ ] B-1 concluída, revisada e integrada.
-- [ ] A-1 concluída, revisada e integrada.
+- [x] A-1 concluída, revisada e integrada em `c87f071`; 806 testes offline e revisão independente aprovada.
 - [ ] Correções UI/UX concluídas e verificadas.
 - [ ] I-2b concluída e verificada.
 - [ ] Revisão independente e gate integrado concluídos.
