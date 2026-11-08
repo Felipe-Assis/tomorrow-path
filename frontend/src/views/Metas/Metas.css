@@ -339,6 +339,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--space-3);
+  /* O erro embaixo de um campo não estica nem desce o campo vizinho. */
+  align-items: start;
 }
 .goal-sheet__cost {
   display: grid;

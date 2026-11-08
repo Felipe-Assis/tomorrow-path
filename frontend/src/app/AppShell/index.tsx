@@ -5,18 +5,18 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon, IconSprite } from "../Icons";
 import { areas, isCurrent, periods, settings, shortcutPath, type NavItem } from "../nav";
-import { applyTheme, applyKeys, applySidebar, nextTheme, readTheme } from "../theme";
+import { applyTheme, applyKeys, applySidebar, nextTheme, readKeysOn, readTheme } from "../theme";
 import { useSettings, useSaveSettings } from "../../api/settings";
 import "./AppShell.css";
 
-function NavLinkItem({ item, block, pathname }: { item: NavItem; block: string; pathname: string }) {
+function NavLinkItem({ item, block, pathname, keys = false }: { item: NavItem; block: string; pathname: string; keys?: boolean }) {
   return (
     <li>
       <Link
         className={`${block}__link`}
         to={item.to}
         aria-current={isCurrent(item, pathname) ? "page" : undefined}
-        aria-keyshortcuts={block === "app-nav" ? item.shortcut : undefined}
+        aria-keyshortcuts={block === "app-nav" && keys ? item.shortcut : undefined}
       >
         <Icon name={item.icon} />
         {item.label}
@@ -41,14 +41,21 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const save = useSaveSettings();
   const theme = preferences.data?.theme ?? readTheme();
   const sidebar = preferences.data?.sidebar_state ?? "full";
+  // Com o atalho de uma tecla desligado, o leitor de tela não anuncia teclas que não fazem nada.
+  const keys = preferences.data?.keyboard_shortcuts ?? readKeysOn();
   const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= 1024);
+  // "[" só funciona a partir de 720 px (o teclado abaixo ignora), então só é anunciado aí.
+  const [roomy, setRoomy] = useState(() => typeof window === "undefined" || window.innerWidth >= 720);
   const effectiveSidebar = sidebar === "full" && !wide ? "rail" : sidebar;
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
-    const update = () => setWide(media.matches);
+    const rail = window.matchMedia("(min-width: 720px)");
+    const update = () => { setWide(media.matches); setRoomy(rail.matches); };
     media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    rail.addEventListener("change", update);
+    return () => { media.removeEventListener("change", update); rail.removeEventListener("change", update); };
   }, []);
+  const bracket = keys && roomy ? "[" : undefined;
   const focusAfterSave = useRef(false);
   const reveal = useRef<HTMLButtonElement>(null);
   const collapse = useRef<HTMLButtonElement>(null);
@@ -145,7 +152,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <ul className="app-nav__list" aria-label="Períodos">
             {periods.map((item) => (
-              <NavLinkItem key={item.to} item={item} block="app-nav" pathname={pathname} />
+              <NavLinkItem key={item.to} item={item} block="app-nav" pathname={pathname} keys={keys} />
             ))}
           </ul>
           <p className="app-nav__title" id="nav-areas">
@@ -153,12 +160,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </p>
           <ul className="app-nav__list" aria-labelledby="nav-areas">
             {areas.map((item) => (
-              <NavLinkItem key={item.to} item={item} block="app-nav" pathname={pathname} />
+              <NavLinkItem key={item.to} item={item} block="app-nav" pathname={pathname} keys={keys} />
             ))}
           </ul>
           <div className="app-nav__foot">
             <button type="button" className="app-nav__link app-nav__collapse" ref={collapse}
-              aria-label={effectiveSidebar === "full" ? "Recolher barra" : "Ocultar barra"} aria-controls="app-nav" aria-expanded={effectiveSidebar === "full"} aria-keyshortcuts="["
+              aria-label={effectiveSidebar === "full" ? "Recolher barra" : "Ocultar barra"} aria-controls="app-nav" aria-expanded={effectiveSidebar === "full"} aria-keyshortcuts={bracket}
               disabled={save.busy || !preferences.data} onClick={changeSidebar}>
               <Icon name="i-ajustes" /><span>{effectiveSidebar === "full" ? "Recolher" : "Ocultar"}</span><kbd className="app-nav__kbd" aria-hidden="true">[</kbd>
             </button>
@@ -178,7 +185,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </nav>
-        <button type="button" className="nav-reveal" ref={reveal} aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts="[" disabled={save.busy || !preferences.data} onClick={changeSidebar}>Menu</button>
+        <button type="button" className="nav-reveal" ref={reveal} aria-controls="app-nav" aria-expanded="false" aria-keyshortcuts={bracket} disabled={save.busy || !preferences.data} onClick={changeSidebar}>Menu</button>
         <nav className="area-strip" aria-label="Áreas e ajustes">
           <ul className="area-strip__list">
             {strip.map((item) => (

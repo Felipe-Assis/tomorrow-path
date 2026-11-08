@@ -37,10 +37,13 @@ export default function ListDetail() {
   const field = useId();
   const rows = useRef<HTMLUListElement>(null);
   const removedAt = useRef(0);
+  // Cada fechamento da folha de remover encerra a sessão: a resposta atrasada não fecha a próxima.
+  const session = useRef(0);
   const refresh = () => client.invalidateQueries({ queryKey: listKeys.all });
   const add = useMutation({
     mutationFn: () => postJson<ListItem>(`/api/lists/${id}/items`, { title: title.trim(), position: list.data?.items.length ?? 0 }),
-    onSuccess: () => { setTitle(""); void refresh(); },
+    onSuccess: () => setTitle(""),
+    onSettled: () => refresh(),
   });
   const change = useMutation({
     mutationFn: ({ item, state }: { item: ListItem; state: ListItem["state"] }) =>
@@ -54,17 +57,21 @@ export default function ListDetail() {
   const inspect = useMutation({
     mutationFn: (chosen: File) => postFile<ImportPreview>(`/api/lists/${id}/import/preview`, chosen),
   });
+  // Sem resposta, a importação (atômica) pode ter entrado ou não: a lista é relida para mostrar o que ficou.
   const upload = useMutation({
     mutationFn: (chosen: File) => postFile<ImportResult>(`/api/lists/${id}/import?state=${fileState}`, chosen),
-    onSuccess: () => { setFile(null); void refresh(); },
+    onSuccess: () => setFile(null),
+    onSettled: () => refresh(),
   });
   const undo = useMutation({
     mutationFn: (batch: string) => del(`/api/lists/${id}/import/${batch}`),
-    onSuccess: () => refresh(),
+    onSettled: () => refresh(),
   });
   const resetImport = () => { inspect.reset(); upload.reset(); undo.reset(); };
   const leaveImport = () => { setFile(null); if (fileInput.current) fileInput.current.value = ""; requestAnimationFrame(() => fileInput.current?.focus()); };
-  const importError = [inspect, upload, undo].find((action) => action.isError)?.error;
+  const failed = ([["preview", inspect], ["import", upload], ["undo", undo]] as const).find(([, action]) => action.isError);
+  const importError = failed?.[1].error;
+  const importStep = failed?.[0];
   const remove = useMutation({
     mutationFn: (item: ListItem) => del(`/api/lists/${id}/items/${item.id}?confirm_scope_change=true`),
     // Espera a lista nova antes de fechar a folha: o foco só sai quando o item já sumiu.
@@ -192,25 +199,26 @@ export default function ListDetail() {
             )}
             {importError && (
               <p className="notice notice--attention" role="alert">
-                <Icon name="i-atencao" />{importError instanceof ApiError ? importErrorText(importError.code) : "Não foi possível ler o arquivo. Nada foi gravado."}
+                <Icon name="i-atencao" />{importError instanceof ApiError ? importErrorText(importError.code, importStep, importError.status) : importErrorText(undefined, importStep)}
               </p>
             )}
           </section>
         )}
       </section>
       <Sheet open={removing !== null} title={removing ? `Tirar ${removing.title} da lista?` : "Tirar da lista?"}
-        onClose={() => { setRemoving(null); remove.reset(); }}
+        onClose={() => { session.current += 1; setRemoving(null); if (!remove.isPending) remove.reset(); }} busy={remove.isPending}
         fallbackFocus={nextFocus}
         onSubmit={() => {
           if (!removing) return;
           removedAt.current = data.items.findIndex((item) => item.id === removing.id);
-          remove.mutate(removing, { onSuccess: () => document.getElementById(`${field}-remover`)?.closest("dialog")?.close() });
+          const started = session.current;
+          remove.mutate(removing, { onSuccess: () => { if (started === session.current) document.getElementById(`${field}-remover`)?.closest("dialog")?.close(); } });
         }}>
         <p>{`A lista passa de ${total} para ${Math.max(0, total - 1)} itens, e o percentual muda junto.`}</p>
         {remove.isError && <p className="notice notice--attention" role="alert">{remove.error instanceof ApiError ? remove.error.message : "Não foi possível tirar o item."}</p>}
         <div className="sheet__actions" id={`${field}-remover`}>
-          <Button type="submit" disabled={remove.isPending}>Tirar da lista</Button>
-          <Button variant="ghost" onClick={closeSheet}>Cancelar</Button>
+          <Button type="submit" aria-disabled={remove.isPending || undefined}>Tirar da lista</Button>
+          <Button variant="ghost" aria-disabled={remove.isPending || undefined} onClick={closeSheet}>Cancelar</Button>
         </div>
       </Sheet>
     </>

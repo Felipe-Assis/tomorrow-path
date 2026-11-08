@@ -131,6 +131,55 @@ test("criar hábito pela folha, com foco no título e volta ao botão", async ({
   await expect(page.locator(".habit-row__meta").getByText("3× por semana")).toBeVisible();
 });
 
+test("enquanto o hábito grava, Esc duplo e Cancelar não fecham, e a resposta não fecha a próxima folha", async ({ page }) => {
+  const habits = cenario();
+  await simular(page, habits);
+  let release!: () => void;
+  const answer = new Promise<void>((resolve) => { release = resolve; });
+  let patches = 0;
+  await page.route("**/api/time/habits/1", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    patches++;
+    await answer;
+    const body = route.request().postDataJSON() as { name: string };
+    Object.assign(habits[0], { name: body.name, revision: 2 });
+    return route.fulfill({ json: habits[0] });
+  });
+  await page.goto("/tempo/habitos");
+  await page.getByRole("button", { name: "Editar Caminhada" }).click();
+  const folha = page.getByRole("dialog", { name: "Editar “Caminhada”" });
+  // A frequência nova não vale sempre "a partir de hoje" (hábito futuro, período aberto): o texto diz o que é certo.
+  await expect(folha.getByLabel("Frequência")).toHaveAccessibleDescription("A nova frequência preserva o início do hábito e os períodos já encerrados.");
+  await folha.getByLabel("Nome").fill("Caminhada longa");
+  await folha.getByRole("button", { name: "Salvar hábito" }).click();
+  const salvando = folha.getByRole("button", { name: "Salvando o hábito…" });
+  await expect(salvando).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(folha).toBeVisible();
+  // aria-disabled continua clicável para quem usa o mouse; force passa pela checagem do Playwright.
+  await folha.getByRole("button", { name: "Cancelar" }).click({ force: true });
+  await expect(folha).toBeVisible();
+  await expect(folha.getByLabel("Nome")).toHaveAttribute("readonly", "");
+  await salvando.click({ force: true });
+  expect(patches).toBe(1);
+  // Fechamento fora do controle da folha (navegador sem closedby): a próxima folha fica ocupada até a
+  // gravação anterior terminar, e a resposta atrasada não a fecha.
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>("dialog[open]")!.close());
+  await expect(folha).toBeHidden();
+  await page.getByRole("button", { name: "Editar Leitura antes de dormir" }).click();
+  const outra = page.getByRole("dialog", { name: "Editar “Leitura antes de dormir”" });
+  await expect(outra).toBeVisible();
+  await expect(outra.getByLabel("Nome")).toHaveValue("Leitura antes de dormir");
+  await expect(outra.getByRole("button", { name: "Salvando o hábito…" })).toHaveAttribute("aria-disabled", "true");
+  release();
+  // Atrás da folha modal a página fica inerte: o nome novo é conferido pelo DOM.
+  await expect(page.locator("h3", { hasText: "Caminhada longa" })).toBeVisible();
+  await expect(outra.getByRole("button", { name: "Salvar hábito" })).toBeVisible();
+  await expect(outra).toBeVisible();
+  expect(patches).toBe(1);
+});
+
 test("Esc fecha a folha e devolve o foco a quem abriu", async ({ page }) => {
   await simular(page, cenario());
   await page.goto("/tempo/habitos");

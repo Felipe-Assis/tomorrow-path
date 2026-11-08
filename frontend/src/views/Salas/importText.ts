@@ -45,8 +45,25 @@ const ERRORS: Record<string, string> = {
   list_csv_invalid: "O arquivo tem linhas quebradas. Exporte de novo pelo site.",
   upload_too_large: "O arquivo passa do tamanho permitido. Divida em partes e importe uma de cada vez.",
   upload_empty: "O arquivo está vazio. Escolha o CSV exportado pelo site.",
+  // Desfazer recusado de propósito (409): nada foi apagado, e a pessoa sabe o que fazer.
+  item_linked: "Um item desta importação está ligado a uma meta. Remova o vínculo na meta e desfaça de novo. Os itens continuam na lista.",
 };
 
-export function importErrorText(code: string | undefined): string {
-  return (code && ERRORS[code]) || "Não foi possível ler o arquivo. Nada foi gravado.";
+// Recusa do servidor (4xx) acontece antes de gravar ou apagar: o resultado é certo. Sem resposta ou
+// com erro do servidor, só a prévia garante que nada mudou. A importação grava tudo ou nada, e
+// desfazer de novo só apaga o mesmo lote, então o texto manda conferir e repetir sem medo.
+const REFUSED = {
+  preview: "Não foi possível ler o arquivo. Nada foi gravado.",
+  import: "O servidor recusou a importação. Nada foi gravado.",
+  undo: "O servidor recusou desfazer a importação. Os itens continuam na lista.",
+} as const;
+const UNKNOWN = {
+  preview: "Não foi possível ler o arquivo. Nada foi gravado.",
+  import: "Não foi possível confirmar a importação. Ela pode já ter entrado, confira a lista. Importar de novo não repete o que já veio do mesmo site.",
+  undo: "Não foi possível confirmar se a importação foi desfeita. Confira a lista ou tente de novo. Desfazer de novo não apaga nada além desta importação.",
+} as const;
+
+export function importErrorText(code: string | undefined, step: keyof typeof UNKNOWN = "preview", status = 0): string {
+  if (code && ERRORS[code]) return ERRORS[code];
+  return status >= 400 && status < 500 ? REFUSED[step] : UNKNOWN[step];
 }

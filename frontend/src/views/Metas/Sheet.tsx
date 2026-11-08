@@ -9,10 +9,13 @@ export interface SheetProps {
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   /** Para quem devolver o foco se quem abriu sumiu da tela. */
   fallbackFocus?: () => HTMLElement | null;
+  /** Gravando: Esc não fecha e o envio não repete. `closedby="none"` segura também o segundo Esc,
+   *  que o Chromium entrega sem poder cancelar; quem usa a folha ainda confere a sessão na resposta. */
+  busy?: boolean;
   children: ReactNode;
 }
 
-export default function Sheet({ open, title, onClose, onSubmit, fallbackFocus, children }: SheetProps) {
+export default function Sheet({ open, title, onClose, onSubmit, fallbackFocus, busy, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
@@ -44,8 +47,9 @@ export default function Sheet({ open, title, onClose, onSubmit, fallbackFocus, c
   }
 
   return (
-    <dialog ref={dialog} className="sheet-dialog goal-sheet" aria-labelledby={`${id}-t`} onClose={handleClose}>
-      <form className="sheet" noValidate onSubmit={(event) => { event.preventDefault(); onSubmit?.(event); }}>
+    <dialog ref={dialog} className="sheet-dialog goal-sheet" aria-labelledby={`${id}-t`} onClose={handleClose}
+      closedby={busy ? "none" : undefined} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+      <form className="sheet" noValidate aria-busy={busy || undefined} onSubmit={(event) => { event.preventDefault(); if (!busy) onSubmit?.(event); }}>
         <span className="sheet__handle" aria-hidden="true" />
         <h2 className="sheet__title" id={`${id}-t`} ref={heading} tabIndex={-1}>{title}</h2>
         {children}
@@ -54,6 +58,8 @@ export default function Sheet({ open, title, onClose, onSubmit, fallbackFocus, c
   );
 }
 
+/** "Cancelar" com `aria-disabled` continua focável, mas não fecha enquanto grava. */
 export function closeSheet(event: { currentTarget: Element }) {
+  if (event.currentTarget.getAttribute("aria-disabled") === "true") return;
   event.currentTarget.closest("dialog")?.close();
 }

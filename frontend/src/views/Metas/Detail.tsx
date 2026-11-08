@@ -367,30 +367,35 @@ function Progress({ open, goal, onClose }: { open: boolean; goal: Goal; onClose:
   const client = useQueryClient();
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
+  // Cada fechamento encerra a sessão: a resposta atrasada não fecha a folha aberta de novo.
+  const session = useRef(0);
   const save = useMutation({
-    mutationFn: (amount: string) => postJson(`/api/goals/${goal.id}/progress`, {
+    mutationFn: ({ amount }: { amount: string; session: number }) => postJson(`/api/goals/${goal.id}/progress`, {
       observed_at: new Date().toISOString(), value: amount, unit: goal.unit, source: "manual", quality: "measured",
       source_key: `manual-${crypto.randomUUID()}`,
     }),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: goalKeys.all }); document.getElementById(`progress-${goal.id}`)?.closest("dialog")?.close(); },
+    onSuccess: (_saved, variables) => {
+      void client.invalidateQueries({ queryKey: goalKeys.all });
+      if (variables.session === session.current) document.getElementById(`progress-${goal.id}`)?.closest("dialog")?.close();
+    },
   });
   return (
-    <Sheet open={open} title="Registrar o progresso" onClose={() => { onClose(); setValue(""); setInvalid(false); save.reset(); }} onSubmit={() => {
+    <Sheet open={open} title="Registrar o progresso" onClose={() => { session.current += 1; onClose(); setValue(""); setInvalid(false); if (!save.isPending) save.reset(); }} busy={save.isPending} onSubmit={() => {
       const parsed = parseNumber(value, goal.unit);
       if (!parsed || Number(parsed) > Number(goal.target)) { setInvalid(true); return; }
-      save.mutate(parsed);
+      save.mutate({ amount: parsed, session: session.current });
     }}>
       <div className="field">
         <label className="field__label" htmlFor={`progress-${goal.id}`}>{goal.unit === "BRL" ? "Quanto tem hoje (R$)" : "Quanto já fez até hoje"}</label>
-        <input id={`progress-${goal.id}`} className="field__control" inputMode="decimal" value={value} autoComplete="off"
+        <input id={`progress-${goal.id}`} className="field__control" inputMode="decimal" value={value} autoComplete="off" readOnly={save.isPending}
           aria-invalid={invalid || undefined} aria-describedby={invalid ? `progress-${goal.id}-erro` : undefined}
           onChange={(event) => { setValue(event.target.value); setInvalid(false); }} />
         {invalid && <p className="field__error" id={`progress-${goal.id}-erro`}><Icon name="i-erro" />Escreva um número até {amountText(goal.target, goal.unit)}.</p>}
       </div>
       {save.isError && <p className="notice notice--attention" role="alert">Não foi possível registrar. Tente de novo.</p>}
       <div className="sheet__actions">
-        <Button variant="primary" type="submit" disabled={save.isPending}>Registrar</Button>
-        <Button variant="ghost" onClick={closeSheet}>Cancelar</Button>
+        <Button variant="primary" type="submit" aria-disabled={save.isPending || undefined}>{save.isPending ? "Registrando…" : "Registrar"}</Button>
+        <Button variant="ghost" aria-disabled={save.isPending || undefined} onClick={closeSheet}>Cancelar</Button>
       </div>
     </Sheet>
   );

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { displayInput, inputError, parseDateInput, parseMonthInput } from "./parse";
 import "./FormInput.css";
 
-export default function FormInput({ id, label, kind, value, onChange, disabled, error, describedBy }: {
+export default function FormInput({ id, label, kind, value, onChange, disabled, error, describedBy, optional = false }: {
   id: string; label: string; kind: "month" | "date"; value: string; onChange: (value: string) => void;
   disabled?: boolean; error?: string; describedBy?: string;
+  /** Campo que pode ficar vazio (prazo da meta): sair dele vazio não é erro. */
+  optional?: boolean;
 }) {
   const [text, setText] = useState(() => displayInput(value, kind));
   const [touched, setTouched] = useState(false);
@@ -13,7 +15,7 @@ export default function FormInput({ id, label, kind, value, onChange, disabled, 
     if (value !== emitted.current) { emitted.current = value; setText(displayInput(value, kind)); setTouched(false); }
   }, [value, kind]);
   const valid = kind === "month" ? parseMonthInput(text) : parseDateInput(text);
-  const message = error || (touched && !valid ? inputError(kind) : "");
+  const message = error || (touched && !valid && !(optional && !text.trim()) ? inputError(kind) : "");
   function change(next: string) { emitted.current = next; setText(next); onChange(next); }
   return <div className="field">
     <label className="field__label" htmlFor={id}>{label}</label>

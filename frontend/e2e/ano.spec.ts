@@ -184,9 +184,12 @@ test("Dias: contas fixas na manchete, camadas e consulta de um dia", async ({ pa
   await expect(page.locator(".ano-heat__note")).toContainText("cinco faixas");
   await page.getByRole("button", { name: "Agenda" }).click();
   await expect(page).toHaveURL(/camada=agenda/);
-  await expect(page.locator(".ano-heat__note")).toContainText("quando o Google Agenda estiver conectado");
+  // A camada não vem do Google (decisão 47): o texto não promete que conectar resolve.
+  await expect(page.locator(".ano-heat__note")).toContainText("A agenda ainda não entra na visão do ano.");
+  await expect(page.locator(".ano-heat__note")).not.toContainText(/quando|estiver conectado em Ajustes/);
+  await expect(page.locator(".ano-heat__legend")).not.toContainText(/pouco|muito/);
   await page.getByRole("button", { name: "Tudo" }).click();
-  await expect(page.locator(".ano-heat__note")).not.toContainText(/nota|produtividade/);
+  await expect(page.locator(".ano-heat__note")).not.toContainText(/nota|produtividade|até ser conectada/);
   // Revisão de tela M5: a escala da Noite é invertida, então a nota não fala em "escuro".
   await expect(page.locator(".ano-heat__note")).toContainText("Quanto mais forte a cor, mais cheio o dia.");
   await expect(page.locator(".ano-heat__note")).not.toContainText(/escur|clar/);

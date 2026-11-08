@@ -109,16 +109,18 @@ function NewList({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [domain, setDomain] = useState<Domain>("filme");
   const [invalid, setInvalid] = useState(false);
+  // Cada fechamento encerra a sessão: a resposta atrasada não fecha a folha aberta de novo.
+  const session = useRef(0);
   const save = useMutation({
-    mutationFn: () => postJson<FiniteList>("/api/lists", { title: title.trim(), domain }),
-    onSuccess: () => {
+    mutationFn: (_session: number) => postJson<FiniteList>("/api/lists", { title: title.trim(), domain }),
+    onSuccess: (_list, started) => {
       void client.invalidateQueries({ queryKey: listKeys.all });
-      document.getElementById(`${id}-titulo`)?.closest("dialog")?.close();
+      if (started === session.current) document.getElementById(`${id}-titulo`)?.closest("dialog")?.close();
     },
   });
   return (
-    <Sheet open={open} title="Nova lista" onClose={() => { onClose(); setTitle(""); setInvalid(false); save.reset(); }}
-      onSubmit={() => { if (!title.trim()) { setInvalid(true); return; } save.mutate(); }}>
+    <Sheet open={open} title="Nova lista" onClose={() => { session.current += 1; onClose(); setTitle(""); setInvalid(false); if (!save.isPending) save.reset(); }} busy={save.isPending}
+      onSubmit={() => { if (!title.trim()) { setInvalid(true); return; } save.mutate(session.current); }}>
       <div className="field">
         <label className="field__label" htmlFor={`${id}-titulo`}>Nome da lista</label>
         <input id={`${id}-titulo`} className="field__control" value={title} maxLength={500} autoComplete="off"
@@ -134,8 +136,8 @@ function NewList({ open, onClose }: { open: boolean; onClose: () => void }) {
       </div>
       {save.isError && <p className="notice notice--attention" role="alert">{save.error instanceof ApiError ? save.error.message : "Não foi possível criar a lista."}</p>}
       <div className="sheet__actions">
-        <Button type="submit" disabled={save.isPending}>Criar a lista</Button>
-        <Button variant="ghost" onClick={closeSheet}>Cancelar</Button>
+        <Button type="submit" aria-disabled={save.isPending || undefined}>Criar a lista</Button>
+        <Button variant="ghost" aria-disabled={save.isPending || undefined} onClick={closeSheet}>Cancelar</Button>
       </div>
     </Sheet>
   );

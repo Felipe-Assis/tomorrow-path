@@ -240,7 +240,15 @@ test("o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarr
   await page.goto("/ajustes");
   const atalho = page.getByRole("button", { name: "Atalho de uma tecla" });
   await expect(atalho).toHaveAttribute("aria-pressed", "true");
+  // aria-keyshortcuts segue a preferência; "[" só a partir de 720 px, onde a tecla funciona.
+  const anunciados = page.locator(".app-nav [aria-keyshortcuts], .nav-reveal[aria-keyshortcuts]");
+  await expect(page.locator('.app-nav__list a[href="/hoje"]')).toHaveAttribute("aria-keyshortcuts", "1");
+  if (info.project.name === "celular") {
+    await expect(page.locator(".app-nav__collapse")).not.toHaveAttribute("aria-keyshortcuts", /.*/);
+    await expect(page.locator(".nav-reveal")).not.toHaveAttribute("aria-keyshortcuts", /.*/);
+  } else await expect(page.locator(".app-nav__collapse")).toHaveAttribute("aria-keyshortcuts", "[");
   await atalho.click();
+  await expect(anunciados).toHaveCount(0);
   await expect(atalho).toHaveAttribute("aria-pressed", "false");
   await expect(atalho).toHaveText("Atalho de uma tecla: desligado");
   await expect(page.locator("html")).toHaveAttribute("data-keys", "off");
@@ -250,8 +258,10 @@ test("o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarr
   await page.keyboard.press("1");
   await expect(page).toHaveURL(/\/ajustes$/);
   if (info.project.name !== "celular") await expect(page.locator(".app-nav__kbd").first()).toBeHidden();
+  await expect(anunciados).toHaveCount(0);
   await page.getByRole("button", { name: "Atalho de uma tecla" }).click();
   await expect(page.locator("html")).not.toHaveAttribute("data-keys", "off");
+  await expect(page.locator('.app-nav__list a[href="/hoje"]')).toHaveAttribute("aria-keyshortcuts", "1");
   await page.keyboard.press("1");
   await expect(page).toHaveURL(/\/hoje$/);
 });

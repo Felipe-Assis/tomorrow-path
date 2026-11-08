@@ -22,6 +22,9 @@ export default function HabitDialog({ open, habit, onClose }: HabitDialogProps) 
   const opener = useRef<Element | null>(null);
   const id = useId();
   const save = useSaveHabit();
+  const busy = save.isPending;
+  // Cada abertura é uma sessão; a resposta atrasada de outra não fecha a folha de agora.
+  const session = useRef(0);
   const [name, setName] = useState("");
   const [trigger, setTrigger] = useState("");
   const [minimum, setMinimum] = useState("");
@@ -32,13 +35,15 @@ export default function HabitDialog({ open, habit, onClose }: HabitDialogProps) 
     const element = dialog.current;
     if (!element) return;
     if (open && !element.open) {
+      session.current += 1;
       opener.current = document.activeElement;
       setName(habit?.name ?? "");
       setTrigger(habit?.trigger ?? "");
       setMinimum(habit?.minimum ?? "");
       setFrequency(habit ? `${habit.frequency_n}/${habit.frequency_days}` : "1/1");
       setNameError(false);
-      save.reset();
+      // Uma gravação ainda em curso continua valendo: a folha reaberta fica ocupada até ela terminar.
+      if (!save.isPending) save.reset();
       element.showModal();
       title.current?.focus();
     } else if (!open && element.open) {
@@ -60,23 +65,30 @@ export default function HabitDialog({ open, habit, onClose }: HabitDialogProps) 
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     if (!name.trim()) {
       setNameError(true);
       return;
     }
     const [n, d] = frequency.split("/").map(Number);
     const fields = { name: name.trim(), trigger: trigger.trim() || null, minimum: minimum.trim() || null, frequency_n: n, frequency_days: d };
+    const mine = session.current;
     save.mutate(
       habit ? { id: habit.id, body: { expected_revision: habit.revision, ...fields } } : { body: fields },
-      { onSuccess: () => dialog.current?.close() },
+      { onSuccess: () => { if (mine === session.current) dialog.current?.close(); } },
     );
+  }
+
+  function cancel() {
+    if (!busy) dialog.current?.close();
   }
 
   const serverError = save.error instanceof ApiError ? save.error.message : save.error ? "Não deu para salvar o hábito." : null;
 
   return (
-    <dialog ref={dialog} className="sheet-dialog habit-dialog" aria-labelledby={`${id}-t`} onClose={handleClose}>
-      <form className="sheet" onSubmit={submit} noValidate>
+    <dialog ref={dialog} className="sheet-dialog habit-dialog" aria-labelledby={`${id}-t`} onClose={handleClose}
+      closedby={busy ? "none" : undefined} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+      <form className="sheet" onSubmit={submit} noValidate aria-busy={busy || undefined}>
         <span className="sheet__handle" aria-hidden="true" />
         <h2 className="sheet__title" id={`${id}-t`} ref={title} tabIndex={-1}>
           {habit ? `Editar “${habit.name}”` : "Novo hábito"}
@@ -84,7 +96,7 @@ export default function HabitDialog({ open, habit, onClose }: HabitDialogProps) 
         <div className="field">
           <label className="field__label" htmlFor={`${id}-nome`}>Nome</label>
           <input
-            id={`${id}-nome`} className="field__control" value={name} maxLength={120} autoComplete="off"
+            id={`${id}-nome`} className="field__control" value={name} maxLength={120} autoComplete="off" readOnly={busy}
             aria-invalid={nameError || undefined} aria-describedby={nameError ? `${id}-nome-erro` : undefined}
             onChange={(event) => { setName(event.target.value); setNameError(false); }}
           />
@@ -94,19 +106,19 @@ export default function HabitDialog({ open, habit, onClose }: HabitDialogProps) 
         </div>
         <div className="field">
           <label className="field__label" htmlFor={`${id}-gatilho`}>Gatilho</label>
-          <input id={`${id}-gatilho`} className="field__control" value={trigger} maxLength={120} autoComplete="off"
+          <input id={`${id}-gatilho`} className="field__control" value={trigger} maxLength={120} autoComplete="off" readOnly={busy}
             aria-describedby={`${id}-gatilho-dica`} onChange={(event) => setTrigger(event.target.value)} />
           <p className="field__hint" id={`${id}-gatilho-dica`}>O que vem logo antes, como “depois do café”.</p>
         </div>
         <div className="field">
           <label className="field__label" htmlFor={`${id}-minimo`}>Versão mínima</label>
-          <input id={`${id}-minimo`} className="field__control" value={minimum} maxLength={120} autoComplete="off"
+          <input id={`${id}-minimo`} className="field__control" value={minimum} maxLength={120} autoComplete="off" readOnly={busy}
             aria-describedby={`${id}-minimo-dica`} onChange={(event) => setMinimum(event.target.value)} />
           <p className="field__hint" id={`${id}-minimo-dica`}>O pouco que ainda conta num dia corrido, como “10 min”.</p>
         </div>
         <div className="field">
           <label className="field__label" htmlFor={`${id}-freq`}>Frequência</label>
-          <select id={`${id}-freq`} className="field__control" value={frequency}
+          <select id={`${id}-freq`} className="field__control" value={frequency} disabled={busy}
             aria-describedby={habit ? `${id}-freq-dica` : undefined} onChange={(event) => setFrequency(event.target.value)}>
             {options.map((value) => {
               const [n, d] = value.split("/").map(Number);
@@ -116,16 +128,16 @@ export default function HabitDialog({ open, habit, onClose }: HabitDialogProps) 
           </select>
           {habit && (
             <p className="field__hint" id={`${id}-freq-dica`}>
-              A frequência nova vale a partir de hoje. Os dias anteriores continuam como estavam.
+              A nova frequência preserva o início do hábito e os períodos já encerrados.
             </p>
           )}
         </div>
         {serverError && <p className="notice notice--attention" role="alert">{serverError}</p>}
         <div className="sheet__actions">
-          <Button variant="primary" type="submit" disabled={save.isPending}>
-            {habit ? "Salvar hábito" : "Criar hábito"}
+          <Button variant="primary" type="submit" aria-disabled={busy || undefined}>
+            {busy ? "Salvando o hábito…" : habit ? "Salvar hábito" : "Criar hábito"}
           </Button>
-          <Button variant="ghost" onClick={() => dialog.current?.close()}>Cancelar</Button>
+          <Button variant="ghost" aria-disabled={busy || undefined} onClick={cancel}>Cancelar</Button>
         </div>
       </form>
     </dialog>

@@ -503,3 +503,158 @@ test("o grupo de uma área arquivada diz que ela está arquivada", async ({ page
   await page.getByRole("heading", { level: 2, name: "Estudo (arquivada)" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("metas-area-arquivada.png") });
 });
+
+// Rodada 08/11 (revisão de produto, achados 5, 6 e 9): a área criada não se repete, a folha não
+// fecha nem muda enquanto grava, e os limites da API aparecem no campo.
+async function newGoalRoutes(page: Page, state: Awaited<ReturnType<typeof mockGoals>>, goalReply: (attempt: number) => Promise<"fail" | "ok">) {
+  const posts = { areas: [] as Record<string, unknown>[], goals: [] as Record<string, unknown>[] };
+  const list = [...areas];
+  await page.route("**/api/goals/areas", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: list });
+    const body = route.request().postDataJSON() as { name: string };
+    posts.areas.push(body);
+    const created = { id: 40 + posts.areas.length, name: body.name, position: list.length, archived: false, revision: 1 };
+    list.push(created);
+    return route.fulfill({ status: 201, json: created });
+  });
+  await page.route("**/api/goals", async (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: state.goals });
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    posts.goals.push(body);
+    if (await goalReply(posts.goals.length) === "fail") return route.fulfill({ status: 500, json: { code: "internal_error", message: "O servidor não conseguiu salvar." } });
+    const goal = { ...base, ...body, id: 90, revision: 1 } as unknown as ReturnType<typeof goals>[number];
+    state.goals.push(goal);
+    return route.fulfill({ status: 201, json: goal });
+  });
+  return posts;
+}
+
+async function fillNewGoal(page: Page, area?: string) {
+  await page.getByRole("button", { name: "Nova meta", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Nova meta" });
+  if (area) {
+    await sheet.getByLabel("Área da vida").selectOption({ label: "Nova área…" });
+    await sheet.getByLabel("Nome da área").fill(area);
+  }
+  await sheet.getByLabel("Meta", { exact: true }).fill("Visitar 3 museus");
+  await sheet.getByLabel("Chegar a").fill("3");
+  await sheet.getByLabel("Horas por semana").fill("0");
+  return sheet;
+}
+
+faultTest("revisão: meta que falha depois de criar a área reaproveita a área na nova tentativa", async ({ page, context, baseURL }) => {
+  const unexpected: string[] = [];
+  page.on("pageerror", (error) => unexpected.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error" && !/Failed to load resource:.*500/.test(message.text())) unexpected.push(message.text()); });
+  await context.route("**/*", (route) => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
+  const state = await mockGoals(page);
+  const posts = await newGoalRoutes(page, state, async (attempt) => attempt === 1 ? "fail" : "ok");
+  await page.goto("/metas");
+  const sheet = await fillNewGoal(page, "Viagens");
+  await sheet.getByRole("button", { name: "Criar a meta" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("O servidor não conseguiu salvar.");
+  // A área já existe: a folha passa a mostrá-la escolhida, sem o campo de nome.
+  await expect(sheet.getByLabel("Área da vida")).toHaveValue("41");
+  await expect(sheet.getByLabel("Área da vida").locator("option:checked")).toHaveText("Viagens");
+  await expect(sheet.getByLabel("Nome da área")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Criar a meta" }).click();
+  await expect(sheet).toBeHidden();
+  expect(posts.areas).toEqual([{ name: "Viagens", position: 3 }]);
+  expect(posts.goals.map((body) => body.area_id)).toEqual([41, 41]);
+  expect(unexpected).toEqual([]);
+});
+
+test("revisão: enquanto grava, Esc duplo, Cancelar e digitação não mudam a folha, e a resposta não fecha a próxima", async ({ page }) => {
+  const state = await mockGoals(page);
+  let release!: () => void;
+  const answer = new Promise<void>((resolve) => { release = resolve; });
+  const posts = await newGoalRoutes(page, state, async () => { await answer; return "ok"; });
+  await page.goto("/metas");
+  const sheet = await fillNewGoal(page);
+  const create = sheet.getByRole("button", { name: "Criar a meta" });
+  await create.click();
+  const saving = sheet.getByRole("button", { name: "Salvando a meta…" });
+  await expect(saving).toHaveAttribute("aria-disabled", "true");
+  // O segundo Esc chega ao Chromium sem poder ser cancelado; closedby="none" segura os dois.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeVisible();
+  // aria-disabled continua clicável para quem usa o mouse; force passa pela checagem do Playwright.
+  await sheet.getByRole("button", { name: "Cancelar" }).click({ force: true });
+  await expect(sheet).toBeVisible();
+  await saving.click({ force: true });
+  const title = sheet.getByLabel("Meta", { exact: true });
+  await expect(title).toHaveAttribute("readonly", "");
+  await title.press("End");
+  await page.keyboard.type(" e mais");
+  await expect(title).toHaveValue("Visitar 3 museus");
+  expect(posts.goals).toHaveLength(1);
+  // Fechamento fora do controle da folha (navegador sem closedby): a folha reaberta começa limpa,
+  // continua ocupada pela gravação anterior e a resposta atrasada não a fecha.
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>("dialog[open]")!.close());
+  await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: "Nova meta", exact: true }).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel("Meta", { exact: true })).toHaveValue("");
+  await expect(sheet.getByRole("button", { name: "Salvando a meta…" })).toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect(sheet.getByRole("button", { name: "Criar a meta" })).toBeVisible();
+  await expect(sheet).toBeVisible();
+  expect(posts.goals).toHaveLength(1);
+  // Atrás da folha modal a página fica inerte: a linha nova é conferida pelo DOM, não pela árvore acessível.
+  await expect(page.locator(".goal-row").filter({ hasText: "Visitar 3 museus" })).toHaveCount(1);
+});
+
+test("revisão: prazo opcional vazio não vira erro ao sair do campo e vai como nulo", async ({ page }) => {
+  const state = await mockGoals(page);
+  const posts = await newGoalRoutes(page, state, async () => "ok");
+  await page.goto("/metas");
+  const sheet = await fillNewGoal(page);
+  const due = sheet.getByLabel("Prazo");
+  await due.click();
+  await due.press("Tab");
+  await expect(due).not.toHaveAttribute("aria-invalid", "true");
+  await expect(sheet.getByText("Informe uma data válida")).toHaveCount(0);
+  // Texto que não é data continua com erro no campo; apagar volta a ser "sem prazo".
+  await due.fill("32/01/2027");
+  await due.press("Tab");
+  await expect(due).toHaveAttribute("aria-invalid", "true");
+  await due.fill("");
+  await due.press("Tab");
+  await expect(due).not.toHaveAttribute("aria-invalid", "true");
+  await sheet.getByRole("button", { name: "Criar a meta" }).click();
+  await expect(sheet).toBeHidden();
+  expect(posts.goals).toEqual([expect.objectContaining({ due_date: null, title: "Visitar 3 museus" })]);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`revisão: casas demais e prazo antes do início aparecem no campo (${theme})`, async ({ page }, info) => {
+    const state = await mockGoals(page, theme);
+    await page.goto("/metas/5");
+    await page.getByRole("button", { name: "Mudar a meta" }).click();
+    const sheet = page.getByRole("dialog", { name: "Mudar a meta" });
+    // O prazo aparece e é digitado em dia/mês/ano (FormInput), como os outros campos de data.
+    await expect(sheet.getByLabel("Prazo")).toHaveValue("31/03/2027");
+    await sheet.getByLabel("Chegar a").fill("30,1234567");
+    await sheet.getByLabel("Prazo").fill("31/05/2026");
+    await sheet.getByRole("button", { name: "Salvar a meta" }).click();
+    await expect(sheet.getByRole("alert").filter({ hasText: "Confira os campos indicados" })).toBeFocused();
+    await expect(sheet.getByLabel("Chegar a")).toHaveAttribute("aria-invalid", "true");
+    await expect(sheet.getByLabel("Chegar a")).toHaveAccessibleDescription(/Use até 6 casas depois da vírgula\./);
+    await expect(sheet.getByLabel("Prazo")).toHaveAccessibleDescription(/O prazo não pode ser antes do início da meta \(01\/06\/2026\)\./);
+    expect(state.patches).toEqual([]);
+    expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations.filter((item) => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`meta-erros-${theme}.png`), fullPage: true });
+    await sheet.getByLabel("Chegar a").fill("30,123456");
+    await sheet.getByLabel("Prazo").fill("31/02/2027");
+    await sheet.getByRole("button", { name: "Salvar a meta" }).click();
+    await expect(sheet.getByLabel("Prazo")).toHaveAccessibleDescription(/Informe uma data válida no formato dia\/mês\/ano/);
+    expect(state.patches).toEqual([]);
+    // ISO também vale, e a API recebe ISO.
+    await sheet.getByLabel("Prazo").fill("2026-06-01");
+    await sheet.getByRole("button", { name: "Salvar a meta" }).click();
+    await expect(sheet).toBeHidden();
+    expect(state.patches).toEqual([expect.objectContaining({ id: 5, target: "30.123456", due_date: "2026-06-01" })]);
+  });
+}

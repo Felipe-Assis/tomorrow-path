@@ -1,6 +1,6 @@
 // Ano › Dias (draft ano-dias.html; DD "Ano › Dias"; decisão 18): uma célula por dia. A escala de gastos
 // tem o zero separado e cinco faixas fixas; "Tudo" é a média das camadas com dado, não uma nota.
-// Sem o Google Agenda, a camada Agenda não tem dado e diz isso (decisão 47).
+// A camada Agenda ainda não tem dado, nem com o Google Agenda conectado, e diz isso (decisão 47).
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
@@ -17,11 +17,11 @@ const LAYERS: { key: Layer; label: string; icon: IconName | null }[] = [
 
 const NOTES: Record<Layer, string> = {
   gastos: "Saídas revisadas por dia em cinco faixas: menos de R$ 100, R$ 250, R$ 500, R$ 1.000 e a partir de R$ 1.000.",
-  agenda: "A agenda entra aqui quando o Google Agenda estiver conectado em Ajustes. Por enquanto, nenhum dia tem esse dado.",
+  agenda: "A agenda ainda não entra na visão do ano. Nenhum dia tem esse dado, mesmo com o Google Agenda conectado.",
   feito: "Tarefas registradas como feitas em cada dia.",
   habitos: "Quantidade de hábitos registrados em cada dia.",
   // Sem "escuro" ou "claro": na Noite a escala inverte e o dia cheio é o mais claro.
-  tudo: "Quanto mais forte a cor, mais cheio o dia. Junta gastos, feito e hábitos. A agenda fica de fora até ser conectada.",
+  tudo: "Quanto mais forte a cor, mais cheio o dia. Junta gastos, feito e hábitos. A agenda fica de fora.",
 };
 
 const WEEKDAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -81,7 +81,8 @@ export function Days({ view }: { view: YearView }) {
         ))}
       </div>
       <p className="ano-heat__legend" aria-hidden="true">
-        <span>pouco</span><span className="ano-heat__steps"><i /><i /><i /><i /><i /></span><span>muito</span>
+        {/* A Agenda não tem dado (decisão 47): sem escala de pouco a muito que nada usa. */}
+        {layer !== "agenda" && <><span>pouco</span><span className="ano-heat__steps"><i /><i /><i /><i /><i /></span><span>muito</span></>}
         <span><i className="ano-key ano-key--none" />sem registro ou zero</span>
         <span><i className="ano-key ano-key--future" />ainda não chegou</span>
         <span><i className="ano-key ano-key--today" />hoje</span>

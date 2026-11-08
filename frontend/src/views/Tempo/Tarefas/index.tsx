@@ -97,6 +97,11 @@ export default function TasksView() {
     setParams(next);
   }
 
+  function clearFilters() {
+    setParams({});
+    requestAnimationFrame(() => document.getElementById("task-state")?.focus());
+  }
+
   async function changeState(task: Task, state: Task["state"]) {
     if (busy) return;
     setBusy(true); setError("");
@@ -149,8 +154,12 @@ export default function TasksView() {
       {query.isError && <ErrorState title={query.data ? "Os dados podem estar desatualizados" : "Não foi possível carregar as tarefas"} onRetry={() => void query.refetch()}>Tente de novo para atualizar as tarefas.</ErrorState>}
       {error && <p role="alert">{error}</p>}
       {undo && <div className="tasks__notice"><span role="status">Tarefa {states[undo.after.state].toLowerCase()}.</span><Button ref={undoButton} disabled={busy} onClick={() => void undoState()}>Desfazer</Button></div>}
-      {query.data?.items.length === 0 && <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa ainda"
-        action={{ label: "Anotar tarefa", onClick: () => document.dispatchEvent(new CustomEvent("tp:anotar")) }}>As tarefas anotadas no PC ou no celular aparecem aqui.</EmptyState>}
+      {query.data?.items.length === 0 && (queryString
+        // Com filtro, a lista vazia não quer dizer que não há tarefas; limpar devolve o foco ao filtro.
+        ? <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa com esses filtros"
+          action={{ label: "Ver todas as tarefas", onClick: clearFilters }}>Nenhuma tarefa combina com o estado ou as datas escolhidas. As outras continuam na lista.</EmptyState>
+        : <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa ainda"
+          action={{ label: "Anotar tarefa", onClick: () => document.dispatchEvent(new CustomEvent("tp:anotar")) }}>As tarefas anotadas no PC ou no celular aparecem aqui.</EmptyState>)}
       {query.data && query.data.items.length > 0 && <ul className="tasks__list">
         {query.data.items.map((task) => <li key={task.id} className="tasks__item" id={`task-${task.id}`} tabIndex={-1}>
           <div className="tasks__summary"><h2>{task.title}</h2><span className="tasks__state"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d={task.state === "feita" ? "m7 12 3 3 7-7" : task.state === "largada" ? "M9 8v8M15 8v8" : "M12 7v5l3 2"} /></svg>{states[task.state]}</span></div>

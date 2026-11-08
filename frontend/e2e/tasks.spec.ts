@@ -581,3 +581,23 @@ for (const theme of ["light", "dark"]) {
     await page.screenshot({ path: info.outputPath(`c3-lista-${theme}.png`) });
   });
 }
+
+test("filtro sem resultado diz que há filtro e limpa de volta ao Estado", async ({ page }, info) => {
+  // Lista simulada: com filtro vem vazia, sem filtro vem uma tarefa. O banco do e2e é compartilhado.
+  const task = { id: 901, title: "Comprar pilhas", state: "aberta", planned_on: null, due_on: null, estimate_min: null, actual_min: null, area_id: null, source: "manual", revision: 1 };
+  await page.route(/\/api\/time\/tasks\?/, (route) => {
+    const filtered = new URL(route.request().url()).searchParams.has("state");
+    return route.fulfill({ json: { items: filtered ? [] : [task], total: filtered ? 0 : 1, limit: 50, offset: 0 } });
+  });
+  await page.goto("/tempo/tarefas?state=largada");
+  const empty = page.locator(".empty-state");
+  await expect(empty.getByRole("heading", { name: "Nenhuma tarefa com esses filtros" })).toBeVisible();
+  await expect(empty).toContainText("Nenhuma tarefa combina com o estado ou as datas escolhidas.");
+  await expect(page.getByRole("heading", { name: "Nenhuma tarefa ainda" })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations.filter((item) => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
+  await page.screenshot({ path: info.outputPath("tarefas-filtro-vazio.png"), fullPage: true });
+  await empty.getByRole("button", { name: "Ver todas as tarefas" }).click();
+  await expect(page).toHaveURL(/\/tempo\/tarefas$/);
+  await expect(page.getByRole("heading", { name: "Comprar pilhas" })).toBeVisible();
+  await expect(page.getByLabel("Estado", { exact: true })).toBeFocused();
+});

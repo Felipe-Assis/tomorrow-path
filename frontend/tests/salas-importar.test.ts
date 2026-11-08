@@ -35,3 +35,20 @@ test("erro: o que houve e o que fazer, uma mensagem por código", () => {
   expect(importErrorText("list_csv_invalid")).toBe("O arquivo tem linhas quebradas. Exporte de novo pelo site.");
   expect(importErrorText(undefined)).toBe("Não foi possível ler o arquivo. Nada foi gravado.");
 });
+
+test("erro sem código: só a recusa do servidor ou a leitura afirmam o resultado", () => {
+  expect(importErrorText(undefined, "preview")).toBe("Não foi possível ler o arquivo. Nada foi gravado.");
+  // Sem resposta ou com erro do servidor: importar ou desfazer pode ter acontecido, o texto manda conferir.
+  expect(importErrorText("network", "import")).toBe("Não foi possível confirmar a importação. Ela pode já ter entrado, confira a lista. Importar de novo não repete o que já veio do mesmo site.");
+  expect(importErrorText("http_500", "undo", 500)).toBe("Não foi possível confirmar se a importação foi desfeita. Confira a lista ou tente de novo. Desfazer de novo não apaga nada além desta importação.");
+  for (const step of ["import", "undo"] as const) {
+    expect(importErrorText("network", step, 0)).not.toMatch(/Nada foi gravado|continuam na lista/);
+    expect(importErrorText("internal_error", step, 503)).not.toMatch(/Nada foi gravado|continuam na lista/);
+  }
+  // A recusa (4xx) é certa: o servidor não gravou nem apagou.
+  expect(importErrorText("item_linked", "undo", 409)).toBe("Um item desta importação está ligado a uma meta. Remova o vínculo na meta e desfaça de novo. Os itens continuam na lista.");
+  expect(importErrorText("not_found", "undo", 404)).toBe("O servidor recusou desfazer a importação. Os itens continuam na lista.");
+  expect(importErrorText("validation_error", "import", 422)).toBe("O servidor recusou a importação. Nada foi gravado.");
+  // O arquivo recusado antes de gravar mantém a mensagem do código.
+  expect(importErrorText("list_too_large", "import", 400)).toBe("O arquivo passa de 5.000 linhas. Divida em partes e importe uma de cada vez.");
+});
