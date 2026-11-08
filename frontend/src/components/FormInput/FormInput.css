@@ -1,2 +1,15 @@
-/* Reserva a mensagem para o botão não sair debaixo do ponteiro ao validar no blur. */
-.form-input-feedback { min-block-size: 3lh; }
+/* Dica e erro dividem a mesma célula. O ::after invisível tem o texto do erro do próprio campo, com o
+   recuo do ícone: a célula já mede o que o erro vai ocupar nessa largura, sem linhas vazias fixas. */
+.form-input-feedback {
+  display: grid;
+}
+.form-input-feedback > *,
+.form-input-feedback::after {
+  grid-area: 1 / 1;
+}
+.form-input-feedback::after {
+  content: attr(data-room);
+  visibility: hidden;
+  font-size: var(--step--1);
+  padding-inline-start: calc(1.25em + var(--space-1));
+}

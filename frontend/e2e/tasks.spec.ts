@@ -601,3 +601,37 @@ test("filtro sem resultado diz que há filtro e limpa de volta ao Estado", async
   await expect(page.getByRole("heading", { name: "Comprar pilhas" })).toBeVisible();
   await expect(page.getByLabel("Estado", { exact: true })).toBeFocused();
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`página depois do fim não fala em filtro e volta à primeira (${theme})`, async ({ page }, info) => {
+    await page.route("**/api/settings", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), theme } });
+    });
+    // Lista simulada com 3 tarefas: offset além do fim vem vazio, como a API responde.
+    const task = { id: 902, title: "Trocar a lâmpada", state: "aberta", planned_on: null, due_on: null, estimate_min: null, actual_min: null, area_id: null, source: "manual", revision: 1 };
+    await page.route(/\/api\/time\/tasks\?/, (route) => {
+      const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+      return route.fulfill({ json: { items: offset ? [] : [task], total: 3, limit: 50, offset } });
+    });
+    await page.goto("/tempo/tarefas?offset=50");
+    const empty = page.locator(".empty-state");
+    await expect(empty.getByRole("heading", { name: "Esta página fica depois do fim da lista" })).toBeVisible();
+    await expect(empty).toContainText("As 3 tarefas estão nas páginas anteriores.");
+    await expect(page.getByRole("heading", { name: /Nenhuma tarefa/ })).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    expect((await new AxeBuilder({ page }).analyze()).violations.filter((item) => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`tarefas-pagina-alem-${theme}.png`), fullPage: true });
+    await empty.getByRole("button", { name: "Ir para a primeira página" }).click();
+    await expect(page).toHaveURL(/\/tempo\/tarefas$/);
+    await expect(page.getByRole("heading", { name: "Trocar a lâmpada" })).toBeVisible();
+    await expect(page.getByLabel("Estado", { exact: true })).toBeFocused();
+    // Com filtro de verdade e página além do fim, o filtro fica e a frase diz isso.
+    await page.goto("/tempo/tarefas?state=aberta&offset=50");
+    await expect(empty).toContainText("As 3 tarefas com esses filtros estão nas páginas anteriores.");
+    await empty.getByRole("button", { name: "Ir para a primeira página" }).click();
+    await expect(page).toHaveURL(/\/tempo\/tarefas\?state=aberta$/);
+  });
+}

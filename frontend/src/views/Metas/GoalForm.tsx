@@ -248,7 +248,7 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
       </div>
       {/* Dia/mês/ano como nos outros campos de data digitados (FormInput); o seletor nativo segue a
           língua do navegador e mostrava mm/dd/aaaa no meio da tela em português. */}
-      <FormInput id={`${id}-due`} label="Prazo (opcional)" kind="date" value={draft.due} disabled={busy} optional
+      <FormInput id={`${id}-due`} label="Prazo (opcional)" kind="date" value={draft.due} readOnly={busy} optional
         onChange={(value) => set("due")({ target: { value } })} error={errors.due} />
       <fieldset className="goal-sheet__cost" aria-describedby={errors.cost ? `${id}-cost-erro` : undefined}>
         <legend className="field__label">Quanto pede</legend>

@@ -619,6 +619,10 @@ test("revisão: prazo opcional vazio não vira erro ao sair do campo e vai como 
   await due.fill("32/01/2027");
   await due.press("Tab");
   await expect(due).toHaveAttribute("aria-invalid", "true");
+  // O erro do próprio campo é o único alerta e toma o lugar da dica, que repetia o exemplo.
+  await expect(sheet.getByRole("alert")).toHaveCount(1);
+  await expect(sheet.getByRole("alert")).toContainText("Informe uma data válida");
+  await expect(sheet.getByText("Dia/mês/ano, por exemplo")).toHaveCount(0);
   await due.fill("");
   await due.press("Tab");
   await expect(due).not.toHaveAttribute("aria-invalid", "true");
@@ -626,6 +630,37 @@ test("revisão: prazo opcional vazio não vira erro ao sair do campo e vai como 
   await expect(sheet).toBeHidden();
   expect(posts.goals).toEqual([expect.objectContaining({ due_date: null, title: "Visitar 3 museus" })]);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`revisão: Enter no Prazo enquanto grava mantém o foco no campo e o valor (${theme})`, async ({ page }, info) => {
+    const state = await mockGoals(page, theme);
+    let release!: () => void;
+    const answer = new Promise<void>((resolve) => { release = resolve; });
+    const posts = await newGoalRoutes(page, state, async () => { await answer; return "ok"; });
+    await page.goto("/metas");
+    const sheet = await fillNewGoal(page);
+    const due = sheet.getByLabel("Prazo");
+    // ISO vira dia/mês/ano ao sair do campo e vai como ISO.
+    await due.fill("2027-12-31");
+    await due.press("Tab");
+    await expect(due).toHaveValue("31/12/2027");
+    await due.focus();
+    await due.press("Enter");
+    await expect(sheet.getByRole("button", { name: "Salvando a meta…" })).toHaveAttribute("aria-disabled", "true");
+    await expect(due).toHaveAttribute("readonly", "");
+    await expect(due).toBeFocused();
+    await page.keyboard.type("1");
+    await due.press("Enter");
+    await expect(due).toBeFocused();
+    await expect(due).toHaveValue("31/12/2027");
+    expect(posts.goals).toHaveLength(1);
+    // Sem erro, sob o Prazo fica a dica e só o espaço que o erro do campo ocuparia nessa largura.
+    await page.screenshot({ path: info.outputPath(`meta-prazo-gravando-${theme}.png`), fullPage: true });
+    release();
+    await expect(sheet).toBeHidden();
+    expect(posts.goals).toEqual([expect.objectContaining({ due_date: "2027-12-31" })]);
+  });
+}
 
 for (const theme of ["light", "dark"] as const) {
   test(`revisão: casas demais e prazo antes do início aparecem no campo (${theme})`, async ({ page }, info) => {
@@ -642,6 +677,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect(sheet.getByLabel("Chegar a")).toHaveAttribute("aria-invalid", "true");
     await expect(sheet.getByLabel("Chegar a")).toHaveAccessibleDescription(/Use até 6 casas depois da vírgula\./);
     await expect(sheet.getByLabel("Prazo")).toHaveAccessibleDescription(/O prazo não pode ser antes do início da meta \(01\/06\/2026\)\./);
+    // Como os vizinhos: ícone de erro, e o resumo é o único anúncio.
+    await expect(sheet.locator('[id$="-due-error"] svg.icon')).toHaveCount(1);
+    await expect(sheet.getByRole("alert")).toHaveCount(1);
     expect(state.patches).toEqual([]);
     expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations.filter((item) => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -650,6 +688,7 @@ for (const theme of ["light", "dark"] as const) {
     await sheet.getByLabel("Prazo").fill("31/02/2027");
     await sheet.getByRole("button", { name: "Salvar a meta" }).click();
     await expect(sheet.getByLabel("Prazo")).toHaveAccessibleDescription(/Informe uma data válida no formato dia\/mês\/ano/);
+    await expect(sheet.getByRole("alert")).toHaveCount(1);
     expect(state.patches).toEqual([]);
     // ISO também vale, e a API recebe ISO.
     await sheet.getByLabel("Prazo").fill("2026-06-01");

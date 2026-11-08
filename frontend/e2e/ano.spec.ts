@@ -182,12 +182,8 @@ test("Dias: contas fixas na manchete, camadas e consulta de um dia", async ({ pa
   await expect(page.locator(".ano-heat__cell.is-today")).toHaveCount(1);
   await expect(page.locator(".ano-heat__cell.is-future")).toHaveCount(68);
   await expect(page.locator(".ano-heat__note")).toContainText("cinco faixas");
-  await page.getByRole("button", { name: "Agenda" }).click();
-  await expect(page).toHaveURL(/camada=agenda/);
-  // A camada não vem do Google (decisão 47): o texto não promete que conectar resolve.
-  await expect(page.locator(".ano-heat__note")).toContainText("A agenda ainda não entra na visão do ano.");
-  await expect(page.locator(".ano-heat__note")).not.toContainText(/quando|estiver conectado em Ajustes/);
-  await expect(page.locator(".ano-heat__legend")).not.toContainText(/pouco|muito/);
+  // Sem dado de agenda, não há camada Agenda (decisão 47).
+  await expect(page.getByRole("group", { name: "Camada" }).getByRole("button")).toHaveText(["Gastos", "Feito", "Hábitos", "Tudo"]);
   await page.getByRole("button", { name: "Tudo" }).click();
   await expect(page.locator(".ano-heat__note")).not.toContainText(/nota|produtividade|até ser conectada/);
   // Revisão de tela M5: a escala da Noite é invertida, então a nota não fala em "escuro".

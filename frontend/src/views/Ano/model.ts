@@ -10,7 +10,7 @@ export type YearDay = S["YearDay"];
 export type YearCategory = S["YearCategory"];
 export type YearEvent = S["YearEvent"];
 export type Visao = "meses" | "dias" | "dinheiro" | "prateleira";
-export type Layer = "gastos" | "agenda" | "feito" | "habitos" | "tudo";
+export type Layer = "gastos" | "feito" | "habitos" | "tudo";
 export type Season = "verao" | "outono" | "inverno" | "primavera";
 
 export const VISOES: { key: Visao; label: string }[] = [
@@ -230,7 +230,6 @@ export function dayLevel(day: YearDay, layer: Layer): number | null {
   if (layer === "gastos") return gastos;
   if (layer === "feito") return feito;
   if (layer === "habitos") return habitos;
-  if (layer === "agenda") return null;
   // Sem a agenda (decisão 47), a média usa só as três camadas com dado.
   return Math.round((gastos + feito + habitos) / 3);
 }

@@ -77,6 +77,8 @@ export default function TasksView() {
     if (value) filters.set(key, value);
   }
   const queryString = filters.toString();
+  // O offset só diz a página; filtro de verdade é o que muda quais tarefas entram.
+  const filtered = [...filters.keys()].some((key) => key !== "offset");
   const client = useQueryClient();
   const query = useQuery({ queryKey: [...tasksKey, queryString], queryFn: () => listTasks(queryString), retry: false });
   const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), retry: false });
@@ -99,6 +101,11 @@ export default function TasksView() {
 
   function clearFilters() {
     setParams({});
+    requestAnimationFrame(() => document.getElementById("task-state")?.focus());
+  }
+
+  function firstPage() {
+    filter("offset", "");
     requestAnimationFrame(() => document.getElementById("task-state")?.focus());
   }
 
@@ -154,7 +161,14 @@ export default function TasksView() {
       {query.isError && <ErrorState title={query.data ? "Os dados podem estar desatualizados" : "Não foi possível carregar as tarefas"} onRetry={() => void query.refetch()}>Tente de novo para atualizar as tarefas.</ErrorState>}
       {error && <p role="alert">{error}</p>}
       {undo && <div className="tasks__notice"><span role="status">Tarefa {states[undo.after.state].toLowerCase()}.</span><Button ref={undoButton} disabled={busy} onClick={() => void undoState()}>Desfazer</Button></div>}
-      {query.data?.items.length === 0 && (queryString
+      {query.data?.items.length === 0 && (query.data.offset > 0 && query.data.total > 0
+        // Página depois do fim (endereço antigo ou lista que encolheu): as tarefas estão nas anteriores.
+        ? <EmptyState art="01-hoje-dia-livre" title="Esta página fica depois do fim da lista"
+          action={{ label: "Ir para a primeira página", onClick: firstPage }}>
+          {query.data.total === 1
+            ? `A única tarefa${filtered ? " com esses filtros" : ""} está na primeira página.`
+            : `As ${query.data.total.toLocaleString("pt-BR")} tarefas${filtered ? " com esses filtros" : ""} estão nas páginas anteriores.`}</EmptyState>
+        : filtered
         // Com filtro, a lista vazia não quer dizer que não há tarefas; limpar devolve o foco ao filtro.
         ? <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa com esses filtros"
           action={{ label: "Ver todas as tarefas", onClick: clearFilters }}>Nenhuma tarefa combina com o estado ou as datas escolhidas. As outras continuam na lista.</EmptyState>
