@@ -129,7 +129,7 @@ do orquestrador).
 | 65 | Carga inicial | cobre dinheiro (planilha antiga ou extrato de qualquer banco, com perfil salvo) e rotina (modelo de planilha para tarefas, hábitos e metas, sem IA, com lote que se desfaz) |
 | 66 | Uma inserção de tarefa | `insert_task` em `app/services/time/tasks.py` serve a todas as entradas. Tarefa do Google Tasks com prazo entra com `planned_on = due_on`. Área arquivada é recusada na criação |
 | 67 | Fatura, transferências e áreas | tela da fatura (F-1), transferências entre contas com lote de alta confiança (F-2) e tela das áreas da vida (G-1). Nenhuma regra de dinheiro mudou |
-| 68 | Google Agenda no "Cabe" e no MCP | o Cabe usa a agenda guardada, com a mesma conta de tempo livre do Hoje. O MCP devolve evento só com início, fim, dia inteiro, se ocupa tempo e título mascarado (G-2) |
+| 68 | Google Agenda no "Cabe" e no MCP | o Cabe usa a agenda guardada, com a mesma conta de tempo livre do Hoje. O MCP devolve evento só com início, fim, dia inteiro e se ocupa tempo, sem título (G-2; restrição da revisão de segurança) |
 | 69 | Celular e CSV | o envio pelo celular não oferece CSV: sem perfil não há leitura, e o mapeamento é no PC |
 
 ## Pendências baixas da fase 1
@@ -138,9 +138,8 @@ Sem decisão do dono. Cada uma tem dono no WP que a toca.
 
 - ~~Texto de Dinheiro › Importar sobre extrato e fatura de banco.~~ Resolvido na I-2: a opção "banco" diz que OFX,
   CSV e XLSX entram por Mês › Importação e leva ao mês atual.
-- Ajustes › Meu Pluggy: o link "Revisar" leva a `/dinheiro/importar`, que só tem investimentos. A prévia do Pluggy
-  se continua em Mês › Importação, em "Últimas importações" (V-1).
-- O estorno herda a categoria ao ser ligado, mas não acompanha uma categorização posterior da compra (1.6, B1).
+- Resolvido: Ajustes › Meu Pluggy abre a revisão no mês da importação, em Mês › Importação.
+- Resolvido: estornos ligados acompanham a categoria da compra; mês fechado impede a mudança (decisão 60).
 - Regra de categoria com prioridade 0 em conflito exige ajuste manual da regra anterior (1.7).
 - ~~Ajustes aponta B3, Inter e OKX para `/dinheiro/importar` sem escolher o tipo (1.10).~~ Resolvido na I-2: os
   links abrem `?origem=b3`, `?origem=drivewealth` e `?origem=okx`.
