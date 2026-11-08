@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import type { components } from "../src/api/types";
 import { test, expect } from "./fixtures";
 import { settings as defaults } from "../tests/settings-data";
 
@@ -53,10 +54,13 @@ for (const tema of ["light", "dark"] as const) {
       paid_cents: 0, remaining_cents: null, payment_status: "desconhecido", items_total_cents: 0, old_installments_cents: 0,
       new_purchases_cents: 0, other_items_cents: 0, items: [], payments: [],
     } }));
-    // O teste das contas fixas (calendario.spec.ts) mantém uma conta ativa no mesmo banco enquanto roda.
+    // Outros specs deixam lançamentos, ciclos e contas fixas no banco compartilhado.
+    // O estado vazio exige limpar também os dias, não só os vencimentos.
     await page.route("**/api/rituals/months/*/calendar", async route => {
-      const body = await (await route.fetch()).json();
-      await route.fulfill({ json: { ...body, dues: [], fixed_bills: [] } });
+      const body = await (await route.fetch()).json() as components["schemas"]["CalendarOut"];
+      await route.fulfill({ json: { ...body, dues: [], fixed_bills: [], cycles: [], total_spent_cents: 0, pending_count: 0,
+        days: body.days.map(day => ({ ...day, entries: [], spent_cents: 0, variable_cents: 0, fixed_cents: 0, income_cents: 0, pending_cents: 0, heat: 0 })),
+      } });
     });
     // Noite só por escolha explícita: aqui a escolha lembrada (tp.theme) já está gravada.
     if (tema === "dark") await page.addInitScript(() => localStorage.setItem("tp.theme", "dark"));

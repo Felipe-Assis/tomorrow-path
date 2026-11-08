@@ -214,10 +214,14 @@ test("PDF real: duplicata manual, metadados, repetição sem duplicar, revisão,
     // Mesmo conteúdo em outro arquivo precisa atravessar novamente parser, dedupe e commit.
     const regenerated = await page.request.post(`/api/imports/preview?${params}`, { headers, data: Buffer.concat([data.pdf.buffer, Buffer.from("\n% regenerated synthetic copy\n")]) });
     expect(regenerated.status()).toBe(202);
-    const copy = (await regenerated.json()).batch_id as number;
+    const acceptedCopy = await regenerated.json();
+    const copy = acceptedCopy.batch_id as number;
     expect(copy).not.toBe(id);
-    await expect.poll(async () => (await batch(page, copy)).batch.state).toBe("preview");
+    // O lote nasce em preview antes de o parser gravar as linhas e a fatura.
+    await expect.poll(async () => (await (await page.request.get(`/api/jobs/${acceptedCopy.job_id}`)).json()).status).toBe("succeeded");
     const preview = (await batch(page, copy)).batch;
+    expect(preview).toMatchObject({ state: "preview", account_id: data.account.id, row_count: 4 });
+    expect(preview.card_statement).not.toBeNull();
     let checked = await mutate<Batch>(page, "patch", `/api/imports/${copy}/card-statement`, { expected_revision: preview.revision, competence_month: data.month, closes_on: `${data.month}-25` });
     expect(checked.pending_count).toBe(1);
     await mutate(page, "patch", `/api/imports/${copy}/rows/3`, { expected_revision: checked.revision, decision: "duplicata", transaction_id: data.prior!.id });

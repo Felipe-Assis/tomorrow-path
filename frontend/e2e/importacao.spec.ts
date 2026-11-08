@@ -32,6 +32,15 @@ async function created(page: Page, url: string, data: unknown): Promise<{ id: nu
   return response.json();
 }
 
+async function discardPreview(page: Page) {
+  // O histórico também oferece descartar: esta ação pertence à prévia aberta.
+  const preview = page.locator('section[aria-labelledby="import-next"]');
+  const discarded = page.waitForResponse(response => /\/api\/imports\/\d+\/preview$/.test(response.url()) && response.request().method() === "DELETE");
+  await preview.getByRole("button", { name: "Descartar prévia", exact: true }).click();
+  expect((await discarded).status()).toBe(204);
+  await expect(preview).toHaveCount(0);
+}
+
 async function noHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 }
@@ -151,7 +160,7 @@ test("CSV sem perfil: mapear, salvar, prévia, confirmar, desfazer e reconhecer 
     // Nada do arquivo fica guardado no navegador.
     const saved = await stored(page);
     for (const text of [`Mercado sintético ${tag}`, `Histórico ${tag}`, "120,50", "3.000,00"]) expect(saved).not.toContain(text);
-    await page.getByRole("button", { name: "Descartar prévia" }).click();
+    await discardPreview(page);
     await expect(h1).toHaveText(`Extratos e faturas de ${name} entram por aqui.`);
   });
 });
@@ -187,7 +196,7 @@ test("XLSX com débito e crédito vira saída e entrada", async ({ page }, info)
     const read = page.locator(".import-read");
     await expect(read).toContainText(nb("−R$ 109,15"));
     await expect(read).toContainText(nb("+R$ 45,99"));
-    await page.getByRole("button", { name: "Descartar prévia" }).click();
+    await discardPreview(page);
     await expect(page.locator("h1")).toHaveText("Extratos e faturas de outubro entram por aqui.");
   });
 });
@@ -206,7 +215,7 @@ test("fatura com sinal invertido mostra as compras como saídas", async ({ page 
     const read = page.locator(".import-read");
     await expect(read.getByRole("listitem").filter({ hasText: "Compra parcelada sintética" })).toContainText(nb("−R$ 109,15"));
     await expect(read.getByRole("listitem").filter({ hasText: "Estorno sintético" })).toContainText(nb("+R$ 45,99"));
-    await page.getByRole("button", { name: "Descartar prévia" }).click();
+    await discardPreview(page);
   });
 });
 
@@ -347,7 +356,7 @@ plain("histórico: repetir a correspondência depois de uma falha não cria a ca
     await expect(page.getByRole("status").filter({ hasText: "Prévia refeita" })).toHaveText("Prévia refeita com a correspondência das categorias.");
     const categories = (await (await page.request.get("/api/money/categories")).json()) as { name: string }[];
     expect(categories.filter((item) => item.name.toLowerCase().includes(`padaria ${tag}`.toLowerCase()))).toHaveLength(1);
-    await page.getByRole("button", { name: "Descartar prévia" }).click();
+    await discardPreview(page);
   });
 });
 
@@ -438,7 +447,7 @@ test("editar o perfil reconhecido lê como a amostra da tela, na linha do cabeç
     await mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }).click();
     await expect(h1).toHaveText("2 lançamentos lidos.");
     await expect(page.locator(".import-read")).toContainText(`Farmácia sintética ${tag}`);
-    await page.getByRole("button", { name: "Descartar prévia" }).click();
+    await discardPreview(page);
   });
 });
 
