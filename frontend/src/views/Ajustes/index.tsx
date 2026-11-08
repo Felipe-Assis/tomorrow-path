@@ -19,6 +19,7 @@ import Pulseira from "./Pulseira";
 import Mcp from "./Mcp";
 import RevisaoAgendada from "./RevisaoAgendada";
 import SugestaoCategoria from "./SugestaoCategoria";
+import Ia from "./Ia";
 import Importacao from "./Importacao";
 import StartLink from "../Comecar/StartLink";
 import "./Ajustes.css";
@@ -40,7 +41,7 @@ export default function Ajustes() {
     <StartLink />
     {query.isError && <ErrorState title="Os ajustes podem estar desatualizados" onRetry={() => void query.refetch()}>A última leitura continua na tela. Atualize antes de fazer outra mudança.</ErrorState>}
     <div className="ajustes">
-      <nav className="ajustes__toc" aria-label="Seções de Ajustes"><a href="#integracoes">Integrações</a><a href="#google">Google</a><a href="#pluggy">Meu Pluggy</a><a href="#okx">OKX</a><a href="#cotacoes">Cotações</a><a href="#lastfm">Last.fm</a><a href="#mcp">Claude (MCP)</a><a href="#revisao-agendada">Revisão agendada</a><a href="#sugestao-categoria">Sugestão de categoria</a><a href="#importacao">Importação de planilhas</a><a href="#horarios">Horários</a><a href="#pulseira">Pulseira</a><a href="#geral">Aparência</a><a href="#backup">Backup</a><a href="#exportar">Exportar</a><a href="#sobre">Sobre</a></nav>
+      <nav className="ajustes__toc" aria-label="Seções de Ajustes"><a href="#integracoes">Integrações</a><a href="#google">Google</a><a href="#pluggy">Meu Pluggy</a><a href="#okx">OKX</a><a href="#cotacoes">Cotações</a><a href="#lastfm">Last.fm</a><a href="#mcp">Claude (MCP)</a><a href="#revisao-agendada">Revisão agendada</a><a href="#sugestao-categoria">Sugestão de categoria</a><a href="#ia">IA (OpenAI)</a><a href="#importacao">Importação de planilhas</a><a href="#horarios">Horários</a><a href="#pulseira">Pulseira</a><a href="#geral">Aparência</a><a href="#backup">Backup</a><a href="#exportar">Exportar</a><a href="#sobre">Sobre</a></nav>
       <div className="ajustes__groups">
         <Integracoes settings={settings} />
         <Google />
@@ -52,6 +53,7 @@ export default function Ajustes() {
         <Mcp settings={settings} />
         <RevisaoAgendada />
         <SugestaoCategoria />
+        <Ia />
         <Importacao />
         <Horarios settings={settings} />
         <Pulseira />

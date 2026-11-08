@@ -64,7 +64,9 @@ export function Sheet({ title, onClose, busy, returnFocus, children }: {
     };
   }, [returnFocus]);
   const close = () => dialog.current?.close();
-  return <dialog ref={dialog} className="sheet-dialog money-sheet" aria-labelledby={id} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+  // closedby="none" segura também o segundo Esc, que o Chromium entrega sem poder cancelar.
+  return <dialog ref={dialog} className="sheet-dialog money-sheet" aria-labelledby={id} onClose={onClose}
+    closedby={busy ? "none" : undefined} onCancel={(event) => { if (busy) event.preventDefault(); }}>
     <div className="sheet">
       <span className="sheet__handle" aria-hidden="true" />
       <h2 id={id} ref={heading} tabIndex={-1} className="sheet__title">{title}</h2>

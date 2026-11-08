@@ -13,6 +13,7 @@ import {
   baseMapping, cleanMapping, convertSample, DATE_FORMATS, fitToInspection, fullDate, mappingProblems, profileNameFrom, signExample,
   type Inspection, type Mapping, type Problems,
 } from "./model";
+import IaSugestao from "./IaSugestao";
 import "./Mapeamento.css";
 
 export type Profile = components["schemas"]["ProfileOut"];
@@ -42,7 +43,10 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
   const [name, setName] = useState(profile?.name ?? profileNameFrom(file.name));
   const [ignore, setIgnore] = useState((start?.ignore_rows_containing ?? []).join("\n"));
   const [headerRow, setHeaderRow] = useState(String(first.header_row + 1));
-  const [errors, setErrors] = useState<Problems & { name?: string; header?: string }>({});
+  const [errors, setErrors] = useState<Problems & { name?: string; header?: string; reviewed?: string }>({});
+  // Sugestão da IA entra no formulário como rascunho: o dono confere e marca antes de salvar.
+  const [suggested, setSuggested] = useState<{ missing: string[] } | null>(null);
+  const [reviewed, setReviewed] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -66,6 +70,14 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
     try { await action(); }
     catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível falar com o servidor local. Tente de novo."); }
     finally { busyRef.current = false; setBusy(false); }
+  }
+
+  function applySuggested(next: Mapping, missing: string[]) {
+    setMapping(next);
+    setIgnore(next.ignore_rows_containing.join("\n"));
+    setSuggested({ missing });
+    setReviewed(false);
+    setErrors({});
   }
 
   /** Lê o arquivo de novo com a aba e a linha do cabeçalho escolhidas (POST /inspect, que não grava). */
@@ -102,6 +114,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
     event.preventDefault();
     const problems: typeof errors = mappingProblems(current);
     if (!name.trim()) problems.name = "Dê um nome ao perfil, como o do banco.";
+    if (suggested && !reviewed) problems.reviewed = "Confira as colunas sugeridas e marque que revisou antes de salvar.";
     setErrors(problems);
     const firstKey = Object.keys(problems)[0];
     if (firstKey) { form.current?.querySelector<HTMLElement>(`[data-field="${firstKey}"]`)?.focus(); return; }
@@ -109,7 +122,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
       const body = { name: name.trim(), header_fingerprint: inspection.header_fingerprint, mapping: cleanMapping(current) };
       const saved = profile
         ? await patchJson<Profile>(`/api/imports/profiles/${profile.id}`, { expected_revision: profile.revision, ...body })
-        : await postJson<Profile>("/api/imports/profiles", { ...body, origin: "manual" });
+        : await postJson<Profile>("/api/imports/profiles", { ...body, origin: suggested ? "ia" : "manual" });
       await onSaved(saved);
     });
   }
@@ -132,6 +145,10 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
   return <section className="stage mapping" aria-labelledby={`${id}-title`}><div className="stage__frame mapping__frame">
     <h2 id={`${id}-title`}>{profile ? `Editar o perfil “${profile.name}”` : "Como ler esta planilha"}</h2>
     <p className="money-note">Escolha a coluna de cada informação. Ao lado, as primeiras linhas aparecem como vão entrar. Nada é gravado antes da prévia.</p>
+    {!profile && <IaSugestao inspection={inspection} disabled={busy} onSuggested={applySuggested} focusAfter={() => document.getElementById(`${id}-suggested`)} />}
+    {suggested && <div className="mapping__reviewed">
+      <p id={`${id}-suggested`} className="notice" tabIndex={-1}><Icon name="i-atencao" /><span>A IA sugeriu as colunas abaixo. Confira cada escolha e as linhas ao lado antes de salvar; nada foi salvo.{suggested.missing.length ? ` A sugestão citou colunas que não existem nesta planilha (${suggested.missing.join(", ")}); escolha-as à mão.` : ""}</span></p>
+    </div>}
     <div className="import-table mapping__sample" role="region" aria-labelledby={`${id}-sample`} tabIndex={0}>
       <table>
         <caption id={`${id}-sample`}>{`Amostra do arquivo: ${inspection.sample_rows.length === 1 ? "1 linha" : `${inspection.sample_rows.length} linhas`} depois do cabeçalho`}</caption>
@@ -232,6 +249,11 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
           <p id={`${id}-name-hint`} className="field__hint">Da próxima vez, um arquivo com as mesmas colunas é reconhecido por este perfil.</p>
           <FieldError id={`${id}-name-error`} message={errors.name} />
         </div>
+        {suggested && <div className="field">
+          <label className="money-check"><input type="checkbox" checked={reviewed} disabled={busy} onChange={(event) => { setReviewed(event.target.checked); setErrors((previous) => ({ ...previous, reviewed: undefined })); }} {...describe("reviewed")} />
+            <span>Conferi as colunas sugeridas pela IA</span></label>
+          <FieldError id={`${id}-reviewed-error`} message={errors.reviewed} />
+        </div>}
         {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
         <div className="review__actions">
           <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : "Salvar perfil e ver a prévia"}</Button>
