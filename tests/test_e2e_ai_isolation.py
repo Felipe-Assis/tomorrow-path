@@ -26,5 +26,6 @@ def test_e2e_ai_settings_never_reads_checkout_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(ai_keys, "read_env_key", read_env)
     monkeypatch.setattr(e2e_server.uvicorn, "run", run)
+    monkeypatch.setattr(e2e_server.calendar, "today", e2e_server.calendar.today)
     e2e_server.main()
     assert calls == [None]
