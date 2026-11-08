@@ -43,8 +43,8 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 
 ## Checklist de conclusão
 
-- [ ] Revisão Claude e brainstorming incorporados.
-- [ ] Bugs backend corrigidos e verificados.
+- [x] Revisão Claude e brainstorming incorporados; decisão 45 preservada e A-1 condicionada à revisão técnica atual.
+- [x] Bugs backend corrigidos e verificados: commit `ec2f53a`, 203 testes focados e revisão independente com 42 testes e seis cenários adicionais.
 - [ ] B-1 concluída, revisada e integrada.
 - [ ] A-1 concluída, revisada e integrada.
 - [ ] Correções UI/UX concluídas e verificadas.
