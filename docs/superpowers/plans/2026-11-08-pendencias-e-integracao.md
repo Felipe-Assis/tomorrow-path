@@ -1,0 +1,58 @@
+# Pendências e integração — plano de orquestração
+
+**Objetivo:** corrigir as pendências comprovadas da auditoria, concluir A-1/B-1 e I-2b, integrar na principal e remover worktrees encerradas. Dependências de conta, chave ou aceite pessoal ficam documentadas.
+
+**Arquitetura:** preservar FastAPI/SQLite, React e os componentes existentes. Workers têm arquivos próprios; alterações na principal são commitadas pelo coordenador. A-1/B-1 são concluídas nas worktrees existentes e integradas sequencialmente após revisão.
+
+**Stack:** Python 3.12, pytest, React/TypeScript, Vitest e Playwright.
+
+**Fontes:** auditoria da conversa de 08/11; specs A-1, B-1 e I-2; ADR-13; DESIGN.md; revisão de produto desta rodada.
+
+## Restrições
+
+- Não ler ou revelar segredos, não ativar serviços externos nem usar dados reais em testes.
+- Preservar alterações anteriores e trabalho de outros agentes. Sem push solicitado.
+- Temporários em `X:/dev-tmp/tomorrow-path/rodada-1108/`; reutilizar dependências existentes.
+- Commits com assunto simples, sem trailers. Integrar na main local após verificações.
+- Não implementar widget, bot, OCR ou outros cortes deliberados sem necessidade demonstrada.
+- TodoWrite não está exposta nesta sessão: este plano e as Tasks do Orca registram o acompanhamento.
+
+## Execução
+
+Estado inicial: revisão de produto em andamento. As tarefas técnicas independentes reproduzem primeiro os defeitos já comprovados; a revisão pode ajustar seu escopo.
+
+| Etapa | Responsável | Effort | Entrega e aceite |
+|---|---|---|---|
+| 1 | Claude | alto solicitado ao agente; configuração herdada | Revisar achados, explorar pelo menos sete abordagens com product-brainstorming e registrar propostas aceitas/rejeitadas com evidência |
+| 2 | Codex | high | IOF reassociado limpa compra anterior atomicamente; hábito futuro preserva início; regressões RED/GREEN |
+| 3 | Codex A-1 | high | Concluir correções existentes de segurança, testar sem rede real e commitar branch limpa |
+| 4 | Codex/Claude B-1 | high | Concluir saldo e backup, resolver revisão de tela, testar prévia concorrente e falha de backup, commitar branch limpa |
+| 5 | Claude | high | Corrigir metas (área reaproveitada, ritmo, precisão/datas), formulários pendentes, feedback de listas, tarefas filtradas, texto Ano e atalhos; testes de falha/demora e temas/mobile |
+| 6 | Coordenador + revisão Codex | high | Revisar e integrar B-1 e A-1 sequencialmente, resolver conflitos e regenerar contratos quando necessário |
+| 7 | Claude I-2b | high | Ajustes IA e sugestão de mapeamento conforme contrato A-1 atualizado; prévia exata e consentimento, sem envio automático; testes simulados |
+| 8 | Codex revisor + coordenador | high | Revisão independente, correções, gate integrado; registrar limites dos aceites externos sem inventar aprovação |
+| 9 | Coordenador | padrão | Atualizar guias, progresso, decisões e pendências do dono; commits na main; liberar workers e limpar worktrees comprovadamente integradas e sem uso |
+
+## Cenários obrigatórios de revisão
+
+1. Importação anterior à abertura não duplica saldo; mudança de abertura usa prévia atual e falha de backup não grava lote.
+2. Troca de IOF considera compra antiga em mês fechado e rollback; frequência futura não antecipa início.
+3. Falha na segunda gravação não duplica área; resposta atrasada não fecha outro rascunho; erros preservam escolhas.
+4. Prazo e ritmo são independentes; erros por campo e vazios filtrados dizem o que aconteceu.
+5. IA desligada por padrão, chave no cofre, prévia do envio e confirmação explícita; erros/redirecionamentos não vazam dados.
+
+## Checklist de conclusão
+
+- [ ] Revisão Claude e brainstorming incorporados.
+- [ ] Bugs backend corrigidos e verificados.
+- [ ] B-1 concluída, revisada e integrada.
+- [ ] A-1 concluída, revisada e integrada.
+- [ ] Correções UI/UX concluídas e verificadas.
+- [ ] I-2b concluída e verificada.
+- [ ] Revisão independente e gate integrado concluídos.
+- [ ] Documentação e dependências humanas atualizadas.
+- [ ] Commits integrados, workers liberados e worktrees encerradas removidas com segurança.
+
+## Dependências humanas e exclusões
+
+Chaves, contas externas, pareamento real, medições de uso e aceite pessoal de release não serão simulados como concluídos. Funcionalidades podem ser entregues desativadas e verificadas com transportes simulados. A lista final indicará comando/caminho e ação necessária para retomar cada validação.
