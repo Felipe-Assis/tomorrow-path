@@ -1,6 +1,6 @@
 # Rodar, testar e verificar
 
-Guia de quem mexe no código. Os comandos abaixo são os que existem hoje no repositório (fase 0). O
+Guia de quem mexe no código. Os comandos abaixo são os que existem hoje no repositório. O
 plano do gate, com o motivo de cada etapa, está em [08](../plan/08-gate-e-verificacao.md).
 
 ## O que instalar
@@ -69,9 +69,20 @@ memória, nunca o real.
 Um comando só, a partir da raiz:
 
 ```powershell
+$testRoot = 'X:/dev-tmp/tomorrow-path/gate-local'
+New-Item -ItemType Directory -Force $testRoot | Out-Null
+$env:TEMP=$testRoot
+$env:TMP=$testRoot
+$env:PYTEST_ADDOPTS="--basetemp=$testRoot/pytest -o cache_dir=$testRoot/pytest-cache"
+$env:PLAYWRIGHT_OUTPUT_DIR="$testRoot/playwright"
+$env:TOMORROW_PATH_E2E_TEMP_ROOT=$testRoot
 $env:TOMORROW_PATH_E2E_PORT='8793'
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
+
+O X: precisa estar disponível. Troque `gate-local` por um identificador do trabalho e não reutilize uma
+pasta que outra sessão esteja usando. Essas variáveis também se aplicam aos testes executados à mão.
+Logs e capturas ficam no X:; apague a pasta do trabalho ao terminar, depois de registrar os resultados.
 
 O script roda as 12 etapas abaixo, na ordem, e **para na primeira etapa que falhar**, com o código de
 saída dela. No fim imprime o bloco de resumo (HEAD, branch, árvore limpa, uma linha por etapa).
@@ -122,9 +133,9 @@ compartilhada, e limpa `NO_COLOR`.
 | Log do verificador | `.superpowers/sdd/05-plano/logs/wp-<id>/check-1.log` | não |
 | Relatório do WP | `.superpowers/sdd/05-plano/reports/<id>.md` | não |
 | Relatório do verificador | `.superpowers/sdd/05-plano/reviews/wp-<id>-verify.md` | não |
-| Trace e captura do e2e (só em falha) | `frontend/test-results/`. Só dados sintéticos | não |
-| Banco e dados do e2e | `tmp/e2e-<uuid>/`, apagado no fim da rodada | não |
-| Pasta temporária do pytest | `tmp/pytest/` | não |
+| Trace e captura do e2e (só em falha) | `$PLAYWRIGHT_OUTPUT_DIR`, no X:. Só dados sintéticos | não |
+| Banco e dados do e2e | `$TOMORROW_PATH_E2E_TEMP_ROOT/e2e-<uuid>/`, no X:, apagado no fim da rodada | não |
+| Pasta temporária do pytest | `--basetemp` em `$PYTEST_ADDOPTS`, no X: | não |
 
 As pastas `logs/`, `reports/` e `reviews/` têm um `.gitignore` próprio: o conteúdo fica só neste
 computador. `tmp/` e `test-results/` estão no `.gitignore` da raiz. Se a política do sistema
