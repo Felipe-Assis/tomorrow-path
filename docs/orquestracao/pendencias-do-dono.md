@@ -33,4 +33,4 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 
 ## Uso real
 
-Os releases (1.12, 2.8, 3.8 e V-12) pedem o gate verde duas vezes e uso de verdade: o primeiro fechamento do mês cronometrado e uma semana de uso. Ficam para quando os itens acima estiverem prontos.
+Os releases (1.12, 2.8, 3.8 e V-12) pedem o gate verde duas vezes e uso de verdade: o primeiro fechamento do mês cronometrado e uma semana de uso, conforme o critério de cada marco. Confira as contas e os dados necessários ao marco; não é preciso ativar todas as integrações opcionais desta lista. As chaves opcionais não bloqueiam o uso local.

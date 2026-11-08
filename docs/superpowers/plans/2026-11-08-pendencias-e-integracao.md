@@ -33,6 +33,8 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 | 8 | Codex revisor + coordenador | high | Revisão independente, correções, gate integrado; registrar limites dos aceites externos sem inventar aprovação |
 | 8b | Codex desktop | medium | Tentar smoke do Electron atual com banco/cofre sintéticos e rede externa bloqueada; observar atalho/notificação somente quando houver caminho seguro; registrar resultados e limites |
 | 8c | Claude Opus + revisor Codex | high | Fechar P3 encontrados na revisão: seletor Agenda sem dados, erro/foco do FormInput e vazio só com paginação; testes focados e revisão antes das etapas frontend do gate |
+| 8d | Codex + revisão independente | high | Diagnosticar as cinco falhas reveladas pelo E2E completo, corrigir a causa com regressões e retomar os projetos desktop/celular completos |
+| 8e | Claude Sonnet + coordenador | medium | Separar datas do cenário histórico celular que colide com o mês fechado pelo Inter; RED/GREEN com o mês fechado, sem alterar produto; repetir celular completo |
 | 9 | Coordenador | padrão | Atualizar guias, progresso, decisões e pendências do dono; commits na main; liberar workers e limpar worktrees comprovadamente integradas e sem uso |
 
 ## Cenários obrigatórios de revisão
@@ -53,9 +55,12 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 - [x] I-2b concluída e verificada em `0dafd14`, revisão independente aprovada e três cenários com API local real passando.
 - [x] Smoke desktop sintético concluído: Electron atual, atalho global, captura única e portas livres; banner nativo fica para aceite visual do dono.
 - [x] Complemento P3 de UI concluído e revisado em `34a7d21`: 104 unitários e 188 E2E focados passando, revisão independente aprovada.
-- [ ] Revisão independente e gate integrado concluídos.
-- [ ] Documentação e dependências humanas atualizadas.
-- [ ] Commits integrados, workers liberados e worktrees encerradas removidas com segurança.
+- [x] Cinco falhas do E2E completo diagnosticadas, corrigidas e verificadas em `d9b216e`, com revisão independente; desktop completo verde. A colisão adicional do celular está no item seguinte.
+- [x] Colisão temporal do E2E celular corrigida e verificada em `44dd319`; RED/GREEN e celular completo com 578 passando e 16 pulados.
+- [x] Revisão independente e verificações integradas concluídas: 3452 Python, 381 Vitest, 585 E2E desktop e 578 E2E celular; retomadas e tentativas que falharam no relatório do gate.
+- [x] Documentação e dependências humanas atualizadas; IA continua desligada até G16 remoto aprovado.
+- [x] Commits integrados na main local, 20 trabalhos concluídos, workers encerrados e worktrees encerradas removidas com segurança; sem push.
+- [ ] Exclusão dos descartáveis no X: recusada pela revisão automática com `blocked by policy`; caminhos e responsável no relatório de limpeza, sem tentativa de contorno.
 
 ## Dependências humanas e exclusões
 
