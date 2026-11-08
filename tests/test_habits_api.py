@@ -241,6 +241,39 @@ def test_mudar_frequencia_no_mesmo_dia_troca_o_segmento_de_hoje(client, tmp_path
     assert segmentos == [{"start": dia(0), "n": 2, "d": 7}]
 
 
+@pytest.mark.parametrize("antes_n, antes_d, n, d", [(1, 1, 2, 7), (2, 7, 1, 1), (2, 7, 3, 7)])
+def test_mudar_frequencia_antes_do_inicio_preserva_a_data_futura(
+    client, relogio, tmp_path, antes_n, antes_d, n, d
+):
+    relogio["hoje"] = date(2026, 11, 8)
+    habito = criar(client, start_date="2026-11-20", frequency_n=antes_n, frequency_days=antes_d)
+    response = client.patch(
+        f"/api/time/habits/{habito['id']}",
+        json={"expected_revision": habito["revision"], "frequency_n": n, "frequency_days": d},
+        headers=H,
+    )
+    assert response.status_code == 200, response.text
+    depois = response.json()
+    assert depois["start_date"] == "2026-11-20"
+    assert (depois["frequency_n"], depois["frequency_days"]) == (n, d)
+    assert depois["revision"] == habito["revision"] + 1
+    assert depois["strength"] == 0.0
+    assert depois["missed_in_row"] == 0
+    assert depois["open_period"] is None
+    with closing(get_conn(tmp_path / "test.db")) as con:
+        row = con.execute("SELECT frequency_segments, period_anchor FROM habit").fetchone()
+        assert json.loads(row[0]) == [{"start": "2026-11-20", "n": n, "d": d}]
+        assert row[1] == "2026-11-20"
+        assert con.execute("SELECT COUNT(*) FROM habit_record").fetchone()[0] == 0
+    relogio["hoje"] = date(2026, 11, 20)
+    iniciado = lista(client)["habits"][0]
+    assert iniciado["strength"] == 0.0
+    assert iniciado["missed_in_row"] == 0
+    assert iniciado["open_period"] == (
+        {"start": "2026-11-20", "end": "2026-11-26", "done": 0, "target": n} if d > 1 else None
+    )
+
+
 def test_mudar_frequencia_no_meio_do_periodo_mantem_as_marcas(client, relogio, tmp_path):
     # Revisão 2.4 M1: 3×/semana com a meta já batida; passar para 4×/semana não apaga as marcas
     # do período aberto. O segmento novo começa no início desse período; os fechados ficam.

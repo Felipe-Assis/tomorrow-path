@@ -269,11 +269,11 @@ def update_transaction(
         changes["category_id"] = target["category_id"]
         changes["category_source"] = target["category_source"]
     # Null explícito desliga (F-1): o estorno fica com a categoria que tinha, agora editável, e a
-    # compra volta ao estado sem IOF.
+    # compra anterior volta ao estado sem IOF também quando o vínculo muda de destino.
     if "reversal_of_id" in body.model_fields_set and body.reversal_of_id is None:
         changes["reversal_of_id"] = None
-    if "iof_of_id" in body.model_fields_set and body.iof_of_id is None:
-        if current["iof_of_id"] is not None:
+    if "iof_of_id" in body.model_fields_set:
+        if current["iof_of_id"] is not None and current["iof_of_id"] != body.iof_of_id:
             purchase = fetch_one(
                 con, "SELECT * FROM [transaction] WHERE id = ?", current["iof_of_id"]
             )
@@ -284,7 +284,7 @@ def update_transaction(
                 " revision = revision + 1 WHERE id = ?",
                 (now_iso(), purchase["id"]),
             )
-        changes["iof_of_id"] = None
+        changes["iof_of_id"] = body.iof_of_id
     if body.iof_of_id is not None:
         if current["kind"] != TransactionKind.despesa:
             raise api_error(422, "iof_kind", "Só uma despesa pode ser o IOF de uma compra.")

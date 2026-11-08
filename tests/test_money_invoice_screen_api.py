@@ -7,6 +7,8 @@ sem IOF e o total da fatura e o resumo do mês ficam iguais aos de antes da liga
 
 from contextlib import closing
 
+import pytest
+
 from app.db import get_conn
 from tests.test_money_api import CARTAO, IOF, STEAM, patch, post
 from tests.test_money_api import client as money_client
@@ -197,6 +199,86 @@ def test_iof_unlink_refused_when_purchase_month_is_closed(client, db_path):
         409,
     )
     assert closed["code"] == "month_closed"
+
+
+def test_iof_reassignment_clears_old_purchase_and_updates_revisions(client):
+    inv = card_invoice(client)
+    first = created(client, {**STEAM, "invoice_id": inv["id"]})
+    second = created(client, {**STEAM, "description": "OUTRA COMPRA", "invoice_id": inv["id"]})
+    iof = created(client, {**IOF, "invoice_id": inv["id"]})
+    before = snapshot(client, inv["id"])
+    url = f"/api/money/transactions/{iof['id']}"
+    patch(client, url, {"expected_revision": 1, "iof_of_id": first["id"]})
+
+    moved = patch(client, url, {"expected_revision": 2, "iof_of_id": second["id"]})
+
+    assert (moved["iof_of_id"], moved["revision"]) == (second["id"], 3)
+    rows = {t["id"]: t for t in client.get("/api/money/transactions?account_id=1").json()["items"]}
+    assert (rows[first["id"]]["iof_cents"], rows[first["id"]]["iof_mode"]) == (None, None)
+    assert rows[first["id"]]["revision"] == 3
+    assert (rows[second["id"]]["iof_cents"], rows[second["id"]]["iof_mode"]) == (437, "separate")
+    assert rows[second["id"]]["revision"] == 2
+    for purchase, revision in ((first, 2), (second, 1)):
+        stale = patch(
+            client,
+            f"/api/money/transactions/{purchase['id']}",
+            {"expected_revision": revision, "review_state": "revisado"},
+            409,
+        )
+        assert stale["code"] == "revision_conflict"
+    assert snapshot(client, inv["id"]) == before
+
+
+@pytest.mark.parametrize(
+    "refusal, status, code",
+    [
+        ("old_month_closed", 409, "month_closed"),
+        ("new_month_closed", 409, "month_closed"),
+        ("stale_revision", 409, "revision_conflict"),
+        ("included", 422, "iof_mode_conflict"),
+        ("taken", 409, "iof_taken"),
+    ],
+)
+def test_iof_reassignment_refusal_preserves_both_purchases(client, db_path, refusal, status, code):
+    inv = card_invoice(client)
+    first = created(client, {**STEAM, "invoice_id": inv["id"]})
+    second = created(
+        client,
+        {**STEAM, "posted_on": "2026-12-03", "description": "OUTRA COMPRA"}
+        | ({"iof_cents": 437, "iof_mode": "included"} if refusal == "included" else {}),
+    )
+    iof = created(client, {**IOF, "posted_on": "2026-11-03"})
+    url = f"/api/money/transactions/{iof['id']}"
+    patch(client, url, {"expected_revision": 1, "iof_of_id": first["id"]})
+    if refusal == "taken":
+        other = created(client, {**IOF, "posted_on": "2026-12-03"})
+        patch(
+            client,
+            f"/api/money/transactions/{other['id']}",
+            {"expected_revision": 1, "iof_of_id": second["id"]},
+        )
+    if refusal in ("old_month_closed", "new_month_closed"):
+        month = "2026-10" if refusal == "old_month_closed" else "2026-12"
+        with closing(get_conn(db_path)) as con:
+            con.execute("INSERT INTO month_close(month,state) VALUES(?, 'fechado')", (month,))
+            con.commit()
+    with closing(get_conn(db_path)) as con:
+        before = [dict(row) for row in con.execute("SELECT * FROM [transaction] ORDER BY id")]
+        invoice_before = dict(con.execute("SELECT * FROM invoice").fetchone())
+
+    rejected = patch(
+        client,
+        url,
+        {"expected_revision": 1 if refusal == "stale_revision" else 2, "iof_of_id": second["id"]},
+        status,
+    )
+
+    assert rejected["code"] == code
+    with closing(get_conn(db_path)) as con:
+        assert [
+            dict(row) for row in con.execute("SELECT * FROM [transaction] ORDER BY id")
+        ] == before
+        assert dict(con.execute("SELECT * FROM invoice").fetchone()) == invoice_before
 
 
 def test_list_purchases_by_card(client, db_path):

@@ -232,6 +232,9 @@ def _new_segment_start(con: sqlite3.Connection, row: sqlite3.Row, d: int, today:
     contar para o alvo novo, e os períodos fechados ficam intactos (ADR-09). Para diário, começa
     hoje: reagrupar o período aberto em dias puniria os dias de descanso que ele permitia.
     """
+    start = date.fromisoformat(row["start_date"])
+    if start > today:
+        return start
     records, _, pauses, segments = _inputs(con, row)
     period = habit_strength(segments=segments, records=records, pauses=pauses, today=today)
     if d > 1 and period.open_period is not None:
