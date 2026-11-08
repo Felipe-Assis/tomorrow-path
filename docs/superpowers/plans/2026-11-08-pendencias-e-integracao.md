@@ -31,6 +31,7 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 | 6 | Coordenador + revisão Codex | high | Revisar e integrar B-1 e A-1 sequencialmente, resolver conflitos e regenerar contratos quando necessário |
 | 7 | Claude I-2b | high | Ajustes IA e sugestão de mapeamento conforme contrato A-1 atualizado; prévia exata e consentimento, sem envio automático; testes simulados |
 | 8 | Codex revisor + coordenador | high | Revisão independente, correções, gate integrado; registrar limites dos aceites externos sem inventar aprovação |
+| 8b | Codex desktop | medium | Tentar smoke do Electron atual com banco/cofre sintéticos e rede externa bloqueada; observar atalho/notificação somente quando houver caminho seguro; registrar resultados e limites |
 | 9 | Coordenador | padrão | Atualizar guias, progresso, decisões e pendências do dono; commits na main; liberar workers e limpar worktrees comprovadamente integradas e sem uso |
 
 ## Cenários obrigatórios de revisão

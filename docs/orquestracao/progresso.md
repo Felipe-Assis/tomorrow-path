@@ -2,7 +2,9 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-**68 de 77 WPs integrados.** A 1.11, a 2.1, a 2.6, a V-2 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais; os outros 9 dependem do dono (extratos, Tailscale para X-11 e X-12, releases) (ver `pendencias-do-dono.md`).
+Rodada atual: [correções e integração de 08/11](rodada-2026-11-08.md). A-1 e B-1 foram integradas, revisadas e suas worktrees removidas; as verificações finais de UI/I-2b e do conjunto estão registradas nessa rodada.
+
+**68 de 77 WPs integrados.** A 1.11, a 2.1, a 2.6, a V-2 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais. Entre os outros nove há leitores/perfis dependentes de amostras, quatro marcos de release dependentes de aceite e uso real, e widget/bot ainda adiados por escopo (ver `pendencias-do-dono.md`).
 
 Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
 
@@ -95,7 +97,7 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | C-1 | 1 | Captura de tarefa coerente (web e backend) | Opus; correção Opus high | Terra (2 médios de teste corrigidos) | integrado |
 | C-2 | 1 | Captura do app desktop sem duplicata | Sonnet; correção Sonnet high | Terra (3 altos, 2 médios corrigidos) | integrado; falta o smoke manual no Electron |
 | I-1 | 1 | Leitor tabular CSV/XLSX com mapeamento e perfil | Sol; correção Sol xhigh | Astra (2 altos corrigidos) | integrado (migração 43) |
-| A-1 | 1 | Base de IA remota (OpenAI) e sugestão de mapeamento | Sol | Astra (segurança) | em andamento |
+| A-1 | 1 | Base de IA remota (OpenAI) e sugestão de mapeamento | Sol high | Astra high (segurança) | integrado em 08/11 (`c87f071`); avaliação remota G16 depende do dono |
 | R-1 | 1 | Carga de rotina por planilha (backend) | Sonnet; correção Sonnet high | Terra (3 médios corrigidos) | integrado (migração 42) |
 | F-1 | 1 | Tela da fatura, parcelas, estorno e IOF | Opus; correção Opus xhigh | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
 | I-2 | 2 | Tela de importação genérica (fase 1, sem IA) | Opus; correção Opus xhigh | Sol + Opus (2 altos, 7 médios corrigidos) | integrado; a parte de IA vira I-2b |
@@ -106,8 +108,8 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | G-2 | 2 | Google Agenda no Cabe e no MCP | Sol; correção Sol xhigh | Astra (1 alto: títulos; corrigido tirando o título do MCP) | integrado |
 | I-1b | 2 | Carga histórica: categorias, sobreposição, lote revisado (backend) | Sol | Astra (aprovado sem achados) | integrado (migração 44) |
 | C-3 | 2 | Colar várias tarefas na captura | Opus; correção do médio pelo orquestrador | Opus (1 médio corrigido, 8 baixos) | integrado |
-| I-2b | 3 | Tela da IA: "Pedir sugestão à IA" e Ajustes › IA | — | — | espera a A-1 |
-| B-1 | 3 | Backup antes da primeira carga e saldo coerente em Contas | Sonnet | — | em andamento |
+| I-2b | 3 | Tela da IA: "Pedir sugestão à IA" e Ajustes › IA | Opus high | Sol medium (contrato) | implementação em verificação final na rodada de 08/11 |
+| B-1 | 3 | Backup antes da primeira carga e saldo coerente em Contas | Sonnet; correções Sol xhigh e Opus high | Sol high (revisão independente) | integrado em 08/11 (`ac56a14`); 103 testes combinados após merge |
 | FX-1 | 3 | Pendências de tela da rodada | Opus | Opus (aprovado, 4 baixos) | integrado |
 | FX-2 | 3 | Teste instável e fila do celular | Sonnet; correção Sonnet high | Terra (1 alto, 1 médio corrigidos) | integrado |
 | D-3 | 3 | Docs atualizados | Sonnet | Haiku (linguagem) + orquestrador (conteúdo) | integrado |
