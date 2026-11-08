@@ -14,7 +14,7 @@ Algumas coisas do plano ainda não estão no app. Ele funciona sem elas.
 |---|---|---|
 | Perfis prontos por banco | CSV e XLSX de qualquer banco ou planilha entram pelo mapeamento de colunas (veja "Importar planilha ou extrato em CSV ou XLSX"). O app não traz um perfil pronto para cada banco. | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Com eles, os perfis por banco (WP 1.4) viram perfis salvos do mesmo formato. Você confere cada um no seu PC. |
 | Outros layouts de fatura em PDF | O layout Inter validado já tem leitor local; outros layouts e bancos ainda não. | Amostras de outros meses/layouts permitem ampliar o leitor e seus testes. PDF escaneado ou protegido por senha não é aceito nesta entrega. |
-| IA para ler arquivo de formato desconhecido | Ainda não está no app. Está em revisão de segurança (ADR-13, em [adr/13-ia-remota-openai-para-formato-de-arquivo.md](adr/13-ia-remota-openai-para-formato-de-arquivo.md)). | Quando entrar, esta linha e as seções de importação e de Ajustes mudam. A IA só vai propor como ler o arquivo, nunca os números. |
+| PDF de banco sem leitor dedicado, com IA | A sugestão opcional para mapear CSV/XLSX existe; ler outros PDFs por IA continua adiado. | O leitor local do Inter continua disponível. Outros PDFs precisam de amostra e de uma entrega própria; a sugestão de colunas não cria um leitor de PDF. |
 | Celular no endereço Tailscale | As telas `/m` e a fila offline existem e foram testadas no PC (veja "Celular e fila offline"). | Você instala o Tailscale, liga o HTTPS e confere o Host recebido (passo P-T, em [dev/celular.md](dev/celular.md)). |
 | Widget do Windows e bot de mensagem | Não existem. | Ficam para depois. |
 
@@ -212,7 +212,11 @@ na prévia de CSV ou XLSX. A tela sugere começar pelos últimos 12 meses.
   de corte** traz tudo. Linhas depois do corte ficam fora da prévia, da checagem de repetidos e do total, e a tela conta
   quantas ficaram.
 - **Data de abertura.** Se há linhas anteriores à abertura da conta, a tela avisa e oferece **Mover a abertura
-  para dd/mm/aaaa**. Importar não muda o saldo nem a data da conta.
+  para dd/mm/aaaa**. Esses lançamentos antigos ficam fora do saldo; os lançamentos desde a abertura entram
+  normalmente no cálculo. A importação não muda a data nem o saldo de abertura da conta.
+- **Backup.** Antes de confirmar a carga histórica, o app faz uma cópia do banco. Se a cópia falhar, nada é
+  importado: confira o espaço disponível e tente novamente. Repetir a confirmação de um lote já confirmado não
+  cria outra cópia nem repete os lançamentos.
 - **Resultado.** Lançamento com categoria entra já revisado; os outros ficam para a fila de revisão. A tela diz
   quantos de cada. Dá para desfazer em "Últimas importações", como em qualquer importação.
 
@@ -703,11 +707,22 @@ categorias vão ao modelo, nunca valor, conta ou data. A resposta aparece como "
 Nada foi salvo." e "Usar X" só preenche o campo; salvar continua no botão da revisão. Um modelo "cloud" é
 recusado.
 
+## Backup local e saldo de abertura
+
+Em **Ajustes › Backup**, **Fazer backup agora** cria uma cópia consistente do banco. A seção mostra a data,
+o tamanho e a pasta da última cópia. Os arquivos ficam neste PC, sem envio para nuvem; para proteger contra
+falha do disco, guarde uma cópia também em outro lugar.
+
+Em **Dinheiro › Contas**, mudar a data de abertura pede uma prévia dos lançamentos do intervalo e do saldo
+de abertura sugerido para preservar o saldo atual. Confira antes de confirmar. Se os lançamentos mudarem
+enquanto a folha estiver aberta, use **Calcular nova prévia** e confira de novo. Você pode informar um saldo
+diferente de propósito; nesse caso, o saldo atual também pode mudar.
+
 ## OpenAI para sugerir o formato de uma planilha
 
 Esta função começa desligada. Antes de ligá-la, avalie o modelo com os cinco
-layouts sintéticos em `tests/fixtures/ai_eval/`. Guarde a chave no cofre pela
-configuração de IA, mantenha a função desligada e rode na raiz do projeto:
+layouts sintéticos em `tests/fixtures/ai_eval/`. Em **Ajustes › IA (OpenAI)**, guarde a chave no cofre,
+confira o modelo e mantenha a função desligada. Rode na raiz do projeto, usando o mesmo modelo da tela:
 
 ```powershell
 uv run python -m scripts.ai_eval_mapping --model gpt-6-luna
@@ -729,9 +744,21 @@ mascaramento. Essa é uma avaliação inicial de cinco layouts, não uma garanti
 para qualquer arquivo. O comando não liga a função nem altera seus dados, e não
 é executado pelos testes ou pelo gate.
 
-Ao usar a função, confira a prévia do texto mascarado, o destino, a retenção e o
-custo antes de confirmar cada envio. A sugestão só diz como ler as colunas: os
-lançamentos continuam sendo lidos localmente e dependem da sua conferência.
+Depois da avaliação aprovada, ligue a função em Ajustes. No mapeamento de uma planilha sem perfil,
+**Pedir sugestão à IA** abre a prévia exata do pedido. Confira destino, retenção, modelo, quantidade de
+linhas e custo estimado antes de **Enviar à OpenAI**. Cabeçalhos viram identificadores com pistas fechadas;
+descrições e nomes livres não são enviados. As amostras conservam datas, valores, tipos e estatísticas
+necessárias para propor o formato. O arquivo original continua neste PC.
+
+A resposta preenche um rascunho de mapeamento. Confira as colunas e a conversão local e marque a
+conferência antes de salvar o perfil e ver a prévia. A IA não grava lançamentos nem salva perfis sozinha.
+Mudar a amostra ou o modelo exige outra prévia e outra confirmação. O mapeamento manual continua disponível,
+e o envio por IA só é oferecido no PC.
+
+**Ajustes › IA › O que saiu deste PC** lista metadados dos pedidos, resultados, tokens, custos e hash;
+não guarda o conteúdo enviado. Se a resposta se perder, confira esse registro antes de pedir novamente.
+Você pode desligar a função ou apagar a chave. **Trazer do .env** só aparece quando há uma chave antiga
+disponível e o cofre está vazio; depois de trazê-la, apague a linha do arquivo local.
 
 ## Claude (ferramentas de leitura)
 

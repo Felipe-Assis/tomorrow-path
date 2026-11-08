@@ -9,8 +9,8 @@ Desde 03/11/2026, a amostra da fatura Inter foi fornecida e destravou o leitor l
 | # | Passo | Onde está explicado | Destrava |
 |---|---|---|---|
 | 1 | Opcional desde 02/11/2026: os extratos CSV e XLSX de qualquer banco já entram pelo mapeamento de colunas (Mês › Importação). Pôr os extratos de Inter, BB e Nubank em `C:\Users\Felipe\Documents\Extratos` só serve para criar perfis prontos e fixtures de teste; um script local lê só a estrutura. | `docs/plan/09-fase-menos-1.md`, `docs/research/15-extratos-do-dono.md` | 0.2 e os perfis prontos da 1.4; a 1.5 (PDF de fatura) e a conferência do OFX com arquivo real |
-| 2 | Criar o projeto no Google Cloud e o cliente OAuth desktop, conectar em Ajustes › Google e conferir os eventos. | `docs/plan/04-integracoes.md` §1.2; guia do usuário, Google Agenda | A 2.1 foi antecipada com API simulada; falta a conferência real. Depois, V-2 e X-6. |
-| 3 | Instalar o Tailscale no PC e no celular, dar um nome neutro à máquina, ligar o HTTPS e conferir o Host recebido pelo Serve. Preencher `TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`. | `docs/dev/celular.md`, `docs/plan/04-integracoes.md` §4.2 a §4.4 | Conferência real da base 1.11, antecipada sem Tailscale; 2.6 (telas do celular e fila offline), X-11 (widget) e X-12 (bot de captura) |
+| 2 | Criar o projeto no Google Cloud e o cliente OAuth desktop, conectar em Ajustes › Google e conferir eventos, blocos de tempo e tarefas. | `docs/plan/04-integracoes.md` §1.2; guia do usuário, Google Agenda | Conferência real da 2.1, V-2 e X-6, já implementadas com API simulada. |
+| 3 | Instalar o Tailscale no PC e no celular, dar um nome neutro à máquina, ligar o HTTPS e conferir o Host recebido pelo Serve. Preencher `TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`. | `docs/dev/celular.md`, `docs/plan/04-integracoes.md` §4.2 a §4.4 | Conferência real da base 1.11 e da 2.6 (telas do celular e fila offline). Widget e bot continuam adiados por escopo; instalar Tailscale não os entrega. |
 
 ## Verificações com as suas chaves e arquivos reais
 
@@ -28,7 +28,8 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 | 11 | Entrar na conta do Claude da automação e registrar a tarefa no Agendador do Windows (o comando está pronto em Ajustes) | `docs/dev/automacao.md`; Ajustes › Revisão agendada |
 | 12 | Se quiser a sugestão de categoria, apontar um modelo local (endereço e nome do modelo) | Ajustes › Sugestão de categoria |
 | 13 | Exportar uma lista do Trakt e conferir o cabeçalho (o formato foi deduzido) | Salas › lista |
-| 14 | Antes de ligar a sugestão por IA (OpenAI): guardar a chave em Ajustes › IA (ou "Trazer do .env" e apagar a linha), rodar `uv run python scripts/ai_eval_mapping.py` e só ligar se passar com 100% em data, valor e sinal | `docs/adr/13-ia-remota-openai-para-formato-de-arquivo.md`; Ajustes › IA |
+| 14 | Antes de ligar a sugestão por IA (OpenAI): guardar a chave em Ajustes › IA (ou "Trazer do .env" e apagar a linha), manter desligada e rodar `uv run python -m scripts.ai_eval_mapping --model <modelo escolhido na tela>`. Só ligar após PASSOU: 100% em data, valor e sinal e leitura local equivalente. Repetir se modelo, prompt ou mascaramento mudarem; o código atualizado de 08/11 exige nova avaliação. Faz cinco chamadas reais e pode consumir créditos. | `docs/adr/13-ia-remota-openai-para-formato-de-arquivo.md`; guia do usuário, seção OpenAI; Ajustes › IA |
+| 15 | Confirmar visualmente que o banner do Windows aparece com a janela escondida e que seu clique abre o app. O smoke e Ctrl+Alt+T com outro app em foco já passaram em 08/11 com dados sintéticos; o disparo do aviso foi observado, mas a exibição do toast não foi comprovada. | `docs/reviews/2026-11-08-desktop-smoke.md` |
 
 ## Uso real
 

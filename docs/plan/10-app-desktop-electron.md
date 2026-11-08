@@ -111,5 +111,7 @@ porta ocupada); instalar e desinstalar em silêncio (atalho criado e removido, d
 captura rápida grava a tarefa (201) e o backend recusa a mesma chamada sem os cabeçalhos (403).
 Instalador de 163 MB, pasta instalada de 511 MB.
 
-Não verificado com o Windows de verdade: o aviso de notificação aparecer na tela e o atalho
-Ctrl+Alt+T em outro programa em primeiro plano. Dependem de uso real.
+Atualização de 08/11/2026: o Electron do checkout atual passou no smoke com banco/cofre sintéticos e rede
+externa bloqueada. Ctrl+Alt+T com a Calculadora em primeiro plano abriu a captura e gravou uma única tarefa;
+as portas ficaram livres ao sair. O aviso foi disparado com a janela escondida, mas o banner e seu clique
+continuam sem comprovação visual. Evidência e limites em `docs/reviews/2026-11-08-desktop-smoke.md`.
