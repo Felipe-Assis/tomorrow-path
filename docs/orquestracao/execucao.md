@@ -1,7 +1,10 @@
 # Registro da execução
 
 Diário curto da execução do plano (`docs/plan/05-plano-de-implementacao.md`). Relatórios e revisões
-completos ficam em `.superpowers/sdd/05-plano/reports/` e `reviews/`, fora do git.
+completos ficam em `.superpowers/sdd/05-plano/reports/` e `reviews/`; parte desse histórico está versionada.
+
+As ondas abaixo registram o estado na data de cada anotação. Para o estado atual de integração, consulte
+[progresso](progresso.md); para as correções de 08/11, consulte [a rodada atual](rodada-2026-11-08.md).
 
 ## Retomada (28/10/2026)
 

@@ -95,7 +95,7 @@ requisito; "em estudo" está numa pesquisa da iteração 4.
 
 | # | Assunto | Decisão |
 |---|---|---|
-| 47 | Guardado sem movimento (WPs 1.13 e 1.16) | na tela Investimentos, conta sem movimento elegível até a data mostra guardado e rendeu como "sem dado" (`sem_movimentacao`). `GET /investments/summary` ainda devolve zero nesse caso. **Alinhar o summary** com o overview, para o fechamento e a tela dizerem a mesma coisa |
+| 47b | Guardado sem movimento (WPs 1.13 e 1.16) | na tela Investimentos, conta sem movimento elegível até a data mostra guardado e rendeu como "sem dado" (`sem_movimentacao`). O alinhamento de `GET /investments/summary` foi concluído no follow-up registrado na decisão 61 |
 | 48 | Fechar o mês em um clique (WP 1.9b) | "Fechar outubro" faz a conferência das contas e das faturas listadas e o fechamento juntos, e a tela mostra o que será conferido antes. O passo a passo continua no guia. Reabrir pede motivo |
 | 49 | Importação de banco (atualizada em 03/11/2026) | OFX e mapeamento CSV/XLSX continuam disponíveis. A fatura Inter só é fornecida em PDF: a amostra de outubro destravou o leitor local dedicado, com conferência do total e confirmação das datas. Outros layouts/bancos e perfis prontos continuam dependendo do T-1. Plano: `docs/superpowers/plans/2026-11-03-fatura-inter-pdf.md` |
 | 50 | Meu Pluggy só em reais (V-1) | outra moeda é recusada com `pluggy_currency`. O sinal das faturas do cartão (crédito inverte o sinal da API) é hipótese a conferir na primeira busca real do dono. Segue desligado por padrão |

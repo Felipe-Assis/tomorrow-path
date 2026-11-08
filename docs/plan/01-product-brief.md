@@ -123,7 +123,8 @@ Notas da fase 1:
 - Estado da fase 1 em 28/10/2026: entregues F-10, F-14 a F-19 (com OFX), F-50 a F-52, F-54 e F-55, e na V1 a
   OKX por API, as cotações, o Meu Pluggy e a B3 anual. Em 02/11/2026: CSV e XLSX de qualquer banco ou planilha
   entram por mapeamento de colunas e perfil salvo (I-1), com carga histórica (I-1b); a tela da fatura (F-1) e as
-  transferências entre contas (F-2) existem. Ainda não existem os perfis prontos por banco (F-12) nem o PDF da fatura (F-13); eles esperam os arquivos do passo T-1.
+  transferências entre contas (F-2) existem. Desde 03/11, o layout validado de fatura Inter em PDF tem leitor
+  dedicado. Perfis prontos por banco (F-12) e outros layouts de PDF (F-13) ainda dependem de amostras do T-1.
 - Pesquisas: `docs/research/12-investimentos.md`, `14-okx-api.md` e `15-extratos-do-dono.md`. As
   fixtures da F-50 e da F-51 são sintéticas (`docs/research/fixtures-extratos/`).
 
@@ -218,7 +219,7 @@ ferramentas MCP que propõem rascunhos, importar Google Tasks, widget do Windows
 | Fonte | Como entra | Escopo ou chave | Fase |
 |---|---|---|---|
 | Extrato da conta (Inter, BB, Nubank) | arquivo OFX/CSV | — | MVP 1 (F-11, F-12). OFX entregue. CSV e XLSX entram por mapeamento com perfil salvo (I-1, I-2); o perfil pronto por banco espera o T-1 |
-| Fatura do cartão (Nubank, Inter, BB) | PDF (leitor por banco) ou CSV | senha do PDF só em memória | MVP 1 (F-13). O PDF ainda não: espera o T-1. Entra em OFX (quando o banco oferece), CSV ou XLSX |
+| Fatura do cartão (Nubank, Inter, BB) | PDF (leitor por banco) ou CSV | PDF escaneado ou protegido por senha não é aceito na entrega atual | MVP 1 (F-13). Layout validado do Inter em PDF entregue em 03/11; outros layouts dependem de amostras. Também entra em OFX (quando o banco oferece), CSV ou XLSX |
 | Planilhas antigas | CSV/XLSX com mapeamento | — | MVP 1. Entregue (I-1, I-1b, I-2): mapeamento, perfil salvo, carga histórica com categorias e data de corte |
 | Planilha de rotina (tarefas, hábitos e metas) | modelo `.xlsx` ou CSV, cabeçalhos fixos em pt-BR | — | Entregue (R-1, R-2), em Começar |
 | B3, Área do Investidor | Relatório Consolidado mensal (Excel), baixado pelo dono; Movimentação e Negociação do ano (X-1) | — | MVP 1 (F-50). Entregue |
