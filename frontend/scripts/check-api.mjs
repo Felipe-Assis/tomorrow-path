@@ -1,9 +1,10 @@
 // Origem: gaming-room@07eab5c, scripts/check.ps1, 2026-10-26; comparação do typegen isolada em Node.
 import { spawnSync } from "node:child_process";
 import { readFileSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
-const temporary = path.resolve("../tmp", `types-${process.pid}.ts`);
+const temporary = path.join(tmpdir(), `tomorrow-path-types-${process.pid}.ts`);
 mkdirSync(path.dirname(temporary), { recursive: true });
 try {
   const result = spawnSync(process.execPath, ["node_modules/openapi-typescript/bin/cli.js", "openapi.json", "-o", temporary], { stdio: "inherit" });
