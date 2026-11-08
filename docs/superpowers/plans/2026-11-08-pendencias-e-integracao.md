@@ -32,6 +32,7 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 | 7 | Claude I-2b | high | Ajustes IA e sugestão de mapeamento conforme contrato A-1 atualizado; prévia exata e consentimento, sem envio automático; testes simulados |
 | 8 | Codex revisor + coordenador | high | Revisão independente, correções, gate integrado; registrar limites dos aceites externos sem inventar aprovação |
 | 8b | Codex desktop | medium | Tentar smoke do Electron atual com banco/cofre sintéticos e rede externa bloqueada; observar atalho/notificação somente quando houver caminho seguro; registrar resultados e limites |
+| 8c | Claude Opus + revisor Codex | high | Fechar P3 encontrados na revisão: seletor Agenda sem dados, erro/foco do FormInput e vazio só com paginação; testes focados e revisão antes das etapas frontend do gate |
 | 9 | Coordenador | padrão | Atualizar guias, progresso, decisões e pendências do dono; commits na main; liberar workers e limpar worktrees comprovadamente integradas e sem uso |
 
 ## Cenários obrigatórios de revisão
@@ -48,8 +49,10 @@ Estado inicial: revisão de produto em andamento. As tarefas técnicas independe
 - [x] Bugs backend corrigidos e verificados: commit `ec2f53a`, 203 testes focados e revisão independente com 42 testes e seis cenários adicionais.
 - [x] B-1 concluída, revisada e integrada em `ac56a14`; 103 testes combinados passaram após o merge.
 - [x] A-1 concluída, revisada e integrada em `c87f071`; 806 testes offline e revisão independente aprovada.
-- [ ] Correções UI/UX concluídas e verificadas.
-- [ ] I-2b concluída e verificada.
+- [x] Correções UI/UX concluídas e verificadas em `a45d4d7`, com revisão Claude independente; teste da fila corrigido em `3a43c37`.
+- [x] I-2b concluída e verificada em `0dafd14`, revisão independente aprovada e três cenários com API local real passando.
+- [x] Smoke desktop sintético concluído: Electron atual, atalho global, captura única e portas livres; banner nativo fica para aceite visual do dono.
+- [x] Complemento P3 de UI concluído e revisado em `34a7d21`: 104 unitários e 188 E2E focados passando, revisão independente aprovada.
 - [ ] Revisão independente e gate integrado concluídos.
 - [ ] Documentação e dependências humanas atualizadas.
 - [ ] Commits integrados, workers liberados e worktrees encerradas removidas com segurança.

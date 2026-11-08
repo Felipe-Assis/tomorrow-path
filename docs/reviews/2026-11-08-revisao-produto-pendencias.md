@@ -1,5 +1,7 @@
 # Revisão de produto e pendências — 08/11/2026
 
+Nota do coordenador após a execução: este parecer registra a análise inicial, não o estado atual. A-1/B-1/I-2b foram concluídas e integradas após revisões independentes; a justificativa para ampliar o escopo e o desfecho dos achados estão na [rodada de correções](../orquestracao/rodada-2026-11-08.md). As recomendações originais abaixo foram preservadas.
+
 Revisão independente e só de leitura, sobre o `main` em `1bb0b78`, os docs, o código e as duas branches pendentes (`wp/A-1-ia-openai`, `wp/B-1-backup`). Nenhum arquivo do repositório foi alterado além deste. Nenhum commit, merge ou chave nova.
 
 **Método.** Li o código de cada achado. Reproduzi um deles (hábito futuro) numa base temporária fora do repo. Os outros estão marcados como "lido no código": o caminho está claro, mas não rodei o cenário. Usei o `product-brainstorming` (divergir, provocar, convergir) e o `frontend-design` (texto de erro, estado vazio, consistência de campo) como lentes. Modelo desta sessão: Claude Sonnet 5.5 (`claude-sonnet-5-5`). O pedido era esforço alto; o parâmetro de esforço visível na sessão era 10 (baixo). Não consigo afirmar o esforço real além disso.

@@ -680,8 +680,8 @@ Livros e jogos aparecem como totais do ano, e viagem e agenda ainda não entram.
 
 - **Meses.** Cada mês até hoje, com a sobra, o céu da estação e os acontecimentos. Mês fechado vem da foto do
   fechamento e não muda. Mês aberto é calculado na hora. Mês sem lançamento fica "sem dado", nunca zero.
-- **Dias.** Uma célula por dia, em camadas: Gastos, Agenda, Feito, Hábitos e Tudo. Há também a tabela
-  equivalente. Na parte Agenda do Ano ainda não há dado: o Ano não lê os eventos do Google.
+- **Dias.** Uma célula por dia, em camadas: Gastos, Feito, Hábitos e Tudo. Há também a tabela
+  equivalente. O Ano ainda não lê os eventos do Google; a camada Agenda fica fora até haver esses dados.
 - **Dinheiro.** Categorias do ano, saídas por mês, o guardado de 2026 e o que mudou desde o ano anterior,
   contado com o mesmo número de meses.
 - **Prateleira.** O que tem data: itens de lista concluídos, última parcela, meta concluída, hábito pausado,

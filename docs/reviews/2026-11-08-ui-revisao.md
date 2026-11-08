@@ -1,5 +1,7 @@
 # Revisão da rodada de UI — 08/11/2026
 
+Nota do coordenador: as observações P3 restantes foram concluídas no complemento `34a7d21`, com [entrega e testes](2026-11-08-ui-p3.md) e [revisão independente](2026-11-08-integracao-final.md). O parecer original abaixo foi preservado como registro da primeira etapa.
+
 Revisão independente e só de leitura do pacote de UI do dispatch `ctx_91ef5610ba0a` (R3 da revisão de produto), ainda não commitado no `main`. Nenhum arquivo de código ou teste foi alterado por esta revisão; o único arquivo escrito é este.
 
 **Veredito: aprovado.** Não há bloqueio. Os quatro achados enviados durante a revisão foram corrigidos pelo autor e conferidos de novo. Das quatro observações P3, uma foi corrigida (3), uma ficou em parte (1, a escala some mas a camada continua) e duas ficam para depois, sem risco.

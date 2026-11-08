@@ -125,7 +125,7 @@ do orquestrador).
 | # | Assunto | Decisão |
 |---|---|---|
 | 63 | Importação genérica | o leitor tabular com mapeamento entra antes dos perfis por banco. Contrato único em `docs/contracts/import-mapping-v1.schema.json`, usado pelo perfil salvo, pela sugestão da IA e pela tela. Arquivo com formato desconhecido nunca é gravado por palpite |
-| 64 | IA remota (ADR-13) | a OpenAI só propõe como ler o arquivo, nunca os números; para PDF, cada valor proposto tem de aparecer literalmente na linha de origem e a soma tem de bater com o total impresso. Chave no cofre. Em revisão de segurança (A-1); ainda não está no app |
+| 64 | IA remota (ADR-13) | a OpenAI só propõe como ler o arquivo, nunca os números. A-1 e I-2b integradas em 08/11 após revisão de segurança: chave no cofre, cabeçalhos com aliases e pistas fechadas, consentimento sobre a prévia exata, histórico só de metadados/hash e revisão humana do mapeamento. Desligada por padrão; avaliação remota G16 depende da chave do dono. PDF com IA continua adiado: exige valores literais na origem e soma igual ao total impresso |
 | 65 | Carga inicial | cobre dinheiro (planilha antiga ou extrato de qualquer banco, com perfil salvo) e rotina (modelo de planilha para tarefas, hábitos e metas, sem IA, com lote que se desfaz) |
 | 66 | Uma inserção de tarefa | `insert_task` em `app/services/time/tasks.py` serve a todas as entradas. Tarefa do Google Tasks com prazo entra com `planned_on = due_on`. Área arquivada é recusada na criação |
 | 67 | Fatura, transferências e áreas | tela da fatura (F-1), transferências entre contas com lote de alta confiança (F-2) e tela das áreas da vida (G-1). Nenhuma regra de dinheiro mudou |
