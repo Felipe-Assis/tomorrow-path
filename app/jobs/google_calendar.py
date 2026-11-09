@@ -1,6 +1,7 @@
 """Polling e sessão Google do processo; GETs só consultam o cache."""
 
 import json
+import logging
 import random
 import threading
 import time
@@ -24,6 +25,8 @@ from core.integrations.google_calendar import (
 )
 from core.integrations.google_tasks import TASKS_SCOPE
 from core.integrations.secrets import Secrets
+
+logger = logging.getLogger(__name__)
 
 
 def open_client():
@@ -372,7 +375,14 @@ class GoogleRuntime:
 
     def _run(self):
         while not self.closed.wait(60):
-            self.enqueue_if_due()
+            # Uma falha (ex.: banco travado) não pode encerrar a thread até o app reiniciar.
+            try:
+                self.enqueue_if_due()
+            except Exception as exc:
+                logger.error(
+                    "Falha na verificação do Google Agenda.",
+                    extra={"exception_type": type(exc).__name__},
+                )
 
     def stop(self):
         self.closed.set()

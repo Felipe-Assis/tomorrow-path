@@ -1,5 +1,6 @@
 """Uma execução ao abrir e ao mudar o dia; a fila existente faz o trabalho."""
 
+import logging
 import threading
 from collections.abc import Callable
 from contextlib import closing
@@ -11,6 +12,8 @@ from app.db import get_conn
 from app.jobs.coingecko import sync as coingecko_sync
 from app.jobs.queue import JobQueue, JobRun
 from app.services.investments import coingecko, prices
+
+logger = logging.getLogger(__name__)
 
 
 def sync(run: JobRun) -> int | None:
@@ -55,7 +58,14 @@ class DailyPrices:
 
     def _run(self) -> None:
         while not self.closed.wait(60):
-            self.tick()
+            # Uma falha (ex.: banco travado) não pode encerrar a thread até o app reiniciar.
+            try:
+                self.tick()
+            except Exception as exc:
+                logger.error(
+                    "Falha na verificação diária de Preços.",
+                    extra={"exception_type": type(exc).__name__},
+                )
 
     def stop(self) -> None:
         self.closed.set()

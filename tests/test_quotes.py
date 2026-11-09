@@ -570,3 +570,33 @@ def test_evolution_values_usd_cash_without_external_price(portfolio, stocks, qua
     assert con.execute("SELECT COUNT(*) FROM price WHERE asset_id=101").fetchone()[0] == 0
     con.execute("UPDATE position SET quantity=NULL,value_native=NULL WHERE asset_id=101")
     assert prices.evolution(con, on=DAY).brl_pct is None
+
+
+def test_latest_price_orders_mixed_fetched_at_formats(con):
+    from app.services.investments import valuation
+    from core.investments.types import QuoteCurrency
+
+    # 13:00Z gravado com offset (preços buscados) vs. 12:00Z gravado com Z (manual):
+    # em texto, "T12" vence "T10", mas a cotação de offset é a mais recente.
+    con.executemany(
+        "INSERT INTO price(asset_id,date,source,price,currency,fetched_at) VALUES(?,?,?,?,?,?)",
+        [
+            (100, "2026-10-23", "tiingo", "100", "USD", "2026-10-23T10:00:00-03:00"),
+            (100, "2026-10-23", "manual", "90", "USD", "2026-10-23T12:00:00.000Z"),
+        ],
+    )
+    row = valuation.latest_price(con, 100, DAY, QuoteCurrency.USD)
+    assert row["source"] == "tiingo"
+    assert prices.latest_price(con, 100, DAY).source == "tiingo"
+
+
+def test_price_writes_store_fetched_at_in_utc(con):
+    from app.services.investments import valuation
+    from app.services.investments.prices import TZ, PriceQuote
+
+    local = datetime(2026, 10, 25, 9, 30, 15, 123456, tzinfo=TZ)
+    prices._store(con, 100, PriceQuote("100", "tiingo", date(2026, 10, 23)), "USD", local)
+    con.execute(valuation._PRICE_UPSERT, (100, "2026-10-23", "manual", "90", "USD"))
+    stored = dict(con.execute("SELECT source,fetched_at FROM price").fetchall())
+    assert stored["tiingo"] == "2026-10-25T12:30:15.123Z"
+    assert stored["manual"].endswith("Z") and "+" not in stored["manual"]

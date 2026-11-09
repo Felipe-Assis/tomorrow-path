@@ -433,3 +433,47 @@ def test_margin_only_in_morning(client, db_path, monkeypatch):
     monkeypatch.setattr(sleep, "datetime", Afternoon)
     with closing(get_conn(db_path)) as con:
         assert sleep.today_snapshot(con, date(2026, 10, 24)).margin_offer is False
+
+
+def test_night_recalculation_does_not_discard_later_phone_mark(client, db_path):
+    from uuid import uuid4
+
+    from app.routers.mobile import HabitMark, apply_item
+
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 24)
+    habit = client.post(
+        "/api/time/habits",
+        headers=HEADERS,
+        json={
+            "name": "Acordar",
+            "auto_rule": {"kind": "acordar_ate", "time": "07:30", "tolerance_min": 0},
+        },
+    ).json()
+    assert put(client).status_code == 200
+    assert client.delete(f"/api/time/sleep/{DAY}", headers=HEADERS).status_code == 204
+    mark = HabitMark(kind="habit", client_id=uuid4(), habit_id=habit["id"], day=DAY, result="feito")
+    with closing(get_conn(db_path)) as con, con:
+        result = apply_item(con, mark, date(2026, 10, 24))
+        assert result.status == "applied"
+        assert con.execute("SELECT origin FROM habit_record").fetchone()[0] == "celular"
+
+
+def test_pc_deletion_of_automatic_mark_still_blocks_late_phone_mark(client, db_path):
+    from uuid import uuid4
+
+    from app.routers.mobile import HabitMark, apply_item
+
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 10, 24)
+    habit = client.post(
+        "/api/time/habits",
+        headers=HEADERS,
+        json={
+            "name": "Acordar",
+            "auto_rule": {"kind": "acordar_ate", "time": "07:30", "tolerance_min": 0},
+        },
+    ).json()
+    assert put(client).status_code == 200
+    client.delete(f"/api/time/habits/{habit['id']}/records/{DAY}", headers=HEADERS)
+    mark = HabitMark(kind="habit", client_id=uuid4(), habit_id=habit["id"], day=DAY, result="feito")
+    with closing(get_conn(db_path)) as con, con:
+        assert apply_item(con, mark, date(2026, 10, 24)).status == "kept"

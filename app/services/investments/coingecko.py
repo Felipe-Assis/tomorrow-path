@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime, timedelta
 from decimal import Decimal, localcontext
 
-from app.services.investments.prices import TZ, fx_rate
+from app.services.investments.prices import TZ, fx_rate, utc_stamp
 from core.integrations.coingecko import AmbiguousSymbol, CoinGecko
 from core.integrations.okx import OkxClient, OkxError
 from core.integrations.tiingo import QuoteError
@@ -25,7 +25,9 @@ def candidates(conn: sqlite3.Connection) -> list[sqlite3.Row]:
 
 def _fresh(conn: sqlite3.Connection, asset_id: int, now: datetime) -> bool:
     row = conn.execute(
-        "SELECT max(fetched_at) FROM price WHERE asset_id=? AND source='coingecko'", (asset_id,)
+        "SELECT max(strftime('%Y-%m-%dT%H:%M:%fZ', fetched_at)) FROM price"
+        " WHERE asset_id=? AND source='coingecko'",
+        (asset_id,),
     ).fetchone()
     return bool(row[0]) and now - datetime.fromisoformat(row[0]) < CACHE
 
@@ -84,7 +86,7 @@ def refresh(conn: sqlite3.Connection, gecko: CoinGecko, okx: OkxClient, *, now: 
                         "INSERT INTO price(asset_id,date,source,price,currency,fetched_at)"
                         " VALUES(?,?,'coingecko',?,'USDT',?) ON CONFLICT(asset_id,date,source)"
                         " DO UPDATE SET price=excluded.price,fetched_at=excluded.fetched_at",
-                        (asset["id"], quote.date.isoformat(), text, now.isoformat()),
+                        (asset["id"], quote.date.isoformat(), text, utc_stamp(now)),
                     )
                 # Resposta 200 com preço de outro dia fica gravada com a data dele, mas atrasada.
                 results.append(quote.date == on)

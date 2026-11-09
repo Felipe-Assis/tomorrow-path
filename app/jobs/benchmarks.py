@@ -1,5 +1,6 @@
 """Atualiza SGS uma vez por dia, somente depois de ligar a fonte em Ajustes."""
 
+import logging
 import threading
 from collections.abc import Callable
 from contextlib import closing
@@ -10,6 +11,8 @@ import httpx
 from app.db import get_conn
 from app.jobs.queue import JobQueue, JobRun
 from app.services.investments import benchmarks, prices
+
+logger = logging.getLogger(__name__)
 
 
 def sync(run: JobRun) -> int | None:
@@ -43,7 +46,14 @@ class DailyBenchmarks:
 
     def _run(self) -> None:
         while not self.closed.wait(60):
-            self.tick()
+            # Uma falha (ex.: banco travado) não pode encerrar a thread até o app reiniciar.
+            try:
+                self.tick()
+            except Exception as exc:
+                logger.error(
+                    "Falha na verificação diária de Benchmarks.",
+                    extra={"exception_type": type(exc).__name__},
+                )
 
     def stop(self) -> None:
         self.closed.set()

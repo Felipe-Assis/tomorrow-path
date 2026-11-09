@@ -116,7 +116,7 @@ def latest_price(
     return fetch_one(
         con,
         "SELECT * FROM price WHERE asset_id = ? AND date <= ? AND currency = ?"
-        " ORDER BY date DESC, fetched_at DESC LIMIT 1",
+        " ORDER BY date DESC, strftime('%Y-%m-%dT%H:%M:%f', fetched_at) DESC LIMIT 1",
         asset_id,
         on.isoformat(),
         currency,

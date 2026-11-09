@@ -1,5 +1,6 @@
 """OKX diária ao abrir o app; a fila mantém HTTP fora da inicialização da tela."""
 
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -15,6 +16,7 @@ from app.jobs.queue import JobRun
 from app.services.investments.okx_sync import ZONE, _sync, record_failure
 from core.integrations.okx import OkxClient, OkxError
 
+logger = logging.getLogger(__name__)
 NAMES = ("api_key", "secret_key", "passphrase")
 
 
@@ -44,6 +46,14 @@ def enqueue(app: FastAPI) -> int:
                     _sync(conn, client, connection)
             except OkxError as error:
                 record_failure(conn, error.code, datetime.now(UTC), revision=connection["revision"])
+            except Exception as error:
+                # Falha fora do _sync (ex.: ao abrir o cliente) também conta como tentativa do dia.
+                logger.error(
+                    "Falha inesperada na OKX.", extra={"exception_type": type(error).__name__}
+                )
+                record_failure(
+                    conn, "okx_internal", datetime.now(UTC), revision=connection["revision"]
+                )
 
     return int(app.state.jobs.submit("okx_sync", "okx", work))
 
@@ -72,7 +82,14 @@ class DailyOkx:
 
     def run(self) -> None:
         while not self.stop_event.is_set():
-            enqueue_daily(self.app)
+            # Uma falha (ex.: banco travado) não pode encerrar a thread até o app reiniciar.
+            try:
+                enqueue_daily(self.app)
+            except Exception as exc:
+                logger.error(
+                    "Falha na verificação diária da OKX.",
+                    extra={"exception_type": type(exc).__name__},
+                )
             self.stop_event.wait(60)
 
     def start(self) -> None:

@@ -1,6 +1,7 @@
 """Foto completa da OKX e emenda diária com CSV, aplicada em uma transação."""
 
 import json
+import logging
 import re
 import sqlite3
 from collections import defaultdict
@@ -33,6 +34,7 @@ from core.investments.types import (
 from core.investments.valuation import FxQuote
 
 ZONE = ZoneInfo("America/Sao_Paulo")
+logger = logging.getLogger(__name__)
 
 
 class SyncResult(BaseModel):
@@ -527,4 +529,8 @@ def _sync(
     except (OkxError, ValueError, KeyError, IndexError, TypeError, ArithmeticError) as error:
         code = error.code if isinstance(error, OkxError) else "okx_response"
         return record_failure(conn, code, now, revision=connection["revision"])
+    except Exception as error:
+        # Toda falha grava a tentativa; sem isso a rotina diária repetiria a chamada a cada minuto.
+        logger.error("Falha inesperada na OKX.", extra={"exception_type": type(error).__name__})
+        return record_failure(conn, "okx_internal", now, revision=connection["revision"])
     return status(conn)

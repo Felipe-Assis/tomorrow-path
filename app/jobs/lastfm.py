@@ -1,5 +1,6 @@
 """Last.fm diária: uma execução por dia local, só com a fonte ligada."""
 
+import logging
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
@@ -14,6 +15,8 @@ from app.jobs.queue import JobQueue, JobRun
 from app.services import lastfm as service
 from core.integrations.lastfm import LastFm, LastFmError
 from core.time.capacity import FUSO
+
+logger = logging.getLogger(__name__)
 
 
 @contextmanager
@@ -82,7 +85,14 @@ class DailyLastFm:
 
     def _run(self) -> None:
         while not self.closed.wait(60):
-            self.tick()
+            # Uma falha (ex.: banco travado) não pode encerrar a thread até o app reiniciar.
+            try:
+                self.tick()
+            except Exception as exc:
+                logger.error(
+                    "Falha na verificação diária de Last.fm.",
+                    extra={"exception_type": type(exc).__name__},
+                )
 
     def stop(self) -> None:
         self.closed.set()

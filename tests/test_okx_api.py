@@ -364,3 +364,34 @@ def test_failed_vault_cleanup_remains_visible_and_can_be_retried(injected, monke
     assert injected.delete("/api/okx/credentials", headers=HEADERS).status_code == 200
     assert injected.get("/api/okx").json()["error_code"] is None
     assert all(keyring.get_password("tomorrowpath", f"okx.{name}") is None for name in CREDENTIALS)
+
+
+@pytest.mark.parametrize("where", ["transport", "factory"])
+def test_unexpected_failure_records_attempt_and_waits_for_next_day(injected, db_path, where):
+    from app.jobs.okx_sync import enqueue_daily
+
+    assert (
+        injected.put("/api/okx/credentials", headers=HEADERS, json=CREDENTIALS).status_code == 200
+    )
+    calls = []
+
+    @contextmanager
+    def broken_factory():
+        calls.append(1)
+        if where == "factory":
+            raise RuntimeError("fake-unexpected")
+
+        def broken(request):
+            raise RuntimeError("fake-unexpected")
+
+        yield make_client(broken)
+
+    injected.app.state.okx_client_factory = broken_factory
+    enqueue_daily(injected.app, now=NOW)
+    injected.app.state.jobs.join()
+    with closing(get_conn(db_path)) as con:
+        row = con.execute("SELECT last_attempt_at,error_code FROM okx_connection").fetchone()
+    assert row["last_attempt_at"] and row["error_code"]
+    enqueue_daily(injected.app, now=NOW)
+    injected.app.state.jobs.join()
+    assert len(calls) == 1

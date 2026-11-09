@@ -1,7 +1,7 @@
 """Cotações datadas, integração diária e comparação com as mesmas quantidades."""
 
 import sqlite3
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, localcontext
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -21,6 +21,11 @@ from core.investments.valuation import FxQuote
 
 TZ = ZoneInfo("America/Sao_Paulo")
 Provider = Literal["tiingo", "alpha_vantage"]
+
+
+def utc_stamp(moment: datetime) -> str:
+    """Mesmo formato do padrão da coluna `fetched_at` (UTC com Z), que ordena como texto."""
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class QuotesSettings(BaseModel):
@@ -54,7 +59,7 @@ def latest_price(conn: sqlite3.Connection, asset_id: int, on: date) -> PriceQuot
         "SELECT p.* FROM price p JOIN asset a ON a.id=p.asset_id"
         " WHERE p.asset_id=? AND p.date<=? AND p.currency=a.quote_currency"
         " ORDER BY p.date DESC, CASE WHEN p.source IN ('drivewealth-extrato','b3-consolidado')"
-        " THEN 0 ELSE 1 END, p.fetched_at DESC, p.source LIMIT 1",
+        " THEN 0 ELSE 1 END, strftime('%Y-%m-%dT%H:%M:%f', p.fetched_at) DESC, p.source LIMIT 1",
         (asset_id, on.isoformat()),
     ).fetchone()
     return PriceQuote(row["price"], row["source"], date.fromisoformat(row["date"])) if row else None
@@ -183,7 +188,7 @@ def _store(
                 quote.source,
                 quote.value,
                 currency,
-                now.isoformat(),
+                utc_stamp(now),
             ),
         )
 
