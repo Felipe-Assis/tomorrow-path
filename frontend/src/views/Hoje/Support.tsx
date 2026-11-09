@@ -47,18 +47,20 @@ export function Tasks({ view, onDone }: { view: TodayView; onDone: (text: string
   const capacity = view.capacity;
   const over = capacity && capacity.saldo_min < 0;
   const fill = capacity && capacity.capacidade_min > 0 ? Math.min(100, (capacity.planejado_min / capacity.capacidade_min) * 100) : 100;
+  // Sem tarefa, a manchete já diz e o Anotar está na linha da data: o bloco não tem o que oferecer.
+  if (!view.tasks.length) return null;
   return (
     <section className="support__block" aria-labelledby="h-tarefas">
       <h2 id="h-tarefas">Tarefas</h2>
-      {view.tasks.length ? (
-        <ul className="hoje-tasks">{view.tasks.map((task) => <TaskRow key={task.id} task={task} today={view.date} onDone={onDone} />)}</ul>
-      ) : <p className="hoje-muted">Nenhuma tarefa planejada para hoje.</p>}
+      <ul className="hoje-tasks">{view.tasks.map((task) => <TaskRow key={task.id} task={task} today={view.date} onDone={onDone} />)}</ul>
       {capacity && (
         <div className="hoje-bar">
-          <div className={over ? "hoje-bar__track hoje-bar__track--over" : "hoje-bar__track"} aria-hidden="true">
-            <span className="hoje-bar__fill" style={{ width: `${fill}%` }} />
-          </div>
-          <p className="hoje-bar__text">{barText(view)}</p>
+          {capacity.planejado_min > 0 && <>
+            <div className={over ? "hoje-bar__track hoje-bar__track--over" : "hoje-bar__track"} aria-hidden="true">
+              <span className="hoje-bar__fill" style={{ width: `${fill}%` }} />
+            </div>
+            <p className="hoje-bar__text">{barText(view)}</p>
+          </>}
           {capacity.tarefas_sem_estimativa > 0 && <p className="hoje-muted">
             {capacity.tarefas_sem_estimativa === 1 ? "1 tarefa sem estimativa ficou fora da conta." : `${capacity.tarefas_sem_estimativa} tarefas sem estimativa ficaram fora da conta.`}</p>}
           <details className="table-view">
@@ -83,12 +85,12 @@ export function Habits({ today, title = "Hábitos", children }: { today: string;
   const habits = useHabits();
   const mark = useMark();
   const list = habits.data?.habits.filter((habit) => !habit.archived) ?? [];
+  const none = habits.isSuccess && !list.length;
   return (
     <section className="support__block" aria-labelledby="h-habitos">
-      <h2 id="h-habitos">{title}</h2>
-      {habits.isPending && <p className="hoje-muted">Carregando os hábitos…</p>}
+      <h2 id="h-habitos" className={none ? "visually-hidden" : undefined}>{title}</h2>
       {habits.isError && <p className="hoje-muted" role="alert">Não foi possível carregar os hábitos.</p>}
-      {habits.isSuccess && !list.length && <><p className="hoje-muted">Nenhum hábito ainda.</p><ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink></>}
+      {none && <ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink>}
       {list.length > 0 && (
         <ul className="hoje-habits" aria-label={title}>
           {list.map((habit) => {
@@ -125,16 +127,17 @@ export function FreeLine({ free }: { free: TodayView["free_today"] }) {
 }
 
 export function Money({ view }: { view: TodayView }) {
+  const none = !view.free_today && !view.invoices.length;
   return (
     <section className="support__block" aria-labelledby="h-dinheiro">
-      <h2 id="h-dinheiro">Dinheiro</h2>
+      <h2 id="h-dinheiro" className={none ? "visually-hidden" : undefined}>Dinheiro</h2>
       <FreeLine free={view.free_today} />
-      {view.invoices.length ? view.invoices.map((invoice) => (
+      {view.invoices.map((invoice) => (
         <div className="hoje-row" key={invoice.id}>
           <span className="hoje-row__name">Fatura do {invoice.account_name}<span className="hoje-row__sub"><Glyph name="fatura" />{invoiceText(invoice, view.date)}</span></span>
           {invoice.total_cents > 0 && <span className="hoje-row__value">{money(invoice.total_cents)}</span>}
         </div>
-      )) : <p className="hoje-muted">Nenhuma fatura fecha ou vence nestes dias.</p>}
+      ))}
       <ActionLink icon="i-mes" to={`/mes/${view.date.slice(0, 7)}`}>Ver o mês</ActionLink>
     </section>
   );

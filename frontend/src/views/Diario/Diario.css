@@ -1,0 +1,263 @@
+/* Diário e Caminho (spec 09/11). A estrada é o que aparece; o resto fica quieto.
+   Tudo por tokens: a estrada é a tinta da página e o céu de cada dia sai das tintas das estações. */
+.diario {
+  --road: color-mix(in srgb, var(--fg) 92%, var(--bg));
+  --road-stroke: 10px;
+  --road-w: 88px;
+  --numeral-w: 4.5rem;
+  max-width: 46rem;
+}
+
+.diario-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Humor: a cor do céu daquele trecho. */
+.diario-entry--leve {
+  --day-sky: var(--sky-verao);
+}
+.diario-entry--normal {
+  --day-sky: var(--sky-primavera);
+}
+.diario-entry--pesado {
+  --day-sky: var(--sky-inverno);
+}
+
+.diario-entry {
+  position: relative;
+  padding-left: var(--road-w);
+  padding-bottom: calc(var(--space-5) + var(--road-gap, 0px));
+}
+.diario-entry__body {
+  display: grid;
+  grid-template-columns: var(--numeral-w) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.diario-entry__text {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding-top: var(--space-1);
+  min-width: 0;
+}
+
+/* A estrada: trechos emendados na coluna da esquerda. */
+.diario-road {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--road-w);
+}
+.diario-road__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.diario-road__path {
+  fill: none;
+  stroke: var(--road);
+  stroke-width: var(--road-stroke);
+  vector-effect: non-scaling-stroke;
+}
+.diario-road__path--tip {
+  stroke-linecap: round;
+}
+
+.diario-marks {
+  position: absolute;
+  top: var(--mark-top);
+  left: calc(var(--mark-x) * 1%);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.diario-stone {
+  display: block;
+  width: 26px;
+  height: 17px;
+}
+.diario-stone path,
+.diario-cairn path {
+  fill: var(--fg-muted);
+}
+.diario-cairn {
+  display: block;
+  width: 16px;
+  height: 18px;
+}
+/* A pedra mais nova, da entrada no arco, leva a Aurora: é onde a pessoa está. */
+.diario-entry--hero .diario-stone path {
+  fill: var(--aurora);
+}
+.diario-ticks {
+  display: inline-flex;
+  gap: 2px;
+}
+.diario-ticks i {
+  display: block;
+  width: 2px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+.diario-marks .diario-ticks {
+  color: var(--fg-muted);
+}
+
+/* O numeral do dia. */
+.diario-numeral {
+  display: block;
+  font-family: var(--font-display);
+  line-height: 1;
+}
+.diario-numeral__day {
+  display: block;
+  font-size: var(--step-5);
+  font-variant-numeric: lining-nums;
+  line-height: var(--leading-display);
+}
+.diario-numeral__weekday {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+
+/* As palavras da pessoa: manuscrito (MASTER, invariante 8). */
+.diario-line {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: var(--step-1);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Fileira quieta: números e ícones, sem parágrafo. */
+.diario-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.diario-quiet li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.diario-sky {
+  width: 26px;
+  height: 10px;
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--day-sky);
+}
+
+/* A entrada mais recente fica dentro do arco; a estrada sai por baixo. */
+.diario-entry--hero {
+  margin-top: var(--space-4);
+  padding-top: var(--space-6);
+  padding-right: var(--space-4);
+  padding-bottom: var(--space-5);
+  border: var(--line-strong) solid var(--road);
+  border-radius: var(--radius-door);
+  background: color-mix(in srgb, var(--day-sky, var(--surface)) 72%, var(--surface));
+}
+.diario-entry--hero .diario-marks {
+  background: none;
+}
+.diario-entry--hero .diario-numeral__day {
+  font-size: var(--step-6);
+}
+.diario-entry--hero .diario-line {
+  font-size: var(--step-2);
+}
+.diario-entry--hero + .diario-entry {
+  padding-top: var(--space-5);
+}
+
+.diario-walker {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: translateX(-50%);
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.diario-walker circle {
+  fill: var(--fg);
+  stroke: none;
+}
+
+/* Capítulo de mês: faixa da estação, portal se fechou. */
+.diario-chapter {
+  position: relative;
+  padding-left: var(--road-w);
+}
+.diario-chapter__band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 112px;
+  padding: var(--space-4) 0;
+}
+.diario-chapter h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--weight-medium);
+  font-size: var(--step-3);
+}
+.diario-chapter .muted {
+  margin: var(--space-1) 0 0;
+  font-size: var(--step--1);
+}
+.diario-chapter__art {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+}
+.diario-portal {
+  position: absolute;
+  bottom: 0;
+  width: 60px;
+  height: 84px;
+  transform: translateX(-50%);
+  fill: none;
+  stroke: var(--road);
+  stroke-width: 6;
+}
+
+.diario-more {
+  padding-left: var(--road-w);
+  padding-top: var(--space-2);
+}
+
+@media (max-width: 719px) {
+  .diario {
+    --road-stroke: 8px;
+    --road-w: 56px;
+    --numeral-w: 3.25rem;
+  }
+  .diario-entry--hero {
+    padding-right: var(--space-3);
+  }
+  .diario-chapter__art {
+    width: 180px;
+  }
+}

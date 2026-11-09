@@ -65,6 +65,10 @@ describe("manchete e subtítulo do Hoje (voz §6.4)", () => {
     expect(headline({ ...view, capacity: null, tasks: [] }, at("08:40"))).toBe("Nenhuma tarefa para hoje.");
     expect(subline({ ...view, capacity: null })).toBe("Planejado 1 h 25");
   });
+  it("zero planejado não vira rótulo", () => {
+    expect(subline({ ...view, capacity: null, tasks: [] })).toBe("");
+    expect(subline({ ...view, capacity: { ...view.capacity!, planejado_min: 0 } })).toBe("Livre 4 h 43");
+  });
   it("a barra planejado × livre tem frase equivalente", () => {
     expect(barText(view)).toBe("Planejado 1 h 25 de 4 h 43 livres.");
     expect(barText({ ...view, capacity: { ...view.capacity!, planejado_min: 300, saldo_min: -17 } }))
@@ -105,9 +109,9 @@ describe("próximo passo", () => {
     const step = nextStep({ ...view, calendar_connected: false, events: [] }, at("08:40"));
     expect(step).toMatchObject({ kind: "task", title: "Pagar a conta de luz, 20 min", meta: "Vence 30/10. Depois ficam 2 tarefas para hoje." });
   });
-  it("sem tarefa, convida a anotar", () => {
+  it("sem tarefa, o passo fica vazio: a manchete já diz e o Anotar é o gesto", () => {
     const step = nextStep({ ...view, events: [], tasks: [] }, at("08:40"));
-    expect(step).toMatchObject({ kind: "empty", title: "Nenhuma tarefa para hoje" });
+    expect(step).toMatchObject({ kind: "empty", title: "", meta: "" });
   });
   it("depois do fim da janela, leva ao encerramento", () => {
     expect(nextStep(view, at("18:30"))).toMatchObject({ kind: "close", title: "Ficaram 3 tarefas abertas hoje" });

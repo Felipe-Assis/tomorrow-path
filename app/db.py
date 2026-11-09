@@ -54,6 +54,7 @@ _MIGRATIONS = [
     (45, _PENDING / "card_statement_import.sql"),
     (46, _PENDING / "ai_requests.sql"),
     (47, _PENDING / "sleep_trigger_fix.sql"),
+    (48, _PENDING / "reminders.sql"),
 ]
 
 

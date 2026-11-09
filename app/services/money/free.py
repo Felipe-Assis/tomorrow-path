@@ -1,7 +1,9 @@
 """Livre de verdade e quanto cabe por dia (D-13, C-10): a conta que a pessoa faz de cabeça.
 
 Saldo das contas correntes em real, menos o que falta pagar das faturas que vencem até o fim
-do mês (inclusive as vencidas), menos as parcelas do mês que nenhuma dessas faturas carrega. Um número só para Hoje, celular e Fechamento.
+do mês (inclusive as vencidas), menos as parcelas e os gastos de cartão do mês que nenhuma
+fatura carrega.
+Um número só para Hoje, celular e Fechamento.
 """
 
 import calendar
@@ -81,6 +83,18 @@ def free_today(con: sqlite3.Connection, day: date) -> FreeToday | None:
         for item in list_installments(con, month, month)
         if links[item.id]["invoice_id"] is None and links[item.id]["account_id"] not in with_total
     )
+
+    # Gasto de cartão ainda sem fatura cadastrada também sai da conta; a parcela já foi somada.
+    loose = con.execute(
+        "SELECT MAX(0, COALESCE(SUM(-t.amount_cents), 0)) FROM [transaction] t"
+        " JOIN account a ON a.id = t.account_id WHERE a.kind = 'cartao' AND a.currency = 'BRL'"
+        " AND t.competence_month = ? AND t.invoice_id IS NULL AND t.installment_id IS NULL"
+        " AND t.voided_at IS NULL AND t.kind IN ('despesa', 'estorno') AND a.id NOT IN ("
+        " SELECT account_id FROM invoice WHERE competence_month = ?"
+        " AND informed_total_cents IS NOT NULL)",
+        (month, month),
+    ).fetchone()[0]
+    invoices = safe_cents(invoices + loose)
 
     balance = safe_cents(sum(a.balance_cents for a in accounts))
     free = safe_cents(balance - safe_cents(invoices) - safe_cents(installments))

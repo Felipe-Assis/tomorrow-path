@@ -10,7 +10,8 @@ export type EmptyArt =
   | "02-dinheiro-sem-importacao"
   | "03-metas-sem-meta"
   | "04-salas-fechadas"
-  | "06-mes-fechado";
+  | "06-mes-fechado"
+  | "10-diario-vazio";
 
 export type EmptyStateAction = { label: string; to: string } | { label: string; onClick: () => void };
 
@@ -18,8 +19,8 @@ export interface EmptyStateProps {
   /** A que fala do assunto da tela; decorativa (alt vazio), o texto ao lado explica. */
   art: EmptyArt;
   title: string;
-  /** O que é a tela, por que está vazia e como começar (02-voz-e-tom §2). */
-  children: ReactNode;
+  /** Só o que o título e o botão não dizem (02-voz-e-tom §2); pode faltar. */
+  children?: ReactNode;
   action?: EmptyStateAction;
   /** Ação discreta depois da principal, como o "Ver como começar" (StartLink, um ActionLink; R-2). */
   more?: ReactNode;
@@ -30,7 +31,7 @@ export default function EmptyState({ art, title, children, action, more }: Empty
     <div className="empty-state">
       <img className="empty-state__art" src={`/ilustracoes/${art}.png`} width="200" height="200" alt="" />
       <h2>{title}</h2>
-      <p className="muted">{children}</p>
+      {children && <p className="muted">{children}</p>}
       {action &&
         ("to" in action ? (
           <ButtonLink variant="primary" to={action.to}>

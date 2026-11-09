@@ -38,6 +38,8 @@ export function Numbers({ view }: { view: WeekView }) {
   const key = areaKey(top?.name);
   const current = view.week_start === view.current_week;
   const metrics = view.daily_metrics;
+  // Zero aqui não informa nada: linha sem dado some e, sem nenhuma, o bloco também.
+  if (!top && !sheet.done_count && !sheet.spent_cents && !sheet.pending_cents && metrics?.steps_avg == null && metrics?.resting_hr_avg == null) return null;
   return (
     <section className="apoio__item" aria-labelledby="em-numeros">
       <h2 id="em-numeros">Em números</h2>
@@ -45,9 +47,9 @@ export function Numbers({ view }: { view: WeekView }) {
         {top && (
           <li>{key ? <Glyph name={`classe-${key}` as GlyphName} /> : <Icon name="tempo" />}<span>{top.name ?? "Sem área"} planejado</span><span className="semana-rows__val">{formatMinutes(top.minutes)}</span></li>
         )}
-        <li><Icon name="feito" /><span>{current ? "Feitos até agora" : "Feitos na semana"}</span><span className="semana-rows__val">{sheet.done_count}</span></li>
+        {sheet.done_count > 0 && <li><Icon name="feito" /><span>{current ? "Feitos até agora" : "Feitos na semana"}</span><span className="semana-rows__val">{sheet.done_count}</span></li>}
         {sheet.done_count > 0 && <li><Icon name="tempo" /><span>Minutos informados por você<br />{sheet.reported_count} de {plural(sheet.done_count, "tarefa feita", "tarefas feitas")}</span><span className="semana-rows__val">{sheet.reported_count ? formatMinutes(sheet.actual_min) : "Sem relato"}</span></li>}
-        <li><Icon name="gasto" /><span>{current ? "Saídas até agora" : "Saídas na semana"}</span><span className="semana-rows__val">{money(sheet.spent_cents)}</span></li>
+        {sheet.spent_cents !== 0 && <li><Icon name="gasto" /><span>{current ? "Saídas até agora" : "Saídas na semana"}</span><span className="semana-rows__val">{money(sheet.spent_cents)}</span></li>}
         {sheet.pending_cents > 0 && <li><Icon name="atencao" /><span>Saídas a revisar</span><span className="semana-rows__val">{money(sheet.pending_cents)}</span></li>}
         {metrics?.steps_avg != null && <li><Icon name="forca" /><span>Passos por dia, em média<br />{measuredDays(metrics.steps_days)}</span><span className="semana-rows__val">{metrics.steps_avg.toLocaleString("pt-BR")}</span></li>}
         {metrics?.resting_hr_avg != null && <li><Icon name="circulo" /><span>Frequência de repouso, em média<br />{measuredDays(metrics.resting_hr_days)}</span><span className="semana-rows__val">{metrics.resting_hr_avg} bpm</span></li>}
@@ -60,7 +62,7 @@ export function Habits({ view }: { view: WeekView }) {
   const { habits } = view.sheet;
   return (
     <section className="apoio__item" aria-labelledby="habitos">
-      <h2 id="habitos">Hábitos</h2>
+      <h2 id="habitos" className={habits.length ? undefined : "visually-hidden"}>Hábitos</h2>
       {habits.length ? (
         <ul className="habits">
           {habits.map((habit) => (
@@ -72,7 +74,7 @@ export function Habits({ view }: { view: WeekView }) {
           ))}
         </ul>
       ) : (
-        <><p className="support__line">Nenhum hábito ainda.</p><ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink></>
+        <ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink>
       )}
     </section>
   );
@@ -81,6 +83,7 @@ export function Habits({ view }: { view: WeekView }) {
 export function NextWeek({ view }: { view: WeekView }) {
   const days = view.sheet.next_days;
   const planned = days.reduce((sum, day) => sum + day.planned_min, 0);
+  const dueInvoice = days.some((day) => day.dues.includes("fatura_vence"));
   return (
     <section className="apoio__item" aria-labelledby="semana-que-vem">
       <h2 id="semana-que-vem">Semana que vem</h2>
@@ -93,18 +96,15 @@ export function NextWeek({ view }: { view: WeekView }) {
           </li>
         ))}
       </ol>
-      <p className="support__line">
-        {planned ? <><b>{formatMinutes(planned)}</b> já planejadas.</> : "Nada planejado ainda."}
-        {days.some((day) => day.dues.includes("fatura_vence")) && " A fatura vence nesta semana."}
-      </p>
+      {(planned > 0 || dueInvoice) && <p className="support__line">
+        {planned > 0 && <><b>{formatMinutes(planned)}</b> já planejadas.</>}
+        {dueInvoice && " A fatura vence nesta semana."}
+      </p>}
       <p className="support__fit">
         {view.sheet.goals.length > 0 && <>
           {view.sheet.next_goal_minutes == null
             ? `Falta informar o tempo de ${view.sheet.next_goal_missing_count} ${view.sheet.next_goal_missing_count === 1 ? "meta" : "metas"}.`
             : `Metas pedem ${formatMinutes(view.sheet.next_goal_minutes)} por semana.`}
-          {view.sheet.calendar_connected
-            ? " Consulte em Metas o tempo disponível para elas."
-            : " Falta conectar o Google Agenda para comparar com o tempo disponível."}
           {" "}
         </>}
         <ActionLink icon="i-metas" to="/metas">Ver em Metas</ActionLink>

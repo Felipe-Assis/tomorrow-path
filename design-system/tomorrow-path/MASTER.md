@@ -141,7 +141,10 @@ conceitos próprios. Estilos globais em ordem: `tokens.css` →
 7. **Sem valor cru.** Cor, tamanho de fonte, espaço, raio, sombra e duração sempre por
    `var(--token)`. Hex só em `tokens.css`. Exceções aceitas: posições e alturas vindas de dado
    (`--start`, `--length`, `--busy`, `--at` inline) e medidas mínimas de layout em px.
-8. **Nada de fonte ou CSS remoto.** Newsreader e Inter em `fonts/`, sem CDN, sem `@import`.
+8. **Nada de fonte ou CSS remoto.** Newsreader, Inter e Shantell Sans em `fonts/`, sem CDN, sem
+   `@import`. **Manuscrito só para palavras da pessoa:** Shantell Sans (`--font-hand`) aparece apenas
+   no que a própria pessoa escreveu, como a linha do dia ou uma nota. Nunca em rótulo, botão,
+   número, título ou texto do app. O app fala em tipografia; a pessoa fala à mão.
 9. **Foco definido uma vez:** anel `--accent` de `--focus-width` com `--focus-offset`, em
    `:focus-visible`. Componente não redefine `outline`. Seleção é `<button aria-pressed>`; grupo
    segmentado é `<fieldset><legend>`; troca de visão que é outra página é `.segmented--nav` com
@@ -291,7 +294,8 @@ barra lateral `--nav-width` (232), `--nav-rail-width` (84), `--nav-hidden-width`
 do componente (K4): `--wake`/`--bed` (pontas de sono, em horas), `--week-window-max` e
 `--week-delay` (portal pintado), `--pad` (linha de ajuste, densidade).
 
-**Tipo:** `--font-display` (Newsreader), `--font-sans` (Inter), `--font-mono` (sistema). Escala
+**Tipo:** `--font-display` (Newsreader), `--font-sans` (Inter), `--font-mono` (sistema),
+`--font-hand` (Shantell Sans, só as palavras da pessoa, invariante 8). Escala
 1,25: `--step--1 … --step-6`; `h1` = step-4, `h2` = step-2, `h3` = step-1; step-5 folha do mês e
 números do almanaque; step-6 o ano. `--weight-regular|medium|semibold` ·
 `--leading-display|tight|body` · `--measure`.
@@ -447,8 +451,8 @@ depois. Se as linhas mudarem, procure os comentários `CASCA DO APP` no HTML e `
   ("Atalho de uma tecla", `:root[data-keys="off"]`), porque leitores de tela no modo de navegação
   usam teclas de uma letra (WCAG 2.1.4). A tecla aparece escrita no botão (`.app-nav__kbd`) na
   barra completa.
-- **Atalhos `1` a `4`** (decisão 9 do dono, iteração 4): `1` Hoje, `2` Semana, `3` Mês, `4` Ano.
-  Mesmas condições do `[` (sem modificador, fora de campo de texto, sem diálogo aberto, desligáveis
+- **Atalhos `1` a `5`** (decisão 9 do dono, iteração 4; `5` veio com o Diário, W-1): `1` Hoje,
+  `2` Semana, `3` Mês, `4` Ano, `5` Diário. Mesmas condições do `[` (sem modificador, fora de campo de texto, sem diálogo aberto, desligáveis
   pelo mesmo "Atalho de uma tecla"), mas valem em qualquer largura, porque teclado físico no celular
   também conta. Na tela atual a tecla não faz nada. Marcação: cada link de período leva
   `aria-keyshortcuts="1"` (a `4`) e `<kbd class="app-nav__kbd" aria-hidden="true">1</kbd>` depois do

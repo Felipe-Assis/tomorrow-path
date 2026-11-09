@@ -171,6 +171,28 @@ def test_invoice_without_total_keeps_counting_after_due_day_this_month(con):
     assert (on_due.invoices_cents, after.invoices_cents) == (3000, 3000)
 
 
+def test_card_spending_without_invoice_this_month_counts(con):
+    account(con, opening=100000)
+    card = account(con, "cartao")
+    entry(con, card, -25000, key="compra")
+    entry(con, card, -9000, month="2026-10", key="antiga")
+    result = free_today(con, DAY)
+    assert result is not None
+    assert result.invoices_cents == 25000
+
+
+def test_refund_gives_card_spending_back_and_usd_card_stays_out(con):
+    account(con, opening=100000)
+    card = account(con, "cartao")
+    entry(con, card, -25000, key="compra")
+    entry(con, card, 25000, kind="estorno", key="volta")
+    dollars = account(con, "cartao", currency="USD")
+    entry(con, dollars, -25000, key="dolar")
+    result = free_today(con, DAY)
+    assert result is not None
+    assert result.invoices_cents == 0
+
+
 def test_non_positive_free_has_no_per_day(con):
     account(con, opening=10000)
     card = account(con, "cartao")

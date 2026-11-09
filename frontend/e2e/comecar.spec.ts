@@ -1,4 +1,4 @@
-// Começar (R-2): primeiro uso pela raiz, os cinco passos e a carga de rotina por planilha.
+// Começar (R-2, W-2): primeiro uso pela raiz, os seis passos e a carga de rotina por planilha.
 // Só dados sintéticos no banco descartável do Playwright; títulos com sufixo aleatório porque
 // os outros testes usam o mesmo banco ao mesmo tempo.
 import AxeBuilder from "@axe-core/playwright";
@@ -10,8 +10,15 @@ const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const page0 = { items: [], total: 0, limit: 1, offset: 0 };
 
-/** Banco vazio para o primeiro uso e os passos; `tasks` simula uma tarefa já criada. */
-async function empty(page: Page, { tasks = 0 } = {}) {
+const WEEK_8_18 = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [String(day), { wake: "08:00", bed: "18:00" }]));
+
+/** Banco vazio para o primeiro uso e os passos; `tasks` simula uma tarefa já criada, `dayWindow` a janela do dia já definida. */
+async function empty(page: Page, { tasks = 0, dayWindow = {} as Record<string, unknown> } = {}) {
+  // O banco do e2e é dividido: outro teste pode ter gravado a janela em Ajustes › Horários.
+  await page.route((url) => url.pathname === "/api/settings", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), day_window: dayWindow } });
+  });
   await page.route((url) => url.pathname === "/api/money/accounts", (route) => route.fulfill({ json: [] }));
   await page.route((url) => url.pathname === "/api/money/transactions", (route) => route.fulfill({ json: page0 }));
   await page.route((url) => url.pathname === "/api/time/tasks" && url.searchParams.get("limit") === "1",
@@ -19,8 +26,9 @@ async function empty(page: Page, { tasks = 0 } = {}) {
   await page.route((url) => url.pathname === "/api/time/habits", (route) => route.fulfill({ json: { date: today, habits: [] } }));
   await page.route((url) => url.pathname === "/api/goals", (route) => route.fulfill({ json: [] }));
   await page.route((url) => /^\/api\/rituals\/months\/\d{4}-\d{2}$/.test(url.pathname), async (route) => {
-    const body = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...body, state: "importado", closed_at: null } });
+    // A navegação seguinte pode descartar esta resposta antes da leitura.
+    const body = await (await route.fetch()).json().catch(() => null);
+    if (body) await route.fulfill({ json: { ...body, state: "importado", closed_at: null } });
   });
 }
 
@@ -67,26 +75,71 @@ async function preview(page: Page, lines: string[]) {
   await page.getByRole("button", { name: "Ver a prévia" }).click();
 }
 
-test("banco vazio abre em /comecar com os cinco passos por fazer", async ({ page }, info) => {
+test("banco vazio abre em /comecar com os seis passos por fazer", async ({ page }, info) => {
   await empty(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/comecar$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comece pelas contas.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comece pelo seu dia.");
   await expect(page.getByRole("img", { name: "Uma estrada entre colinas segue até o sol nascendo." })).toBeVisible();
   const steps = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
-  await expect(steps).toHaveCount(5);
-  await expect(steps.getByText("Ainda não", { exact: true })).toHaveCount(5);
+  await expect(steps).toHaveCount(6);
+  await expect(steps.getByText("Ainda não", { exact: true })).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "7–17" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Outro horário" })).toHaveAttribute("href", "/ajustes/horarios");
   await expect(page.getByText("%")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Cadastrar as contas" })).toHaveAttribute("href", "/dinheiro/contas");
   await expect(page.getByRole("link", { name: "Ir para o fechamento" })).toHaveAttribute("href", /\/mes\/\d{4}-\d{2}\/fechamento$/);
-  await expect(page).toHaveTitle("Comece pelas contas. · TomorrowPath");
+  await expect(page).toHaveTitle("Comece pelo seu dia. · TomorrowPath");
   await layoutChecks(page, info, "comecar");
   await page.getByRole("button", { name: "Colar uma lista de tarefas" }).click();
   await expect(page.getByRole("dialog", { name: "Anotar tarefa" })).toBeVisible();
 });
 
-test("com histórico e o mês atual vazio, a manchete diz o próximo passo e o fechamento é o do mês anterior", async ({ page }, info) => {
+test("definir o dia em um toque grava os sete dias, não tira do Começar e avança a manchete", async ({ page }) => {
   await empty(page);
+  let saved: Record<string, { wake: string; bed: string }> | null = null;
+  let base: Record<string, unknown> = {};
+  await page.route((url) => url.pathname === "/api/settings", async (route) => {
+    // A gravação fica na página: o banco do e2e é dividido com os outros testes.
+    if (route.request().method() === "PATCH") {
+      saved = route.request().postDataJSON().day_window;
+      return route.fulfill({ json: { ...base, day_window: saved } });
+    }
+    const response = await route.fetch();
+    base = await response.json();
+    await route.fulfill({ response, json: { ...base, day_window: saved ?? {} } });
+  });
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/comecar$/);
+  await page.getByRole("button", { name: "8–18" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("O próximo passo é cadastrar as contas.");
+  await expect(page).toHaveURL(/\/comecar$/);
+  expect(Object.keys(saved!)).toHaveLength(7);
+  expect(saved!["0"]).toEqual({ wake: "08:00", bed: "18:00" });
+  const dia = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Seu dia" }) });
+  await expect(dia.getByText("Feito", { exact: true })).toBeVisible();
+  await expect(dia.getByText("08:00–18:00")).toBeVisible();
+  // A janela sozinha não é "dado": quem abre o app pela raiz continua indo ao Começar.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/comecar$/);
+});
+
+test("quem sai por um passo tem o caminho de volta na tela de destino", async ({ page }) => {
+  await empty(page);
+  await page.goto("/comecar");
+  await page.getByRole("link", { name: "Cadastrar as contas" }).click();
+  await expect(page).toHaveURL(/\/dinheiro\/contas$/);
+  await expect(page.locator(".empty-state").getByRole("link", { name: "Voltar aos passos" })).toHaveAttribute("href", "/comecar");
+  await expect(page.getByRole("link", { name: "Ver como começar" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Voltar aos passos" }).click();
+  await expect(page).toHaveURL(/\/comecar$/);
+  // Voltou aos passos: a marca da sessão sai, e chegar pelo menu não é mais "vim do Começar".
+  await page.goto("/dinheiro/contas");
+  await expect(page.locator(".empty-state").getByRole("link", { name: "Ver como começar" })).toBeVisible();
+});
+
+test("com histórico e o mês atual vazio, a manchete diz o próximo passo e o fechamento é o do mês anterior", async ({ page }, info) => {
+  await empty(page, { dayWindow: WEEK_8_18 });
   const month = today.slice(0, 7);
   const [year, number] = month.split("-").map(Number);
   const previous = number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, "0")}`;
@@ -139,8 +192,8 @@ test("no Hoje, o link do Começar some quando a primeira tarefa entra, sem recar
     await route.fulfill({ status: 201, json: { ...created, actual_min: null, created_at: `${today}T12:00:00Z`, updated_at: `${today}T12:00:00Z`, source: "local" } });
   });
   await page.goto("/hoje");
-  const card = page.locator("section[aria-labelledby=h-proximo]");
-  await expect(card.getByRole("link", { name: "Ver como começar" })).toHaveAttribute("href", "/comecar");
+  const main = page.locator("main");
+  await expect(main.getByRole("link", { name: "Ver como começar" })).toHaveAttribute("href", "/comecar");
   const title = `Comprar pão ${randomUUID().slice(0, 8)}`;
   await page.evaluate(() => document.dispatchEvent(new CustomEvent("tp:anotar")));
   const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
@@ -148,7 +201,7 @@ test("no Hoje, o link do Começar some quando a primeira tarefa entra, sem recar
   await dialog.getByRole("button", { name: "Guardar tarefa" }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByText(title).first()).toBeVisible();
-  await expect(card.getByRole("link", { name: "Ver como começar" })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Ver como começar" })).toHaveCount(0);
 });
 
 test("baixar o modelo da planilha", async ({ page }, info) => {

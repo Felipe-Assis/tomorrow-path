@@ -1,4 +1,4 @@
-// Começar (R-2): os cinco passos do primeiro uso até o primeiro fechamento do mês, cada um com o
+// Começar (R-2, W-2): os seis passos do primeiro uso até o primeiro fechamento do mês, cada um com o
 // estado lido da API e o próximo gesto. Sem porcentagem nem contagem do que falta (voz §1).
 import { useEffect } from "react";
 import { useStagedEntrance } from "../../app/entrance";
@@ -7,13 +7,15 @@ import Button, { ButtonLink } from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
 import { LoadState } from "../Dinheiro/shared";
 import { useStartFacts } from "./api";
+import DayWindowPicker from "./DayWindowPicker";
 import { startHeadline, startSteps, type StartStep, type StepAction } from "./model";
+import { clearStartTrail, markStartTrail } from "./StartLink";
 import "../Metas/Kit.css";
 import "./Comecar.css";
 
 function Action({ action, primary }: { action: StepAction; primary: boolean }) {
   const variant = primary ? "primary" : "secondary";
-  if ("to" in action) return <ButtonLink variant={variant} to={action.to}>{action.label}</ButtonLink>;
+  if ("to" in action) return <ButtonLink variant={variant} to={action.to} onClick={markStartTrail}>{action.label}</ButtonLink>;
   // A captura rápida (QuickCapture) abre pelo mesmo evento do botão Anotar.
   return <Button variant={variant} aria-haspopup="dialog" aria-controls="quick-capture"
     onClick={() => document.dispatchEvent(new CustomEvent("tp:anotar"))}>{action.label}</Button>;
@@ -31,11 +33,13 @@ function Step({ step, number, next }: { step: StartStep; number: number; next: b
             ? <span className="status-pill status-pill--done"><Icon name="i-concluido" />Feito</span>
             : <span className="status-pill status-pill--neutral"><Icon name="i-circulo" />Ainda não</span>}
         </div>
-        <p className="start-step__text">{step.text}</p>
-        <p className="start-step__state">{step.state}</p>
-        <div className="start-step__actions">
+        {/* Feito, o passo mostra o resultado; por fazer, a pílula "Ainda não" já diz o estado. */}
+        {!step.done && step.text && <p className="start-step__text">{step.text}</p>}
+        {step.done && <p className="start-step__state">{step.state}</p>}
+        {step.id === "dia" && !step.done && <DayWindowPicker onOther={markStartTrail} />}
+        {step.actions.length > 0 && <div className="start-step__actions">
           {step.actions.map((action, index) => <Action key={action.label} action={action} primary={next && index === 0} />)}
-        </div>
+        </div>}
       </div>
     </li>
   );
@@ -48,11 +52,12 @@ export default function Comecar() {
   const title = steps ? startHeadline(steps) : "Como começar";
   // O shell põe o título ao trocar de rota; aqui o h1 muda quando os passos chegam.
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
+  useEffect(clearStartTrail, []);
   useStagedEntrance("comecar", !!steps);
   return <>
     <PageHeader kicker="Começar" title={title} long />
     <div className="start">
-      {/* Mesma peça e mesmo recorte da faixa do Fechamento: o mês que os cinco passos levam a fechar. */}
+      {/* Mesma peça e mesmo recorte da faixa do Fechamento: o mês que os passos levam a fechar. */}
       <div className="start-art" data-enter="2">
         <img className="start-art__img" alt="Uma estrada entre colinas segue até o sol nascendo." width={768} height={320}
           src="/ilustracoes/05-mes-768x320.png"

@@ -6,6 +6,7 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { postJson } from "../../api/client";
 import type { components } from "../../api/types";
+import ActionLink from "../../components/ActionLink";
 import { goalKeys, useGoals, usePaces } from "../Metas/api";
 import { amountText, status } from "../Metas/model";
 import Glyph from "./Glyph";
@@ -33,18 +34,20 @@ export function Rooms() {
       retry: false,
     })),
   });
-  const pending = summaries.every((summary) => summary.isPending);
   const failed = summaries.every((summary) => summary.isError);
+  // Sem livro nem jogo em andamento, a sala não tem o que dizer no Hoje: o estado dela fica em Salas.
+  const shown = ROOMS.map((item, index) => ({ ...item, query: summaries[index] }))
+    .filter(({ room, query }) => !query.isPending && (!query.data || roomCard(room, query.data).title));
+  if (summaries.every((summary) => summary.isPending)) return null;
+  const none = !failed && !shown.length;
   return (
     <section className="support__block" aria-labelledby="h-salas">
-      <h2 id="h-salas">Salas</h2>
-      {pending && <p className="hoje-muted" role="status">Conferindo as salas…</p>}
+      <h2 id="h-salas" className={none ? "visually-hidden" : undefined}>Salas</h2>
       {failed && <p className="hoje-muted" role="status">Não foi possível conferir as salas agora.</p>}
-      {!pending && !failed && (
+      {none && <ActionLink icon="i-salas" to="/salas">Ver as salas</ActionLink>}
+      {!failed && shown.length > 0 && (
         <ul className="hoje-rooms">
-          {ROOMS.map(({ room, name, data }, index) => {
-            const query = summaries[index];
-            if (query.isPending) return null;
+          {shown.map(({ room, name, data, query }) => {
             if (!query.data) {
               return <li key={room} className="hoje-media hoje-media--note"><span className="hoje-room-dot" data-room={data} aria-hidden="true" />{`Não foi possível conferir o ${name}.`}</li>;
             }
@@ -53,10 +56,9 @@ export function Rooms() {
               <li key={room}>
                 {/* O nome do link vem do conteúdo (WCAG 2.5.3): o número por extenso e as pausas ficam ocultos na tela. */}
                 <Link className="hoje-media" to="/salas" data-room={data}>
-                  {/* Sem item, sem capa: a placa sugeriria um livro ou jogo que não existe. */}
-                  {card.title && <span className="hoje-cover" aria-hidden="true" />}
+                  <span className="hoje-cover" aria-hidden="true" />
                   <span className="hoje-media__body">
-                    <span className={card.title ? "hoje-media__title" : "hoje-media__empty"}>{card.title ?? card.empty}</span>
+                    <span className="hoje-media__title">{card.title}</span>
                     <span className="hoje-media__meta">
                       {card.value && <span><span aria-hidden="true">{card.value}</span><span className="visually-hidden">{`, ${card.spoken}`}</span></span>}
                       <span><i className="hoje-room-dot" aria-hidden="true" /><span className="visually-hidden">, </span>{name}</span>

@@ -1,16 +1,18 @@
 // Peças do Hoje usadas também pela volta: o "+ Anotar", a largura, os estados e o pé da agenda.
 import { useEffect, useState } from "react";
+import ActionLink from "../../components/ActionLink";
 import Button from "../../components/Button";
 import { useKeysOn } from "../../components/QuickCapture";
 import Glyph from "./Glyph";
 import { hm, type AgendaEvent, type TodayView } from "./model";
 import type { LineBlock } from "./parts";
 
-/** O "+ Anotar" mora na linha da data (M3 da 2.2) e abre a mesma captura da casca. */
-export function AnotarButton() {
+/** O "+ Anotar" mora na linha da data (M3 da 2.2) e abre a mesma captura da casca. No dia vazio é a
+ *  ação principal da tela: não há um segundo "Anotar" no corpo. */
+export function AnotarButton({ primary = false }: { primary?: boolean }) {
   const keysOn = useKeysOn();
   return (
-    <Button className="headline__action" aria-keyshortcuts={keysOn ? "N" : undefined} aria-haspopup="dialog" aria-controls="quick-capture"
+    <Button variant={primary ? "primary" : undefined} className="headline__action" aria-keyshortcuts={keysOn ? "N" : undefined} aria-haspopup="dialog" aria-controls="quick-capture"
       onClick={() => document.dispatchEvent(new CustomEvent("tp:anotar"))}>
       <Glyph name="mais" />Anotar
     </Button>
@@ -55,9 +57,7 @@ export function eventBlocks(view: TodayView): LineBlock[] {
 }
 
 export function AgendaFoot({ view }: { view: TodayView }) {
-  if (!view.calendar_connected) {
-    return <p className="hoje-agenda-off">Sem agenda conectada, o dia conta só a janela e as tarefas.</p>;
-  }
+  if (!view.calendar_connected) return <ActionLink icon="i-tempo" to="/ajustes#google">Conectar o Google Agenda</ActionLink>;
   return (
     <details className="table-view">
       <summary>Agenda em lista</summary>

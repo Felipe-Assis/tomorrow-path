@@ -59,3 +59,5 @@
 .quick-capture__dialog .quick-capture__fields > .quick-capture__list { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* Linhas no topo mesmo com sobra de altura; a folga de 3 px não deixa a rolagem cortar o anel de foco. */
 .quick-capture__list ol { flex: 1 1 auto; min-height: calc(var(--target-min) * 2.5); overflow-y: auto; align-content: start; padding: 3px; margin: -3px; }
+.quick-capture__suggest { margin: 0; font-size: var(--step--1); }
+.quick-capture__suggest:not(:empty) { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }

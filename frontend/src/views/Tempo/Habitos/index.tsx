@@ -211,7 +211,6 @@ function NextStep({ onCreate }: { onCreate: () => void }) {
     <section className="next-step" aria-labelledby="habitos-novo">
       <div className="next-step__body">
         <h2 className="next-step__title" id="habitos-novo">Começar um hábito novo</h2>
-        <p className="next-step__meta">Um nome, o que vem antes e o mínimo que ainda conta.</p>
       </div>
       <div className="next-step__actions">
         <Button variant="primary" onClick={onCreate}>Criar hábito</Button>
@@ -256,9 +255,7 @@ function Content({ create, edit }: { create: () => void; edit: (habit: Habit) =>
     return (
       <>
         <PageHeader kicker={kicker} title="Hábitos" />
-        <EmptyState art="01-hoje-dia-livre" title="Nenhum hábito ainda" action={{ label: "Criar hábito", onClick: create }}>
-          A força de um hábito sobe com cada dia feito, e um dia sem marca não apaga o que veio antes.
-        </EmptyState>
+        <EmptyState art="01-hoje-dia-livre" title="Nenhum hábito ainda" action={{ label: "Criar hábito", onClick: create }} />
       </>
     );
   }

@@ -11,14 +11,39 @@ export type PreviewRow = S["PreviewRow"];
 export type RoutineResult = S["RoutineImportResult"];
 export type RoutineBatch = S["RoutineBatch"];
 
-/** O que o shell lê para decidir se a abertura vai para /comecar. */
+/** O que o shell lê para decidir se a abertura vai para /comecar. A janela do dia fica de fora de
+ *  propósito: ela é só o primeiro toque, e sair do Começar por causa dela largaria a pessoa no Hoje
+ *  sem contas nem dados. */
 export interface FirstUseSignals { accounts: number; transactions: number; tasks: number; habits: number; goals: number }
 
 export const isFirstUse = (signals: FirstUseSignals) => Object.values(signals).every((count) => count === 0);
 
+type DayWindow = Record<string, { wake: string; bed: string }>;
+
+/** As três janelas prontas do primeiro toque; a hora cheia sem zero à esquerda cabe no botão do celular. */
+export const DAY_WINDOWS = [7, 8, 9].map((start) => ({
+  wake: `${String(start).padStart(2, "0")}:00`,
+  bed: `${start + 10}:00`,
+  text: `${start}–${start + 10}`,
+}));
+
+export function weekWindow(wake: string, bed: string): DayWindow {
+  return Object.fromEntries(Array.from({ length: 7 }, (_, day) => [String(day), { wake, bed }]));
+}
+
+/** "08:00–18:00" quando todos os dias são iguais; null sem janela (voz §4: intervalo de horas). */
+export function dayWindowText(window: DayWindow): string | null {
+  const days = Object.values(window);
+  if (!days.length) return null;
+  const [first] = days;
+  return days.every((day) => day.wake === first.wake && day.bed === first.bed) ? `${first.wake}–${first.bed}` : "Horários por dia";
+}
+
 export interface StartFacts {
   /** Mês atual, "AAAA-MM". */
   month: string;
+  /** Janela do dia em texto curto; null enquanto não foi definida. */
+  dayWindow: string | null;
   accounts: number;
   previousTransactions: number;
   currentTransactions: number;
@@ -34,7 +59,7 @@ export interface StartFacts {
 export type StepAction = { label: string; to: string } | { label: string; capture: true };
 
 export interface StartStep {
-  id: "contas" | "historico" | "mes" | "rotina" | "fechamento";
+  id: "dia" | "contas" | "historico" | "mes" | "rotina" | "fechamento";
   title: string;
   text: string;
   done: boolean;
@@ -68,26 +93,32 @@ export function startSteps(facts: StartFacts): StartStep[] {
   const closing = !facts.currentTransactions && facts.previousTransactions ? previous : month;
   return [
     {
+      // Os botões da janela ficam no próprio passo (Comecar/index.tsx); o passo não leva a outra tela.
+      id: "dia", title: "Seu dia", done: facts.dayWindow !== null, text: "",
+      state: facts.dayWindow ?? "Sem horário ainda.",
+      actions: facts.dayWindow ? [{ label: "Mudar o horário", to: "/ajustes/horarios" }] : [],
+    },
+    {
       id: "contas", title: "Cadastrar as contas", done: facts.accounts > 0,
-      text: "Conta corrente, cartão e investimento, cada um com o saldo e a data de abertura.",
+      text: "O saldo e a data de abertura de cada uma.",
       state: facts.accounts ? `${plural(facts.accounts, "conta cadastrada", "contas cadastradas")}.` : "Nenhuma conta ainda.",
       actions: [{ label: facts.accounts ? "Ver as contas" : "Cadastrar as contas", to: "/dinheiro/contas" }],
     },
     {
       id: "historico", title: "Trazer o histórico", done: facts.history !== null,
-      text: "Uma planilha antiga ou os extratos dos meses anteriores, em Mês › Importação. Os últimos 12 meses bastam para começar.",
+      text: "Planilha antiga ou extratos. Os últimos 12 meses bastam.",
       state: facts.history ? `Lançamentos desde ${full(facts.history)}.` : `Nenhum lançamento antes de ${name(month)}.`,
       actions: [facts.history ? ledger(facts.previousTransactions ? previous : facts.history) : { label: "Importar o histórico", to: importing }],
     },
     {
       id: "mes", title: "Importar o mês atual", done: facts.currentTransactions > 0,
-      text: `O extrato ou a fatura de ${name(month)}, ou os lançamentos à mão.`,
+      text: "Extrato, fatura ou à mão.",
       state: transactionsState(month, facts.currentTransactions),
       actions: [facts.currentTransactions ? ledger(month) : { label: "Importar extrato ou fatura", to: importing }],
     },
     {
       id: "rotina", title: "Carregar a rotina", done: routine.length > 0,
-      text: "Tarefas, hábitos e metas por planilha, ou uma lista de tarefas colada no Anotar.",
+      text: "Por planilha, ou colando uma lista no Anotar.",
       state: routine.length ? `${listed(routine)}.` : "Nenhuma tarefa, hábito ou meta ainda.",
       actions: [{ label: "Carregar a planilha", to: "/comecar/rotina" }, { label: "Colar uma lista de tarefas", capture: true }],
     },
@@ -100,12 +131,12 @@ export function startSteps(facts: StartFacts): StartStep[] {
   ];
 }
 
-/** A manchete diz o estado: o mês fechado, o próximo passo ou, no banco vazio, por onde começar
- *  (voz §3, primeiro uso: "Comece pelo dinheiro"; "caminho" fica só na marca). */
+/** A manchete diz o estado: o mês fechado, o próximo passo ou o primeiro gesto, a janela do dia
+ *  ("caminho" fica só na marca). */
 export function startHeadline(steps: StartStep[]): string {
   if (steps.find((step) => step.id === "fechamento")?.done) return "O primeiro mês está fechado.";
   const next = steps.find((step) => !step.done);
-  if (!next || steps.every((step) => !step.done)) return "Comece pelas contas.";
+  if (!next || next.id === "dia") return "Comece pelo seu dia.";
   return `O próximo passo é ${next.title.charAt(0).toLowerCase()}${next.title.slice(1)}.`;
 }
 

@@ -64,8 +64,9 @@ export function headline(view: TodayView, now: Date): string {
 
 export function subline(view: TodayView): string {
   const planned = view.capacity?.planejado_min ?? open(view).reduce((sum, task) => sum + (task.estimate_min ?? 0), 0);
-  if (!view.capacity) return `Planejado ${formatMinutes(planned)}`;
-  return `Livre ${formatMinutes(view.capacity.capacidade_min)} · Planejado ${formatMinutes(planned)}`;
+  // "Planejado 0 min" não diz nada ao lado de uma manchete que já diz o dia.
+  return [view.capacity && `Livre ${formatMinutes(view.capacity.capacidade_min)}`, planned > 0 && `Planejado ${formatMinutes(planned)}`]
+    .filter(Boolean).join(" · ");
 }
 
 /** Frase equivalente da barra planejado × livre (GC §8). */
@@ -164,7 +165,8 @@ export function nextStep(view: TodayView, now: Date): Step {
     const title = first.estimate_min ? `${first.title}, ${formatMinutes(first.estimate_min)}` : first.title;
     return { kind: "task", title, meta: parts.join(" "), task: first };
   }
-  return { kind: "empty", title: "Nenhuma tarefa para hoje", meta: "O que for preciso fazer hoje entra pelo Anotar." };
+  // Sem título: a manchete já diz "Nenhuma tarefa para hoje." e o Hoje só mostra o gesto de anotar.
+  return { kind: "empty", title: "", meta: "" };
 }
 
 export function invoiceText(invoice: TodayInvoice, today: string): string {
@@ -214,9 +216,8 @@ export interface RoomSummaryView {
   payload: { now: { title: string; measures: RoomMeasure[] }[] } | null;
 }
 /** `spoken` é o número por extenso para o leitor de tela ("62% lido", "18 horas"); a tela mostra `value`. */
-export interface RoomCard { title: string | null; value: string | null; spoken: string | null; pill: string | null; empty?: string }
+export interface RoomCard { title: string | null; value: string | null; spoken: string | null; pill: string | null }
 
-const ROOM_NAMES = { reading: "Reading Room", gaming: "Gaming Room" } as const;
 const PILLS: Partial<Record<RoomSummaryView["state"], string>> = {
   closed: "Sala fechada", incompatible: "Versão incompatível", error: "Sala com erro", reader_not_found: "Leitor não encontrado",
 };
@@ -230,10 +231,7 @@ function spokenHours(minutes: number): string {
 export function roomCard(room: "reading" | "gaming", summary: RoomSummaryView): RoomCard {
   const pill = PILLS[summary.state] ?? null;
   const item = summary.payload?.now[0];
-  if (!item) {
-    const empty = summary.payload ? (room === "reading" ? "Nenhum livro em andamento." : "Nenhum jogo em andamento.") : `Sem leitura do ${ROOM_NAMES[room]} ainda.`;
-    return { title: null, value: null, spoken: null, pill, empty };
-  }
+  if (!item) return { title: null, value: null, spoken: null, pill };
   const measure = item.measures.find((each) => each.key === (room === "reading" ? "progress" : "playtime") && each.value !== null);
   let value: string | null = null;
   let spoken: string | null = null;

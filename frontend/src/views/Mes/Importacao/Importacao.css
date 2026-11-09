@@ -29,5 +29,5 @@
 
 @media (max-width: 760px) {
   .import-row--pdf { grid-template-columns: max-content minmax(0, 1fr) auto; }
-  .bank-import__account .button, .history .review__actions .button { flex: 1 1 100%; }
+  .bank-import__account .button--primary, .history .review__actions .button--primary { flex: 1 1 100%; }
 }

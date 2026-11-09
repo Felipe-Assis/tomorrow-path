@@ -1,11 +1,11 @@
 /* Hoje, Encerramento e volta (WP 2.5). Blocos do kit que ainda não viraram componente, copiados de
-   design-system/tomorrow-path/ui-kit.css em 26/10/2026 sem mudança de valor: .support, .ghost-link,
-   .table-view, .cat-chip, .weather-chip, .stage__tag, .status-pill--done, .segmented e o aviso
+   design-system/tomorrow-path/ui-kit.css em 26/10/2026 sem mudança de valor: .support, .table-view,
+   .cat-chip, .weather-chip, .stage__tag, .status-pill--done, .segmented e o aviso
    (.toast, aqui .hoje-toast). A linha do dia segue a do céu vivo (.live-sky__day): mora no chão
    calculado (--hill-near) com a tinta de maior contraste (--sky-ink); as camadas do céu são da
    2.10 (Ceu/Ceu.css). */
 
-/* --- Kit: apoio, link fantasma, recolhido ------------------------------------------------ */
+/* --- Kit: apoio, recolhido ---------------------------------------------------------------- */
 .support {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
@@ -19,15 +19,6 @@
   gap: var(--space-2);
   align-content: start;
   min-width: 0;
-}
-.ghost-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--target-min);
-  width: fit-content;
-  color: var(--accent-text);
-  font-size: var(--step-0);
 }
 .table-view > summary {
   display: flex;
@@ -356,9 +347,6 @@
 .day-line__scale li:last-child {
   transform: translateX(-100%);
 }
-.hoje-agenda-off {
-  color: var(--fg-muted);
-}
 @media (min-width: 1800px) {
   .day-line__frame {
     height: 420px;
@@ -407,9 +395,10 @@
   color: var(--fg-muted);
   font-size: var(--step--1);
 }
-.hoje-nowindow {
-  display: grid;
-  gap: var(--space-1);
+.hoje-first {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 .hoje-stale {
   display: flex;
@@ -862,9 +851,6 @@
 .hoje-media__title {
   font-weight: var(--weight-medium);
   line-height: var(--leading-tight);
-}
-.hoje-media__empty {
-  color: var(--fg-muted);
 }
 .hoje-media__meta {
   display: flex;

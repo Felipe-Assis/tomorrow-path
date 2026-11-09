@@ -59,14 +59,16 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/salas");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Você está lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");
-    await expect(page.locator(".headline__sub")).toHaveText("Reading Room aberta · Gaming Room fechada, última consulta ontem às 22:10");
+    // O estado fica na pílula de cada porta, com a hora da última consulta; a manchete não repete.
+    await expect(page.locator(".headline__sub")).toHaveCount(0);
     const reading = page.getByRole("article", { name: "Reading Room" });
     const gaming = page.getByRole("article", { name: "Gaming Room" });
     await expect(reading).toContainText("62% lido");
     await expect(reading).toContainText("Livros em 2026");
     await expect(gaming).toContainText("18 h · 41% das conquistas");
     await expect(gaming).toContainText("Jogos zerados em 2026");
-    await expect(gaming).toContainText("Estes dados são da última consulta, ontem às 22:10.");
+    await expect(gaming).toContainText("última consulta ontem às 22:10");
+    await expect(gaming).not.toContainText("não está rodando");
     // Decisão 19: as portas são o próximo passo; nenhum primário na tela.
     await expect(page.locator("main .button--primary:visible")).toHaveCount(0);
     // reading_minutes é unknown no contrato: some, nunca vira "0 h".

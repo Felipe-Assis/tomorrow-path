@@ -24,7 +24,7 @@ export function Goals({ data }: { data: ReturnType<typeof useYearGoals> }) {
   let body;
   if (goals.isPending) body = <p className="support__line">Carregando as metas.</p>;
   else if (goals.isError) body = <p className="support__line">Não foi possível ler as metas agora.</p>;
-  else if (!active.length) body = <><p className="support__line">Nenhuma meta ativa.</p><ActionLink icon="i-metas" to="/metas">Criar uma meta</ActionLink></>;
+  else if (!active.length) body = <ActionLink icon="i-metas" to="/metas">Criar uma meta</ActionLink>;
   else {
     body = (
       <ul className="goal-list ano-goals">
@@ -40,7 +40,7 @@ export function Goals({ data }: { data: ReturnType<typeof useYearGoals> }) {
     <section className="ano-support__item" aria-labelledby="ano-metas">
       <div className="ano-section-head">
         <h2 id="ano-metas">Metas</h2>
-        <ActionLink icon="i-metas" to="/metas">Ver todas</ActionLink>
+        {active.length > 0 && <ActionLink icon="i-metas" to="/metas">Ver todas</ActionLink>}
       </div>
       {body}
     </section>
@@ -53,7 +53,7 @@ export function Habits() {
   let body;
   if (habits.isPending) body = <p className="support__line">Carregando os hábitos.</p>;
   else if (habits.isError) body = <p className="support__line">Não foi possível ler os hábitos agora.</p>;
-  else if (!list.length) body = <><p className="support__line">Nenhum hábito ainda.</p><ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink></>;
+  else if (!list.length) body = <ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink>;
   else {
     body = (
       <ul className="ano-habits">
@@ -73,7 +73,6 @@ export function Habits() {
     <section className="ano-support__item" aria-labelledby="ano-habitos">
       <div className="ano-section-head">
         <h2 id="ano-habitos">Hábitos</h2>
-        <span className="ano-section-head__note">força, não sequência</span>
       </div>
       {body}
     </section>

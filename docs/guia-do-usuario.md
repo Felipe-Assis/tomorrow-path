@@ -454,6 +454,15 @@ encerrar. Tudo é aplicado de uma vez. Se alguma tarefa mudou enquanto você dec
 dia encerrado pode ser reaberto. As tarefas que você não mexeu depois voltam ao que eram, e a tela lista as
 que ficaram como estavam.
 
+**Lembretes.** Em Ajustes › Lembretes você pode ligar três avisos do Windows: encerrar o dia, revisar a semana
+(domingo) e fechar o mês (a partir do dia 1, se o mês anterior tiver lançamentos). Todos vêm desligados, cada um
+tem a sua hora e sai no máximo uma vez por dia, só pelo app desktop. Quando há encerramentos suficientes, a tela
+sugere a hora em que você costuma encerrar, e só grava se você tocar em salvar. O clique no aviso abre a tela certa.
+
+## Diário
+
+Em `/diario` (tecla 5), os dias aparecem como uma estrada: cada dia encerrado é uma pedra, com a linha que você escreveu, tarefas feitas, hábitos, humor e a maior compra. Dia sem registro é só estrada, sem aviso. O Diário abre só no PC.
+
 ## Tarefas e captura rápida
 
 Só o título é obrigatório. Dia planejado ("Para quando"), estimativa ("Quanto tempo"), vencimento e área da vida

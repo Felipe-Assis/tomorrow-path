@@ -141,6 +141,7 @@ test("M4 banco parado tem aviso, ícone e cor nos dois temas", async ({ page }, 
 
 test("M5 mapa e cartão mostram Meu Pluggy com estado e título acessível", async ({ page }) => {
   await richState(page);
+  await page.goto("/ajustes/integracoes");
   const map = page.getByRole("region", { name: "Na internet", exact: true });
   await expect(map.getByRole("link", { name: "Meu Pluggy", exact: true })).toBeVisible();
   const card = page.getByRole("article", { name: "Meu Pluggy", exact: true });

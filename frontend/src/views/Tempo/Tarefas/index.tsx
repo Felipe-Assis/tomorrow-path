@@ -149,14 +149,15 @@ export default function TasksView() {
     <PageHeader kicker="Tempo" title="Tarefas" />
     <Propostas kind="tarefa" />
     <section className="tasks" aria-label="Lista de tarefas">
-      <div className="tasks__filters">
+      {/* Sem tarefa nenhuma não há o que filtrar. */}
+      {(filtered || !query.data || query.data.total > 0) && <div className="tasks__filters">
         <div className="tasks__field"><label htmlFor="task-state">Estado</label><select id="task-state" value={params.get("state") ?? ""} onChange={(event) => filter("state", event.target.value)}>
           <option value="">Todas</option>{Object.entries(states).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></div>
         <label className="tasks__field">Para quando<input type="date" value={params.get("planned_on") ?? ""} onChange={(event) => filter("planned_on", event.target.value)} /></label>
         <label className="tasks__field">Prazo<input type="date" value={params.get("due_on") ?? ""} onChange={(event) => filter("due_on", event.target.value)} /></label>
         <Button onClick={() => setParams({})}>Limpar filtros</Button>
-      </div>
+      </div>}
       {query.isPending && <p role="status">Carregando tarefas…</p>}
       {query.isError && <ErrorState title={query.data ? "Os dados podem estar desatualizados" : "Não foi possível carregar as tarefas"} onRetry={() => void query.refetch()}>Tente de novo para atualizar as tarefas.</ErrorState>}
       {error && <p role="alert">{error}</p>}
@@ -171,16 +172,16 @@ export default function TasksView() {
         : filtered
         // Com filtro, a lista vazia não quer dizer que não há tarefas; limpar devolve o foco ao filtro.
         ? <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa com esses filtros"
-          action={{ label: "Ver todas as tarefas", onClick: clearFilters }}>Nenhuma tarefa combina com o estado ou as datas escolhidas. As outras continuam na lista.</EmptyState>
+          action={{ label: "Ver todas as tarefas", onClick: clearFilters }} />
         : <EmptyState art="01-hoje-dia-livre" title="Nenhuma tarefa ainda"
-          action={{ label: "Anotar tarefa", onClick: () => document.dispatchEvent(new CustomEvent("tp:anotar")) }}>As tarefas anotadas no PC ou no celular aparecem aqui.</EmptyState>)}
+          action={{ label: "Anotar tarefa", onClick: () => document.dispatchEvent(new CustomEvent("tp:anotar")) }} />)}
       {query.data && query.data.items.length > 0 && <ul className="tasks__list">
         {query.data.items.map((task) => <li key={task.id} className="tasks__item" id={`task-${task.id}`} tabIndex={-1}>
           <div className="tasks__summary"><h2>{task.title}</h2><span className="tasks__state"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d={task.state === "feita" ? "m7 12 3 3 7-7" : task.state === "largada" ? "M9 8v8M15 8v8" : "M12 7v5l3 2"} /></svg>{states[task.state]}</span></div>
           <dl className="tasks__facts">
             {task.source === "google_tasks" && <div><dt>Origem</dt><dd>Google Tasks</dd></div>}
-            <div><dt>Para quando</dt><dd>{task.planned_on ? formatDate(task.planned_on) : "Sem data"}</dd></div>
-            <div><dt>Prazo</dt><dd>{task.due_on ? formatDate(task.due_on) : "Sem data"}</dd></div>
+            {task.planned_on && <div><dt>Para quando</dt><dd>{formatDate(task.planned_on)}</dd></div>}
+            {task.due_on && <div><dt>Prazo</dt><dd>{formatDate(task.due_on)}</dd></div>}
             <div><dt>Quanto tempo</dt><dd>{task.estimate_min === null ? "Não sei" : formatMinutes(task.estimate_min)}</dd></div>
             {areaName(task.area_id) && <div><dt>Área da vida</dt><dd>{areaName(task.area_id)}</dd></div>}
             {task.actual_min !== null && <div><dt>Tempo realizado · autorrelato</dt><dd>{formatMinutes(task.actual_min)}</dd></div>}

@@ -1,9 +1,11 @@
-// Avisos do Windows (fase 5): evento começando e fatura vencendo hoje, lidos de /api/rituals/today.
+// Avisos do Windows (fase 5): evento começando e fatura vencendo hoje, lidos de /api/rituals/today,
+// e os lembretes de encerrar o dia, revisar a semana e fechar o mês, de /api/reminders/due.
 const { Notification } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { get, PORTS } = require("./backend");
 const { localDay } = require("./capture-core");
+const { showDueReminders } = require("./reminders-core");
 
 const POLL_MS = 60_000;
 const EVENT_LEAD_MS = 10 * 60_000;
@@ -31,13 +33,17 @@ function startNotifier({ stateFile, onClick }) {
     return true;
   }
 
-  function notify(title, body) {
+  function notify(title, body, route) {
     const toast = new Notification({ title, body, silent: false });
-    toast.on("click", onClick);
+    toast.on("click", () => onClick(route));
     toast.show();
   }
 
   async function poll() {
+    await Promise.all([pollToday(), showDueReminders({ fetchDue: () => get(PORTS.pc, "/api/reminders/due", 4000), once, notify })]);
+  }
+
+  async function pollToday() {
     const res = await get(PORTS.pc, "/api/rituals/today", 4000);
     if (!res || res.status !== 200) return;
     let today;

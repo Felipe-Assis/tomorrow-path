@@ -135,7 +135,7 @@
 @media (max-width: 719px) {
   .money-nav ul { gap: 0; }
   .money-nav__link { padding-inline: var(--space-2); }
-  .review__actions .button, .money .next-step__actions .button { flex: 1 1 100%; }
+  .review__actions .button--primary, .money .next-step__actions .button--primary { flex: 1 1 100%; }
   .money-toolbar .field { max-width: none; flex-basis: 100%; }
   .import-table th, .import-table td { padding: var(--space-1); }
 }

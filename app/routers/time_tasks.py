@@ -2,6 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
 
+from app.services.time import task_suggest
+from app.services.time.task_suggest import TaskSuggestion
 from app.services.time.tasks import (
     MAX_INTEGER,
     CivilDate,
@@ -39,6 +41,16 @@ def index(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/suggest", response_model=TaskSuggestion)
+def suggest(
+    request: Request,
+    response: Response,
+    title: Annotated[str, Query(min_length=1, max_length=500)],
+) -> TaskSuggestion:
+    response.headers["Cache-Control"] = "no-store"
+    return task_suggest.suggest(request.app.state.settings.app_db_path, title)
 
 
 @router.post("", response_model=Task, status_code=201, responses={200: {"model": Task}})

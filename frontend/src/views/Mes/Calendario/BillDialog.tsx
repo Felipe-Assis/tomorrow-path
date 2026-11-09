@@ -4,6 +4,7 @@ import { ApiError, del, patchJson, postJson, putJson } from "../../../api/client
 import type { components } from "../../../api/types";
 import Button from "../../../components/Button";
 import { centsFromText, money, shortDate } from "./format";
+import { suggestionsKey } from "./RecurringBills";
 
 type Calendar = components["schemas"]["CalendarOut"];
 type Bill = components["schemas"]["FixedBillOut"];
@@ -21,7 +22,10 @@ export default function BillDialog({ bill, data, onClose }: { bill?: Bill; data:
   const [error, setError] = useState("");
   const mutation = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
-    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ["calendar"] }); dialog.current?.close(); },
+    onSuccess: async () => {
+      await Promise.all([cache.invalidateQueries({ queryKey: ["calendar"] }), cache.invalidateQueries({ queryKey: suggestionsKey })]);
+      dialog.current?.close();
+    },
   });
   useEffect(() => {
     dialog.current?.showModal();

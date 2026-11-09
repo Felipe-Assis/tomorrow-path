@@ -157,7 +157,7 @@ export default function Regras() {
       <MoneyNav />
       <LoadState queries={[rules, categories, accounts]} what="as regras" staleTitle="Regras desatualizadas" />
       {rules.data && categories.data && !list.length && <EmptyState art="02-dinheiro-sem-importacao" title="Nenhuma regra ainda" action={{ label: "Nova regra", onClick: () => open() }}>
-        Uma regra põe a categoria certa nos lançamentos que se repetem. Ela também nasce na revisão dos lançamentos, quando você corrige uma categoria.
+        Uma regra põe a categoria certa nos lançamentos que se repetem.
       </EmptyState>}
       {rules.data && categories.data && accounts.data && list.length > 0 && <>
         <section className="next-step" aria-labelledby="rules-next">

@@ -33,12 +33,12 @@ test("medida desconhecida ou ausente não vira zero", () => {
     .toMatchObject({ value: "1 h 30", spoken: "1 h 30" });
 });
 
-test("sem item em andamento ou sem resumo, o bloco diz o estado", () => {
-  expect(roomCard("reading", { ...reading, payload: { now: [] } })).toMatchObject({ title: null, empty: "Nenhum livro em andamento." });
-  expect(roomCard("gaming", { state: "closed", title: "Sala fechada", payload: null })).toMatchObject({ title: null, empty: "Sem leitura do Gaming Room ainda.", pill: "Sala fechada" });
+test("sem item em andamento ou sem resumo, o cartão não tem título e guarda o estado", () => {
+  expect(roomCard("reading", { ...reading, payload: { now: [] } })).toMatchObject({ title: null });
+  expect(roomCard("gaming", { state: "closed", title: "Sala fechada", payload: null })).toMatchObject({ title: null, pill: "Sala fechada" });
   expect(roomCard("reading", { state: "incompatible", title: "Sala com versão incompatível", payload: null }).pill).toBe("Versão incompatível");
   expect(roomCard("reading", { state: "error", title: null, payload: null }).pill).toBe("Sala com erro");
-  expect(roomCard("reading", { state: "unknown", title: null, payload: null })).toMatchObject({ pill: null, empty: "Sem leitura do Reading Room ainda." });
+  expect(roomCard("reading", { state: "unknown", title: null, payload: null })).toMatchObject({ title: null, pill: null });
 });
 
 test("marcas da meta: uma por unidade até 40, feitas pelo progresso atual", () => {

@@ -11,6 +11,7 @@ import { monthLabel, parseMonth } from "../../../app/month";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
+import { StartTrail } from "../../Comecar/StartLink";
 import { useAccounts, useCategories, useRules } from "../../Dinheiro/api";
 import { money, plural, shortDate, signedMoney, type Account } from "../../Dinheiro/model";
 import { FieldError, LoadState, Pill } from "../../Dinheiro/shared";
@@ -335,6 +336,7 @@ export default function Importacao({ month }: { month: string }) {
     <PageHeader kicker={`Mês · ${label.full}`} title={title} long sub={batch ? `${nameOf(batch.account_id)} · ${batch.display_name}${statement ? "" : ` · total lido ${money(batch.sum_cents)}`}` : sheet && !done ? `${account?.name ?? "Conta"} · ${sheet.file.name}` : undefined} />
     <MesNav month={month} />
     <div className="money month-import">
+      <StartTrail />
       <LoadState queries={[accounts]} what="as contas" staleTitle="Contas desatualizadas" />
       {done && <section className="next-step" aria-labelledby="import-done">
         <div className="next-step__body"><h2 id="import-done" className="next-step__title">{done.card_statement ? "Revisar os itens da fatura" : `Revisar e fechar ${monthLabel(parseMonth(doneMonth)!).name}`}</h2>

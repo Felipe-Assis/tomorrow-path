@@ -46,6 +46,8 @@ estão no código. O que falta depende de arquivos ou contas do dono (veja "O qu
   Só sugere como ler o arquivo, nunca os números; você vê o que vai ser enviado e confirma antes. A chave fica no cofre do Windows.
 - **Dados no PC:** banco SQLite no próprio PC, segredos no cofre do Windows, nada de nuvem obrigatória.
 
+O **Diário** mostra os dias como uma estrada: cada dia encerrado é uma pedra. Lembretes opcionais saem pelo app desktop, e o app sugere duração, área e contas fixas a partir do que você já fez, sem gravar nada sozinho.
+
 A rodada de 09/11 corrigiu falhas de dinheiro e de importação e mexeu na cara do app: Ajustes virou um índice com uma
 subpágina por assunto, o Mês e o Hoje dizem "R$ X por dia" até o fim do mês, a captura rápida responde "Cabe?" e o
 fechamento mostra as cinco maiores compras.

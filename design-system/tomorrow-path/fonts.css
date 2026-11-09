@@ -1,6 +1,6 @@
 /* Fontes locais do TomorrowPath (OFL 1.1; licenças em fonts/OFL-*.txt). Sem CDN, sem @import remoto.
-   Subconjunto latin da Fontsource (cobre o pt-BR). Os dois arquivos são variáveis:
-   Newsreader com eixos wght 200–800 e opsz 6–72; Inter com wght 100–900. */
+   Subconjunto latin da Fontsource (cobre o pt-BR). Os três arquivos são variáveis:
+   Newsreader com eixos wght 200–800 e opsz 6–72; Inter com wght 100–900; Shantell Sans com wght 300–800. */
 @font-face {
   font-family: "Newsreader";
   font-style: normal;
@@ -15,4 +15,13 @@
   font-weight: 100 900;
   font-display: swap;
   src: url("fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+/* Só para as palavras da própria pessoa (MASTER, invariante 8). */
+@font-face {
+  font-family: "Shantell Sans";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("fonts/shantell-sans-latin-wght-normal.woff2") format("woff2");
 }

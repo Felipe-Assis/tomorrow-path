@@ -5,7 +5,7 @@ import { request } from "../../api/client";
 import type { components } from "../../api/types";
 import { currentMonth } from "../../app/month";
 import { shiftMonth } from "../Dinheiro/model";
-import { isFirstUse, type RoutineBatch, type StartFacts } from "./model";
+import { dayWindowText, isFirstUse, type RoutineBatch, type StartFacts } from "./model";
 
 type S = components["schemas"];
 type Page = { total: number };
@@ -32,19 +32,20 @@ export const useFirstUse = (enabled = true) => useQuery({ queryKey: ["comecar", 
 
 export async function startFacts(month: string): Promise<StartFacts> {
   const previous = shiftMonth(month, -1);
-  const [accountList, previousTransactions, currentTransactions, first, taskCount, habitCount, goalCount, previousState, currentState] =
-    await Promise.all([accounts(), transactions(previous), transactions(month), oldest(), tasks(), habits(), goals(), monthState(previous), monthState(month)]);
+  const [accountList, previousTransactions, currentTransactions, first, taskCount, habitCount, goalCount, previousState, currentState, settings] =
+    await Promise.all([accounts(), transactions(previous), transactions(month), oldest(), tasks(), habits(), goals(), monthState(previous), monthState(month), request<S["SettingsOut"]>("/api/settings")]);
   return {
     month, previousTransactions, currentTransactions, tasks: taskCount, habits: habitCount, goals: goalCount,
+    dayWindow: dayWindowText(settings.day_window),
     history: first && first < month ? first : null,
     accounts: accountList.filter((item) => !item.archived_at).length,
     closed: currentState === "fechado" ? month : previousState === "fechado" ? previous : null,
   };
 }
 
-export const useStartFacts = () => {
+export const useStartFacts = (enabled = true) => {
   const month = currentMonth(new Date());
-  return useQuery({ queryKey: ["comecar", "passos", month], queryFn: () => startFacts(month) });
+  return useQuery({ queryKey: ["comecar", "passos", month], queryFn: () => startFacts(month), enabled });
 };
 
 export const useRoutineBatches = () =>

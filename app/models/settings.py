@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from app.models.money import Strict
 from app.models.money_limits import MoneyForecast, MoneySettingsOut, NonnegativeCents, Revision
-from app.models.sleep import Margin, SleepWindow, Weekday
+from app.models.sleep import Hour, Margin, SleepWindow, Weekday
 
 
 class SettingsPatch(Strict):
@@ -24,6 +24,12 @@ class SettingsPatch(Strict):
     short_night_min: int | None = Field(default=None, ge=1, le=1439, strict=True)
     margin_pct: Margin | None = None
     sky_city: Literal["Rio de Janeiro, RJ"] | None = None
+    reminder_day_enabled: StrictBool | None = None
+    reminder_day_time: Hour | None = None
+    reminder_week_enabled: StrictBool | None = None
+    reminder_week_time: Hour | None = None
+    reminder_month_enabled: StrictBool | None = None
+    reminder_month_time: Hour | None = None
 
     @model_validator(mode="after")
     def validate_changes(self) -> Self:
@@ -64,4 +70,10 @@ class SettingsOut(MoneySettingsOut):
     sidebar_side: Literal["left", "right"]
     reserve_target_cents: NonnegativeCents | None
     reserve_goal_id: int | None
+    reminder_day_enabled: bool
+    reminder_day_time: str
+    reminder_week_enabled: bool
+    reminder_week_time: str
+    reminder_month_enabled: bool
+    reminder_month_time: str
     integrations: list[IntegrationState]

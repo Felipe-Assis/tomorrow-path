@@ -1,0 +1,47 @@
+/* A pedra pousa uma vez, como resposta a encerrar o dia (spec 09/11, W-1). Só transform e opacity,
+   sem loop; com movimento reduzido fica parada e pronta. */
+.hoje-pedra {
+  display: block;
+  width: min(240px, 100%);
+  height: auto;
+  margin-top: var(--space-3);
+}
+.hoje-pedra__road {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fg) 92%, var(--bg));
+  stroke-width: 12;
+}
+.hoje-pedra__stone {
+  fill: var(--aurora);
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.hoje-pedra--primeira {
+  width: 160px;
+}
+.hoje-pedra--primeira img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hoje-pedra__stone,
+  .hoje-pedra--primeira img {
+    animation: pedra-pousa var(--motion-reveal) var(--ease-out) both;
+  }
+  @keyframes pedra-pousa {
+    from {
+      opacity: 0;
+      transform: translateY(-24px);
+    }
+    70% {
+      opacity: 1;
+      transform: translateY(2px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

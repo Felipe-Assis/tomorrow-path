@@ -120,7 +120,7 @@
   .closing-sheet__surplus { font-size: var(--step-5); }
   .category-bar { height: 32px; margin: var(--space-4) 0; }
   .category-key { grid-template-columns: minmax(0, 1fr); }
-  .closing-next .next-step__actions .button, .import-batches__actions .button { flex: 1 1 100%; }
+  .closing-next .next-step__actions .button--primary { flex: 1 1 100%; }
   .import-row { grid-template-columns: 3rem minmax(0, 1fr) auto; }
   .import-row > .status-pill, .import-row__state { grid-column: 2 / -1; justify-self: start; }
   .import-row__note, .import-row__match, .import-row .review__actions { grid-column: 1 / -1; }

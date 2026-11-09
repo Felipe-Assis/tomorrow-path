@@ -293,9 +293,9 @@ test("atalho 4 e o item Ano da navegação levam ao ano atual", async ({ page },
   const nav = info.project.name === "celular" ? page.locator("nav.bottom-nav") : page.getByRole("navigation", { name: "Navegação principal" });
   await expect(nav.getByRole("link", { name: /Ano/ })).toHaveAttribute("aria-current", "page");
   if (info.project.name === "celular") {
-    // Hoje, Semana, Mês e Ano numa linha só, cada um com pelo menos 44 px (decisão do orquestrador).
+    // Hoje, Semana, Mês, Ano e Diário numa linha só, cada um com pelo menos 44 px (decisão do orquestrador).
     const boxes = await nav.getByRole("link").evaluateAll((links) => links.map((link) => link.getBoundingClientRect()));
-    expect(boxes).toHaveLength(4);
+    expect(boxes).toHaveLength(5);
     expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(1);
     expect(boxes.every((box) => box.width >= 44 && box.height >= 44)).toBe(true);
     return;
@@ -360,5 +360,5 @@ test("banco descartável: o ano vazio abre sem número fictício", async ({ page
   await expect(numbers).not.toContainText("sem dado");
   await expect(numbers.locator(".ano-fact", { hasText: "Meses fechados" })).toContainText("0");
   await expect(numbers.locator(".ano-fact", { hasText: "Revisões da semana" })).toContainText("0");
-  await expect(page.getByText("Nenhuma meta ativa.")).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=ano-metas]").getByRole("link", { name: "Criar uma meta" })).toBeVisible();
 });

@@ -2,7 +2,8 @@
 // dia (R10 §4; MASTER §5.4). Marcação adaptada de design-system/tomorrow-path/ui-kit.html
 // ("Hoje: o céu vivo", K4): o React escreve as cores calculadas no palco, o CSS desenha.
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { useLocation, Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import ActionLink from "../../../components/ActionLink";
 import { climaOf, type Clima } from "./cor";
 import { scene, type Scene } from "./cena";
 import { DEMO_END, demoNote, parseDemo, skyTime, type Demo } from "./demo";
@@ -182,7 +183,7 @@ export function DemoNote({ sky }: { sky: LiveSky }) {
   return (
     <p className="live-sky__demo">
       <span>{demoNote(sky.minute ?? sky.demo.minute, sky.demo.clima)}</span>
-      <Link className="ghost-link" to={pathname} onClick={toHeading}>Voltar ao relógio</Link>
+      <ActionLink icon="i-tempo" to={pathname} onClick={toHeading}>Voltar ao relógio</ActionLink>
     </p>
   );
 }

@@ -15,6 +15,8 @@ import Ia from "./Ia";
 import Importacao from "./Importacao";
 import Integracoes, { date, integrationName } from "./Integracoes";
 import LastFm from "./LastFm";
+import Lembretes from "./Lembretes";
+import { remindersLine } from "./Lembretes/model";
 import Mcp from "./Mcp";
 import Okx from "./Okx";
 import Pluggy from "./Pluggy";
@@ -96,6 +98,7 @@ export const grupos: { title: string; items: Secao[] }[] = [
     title: "Dia a dia",
     items: [
       { slug: "horarios", name: "Horários", icon: "i-tempo", line: hoursLine, page: settings => <Horarios settings={settings} /> },
+      { slug: "lembretes", name: "Lembretes", icon: "i-hoje", line: remindersLine, page: settings => <Lembretes settings={settings} /> },
       { slug: "pulseira", name: "Pulseira", icon: "i-pulseira", line: s => source(s, "band", ["Ligada", "Desligada"]), page: <Pulseira /> },
       // Geral traz o tema, a barra e também o valor alvo da reserva; o nome diz as duas coisas.
       { slug: "aparencia", name: "Aparência e reserva", icon: "i-lua", line: s => ({ text: `Tema ${s.theme === "dark" ? "Noite" : "Dia"} · barra ${sidebar[s.sidebar_state]}` }), page: settings => <Geral settings={settings} /> },

@@ -47,7 +47,7 @@ test("fonte atrasada aparece no cartão de Integrações com ícone e ação par
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
   const card = page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Integrações", exact: true });
   await expect(card).toHaveAccessibleDescription("B3 não atualiza desde 20/10");
-  await expect(card.locator(".ajustes-indice__estado use")).toHaveAttribute("href", "#i-atencao");
+  await expect(page.locator(".ajustes-indice__item", { hasText: "Integrações" }).locator(".ajustes-indice__estado use")).toHaveAttribute("href", "#i-atencao");
   await card.click();
   await expect(page).toHaveURL(/\/ajustes\/integracoes$/);
   await expect(page.locator("#integration-b3").getByRole("link", { name: "Importar um arquivo da B3" })).toHaveAttribute("href", "/dinheiro/importar?origem=b3");

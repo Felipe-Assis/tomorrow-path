@@ -1,14 +1,12 @@
 /* Começar (R-2): passos do primeiro uso e carga de rotina. Só tokens do kit (MASTER §2). */
 .start { display: grid; gap: var(--space-5); min-width: 0; }
 
-.start-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min);
-  width: fit-content;
-  color: var(--accent-text);
-  font-size: var(--step--1);
-}
+/* --- janela do dia em um toque (Hoje e Começar) ------------------------------------------------ */
+.day-window { display: grid; gap: var(--space-1); justify-items: start; }
+.day-window__label { color: var(--fg-muted); font-size: var(--step--1); }
+.day-window__choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.day-window__choices .button { min-width: var(--target-min); font-variant-numeric: tabular-nums; }
+.day-window__error { font-size: var(--step--1); }
 
 /* --- ilustração: moldura do palco (.stage__frame) e recorte da faixa do mês (.month-banner) ----- */
 .start-art {
@@ -112,8 +110,7 @@
 @media (max-width: 719px) {
   .start-art { height: 120px; }
   .start-step { grid-template-columns: minmax(0, 1fr); padding: var(--space-3); }
-  .start-step__actions .button { flex: 1 1 100%; }
+  .start-step__actions .button--primary { flex: 1 1 100%; }
   .routine-row { grid-template-columns: minmax(0, 1fr) auto; }
   .routine-row__line { grid-column: 1 / -1; }
-  .routine-batch .button { flex: 1 1 100%; }
 }

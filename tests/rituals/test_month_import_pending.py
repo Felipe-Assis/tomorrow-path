@@ -1,0 +1,60 @@
+"""Pendência de importação no fechamento: cartão entra pelo ciclo da fatura, corrente pelo mês."""
+
+from contextlib import closing
+from datetime import date
+
+import pytest
+
+from app.db import get_conn
+from tests.test_money_api import CARTAO, CORRENTE, post
+from tests.test_money_api import client as money_client
+from tests.test_money_api import db_path as money_db_path
+
+client = money_client
+db_path = money_db_path
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    from app.services.rituals import month
+
+    monkeypatch.setattr(month, "_today", lambda: date(2026, 12, 1), raising=False)
+
+
+def preview_sem_periodo(con, posted_on):
+    # Lote em prévia sem competence_month nem period_key: só as linhas dizem o período.
+    batch = con.execute(
+        "INSERT INTO import_batch(account_id,file_sha256,display_name,format,parser_version,"
+        "namespace,state) VALUES(1,?,'Sintético','ofx','1','ofx','preview')",
+        ("c" * 64,),
+    ).lastrowid
+    con.execute(
+        "INSERT INTO import_row(batch_id,row_number,posted_on,amount_cents,description_original,"
+        "description_normalized,content_key,decision) VALUES(?,1,?,-100,'SINTETICO','SINTETICO',"
+        "'sintetico','nova')",
+        (batch, posted_on),
+    )
+    return batch
+
+
+def pending(client, month):
+    return client.get(f"/api/rituals/months/{month}").json()["pending"]
+
+
+def test_card_preview_counts_in_invoice_cycle_month(client, db_path):
+    post(client, "/api/money/accounts", CARTAO)
+    assert CARTAO["closing_day"] == 24
+    with closing(get_conn(db_path)) as con, con:
+        batch = preview_sem_periodo(con, "2026-10-27")
+    found = pending(client, "2026-11")
+    assert [(p["kind"], p["batch_id"]) for p in found] == [("importacao_aberta", batch)]
+    assert pending(client, "2026-10") == []
+
+
+def test_checking_preview_counts_in_calendar_month(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        batch = preview_sem_periodo(con, "2026-10-27")
+    found = pending(client, "2026-10")
+    assert [(p["kind"], p["batch_id"]) for p in found] == [("importacao_aberta", batch)]
+    assert pending(client, "2026-11") == []

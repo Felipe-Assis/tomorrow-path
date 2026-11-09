@@ -9,7 +9,7 @@ import PageHeader from "../../components/PageHeader";
 import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
 import Lists from "./Lists";
-import { nowLine, roomsHeadline, roomsSubtitle, yearNumbers, type RoomView } from "./model";
+import { nowLine, roomsHeadline, yearNumbers, type RoomView } from "./model";
 import "../Metas/Kit.css";
 import "./Salas.css";
 
@@ -68,7 +68,6 @@ export default function Salas() {
     return {
       room: item.room, name: item.name,
       open: door ? door.state === "open" : summary && summary.state !== "unknown" ? summary.state === "open" : null,
-      lastConsultation: summary?.last_consultation ?? null,
       now: summary?.payload?.now[0]?.title ?? null,
     };
   });
@@ -88,7 +87,6 @@ export default function Salas() {
             <span className="headline__short"> · {shortDate.format(today)}</span></span>
         </>}
         title={loading ? "Salas" : roomsHeadline(views)}
-        sub={loading ? undefined : roomsSubtitle(views)}
       />
       <section className="stage salas" aria-labelledby="portas-t">
         <h2 className="visually-hidden" id="portas-t">As duas portas</h2>
@@ -101,7 +99,8 @@ export default function Salas() {
             const line = now ? nowLine(item.room, now.measures) : null;
             const numbers = payload ? yearNumbers(item.room, payload.year.year, payload.year.measures) : [];
             const closed = view.open === false;
-            const notice = summary && summary.state !== "open" && summary.state !== "unknown" && summary.message;
+            // Fechada, a pílula, a hora da última consulta e o botão já dizem tudo; o texto da API só repetiria.
+            const notice = summary && summary.state !== "open" && summary.state !== "unknown" && summary.state !== "closed" && summary.message;
             return (
               <article key={item.room} className={`room-door door${closed ? " door--closed" : ""}`} data-room={`${item.room}-room`} aria-labelledby={`${item.room}-nome`}>
                 <div className="door__head">
@@ -128,13 +127,12 @@ export default function Salas() {
                       {line && <p className="door__measure tabular-nums">{line.text}</p>}
                     </div>
                   </div>
-                ) : payload ? (
+                ) : payload && views.some((other) => other.now) ? (
                   <p className="door__empty">{item.room === "reading" ? "Nenhum livro em andamento." : "Nenhum jogo em andamento."}</p>
                 ) : null}
                 {notice && (
-                  <p className="door__notice" role={summary?.state === "closed" ? undefined : "status"}>
-                    {/* Fechada, a pílula já diz "Sala fechada"; o texto do 04 §3.6 vem sem repetir o título. */}
-                    {summary?.title && summary.state !== "closed" && <><b>{summary.title}</b> · </>}{notice}
+                  <p className="door__notice" role="status">
+                    {summary?.title && <><b>{summary.title}</b> · </>}{notice}
                   </p>
                 )}
                 {!summary && summaries[index].isError && (

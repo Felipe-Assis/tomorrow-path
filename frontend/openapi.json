@@ -1599,6 +1599,120 @@
         }
       }
     },
+    "/api/time/tasks/suggest": {
+      "get": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Suggest",
+        "operationId": "suggest_api_time_tasks_suggest_get",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "title": "Title"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSuggestion"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/time/tasks/{task_id}": {
       "patch": {
         "tags": [
@@ -7477,6 +7591,111 @@
         }
       }
     },
+    "/api/money/recurring-suggestions": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Recurring Suggestions",
+        "operationId": "recurring_suggestions_api_money_recurring_suggestions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringSuggestion"
+                  },
+                  "type": "array",
+                  "title": "Response Recurring Suggestions Api Money Recurring Suggestions Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings": {
       "get": {
         "tags": [
@@ -7600,6 +7819,208 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reminders/due": {
+      "get": {
+        "tags": [
+          "lembretes"
+        ],
+        "summary": "Get Due",
+        "operationId": "get_due_api_reminders_due_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueReminders"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reminders/suggestion": {
+      "get": {
+        "tags": [
+          "lembretes"
+        ],
+        "summary": "Get Suggestion",
+        "operationId": "get_suggestion_api_reminders_suggestion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedTime"
                 }
               }
             }
@@ -17151,6 +17572,138 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReopenOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/rituals/journal": {
+      "get": {
+        "tags": [
+          "diario"
+        ],
+        "summary": "Get Journal",
+        "operationId": "get_journal_api_rituals_journal_get",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 92,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalView"
                 }
               }
             }
@@ -29497,6 +30050,22 @@
         ],
         "title": "DueFact"
       },
+      "DueReminders": {
+        "properties": {
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/Reminder"
+            },
+            "type": "array",
+            "title": "Reminders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reminders"
+        ],
+        "title": "DueReminders"
+      },
       "Effect": {
         "type": "string",
         "enum": [
@@ -32992,6 +33561,197 @@
           "error_code"
         ],
         "title": "JobOut"
+      },
+      "JournalDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "leve",
+                  "normal",
+                  "pesado"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "tasks_done": {
+            "type": "integer",
+            "title": "Tasks Done"
+          },
+          "habits_done": {
+            "type": "integer",
+            "title": "Habits Done"
+          },
+          "largest_spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JournalSpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "goals_done": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Goals Done"
+          },
+          "months_closed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Months Closed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "closed",
+          "line",
+          "mood",
+          "tasks_done",
+          "habits_done",
+          "largest_spend",
+          "goals_done",
+          "months_closed"
+        ],
+        "title": "JournalDay"
+      },
+      "JournalMonth": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "stones": {
+            "type": "integer",
+            "title": "Stones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "name",
+          "closed",
+          "stones"
+        ],
+        "title": "JournalMonth"
+      },
+      "JournalSpend": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "amount_cents",
+          "category"
+        ],
+        "title": "JournalSpend"
+      },
+      "JournalView": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/JournalDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/JournalMonth"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
+          "total_stones": {
+            "type": "integer",
+            "title": "Total Stones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "days",
+          "months",
+          "next_before",
+          "total_stones"
+        ],
+        "title": "JournalView"
       },
       "JsonValue": {},
       "KeyImported": {
@@ -38502,6 +39262,104 @@
         ],
         "title": "RecordIn"
       },
+      "RecurringSuggestion": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "description_normalized": {
+            "type": "string",
+            "title": "Description Normalized"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "day_of_month": {
+            "type": "integer",
+            "title": "Day Of Month"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name"
+          },
+          "months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "description_normalized",
+          "account_id",
+          "amount_cents",
+          "day_of_month",
+          "category_id",
+          "category_name",
+          "months"
+        ],
+        "title": "RecurringSuggestion"
+      },
+      "Reminder": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "dia",
+              "semana",
+              "mes"
+            ],
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "route": {
+            "type": "string",
+            "title": "Route"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "text",
+          "route"
+        ],
+        "title": "Reminder"
+      },
       "ReopenIn": {
         "properties": {
           "expected_revision": {
@@ -39992,6 +40850,30 @@
             ],
             "title": "Reserve Goal Id"
           },
+          "reminder_day_enabled": {
+            "type": "boolean",
+            "title": "Reminder Day Enabled"
+          },
+          "reminder_day_time": {
+            "type": "string",
+            "title": "Reminder Day Time"
+          },
+          "reminder_week_enabled": {
+            "type": "boolean",
+            "title": "Reminder Week Enabled"
+          },
+          "reminder_week_time": {
+            "type": "string",
+            "title": "Reminder Week Time"
+          },
+          "reminder_month_enabled": {
+            "type": "boolean",
+            "title": "Reminder Month Enabled"
+          },
+          "reminder_month_time": {
+            "type": "string",
+            "title": "Reminder Month Time"
+          },
           "integrations": {
             "items": {
               "$ref": "#/components/schemas/IntegrationState"
@@ -40018,6 +40900,12 @@
           "sidebar_side",
           "reserve_target_cents",
           "reserve_goal_id",
+          "reminder_day_enabled",
+          "reminder_day_time",
+          "reminder_week_enabled",
+          "reminder_week_time",
+          "reminder_month_enabled",
+          "reminder_month_time",
           "integrations"
         ],
         "title": "SettingsOut"
@@ -40225,6 +41113,75 @@
               }
             ],
             "title": "Sky City"
+          },
+          "reminder_day_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Day Enabled"
+          },
+          "reminder_day_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Day Time"
+          },
+          "reminder_week_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Week Enabled"
+          },
+          "reminder_week_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Week Time"
+          },
+          "reminder_month_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Month Enabled"
+          },
+          "reminder_month_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Month Time"
           }
         },
         "additionalProperties": false,
@@ -40541,6 +41498,31 @@
           "amount_cents"
         ],
         "title": "StatementPaymentOut"
+      },
+      "SuggestedTime": {
+        "properties": {
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "closings": {
+            "type": "integer",
+            "title": "Closings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "closings"
+        ],
+        "title": "SuggestedTime"
       },
       "Suggestion": {
         "properties": {
@@ -41341,6 +42323,39 @@
           "duracao_min"
         ],
         "title": "TaskProposal"
+      },
+      "TaskSuggestion": {
+        "properties": {
+          "based_on": {
+            "type": "integer",
+            "title": "Based On",
+            "default": 0
+          },
+          "estimate_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Min"
+          },
+          "area_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Id"
+          }
+        },
+        "type": "object",
+        "title": "TaskSuggestion"
       },
       "TimeBlock": {
         "properties": {

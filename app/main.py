@@ -35,16 +35,19 @@ from app.routers.mobile import router as mobile_router
 from app.routers.money_core import router as money_core_router
 from app.routers.money_invoices import router as money_invoices_router
 from app.routers.money_limits import router as money_limits_router
+from app.routers.money_recurring import router as money_recurring_router
 from app.routers.money_rules import router as money_rules_router
 from app.routers.money_suggest import router as money_suggest_router
 from app.routers.money_transfers import router as money_transfers_router
 from app.routers.okx import router as okx_router
 from app.routers.pluggy import router as pluggy_router
 from app.routers.quotes import router as quotes_router
+from app.routers.reminders import router as reminders_router
 from app.routers.review_proposals import router as review_proposals_router
 from app.routers.reviews import router as reviews_router
 from app.routers.rituals_calendar import router as calendar_router
 from app.routers.rituals_day import router as rituals_day_router
+from app.routers.rituals_journal import router as rituals_journal_router
 from app.routers.rituals_month import router as rituals_month_router
 from app.routers.rituals_week import router as rituals_week_router
 from app.routers.rituals_year import router as rituals_year_router
@@ -142,7 +145,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(money_invoices_router)
     app.include_router(money_limits_router)
     app.include_router(calendar_router)
+    app.include_router(money_recurring_router)
     app.include_router(settings_router)
+    app.include_router(reminders_router)
     app.include_router(quotes_router)
     app.include_router(reviews_router)
     app.include_router(review_proposals_router)
@@ -159,6 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(time_sleep.router)
     app.include_router(time_band_router)
     app.include_router(rituals_day_router)
+    app.include_router(rituals_journal_router)
     app.include_router(rituals_month_router)
     app.include_router(rituals_week_router)
     app.include_router(rituals_year_router)

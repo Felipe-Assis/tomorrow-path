@@ -1,0 +1,9 @@
+.lembretes form { display: grid; gap: var(--space-4); min-width: 0; }
+.lembretes__art { width: 96px; height: 96px; object-fit: contain; }
+.lembretes__item { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.lembretes__item > :not(h3, .switch) { grid-column: 1 / -1; }
+.lembretes__item > h3 { margin: 0; }
+.lembretes__hora { display: grid; gap: var(--space-2); }
+.lembretes input[type="time"] { min-height: var(--target-min); box-sizing: border-box; padding: var(--space-2) var(--space-3); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: inherit; }
+.lembretes input[aria-invalid="true"] { border-color: var(--status-attention); }
+.lembretes__sugestao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }

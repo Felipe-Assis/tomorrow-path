@@ -558,7 +558,6 @@ test("lançamentos vazio: o OFX entra por Mês > Importação", async ({ page })
   await mockMoney(page, { empty: true });
   await page.goto("/dinheiro/lancamentos?mes=2026-10");
   const empty = page.locator(".empty-state");
-  await expect(empty).toContainText("O OFX do banco entra por Mês > Importação.");
   await expect(empty).not.toContainText("ainda não está disponível");
   await expect(empty.getByRole("link", { name: "Importar o OFX do mês" })).toHaveAttribute("href", /^\/mes\/\d{4}-\d{2}\/importacao$/);
 });

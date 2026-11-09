@@ -1,10 +1,10 @@
 // Começar › Rotina (R-2 item 2): modelo, prévia por aba, carga só sem erro, resultado e a lista de
 // cargas com desfazer. Rotas da R-1 (/api/routine-import); a prévia não grava nada.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, del, download, postFile } from "../../api/client";
 import { Icon } from "../../app/Icons";
+import ActionLink from "../../components/ActionLink";
 import Button, { ButtonLink } from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
 import { plural } from "../Dinheiro/model";
@@ -211,7 +211,7 @@ export default function Rotina() {
           {batches.data.map((batch) => <Batch key={batch.id} batch={batch} busy={undo.isPending} onUndo={() => undo.mutate(batch)} />)}
         </ul>}
       </section>
-      <Link className="start-link" to="/comecar">Voltar aos passos</Link>
+      <ActionLink icon="i-caminho" to="/comecar">Voltar aos passos</ActionLink>
     </div>
   </>;
 }

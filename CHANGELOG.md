@@ -4,6 +4,20 @@ Ainda não há versão lançada. A primeira é a 0.1.0 (fechamento do mês), e a
 (`docs/plan/05-plano-de-implementacao.md`, WPs 1.12, 2.8 e 3.8) preenchem este arquivo. Até lá, as seções abaixo
 contam o que entrou, da mais recente para a mais antiga.
 
+## Rodada de 09/11/2026, segunda onda: Diário, Caminho e lembretes
+
+Spec: `docs/superpowers/specs/2026-11-09-diario-e-caminho-design.md`.
+
+- **Diário** (`/diario`, tecla 5): uma estrada desce pela página, e cada dia encerrado é uma pedra. A linha que você escreveu aparece em letra manuscrita. Mês vira capítulo; mês fechado ganha um portal.
+- Ao encerrar o dia, a pedra pousa na estrada. A primeira da vida tem ilustração própria.
+- **Lembretes** em Ajustes, desligados por padrão, pelo app desktop: encerrar o dia, revisar a semana e fechar o mês (só nos três primeiros dias). O app sugere a hora em que você costuma encerrar.
+- **O app aprende com o que você já fez:** a captura sugere duração e área a partir de tarefas parecidas, e despesas iguais em três meses seguidos viram sugestão de conta fixa. Nada é gravado sem o seu toque.
+- Primeira configuração: a janela do dia se define em um toque, no Hoje e no Começar, e quem sai do Começar encontra "Voltar aos passos".
+- Muito menos texto: o Hoje vazio caiu de cerca de 114 para 39 palavras, e cada coisa é dita uma vez por tela.
+- "Livre de verdade" passou a contar gasto de cartão ainda sem fatura e estornos; fatura vazia não apaga mais parcela prevista.
+- Fechamento: prévia de cartão bloqueia o mês certo, pelo ciclo da fatura.
+- Rascunhos de meta e de lembretes não sobrescrevem mais o que mudou em outra aba.
+
 ## Rodada de 09/11/2026: auditoria, correções e cara de diário
 
 Spec: `docs/superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md`.

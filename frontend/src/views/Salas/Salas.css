@@ -404,13 +404,6 @@
   .door__year div {
     justify-items: start;
   }
-  .door__actions,
-  .door__actions .button {
-    width: 100%;
-  }
-  .door__actions .button {
-    justify-content: center;
-  }
   .lists {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -235,7 +235,7 @@ test("Hoje sem agenda conectada funciona só com as tarefas", async ({ page, req
   expect(created.status()).toBe(201);
   await page.goto("/hoje");
   const main = page.locator("main");
-  await expect(main.getByText("Sem agenda conectada, o dia conta só a janela e as tarefas.")).toBeVisible();
+  await expect(main.getByRole("link", { name: "Conectar o Google Agenda" })).toHaveAttribute("href", "/ajustes#google");
   const row = main.getByRole("button", { name: new RegExp(title) });
   await expect(row).toHaveAttribute("aria-pressed", "false");
   await row.click();
@@ -561,8 +561,8 @@ test("sala indisponível não quebra o Hoje", async ({ page }, info) => {
   await page.goto("/hoje");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hoje sobram 3 h 18.");
   const block = page.locator("section[aria-labelledby=h-salas]");
-  await expect(block.getByRole("link", { name: /^Sem leitura do Reading Room ainda\.\s*, Reading Room\s*, Sala fechada\s*\. Abrir Salas$/ })).toBeVisible();
-  await expect(block.getByText("Versão incompatível")).toBeVisible();
+  // Sem livro nem jogo em andamento, sobra só o caminho para Salas.
+  await expect(block.getByRole("link", { name: "Ver as salas" })).toHaveAttribute("href", "/salas");
   await expect(block).not.toContainText(/0 ?(h|%)/);
   await audit(page, "salas-fechadas", info.project.name === "celular");
   // Resposta inválida da própria API (sem status de erro, para o console ficar limpo): o resto continua.
@@ -631,13 +631,12 @@ test("os botões que abrem a captura dizem que abrem uma janela e o atalho só q
   await mockDay(page, { ...APPENDIX, tasks: [], events: [] }, "09:30");
   await page.goto("/hoje");
   const date = page.locator(".headline__action");
-  const empty = page.getByRole("button", { name: "Anotar tarefa", exact: true });
-  for (const button of [date, empty]) {
-    await expect(button).toHaveAttribute("aria-haspopup", "dialog");
-    await expect(button).toHaveAttribute("aria-controls", "quick-capture");
-  }
+  // No dia vazio o Anotar da linha da data é o único e vira a ação principal.
+  await expect(date).toHaveClass(/button--primary/);
+  await expect(page.getByRole("button", { name: "Anotar tarefa", exact: true })).toHaveCount(0);
+  await expect(date).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(date).toHaveAttribute("aria-controls", "quick-capture");
   await expect(date).toHaveAttribute("aria-keyshortcuts", "N");
-  await expect(empty).toHaveAttribute("aria-keyshortcuts", "N");
   await page.goto("/semana");
   const shell = page.getByRole("button", { name: "Anotar", exact: true });
   await expect(shell).toHaveAttribute("aria-haspopup", "dialog");
@@ -650,7 +649,6 @@ test("os botões que abrem a captura dizem que abrem uma janela e o atalho só q
   });
   await page.goto("/hoje");
   await expect(page.locator(".headline__action")).not.toHaveAttribute("aria-keyshortcuts", /.*/);
-  await expect(page.getByRole("button", { name: "Anotar tarefa", exact: true })).not.toHaveAttribute("aria-keyshortcuts", /.*/);
   await page.goto("/semana");
   await expect(page.getByRole("button", { name: "Anotar", exact: true })).not.toHaveAttribute("aria-keyshortcuts", /.*/);
   // Um pedido de Ajustes ainda em voo no fim do teste não pode ler a resposta já descartada.

@@ -1,4 +1,4 @@
-// Textos da tela Salas (WP 3.7): manchete e subtítulo de V§6 6.4, números do ano do contrato v1
+// Textos da tela Salas (WP 3.7): manchete de V§6 6.4, números do ano do contrato v1
 // (04 §3.3, §3.4). Medida `unknown` não aparece e nunca vira zero (03 §4.3; 04 §3.6).
 import type { components } from "../../api/types";
 import { hours } from "../Metas/model";
@@ -10,7 +10,6 @@ export interface RoomView {
   name: string;
   /** Aberta pela sondagem; null quando ainda não houve consulta. */
   open: boolean | null;
-  lastConsultation: string | null;
   now: string | null;
 }
 
@@ -21,14 +20,6 @@ export function roomsHeadline(rooms: RoomView[]): string {
   if (reading) return `Você está lendo ${reading}.`;
   if (gaming) return `Você está jogando ${gaming}.`;
   return "Nada em andamento nas salas.";
-}
-
-export function roomsSubtitle(rooms: RoomView[]): string {
-  return rooms.map((room) => {
-    if (room.open === null) return `${room.name} sem consulta`;
-    if (room.open) return `${room.name} aberta`;
-    return `${room.name} fechada${room.lastConsultation ? `, ${room.lastConsultation}` : ""}`;
-  }).join(" · ");
 }
 
 const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });

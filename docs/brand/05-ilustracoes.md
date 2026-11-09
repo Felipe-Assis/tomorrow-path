@@ -383,6 +383,23 @@ Quando a manchete e o texto próximo já explicarem o conteúdo, usar `alt=""`. 
 As peças estão prontas para revisão e composição nos protótipos. Permanecem para a fase de produto a escolha automática por horário, a conexão dos dados da Semana, a troca editorial de estações e a avaliação com a pessoa usuária. Arquivos temporários de exportação removidos ao concluir; cache original de geração preservado sob gestão do Codex.
 
 
+## Diário e Caminho (09/11/2026)
+
+Três peças da segunda onda de 09/11, no estilo da v2 (arco, horizonte, meio sol Aurora, caminho). Mesma
+arte nos dois temas. Texto da tela fora da arte, sempre.
+
+| Arquivo | Uso | Leitura pretendida |
+|---|---|---|
+| [`10-diario-vazio.png`](../../assets/brand/ilustracoes/10-diario-vazio.png) | Diário sem nenhum dia | caderno aberto com o caminho passando entre as páginas; nada escrito ainda |
+| [`11-primeira-pedra.png`](../../assets/brand/ilustracoes/11-primeira-pedra.png) | Primeiro encerramento da vida, no Encerramento | a primeira pedra à beira do caminho; sem medalha nem comemoração |
+| [`12-lanterna.png`](../../assets/brand/ilustracoes/12-lanterna.png) | Reservada para outra tela | lanterna acesa à beira do caminho; companhia e não cobrança |
+
+Geradas a 1254 px, com alguns pontinhos soltos nas bordas. Acabamento com Pillow: pontinhos isolados e rebarbas
+da borda removidos (abertura morfológica e maior peça conectada do alfa), área transparente recortada e redução
+com Lanczos para 640 px no lado maior. PNG RGBA, cópias iguais em `assets/brand/ilustracoes/` e
+`frontend/public/ilustracoes/`. A paleta reduzida foi descartada: em planos escuros o gradiente fino do gerador
+virava mancha. Conferidas sobre Dia `#E8EEEA` e Noite `#111917`. Decorativas, com `alt=""`.
+
 ### Hoje sem astro ? complemento B4b (24/10/2026)
 
 Conforme a [decis?o ?10.1](01-decisao-de-direcao.md#101-pend?ncias-da-n1-decididas-2026-10-24), usar no Hoje as nove variantes `assets/brand/ilustracoes/v2/hoje-ceu-{manha,tarde,noite}-{1440x360,768x320,390x260}.png`. Elas substituem, nesse uso, as vers?es com sol ou lua listadas acima: o marcador ?agora? da tela representa o astro.

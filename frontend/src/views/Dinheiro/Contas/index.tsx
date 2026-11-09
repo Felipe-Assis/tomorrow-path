@@ -8,7 +8,7 @@ import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
 import FormInput from "../../../components/FormInput";
 import { displayInput, inputError, parseDateInput } from "../../../components/FormInput/parse";
-import StartLink from "../../Comecar/StartLink";
+import StartLink, { StartTrail } from "../../Comecar/StartLink";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useRefreshMoney } from "../api";
 import { centsInput, money, plural, shortDate, type Account } from "../model";
@@ -188,13 +188,11 @@ export default function Contas() {
     <div className="money">
       <MoneyNav />
       <LoadState queries={[query]} what="as contas" staleTitle="Contas desatualizadas" />
-      {query.data && !all.length && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title="Nenhuma conta ainda" action={{ label: "Adicionar conta", onClick: add }}>
-        Cadastre a conta, o cartão ou a conta de investimento antes de importar um arquivo.
-      </EmptyState>}
+      {query.data && !all.length && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title="Nenhuma conta ainda" action={{ label: "Adicionar conta", onClick: add }} />}
       {query.data && all.length > 0 && <>
+        <StartTrail />
         <section className="next-step" aria-labelledby="accounts-next">
           <div className="next-step__body"><h2 id="accounts-next" className="next-step__title">Adicionar uma conta ou cartão</h2>
-            <p className="next-step__meta">Cada conta recebe os seus arquivos. O saldo vale até a data ao lado dele.</p>
             <p className="money-status" role="status">{status}</p></div>
           <div className="next-step__actions"><Button ref={addButton} variant="primary" onClick={add}>Adicionar conta</Button><ButtonLink to="/dinheiro/importar">Importar da B3 ou da OKX</ButtonLink></div>
         </section>

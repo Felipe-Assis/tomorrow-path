@@ -592,7 +592,6 @@ test("filtro sem resultado diz que há filtro e limpa de volta ao Estado", async
   await page.goto("/tempo/tarefas?state=largada");
   const empty = page.locator(".empty-state");
   await expect(empty.getByRole("heading", { name: "Nenhuma tarefa com esses filtros" })).toBeVisible();
-  await expect(empty).toContainText("Nenhuma tarefa combina com o estado ou as datas escolhidas.");
   await expect(page.getByRole("heading", { name: "Nenhuma tarefa ainda" })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations.filter((item) => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
   await page.screenshot({ path: info.outputPath("tarefas-filtro-vazio.png"), fullPage: true });

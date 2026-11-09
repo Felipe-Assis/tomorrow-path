@@ -326,6 +326,7 @@
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, Consolas, "Cascadia Mono", monospace; /* sem arquivo próprio */
+  --font-hand: "Shantell Sans", "Segoe Print", "Bradley Hand", cursive; /* só as palavras da pessoa; nunca rótulo, botão ou número */
 
   /* Tipografia: escala 1,25 a partir de 16 px, igual às salas */
   --step--1: 0.8rem; /* 12,8 px: legenda, pílula, eixo */

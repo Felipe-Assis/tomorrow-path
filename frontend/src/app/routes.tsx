@@ -23,6 +23,7 @@ import Hoje from "../views/Hoje";
 import Encerramento from "../views/Hoje/Encerramento";
 import Semana from "../views/Semana";
 import Ano from "../views/Ano";
+import Diario from "../views/Diario";
 import Metas from "../views/Metas";
 import MetaDetalhe from "../views/Metas/Detail";
 import Areas from "../views/Metas/Areas";
@@ -199,6 +200,7 @@ export default function AppRoutes() {
       <Route path="/semana" element={<Semana />} />
       <Route path="/ano" element={<CurrentYear />} />
       <Route path="/ano/:year" element={<YearView />} />
+      <Route path="/diario" element={<Diario />} />
       {/* Rotas curtas (decisão 74): a área abre na primeira tela dela. */}
       <Route path="/dinheiro" element={<Navigate to="/dinheiro/contas" replace />} />
       <Route path="/tempo" element={<Navigate to="/tempo/agenda" replace />} />

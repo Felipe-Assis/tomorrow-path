@@ -1,21 +1,16 @@
-// Tela Salas (WP 3.7, F-34 e F-35): manchete, subtítulo e números do ano a partir do resumo em cache.
+// Tela Salas (WP 3.7, F-34 e F-35): manchete e números do ano a partir do resumo em cache.
 // Fontes: V§6 6.4 (Salas), draft salas.html, 04 §3.6 (estados), 03 §4.3 ("unknown nunca vira 0").
 import { expect, test } from "vitest";
-import { roomsHeadline, roomsSubtitle, yearNumbers, nowLine, type RoomView } from "../src/views/Salas/model";
+import { roomsHeadline, yearNumbers, nowLine, type RoomView } from "../src/views/Salas/model";
 
-const reading: RoomView = { room: "reading", name: "Reading Room", open: true, lastConsultation: "última consulta às 08:12", now: "Grande Sertão: Veredas" };
-const gaming: RoomView = { room: "gaming", name: "Gaming Room", open: false, lastConsultation: "última consulta ontem às 22:10", now: "Hollow Knight: Silksong" };
+const reading: RoomView = { room: "reading", name: "Reading Room", open: true, now: "Grande Sertão: Veredas" };
+const gaming: RoomView = { room: "gaming", name: "Gaming Room", open: false, now: "Hollow Knight: Silksong" };
 
 test("manchete diz o que está lendo e jogando, sem ponto e vírgula", () => {
   expect(roomsHeadline([reading, gaming])).toBe("Você está lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");
   expect(roomsHeadline([reading, { ...gaming, now: null }])).toBe("Você está lendo Grande Sertão: Veredas.");
   expect(roomsHeadline([{ ...reading, now: null }, gaming])).toBe("Você está jogando Hollow Knight: Silksong.");
   expect(roomsHeadline([{ ...reading, now: null }, { ...gaming, now: null }])).toBe("Nada em andamento nas salas.");
-});
-
-test("subtítulo com o estado de cada sala e a última consulta da fechada", () => {
-  expect(roomsSubtitle([reading, gaming])).toBe("Reading Room aberta · Gaming Room fechada, última consulta ontem às 22:10");
-  expect(roomsSubtitle([{ ...reading, open: null }, { ...gaming, lastConsultation: null }])).toBe("Reading Room sem consulta · Gaming Room fechada");
 });
 
 test("números do ano: desconhecido some, nunca vira zero", () => {

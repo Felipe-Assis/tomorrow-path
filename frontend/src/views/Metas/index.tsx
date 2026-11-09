@@ -82,9 +82,7 @@ export default function Metas() {
       <>
         <DocTitle text="Nenhuma meta ainda." />
         <PageHeader kicker="Metas" title="Nenhuma meta ainda." />
-        <EmptyState art="03-metas-sem-meta" title="Comece por uma meta" action={{ label: "Criar uma meta", onClick: () => setFormOpen(true) }}>
-          Uma meta mostra o percurso até a data e se cabe no seu tempo e no seu dinheiro.
-        </EmptyState>
+        <EmptyState art="03-metas-sem-meta" title="Comece por uma meta" action={{ label: "Criar uma meta", onClick: () => setFormOpen(true) }} />
         {areasLink}
         {form}
       </>
@@ -314,7 +312,10 @@ export default function Metas() {
           </details>
         )}
       </div>
-      <p className="footnote">Pausadas, concluídas e encerradas ficam fora da conta. O sono é hábito, não meta.</p>
+      <details className="table-view">
+        <summary>Como calculamos</summary>
+        <p className="footnote">Pausadas, concluídas e encerradas ficam fora da conta. O sono é hábito, não meta.</p>
+      </details>
       {form}
     </>
   );

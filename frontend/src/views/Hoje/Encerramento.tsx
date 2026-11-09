@@ -7,9 +7,11 @@ import { useNavigate } from "react-router-dom";
 import { ApiError, request } from "../../api/client";
 import Button, { ButtonLink } from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
+import ActionLink from "../../components/ActionLink";
 import PageHeader from "../../components/PageHeader";
 import type { components } from "../../api/types";
 import { useHabits } from "../Tempo/Habitos/api";
+import { isFirstStone, journalKey } from "../Diario/api";
 import { AreaChip } from "./Glyph";
 import { refreshDay, reopenDay, saveClose, useClose, useNow, useToday, type CloseIn } from "./api";
 import { addDays, closeHeadline, formatMinutes, hm, MOODS, shortDate, type CloseOut, type Mood, type TodayTask } from "./model";
@@ -17,6 +19,7 @@ import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
 import { AgendaFoot, Loading, StaleNote, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
 import { Habits } from "./Support";
 import "./Hoje.css";
+import "./Encerramento.css";
 
 type Action = "amanha" | "outro" | "largar";
 interface Choice { action: Action; date: string }
@@ -69,6 +72,23 @@ function Decision({ task, choice, today, onChange }: { task: TodayTask; choice: 
   );
 }
 
+/** Resposta ao gesto de encerrar: a pedra pousa uma vez. O primeiro encerramento da vida ganha a ilustração. */
+function StoneLanding({ first }: { first: boolean }) {
+  if (first) {
+    return (
+      <div className="hoje-pedra hoje-pedra--primeira">
+        <img src="/ilustracoes/11-primeira-pedra.png" width={501} height={640} alt="" />
+      </div>
+    );
+  }
+  return (
+    <svg className="hoje-pedra" viewBox="0 0 240 64" aria-hidden="true" focusable="false">
+      <path className="hoje-pedra__road" d="M0 48C60 28 130 64 240 42" />
+      <path className="hoje-pedra__stone" d="M116 42c-3-8 3-16 16-16s22 7 19 15-9 5-19 5-14 3-16-4z" />
+    </svg>
+  );
+}
+
 function useTomorrowCount(today: string, version: number) {
   return useQuery({
     queryKey: ["time", "tasks", "amanha", today, version],
@@ -91,6 +111,8 @@ export default function Encerramento() {
   const writing = useRef(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [landing, setLanding] = useState<"pedra" | "primeira" | null>(null);
+  const closeRun = useRef(0);
   const [error, setError] = useState("");
   const [moodError, setMoodError] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
@@ -142,6 +164,7 @@ export default function Encerramento() {
       client.setQueryData(["ritual", "close", date], result);
       // Uma edição feita enquanto o pedido estava em curso continua como rascunho.
       setDraft((current) => current === draft ? null : current ? { ...current, base: result.diary ?? "" } : null);
+      void client.invalidateQueries({ queryKey: journalKey });
       return result;
     } catch (failure) {
       // O humor também muda com o dia encerrado: o erro fica junto da escolha e não fala em encerrar.
@@ -164,6 +187,11 @@ export default function Encerramento() {
     if (!result) return;
     setChoices({});
     await refreshDay(client);
+    const run = ++closeRun.current;
+    // Sem resposta do Diário, cai na pedra comum: a ilustração não vale uma falha na tela.
+    const first = await isFirstStone().catch(() => false);
+    if (run !== closeRun.current) return; // desfez enquanto o Diário respondia
+    setLanding(first ? "primeira" : "pedra");
     setNotice({ text: closeToast(result), reopen: true });
     focusHeading(title.current);
   }
@@ -185,10 +213,13 @@ export default function Encerramento() {
   }
 
   async function reopen() {
+    closeRun.current += 1;
     setNotice(null);
+    setLanding(null);
     try {
       const result = await reopenDay(date!, data!.revision);
       client.setQueryData(["ritual", "close", date], result.close);
+      void client.invalidateQueries({ queryKey: journalKey });
       setChoices({});
       await refreshDay(client);
       const back = result.restored.length;
@@ -234,11 +265,13 @@ export default function Encerramento() {
           </ul>
         )}
         {error && <p className="next-step__meta" role="alert">{error}</p>}
+        {landing && <StoneLanding first={landing === "primeira"} />}
       </div>
       <div className="next-step__actions">
         {!closed && <Button variant="primary" ref={closeButton} disabled={saving || diaryConflict} onClick={() => void finish()}>Encerrar o dia</Button>}
         {!closed && <Button variant="ghost" ref={laterButton} disabled={saving || diaryConflict} onClick={() => void later()}>Deixar para depois</Button>}
         {closed && <ButtonLink variant="primary" to="/hoje">Voltar para o Hoje</ButtonLink>}
+        {closed && <ActionLink icon="i-diario" to="/diario">Ver o Diário</ActionLink>}
         {closed && <Button variant="ghost" onClick={() => void reopen()}>Desfazer: encerrar o dia</Button>}
         {!closed && tasks.length > 0 && <span className="next-step__note">Deixar de lado tira da lista e guarda no histórico.</span>}
       </div>

@@ -8,7 +8,7 @@ import { currentMonth, monthLabel, parseMonth } from "../../../app/month";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
-import StartLink from "../../Comecar/StartLink";
+import StartLink, { StartTrail } from "../../Comecar/StartLink";
 import PageHeader from "../../../components/PageHeader";
 import Propostas from "../../Propostas";
 import { useAccounts, useCategories, useLimits, useRefreshMoney, useTransactions, useTransactionPages, type RulePreview } from "../api";
@@ -128,10 +128,9 @@ export default function Lancamentos() {
         <Button aria-label="Próximo mês" disabled={month === "9998-12"} onClick={() => setFilters({ month: shiftMonth(month, 1) })}>›</Button>
       </div>
       <LoadState queries={[pending, everything, ledger, categories, accounts]} what="os lançamentos" staleTitle="Lançamentos desatualizados" />
-      {ready && everything.data.total === 0 && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar o OFX do mês", to: `/mes/${currentMonth(new Date())}/importacao` }}>
-        O OFX do banco entra por Mês &gt; Importação.
-      </EmptyState>}
+      {ready && everything.data.total === 0 && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar o OFX do mês", to: `/mes/${currentMonth(new Date())}/importacao` }} />}
       {ready && everything.data.total > 0 && <>
+        <StartTrail />
         {offer && <RuleOffer key={offer.key} offer={offer} names={names} onDone={(text) => {
           setOffer(null);
           if (text) { setStatus(text); void refresh(); }

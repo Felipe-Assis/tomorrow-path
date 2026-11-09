@@ -8,11 +8,11 @@ import { Icon, type IconName } from "../../../app/Icons";
 import { useStagedEntrance } from "../../../app/entrance";
 import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
-import EmptyState from "../../../components/EmptyState";
 import StartLink from "../../Comecar/StartLink";
 import ErrorState from "../../../components/ErrorState";
 import MesNav from "../MesNav";
 import BillDialog from "./BillDialog";
+import RecurringBills from "./RecurringBills";
 import { dayLabel, money, moneyRound, shortDate } from "./format";
 import "./Calendario.css";
 
@@ -81,12 +81,16 @@ export default function Calendario({ month }: { month: string }) {
   const invoiceAmount = cycle?.amount_cents == null ? "Total não informado" : `${money(cycle.amount_cents)}${!closed && cycle.statement_status === "aberta" ? " até agora" : ""}`;
   const invoiceSentence = cycle ? `A fatura do ${cycle.name} ${closingText}${cycle.amount_cents === null ? "" : `, com ${invoiceAmount}`}.` : "";
   const pending = data?.pending_count ?? 0;
+  // Mês vazio: o único convite da tela; o calendário continua abaixo dele.
+  const nextTitle = pending ? `${pending === 1 ? "Falta 1 lançamento" : `Faltam ${pending} lançamentos`} de ${label.name} para revisar.` : cycle ? invoiceSentence : empty ? `Nenhum lançamento em ${label.name}` : null;
   const nextStep = <section className="calendar__next" aria-label="Fatura do cartão" data-enter="3">
-    <h2>{pending ? `${pending === 1 ? "Falta 1 lançamento" : `Faltam ${pending} lançamentos`} de ${label.name} para revisar.` : cycle ? invoiceSentence : "Nenhum lançamento para revisar."}</h2>
+    {nextTitle && <h2>{nextTitle}</h2>}
     {cycle && <>{pending > 0 && <p className="tabular-nums">{invoiceSentence}</p>}<p>Vence {shortDate(cycle.due_on)}{cycle.amount_cents === null && ` · ${invoiceAmount}`}</p></>}
     {pending > 0 && <ButtonLink to={`/dinheiro/lancamentos?mes=${month}&estado=revisar`} variant="primary">{pending === 1 ? "Revisar o lançamento" : `Revisar os ${pending} lançamentos`}</ButtonLink>}
+    {empty && <><ButtonLink to="/dinheiro/importar" variant="primary">Importar extrato ou fatura</ButtonLink><StartLink /></>}
     <Button id="add-fixed-bill" onClick={() => setEditor({})}>Adicionar conta fixa</Button>
   </section>;
+  const side = <div className="calendar__side">{nextStep}<RecurringBills /></div>;
   function marks(item: Day): Mark[] {
     const result: Mark[] = cycle?.closes_on === item.date ? ["Fechamento da fatura"] : [];
     for (const due of data?.dues.filter((due) => due.date === item.date) ?? []) result.push(due.kind === "fixed" ? "Conta fixa" : "Vencimento da fatura");
@@ -97,23 +101,23 @@ export default function Calendario({ month }: { month: string }) {
     const next = `${Math.floor(serial / 12).toString().padStart(4, "0")}-${String(serial % 12 + 1).padStart(2, "0")}`;
     navigate(`/mes/${next}${duesOn ? "#vencimentos" : ""}`);
   }
-  const detail = day && <section className="calendar__detail" aria-label="Detalhe do dia">
+  const dayTotals = day ? [day.spent_cents !== 0 && `Saídas ${money(day.spent_cents)}`, day.fixed_cents !== 0 && `contas fixas ${money(day.fixed_cents)}`].filter(Boolean).join(" · ") : "";
+  const detail = !empty && day && <section className="calendar__detail" aria-label="Detalhe do dia">
     <h2 tabIndex={dayOpen ? -1 : undefined}>{dayLabel(day.date)}</h2>
-    <p className="tabular-nums">Saídas {money(day.spent_cents)} · contas fixas {money(day.fixed_cents)}</p>
+    {dayTotals && <p className="tabular-nums">{dayTotals}</p>}
     {day.pending_cents !== 0 && <p>Para revisar {money(day.pending_cents)}</p>}
     {cycle && day.date === cycle.closes_on && <div className="calendar__invoice"><h3>Fatura do {cycle.name}</h3><p>{closingText} · vence {dayLabel(cycle.due_on).split(",")[0]} {shortDate(cycle.due_on)}</p><p>{invoiceAmount}</p></div>}
     {day.entries?.length ? <ul>{day.entries.map((entry) => <li key={entry.id}><span>{entry.description}{!entry.reviewed && " · Para revisar"}{entry.fixed_bill_id && " · Conta fixa"}</span><span className="tabular-nums">{money(entry.amount_cents)}</span></li>)}</ul> : <p>Nenhum lançamento neste dia.</p>}
     <ButtonLink to={`/dinheiro/lancamentos?mes=${month}`}>Ver lançamentos</ButtonLink>
   </section>;
   return <>
-    <PageHeader kicker={`Mês · ${label.full}`} title={pageTitle} long sub={data ? `Saídas revisadas ${money(data.total_spent_cents)} · ${data.pending_count} para revisar` : undefined} />
+    <PageHeader kicker={`Mês · ${label.full}`} title={pageTitle} long sub={data ? [data.total_spent_cents !== 0 && `Saídas revisadas ${money(data.total_spent_cents)}`, data.pending_count > 0 && `${data.pending_count} para revisar`].filter(Boolean).join(" · ") : undefined} />
     <MesNav month={month} />
     {query.isPending && <p role="status">Carregando o calendário…</p>}
     {query.isError && <ErrorState title={data ? "Calendário desatualizado" : "Não foi possível carregar o calendário"} action={<Button onClick={() => void query.refetch()}>Tentar de novo</Button>}>{data ? "Mostrando a última consulta. Tente de novo para atualizar." : "Tente de novo para consultar os dias e os vencimentos."}</ErrorState>}
     {data && <>
-      {empty && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: "/dinheiro/importar" }}>Importe o extrato ou a fatura para ver os gastos por dia.</EmptyState>}
       <div className="calendar">
-        {narrow && nextStep}
+        {narrow && side}
         <section className="calendar__stage" aria-label="Calendário do mês" data-enter="2">
           <div className="calendar__toolbar">
             <Button aria-label="Mês anterior" disabled={month === "0002-01"} onClick={() => changeMonth(-1)}>‹</Button>
@@ -121,7 +125,6 @@ export default function Calendario({ month }: { month: string }) {
             <Button aria-label="Próximo mês" disabled={month === "9998-12"} onClick={() => changeMonth(1)}>›</Button>
           </div>
           <div className="calendar__controls"><Button aria-pressed={duesOn} onClick={() => { if (day) params.set("dia", day.date); navigate({ search: `?${params}`, hash: duesOn ? "" : "#vencimentos" }, { replace: true }); }}><Icon name="i-cal-vencimento" /><span className="calendar__switch" aria-hidden="true" />Vencimentos</Button><span aria-hidden="true">{duesOn ? "Ligado" : "Desligado"}</span></div>
-          <p className="calendar__hint">Gasto variável · contas fixas fora da escala.{duesOn && " Vencimentos à parte, com o valor no dia."}</p>
           {data.cycles.length > 1 && <label className="field">Ciclo do cartão<select className="field__control" value={cycle?.account_id} onChange={(event) => { params.set("cartao", event.target.value); navigate({ search: `?${params}`, hash: location.hash }, { replace: true }); }}>{data.cycles.map((item) => <option key={item.account_id} value={item.account_id}>{item.name}</option>)}</select></label>}
           <div className="calendar__grid-wrap"><table className="calendar__grid" aria-label={`Calendário de ${label.full}`}>
             <thead><tr>{["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
@@ -134,7 +137,7 @@ export default function Calendario({ month }: { month: string }) {
               return <td key={column} data-cycle={cycle ? item.date <= cycle.closes_on ? "current" : "next" : undefined}>
                 <button ref={(element) => { buttons.current[index] = element; }} className="calendar__day" data-heat={item.heat}
                   aria-pressed={item.date === day?.date} aria-current={item.date === data.today ? "date" : undefined}
-                  tabIndex={item.date === day?.date ? 0 : -1} onClick={() => { select(item.date); if (narrow) setDayOpen(true); }} onKeyDown={(event) => keyboard(event, index)}>
+                  tabIndex={item.date === day?.date ? 0 : -1} onClick={() => { select(item.date); if (narrow && !empty) setDayOpen(true); }} onKeyDown={(event) => keyboard(event, index)}>
                   <span className="visually-hidden">{dayLabel(item.date)}, saídas {money(item.spent_cents)}{cycle?.closes_on === item.date ? ", fechamento da fatura" : ""}{due.map((due) => `, vencimento ${due.name}${duesOn ? ` ${due.amount_cents === null ? "total não informado" : money(due.amount_cents)}` : ""}`).join("")}</span>
                   <span className="calendar__number" aria-hidden="true">{index + 1}</span>
                   {itemMarks.length > 0 && <span className="calendar__marks" aria-hidden="true">{itemMarks.map((mark) => <span className="calendar__mark" key={mark}><Icon name={markIcons[mark]} /><span>{mark}</span></span>)}</span>}
@@ -145,17 +148,18 @@ export default function Calendario({ month }: { month: string }) {
             })}</tr>)}</tbody>
           </table></div>
           {cycle && <ul className="calendar__cycles"><li><span className="calendar__line" />Dias 1 a {Number(cycle.closes_on.slice(8))} · fatura de {label.name}, de {shortDate(cycle.starts_on)} a {shortDate(cycle.closes_on)}</li>{Number(cycle.closes_on.slice(8)) < data.days.length && <li><span className="calendar__line calendar__line--next" />Dias {Number(cycle.closes_on.slice(8)) + 1} a {data.days.length} · próxima fatura, até {shortDate(cycle.next_closes_on)}</li>}</ul>}
-          <ul className="calendar__legend" aria-label="Símbolos do calendário">{(Object.keys(markIcons) as Mark[]).map((mark) => <li key={mark}><Icon name={markIcons[mark]} />{mark}</li>)}</ul>
-          <div className="calendar__scale"><p>Gasto variável por dia</p>{data.heat_cuts_cents.length > 0 ? <ol>{data.heat_cuts_cents.map((cut, i) => i > 0 && cut === data.heat_cuts_cents[i - 1] ? null : <li key={i}><span data-heat={i + 1} />até {moneyRound(cut)}</li>)}<li><span data-heat="5" />acima de {moneyRound(data.heat_cuts_cents[3])}</li></ol> : <p>Sem saídas revisadas para calcular a escala.</p>}</div>
+          {!empty && <ul className="calendar__legend" aria-label="Símbolos do calendário">{(Object.keys(markIcons) as Mark[]).map((mark) => <li key={mark}><Icon name={markIcons[mark]} />{mark}</li>)}</ul>}
+          {data.heat_cuts_cents.length > 0 && <div className="calendar__scale"><p>Gasto variável por dia</p><ol>{data.heat_cuts_cents.map((cut, i) => i > 0 && cut === data.heat_cuts_cents[i - 1] ? null : <li key={i}><span data-heat={i + 1} />até {moneyRound(cut)}</li>)}<li><span data-heat="5" />acima de {moneyRound(data.heat_cuts_cents[3])}</li></ol></div>}
           {duesOn && <DueList data={data} edit={(bill) => setEditor({ bill })} />}
+          {!empty && <details className="calendar__table"><summary>Como calculamos</summary><p>Gasto variável: contas fixas ficam fora da escala{duesOn ? ", e os vencimentos aparecem à parte, com o valor no dia" : ""}. Valores pela data do lançamento. Faturas não entram de novo nas saídas.</p></details>}
           <details className="calendar__table"><summary>Ver em tabela</summary><table><thead><tr><th>Dia</th><th>Saídas</th><th>Contas fixas</th><th>Marcas</th></tr></thead><tbody>{data.days.map((item) => <tr key={item.date}><th scope="row">{shortDate(item.date)}</th><td>{money(item.spent_cents)}</td><td>{money(item.fixed_cents)}</td><td>{marks(item).join(" · ") || "—"}</td></tr>)}</tbody></table></details>
         </section>
-        {!narrow && nextStep}
-        {narrow ? <Button onClick={() => setDayOpen(true)}>Ver o dia {day && shortDate(day.date)}</Button> : detail}
+        {!narrow && side}
+        {narrow ? !empty && <Button className="calendar__day-open" onClick={() => setDayOpen(true)}>Ver o dia {day && shortDate(day.date)}</Button> : detail}
         {narrow && dayOpen && <DayDialog onClose={() => { setDayOpen(false); buttons.current[Number(day?.date.slice(8)) - 1]?.focus(); }}>{detail}</DayDialog>}
       </div>
-      {!query.isError && <p role="status" className="calendar__hint">{query.isFetching ? "Atualizando o calendário…" : query.isStale ? "Calendário desatualizado. Atualize para consultar de novo." : "Valores por data do lançamento. Faturas não entram de novo nas saídas."}</p>}
-      <Button onClick={() => void query.refetch()} disabled={query.isFetching}>Atualizar calendário</Button>
+      {!query.isError && <p role="status" className="calendar__hint">{query.isFetching ? "Atualizando o calendário…" : query.isStale ? "Calendário desatualizado. Atualize para consultar de novo." : ""}</p>}
+      <Button className="calendar__refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>Atualizar calendário</Button>
       {editor && <BillDialog bill={editor.bill} data={data} onClose={() => setEditor(null)} />}
     </>}
   </>;

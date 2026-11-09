@@ -10,7 +10,7 @@ import { Icon, type IconName } from "../../../app/Icons";
 import { useStagedEntrance } from "../../../app/entrance";
 import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
-import StartLink from "../../Comecar/StartLink";
+import StartLink, { StartTrail } from "../../Comecar/StartLink";
 import ErrorState from "../../../components/ErrorState";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useCategories, useTransactions } from "../../Dinheiro/api";
@@ -146,9 +146,8 @@ export default function Fechamento({ month }: { month: string }) {
     {query.isError && <ErrorState title={stale ? "Fechamento desatualizado" : "Não foi possível carregar o fechamento"} onRetry={() => void query.refetch()}>
       {stale ? "Mostrando a última consulta. Tente de novo para atualizar." : "Confira se o TomorrowPath está aberto no PC e tente de novo."}
     </ErrorState>}
-    {empty && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: `/mes/${month}/importacao` }}>
-      O fechamento começa com o extrato e a fatura do mês importados.
-    </EmptyState>}
+    {empty && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: `/mes/${month}/importacao` }} />}
+    {view && !empty && <StartTrail />}
     {view && !empty && counts && content()}
     {view && empty && <Rascunho key={month} kind="mes" period={month} name={label.name} />}
     {view && <Button className="closing-refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? "Atualizando o fechamento…" : "Atualizar o fechamento"}</Button>}
@@ -174,7 +173,7 @@ export default function Fechamento({ month }: { month: string }) {
     const perDay = month === today().slice(0, 7) ? perDayText(freeToday.data) : null;
     const stateLine = closed
       ? `${Name} fechado${data.closed_at ? ` em ${shortDate(localDate(data.closed_at))} às ${clock(data.closed_at)}` : ""}, com investimentos até ${shortDate(data.as_of)}.`
-      : c.transactions ? `${plural(c.transactions, "lançamento", "lançamentos")} para revisar${byRule.length ? `: ${byRule.length} já ${byRule.length === 1 ? "tem" : "têm"} categoria pela regra` : ""}. Os valores já contam com eles.`
+      : c.transactions ? byRule.length ? `${byRule.length} já ${byRule.length === 1 ? "tem" : "têm"} categoria pela regra.` : ""
         : nothing ? "Nada para revisar." : "Resolva o que falta para fechar.";
     return <>
       <div className="closing-layout">
@@ -228,7 +227,7 @@ export default function Fechamento({ month }: { month: string }) {
             <Step label={`Revisado: ${stepNote(c.transactions)}`} done={!c.transactions} current={c.transactions > 0} icon="i-atencao" />
             <Step label="Fechado" done={closed} current={!closed && nothing && !c.transactions} icon="i-mes" />
           </ol>
-          <p className="next-step__meta">{stateLine}</p>
+          {stateLine && <p className="next-step__meta">{stateLine}</p>}
           {!closed && c.invoices > 0 && <ul className="closing-pending">{data.pending.filter((item) => item.kind === "fatura_sem_conciliar").map((item) => {
             const owner = invoices.find((entry) => entry.item.id === item.invoice_id)?.owner;
             return <li key={item.invoice_id}><span>{owner ? `Fatura do ${owner}` : "Fatura"} sem conciliar</span><ButtonLink to={`/dinheiro/faturas/${item.invoice_id}`}>Ver a fatura</ButtonLink></li>;

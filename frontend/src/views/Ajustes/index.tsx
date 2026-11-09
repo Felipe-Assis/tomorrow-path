@@ -32,15 +32,14 @@ export default function Ajustes() {
         <h2 id={`ajustes-grupo-${index}`} className="ajustes-indice__titulo">{group.title}</h2>
         <ul>{group.items.map(item => {
           const line = settings && item.line(settings, ai);
-          return <li key={item.slug}>
-            <Link className="ajustes-indice__item" to={`/ajustes/${item.slug}`} aria-labelledby={`ajustes-${item.slug}-nome`} aria-describedby={line ? `ajustes-${item.slug}-estado` : undefined}>
-              <Icon name={item.icon} />
-              <span className="ajustes-indice__texto">
-                <span id={`ajustes-${item.slug}-nome`} className="ajustes-indice__nome">{item.name}</span>
-                {line && <span id={`ajustes-${item.slug}-estado`} className={line.attention ? "ajustes-indice__estado ajustes-indice__estado--atencao" : "ajustes-indice__estado"}>{line.attention && <Icon name="i-atencao" />}{line.text}</span>}
-              </span>
-              <Icon name="i-chevron" />
-            </Link>
+          // Só o nome é o link (o ::after estende o toque à linha toda): o estado muda e fica como descrição.
+          return <li key={item.slug} className="ajustes-indice__item">
+            <Icon name={item.icon} />
+            <span className="ajustes-indice__texto">
+              <Link className="ajustes-indice__nome" to={`/ajustes/${item.slug}`} aria-describedby={line ? `ajustes-${item.slug}-estado` : undefined}>{item.name}</Link>
+              {line && <span id={`ajustes-${item.slug}-estado`} className={line.attention ? "ajustes-indice__estado ajustes-indice__estado--atencao" : "ajustes-indice__estado"}>{line.attention && <Icon name="i-atencao" />}{line.text}</span>}
+            </span>
+            <Icon name="i-chevron" />
           </li>;
         })}</ul>
       </section>)}

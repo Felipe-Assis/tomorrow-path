@@ -13,9 +13,11 @@ import type { TodayView } from "../../views/Hoje/model";
 import { fitLine } from "./fit";
 import { enteredPrefix, lineError, pastedLines, saveLabel, toItems, type PastedTask } from "./lines";
 import PastedList from "./PastedList";
+import { MIN_TITLE, PAUSE_MS, suggestionLine } from "./suggest";
 import "./QuickCapture.css";
 
 type Area = components["schemas"]["Area"];
+type TaskSuggestion = components["schemas"]["TaskSuggestion"];
 type Shared = Pick<Parameters<typeof createTask>[0], "planned_on" | "estimate_min" | "area_id">;
 
 export function plannedDate(when: "Hoje" | "Amanhã" | "Sem data", now = new Date()): string | null {
@@ -44,9 +46,11 @@ export default function QuickCapture() {
   const [opened, setOpened] = useState(false);
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState<"Hoje" | "Amanhã" | "Sem data">("Hoje");
-  const [estimate, setEstimate] = useState<number | null>(null);
+  // `undefined` = a pessoa ainda não escolheu; só aí a sugestão das tarefas parecidas entra.
+  const [estimate, setEstimate] = useState<number | null | undefined>(undefined);
   // Área da vida da tarefa (task.area_id da 3.1), opcional; a lista vem das áreas de Metas.
-  const [area, setArea] = useState("");
+  const [area, setArea] = useState<string | undefined>(undefined);
+  const [pause, setPause] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState<Parameters<typeof createTask>[0] | null>(null);
   // Várias linhas coladas viram uma lista; `locked` guarda os campos comuns de um envio de resultado incerto.
@@ -63,6 +67,26 @@ export default function QuickCapture() {
   const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), enabled: opened, retry: false });
   const keysOn = useKeysOn();
   const busy = mutation.isPending || progress !== null;
+  const typed = title.trim();
+  // Tarefas parecidas já feitas (GET /api/time/tasks/suggest). Lista colada não sugere; erro de rede,
+  // nada na tela. Só vale para o título em que a pessoa parou de digitar.
+  useEffect(() => {
+    if (!opened || items) return;
+    const timer = setTimeout(() => setPause(typed), PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [typed, opened, items]);
+  const similar = useQuery({
+    queryKey: ["time", "task-suggest", pause],
+    queryFn: () => request<TaskSuggestion>(`/api/time/tasks/suggest?title=${encodeURIComponent(pause)}`),
+    enabled: opened && !items && attempt === null && pause.length >= MIN_TITLE, staleTime: 5 * 60_000, retry: false,
+  });
+  const found = !items && pause === typed && typed.length >= MIN_TITLE && !similar.isError ? similar.data : undefined;
+  const suggestedArea = area === undefined && found?.area_id != null
+    ? (areas.data ?? []).find((item) => item.id === found.area_id && !item.archived) : undefined;
+  const suggestedMinutes = estimate === undefined ? found?.estimate_min ?? null : null;
+  const chosenEstimate = estimate === undefined ? suggestedMinutes : estimate;
+  const chosenArea = area ?? (suggestedArea ? String(suggestedArea.id) : "");
+  const suggestion = found && suggestionLine(found.based_on, suggestedMinutes, suggestedArea?.name ?? null);
   const ready = items?.filter((item) => !lineError(item.title)) ?? [];
   // Mesma chave do Hoje: aproveita o que a tela já buscou. Guardar invalida ["ritual"], então a Sobra
   // volta atualizada. Erro, outro dia ou dia sem janela: a linha some e a captura segue igual.
@@ -71,7 +95,7 @@ export default function QuickCapture() {
     enabled: opened && when === "Hoje", staleTime: 5 * 60_000, retry: false,
   });
   const saldo = !today.isError && today.data?.date === plannedDate("Hoje") ? today.data.capacity?.saldo_min : null;
-  const fit = when === "Hoje" && estimate !== null ? fitLine(saldo, estimate * (items ? ready.length : 1)) : null;
+  const fit = when === "Hoje" && chosenEstimate !== null ? fitLine(saldo, chosenEstimate * (items ? ready.length : 1)) : null;
 
   useEffect(() => {
     if (items === null && focusSingle.current) input.current?.focus();
@@ -100,7 +124,7 @@ export default function QuickCapture() {
     // Esc, "Fechar sem guardar" e a troca de página descartam o rascunho do mesmo jeito (B10, B11);
     // só a tentativa de resultado incerto fica para repetir com o mesmo id.
     if (attempt === null && locked === null) {
-      setTitle(""); setWhen("Hoje"); setEstimate(null); setArea("");
+      setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause("");
       setItems(null); setBatchError("");
       mutation.reset();
     }
@@ -143,7 +167,7 @@ export default function QuickCapture() {
   }
 
   function discard() {
-    setTitle(""); setWhen("Hoje"); setEstimate(null); setArea(""); setAttempt(null);
+    setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause(""); setAttempt(null);
     setItems(null); setBatchError(""); setLocked(null);
     mutation.reset();
     dialog.current?.close();
@@ -174,7 +198,7 @@ export default function QuickCapture() {
   // Uma por uma, cada qual com o client_id da lista; para no primeiro erro e mantém só as que faltam.
   async function saveMany() {
     if (busy || !items || !ready.length) return;
-    const shared = locked ?? { planned_on: plannedDate(when), estimate_min: estimate, area_id: area ? Number(area) : null };
+    const shared = locked ?? { planned_on: plannedDate(when), estimate_min: chosenEstimate, area_id: chosenArea ? Number(chosenArea) : null };
     const sent = new Set<string>();
     let failure: unknown = null;
     setBatchError(""); setLocked(shared);
@@ -189,7 +213,7 @@ export default function QuickCapture() {
     if (sent.size) await refreshTasks(queryClient).catch(() => {});
     setProgress(null);
     if (failure === null) {
-      setTitle(""); setWhen("Hoje"); setEstimate(null); setArea("");
+      setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause("");
       setItems(null); setLocked(null);
       setNotice(sent.size === 1 ? "Tarefa guardada." : `${sent.size} tarefas guardadas.`);
       dialog.current?.close();
@@ -209,12 +233,12 @@ export default function QuickCapture() {
     if (items) return void saveMany();
     if (mutation.isPending || !title.trim()) return;
     // Uma resposta perdida repete exatamente a captura anterior, inclusive ao reabrir a folha.
-    const payload = attempt ?? { client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: estimate, area_id: area ? Number(area) : null };
+    const payload = attempt ?? { client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: chosenEstimate, area_id: chosenArea ? Number(chosenArea) : null };
     setAttempt(payload);
     try {
       await mutation.mutateAsync(payload);
       await refreshTasks(queryClient);
-      setTitle(""); setWhen("Hoje"); setEstimate(null); setArea(""); setAttempt(null);
+      setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause(""); setAttempt(null);
       setNotice("Tarefa guardada.");
       dialog.current?.close();
       mutation.reset();
@@ -252,7 +276,7 @@ export default function QuickCapture() {
               </div>
             </fieldset>
             <label className="quick-capture__field">Área da vida
-              <select value={area} onChange={(event) => setArea(event.target.value)} aria-describedby={areas.isError ? "capture-areas-error" : undefined}>
+              <select value={chosenArea} onChange={(event) => setArea(event.target.value)} aria-describedby={areas.isError ? "capture-areas-error" : undefined}>
                 <option value="">Sem área</option>
                 {(areas.data ?? []).filter((item) => !item.archived).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -261,9 +285,11 @@ export default function QuickCapture() {
             <fieldset className="quick-capture__choice"><legend>Quanto tempo</legend>
               <div className="quick-capture__options quick-capture__options--four">
                 {([{ value: 15, label: "15 min" }, { value: 30, label: "30 min" }, { value: 60, label: "1 h" }, { value: null, label: "Não sei" }]).map(({ value, label }) =>
-                  <Button key={label} aria-pressed={estimate === value} onClick={() => setEstimate(value)}>{label}</Button>)}
+                  <Button key={label} aria-pressed={chosenEstimate === value} onClick={() => setEstimate(value)}>{label}</Button>)}
               </div>
               <p className="muted quick-capture__fit" aria-live="polite">{fit && <><Icon name={fit.fits ? "i-concluido" : "i-atencao"} />{fit.text}</>}</p>
+              <p className="muted quick-capture__suggest" aria-live="polite">{suggestion && <>{suggestion}
+                <Button variant="ghost" onClick={() => { if (suggestedMinutes !== null) setEstimate(null); if (suggestedArea) setArea(""); input.current?.focus(); }}>Desfazer</Button></>}</p>
             </fieldset>
           </fieldset>
           {batchError && <p role="alert" ref={alert} tabIndex={-1}>{batchError}</p>}

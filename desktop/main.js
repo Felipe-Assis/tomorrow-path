@@ -6,6 +6,7 @@ const path = require("node:path");
 const { Backend, PORTS, dataDir, logDir, get } = require("./backend");
 const { startNotifier } = require("./notifications");
 const { createCaptureHost, isAppPage } = require("./capture-core");
+const { appUrl } = require("./reminders-core");
 
 const APP_URL = `http://127.0.0.1:${PORTS.pc}`;
 const CAPTURE_SHORTCUT = "Control+Alt+T";
@@ -53,6 +54,13 @@ function showWindow() {
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+}
+
+// Clique num lembrete: mostra a janela e abre a tela dele; sem rota, só mostra a janela.
+function openFromReminder(route) {
+  showWindow();
+  const url = appUrl(APP_URL, route);
+  if (url && win && !win.isDestroyed()) void win.loadURL(url);
 }
 
 function createWindow() {
@@ -189,7 +197,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!globalShortcut.register(CAPTURE_SHORTCUT, openCapture)) {
       console.warn(`Atalho ${CAPTURE_SHORTCUT} já está em uso.`);
     }
-    startNotifier({ stateFile: path.join(app.getPath("userData"), "notified.json"), onClick: showWindow });
+    startNotifier({ stateFile: path.join(app.getPath("userData"), "notified.json"), onClick: openFromReminder });
     void boot();
   });
   // A janela escondida na bandeja não encerra o app; só o item Sair.

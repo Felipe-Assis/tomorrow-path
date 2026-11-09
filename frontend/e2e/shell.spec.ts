@@ -71,7 +71,7 @@ for (const tema of ["light", "dark"] as const) {
         await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
       } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
       // Hoje e Encerramento (2.5) e Semana (2.7) mostram o período sem tarefas, não o estado vazio genérico.
-      else if (rota.startsWith("/hoje") || rota === "/semana") await expect(page.locator(".next-step"), rota).toBeVisible();
+      else if (rota.startsWith("/hoje") || rota === "/semana") await expect(page.locator(".next-step, .day-window").first(), rota).toBeVisible();
       // Telas de Dinheiro da 1.10 leem o banco do e2e, que outros testes já podem ter preenchido (contas,
       // e as categorias padrão da migração): vale o estado vazio ou a tela com dados, nunca o carregando.
       else if (["/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites", "/dinheiro/faturas/7"].includes(rota)) {
@@ -79,7 +79,7 @@ for (const tema of ["light", "dark"] as const) {
       }
       // Importar (1.10): com ou sem conta de investimento no banco do e2e, a área do arquivo aparece.
       else if (rota === "/dinheiro/importar") await expect(page.getByRole("region", { name: "Arquivo" })).toBeVisible();
-      else await expect(page.locator(".empty-state"), rota).toBeVisible();
+      else await expect(page.locator(".empty-state, .calendar__next").first(), rota).toBeVisible();
       // WCAG 2.4.2: o título do documento diz em que tela se está, como nos drafts.
       await expect(page, rota).toHaveTitle(`${await page.locator("h1").textContent()} · TomorrowPath`);
       await expect(page.locator("html"), rota).toHaveAttribute("data-theme", tema);
@@ -125,14 +125,14 @@ test("barra lateral a partir de 720 px, completa a partir de 1024; barra inferio
   if (info.project.name === "celular") {
     await expect(lateral).toBeHidden();
     await expect(inferior).toBeVisible();
-    await expect(inferior.getByRole("link")).toHaveText(["Hoje", "Semana", "Mês", "Ano"]);
+    await expect(inferior.getByRole("link")).toHaveText(["Hoje", "Semana", "Mês", "Ano", "Diário"]);
     await expect(page.getByRole("navigation", { name: "Áreas e ajustes" }).getByRole("link"))
       .toHaveText(["Dinheiro", "Tempo", "Metas", "Salas", "Ajustes"]);
     return;
   }
   await expect(lateral).toBeVisible();
   await expect(inferior).toBeHidden();
-  await expect(page.getByRole("list", { name: "Períodos" }).getByRole("link")).toHaveText(["Hoje1", "Semana2", "Mês3", "Ano4"]);
+  await expect(page.getByRole("list", { name: "Períodos" }).getByRole("link")).toHaveText(["Hoje1", "Semana2", "Mês3", "Ano4", "Diário5"]);
   expect((await lateral.boundingBox())!.width).toBe(232);
   await page.setViewportSize({ width: 1024, height: 768 });
   expect((await lateral.boundingBox())!.width).toBe(232);
@@ -143,7 +143,7 @@ test("barra lateral a partir de 720 px, completa a partir de 1024; barra inferio
   await expect(inferior).toBeVisible();
 });
 
-test("atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de texto", async ({ page }) => {
+test("atalhos 1 a 5 levam a Hoje, Semana, Mês, Ano e Diário, fora de campo de texto", async ({ page }) => {
   await page.goto("/hoje");
   await page.keyboard.press("2");
   await expect(page).toHaveURL(/\/semana$/);
@@ -151,6 +151,8 @@ test("atalhos 1, 2, 3 e 4 levam a Hoje, Semana, Mês e Ano, fora de campo de tex
   await expect(page).toHaveURL(/\/mes\/\d{4}-\d{2}$/);
   await page.keyboard.press("4");
   await expect(page).toHaveURL(/\/ano\/\d{4}$/);
+  await page.keyboard.press("5");
+  await expect(page).toHaveURL(/\/diario$/);
   await page.keyboard.press("1");
   await expect(page).toHaveURL(/\/hoje$/);
   // A URL muda antes de o efeito da navegação levar o foco ao título.
@@ -211,7 +213,7 @@ test("trocar de tela pela navegação leva o foco ao título, que é anunciado (
 test("atalho com o foco numa ação que some leva o foco ao título da nova tela (MASTER invariante 17)", async ({ page }) => {
   await page.goto("/hoje");
   // Desde a 2.5 o Hoje é a tela de verdade: a ação que some é um link do apoio.
-  await page.getByRole("link", { name: "Ver todas as tarefas" }).focus();
+  await page.getByRole("link", { name: "Ver o mês" }).focus();
   await page.keyboard.press("2");
   await expect(page).toHaveURL(/\/semana$/);
   const titulo = page.getByRole("heading", { level: 1 });

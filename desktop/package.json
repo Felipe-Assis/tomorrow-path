@@ -26,6 +26,7 @@
       "backend.js",
       "notifications.js",
       "capture-core.js",
+      "reminders-core.js",
       "preload.js",
       "capture.html",
       "status.html",

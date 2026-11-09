@@ -5,10 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useStagedEntrance } from "../../app/entrance";
 import Button, { ButtonLink } from "../../components/Button";
-import ActionLink from "../../components/ActionLink";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
-import { useKeysOn } from "../../components/QuickCapture";
 import { chooseMargin, markTask, refreshDay, useNow, useToday, useVisit } from "./api";
 import { formatMinutes, headline, hm, isVolta, nextStep, shortDate, subline, voltaHeadline, type TodayView } from "./model";
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
@@ -18,13 +16,13 @@ import { RoomGoals, Rooms } from "./Rooms";
 import Volta from "./Volta";
 import { GoogleFreshness } from "../Ajustes/Google";
 import { useFirstUse } from "../Comecar/api";
+import DayWindowPicker from "../Comecar/DayWindowPicker";
 import StartLink from "../Comecar/StartLink";
 import "./Hoje.css";
 
 function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onNotice: (text: string) => void }) {
   const client = useQueryClient();
   const step = nextStep(view, now);
-  const keysOn = useKeysOn();
   const done = useMutation({
     mutationFn: () => markTask(step.kind === "task" ? step.task : view.tasks[0], "feita"),
     onSuccess: async () => { await refreshDay(client); if (step.kind === "task") onNotice(`${step.task.title} marcada como feita.`); },
@@ -32,8 +30,6 @@ function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onN
   });
   let action: ReactNode = null;
   if (step.kind === "task") action = <Button variant="primary" onClick={() => { if (!done.isPending) done.mutate(); }}>Marcar como feita</Button>;
-  if (step.kind === "empty") action = <Button variant="primary" aria-haspopup="dialog" aria-controls="quick-capture" aria-keyshortcuts={keysOn ? "N" : undefined}
-    onClick={() => document.dispatchEvent(new CustomEvent("tp:anotar"))}>Anotar tarefa</Button>;
   if (step.kind === "close") action = <ButtonLink variant="primary" to="/hoje/encerrar">Encerrar o dia</ButtonLink>;
   if (step.kind === "closed") action = <ButtonLink to="/hoje/encerrar">Ver o encerramento</ButtonLink>;
   // Hoje não tem estado vazio com "Importe…"; o link do Começar só aparece enquanto o banco não tem nada.
@@ -41,6 +37,8 @@ function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onN
   const noTasks = view.tasks.length === 0 && view.carried.length === 0;
   const firstUse = useFirstUse(noTasks);
   if (noTasks && firstUse.data) action = <>{action}<StartLink /></>;
+  // Dia sem nada: a manchete já diz, e o "Anotar" da linha da data vira a ação principal.
+  if (step.kind === "empty") return action ? <div className="hoje-first">{action}</div> : null;
   return (
     <section className="next-step" aria-labelledby="h-proximo" data-enter="3">
       <div className="next-step__body">
@@ -81,12 +79,7 @@ function Plan({ view, now, stale }: { view: TodayView; now: Date; stale: ReactNo
   const step = <NextStepCard view={view} now={now} onNotice={setNotice} />;
   return (
     <>
-      {!view.window && (
-        <div className="hoje-nowindow">
-          <p className="hoje-muted">Para ver o que sobra, defina a janela do dia em Ajustes › Horários.</p>
-          <ActionLink icon="i-tempo" to="/ajustes#horarios">Definir a janela do dia</ActionLink>
-        </div>
-      )}
+      {!view.window && <DayWindowPicker label="Horas do seu dia" />}
       {stale}
       {view.calendar_connected && <GoogleFreshness status={view.calendar_status} last={view.calendar_last_success_at ?? null} code={view.calendar_last_error_code} issues={view.calendar_errors} />}
       {view.events.some(event => event.all_day) && <section aria-label="Dia inteiro"><h2>Dia inteiro</h2><ul>{view.events.filter(event => event.all_day).map((event, index) => <li key={index}>{event.title}</li>)}</ul></section>}
@@ -129,9 +122,10 @@ export default function Hoje() {
   // elemento quando o dia carrega, e o título do documento acompanha a manchete (WCAG 2.4.2).
   const title = !view || !visited ? "Hoje" : showVolta ? voltaHeadline(count) : headline(view, now);
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
+  const emptyDay = !!view && visited && !showVolta && nextStep(view, now).kind === "empty";
   const kicker = !view || !visited ? <><span><b>Hoje</b></span>{null}<AnotarButton /></> : (
     <><span><b>Hoje</b> · <DateLabel date={view.date} /> · <span className="tabular-nums">{hm(now)}</span>
-      {showVolta && <> · última abertura em {shortDate(view.previous_open_on!)}</>}</span><WeatherChip /><AnotarButton /></>
+      {showVolta && <> · última abertura em {shortDate(view.previous_open_on!)}</>}</span><WeatherChip /><AnotarButton primary={emptyDay} /></>
   );
   const sub = !view || !visited ? undefined : showVolta
     ? (count ? view.carried.slice(0, 4).map((task) => task.title).join(" · ") : "Nenhuma tarefa de dias anteriores ficou aberta")

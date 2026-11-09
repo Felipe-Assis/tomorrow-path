@@ -8,7 +8,7 @@ export interface NavItem {
   icon: IconName;
   /** Prefixos de rota que marcam o item como atual (subtela marca o pai); o mais longo vence. */
   match: string[];
-  /** Tecla de uma só letra (decisão 9): 1 Hoje, 2 Semana, 3 Mês, 4 Ano. */
+  /** Tecla de uma só letra (decisão 9): 1 Hoje, 2 Semana, 3 Mês, 4 Ano, 5 Diário. */
   shortcut?: string;
 }
 
@@ -19,6 +19,8 @@ export const periods: NavItem[] = [
   { label: "Mês", to: "/mes", icon: "i-mes", match: ["/mes", "/dinheiro/importar"], shortcut: "3" },
   // A barra inferior do celular ganhou o Ano por decisão do orquestrador (V-3, draft ano-390.png).
   { label: "Ano", to: "/ano", icon: "i-ano", match: ["/ano"], shortcut: "4" },
+  // O Diário fecha os cinco itens que a barra inferior comporta (spec 09/11, W-1).
+  { label: "Diário", to: "/diario", icon: "i-diario", match: ["/diario"], shortcut: "5" },
 ];
 
 export const areas: NavItem[] = [

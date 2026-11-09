@@ -159,14 +159,14 @@ test("autorrelato mostra minutos e cobertura", async ({ page }) => {
   await expect(numbers).toContainText("1 de 3 tarefas feitas");
 });
 
-test("metas mostram a soma e explicam a capacidade ausente", async ({ page }) => {
+test("metas mostram a soma com o link para Metas", async ({ page }) => {
   const week = structuredClone(WEEK);
   Object.assign(week.sheet, { next_goal_minutes: 720, next_goal_missing_count: 0, calendar_connected: false });
   await mockWeek(page, week);
   await page.goto("/semana");
   const nextWeek = page.getByRole("region", { name: "Semana que vem" });
   await expect(nextWeek).toContainText("Metas pedem 12 h por semana.");
-  await expect(nextWeek).toContainText("Falta conectar o Google Agenda para comparar com o tempo disponível.");
+  await expect(nextWeek.getByRole("link", { name: "Ver em Metas" })).toBeVisible();
 });
 
 async function mockWeek(page: Page, week: Week = WEEK) {
@@ -364,10 +364,10 @@ test("em tela grande abre nas janelas, com as faixas a um toque", async ({ page 
   await audit(page, info, "faixas");
 });
 
-test("sem a agenda do Google, diz isso em frase simples", async ({ page }, info) => {
+test("sem a agenda do Google, oferece conectar", async ({ page }, info) => {
   await mockWeek(page, { ...WEEK, sheet: { ...WEEK.sheet, calendar_connected: false, sunday_without_agenda: false } });
   await page.goto("/semana");
-  await expect(page.getByText("A agenda do Google ainda não está conectada.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Conectar o Google Agenda" })).toHaveAttribute("href", "/ajustes#google");
   await expect(page.locator(".headline__sub")).not.toContainText("domingo");
   await audit(page, info, "sem-agenda");
 });

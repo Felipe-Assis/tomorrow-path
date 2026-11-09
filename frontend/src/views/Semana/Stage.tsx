@@ -218,7 +218,7 @@ export default function Stage({ view, mode, wide, onMode }: { view: WeekView; mo
           </ul>
         )}
         {!sheet.calendar_connected && (
-          <div className="semana-agenda-off"><p>A agenda do Google ainda não está conectada. Por enquanto, o planejado conta só as tarefas.</p><ActionLink icon="i-ajustes" to="/ajustes">Ver em Ajustes</ActionLink></div>
+          <div className="semana-agenda-off"><ActionLink icon="i-tempo" to="/ajustes#google">Conectar o Google Agenda</ActionLink></div>
         )}
         {shown === "janelas" && (
           <details className="table-view sj-table">

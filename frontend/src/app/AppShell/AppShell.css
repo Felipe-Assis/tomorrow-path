@@ -292,14 +292,14 @@
 }
 
 /* --- Celular: navegação inferior ---------------------------------------------------------- */
-/* Navegação inferior com os períodos (três até o Ano chegar). Só aparece até 719 px; no desktop a
+/* Navegação inferior com os períodos (Hoje, Semana, Mês, Ano e Diário). Só aparece até 719 px; no desktop a
    navegação é a barra lateral (.app-nav). Ícone + nome sempre; o período atual leva aria-current. */
 .bottom-nav {
   display: none;
 }
 .bottom-nav__list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;

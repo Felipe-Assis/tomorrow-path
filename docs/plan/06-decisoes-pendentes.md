@@ -142,6 +142,10 @@ Detalhes e motivos em `docs/superpowers/specs/2026-11-09-auditoria-correcoes-e-j
 | 71 | Ação isolada × link | ação isolada vira botão fantasma com ícone; link sublinhado fica para navegação dentro de frase |
 | 72 | Ajustes | `/ajustes` é um índice de cartões por grupo e cada seção é uma subpágina `/ajustes/<seção>`; os endereços antigos com `#` redirecionam |
 | 73 | Mascote e elemento vivo | Sem personagem que fala: o guia de voz (§ o que evitar) e o banco de ideias já recusam mascote por infantilizar. O dono sugeriu "mascote talvez, ou algo que evolua com a rotina": entra o Caminho, uma paisagem feita dos dias da pessoa, com um andarilho em silhueta que nunca fala nem cobra. Escolha do orquestrador; o dono pode rever |
+| 75 | Lembretes | desligados por padrão e só pelo app desktop; push no celular exigiria servidor fora do PC. O do mês fica nos três primeiros dias, para não virar cobrança (Z-01) |
+| 76 | Letra manuscrita | Shantell Sans só nas palavras da própria pessoa; o app nunca fala em manuscrito |
+| 77 | Diário e celular | fora do `/m`, porque a resposta traz dado financeiro (WP 2.6) |
+| 78 | Livre de verdade | conta faturas até o fim do mês, parcelas que nenhuma fatura carrega e gasto de cartão do mês sem fatura, em reais |
 | 74 | Endereços curtos | `/dinheiro` abre `/dinheiro/contas` e `/tempo` abre `/tempo/agenda` |
 
 ## Pendências baixas da fase 1

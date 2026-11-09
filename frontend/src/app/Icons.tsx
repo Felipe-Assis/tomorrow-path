@@ -55,6 +55,8 @@ const SYMBOLS = [
   "<symbol id=\"i-habito\" viewBox=\"0 0 24 24\"><path d=\"M20 8a8 8 0 0 0-14-2L3 9M3 4v5h5M4 16a8 8 0 0 0 14 2l3-3M16 15h5v5\"/></symbol>",
   "<symbol id=\"i-caminho\" viewBox=\"0 0 24 24\"><path d=\"M3 9h18M15 9a3 3 0 0 1 6 0M3 21c5-2 8-5 8-12M15 21c0-4-1-8-2-12\"/></symbol>",
   "<symbol id=\"i-area\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"6\" r=\"2.5\"/><circle cx=\"6\" cy=\"17\" r=\"2.5\"/><circle cx=\"18\" cy=\"17\" r=\"2.5\"/><path d=\"M10.8 8.2 7.2 14.8M13.2 8.2l3.6 6.6M8.5 17h7\"/></symbol>",
+  // Diário: caderno aberto com uma pedra embaixo, no mesmo traço 24 px.
+  "<symbol id=\"i-diario\" viewBox=\"0 0 24 24\"><path d=\"M3 4.5c3.5-1.5 6.5-1.5 9 .5 2.5-2 5.5-2 9-.5v12.5c-3.5-1.5-6.5-1.5-9 .5-2.5-2-5.5-2-9-.5zM12 5v13M8 22h8\"/></symbol>",
 ].join("");
 
 export type IconName =
@@ -106,7 +108,8 @@ export type IconName =
   | "i-tarefa"
   | "i-habito"
   | "i-caminho"
-  | "i-area";
+  | "i-area"
+  | "i-diario";
 
 /** Folha de símbolos, uma vez por página, no topo da casca. O HTML injetado é só a constante
  *  acima, escrita neste arquivo; nenhum dado de fora entra aqui. */

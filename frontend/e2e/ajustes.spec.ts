@@ -14,7 +14,7 @@ test("índice de Ajustes agrupa as seções, mostra o estado e abre a subpágina
   for (const group of ["Fontes e importação", "Claude e IA", "Dia a dia", "Dados", "Sobre"]) {
     await expect(index.getByRole("heading", { name: group, level: 2, exact: true })).toBeVisible();
   }
-  await expect(index.getByRole("link")).toHaveCount(17);
+  await expect(index.getByRole("link")).toHaveCount(18);
   await expect(index.getByRole("link", { name: "Integrações", exact: true })).toHaveAccessibleDescription("1 fonte em dia");
   await expect(index.getByRole("link", { name: "Horários", exact: true })).toHaveAccessibleDescription("Ainda sem janela");
   await expect(index.getByRole("link", { name: "Claude (MCP)", exact: true })).toHaveAccessibleDescription("Desligado");
@@ -25,7 +25,7 @@ test("índice de Ajustes agrupa as seções, mostra o estado e abre a subpágina
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (info.project.name === "celular") {
-    expect(await index.getByRole("link").evaluateAll(elements => elements.filter(el => el.getBoundingClientRect().height < 44).map(el => el.textContent))).toEqual([]);
+    expect(await index.getByRole("link").evaluateAll(elements => elements.filter(el => el.closest("li")!.getBoundingClientRect().height < 44).map(el => el.textContent))).toEqual([]);
   }
   await index.getByRole("link", { name: "Horários", exact: true }).click();
   await expect(page).toHaveURL(/\/ajustes\/horarios$/);

@@ -89,10 +89,10 @@ test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", 
   expect(html).toMatch(/<nav class="area-strip" aria-label="Áreas e ajustes">/);
   expect(html).toMatch(/<p class="app-nav__title" id="[^"]+">Áreas<\/p>/);
   expect(texto(html)).not.toMatch(/rituais?/i);
-  for (const [key, label] of [["1", "Hoje"], ["2", "Semana"], ["3", "Mês"], ["4", "Ano"]]) {
+  for (const [key, label] of [["1", "Hoje"], ["2", "Semana"], ["3", "Mês"], ["4", "Ano"], ["5", "Diário"]]) {
     expect(html).toMatch(new RegExp(`aria-keyshortcuts="${key}"[^>]*>.*?${label}<kbd class="app-nav__kbd" aria-hidden="true">${key}</kbd>`));
   }
-  expect(html).not.toContain('aria-keyshortcuts="5"');
+  expect(html).not.toContain('aria-keyshortcuts="6"');
   expect(html).toMatch(/<button[^>]*class="app-nav__link app-nav__theme"[^>]*aria-pressed="false"[^>]*>.*?Noite<\/button>/);
 });
 
@@ -107,9 +107,9 @@ test("Ajustes é um índice: h1 Ajustes, um cartão por seção e a linha de est
   expect(html).toMatch(/<h1 class="headline__title">Ajustes<\/h1>/);
   expect(html).toContain('aria-label="Seções de Ajustes"');
   for (const item of secoes) expect(html).toContain(`href="/ajustes/${item.slug}"`);
-  expect(html.match(/class="ajustes-indice__item"/g)).toHaveLength(17);
+  expect(html.match(/class="ajustes-indice__item"/g)).toHaveLength(18);
   const text = texto(html);
-  for (const line of ["Integrações Nenhum arquivo importado", "Horários Ainda sem janela", "Claude (MCP) Desligado", "Aparência e reserva Tema Dia · barra completa"]) {
+  for (const line of ["Integrações Nenhum arquivo importado", "Horários Ainda sem janela", "Claude (MCP) Desligado", "Lembretes Todos desligados", "Aparência e reserva Tema Dia · barra completa"]) {
     expect(text).toContain(line);
   }
   expect(html).toContain('href="/comecar"');
