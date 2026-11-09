@@ -10,6 +10,7 @@ import Button, { ButtonLink } from "../src/components/Button";
 import EmptyState from "../src/components/EmptyState";
 import ErrorState from "../src/components/ErrorState";
 import PageHeader from "../src/components/PageHeader";
+import { secoes, sectionForHash } from "../src/views/Ajustes/secoes";
 
 const render = (path: string) => {
   const client = new QueryClient();
@@ -96,8 +97,41 @@ test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", 
 });
 
 test("Ajustes tem o botão que desliga o atalho de uma tecla (MASTER §5.1; WCAG 2.1.4)", () => {
-  const html = render("/ajustes");
+  const html = render("/ajustes/aparencia");
   expect(html).toContain('<button type="button" class="button button--secondary" aria-pressed="true">Atalho de uma tecla<span aria-hidden="true">: ligado</span></button>');
+});
+
+test("Ajustes é um índice: h1 Ajustes, um cartão por seção e a linha de estado dos ajustes", () => {
+  const html = render("/ajustes");
+  expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+  expect(html).toMatch(/<h1 class="headline__title">Ajustes<\/h1>/);
+  expect(html).toContain('aria-label="Seções de Ajustes"');
+  for (const item of secoes) expect(html).toContain(`href="/ajustes/${item.slug}"`);
+  expect(html.match(/class="ajustes-indice__item"/g)).toHaveLength(17);
+  const text = texto(html);
+  for (const line of ["Integrações Nenhum arquivo importado", "Horários Ainda sem janela", "Claude (MCP) Desligado", "Aparência e reserva Tema Dia · barra completa"]) {
+    expect(text).toContain(line);
+  }
+  expect(html).toContain('href="/comecar"');
+});
+
+test("subpágina de Ajustes tem o nome da seção como h1 e volta ao índice", () => {
+  const html = render("/ajustes/okx");
+  expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+  expect(html).toContain('<p class="headline__kicker"><a href="/ajustes" data-discover="true">Ajustes</a></p><h1 class="headline__title">OKX</h1>');
+  expect(texto(html)).toContain("Voltar para Ajustes");
+});
+
+test("âncoras antigas de /ajustes levam à subpágina certa", () => {
+  expect(sectionForHash("#horarios")).toBe("horarios");
+  expect(sectionForHash("#sobre")).toBe("sobre");
+  expect(sectionForHash("#ia")).toBe("ia");
+  expect(sectionForHash("#geral")).toBe("aparencia");
+  expect(sectionForHash("#reserva-title")).toBe("aparencia");
+  expect(sectionForHash("#integration-okx")).toBe("integracoes");
+  expect(sectionForHash("#revisao-agendada")).toBe("revisao-agendada");
+  expect(sectionForHash("")).toBeUndefined();
+  expect(sectionForHash("#conteudo")).toBeUndefined();
 });
 
 test("aria-current marca o período nas duas navegações e a área só na barra e na faixa", () => {
@@ -132,7 +166,7 @@ test("Button é type=button por padrão e ButtonLink tem a aparência do kit", (
 test("PageHeader envolve o único h1 com rótulo e números rotulados", () => {
   const html = renderToStaticMarkup(h(PageHeader, { kicker: "Mês", title: "Outubro", sub: "Saídas R$ 1,00" }));
   expect(html).toBe(
-    '<header class="headline"><p class="headline__kicker">Mês</p><h1 class="headline__title">Outubro</h1>' +
+    '<header class="headline" data-enter="1"><p class="headline__kicker">Mês</p><h1 class="headline__title">Outubro</h1>' +
       '<p class="headline__sub tabular-nums">Saídas R$ 1,00</p></header>',
   );
 });

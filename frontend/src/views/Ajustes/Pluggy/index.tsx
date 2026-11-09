@@ -6,7 +6,7 @@ import { Icon } from "../../../app/Icons";
 import { currentMonth } from "../../../app/month";
 import Button, { ButtonLink } from "../../../components/Button";
 import { useAccounts } from "../../Dinheiro/api";
-import { money, shortDate } from "../../Dinheiro/model";
+import { money, plural, shortDate } from "../../Dinheiro/model";
 import { date } from "../Integracoes";
 import "./Pluggy.css";
 
@@ -32,7 +32,7 @@ export function PluggyCard() {
   return <article id="integration-pluggy" className="ajustes__integration" aria-labelledby="title-pluggy">
     <h3 id="title-pluggy">Meu Pluggy</h3>
     <p className={`ajustes__state pluggy__state pluggy__state--${stopped || query.isError ? "attention" : data?.enabled ? "done" : "neutral"}`}><Icon name={stopped || query.isError ? "i-atencao" : data?.enabled ? "i-concluido" : "i-banco"} />{query.isError ? "Não foi possível atualizar o estado. Abra os ajustes do Meu Pluggy." : summary}</p>
-    <a className="button button--secondary" href="#pluggy">Abrir ajustes do Meu Pluggy</a>
+    <ButtonLink to="/ajustes/pluggy">Abrir ajustes do Meu Pluggy</ButtonLink>
   </article>;
 }
 
@@ -163,7 +163,7 @@ export default function Pluggy() {
           {feedbackFor("sync")}
         </div>
       </>}
-      {data.batch_ids.length > 0 && <div><p>{data.pending_count} lançamentos esperando revisão</p><ButtonLink to={`/mes/${currentMonth(new Date())}/importacao`}>Revisar</ButtonLink></div>}
+      {data.batch_ids.length > 0 && <div><p>{plural(data.pending_count, "lançamento esperando revisão", "lançamentos esperando revisão")}</p><ButtonLink to={`/mes/${currentMonth(new Date())}/importacao`}>Revisar</ButtonLink></div>}
       {data.missing.map((item, index) => <article key={item.transaction_id} className="ajustes__integration">
         <h3 id={`pluggy-missing-${item.transaction_id}`} tabIndex={-1}>Não aparece mais no banco</h3>
         <p>{shortDate(item.posted_on)} · {item.description} · {money(item.amount_cents)}</p>

@@ -104,12 +104,16 @@ test("a seção de pendências conta só os itens que ainda não aparecem nas ta
   await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, offline: true } }));
   await page.goto("/m/hoje");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhuma tarefa para hoje.");
+  // Totalmente vazio: uma linha diz que a configuração é no PC.
+  const welcome = page.getByText("Configure as contas e a rotina no PC; aqui ficam o dia e a captura.", { exact: true });
+  await expect(welcome).toBeVisible();
   await seedQueue(page, [
     { kind: "task", client_id: "00000000-0000-4000-8000-000000000001", title: "Tarefa sintética de hoje", planned_on: DAY, estimate_min: null },
     { kind: "task", client_id: "00000000-0000-4000-8000-000000000002", title: "Tarefa sintética sem data", planned_on: null, estimate_min: null },
   ]);
   await page.getByRole("button", { name: "Atualizar e enviar pendentes" }).click();
   await expect(page.getByRole("region", { name: "Tarefas de hoje", exact: true }).getByText("Tarefa sintética de hoje", { exact: true })).toBeVisible();
+  await expect(welcome).toHaveCount(0);
   const pending = page.getByRole("region", { name: "1 pendente de envio", exact: true });
   await expect(pending.getByRole("listitem")).toHaveCount(1);
   await expect(pending.getByText("Tarefa sintética sem data", { exact: true })).toBeVisible();

@@ -39,8 +39,22 @@ const SYMBOLS = [
   "<symbol id=\"categoria-restaurantes\" viewBox=\"0 0 24 24\"><path d=\"M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18\"/></symbol>",
   "<symbol id=\"categoria-saude\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M8 7V3h8v4M12 11v6M9 14h6\"/></symbol>",
   "<symbol id=\"categoria-transporte\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"16\" rx=\"3\"/><path d=\"M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2\"/></symbol>",
-  "<symbol id=\"i-concluido\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"m8 12.5 2.8 2.8L16 9.5\"/></symbol>",
   "<symbol id=\"i-circulo\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/></symbol>",
+  // Cartões do índice de Ajustes (U-3), no mesmo traço 24 px dos ícones acima.
+  "<symbol id=\"i-conexao\" viewBox=\"0 0 24 24\"><path d=\"M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4\"/></symbol>",
+  "<symbol id=\"i-grafico\" viewBox=\"0 0 24 24\"><path d=\"M3 20h18M4 16l5-5 4 3 7-8\"/></symbol>",
+  "<symbol id=\"i-musica\" viewBox=\"0 0 24 24\"><path d=\"M9 18V5l11-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"17\" cy=\"16\" r=\"3\"/></symbol>",
+  "<symbol id=\"i-conversa\" viewBox=\"0 0 24 24\"><path d=\"M4 5h16v11H10l-6 4zM8 9h8M8 12h5\"/></symbol>",
+  "<symbol id=\"i-etiqueta\" viewBox=\"0 0 24 24\"><path d=\"M3 3h8l10 10-8 8L3 11z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\"1.5\"/></symbol>",
+  "<symbol id=\"i-faisca\" viewBox=\"0 0 24 24\"><path d=\"M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM19 16v4M17 18h4\"/></symbol>",
+  "<symbol id=\"i-pulseira\" viewBox=\"0 0 24 24\"><rect x=\"6\" y=\"7\" width=\"12\" height=\"10\" rx=\"2\"/><path d=\"M9 7V3h6v4M9 17v4h6v-4M12 10v2l1.5 1\"/></symbol>",
+  "<symbol id=\"i-info\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 11v5.5M12 7.6v.1\"/></symbol>",
+  // Ações de apoio (ActionLink, U-1). O hábito é o mesmo traço de views/Ano/icons.tsx; o caminho é o
+  // tp-simbolo reduzido a horizonte, sol e estrada.
+  "<symbol id=\"i-tarefa\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"m8.5 12 2.5 2.5 4.5-5\"/></symbol>",
+  "<symbol id=\"i-habito\" viewBox=\"0 0 24 24\"><path d=\"M20 8a8 8 0 0 0-14-2L3 9M3 4v5h5M4 16a8 8 0 0 0 14 2l3-3M16 15h5v5\"/></symbol>",
+  "<symbol id=\"i-caminho\" viewBox=\"0 0 24 24\"><path d=\"M3 9h18M15 9a3 3 0 0 1 6 0M3 21c5-2 8-5 8-12M15 21c0-4-1-8-2-12\"/></symbol>",
+  "<symbol id=\"i-area\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"6\" r=\"2.5\"/><circle cx=\"6\" cy=\"17\" r=\"2.5\"/><circle cx=\"18\" cy=\"17\" r=\"2.5\"/><path d=\"M10.8 8.2 7.2 14.8M13.2 8.2l3.6 6.6M8.5 17h7\"/></symbol>",
 ].join("");
 
 export type IconName =
@@ -80,8 +94,19 @@ export type IconName =
   | "categoria-restaurantes"
   | "categoria-saude"
   | "categoria-transporte"
-  | "i-concluido"
-  | "i-circulo";
+  | "i-circulo"
+  | "i-conexao"
+  | "i-grafico"
+  | "i-musica"
+  | "i-conversa"
+  | "i-etiqueta"
+  | "i-faisca"
+  | "i-pulseira"
+  | "i-info"
+  | "i-tarefa"
+  | "i-habito"
+  | "i-caminho"
+  | "i-area";
 
 /** Folha de símbolos, uma vez por página, no topo da casca. O HTML injetado é só a constante
  *  acima, escrita neste arquivo; nenhum dado de fora entra aqui. */

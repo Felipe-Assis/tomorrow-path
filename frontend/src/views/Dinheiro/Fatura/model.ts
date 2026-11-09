@@ -1,4 +1,4 @@
-import { displayInput, inputError, parseDateInput } from "../../../components/FormInput/parse";
+import { displayInput, inputError, parseDateInput, parseMonthInput } from "../../../components/FormInput/parse";
 // Regras de texto da tela da fatura (F-1; ADR-04; 03 §4.1). Sem I/O: testado em tests/fatura.test.ts.
 // A diferença repete a conta que o backend faz ao conciliar; quem decide é sempre o PATCH.
 import type { components } from "../../../api/types";
@@ -147,8 +147,8 @@ export interface PurchaseForm {
 }
 
 export const purchaseForm = (purchase: Purchase): PurchaseForm => ({
-  description: purchase.description, purchasedOn: purchase.purchased_on ?? "", count: String(purchase.total_count),
-  total: purchase.total_cents === null ? "" : money(purchase.total_cents).replace(/^R\$\s/, ""), firstMonth: purchase.first_month ?? "",
+  description: purchase.description, purchasedOn: displayInput(purchase.purchased_on ?? "", "date"), count: String(purchase.total_count),
+  total: purchase.total_cents === null ? "" : money(purchase.total_cents).replace(/^R\$\s/, ""), firstMonth: displayInput(purchase.first_month ?? "", "month"),
   quality: purchase.quality, cancelled: purchase.cancelled_at !== null,
 });
 
@@ -168,11 +168,15 @@ export function purchaseChanges(purchase: Purchase, form: PurchaseForm): { chang
     if (total === null || total === 0) errors.total = "Use só números, como 1.600 ou 1.600,00.";
     else if (total !== purchase.total_cents) changes.total_cents = total;
   } else if (purchase.total_cents !== null) changes.total_cents = null;
-  if (form.firstMonth && !parseMonth(form.firstMonth)) errors.firstMonth = "Escolha o mês da primeira parcela.";
-  else if (form.firstMonth && form.firstMonth !== purchase.first_month) changes.first_month = form.firstMonth;
-  else if (!form.firstMonth && purchase.first_month !== null) changes.first_month = null;
-  if (form.purchasedOn && form.purchasedOn !== purchase.purchased_on) changes.purchased_on = form.purchasedOn;
-  else if (!form.purchasedOn && purchase.purchased_on !== null) changes.purchased_on = null;
+  // Os dois campos podem ficar vazios; o texto sempre vira AAAA-MM ou AAAA-MM-DD antes de ir para a API.
+  const firstMonth = form.firstMonth.trim() ? parseMonthInput(form.firstMonth) : "";
+  if (firstMonth === null) errors.firstMonth = inputError("month");
+  else if (firstMonth && firstMonth !== purchase.first_month) changes.first_month = firstMonth;
+  else if (!firstMonth && purchase.first_month !== null) changes.first_month = null;
+  const purchasedOn = form.purchasedOn.trim() ? parseDateInput(form.purchasedOn) : "";
+  if (purchasedOn === null) errors.purchasedOn = inputError("date");
+  else if (purchasedOn && purchasedOn !== purchase.purchased_on) changes.purchased_on = purchasedOn;
+  else if (!purchasedOn && purchase.purchased_on !== null) changes.purchased_on = null;
   if (form.quality !== purchase.quality) changes.quality = form.quality;
   if (form.cancelled !== (purchase.cancelled_at !== null)) changes.cancelled = form.cancelled;
   return { changes, errors };

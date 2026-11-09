@@ -21,7 +21,7 @@ export interface EmptyStateProps {
   /** O que é a tela, por que está vazia e como começar (02-voz-e-tom §2). */
   children: ReactNode;
   action?: EmptyStateAction;
-  /** Link discreto depois da ação, como o "Ver como começar" (R-2). */
+  /** Ação discreta depois da principal, como o "Ver como começar" (StartLink, um ActionLink; R-2). */
   more?: ReactNode;
 }
 

@@ -172,7 +172,7 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
 
   const conflict = save.error instanceof ApiError && save.error.status === 409;
   return (
-    <section className="next-step next-step--stacked semana-next" aria-labelledby="next-titulo">
+    <section className="next-step next-step--stacked semana-next" aria-labelledby="next-titulo" data-enter="3">
       <div className="next-step__body">
         {!future && screen !== "curta" && <Steps screen={screen} />}
         <h2 className="next-step__title" id="next-titulo" ref={title} tabIndex={-1}>{card.title}</h2>

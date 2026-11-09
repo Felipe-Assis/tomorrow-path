@@ -24,6 +24,9 @@
 .quick-capture__options--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .quick-capture__options .button { min-width: 0; padding-inline: var(--space-1); }
 .quick-capture__options [aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-text); }
+/* "Cabe?" (H-02): o parágrafo fica sempre no DOM para o aria-live anunciar; vazio não ocupa espaço. */
+.quick-capture__fit { margin: 0; font-size: var(--step--1); }
+.quick-capture__fit:not(:empty) { display: flex; align-items: center; gap: var(--space-1); margin-block-start: var(--space-2); }
 .quick-capture__actions { display: grid; gap: var(--space-2); }
 @media (min-width: 1024px) {
   .quick-capture__dialog { margin: 0; inset: calc(var(--capture-top, 0px) + var(--space-2)) var(--capture-right, var(--gutter)) auto auto; width: 440px; }

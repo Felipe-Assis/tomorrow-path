@@ -36,7 +36,7 @@ describe("passos do Começar", () => {
       "Nenhuma tarefa, hábito ou meta ainda.",
       "Nenhum mês fechado ainda.",
     ]);
-    expect(startHeadline(steps)).toBe("Cinco passos levam ao primeiro fechamento do mês.");
+    expect(startHeadline(steps)).toBe("Comece pelas contas.");
   });
 
   it("cada passo leva ao próximo gesto, e o último ao fechamento do mês atual", () => {
@@ -82,7 +82,7 @@ describe("passos do Começar", () => {
 
   it("a manchete diz o próximo passo conforme o avanço", () => {
     const headline = (facts: Partial<StartFacts>) => startHeadline(startSteps({ ...empty, ...facts }));
-    expect(headline({})).toBe("Cinco passos levam ao primeiro fechamento do mês.");
+    expect(headline({})).toBe("Comece pelas contas.");
     expect(headline({ accounts: 1 })).toBe("O próximo passo é trazer o histórico.");
     expect(headline({ tasks: 2 })).toBe("O próximo passo é cadastrar as contas.");
     expect(headline({ accounts: 1, history: "2026-09", currentTransactions: 4 })).toBe("O próximo passo é carregar a rotina.");

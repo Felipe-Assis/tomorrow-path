@@ -16,6 +16,8 @@ import Importacao from "../views/Mes/Importacao";
 import { currentMonth, parseMonth } from "./month";
 import TasksView from "../views/Tempo/Tarefas";
 import Ajustes from "../views/Ajustes";
+import AjustesSecao from "../views/Ajustes/Secao";
+import { secoes } from "../views/Ajustes/secoes";
 import Investimentos from "../views/Investimentos";
 import Hoje from "../views/Hoje";
 import Encerramento from "../views/Hoje/Encerramento";
@@ -197,6 +199,10 @@ export default function AppRoutes() {
       <Route path="/semana" element={<Semana />} />
       <Route path="/ano" element={<CurrentYear />} />
       <Route path="/ano/:year" element={<YearView />} />
+      {/* Rotas curtas (decisão 74): a área abre na primeira tela dela. */}
+      <Route path="/dinheiro" element={<Navigate to="/dinheiro/contas" replace />} />
+      <Route path="/tempo" element={<Navigate to="/tempo/agenda" replace />} />
+      {secoes.map((item) => <Route key={item.slug} path={`/ajustes/${item.slug}`} element={<AjustesSecao item={item} />} />)}
       <Route path="/tempo/habitos" element={<Habitos />} />
       <Route path="/tempo/agenda" element={<Agenda />} />
       <Route path="/dinheiro/investimentos" element={<Investimentos />} />

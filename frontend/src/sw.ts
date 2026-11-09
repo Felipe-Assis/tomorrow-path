@@ -3,7 +3,7 @@
 import { projectToday } from "./offline/model";
 
 const worker = globalThis as unknown as ServiceWorkerGlobalScope;
-const CACHE = "tomorrowpath-mobile-v2";
+const CACHE = "tomorrowpath-mobile-v3";
 const SHELL = "/m/hoje";
 const SNAPSHOT = "/m/__today";
 const ICONS = ["/icons/app-icon-192.png", "/icons/app-icon-512.png", "/icons/app-icon-maskable-512.png", "/ilustracoes/01-hoje-dia-livre.png"];
@@ -83,6 +83,11 @@ worker.addEventListener("fetch", event => {
     })());
   } else if (!url.search && staticPath(url.pathname)) {
     event.respondWith((async () => {
+      // O cache do SW existe para o /m abrir sem o PC. No desktop ele servia
+      // assets de um build antigo depois de uma atualização; fora do /m, a rede
+      // (e o cache do navegador) mandam.
+      const client = await worker.clients.get(event.clientId);
+      if (client && !/^\/m(?:\/|$)/.test(new URL(client.url).pathname)) return fetch(event.request);
       const cache = await caches.open(CACHE);
       const cached = await cache.match(event.request);
       return cached ?? storeStatic(cache, url.pathname);

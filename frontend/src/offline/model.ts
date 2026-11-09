@@ -5,7 +5,7 @@ type Today = components["schemas"]["TodayView"];
 export interface MobileToday {
   date: string;
   read_at: string;
-  events: Pick<Today["events"][number], "title" | "start" | "end" | "transparent">[];
+  events: Pick<Today["events"][number], "title" | "start" | "end" | "transparent" | "all_day">[];
   tasks: Pick<Today["tasks"][number], "id" | "title" | "state" | "planned_on" | "due_on" | "estimate_min">[];
   habits: components["schemas"]["TodayHabit"][];
 }
@@ -38,7 +38,7 @@ export function projectToday(value: unknown, readAt: string): MobileToday {
   if (!Number.isFinite(Date.parse(readAt))) throw new Error("Leitura inválida.");
   return {
     date: civil(view.date), read_at: readAt,
-    events: list(view.events).map(e => ({ title: text(e.title), start: text(e.start), end: e.end == null ? null : text(e.end), transparent: e.transparent === true })),
+    events: list(view.events).map(e => ({ title: text(e.title), start: text(e.start), end: e.end == null ? null : text(e.end), transparent: e.transparent === true, all_day: e.all_day === true })),
     tasks: list(view.tasks).map(t => {
       if (!["aberta", "feita", "largada"].includes(text(t.state))) throw new Error("Estado inválido.");
       return { id: id(t.id), title: text(t.title), state: t.state as "aberta" | "feita" | "largada", planned_on: t.planned_on == null ? null : civil(t.planned_on), due_on: t.due_on == null ? null : civil(t.due_on), estimate_min: t.estimate_min == null ? null : id(t.estimate_min) };

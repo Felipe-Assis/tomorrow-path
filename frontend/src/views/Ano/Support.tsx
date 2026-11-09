@@ -1,6 +1,6 @@
 // Apoio do Ano (narrativa §3.9, zona 5): metas e hábitos do ano, pelas mesmas rotas de Metas e de
 // Hábitos. A linha da meta é a da tela Metas; o hábito mostra força, não sequência.
-import { Link } from "react-router-dom";
+import ActionLink from "../../components/ActionLink";
 import { useGoals, usePaces } from "../Metas/api";
 import GoalRow from "../Metas/GoalRow";
 import { civilToday, type Goal } from "../Metas/model";
@@ -24,7 +24,7 @@ export function Goals({ data }: { data: ReturnType<typeof useYearGoals> }) {
   let body;
   if (goals.isPending) body = <p className="support__line">Carregando as metas.</p>;
   else if (goals.isError) body = <p className="support__line">Não foi possível ler as metas agora.</p>;
-  else if (!active.length) body = <p className="support__line">Nenhuma meta ativa. <Link className="support__more" to="/metas">Criar uma meta</Link></p>;
+  else if (!active.length) body = <><p className="support__line">Nenhuma meta ativa.</p><ActionLink icon="i-metas" to="/metas">Criar uma meta</ActionLink></>;
   else {
     body = (
       <ul className="goal-list ano-goals">
@@ -40,7 +40,7 @@ export function Goals({ data }: { data: ReturnType<typeof useYearGoals> }) {
     <section className="ano-support__item" aria-labelledby="ano-metas">
       <div className="ano-section-head">
         <h2 id="ano-metas">Metas</h2>
-        <Link className="ano-section-head__link" to="/metas">Ver todas</Link>
+        <ActionLink icon="i-metas" to="/metas">Ver todas</ActionLink>
       </div>
       {body}
     </section>
@@ -53,7 +53,7 @@ export function Habits() {
   let body;
   if (habits.isPending) body = <p className="support__line">Carregando os hábitos.</p>;
   else if (habits.isError) body = <p className="support__line">Não foi possível ler os hábitos agora.</p>;
-  else if (!list.length) body = <p className="support__line">Nenhum hábito ainda. <Link className="support__more" to="/tempo/habitos">Criar um hábito</Link></p>;
+  else if (!list.length) body = <><p className="support__line">Nenhum hábito ainda.</p><ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink></>;
   else {
     body = (
       <ul className="ano-habits">

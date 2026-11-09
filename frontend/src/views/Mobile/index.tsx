@@ -10,6 +10,7 @@ import { projectToday, type Operation, type MobileToday } from "../../offline/mo
 import { hm, shortDate } from "../Hoje/model";
 import { focusHeading } from "../Hoje/shared";
 import { SkyScene, useLiveSky } from "../Hoje/Ceu";
+import { FreeLine } from "../Hoje/Support";
 import Capture from "./Capture";
 import Upload from "./Upload";
 import "../../app/AppShell/AppShell.css";
@@ -18,7 +19,8 @@ import "./Mobile.css";
 
 async function readToday() {
   const raw = await request<components["schemas"]["TodayView"] & { read_at?: string; offline?: boolean }>("/api/rituals/today");
-  return { view: projectToday(raw, raw.read_at ?? new Date().toISOString()), offline: raw.offline === true, destinations: raw.offline ? [] : raw.upload_destinations ?? [] };
+  // Dinheiro não vai ao snapshot offline (05 §2.6, GC §3): o livre só aparece com o PC respondendo.
+  return { view: projectToday(raw, raw.read_at ?? new Date().toISOString()), offline: raw.offline === true, destinations: raw.offline ? [] : raw.upload_destinations ?? [], free: raw.offline ? null : raw.free_today ?? null };
 }
 
 function rejectionMessage(kind: Operation["kind"], code: string) {
@@ -35,7 +37,7 @@ function Day({ view }: { view: MobileToday }) {
   return <section className="stage" aria-label="Linha do dia">
     <div className="mobile__sky day-line live-sky" style={sky.style}><SkyScene sky={sky} /></div>
     <div className="mobile__agenda"><h2>Agenda de {shortDate(view.date)}</h2>
-      {view.events.length ? <ul className="mobile__list">{view.events.map((e, i) => <li key={i}><time>{hm(e.start)}</time> · {e.title}</li>)}</ul> : <p>Nenhum compromisso na agenda hoje.</p>}
+      {view.events.length ? <ul className="mobile__list">{view.events.map((e, i) => <li key={i}><time>{e.all_day ? "Dia inteiro" : hm(e.start)}</time> · {e.title}</li>)}</ul> : <p>Nenhum compromisso na agenda hoje.</p>}
     </div>
   </section>;
 }
@@ -131,6 +133,8 @@ export default function Mobile() {
   const taskCount = tasks.length + localTasks.length;
   const next = view?.events.find(e => Date.parse(e.start) >= Date.parse(view.read_at));
   const title = taskCount ? `${taskCount} ${taskCount === 1 ? "tarefa" : "tarefas"} para hoje.` : "Nenhuma tarefa para hoje.";
+  // Sem tarefa, compromisso nem hábito a tela só teria "nenhum"; a linha diz onde o resto acontece.
+  const blank = !!view && !view.tasks.length && !localTasks.length && !view.events.length && !view.habits.length;
   useEffect(() => {
     const button = focusedHabit.current;
     if (!button || button.isConnected) return;
@@ -141,6 +145,7 @@ export default function Mobile() {
   }, [view]);
   return <main className="page mobile" id="conteudo">
     <PageHeader kicker={<><b>Hoje</b>{view && <> · {shortDate(view.date)} · <time>{hm(view.read_at)}</time></>}</>} title={view ? title : "Hoje"} />
+    {blank && <p className="mobile__welcome">Configure as contas e a rotina no PC; aqui ficam o dia e a captura.</p>}
     <section className="mobile__next" aria-labelledby={view ? "mobile-next" : undefined} aria-label={view ? undefined : "Anotar tarefa"}>
       {view && <h2 id="mobile-next">{next ? `${next.title} às ${hm(next.start)}` : tasks[0]?.title ?? localTasks[0]?.title ?? "Anotar tarefa"}</h2>}
       <Capture save={save} />
@@ -152,6 +157,7 @@ export default function Mobile() {
     <div role="status" aria-atomic="true">{notice}{habitNotice && <> {habitNotice}</>}</div>
     <div role="alert">{error}</div>
     {view && <Day view={view} />}
+    {view && connected && today.data?.free && <section className="support__block" aria-labelledby="mobile-money"><h2 id="mobile-money">Dinheiro</h2><FreeLine free={today.data.free} /></section>}
     {view && <>
     <section className="support__block" aria-labelledby="mobile-tasks"><h2 id="mobile-tasks">Tarefas de hoje</h2>
       {view.tasks.length + localTasks.length > 0 ? <ul className="mobile__list">

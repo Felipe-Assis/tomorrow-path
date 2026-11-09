@@ -8,6 +8,8 @@ import { request } from "../../../api/client";
 import type { components } from "../../../api/types";
 import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
+import FormInput from "../../../components/FormInput";
+import { displayInput, inputError, parseDateInput } from "../../../components/FormInput/parse";
 import { useCategories } from "../../Dinheiro/api";
 import { plural, type Account } from "../../Dinheiro/model";
 import { FieldError } from "../../Dinheiro/shared";
@@ -40,7 +42,7 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
   const overlap = batch.overlap_by_month ?? [];
   const beforeOpening = batch.before_opening_count ?? 0;
   const suggestion = suggestedCutoff(overlap);
-  const [cutoff, setCutoff] = useState(batch.cutoff_on ?? suggestion ?? "");
+  const [cutoff, setCutoff] = useState(displayInput(batch.cutoff_on ?? suggestion ?? "", "date"));
   const [cutoffError, setCutoffError] = useState("");
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -70,9 +72,10 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
     onCategories(all, plan.create, (keys, id) => setChoices((previous) => ({ ...previous, ...Object.fromEntries(keys.map((key) => [key, { kind: "categoria", id } as Choice])) })));
   }
   function applyCutoff() {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) { setCutoffError("Escolha a data de corte."); document.getElementById("history-cutoff")?.focus(); return; }
+    const cutoffOn = parseDateInput(cutoff);
+    if (!cutoffOn) { setCutoffError(cutoff.trim() ? inputError("date") : "Escolha a data de corte."); document.getElementById("history-cutoff")?.focus(); return; }
     setCutoffError("");
-    onCutoff(cutoff);
+    onCutoff(cutoffOn);
   }
   if (!historical && !showOverlap && !showOpening) return null;
   const lockedNote = !canRedo && <p className="money-note">Para mudar o corte ou as categorias, escolha o arquivo de novo.</p>;
@@ -141,10 +144,8 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
       {occupied.length > 0 && suggestion && <p>{`Sugestão: importar até ${fullDate(suggestion)}, o dia antes de ${monthShort(occupied.map((item) => item.month).sort()[0])}, que a conta já tem.`}</p>}
       {batch.cutoff_on && <p className="money-note">{`Data de corte: ${fullDate(batch.cutoff_on)}. ${plural(batch.cutoff_excluded_count ?? 0, "linha depois dela fica", "linhas depois dela ficam")} de fora.`}</p>}
       {canRedo && <div className="history__cutoff">
-        <div className="field"><label className="field__label" htmlFor="history-cutoff">Importar até</label>
-          <input id="history-cutoff" className="field__control" type="date" value={cutoff} disabled={busy} aria-invalid={Boolean(cutoffError) || undefined} aria-describedby={cutoffError ? "history-cutoff-error" : "history-cutoff-hint"} onChange={(event) => setCutoff(event.target.value)} />
-          <p id="history-cutoff-hint" className="field__hint">As linhas depois desta data ficam de fora desta importação.</p>
-          <FieldError id="history-cutoff-error" message={cutoffError} /></div>
+        <FormInput id="history-cutoff" label="Importar até" kind="date" value={cutoff} disabled={busy} error={cutoffError}
+          onChange={(value) => { setCutoff(value); setCutoffError(""); }} note="As linhas depois desta data ficam de fora desta importação." />
         <div className="review__actions">
           <Button aria-disabled={busy || undefined} onClick={() => { if (!busy) applyCutoff(); }}>Aplicar a data de corte</Button>
           {batch.cutoff_on && <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busy) onCutoff(null); }}>Importar sem data de corte</Button>}

@@ -15,7 +15,9 @@ from app.models.money_links import (
     PurchasePatch,
 )
 from app.routers.money_core import Db
+from app.routers.time_habits import Today
 from app.services.money import installments, invoices
+from app.services.money.free import FreeToday, free_today
 
 router = APIRouter(prefix="/api/money", tags=["money"])
 
@@ -64,3 +66,9 @@ def list_purchases(
 def update_purchase(purchase_id: int, body: PurchasePatch, con: Db) -> PurchaseOut:
     with write_tx(con):
         return installments.update_purchase(con, purchase_id, body)
+
+
+@router.get("/free-today")
+def get_free_today(con: Db, today: Today) -> FreeToday | None:
+    """Livre de verdade de hoje; nulo sem conta corrente em real (o Hoje traz o mesmo campo)."""
+    return free_today(con, today)

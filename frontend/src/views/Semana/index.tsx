@@ -2,6 +2,7 @@
 // semana.html). Semana e fase ficam na URL (03 §7): /semana?inicio=2026-10-19&etapa=rever.
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useStagedEntrance } from "../../app/entrance";
 import Button from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
@@ -80,6 +81,7 @@ export default function Semana() {
   const start = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? mondayOf(asked) : mondayOf(localToday());
   const week = useWeek(start);
   const view = week.data;
+  useStagedEntrance("semana", !!view);
   const title = view ? headline(view) : "Semana";
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   const period = kicker(start);

@@ -2,8 +2,9 @@
 // (dados-do-dia, D7), os números, os hábitos e a semana que vem. Sem cartão e sem primário.
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import ActionLink from "../../components/ActionLink";
 import Glyph, { areaKey, type GlyphName } from "../Hoje/Glyph";
-import { money } from "../Dinheiro/model";
+import { money, plural } from "../Dinheiro/model";
 import { formatMinutes } from "../Tempo/Tarefas/format";
 import { Icon } from "./icons";
 import { dueRows, measuredDays, type WeekView } from "./model";
@@ -45,7 +46,7 @@ export function Numbers({ view }: { view: WeekView }) {
           <li>{key ? <Glyph name={`classe-${key}` as GlyphName} /> : <Icon name="tempo" />}<span>{top.name ?? "Sem área"} planejado</span><span className="semana-rows__val">{formatMinutes(top.minutes)}</span></li>
         )}
         <li><Icon name="feito" /><span>{current ? "Feitos até agora" : "Feitos na semana"}</span><span className="semana-rows__val">{sheet.done_count}</span></li>
-        {sheet.done_count > 0 && <li><Icon name="tempo" /><span>Minutos informados por você<br />{sheet.reported_count} de {sheet.done_count} tarefas feitas</span><span className="semana-rows__val">{sheet.reported_count ? formatMinutes(sheet.actual_min) : "Sem relato"}</span></li>}
+        {sheet.done_count > 0 && <li><Icon name="tempo" /><span>Minutos informados por você<br />{sheet.reported_count} de {plural(sheet.done_count, "tarefa feita", "tarefas feitas")}</span><span className="semana-rows__val">{sheet.reported_count ? formatMinutes(sheet.actual_min) : "Sem relato"}</span></li>}
         <li><Icon name="gasto" /><span>{current ? "Saídas até agora" : "Saídas na semana"}</span><span className="semana-rows__val">{money(sheet.spent_cents)}</span></li>
         {sheet.pending_cents > 0 && <li><Icon name="atencao" /><span>Saídas a revisar</span><span className="semana-rows__val">{money(sheet.pending_cents)}</span></li>}
         {metrics?.steps_avg != null && <li><Icon name="forca" /><span>Passos por dia, em média<br />{measuredDays(metrics.steps_days)}</span><span className="semana-rows__val">{metrics.steps_avg.toLocaleString("pt-BR")}</span></li>}
@@ -71,7 +72,7 @@ export function Habits({ view }: { view: WeekView }) {
           ))}
         </ul>
       ) : (
-        <p className="support__line">Nenhum hábito ainda. <Link className="support__more" to="/tempo/habitos">Criar um hábito</Link></p>
+        <><p className="support__line">Nenhum hábito ainda.</p><ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink></>
       )}
     </section>
   );
@@ -106,7 +107,7 @@ export function NextWeek({ view }: { view: WeekView }) {
             : " Falta conectar o Google Agenda para comparar com o tempo disponível."}
           {" "}
         </>}
-        <Link className="support__more" to="/metas">Ver em Metas</Link>
+        <ActionLink icon="i-metas" to="/metas">Ver em Metas</ActionLink>
       </p>
     </section>
   );

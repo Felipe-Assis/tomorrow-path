@@ -6295,6 +6295,116 @@
         }
       }
     },
+    "/api/money/free-today": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Get Free Today",
+        "description": "Livre de verdade de hoje; nulo sem conta corrente em real (o Hoje traz o mesmo campo).",
+        "operationId": "get_free_today_api_money_free_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FreeToday"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Free Today Api Money Free Today Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/money/limits": {
       "get": {
         "tags": [
@@ -29902,6 +30012,56 @@
         ],
         "title": "FlowOut"
       },
+      "FreeToday": {
+        "properties": {
+          "free_cents": {
+            "type": "integer",
+            "title": "Free Cents"
+          },
+          "per_day_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Day Cents"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "until_day": {
+            "type": "integer",
+            "title": "Until Day"
+          },
+          "accounts_cents": {
+            "type": "integer",
+            "title": "Accounts Cents"
+          },
+          "invoices_cents": {
+            "type": "integer",
+            "title": "Invoices Cents"
+          },
+          "installments_cents": {
+            "type": "integer",
+            "title": "Installments Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "free_cents",
+          "per_day_cents",
+          "days_left",
+          "until_day",
+          "accounts_cents",
+          "invoices_cents",
+          "installments_cents"
+        ],
+        "title": "FreeToday"
+      },
       "FxQuote": {
         "properties": {
           "rate": {
@@ -41666,6 +41826,16 @@
             },
             "type": "array",
             "title": "Upload Destinations"
+          },
+          "free_today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeToday"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

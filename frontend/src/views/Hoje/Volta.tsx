@@ -59,7 +59,7 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
   }
 
   const step = (
-    <section className="next-step next-step--stacked" aria-labelledby="h-volta">
+    <section className="next-step next-step--stacked" aria-labelledby="h-volta" data-enter="3">
       <div className="next-step__body">
         {count > 0 && <p className="hoje-volta-open">{count === 1 ? "1 tarefa ficou aberta" : `${count} tarefas ficaram abertas`} enquanto o app ficou fechado</p>}
         {count > 0 && !reviewing && (

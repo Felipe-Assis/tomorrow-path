@@ -191,10 +191,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not target.is_relative_to(root):
             raise api_error(400, "invalid_path", "Caminho inválido.")
         if target.is_file():
-            return FileResponse(target)
+            # Assets com hash no nome podem viver para sempre; o resto (sw.js,
+            # preferencias.js, ícones) revalida com o ETag a cada pedido.
+            immutable = path.startswith("assets/")
+            return FileResponse(
+                target,
+                headers={
+                    "Cache-Control": "public, max-age=31536000, immutable"
+                    if immutable
+                    else "no-cache"
+                },
+            )
         index = root / "index.html"
         if not index.is_file():
             raise api_error(404, "frontend_missing", "A interface ainda não foi compilada.")
-        return FileResponse(index)
+        # Sem isto o navegador guarda o HTML por heurística e, depois de uma
+        # atualização, pede assets de um build que não existe mais (tela quebrada).
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     return app

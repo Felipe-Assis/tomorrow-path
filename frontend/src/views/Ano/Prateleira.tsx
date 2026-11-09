@@ -1,7 +1,7 @@
 // Ano › Prateleira (draft ano-prateleira.html; V§6 6.4): o que aconteceu no ano, pelo nome. Livros e
 // jogos chegam só como totais pelas salas; a estante por mês mostra o que o app tem com data
 // (filmes e itens de lista, metas, última parcela, hábito em pausa). Decisão 47.
-import { Link } from "react-router-dom";
+import ActionLink from "../../components/ActionLink";
 import { ButtonLink } from "../../components/Button";
 import Glyph from "../Hoje/Glyph";
 import { roomCard } from "../Hoje/model";
@@ -28,7 +28,7 @@ function whenText(event: YearEvent): string {
 
 export function Shelf({ view }: { view: YearView }) {
   return (
-    <section className="ano-panel ano-shelf" aria-labelledby="ano-estante">
+    <section className="ano-panel ano-shelf" aria-labelledby="ano-estante" data-enter="2">
       <h2 id="ano-estante" className="visually-hidden">A prateleira de {view.year}</h2>
       <ol className="ano-shelf__months">
         {view.months.map((month) => {
@@ -66,7 +66,7 @@ export function ShelfStep({ view }: { view: YearView }) {
     return card.title && card.value ? [`${card.title} em ${card.value}`] : [];
   });
   return (
-    <section className="next-step" aria-labelledby="ano-proximo">
+    <section className="next-step" aria-labelledby="ano-proximo" data-enter="3">
       <div className="next-step__body">
         <h2 className="next-step__title" id="ano-proximo">{parts.length ? `${parts.join(" e ")}.` : "Nenhum livro ou jogo em andamento nas salas."}</h2>
         <p className="next-step__meta">O que terminar entra na contagem do ano, pelas salas.</p>
@@ -135,7 +135,7 @@ export function ShelfList({ view }: { view: YearView }) {
             </tbody>
           </table>
         </div>
-      ) : <p className="support__line">Nada com data em {view.year} ainda. <Link className="support__more" to="/metas">Ver as metas e listas</Link></p>}
+      ) : <><p className="support__line">Nada com data em {view.year} ainda.</p><ActionLink icon="i-metas" to="/metas">Ver as metas e listas</ActionLink></>}
     </details>
   );
 }

@@ -37,5 +37,8 @@ describe("investimentos", () => {
     data.positions[4].price_date = "2026-09-09";
     expect(source(data.positions[4], data)).not.toContain("drivewealth-extrato");
     expect(day("2025-12-31", "2026-10-24")).toBe("31/12/2025");
+    // 22h em São Paulo já é o dia seguinte em UTC: a data continua a de São Paulo.
+    expect(day("2026-10-25T01:30:00Z", "2026-10-26")).toBe("24/10");
+    expect(day("2026-10-25T12:00:00-03:00", "2026-10-26")).toBe("25/10");
   });
 });

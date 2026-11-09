@@ -70,7 +70,7 @@ test("falha de clima não pede importação de arquivo na manchete", async () =>
     { ...state.integration, status: "erro", last_success_at: null },
   ] });
   const html = renderToStaticMarkup(h(QueryClientProvider, { client }, h(MemoryRouter, null, h(Ajustes))));
-  expect(html).toContain("Nenhum arquivo importado.");
-  expect(html).not.toContain("Clima ainda não foi lida.");
+  expect(html).toContain("Nenhum arquivo importado");
+  expect(html).not.toContain("Clima ainda não foi lida");
   client.clear();
 });

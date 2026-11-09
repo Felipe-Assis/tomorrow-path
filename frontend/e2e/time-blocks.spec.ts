@@ -18,7 +18,7 @@ test("Blocos pedem consentimento próprio e desligam com nova entrada só de lei
     return route.fulfill({ json: { authorization_url: "/ajustes?blocos=desligados#google" } });
   });
   await page.goto("/ajustes");
-  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Google", exact: true }).click();
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Google Agenda", exact: true }).click();
   const section = page.locator("#google-blocks");
   await expect(section.getByRole("heading", { name: "Blocos de tempo", exact: true })).toBeVisible();
   const enable = section.getByRole("button", { name: "Ligar blocos de tempo", exact: true });
@@ -60,7 +60,7 @@ test("Blocos pedem consentimento próprio e desligam com nova entrada só de lei
 });
 
 test("Blocos desconectados explicam o próximo passo sem pedir escrita", async ({ page }) => {
-  await page.goto("/ajustes#google");
+  await page.goto("/ajustes/google");
   const section = page.locator("#google-blocks");
   await expect(section).toContainText("Conecte o Google Agenda para ligar os blocos de tempo.");
   await expect(section.getByRole("button", { name: "Ligar blocos de tempo", exact: true })).toHaveCount(0);
@@ -82,7 +82,7 @@ test("Falha ao revogar mantém blocos desligados e oferece nova tentativa", asyn
     blocks = { enabled: false, needs_read_consent: true, revocation_pending: true };
     return route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "google_unavailable", message: "Não foi possível atualizar o Google. Confira os dados em Ajustes e tente de novo." } });
   });
-  await page.goto("/ajustes#google");
+  await page.goto("/ajustes/google");
   const section = page.locator("#google-blocks");
   await section.getByRole("button", { name: "Desligar blocos de tempo", exact: true }).click();
   await page.getByRole("dialog", { name: "Desligar blocos de tempo", exact: true }).getByRole("button", { name: "Desligar blocos de tempo", exact: true }).click();
@@ -95,7 +95,7 @@ test("Falha ao revogar mantém blocos desligados e oferece nova tentativa", asyn
 test("Reconexão informa a escrita quando os blocos já estão ligados", async ({ page }) => {
   await page.route("**/api/time/calendar/status", route => route.fulfill({ json: { configured: true, connected: true, status: "precisa_entrar", last_success_at: null, list_allowed: true, calendars: [] } }));
   await page.route("**/api/time/blocks/status", route => route.fulfill({ json: { enabled: true, needs_read_consent: false, revocation_pending: false } }));
-  await page.goto("/ajustes#google");
+  await page.goto("/ajustes/google");
   await page.getByRole("button", { name: "Entrar no Google", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Conectar o Google Agenda", exact: true });
   await expect(dialog).toContainText("Cria e edita eventos só na agenda TomorrowPath");

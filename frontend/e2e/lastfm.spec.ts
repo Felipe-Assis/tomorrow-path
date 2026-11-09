@@ -89,7 +89,7 @@ test("Usuário inválido é explicado em português, junto do campo", async ({ p
   await page.route("**/api/lastfm/credentials", (route) => { sent += 1; return route.fulfill({ json: connected }); });
   await page.route("**/api/lastfm/sync", (route) => route.fulfill({ status: 202, json: { job_id: 7 } }));
   await page.route("**/api/jobs/7", (route) => route.fulfill({ json: { id: 7, kind: "lastfm_sync", status: "succeeded", stage: null, error_code: null, result_id: null } }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/lastfm");
   const section = page.getByRole("region", { name: "Last.fm", exact: true });
   const user = section.getByLabel("Usuário do Last.fm");
   await user.fill("a b");
@@ -112,7 +112,7 @@ test("Se o acompanhamento da leitura falha, Ajustes oferece tentar de novo", asy
   await page.route("**/api/lastfm", (route) => route.fulfill({ json: { enabled: true, username: "usuario-teste", status: "ok", error_code: null, last_success_at: "2026-10-24T11:40:00Z" } }));
   await page.route("**/api/lastfm/sync", (route) => route.fulfill({ status: 202, json: { job_id: 9 } }));
   await page.route("**/api/jobs/9", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "não é json" }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/lastfm");
   const section = page.getByRole("region", { name: "Last.fm", exact: true });
   await section.getByRole("button", { name: "Atualizar agora" }).click();
   // O react-query tenta três vezes antes de marcar o erro.
@@ -127,14 +127,16 @@ test("A lista de integrações não mostra o Last.fm como indisponível", async 
     integrations: [{ name: "lastfm", status: "desligada", last_success_at: null, last_error_code: null, detail: null, position_as_of: null }],
   } }));
   await page.route("**/api/lastfm", (route) => route.fulfill({ json: { enabled: false, username: null, status: null, error_code: null, last_success_at: null } }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/lastfm");
   await expect(page.getByRole("region", { name: "Last.fm", exact: true })).toBeVisible();
+  await page.goto("/ajustes/integracoes");
+  await expect(page.locator("#integracoes")).toBeVisible();
   await expect(page.locator("#integration-lastfm")).toHaveCount(0);
 });
 
 test("Sem rede, Ajustes mostra a data da última leitura", async ({ page }) => {
   await page.route("**/api/lastfm", (route) => route.fulfill({ json: { enabled: true, username: "usuario-teste", status: "atrasada", error_code: "unavailable", last_success_at: "2026-10-20T15:00:00+00:00" } }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/lastfm");
   const section = page.getByRole("region", { name: "Last.fm", exact: true });
   await expect(section.getByText("Sem atualização desde 20/10 às 12:00.")).toBeVisible();
   await expect(section.getByText("O último resumo continua guardado.", { exact: false })).toBeVisible();

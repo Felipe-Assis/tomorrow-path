@@ -1,7 +1,7 @@
 // Palco da Semana (draft semana.html, zona 2): as sete janelas com o tempo planejado por classe no
 // chão e, a partir de 1024 px, as faixas a um toque (decisão 42). Enter ou toque abre o dia em folha.
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
+import ActionLink from "../../components/ActionLink";
 import Button, { ButtonLink } from "../../components/Button";
 import Glyph, { areaKey, type GlyphName } from "../Hoje/Glyph";
 import { money } from "../Dinheiro/model";
@@ -185,7 +185,7 @@ export default function Stage({ view, mode, wide, onMode }: { view: WeekView; mo
   const busiest = sheet.days.reduce((best, day) => (day.planned_min > best.planned_min ? day : best), sheet.days[0]);
   const empty = sheet.planned_count === 0 && sheet.planned_min === 0;
   return (
-    <section className="stage semana-stage" aria-labelledby="sj-titulo" ref={stage}>
+    <section className="stage semana-stage" aria-labelledby="sj-titulo" ref={stage} data-enter="2">
       <h2 className="visually-hidden" id="sj-titulo">Planejado por dia</h2>
       {wide && (
         <div className="semana-stage__top">
@@ -218,7 +218,7 @@ export default function Stage({ view, mode, wide, onMode }: { view: WeekView; mo
           </ul>
         )}
         {!sheet.calendar_connected && (
-          <p className="semana-agenda-off">A agenda do Google ainda não está conectada. Por enquanto, o planejado conta só as tarefas. <Link className="support__more" to="/ajustes">Ver em Ajustes</Link></p>
+          <div className="semana-agenda-off"><p>A agenda do Google ainda não está conectada. Por enquanto, o planejado conta só as tarefas.</p><ActionLink icon="i-ajustes" to="/ajustes">Ver em Ajustes</ActionLink></div>
         )}
         {shown === "janelas" && (
           <details className="table-view sj-table">

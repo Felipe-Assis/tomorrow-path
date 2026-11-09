@@ -20,7 +20,7 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 async function enableSleep(page: Page) {
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await section.getByRole("button", { name: "Janela de sono" }).click();
   for (const day of ["Segunda a sexta", "Sábado e domingo"]) {
@@ -34,7 +34,7 @@ async function enableSleep(page: Page) {
 }
 
 test("formulário compacto salva os sete dias com três pares", async ({ page }) => {
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await expect(section.getByLabel("Começa", { exact: true })).toHaveCount(1);
   await section.getByLabel("Começa", { exact: true }).fill("08:00");
@@ -63,7 +63,7 @@ test("formulário compacto salva os sete dias com três pares", async ({ page })
 });
 
 test("interruptor mostra o estado com trilho e responde ao teclado", async ({ page }) => {
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const toggle = page.getByRole("button", { name: "Janela de sono" });
   await expect(toggle.locator(".switch__track")).toBeVisible();
   await expect(toggle).toHaveText("LigadaDesligada");
@@ -77,7 +77,7 @@ test("interruptor mostra o estado com trilho e responde ao teclado", async ({ pa
 });
 
 test("explicação da regularidade leva a Metas sem termo interno", async ({ page }) => {
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await section.getByRole("button", { name: "Janela de sono" }).click();
   await expect(section.getByRole("link", { name: "Metas", exact: true })).toHaveAttribute("href", "/metas");
@@ -133,7 +133,7 @@ test("registro manual cria, corrige, apaga e desfaz sem perder foco", async ({ p
 
 
 test("Horários guarda cada dia e dormir depois da meia-noite", async ({ page }) => {
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await expect(section).toBeVisible();
   await section.getByRole("button", { name: "Janela de sono" }).click();
@@ -153,8 +153,9 @@ test("Horários guarda cada dia e dormir depois da meia-noite", async ({ page })
 
 for (const theme of ["Dia", "Noite"]) {
   test(`Horários acessível em ${theme}`, async ({ page }, info) => {
-    await page.goto("/ajustes#horarios");
-    if (theme === "Noite") await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: "Noite", exact: true }).click();
+    await page.goto("/ajustes/horarios");
+    // O tema mora em Ajustes › Aparência; aqui só o atributo muda.
+    if (theme === "Noite") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     const section = page.getByRole("region", { name: "Horários", exact: true });
     await expect(section).toBeVisible();
     await section.getByRole("button", { name: "Janela de sono" }).click();

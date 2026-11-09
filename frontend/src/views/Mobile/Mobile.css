@@ -3,6 +3,7 @@
 .mobile__next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-left: calc(2 * var(--line-strong)) solid var(--fg); border-radius: var(--radius); background: var(--surface); }
 .mobile__next h2 { font-size: var(--step-2); }
 .mobile__eyebrow { font-size: var(--step--1); color: var(--fg-muted); margin-bottom: var(--space-1); }
+.mobile__welcome { max-width: var(--measure); color: var(--fg-muted); }
 .mobile__connection { padding: var(--space-3); background: var(--surface-2); border-left: var(--line-strong) solid var(--border-strong); }
 .mobile__sky { position: relative; height: 260px; overflow: hidden; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .mobile__agenda { padding: var(--space-4); background: var(--surface); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }

@@ -4,6 +4,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { ApiError, postJson } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
+import FormInput from "../../../components/FormInput";
+import { displayInput, inputError, parseDateInput } from "../../../components/FormInput/parse";
 import { centsInput, type Account } from "../../Dinheiro/model";
 import { FieldError, Sheet, SheetActions } from "../../Dinheiro/shared";
 
@@ -23,7 +25,7 @@ export default function NovaConta({ today, onClose, onCreated }: { today: string
   const [name, setName] = useState("");
   const [kind, setKind] = useState<(typeof kinds)[number][0]>("corrente");
   const [balance, setBalance] = useState("");
-  const [opening, setOpening] = useState(today);
+  const [opening, setOpening] = useState(displayInput(today, "date"));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,12 +38,13 @@ export default function NovaConta({ today, onClose, onCreated }: { today: string
     const problems: Record<string, string> = {};
     if (!name.trim()) problems.name = "Dê um nome à conta.";
     if (cents === null) problems.balance = "Use só números, como 1.600 ou 1.600,00.";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(opening)) problems.opening = "Escolha a data do saldo inicial.";
+    const openingOn = parseDateInput(opening);
+    if (!openingOn) problems.opening = opening.trim() ? inputError("date") : "Escolha a data do saldo inicial.";
     setErrors(problems);
-    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
+    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`#new-account-${Object.keys(problems)[0]}`)?.focus(); return; }
     setBusy(true); setError("");
     try {
-      const account = await postJson<Account>("/api/money/accounts", { name: name.trim(), kind, opening_balance_cents: cents, opening_date: opening });
+      const account = await postJson<Account>("/api/money/accounts", { name: name.trim(), kind, opening_balance_cents: cents, opening_date: openingOn });
       onCreated(account);
       close();
     } catch (failure) {
@@ -64,10 +67,8 @@ export default function NovaConta({ today, onClose, onCreated }: { today: string
         <input {...describe("balance", true)} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={balance} onChange={(event) => setBalance(event.target.value)} />
         <p id="new-account-balance-hint" className="field__hint">{kind === "cartao" ? "Fatura em aberto entra com o sinal de menos, como −1.200,50. O saldo inicial não conta como entrada." : "O saldo inicial não conta como entrada."}</p>
         <FieldError id="new-account-balance-error" message={errors.balance} /></div>
-      <div className="field"><label className="field__label" htmlFor="new-account-opening">Data de abertura</label>
-        <input {...describe("opening", true)} className="field__control" type="date" value={opening} onChange={(event) => setOpening(event.target.value)} />
-        <p id="new-account-opening-hint" className="field__hint">Dia do saldo inicial. Para importar um histórico, use uma data antes da primeira linha da planilha.</p>
-        <FieldError id="new-account-opening-error" message={errors.opening} /></div>
+      <FormInput id="new-account-opening" label="Data de abertura" kind="date" value={opening} onChange={setOpening} error={errors.opening}
+        note="Dia do saldo inicial. Para importar um histórico, use uma data antes da primeira linha da planilha." />
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
         <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : "Salvar conta"}</Button>

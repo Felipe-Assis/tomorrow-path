@@ -72,8 +72,9 @@
   color: var(--fg-muted);
   font-size: var(--step--1);
 }
-.semana-agenda-off a {
-  color: var(--accent-text);
+.semana-agenda-off {
+  display: grid;
+  gap: var(--space-1);
 }
 .sj {
   gap: var(--space-3);
@@ -463,13 +464,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-}
-.support__more {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min);
-  color: var(--accent-text);
-  font-size: var(--step--1);
 }
 
 /* --- Movimento: o chão enche dia a dia; a % e o sol de hoje aparecem quando ele parou ---------- */

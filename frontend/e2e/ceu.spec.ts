@@ -187,7 +187,7 @@ test("o relógio para com a aba oculta e volta na hora certa", async ({ page }) 
 test("demonstração: Ajustes › Sobre abre o Hoje em outra hora e com outro tempo", async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date(AT("08:40")));
   await mock(page, "limpo");
-  await page.goto("/ajustes#sobre");
+  await page.goto("/ajustes/sobre");
   const hour = page.getByLabel("Hora");
   await hour.fill("930");
   await page.getByRole("button", { name: "Chuva", exact: true }).click();
@@ -309,7 +309,7 @@ test("regressão: movimento reduzido muda durante a demonstração e em Sobre", 
   const paused = await scene.getAttribute("aria-label");
   await page.clock.runFor(1000);
   await expect(scene).toHaveAttribute("aria-label", paused!);
-  await page.goto("/ajustes#sobre");
+  await page.goto("/ajustes/sobre");
   const play = page.getByRole("link", { name: "Passar o dia no Hoje" });
   await expect(play).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -358,14 +358,14 @@ test("regressão: selo da demonstração mostra o clima escolhido sem temperatur
 });
 
 test("regressão: Sobre abre o aviso local completo da SunCalc", async ({ page }) => {
-  await page.goto("/ajustes#sobre");
+  await page.goto("/ajustes/sobre");
   await page.getByRole("link", { name: "SunCalc (BSD-2)" }).click();
   await expect(page.locator("body")).toContainText("Volodymyr Agafonkin");
   await expect(page.locator("body")).toContainText("THIS SOFTWARE IS PROVIDED");
 });
 
 test("regressão: Sobre acompanha a preferência de movimento sem remontar", async ({ page }) => {
-  await page.goto("/ajustes#sobre");
+  await page.goto("/ajustes/sobre");
   const play = page.getByRole("link", { name: "Passar o dia no Hoje" });
   await expect(play).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "no-preference" });

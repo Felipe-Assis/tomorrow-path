@@ -82,7 +82,7 @@ test(`fonte SGS distingue falha de rede, configuração e atualização, tema ${
     await route.fulfill({ json: { ...settings, enabled } });
   });
   await page.route("**/api/investments/benchmarks/refresh", route => route.fulfill({ json: { ...settings, enabled, sources: settings.sources.map(source => ({ ...source, status: fresh ? "ok" : "atrasada" })) } }));
-  await page.goto("/ajustes#cotacoes");
+  await page.goto("/ajustes/cotacoes");
   const block = page.getByRole("region", { name: "CDI e inflação", exact: true });
   await expect(block).toContainText("Sem atualização desde 23/10");
   await expect(block).toContainText("setembro de 2026");

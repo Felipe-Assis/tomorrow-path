@@ -110,7 +110,7 @@ export function Cover({ view }: { view: YearView }) {
   const season = seasonOf(view.through?.slice(0, 7) ?? `${view.year}-01`);
   const art = `/ilustracoes/${ART[season]}`;
   return (
-    <section className="ano-cover" aria-labelledby="ano-capa">
+    <section className="ano-cover" aria-labelledby="ano-capa" data-enter="2">
       <h2 id="ano-capa" className="visually-hidden">A capa do almanaque de {view.year}</h2>
       <div className="ano-cover__title">
         <p className="ano-cover__year" aria-hidden="true">{view.year}</p>
@@ -148,7 +148,8 @@ export function Cover({ view }: { view: YearView }) {
   );
 }
 
-interface Fact { label: string; value: ReactNode; note: string }
+/** `value: null` é fato sem dado: a fileira não mostra o tile (0 é dado e aparece). */
+interface Fact { label: string; value: ReactNode | null; note: string }
 
 /** "R$" menor que o número, como no draft: o valor de 6 dígitos cabe na coluna (revisão de tela M6). */
 function Figure({ cents }: { cents: number }) {
@@ -161,23 +162,22 @@ function facts(view: YearView): Fact[] {
   const totals = monthsTotals(view);
   const counts = shelfCounts(view);
   const current = view.months.find((month) => month.state === "importado" || month.state === "revisado");
-  const none = <span className="ano-fact__none">sem dado</span>;
   return [
     {
-      label: "Livros lidos", value: counts.books ?? none,
-      note: counts.books === null ? "o Reading Room ainda não mandou o ano" : [`pelo Reading Room${counts.pages !== null ? `, ${counts.pages.toLocaleString("pt-BR")} páginas, estimadas` : ""}`, roomSource(view, "reading")].filter(Boolean).join(" · "),
+      label: "Livros lidos", value: counts.books,
+      note: [`pelo Reading Room${counts.pages !== null ? `, ${counts.pages.toLocaleString("pt-BR")} páginas, estimadas` : ""}`, roomSource(view, "reading")].filter(Boolean).join(" · "),
     },
     {
-      label: `Guardado em ${view.year}`, value: view.saved_cents === null ? none : <Figure cents={view.saved_cents} />,
-      note: view.saved_cents === null ? "faltam dados das entradas e retiradas" : "nos investimentos, sem o rendimento",
+      label: `Guardado em ${view.year}`, value: view.saved_cents === null ? null : <Figure cents={view.saved_cents} />,
+      note: "nos investimentos, sem o rendimento",
     },
     {
-      label: "Sobra do ano", value: totals.counted ? <Figure cents={totals.sobra} /> : none,
-      note: totals.counted ? `de ${moneyRound(totals.entradas)} que entraram` : "nenhum mês com lançamentos",
+      label: "Sobra do ano", value: totals.counted ? <Figure cents={totals.sobra} /> : null,
+      note: `de ${moneyRound(totals.entradas)} que entraram`,
     },
     {
-      label: "Jogos zerados", value: counts.games ?? none,
-      note: counts.games === null ? "o Gaming Room ainda não mandou o ano" : [`pelo Gaming Room${counts.playMinutes !== null ? `, ${formatMinutes(counts.playMinutes)} de jogo` : ""}`, roomSource(view, "gaming")].filter(Boolean).join(" · "),
+      label: "Jogos zerados", value: counts.games,
+      note: [`pelo Gaming Room${counts.playMinutes !== null ? `, ${formatMinutes(counts.playMinutes)} de jogo` : ""}`, roomSource(view, "gaming")].filter(Boolean).join(" · "),
     },
     {
       label: "Meses fechados", value: totals.closed,
@@ -191,7 +191,8 @@ function facts(view: YearView): Fact[] {
 }
 
 export function Facts({ view, narrow }: { view: YearView; narrow: boolean }) {
-  const list = facts(view);
+  const list = facts(view).filter((fact) => fact.value !== null);
+  const rest = list.length - 3;
   const item = (fact: Fact) => (
     <li key={fact.label} className="ano-fact">
       <span className="ano-fact__label">{fact.label}</span>
@@ -203,12 +204,16 @@ export function Facts({ view, narrow }: { view: YearView; narrow: boolean }) {
     <section className="ano-facts" aria-labelledby="ano-numeros">
       <div className="ano-section-head">
         <h2 id="ano-numeros">O ano em números</h2>
-        <span className="ano-section-head__note">cada número diz de onde vem</span>
+        {list.length >= 2 && <span className="ano-section-head__note">cada número diz de onde vem</span>}
       </div>
-      <ul className="ano-facts__list">{(narrow ? list.slice(0, 3) : list).map(item)}</ul>
-      {narrow && (
+      {list.length < 2 ? (
+        <p className="ano-facts__empty">O ano em números aparece quando houver lançamentos e leituras.</p>
+      ) : (
+        <ul className="ano-facts__list">{(narrow ? list.slice(0, 3) : list).map(item)}</ul>
+      )}
+      {narrow && rest > 0 && (
         <details className="table-view fold ano-facts__more">
-          <summary>Mais 3 números do ano</summary>
+          <summary>{rest === 1 ? "Mais 1 número do ano" : `Mais ${rest} números do ano`}</summary>
           <ul className="ano-facts__list">{list.slice(3).map(item)}</ul>
         </details>
       )}

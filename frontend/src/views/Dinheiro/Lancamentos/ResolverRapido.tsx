@@ -4,7 +4,7 @@ import type { components } from "../../../api/types";
 import { ApiError, postJson } from "../../../api/client";
 import Button, { ButtonLink } from "../../../components/Button";
 import { useRefreshMoney, useRules } from "../api";
-import { money, type Account, type Category, type Transaction } from "../model";
+import { money, plural, type Account, type Category, type Transaction } from "../model";
 import { groupsFor, quickEligible } from "./quickModel";
 import { fullDate } from "../../Mes/Importacao/Mapeamento/model";
 import "./ResolverRapido.css";
@@ -62,7 +62,7 @@ export default function ResolverRapido({ items, total, categories, accounts, fet
       const result = await postJson<components["schemas"]["QuickResolveOut"]>("/api/money/transactions/resolve-quick", body);
       setSelected(new Set()); setSaveRules(new Set());
       focusFeedback.current = true;
-      setStatus(`${result.resolved_count} lançamentos categorizados e revisados. ${result.saved_rule_count} regras salvas para próximas importações.`);
+      setStatus(`${plural(result.resolved_count, "lançamento categorizado e revisado", "lançamentos categorizados e revisados")}. ${plural(result.saved_rule_count, "regra salva", "regras salvas")} para próximas importações.`);
       await refresh();
     } catch (failure) {
       setError(`${failure instanceof ApiError ? failure.message : "Não foi possível salvar o lote."} Suas escolhas foram mantidas. Confira os dados atualizados antes de tentar de novo.`);
@@ -75,7 +75,7 @@ export default function ResolverRapido({ items, total, categories, accounts, fet
       <p>Escolha os lançamentos e a categoria de cada grupo. A ação também marca os selecionados como revisados.</p>
       <p className="money-note">{items.length} de {total} pendentes carregados com os filtros atuais. Máximo de 500 por ação. Nada fica selecionado por padrão.</p>
       {total > items.length && <p className="notice notice--attention">Há mais lançamentos neste filtro. Só os {items.length} carregados aparecem aqui; depois de resolver, os próximos serão carregados.</p>}
-      <p><ButtonLink variant="ghost" to="/dinheiro/regras">Dinheiro › Regras</ButtonLink> · {rules.data ? `${rules.data.filter(rule => rule.active).length} regras ativas` : rules.isError ? "Não foi possível carregar a contagem de regras." : "Carregando regras…"}</p>
+      <p><ButtonLink variant="ghost" to="/dinheiro/regras">Dinheiro › Regras</ButtonLink> · {rules.data ? plural(rules.data.filter(rule => rule.active).length, "regra ativa", "regras ativas") : rules.isError ? "Não foi possível carregar a contagem de regras." : "Carregando regras…"}</p>
       <div className="review__actions">
         <Button disabled={busy || fetching} onClick={() => toggle(groups.flatMap(group => group.items.filter(item => quickEligible(item) && categoryValid(item, categoryFor(item, group.key))).map(item => item.id)), true)}>Selecionar os que já têm categoria</Button>
         <Button variant="ghost" disabled={busy || !selected.size} onClick={() => setSelected(new Set())}>Limpar seleção</Button>
@@ -103,7 +103,7 @@ export default function ResolverRapido({ items, total, categories, accounts, fet
           ? categories.find(category => category.id === [...categoryIds][0])?.name : "Categorias diferentes";
         return <fieldset className="quick-resolver__group" key={group.key} disabled={busy}>
           <legend>{group.description}</legend>
-          <p className="money-note">{accounts.find(account => account.id === group.items[0].account_id)?.name} · {group.items[0].kind} · {group.items.length} lançamentos · {money(group.items.reduce((sum, item) => sum + item.amount_cents, 0))}</p>
+          <p className="money-note">{accounts.find(account => account.id === group.items[0].account_id)?.name} · {group.items[0].kind} · {plural(group.items.length, "lançamento", "lançamentos")} · {money(group.items.reduce((sum, item) => sum + item.amount_cents, 0))}</p>
           <p className="money-note">{count} selecionados · {categorySummary}</p>
           <label className="quick-resolver__check"><input type="checkbox" disabled={!eligible.length} checked={eligible.length > 0 && eligible.every(item => selected.has(item.id))}
             onChange={event => toggle(eligible.map(item => item.id), event.target.checked)} />Selecionar grupo ({count}/{group.items.length})</label>

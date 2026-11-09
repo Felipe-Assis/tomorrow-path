@@ -1,8 +1,28 @@
-/* Composição de docs/design/drafts/ajustes.html: mapa, índice e linhas com filete. */
-.ajustes { display: grid; gap: var(--space-6); align-items: start; }
-.ajustes__groups { display: grid; gap: var(--space-7); min-width: 0; }
-.ajustes__toc { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.ajustes__toc a, .ajustes__zone a { display: inline-flex; align-items: center; min-height: var(--target-min); min-width: var(--target-min); }
+/* Composição de docs/design/drafts/ajustes.html: mapa e linhas com filete. Desde a U-3, o índice
+   de /ajustes lista as seções em grupos, como o sumário de um caderno, e cada uma abre sozinha. */
+.ajustes-indice { display: grid; gap: var(--space-5); max-width: var(--measure); }
+.ajustes-indice__grupo { display: grid; gap: var(--space-2); min-width: 0; }
+.ajustes-indice__titulo { font-family: var(--font-display); font-size: var(--step-1); font-weight: var(--weight-medium); }
+.ajustes-indice ul { list-style: none; margin: 0; padding: 0; overflow: hidden; border: var(--line-width) solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.ajustes-indice li + li { border-top: var(--line-width) solid var(--border); }
+.ajustes-indice__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: var(--target-min); padding: var(--space-3); color: var(--fg); text-decoration: none; }
+.ajustes-indice__item:hover { background: var(--accent-wash); }
+/* A lista corta o que passa da borda arredondada; o contorno de foco fica por dentro. */
+.ajustes-indice__item:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.ajustes-indice__item > .icon:first-child { color: var(--accent-text); }
+.ajustes-indice__item > .icon:last-child { color: var(--fg-muted); }
+.ajustes-indice__texto { display: grid; gap: var(--space-1); min-width: 0; }
+.ajustes-indice__nome { font-weight: var(--weight-medium); }
+.ajustes-indice__estado { display: flex; align-items: center; gap: var(--space-2); color: var(--fg-muted); font-size: var(--step--1); }
+.ajustes-indice__estado--atencao { color: var(--fg); }
+.ajustes-indice__estado--atencao .icon { color: var(--status-attention); }
+/* "Ajustes" no rótulo da subpágina volta ao índice: alvo cheio no toque, como o "Metas ›". */
+@media (max-width: 719px) { .headline__kicker a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target-min); min-width: var(--target-min); } }
+.ajustes { display: grid; gap: var(--space-6); align-items: start; min-width: 0; }
+/* O h1 da subpágina já é o nome da seção; o h2 dela segue como nome da região para o leitor de tela.
+   Um h2 que recebe foco (tabindex, como no Meu Pluggy) continua visível para o foco não sumir. */
+.ajustes--secao > .ajustes__section:first-child > h2:first-child:not([tabindex]) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ajustes__zone a { display: inline-flex; align-items: center; min-height: var(--target-min); min-width: var(--target-min); }
 .ajustes__section { display: grid; gap: var(--space-4); min-width: 0; scroll-margin-top: var(--space-7); }
 .ajustes__setting, .ajustes__integration { display: grid; justify-items: start; gap: var(--space-3); padding-block: var(--space-4); border-bottom: var(--line-width) solid var(--border); min-width: 0; }
 .ajustes__state { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
@@ -18,7 +38,6 @@
 .ajustes__form { display: grid; gap: var(--space-3); justify-items: start; }
 .ajustes__form input { min-height: var(--target-min); width: 100%; max-width: var(--measure); padding: var(--space-2) var(--space-3); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: inherit; }
 .ajustes__form input[aria-invalid="true"] { border-color: var(--status-attention); }
-@media (min-width: 1200px) { .ajustes { grid-template-columns: minmax(0, 1fr) minmax(0, 5fr); } .ajustes__toc { position: sticky; top: var(--space-5); flex-direction: column; } }
 @media (max-width: 719px) { .ajustes__map { grid-template-columns: minmax(0, 1fr); } }
 .ajustes__state > span { flex: 1; min-width: 0; }
 .ajustes__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-self: start; }

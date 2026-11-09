@@ -16,7 +16,7 @@ export interface PageHeaderProps {
 
 export default function PageHeader({ kicker, title, sub, long }: PageHeaderProps) {
   return (
-    <header className="headline">
+    <header className="headline" data-enter="1">
       {kicker && <p className="headline__kicker">{kicker}</p>}
       <h1 className={long ? "headline__title headline__title--long" : "headline__title"}>{title}</h1>
       {sub && <p className="headline__sub tabular-nums">{sub}</p>}

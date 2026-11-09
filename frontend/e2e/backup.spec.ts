@@ -34,7 +34,7 @@ async function targets(page: Page, info: TestInfo, scope: string) {
 }
 
 test("Ajustes › Backup: faz o backup, mostra o último e a pasta", async ({ page }, info) => {
-  await page.goto("/ajustes#backup");
+  await page.goto("/ajustes/backup");
   const card = page.locator("#backup");
   await expect(card).toContainText("Não vai para nenhuma nuvem");
   await expect(card.getByText("Os arquivos ficam em:")).toBeVisible();
@@ -50,14 +50,14 @@ test("Ajustes › Backup: faz o backup, mostra o último e a pasta", async ({ pa
 plain("Ajustes › Backup: erro mostra a próxima ação", async ({ page }) => {
   await page.route("**/api/backups", (route) => route.request().method() === "POST"
     ? route.fulfill({ status: 503, json: { code: "backup_failed", message: "Não foi possível criar o backup." } }) : route.continue());
-  await page.goto("/ajustes#backup");
+  await page.goto("/ajustes/backup");
   await page.locator("#backup").getByRole("button", { name: "Fazer backup agora" }).click();
   await expect(page.locator("#backup").getByRole("alert")).toContainText("Veja se há espaço livre no disco e tente de novo.");
 });
 
 plain("Ajustes › Backup: erro de leitura deixa o botão abaixo do aviso", async ({ page }, info) => {
   await page.route("**/api/backups/latest", (route) => route.fulfill({ status: 503, json: { code: "backup_unreadable", message: "Não foi possível ler os backups." } }));
-  await page.goto("/ajustes#backup");
+  await page.goto("/ajustes/backup");
   const card = page.locator("#backup");
   const alert = card.getByRole("alert");
   await expect(alert).toContainText("Não foi possível ler os backups.");
@@ -75,7 +75,7 @@ for (const theme of ["light", "dark"] as const) {
     const account = await created(page, "/api/money/accounts", { name: `Tema ${tag}`, kind: "corrente", opening_balance_cents: 100000, opening_date: `${year}-03-01` });
     await created(page, "/api/money/transactions", { account_id: account.id, posted_on: `${year}-02-10`, kind: "receita", description: `Antes ${tag}`, amount_cents: 20000 });
 
-    await page.goto("/ajustes#backup");
+    await page.goto("/ajustes/backup");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.locator("#backup")).toContainText(/Último backup|Nenhum backup/);
     expect((await new AxeBuilder({ page }).include("#backup").analyze()).violations).toEqual([]);
@@ -85,7 +85,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await page.getByRole("button", { name: `Editar Tema ${tag}` }).click();
     const edit = page.getByRole("dialog", { name: `Editar Tema ${tag}` });
-    await edit.getByLabel("Data do saldo inicial").fill(`${year}-02-01`);
+    await edit.getByLabel("Data do saldo inicial").fill(`01/02/${year}`);
     expect((await new AxeBuilder({ page }).analyze()).violations, "folha de edição").toEqual([]);
     await edit.getByRole("button", { name: "Conferir o saldo do dia novo" }).click();
     const move = page.getByRole("dialog", { name: /Mover a abertura para/ });
@@ -106,7 +106,7 @@ test("Contas: voltar da prévia mantém o rascunho; o foco volta ao Editar", asy
   await page.getByRole("button", { name: `Editar ${name}` }).click();
   await edit.getByLabel("Nome").fill(renamed);
   await edit.getByLabel("Banco ou corretora").fill("Banco novo");
-  await edit.getByLabel("Data do saldo inicial").fill("2020-02-01");
+  await edit.getByLabel("Data do saldo inicial").fill("01/02/2020");
   // O saldo gravado vira texto: o campo não parece editável enquanto a data muda.
   await expect(edit.getByLabel("Saldo inicial", { exact: true })).toHaveCount(0);
   await expect(edit).toContainText(nb("Saldo inicial atual: R$ 1.000,00 em 01/03/2020"));
@@ -116,7 +116,7 @@ test("Contas: voltar da prévia mantém o rascunho; o foco volta ao Editar", asy
     await expect(edit).toBeVisible();
     await expect(edit.getByLabel("Nome")).toHaveValue(renamed);
     await expect(edit.getByLabel("Banco ou corretora")).toHaveValue("Banco novo");
-    await expect(edit.getByLabel("Data do saldo inicial")).toHaveValue("2020-02-01");
+    await expect(edit.getByLabel("Data do saldo inicial")).toHaveValue("01/02/2020");
     await expect(continuar).toBeFocused();
   };
   await continuar.click();
@@ -138,7 +138,7 @@ test("Contas: voltar da prévia mantém o rascunho; o foco volta ao Editar", asy
   // Confirmar com o saldo corrigido: mostra o saldo resultante e fecha as duas folhas.
   await page.getByRole("button", { name: `Editar ${name}` }).click();
   await edit.getByLabel("Nome").fill(renamed);
-  await edit.getByLabel("Data do saldo inicial").fill("2020-02-01");
+  await edit.getByLabel("Data do saldo inicial").fill("01/02/2020");
   await continuar.click();
   await expect(move.getByText("Com o saldo sugerido, o saldo da conta não muda.")).toBeVisible();
   await move.getByLabel(/Saldo em/).fill("900,00");
@@ -157,7 +157,7 @@ test("Contas: saldo resultante fora do limite não aparece arredondado", async (
   await page.goto("/dinheiro/contas");
   await page.getByRole("button", { name: `Editar ${name}` }).click();
   const edit = page.getByRole("dialog", { name: `Editar ${name}` });
-  await edit.getByLabel("Data do saldo inicial").fill("2020-02-01");
+  await edit.getByLabel("Data do saldo inicial").fill("01/02/2020");
   await edit.getByRole("button", { name: "Conferir o saldo do dia novo" }).click();
   const move = page.getByRole("dialog", { name: /Mover a abertura para/ });
   await expect(move.getByLabel(/Saldo em/)).toHaveValue("1.000,00");
@@ -173,7 +173,7 @@ test("Contas: o saldo inicial atual respeita a moeda da conta", async ({ page },
   await page.goto("/dinheiro/contas");
   await page.getByRole("button", { name: `Editar ${name}` }).click();
   const edit = page.getByRole("dialog", { name: `Editar ${name}` });
-  await edit.getByLabel("Data do saldo inicial").fill("2020-02-01");
+  await edit.getByLabel("Data do saldo inicial").fill("01/02/2020");
   await expect(edit).toContainText(nb("Saldo inicial atual: US$ 1.000,00 em 01/03/2020."));
   await edit.getByRole("button", { name: "Conferir o saldo do dia novo" }).click();
   await expect(page.getByRole("dialog", { name: /Mover a abertura para/ }).getByLabel(/Saldo em/)).toHaveValue("1.000,00");
@@ -191,7 +191,7 @@ test("Contas: recuar e avançar a abertura mantêm o saldo com lançamentos no i
   await page.goto("/dinheiro/contas");
   await page.getByRole("button", { name: `Editar Abertura ${tag}` }).click();
   const edit = page.getByRole("dialog", { name: `Editar Abertura ${tag}` });
-  await edit.getByLabel("Data do saldo inicial").fill(`${year}-02-01`);
+  await edit.getByLabel("Data do saldo inicial").fill(`01/02/${year}`);
   await edit.getByRole("button", { name: "Conferir o saldo do dia novo" }).click();
   const move = page.getByRole("dialog", { name: /Mover a abertura para/ });
   await expect(move.getByLabel(/Saldo em/)).toHaveValue("800,00");
@@ -208,7 +208,7 @@ test("Contas: recuar e avançar a abertura mantêm o saldo com lançamentos no i
 
   await page.getByRole("button", { name: `Editar Abertura ${tag}` }).click();
   const again = page.getByRole("dialog", { name: `Editar Abertura ${tag}` });
-  await again.getByLabel("Data do saldo inicial").fill(`${year}-03-15`);
+  await again.getByLabel("Data do saldo inicial").fill(`15/03/${year}`);
   await again.getByRole("button", { name: "Conferir o saldo do dia novo" }).click();
   await expect(move.getByLabel(/Saldo em/)).toHaveValue("950,00");
   await expect(move).toContainText(nb(`Os 2 lançamentos de 01/02/${year} a 14/03/${year} somam +R$ 150,00. Eles passam a contar dentro do saldo de 15/03/${year} e ficam só no histórico.`));
@@ -227,7 +227,7 @@ test("Contas: reabrir a mesma data espera a prévia atual após editar o saldo",
   const edit = page.getByRole("dialog", { name: `Editar ${name}` });
   const open = async () => {
     await page.getByRole("button", { name: `Editar ${name}` }).click();
-    await edit.getByLabel("Data do saldo inicial").fill("2020-02-01");
+    await edit.getByLabel("Data do saldo inicial").fill("01/02/2020");
     await edit.getByRole("button", { name: "Conferir o saldo do dia novo" }).click();
   };
   const move = page.getByRole("dialog", { name: /Mover a abertura para/ });
@@ -272,7 +272,7 @@ plain("Contas: lançamento entre prévia e confirmação exige nova prévia", as
   await page.goto("/dinheiro/contas");
   await page.getByRole("button", { name: `Editar ${name}` }).click();
   const edit = page.getByRole("dialog", { name: `Editar ${name}` });
-  await edit.getByLabel("Data do saldo inicial").fill("2020-02-01");
+  await edit.getByLabel("Data do saldo inicial").fill("01/02/2020");
   await edit.getByRole("button", { name: "Conferir o saldo do dia novo" }).click();
   const move = page.getByRole("dialog", { name: /Mover a abertura para/ });
   await expect(move.getByLabel(/Saldo em/)).toHaveValue("1.000,00");

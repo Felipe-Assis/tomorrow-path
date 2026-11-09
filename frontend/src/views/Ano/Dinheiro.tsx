@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Icon as AppIcon, type IconName as AppIconName } from "../../app/Icons";
+import ActionLink from "../../components/ActionLink";
 import { money } from "../Dinheiro/model";
 import { useNarrow } from "../Hoje/shared";
 import { Icon } from "./icons";
@@ -123,7 +124,7 @@ export function Money({ view }: { view: YearView }) {
   let stage = <p className="ano-muted">Nenhuma saída revisada ainda.</p>;
   if (stacks.months.length) stage = narrow ? <Bars stacks={stacks} /> : <Chart stacks={stacks} />;
   return (
-    <section className="ano-panel" aria-labelledby="ano-para-onde">
+    <section className="ano-panel" aria-labelledby="ano-para-onde" data-enter="2">
       <div className="ano-section-head">
         <h2 id="ano-para-onde">Para onde foi o dinheiro</h2>
         <span className="ano-section-head__note">Saídas de {money(total)}</span>
@@ -172,7 +173,7 @@ export function MoneySupport({ view }: { view: YearView }) {
         {view.saved_cents === null
           ? <p className="support__line">Faltam dados das entradas e retiradas para calcular o guardado.</p>
           : <p className="ano-support__lead">{moneyRound(view.saved_cents)} {view.saved_cents >= 0 ? "foram para os investimentos." : "saíram dos investimentos."}</p>}
-        <Link className="support__more" to="/dinheiro/investimentos">Ver os investimentos</Link>
+        <ActionLink icon="i-dinheiro" to="/dinheiro/investimentos">Ver os investimentos</ActionLink>
       </section>
       <section className="ano-support__item" aria-labelledby="ano-mudou">
         <div className="ano-section-head"><h2 id="ano-mudou">O que mudou desde {last}</h2></div>

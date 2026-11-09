@@ -120,7 +120,7 @@ export function DayLine({ view, now, blocks, label, foot, weatherAt }: { view: T
   }, [blocks, now, wake?.getTime(), bed?.getTime(), sky.scene.rise?.text, sky.scene.set?.text]);
   const scale = [5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25];
   return (
-    <section className="stage day-line" aria-labelledby="h-dia">
+    <section className="stage day-line" aria-labelledby="h-dia" data-enter="2">
       <h2 id="h-dia" className="visually-hidden">O dia</h2>
       <div className="stage__frame day-line__frame live-sky" style={style} data-clima={sky.clima ?? "limpo"} data-phase={sky.scene.nome}>
         <SkyScene sky={sky} />

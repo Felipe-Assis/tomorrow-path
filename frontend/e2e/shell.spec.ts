@@ -69,7 +69,7 @@ for (const tema of ["light", "dark"] as const) {
       if (rota === "/salas") {
         await expect(page.getByRole("article", { name: "Reading Room" })).toBeVisible();
         await expect(page.getByRole("article", { name: "Gaming Room" })).toBeVisible();
-      } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum arquivo importado.");
+      } else if (rota === "/ajustes") await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
       // Hoje e Encerramento (2.5) e Semana (2.7) mostram o período sem tarefas, não o estado vazio genérico.
       else if (rota.startsWith("/hoje") || rota === "/semana") await expect(page.locator(".next-step"), rota).toBeVisible();
       // Telas de Dinheiro da 1.10 leem o banco do e2e, que outros testes já podem ter preenchido (contas,
@@ -241,7 +241,7 @@ test("Importação marca o Mês nas navegações de períodos, não o Dinheiro (
 });
 
 test("o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarregar (WCAG 2.1.4)", async ({ page }, info) => {
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   const atalho = page.getByRole("button", { name: "Atalho de uma tecla" });
   await expect(atalho).toHaveAttribute("aria-pressed", "true");
   // aria-keyshortcuts segue a preferência; "[" só a partir de 720 px, onde a tecla funciona.
@@ -260,7 +260,7 @@ test("o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarr
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-keys", "off");
   await page.keyboard.press("1");
-  await expect(page).toHaveURL(/\/ajustes$/);
+  await expect(page).toHaveURL(/\/ajustes\/aparencia$/);
   if (info.project.name !== "celular") await expect(page.locator(".app-nav__kbd").first()).toBeHidden();
   await expect(anunciados).toHaveCount(0);
   await page.getByRole("button", { name: "Atalho de uma tecla" }).click();
@@ -268,6 +268,14 @@ test("o atalho de uma tecla desliga em Ajustes e a escolha vale depois de recarr
   await expect(page.locator('.app-nav__list a[href="/hoje"]')).toHaveAttribute("aria-keyshortcuts", "1");
   await page.keyboard.press("1");
   await expect(page).toHaveURL(/\/hoje$/);
+});
+
+test("rotas curtas levam à primeira tela da área (decisão 74)", async ({ page }) => {
+  for (const [rota, destino] of [["/dinheiro", /\/dinheiro\/contas$/], ["/tempo", /\/tempo\/agenda$/]] as const) {
+    await page.goto(rota);
+    await expect(page).toHaveURL(destino);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
 });
 
 test("Noite escolhida vale antes do pacote JS rodar: sem piscar o Dia ao recarregar", async ({ page }) => {

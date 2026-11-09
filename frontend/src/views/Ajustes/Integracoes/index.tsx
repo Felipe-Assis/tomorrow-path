@@ -30,15 +30,15 @@ export default function Integracoes({ settings }: { settings: Settings }) {
       </section>)}
     </div>
     {settings.integrations.map(item => {
-      if (item.name === "google") return <article id="integration-google" key={item.name} className="ajustes__integration"><h3>Google Agenda</h3><p>Só leitura · agendas escolhidas em Ajustes</p><a className="button button--secondary" href="#google">Ver a conexão com o Google</a></article>;
+      if (item.name === "google") return <article id="integration-google" key={item.name} className="ajustes__integration"><h3>Google Agenda</h3><p>Só leitura · agendas escolhidas em Ajustes</p><ButtonLink to="/ajustes/google">Ver a conexão com o Google</ButtonLink></article>;
       if (item.name === "weather") return <Clima key={item.name} />;
       if (item.name === "pluggy") return <PluggyCard key={item.name} />;
       if (["tiingo", "ptax", "alpha_vantage", "sgs_cdi", "sgs_ipca", "coingecko", "lastfm"].includes(item.name)) return null;
-      if (item.name === "okx") return <article id="integration-okx" key={item.name} className="ajustes__integration" aria-labelledby="title-okx"><h3 id="title-okx">OKX</h3><p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{item.status === "ok" ? "Leitura concluída" : item.last_success_at ? "Leitura atrasada" : "Nenhum arquivo importado"}</p><p>Histórico por arquivo CSV · API só de leitura</p><p className="muted">{lastRead(item.last_success_at)}</p><ButtonLink to="/dinheiro/importar?origem=okx">Importar um arquivo da OKX</ButtonLink><ButtonLink to="#okx">Conectar e atualizar a OKX</ButtonLink></article>;
-      if (item.name === "mcp") return <article id="integration-mcp" key={item.name} className="ajustes__integration" aria-labelledby="title-mcp"><h3 id="title-mcp">Claude (MCP)</h3><p className="ajustes__state"><Icon name="i-ajustes" />{settings.mcp_enabled ? "Ligado" : "Desligado"}</p><a className="button button--secondary" href="#mcp">Ver o acesso do Claude</a></article>;
+      if (item.name === "okx") return <article id="integration-okx" key={item.name} className="ajustes__integration" aria-labelledby="title-okx"><h3 id="title-okx">OKX</h3><p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{item.status === "ok" ? "Leitura concluída" : item.last_success_at ? "Leitura atrasada" : "Nenhum arquivo importado"}</p><p>Histórico por arquivo CSV · API só de leitura</p><p className="muted">{lastRead(item.last_success_at)}</p><ButtonLink to="/dinheiro/importar?origem=okx">Importar um arquivo da OKX</ButtonLink><ButtonLink to="/ajustes/okx">Conectar e atualizar a OKX</ButtonLink></article>;
+      if (item.name === "mcp") return <article id="integration-mcp" key={item.name} className="ajustes__integration" aria-labelledby="title-mcp"><h3 id="title-mcp">Claude (MCP)</h3><p className="ajustes__state"><Icon name="i-ajustes" />{settings.mcp_enabled ? "Ligado" : "Desligado"}</p><ButtonLink to="/ajustes/mcp">Ver o acesso do Claude</ButtonLink></article>;
 
       const status = item.status === "ok" ? "Leitura concluída" : item.status === "atrasada" ? "Leitura atrasada" : item.status === "precisa_entrar" ? "Entre de novo para atualizar" : item.status === "erro" ? "Não foi possível atualizar" : "Nenhum arquivo importado";
-      if (item.name === "quotes") return <article id="integration-quotes" key={item.name} className="ajustes__integration"><h3>Cotações</h3><p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{item.status === "desligada" ? "Desligada" : status}</p><p className="muted">{lastRead(item.last_success_at)}</p><a className="button button--secondary" href="#cotacoes">Ver as cotações</a></article>;
+      if (item.name === "quotes") return <article id="integration-quotes" key={item.name} className="ajustes__integration"><h3>Cotações</h3><p className="ajustes__state"><Icon name={item.status === "erro" || item.status === "atrasada" ? "i-erro" : "i-ajustes"} />{item.status === "desligada" ? "Desligada" : status}</p><p className="muted">{lastRead(item.last_success_at)}</p><ButtonLink to="/ajustes/cotacoes">Ver as cotações</ButtonLink></article>;
       const future = !["b3", "inter", "okx", "band"].includes(item.name);
       return <article id={`integration-${item.name}`} key={item.name} className="ajustes__integration" aria-labelledby={`title-${item.name}`}>
         <h3 id={`title-${item.name}`}>{integrationName(item.name)}</h3>
@@ -47,7 +47,7 @@ export default function Integracoes({ settings }: { settings: Settings }) {
         {!future && item.name !== "band" && <p>{item.position_as_of ? `Posição de ${date(item.position_as_of)}` : "Posição sem dado"}</p>}
         <p className="muted">{lastRead(item.last_success_at)}</p>
         {item.name === "band" && <p>Por arquivo do Gadgetbridge</p>}
-        {item.name === "band" && <ButtonLink to="/ajustes#pulseira">Configurar a pulseira</ButtonLink>}
+        {item.name === "band" && <ButtonLink to="/ajustes/pulseira">Configurar a pulseira</ButtonLink>}
         {!future && item.name !== "band" && <ButtonLink to={`/dinheiro/importar?origem=${item.name === "inter" ? "drivewealth" : item.name}`}>Importar um arquivo {item.name === "inter" ? "do Inter" : item.name === "b3" ? "da B3" : "da OKX"}</ButtonLink>}
       </article>;
     })}

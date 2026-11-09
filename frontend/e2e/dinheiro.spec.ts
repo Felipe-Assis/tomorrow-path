@@ -448,7 +448,7 @@ test("importar: banco vai para Mês › Importação, B3 com prévia, mês confi
   await expect(bank.getByRole("link", { name: "Importar extrato ou fatura do mês" })).toHaveAttribute("href", /^\/mes\/\d{4}-\d{2}\/importacao$/);
   await expect(bank.getByRole("button")).toHaveCount(0);
   await page.getByRole("radio", { name: /Relatório da B3/ }).check();
-  await page.getByLabel("Mês do relatório").fill("2026-10");
+  await page.getByLabel("Mês do relatório").fill("10/2026");
   await page.getByLabel("Arquivo do relatório").setInputFiles({ name: "relatorio.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("planilha fictícia") });
   await page.getByRole("button", { name: "Ver a prévia" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 posições e 2 movimentos lidos no relatório.");
@@ -497,7 +497,7 @@ for (const theme of ["light", "dark"] as const) {
         ],
       } }));
       await page.goto("/dinheiro/importar");
-      await page.getByLabel("Mês do relatório").fill("2025-09");
+      await page.getByLabel("Mês do relatório").fill("09/2025");
       await page.getByLabel("Arquivo do relatório").setInputFiles({ name: "anual.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("planilha sintética") });
       await page.getByRole("button", { name: "Ver a prévia" }).click();
       const confirm = page.getByRole("button", { name: `Substituir ${report.period}`, exact: true });

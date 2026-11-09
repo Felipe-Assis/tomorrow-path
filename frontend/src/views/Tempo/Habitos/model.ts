@@ -51,6 +51,13 @@ export function civilToday(now: Date = new Date()): string {
     .format(now);
 }
 
+/** "A lista é de hoje às 14:30." ou, com a aba aberta desde outro dia, "A lista é de 24/10 às 14:30." */
+export function staleListText(updatedAt: Date, now: Date = new Date()): string {
+  const day = civilToday(updatedAt);
+  const time = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(updatedAt);
+  return `A lista é de ${day === civilToday(now) ? "hoje" : shortDate(day)} às ${time}.`;
+}
+
 /**
  * Manchete (02 §6.2 regra 5): o nome do hábito, não a contagem; contagem só a partir de quatro.
  * "Hoje teve" não flexiona: o gênero do nome que a pessoa escolheu não é conhecido.

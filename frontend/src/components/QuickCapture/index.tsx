@@ -6,7 +6,11 @@ import { ApiError, request } from "../../api/client";
 import type { components } from "../../api/types";
 import { useSettings } from "../../api/settings";
 import { readKeysOn } from "../../app/theme";
+import { Icon } from "../../app/Icons";
 import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
+import { todayKey } from "../../views/Hoje/api";
+import type { TodayView } from "../../views/Hoje/model";
+import { fitLine } from "./fit";
 import { enteredPrefix, lineError, pastedLines, saveLabel, toItems, type PastedTask } from "./lines";
 import PastedList from "./PastedList";
 import "./QuickCapture.css";
@@ -60,6 +64,14 @@ export default function QuickCapture() {
   const keysOn = useKeysOn();
   const busy = mutation.isPending || progress !== null;
   const ready = items?.filter((item) => !lineError(item.title)) ?? [];
+  // Mesma chave do Hoje: aproveita o que a tela já buscou. Guardar invalida ["ritual"], então a Sobra
+  // volta atualizada. Erro, outro dia ou dia sem janela: a linha some e a captura segue igual.
+  const today = useQuery({
+    queryKey: todayKey, queryFn: () => request<TodayView>("/api/rituals/today"),
+    enabled: opened && when === "Hoje", staleTime: 5 * 60_000, retry: false,
+  });
+  const saldo = !today.isError && today.data?.date === plannedDate("Hoje") ? today.data.capacity?.saldo_min : null;
+  const fit = when === "Hoje" && estimate !== null ? fitLine(saldo, estimate * (items ? ready.length : 1)) : null;
 
   useEffect(() => {
     if (items === null && focusSingle.current) input.current?.focus();
@@ -251,6 +263,7 @@ export default function QuickCapture() {
                 {([{ value: 15, label: "15 min" }, { value: 30, label: "30 min" }, { value: 60, label: "1 h" }, { value: null, label: "Não sei" }]).map(({ value, label }) =>
                   <Button key={label} aria-pressed={estimate === value} onClick={() => setEstimate(value)}>{label}</Button>)}
               </div>
+              <p className="muted quick-capture__fit" aria-live="polite">{fit && <><Icon name={fit.fits ? "i-concluido" : "i-atencao"} />{fit.text}</>}</p>
             </fieldset>
           </fieldset>
           {batchError && <p role="alert" ref={alert} tabIndex={-1}>{batchError}</p>}

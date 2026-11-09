@@ -20,7 +20,7 @@ import { goalRoom, moneyPill, roomSource, timePill } from "./pills";
 import Path from "./Path";
 import Sheet, { closeSheet } from "./Sheet";
 import {
-  adjustment, amountText, civilToday, count, daysBetween, detailHeadline, hours, money, shortDate, unitWord,
+  adjustment, amountText, civilToday, count, daysBetween, detailHeadline, hours, money, shortDate, unitWord, weeksText,
   weeklyMinutes, weeklyProgress, milestoneReached, type Goal, type GoalFit,
 } from "./model";
 import "./Kit.css";
@@ -161,7 +161,7 @@ function GoalDetailView({ id }: { id: number }) {
     next = {
       title: `Faltam ${gap} por semana para todas as metas`,
       meta: suggestion
-        ? `Tirar ${gap} de ${suggestion.goal.title} resolve.${suggestion.weeksAfter ? ` A meta leva ${suggestion.weeksAfter} semanas em vez de ${suggestion.weeksBefore}.` : ""}`
+        ? `Tirar ${gap} de ${suggestion.goal.title} resolve.${suggestion.weeksAfter ? ` A meta leva ${weeksText(suggestion.weeksAfter)} em vez de ${suggestion.weeksBefore}.` : ""}`
         : "Diminua as horas de uma meta ou pause uma delas.",
       actions: suggestion
         ? <Button variant="primary" disabled={change.isPending} onClick={() => {
@@ -382,7 +382,7 @@ function Progress({ open, goal, onClose }: { open: boolean; goal: Goal; onClose:
   return (
     <Sheet open={open} title="Registrar o progresso" onClose={() => { session.current += 1; onClose(); setValue(""); setInvalid(false); if (!save.isPending) save.reset(); }} busy={save.isPending} onSubmit={() => {
       const parsed = parseNumber(value, goal.unit);
-      if (!parsed || Number(parsed) > Number(goal.target)) { setInvalid(true); return; }
+      if (!parsed) { setInvalid(true); return; }
       save.mutate({ amount: parsed, session: session.current });
     }}>
       <div className="field">
@@ -390,7 +390,7 @@ function Progress({ open, goal, onClose }: { open: boolean; goal: Goal; onClose:
         <input id={`progress-${goal.id}`} className="field__control" inputMode="decimal" value={value} autoComplete="off" readOnly={save.isPending}
           aria-invalid={invalid || undefined} aria-describedby={invalid ? `progress-${goal.id}-erro` : undefined}
           onChange={(event) => { setValue(event.target.value); setInvalid(false); }} />
-        {invalid && <p className="field__error" id={`progress-${goal.id}-erro`}><Icon name="i-erro" />Escreva um número até {amountText(goal.target, goal.unit)}.</p>}
+        {invalid && <p className="field__error" id={`progress-${goal.id}-erro`}><Icon name="i-erro" />{goal.unit === "BRL" ? "Escreva um valor, como 1.400,50." : "Escreva um número, como 12 ou 1,5."}</p>}
       </div>
       {save.isError && <p className="notice notice--attention" role="alert">Não foi possível registrar. Tente de novo.</p>}
       <div className="sheet__actions">

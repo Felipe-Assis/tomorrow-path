@@ -16,6 +16,17 @@ describe("limites da persistência móvel", () => {
     expect(view.habits[0].name).toBe("Água");
   });
 
+  it("guarda se o evento é de dia inteiro; snapshot antigo sem o campo vale como horário", () => {
+    const view = projectToday({
+      date: "2026-10-29", tasks: [], habits: [],
+      events: [
+        { title: "Feriado", start: "2026-10-29T00:00:00-03:00", end: null, transparent: true, all_day: true },
+        { title: "Caminhar", start: "2026-10-29T10:00:00-03:00", end: null, transparent: false },
+      ],
+    }, "2026-10-29T10:40:00Z");
+    expect(view.events.map(e => e.all_day)).toEqual([true, false]);
+  });
+
   it("recusa resposta que não seja Hoje e não inventa data de leitura", () => {
     expect(() => projectToday({ code: "not_owner" }, "2026-10-29T10:40:00Z")).toThrow();
   });

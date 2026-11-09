@@ -3,7 +3,7 @@
 // Sem camada Agenda até existir o dado; nem o Google Agenda conectado alimenta a visão do ano (decisão 47).
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Link } from "react-router-dom";
+import ActionLink from "../../components/ActionLink";
 import Button from "../../components/Button";
 import { money } from "../Dinheiro/model";
 import { Icon, type IconName } from "./icons";
@@ -67,7 +67,7 @@ export function Days({ view }: { view: YearView }) {
     setFound(day ? dayText(day, view.today) : null);
   }
   return (
-    <section className="ano-panel ano-heat" data-layer={layer} aria-labelledby="ano-dias">
+    <section className="ano-panel ano-heat" data-layer={layer} aria-labelledby="ano-dias" data-enter="2">
       <div className="ano-section-head">
         <h2 id="ano-dias">Os dias de {view.year}</h2>
         <span className="ano-section-head__note">Uma célula por dia</span>
@@ -137,7 +137,7 @@ export function DaysSupport({ view }: { view: YearView }) {
       <div className="ano-section-head"><h2 id="ano-mes-agora">{capital(name)} {open ? "até agora" : "fechado"}</h2></div>
       <p className="ano-support__lead">Saídas de {money(current.saidas_cents)}</p>
       {view.fixed_day && <p className="ano-muted">O dia {view.fixed_day.day} reúne {money(view.fixed_day.amount_cents)} de contas fixas.</p>}
-      <Link className="support__more" to={`/mes/${current.month}`}>Abrir o calendário de {name}</Link>
+      <ActionLink icon="i-mes" to={`/mes/${current.month}`}>Abrir o calendário de {name}</ActionLink>
     </section>
   );
 }

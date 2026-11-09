@@ -245,10 +245,11 @@ test("Dinheiro: para onde foi o dinheiro, guardado e o que mudou desde 2025", as
 test("guardado sem histórico suficiente explica os dados que faltam", async ({ page }, info) => {
   await mockYear(page, { ...ANO, saved_cents: null });
   await page.goto("/ano/2026");
-  const saved = page.locator(".ano-fact").filter({ hasText: "Guardado em 2026" });
-  await expect(saved).toContainText("sem dado");
-  await expect(saved).toContainText("faltam dados das entradas e retiradas");
-  await expect(saved).not.toContainText(/posição|R\$ 0/);
+  // Sem dado, o tile sai da fileira; a explicação fica no apoio da visão Dinheiro.
+  const numbers = page.locator("section[aria-labelledby=ano-numeros]");
+  await expect(numbers.locator(".ano-fact", { hasText: "Livros lidos" })).toBeVisible();
+  await expect(numbers.locator(".ano-fact").filter({ hasText: "Guardado em 2026" })).toHaveCount(0);
+  await expect(numbers).not.toContainText(/sem dado|R\$ 0\b/);
   await page.getByRole("navigation", { name: "Visão do ano" }).getByRole("link", { name: "Dinheiro", exact: true }).click();
   const support = page.locator("section[aria-labelledby=ano-guardado]");
   await expect(support).toContainText("Faltam dados das entradas e retiradas para calcular o guardado.");
@@ -354,6 +355,10 @@ test("ano inválido mostra a página inexistente", async ({ page }) => {
 test("banco descartável: o ano vazio abre sem número fictício", async ({ page }) => {
   await page.goto("/ano/2026");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Faltam \d+ dias para o fim de 2026\.|2026 terminou\.)$/);
-  await expect(page.locator(".ano-fact__none").first()).toHaveText("sem dado");
+  // Fato sem dado não vira tile; meses fechados e revisões da semana têm dado mesmo em 0.
+  const numbers = page.locator("section[aria-labelledby=ano-numeros]");
+  await expect(numbers).not.toContainText("sem dado");
+  await expect(numbers.locator(".ano-fact", { hasText: "Meses fechados" })).toContainText("0");
+  await expect(numbers.locator(".ano-fact", { hasText: "Revisões da semana" })).toContainText("0");
   await expect(page.getByText("Nenhuma meta ativa.")).toBeVisible();
 });

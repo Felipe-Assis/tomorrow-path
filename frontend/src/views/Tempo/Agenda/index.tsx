@@ -11,12 +11,14 @@ import { GoogleFreshness } from "../../Ajustes/Google";
 import "./Agenda.css";
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+// Só dia que existe no calendário: Date.parse aceitaria 2026-02-30 e o backend recusaria o pedido.
+const isRealDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
 const time = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 
 export default function Agenda() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("data") ?? "";
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(Date.parse(requested)) ? requested : today();
+  const date = isRealDay(requested) ? requested : today();
   const next = new Date(`${date}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 1);
   const end = next.toISOString().slice(0, 10);
   const cache = useQueryClient();

@@ -68,7 +68,13 @@ export function dayLong(iso: string): string {
 const isCurrent = (view: WeekView) => view.week_start === view.current_week;
 
 export function headline(view: WeekView): string {
-  const done = view.sheet.done_count;
+  const { sheet } = view;
+  // Semana sem nada planejado, feito ou de hábito (o primeiro uso, por exemplo): "nenhuma tarefa
+  // feita" soaria como cobrança.
+  if (!sheet.planned_count && !sheet.planned_min && !sheet.done_count && !sheet.habits.length && !sheet.over_limit.length) {
+    return view.week_start < view.current_week ? "A semana ficou em branco." : "A semana ainda está em branco.";
+  }
+  const done = sheet.done_count;
   const when = isCurrent(view) ? "até agora" : "na semana";
   const first = done === 0 ? `Nenhuma tarefa feita ${when}.` : `${done} ${done === 1 ? "tarefa feita" : "tarefas feitas"} ${when}.`;
   const over = view.sheet.over_limit.map((item) => item.category);

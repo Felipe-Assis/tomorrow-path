@@ -10,6 +10,26 @@
   font-size: var(--step--1);
 }
 
+/* --- ilustração: moldura do palco (.stage__frame) e recorte da faixa do mês (.month-banner) ----- */
+.start-art {
+  position: relative;
+  height: 168px;
+  max-width: 48rem;
+  overflow: hidden;
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.start-art__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+  filter: brightness(var(--arte-brilho));
+}
+
 /* --- passos ------------------------------------------------------------------------------------ */
 .start-steps { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; max-width: 48rem; }
 .start-step {
@@ -90,6 +110,7 @@
 .routine-batch__counts { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 719px) {
+  .start-art { height: 120px; }
   .start-step { grid-template-columns: minmax(0, 1fr); padding: var(--space-3); }
   .start-step__actions .button { flex: 1 1 100%; }
   .routine-row { grid-template-columns: minmax(0, 1fr) auto; }

@@ -6,6 +6,8 @@ import { ApiError, patchJson } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
 import { monthLabel, parseMonth } from "../../../app/month";
 import Button from "../../../components/Button";
+import FormInput from "../../../components/FormInput";
+import { parseMonthInput } from "../../../components/FormInput/parse";
 import { useRefreshMonth } from "../../Mes/api";
 import { money } from "../model";
 import { FieldError, Sheet, SheetActions } from "../shared";
@@ -76,17 +78,17 @@ function PurchaseSheet({ purchase, onClose, saved }: { purchase: Purchase; onClo
     <label className="field__label" htmlFor={`purchase-${key}`}>{label}</label>{control}
     {hint && <p className="field__hint">{hint}</p>}<FieldError id={`purchase-${key}-error`} message={errors[key]} />
   </div>;
-  const firstMonth = parseMonth(form.firstMonth);
+  const firstMonth = parseMonth(parseMonthInput(form.firstMonth) ?? "");
   const first = firstMonth ? monthLabel(firstMonth).full : "";
   return <Sheet title={`Editar ${purchase.description}`} onClose={onClose} busy={busy}>
     {(close) => <form onSubmit={(event) => void submit(event, close)} noValidate aria-busy={busy}>
       {field("description", "Descrição", <input {...describe("description")} className="field__control" autoComplete="off" value={form.description} onChange={(event) => set("description")(event.target.value)} />)}
-      {field("purchasedOn", "Data da compra", <input {...describe("purchasedOn")} className="field__control" type="date" value={form.purchasedOn} onChange={(event) => set("purchasedOn")(event.target.value)} />)}
+      <FormInput id="purchase-purchasedOn" label="Data da compra" kind="date" value={form.purchasedOn} onChange={set("purchasedOn")} error={errors.purchasedOn} optional />
       {field("count", "Número de parcelas", <input {...describe("count")} className="field__control" inputMode="numeric" autoComplete="off" value={form.count} onChange={(event) => set("count")(event.target.value)} />)}
       {field("total", "Valor total", <input {...describe("total")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.total} onChange={(event) => set("total")(event.target.value)} />,
         "Com o total, as parcelas que faltam são recalculadas.")}
-      {field("firstMonth", "Mês da primeira parcela", <input {...describe("firstMonth")} className="field__control" type="month" value={form.firstMonth} onChange={(event) => set("firstMonth")(event.target.value)} />,
-        first ? `As parcelas previstas contam a partir de ${first}.` : undefined)}
+      <FormInput id="purchase-firstMonth" label="Mês da primeira parcela" kind="month" value={form.firstMonth} onChange={set("firstMonth")} error={errors.firstMonth} optional
+        note={first ? `As parcelas previstas contam a partir de ${first}.` : undefined} />
       {field("quality", "Valor das parcelas", <select {...describe("quality")} className="field__control" value={form.quality} onChange={(event) => set("quality")(event.target.value)}>
         <option value="informado">Informado na fatura</option><option value="estimado">Estimado</option>
       </select>)}

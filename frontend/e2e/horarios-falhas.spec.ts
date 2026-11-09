@@ -28,7 +28,7 @@ test("erro ao carregar o registro permite tentar de novo com foco", async ({ pag
     ? route.fulfill({ status: 503, json: { code: "unavailable", message: "Tente de novo." } })
     : route.fulfill({ json: { date: "2026-10-24", window: null, sleep_enabled: true, night: null, margin_pct: 30, margin_offer: false, capacity: null, calendar_coverage: false } }));
   await page.route("**/api/time/sleep?*", route => route.fulfill({ json: [] }));
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
   fails = false;
@@ -46,7 +46,7 @@ test("foco após tentar de novo não depende do quadro de animação", async ({ 
     ? route.fulfill({ status: 503, json: { code: "unavailable", message: "Tente de novo." } })
     : route.fulfill({ json: { date: "2026-10-24", window: null, sleep_enabled: true, night: null, margin_pct: 30, margin_offer: false, capacity: null, calendar_coverage: false } }));
   await page.route("**/api/time/sleep?*", route => route.fulfill({ json: [] }));
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
   fails = false;
@@ -62,7 +62,7 @@ test("tentativa que falha não leva o foco na recuperação automática seguinte
     ? route.fulfill({ status: 503, json: { code: "unavailable", message: "Tente de novo." } })
     : route.fulfill({ json: { date: "2026-10-24", window: null, sleep_enabled: true, night: null, margin_pct: 30, margin_offer: false, capacity: null, calendar_coverage: false } }));
   await page.route("**/api/time/sleep?*", route => route.fulfill({ json: [] }));
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
   const failedAttempt = page.waitForResponse(response => response.url().endsWith("/api/rituals/today"));
@@ -89,7 +89,7 @@ test("tentativa abandonada não leva o foco quando termina", async ({ page }) =>
     await route.fulfill({ json: { date: "2026-10-24", window: null, sleep_enabled: true, night: null, margin_pct: 30, margin_offer: false, capacity: null, calendar_coverage: false } });
   });
   await page.route("**/api/time/sleep?*", route => route.fulfill({ json: [] }));
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await expect(section.getByRole("alert")).toContainText("Não foi possível carregar");
   fails = false;
@@ -101,7 +101,7 @@ test("tentativa abandonada não leva o foco quando termina", async ({ page }) =>
 });
 
 test("validação preserva campos e conflito exige recarregar", async ({ page }) => {
-  await page.goto("/ajustes#horarios");
+  await page.goto("/ajustes/horarios");
   const section = page.getByRole("region", { name: "Horários", exact: true });
   await section.getByRole("button", { name: "Janela de sono" }).click();
   await section.getByRole("button", { name: "Salvar horários", exact: true }).click();

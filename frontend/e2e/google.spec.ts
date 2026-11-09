@@ -27,7 +27,7 @@ for (const reverse of [false, true]) {
       });
     }
     for (const [name, path] of [
-      ["agenda", "/tempo/agenda?data=2026-10-29"], ["ajustes", "/ajustes#google"],
+      ["agenda", "/tempo/agenda?data=2026-10-29"], ["ajustes", "/ajustes/google"],
       ["hoje", "/hoje"], ["semana", "/semana?inicio=2026-10-26"],
     ]) {
       await page.goto(path);
@@ -67,7 +67,7 @@ test("Google conserva os campos quando o cofre falha e permite tentar de novo", 
     configured = true;
     return route.fulfill({ json: status() });
   });
-  await page.goto("/ajustes#google");
+  await page.goto("/ajustes/google");
   const section = page.getByRole("region", { name: "Google Agenda", exact: true });
   const id = section.getByLabel("Client ID", { exact: true });
   const secret = section.getByLabel("Client Secret", { exact: true });
@@ -87,11 +87,12 @@ test("Google conserva os campos quando o cofre falha e permite tentar de novo", 
 for (const connected of [false, true]) {
   test(`Google usa folha no celular no diálogo de ${connected ? "desconexão" : "permissão"}`, async ({ page }, info) => {
     await page.route("**/api/time/calendar/status", route => route.fulfill({ json: { configured: true, connected, status: connected ? "ok" : "desligada", last_success_at: null, list_allowed: true, calendars: [] } }));
-    await page.goto("/ajustes#google");
+    await page.goto("/ajustes/google");
     const name = connected ? "Desconectar o Google" : "Conectar o Google Agenda";
     const opener = page.getByRole("button", { name, exact: true });
     for (const theme of ["light", "dark"]) {
-      await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme === "light" ? "Dia" : "Noite", exact: true }).click();
+      // O tema mora em Ajustes › Aparência; aqui só o atributo muda, como nos outros testes do Google.
+      await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
       await opener.click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       const dialog = page.getByRole("dialog");
@@ -143,7 +144,7 @@ for (const [code, message] of [
     await expect(page.getByText(message, { exact: false })).toBeVisible();
     if (code !== "unavailable") await expect(page.getByText("Sem conexão com o Google", { exact: false })).toHaveCount(0);
     if (code === "not_found") await page.getByRole("link", { name: "Tirar da lista" }).click();
-    else await page.goto("/ajustes#google");
+    else await page.goto("/ajustes/google");
     const section = page.getByRole("region", { name: "Google Agenda", exact: true });
     await expect(section.getByText(message, { exact: false })).toBeVisible();
     if (code === "not_found") {
@@ -163,7 +164,7 @@ test("Google abre pelos Ajustes, guarda credenciais sem mostrá-las e explica a 
     await route.fulfill({ json: { configured, connected: false, status: "desligada", last_success_at: null, list_allowed: false, calendars: [] } });
   });
   await page.goto("/ajustes");
-  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Google", exact: true }).click();
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Google Agenda", exact: true }).click();
   const section = page.getByRole("region", { name: "Google Agenda", exact: true });
   await expect(section.getByText(/Crie o projeto/)).toBeVisible();
   await section.getByLabel("Client ID", { exact: true }).fill("fake-client");
@@ -177,7 +178,7 @@ test("Google abre pelos Ajustes, guarda credenciais sem mostrá-las e explica a 
   await dialog.getByRole("button", { name: "Deixar para depois" }).click();
   expect(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).not.toContain("fake-secret");
   for (const theme of ["Dia", "Noite"]) {
-    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme === "Noite" ? "dark" : "light");
     const violations = (await new AxeBuilder({ page }).include("#google").analyze()).violations;
     expect(violations.filter(v => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
     await section.screenshot({ path: info.outputPath(`google-${theme}.png`) });

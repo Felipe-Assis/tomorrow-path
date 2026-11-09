@@ -795,6 +795,26 @@ export interface paths {
         patch: operations["update_purchase_api_money_installment_purchases__purchase_id__patch"];
         trace?: never;
     };
+    "/api/money/free-today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Free Today
+         * @description Livre de verdade de hoje; nulo sem conta corrente em real (o Hoje traz o mesmo campo).
+         */
+        get: operations["get_free_today_api_money_free_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/money/limits": {
         parameters: {
             query?: never;
@@ -4497,6 +4517,23 @@ export interface components {
             /** Saidas Pendentes Cents */
             saidas_pendentes_cents: number;
         };
+        /** FreeToday */
+        FreeToday: {
+            /** Free Cents */
+            free_cents: number;
+            /** Per Day Cents */
+            per_day_cents: number | null;
+            /** Days Left */
+            days_left: number;
+            /** Until Day */
+            until_day: number;
+            /** Accounts Cents */
+            accounts_cents: number;
+            /** Invoices Cents */
+            invoices_cents: number;
+            /** Installments Cents */
+            installments_cents: number;
+        };
         /** FxQuote */
         FxQuote: {
             /** Rate */
@@ -8063,6 +8100,7 @@ export interface components {
             habits?: components["schemas"]["TodayHabit"][];
             /** Upload Destinations */
             upload_destinations?: components["schemas"]["UploadDestination"][];
+            free_today?: components["schemas"]["FreeToday"] | null;
         };
         /** Totals */
         Totals: {
@@ -14054,6 +14092,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_free_today_api_money_free_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeToday"] | null;
                 };
             };
             /** @description Bad Request */

@@ -21,13 +21,18 @@ const UNITS: Record<Unit, [string, string]> = {
 const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 
-/** "2 h", "1 h 30", "0 h": a forma do Hoje (02-voz-e-tom, "Números do dia"). */
+/** "2 h", "1 h 30", "0 h": a forma do Hoje (02-voz-e-tom, "Números do dia"); arredonda os minutos. */
 export function hours(minutes: number): string {
   const total = Math.round(minutes);
   const h = Math.floor(total / 60);
   const m = total % 60;
   if (h === 0 && m > 0) return `${m} min`;
   return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
+}
+
+/** "1 semana", "5 semanas". */
+export function weeksText(weeks: number): string {
+  return `${weeks} ${weeks === 1 ? "semana" : "semanas"}`;
 }
 
 /** Centavos inteiros; os centavos só aparecem quando existem ("R$ 38.400", "R$ 2.529,65"). */
@@ -209,7 +214,8 @@ export function detailHeadline(goal: {
   const word = unitWord(goal.unit, remaining);
   const what = `${amountText(goal.remaining, goal.unit)}${word ? ` ${word}` : ""}`;
   if (goal.status === "pausada") return `Meta pausada, faltam ${what}.`;
-  const span = goal.weeksLeft !== null ? ` em ${goal.weeksLeft} semanas` : "";
+  // Com prazo de 0 semanas (vence nesta semana ou já passou), "em 0 semanas" soaria estranho.
+  const span = goal.weeksLeft === null ? "" : goal.weeksLeft === 0 ? " nesta semana" : ` em ${weeksText(goal.weeksLeft)}`;
   if (goal.status === "no_ritmo" || goal.status === "a_frente") return `Faltam ${what}${span}, e você está no ritmo.`;
   if (goal.status === "atras_do_ritmo") return `Faltam ${what}${span}, ${goal.behind} atrás do ritmo.`;
   if (goal.status === "sem_ritmo") return `Faltam ${what}, sem prazo.`;

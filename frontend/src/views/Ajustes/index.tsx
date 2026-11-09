@@ -1,66 +1,50 @@
-import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import { aiSettingsKey, type AISettings } from "../../api/ai";
 import { useSettings } from "../../api/settings";
+import { Icon } from "../../app/Icons";
 import Button from "../../components/Button";
-import PageHeader from "../../components/PageHeader";
 import ErrorState from "../../components/ErrorState";
-import Geral from "./Geral";
-import Google from "./Google";
-import Integracoes, { date, integrationName } from "./Integracoes";
-import Backup from "./Backup";
-import Exportar from "./Exportar";
-import Sobre from "./Sobre";
-import Horarios from "./Horarios";
-import Pluggy from "./Pluggy";
-import Okx from "./Okx";
-import Cotacoes from "./Cotacoes";
-import LastFm from "./LastFm";
-
-import Pulseira from "./Pulseira";
-import Mcp from "./Mcp";
-import RevisaoAgendada from "./RevisaoAgendada";
-import SugestaoCategoria from "./SugestaoCategoria";
-import Ia from "./Ia";
-import Importacao from "./Importacao";
+import PageHeader from "../../components/PageHeader";
 import StartLink from "../Comecar/StartLink";
+import { grupos, sectionForHash } from "./secoes";
 import "./Ajustes.css";
 
 export default function Ajustes() {
+  const { hash, search } = useLocation();
   const query = useSettings();
+  const client = useQueryClient();
+  // Links antigos (/ajustes#horarios, o retorno do OAuth do Google) seguem para a subpágina.
+  const target = sectionForHash(hash);
+  if (target) return <Navigate to={{ pathname: `/ajustes/${target}`, search }} replace />;
   const settings = query.data;
-  const sources = settings?.integrations.filter(item => item.name !== "weather");
-  const failed = sources?.find(item => ["erro", "atrasada", "precisa_entrar"].includes(item.status));
-  const hasRead = sources?.some(item => item.last_success_at);
-  const title = failed ? `${integrationName(failed.name)} ${failed.last_success_at ? `não atualiza desde ${date(failed.last_success_at)}` : "ainda não foi lida"}.` : hasRead ? "Suas fontes estão reunidas aqui." : "Nenhum arquivo importado.";
-  const updated = sources?.filter(item => item.status === "ok" && item.last_success_at)
-    .map(item => `${integrationName(item.name)}: leitura concluída em ${date(item.last_success_at!)}.`).join(" · ");
-  const subtitle = failed ? updated || "Importe um arquivo atualizado em Importação." : !hasRead ? "Importe um arquivo da B3, do Inter ou da OKX em Importação." : undefined;
-  useEffect(() => { document.title = `${settings ? title : "Ajustes"} · TomorrowPath`; }, [settings, title]);
-  if (!settings) return <><PageHeader title="Ajustes" />{query.isError ? <ErrorState title="Não foi possível carregar os ajustes" onRetry={() => void query.refetch()}>Tente de novo para ler as preferências salvas no PC.</ErrorState> : <p role="status">Carregando ajustes…</p>}</>;
+  // Só lê o cache: o estado da IA aparece se a tela da IA já o buscou nesta sessão.
+  const ai = client.getQueryData<AISettings>(aiSettingsKey);
   return <>
-    <PageHeader kicker="Ajustes" title={title} sub={subtitle} long />
+    <PageHeader title="Ajustes" />
     <StartLink />
-    {query.isError && <ErrorState title="Os ajustes podem estar desatualizados" onRetry={() => void query.refetch()}>A última leitura continua na tela. Atualize antes de fazer outra mudança.</ErrorState>}
-    <div className="ajustes">
-      <nav className="ajustes__toc" aria-label="Seções de Ajustes"><a href="#integracoes">Integrações</a><a href="#google">Google</a><a href="#pluggy">Meu Pluggy</a><a href="#okx">OKX</a><a href="#cotacoes">Cotações</a><a href="#lastfm">Last.fm</a><a href="#mcp">Claude (MCP)</a><a href="#revisao-agendada">Revisão agendada</a><a href="#sugestao-categoria">Sugestão de categoria</a><a href="#ia">IA (OpenAI)</a><a href="#importacao">Importação de planilhas</a><a href="#horarios">Horários</a><a href="#pulseira">Pulseira</a><a href="#geral">Aparência</a><a href="#backup">Backup</a><a href="#exportar">Exportar</a><a href="#sobre">Sobre</a></nav>
-      <div className="ajustes__groups">
-        <Integracoes settings={settings} />
-        <Google />
-        <Pluggy />
-        <Okx />
-        <Cotacoes />
-        <LastFm />
-
-        <Mcp settings={settings} />
-        <RevisaoAgendada />
-        <SugestaoCategoria />
-        <Ia />
-        <Importacao />
-        <Horarios settings={settings} />
-        <Pulseira />
-        <Geral settings={settings} />
-        <Backup /><Exportar /><Sobre />
-        <Button onClick={() => void query.refetch()} disabled={query.isFetching}>Atualizar ajustes</Button>
-      </div>
-    </div>
+    {query.isError && (settings
+      ? <ErrorState title="Os ajustes podem estar desatualizados" onRetry={() => void query.refetch()}>A última leitura continua na tela. Atualize antes de fazer outra mudança.</ErrorState>
+      : <ErrorState title="Não foi possível carregar os ajustes" onRetry={() => void query.refetch()}>Tente de novo para ler as preferências salvas no PC.</ErrorState>)}
+    {!settings && !query.isError && <p role="status">Carregando ajustes…</p>}
+    <nav className="ajustes-indice" aria-label="Seções de Ajustes">
+      {grupos.map((group, index) => <section key={group.title} className="ajustes-indice__grupo" aria-labelledby={`ajustes-grupo-${index}`}>
+        <h2 id={`ajustes-grupo-${index}`} className="ajustes-indice__titulo">{group.title}</h2>
+        <ul>{group.items.map(item => {
+          const line = settings && item.line(settings, ai);
+          return <li key={item.slug}>
+            <Link className="ajustes-indice__item" to={`/ajustes/${item.slug}`} aria-labelledby={`ajustes-${item.slug}-nome`} aria-describedby={line ? `ajustes-${item.slug}-estado` : undefined}>
+              <Icon name={item.icon} />
+              <span className="ajustes-indice__texto">
+                <span id={`ajustes-${item.slug}-nome`} className="ajustes-indice__nome">{item.name}</span>
+                {line && <span id={`ajustes-${item.slug}-estado`} className={line.attention ? "ajustes-indice__estado ajustes-indice__estado--atencao" : "ajustes-indice__estado"}>{line.attention && <Icon name="i-atencao" />}{line.text}</span>}
+              </span>
+              <Icon name="i-chevron" />
+            </Link>
+          </li>;
+        })}</ul>
+      </section>)}
+    </nav>
+    <Button onClick={() => void query.refetch()} disabled={query.isFetching}>Atualizar ajustes</Button>
   </>;
 }

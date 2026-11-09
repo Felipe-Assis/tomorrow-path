@@ -106,7 +106,7 @@ test("CSV sem perfil: mapear, salvar, prévia, confirmar, desfazer e reconhecer 
     const dialog = page.getByRole("dialog", { name: "Nova conta" });
     await dialog.getByLabel("Nome").fill(`Conta planilha ${tag}`);
     await dialog.getByLabel("Saldo inicial").fill("0");
-    await dialog.getByLabel("Data de abertura").fill("2024-01-01");
+    await dialog.getByLabel("Data de abertura").fill("01/01/2024");
     await dialog.getByRole("button", { name: "Salvar conta" }).click();
     await expect(dialog).toBeHidden();
     await expect(form.getByLabel("Conta", { exact: true })).toBeFocused();
@@ -278,7 +278,7 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
     await expect(history.getByLabel(`Categoria para “Salário ${tag}”`).locator("option:checked")).toHaveText(`Salário ${tag}`);
 
     await expect(history).toContainText(`Sugestão: importar até 28/02/${year}, o dia antes de mar/${year}, que a conta já tem.`);
-    await expect(history.getByLabel("Importar até")).toHaveValue(`${year}-02-28`);
+    await expect(history.getByLabel("Importar até")).toHaveValue(`28/02/${year}`);
     await history.getByRole("button", { name: "Aplicar a data de corte" }).click();
     await expect(h1).toHaveText("2 lançamentos lidos.");
     await expect(status).toHaveText(`Prévia refeita com a data de corte em 28/02/${year}.`);
@@ -504,7 +504,7 @@ plain("Ajustes › Importação: renomear e apagar perfil, com o uso explicado",
       { headers: { ...headers, "Content-Type": "application/octet-stream" }, data: Buffer.from(csv) })).json();
     await expect.poll(async () => (await (await page.request.get(`/api/jobs/${accepted.job_id}`)).json()).status).toBe("succeeded");
     try {
-      await page.goto("/ajustes#importacao");
+      await page.goto("/ajustes/importacao");
       const section = page.getByRole("region", { name: "Importação de planilhas" });
       const item = section.getByRole("listitem").filter({ hasText: `Perfil ${tag}` });
       await expect(item).toContainText("Mapeado à mão");
@@ -541,7 +541,7 @@ test("Dinheiro › Importar abre a origem certa e manda o banco para Mês › Im
   await expect(page.locator("main")).not.toContainText("ainda não estão disponíveis");
   const month = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
   await expect(page.getByRole("link", { name: "Importar extrato ou fatura do mês" })).toHaveAttribute("href", `/mes/${month}/importacao`);
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/integracoes");
   await expect(page.locator('#integration-okx a[href="/dinheiro/importar?origem=okx"]')).toHaveCount(1);
   const links = page.locator('#integracoes a[href^="/dinheiro/importar"]');
   expect(await links.count()).toBeGreaterThan(0);

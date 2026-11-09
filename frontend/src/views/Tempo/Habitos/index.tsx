@@ -20,6 +20,7 @@ import {
   percent,
   periodText,
   shortDate,
+  staleListText,
   subtitle,
   weekdayShort,
   type DayState,
@@ -263,7 +264,7 @@ function Content({ create, edit }: { create: () => void; edit: (habit: Habit) =>
   }
 
   const next = <NextStep onCreate={create} />;
-  const updated = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(query.dataUpdatedAt);
+  const updated = staleListText(new Date(query.dataUpdatedAt));
 
   return (
     <>
@@ -271,7 +272,7 @@ function Content({ create, edit }: { create: () => void; edit: (habit: Habit) =>
       {query.isError && (
         <p className="notice notice--attention habit-stale" role="status">
           <Glyph name="atencao" />
-          <span>Não deu para atualizar os hábitos. A lista é de hoje às {updated}.</span>
+          <span>Não deu para atualizar os hábitos. {updated}</span>
           <Button onClick={() => void query.refetch()}>Tentar de novo</Button>
         </p>
       )}

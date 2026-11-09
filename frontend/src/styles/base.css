@@ -113,3 +113,27 @@ kbd {
   line-height: 1.5;
   text-align: center;
 }
+
+/* Fora da cópia do kit. Entrada da narrativa (N1 §5; .enter, .enter--2 e .enter--3 do ui-kit.css):
+   manchete, palco e próximo passo, só opacidade, tudo pronto em 500 ms. As zonas levam data-enter
+   sempre; só animam enquanto useStagedEntrance (app/entrance.ts) põe data-entrance na raiz, uma
+   vez por ritual na sessão. O apoio não leva data-enter. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-entrance] [data-enter] {
+    animation: entrada var(--motion-slow) var(--ease-out) both;
+  }
+  :root[data-entrance] [data-enter="2"] {
+    animation-delay: 90ms;
+  }
+  :root[data-entrance] [data-enter="3"] {
+    animation-delay: 180ms;
+  }
+  @keyframes entrada {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

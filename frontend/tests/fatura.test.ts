@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   installmentLabel, invoiceChanges, invoiceDifference, invoiceForm, invoiceHeadline, invoiceOwner, invoiceStep, iofNote,
-  linkCandidates, linkEffect, linkInvite, linkNote, purchaseChanges, reconcileError, reconciledOn, type Invoice, type Installment, type Purchase,
+  linkCandidates, linkEffect, linkInvite, linkNote, purchaseChanges, purchaseForm, reconcileError, reconciledOn, type Invoice, type Installment, type Purchase,
 } from "../src/views/Dinheiro/Fatura/model";
 import { accounts, transactions, type Transaction } from "../e2e/dinheiro-data";
 
@@ -130,17 +130,22 @@ describe("fatura", () => {
   });
 
   it("edição da compra manda só o que mudou e recusa valor inválido", () => {
-    const form = { description: "AMAZON MARKETPLACE", purchasedOn: "2026-08-12", count: "10", total: "1.579,00", firstMonth: "2026-09", quality: "informado", cancelled: false };
+    const form = { description: "AMAZON MARKETPLACE", purchasedOn: "12/08/2026", count: "10", total: "1.579,00", firstMonth: "09/2026", quality: "informado", cancelled: false };
     expect(purchaseChanges(purchase(1), form)).toEqual({ changes: { expected_revision: 2 }, errors: {} });
     expect(purchaseChanges(purchase(1), { ...form, count: "12", total: "1.600", cancelled: true }))
       .toEqual({ changes: { expected_revision: 2, total_count: 12, total_cents: 160000, cancelled: true }, errors: {} });
-    expect(purchaseChanges(purchase(1), { ...form, count: "0", total: "abc", description: " ", firstMonth: "2026-13" }).errors)
-      .toEqual({ count: "Use um número de 1 a 600.", total: "Use só números, como 1.600 ou 1.600,00.", description: "Dê um nome à compra.", firstMonth: "Escolha o mês da primeira parcela." });
+    expect(purchaseChanges(purchase(1), { ...form, count: "0", total: "abc", description: " ", firstMonth: "13/2026", purchasedOn: "31/02/2026" }).errors)
+      .toEqual({ count: "Use um número de 1 a 600.", total: "Use só números, como 1.600 ou 1.600,00.", description: "Dê um nome à compra.",
+        firstMonth: "Informe só mês e ano, como 10/2026. Não use uma data completa.", purchasedOn: "Informe uma data válida no formato dia/mês/ano, como 24/10/2026." });
     expect(purchaseChanges(purchase(1, { total_cents: null }), { ...form, total: "" }).changes).toEqual({ expected_revision: 2 });
+    // Data e mês digitados em dia/mês/ano vão à API em ISO.
+    expect(purchaseChanges(purchase(1), { ...form, purchasedOn: "13/08/2026", firstMonth: "10/2026" }).changes)
+      .toEqual({ expected_revision: 2, purchased_on: "2026-08-13", first_month: "2026-10" });
+    expect(purchaseForm(purchase(1))).toMatchObject({ purchasedOn: "12/08/2026", firstMonth: "09/2026" });
   });
 
   it("apagar total, data e primeiro mês que existiam manda null; vazio que já era vazio fica de fora", () => {
-    const form = { description: "AMAZON MARKETPLACE", purchasedOn: "2026-08-12", count: "10", total: "1.579,00", firstMonth: "2026-09", quality: "informado", cancelled: false };
+    const form = { description: "AMAZON MARKETPLACE", purchasedOn: "12/08/2026", count: "10", total: "1.579,00", firstMonth: "09/2026", quality: "informado", cancelled: false };
     const cleared = { ...form, total: " ", purchasedOn: "", firstMonth: "" };
     expect(purchaseChanges(purchase(1), cleared))
       .toEqual({ changes: { expected_revision: 2, total_cents: null, purchased_on: null, first_month: null }, errors: {} });

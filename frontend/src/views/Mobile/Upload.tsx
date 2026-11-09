@@ -8,6 +8,8 @@ import { pdfFailure } from "../Mes/Importacao/cardStatement";
 type Destination = components["schemas"]["UploadDestination"];
 type Batch = components["schemas"]["BatchPreview"];
 
+const ACCEPT: Record<string, string> = { ofx: ".ofx", pdf: ".pdf", drivewealth: ".pdf", b3: ".xlsx", okx: ".csv" };
+
 export default function Upload({ destinations, connected }: { destinations: Destination[]; connected: boolean }) {
   const [opened, setOpened] = useState(false);
   const [account, setAccount] = useState("");
@@ -63,9 +65,11 @@ export default function Upload({ destinations, connected }: { destinations: Dest
         <option value="ofx">Extrato OFX</option><option value="pdf">Fatura Inter em PDF</option><option value="drivewealth">PDF DriveWealth</option><option value="b3">Planilha B3</option><option value="okx">CSV OKX</option>
       </select></label>
       {source === "pdf" && <p>{available.length ? "Escolha o cartão em reais. As datas e os lançamentos serão conferidos no PC." : "Cadastre uma conta de cartão em reais no PC para enviar a fatura Inter."}</p>}
-      {source !== "pdf" && source !== "drivewealth" && <p>Planilhas e CSV: mapeie no PC, em Mês › Importação.</p>}
+      {source === "ofx" && <p>Planilhas e CSV: mapeie no PC, em Mês › Importação.</p>}
+      {source === "b3" && <p>Relatório da B3 em Excel (.xlsx). A prévia abre direto.</p>}
+      {source === "okx" && <p>CSV de Funding ou de Trading da OKX. A prévia abre direto.</p>}
       {source === "b3" && <label className="quick-capture__field">Mês<input type="month" value={month} required onChange={e => setMonth(e.target.value)} /></label>}
-      <label className="quick-capture__field">Arquivo<input ref={fileInput} type="file" disabled={busy} accept={source === "pdf" || source === "drivewealth" ? ".pdf" : ".ofx,.csv,.xlsx"} onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
+      <label className="quick-capture__field">Arquivo<input ref={fileInput} type="file" disabled={busy} accept={ACCEPT[source]} onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
       <Button type="submit" disabled={busy || !file || !destination}>{busy ? "Enviando arquivo…" : "Ver a prévia"}</Button>
       {notice && <p role="status">{notice}</p>}
       {batch && <div role="status">

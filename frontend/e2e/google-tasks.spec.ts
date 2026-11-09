@@ -15,7 +15,7 @@ test("Google Tasks explica a permissão antes de abrir o Google", async ({ page 
     connectedCalls++;
     return route.fulfill({ json: { authorization_url: new URL("/ajustes#google", page.url()).href } });
   });
-  await page.goto("/ajustes#google");
+  await page.goto("/ajustes/google");
   const opener = page.getByRole("button", { name: "Ligar importação do Google Tasks", exact: true });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "Ligar importação do Google Tasks", exact: true });
@@ -65,7 +65,7 @@ test("Google Tasks importa, preserva a última data no erro e desliga sem apagar
     await route.fulfill({ json: state });
   });
   await page.goto("/ajustes");
-  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Google", exact: true }).click();
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Google Agenda", exact: true }).click();
   const section = page.getByRole("region", { name: "Google Tasks", exact: true });
   await expect(section).toContainText("Nenhuma importação ainda");
   await section.getByRole("button", { name: "Importar agora", exact: true }).click();
@@ -94,7 +94,7 @@ test("Google Tasks orienta reconectar e permitir a lista de agendas após erro d
     connected: true, enabled: true, last_success_at: "2026-10-29T12:00:00Z",
     last_error_code: "tasks_identity", new_count: 2, existing_count: 1,
   } }));
-  await page.goto("/ajustes#google");
+  await page.goto("/ajustes/google");
   const section = page.getByRole("region", { name: "Google Tasks", exact: true });
   await expect(section.getByRole("alert")).toContainText("Reconecte o Google e permita ver a lista de agendas");
   await expect(section).toContainText("Última importação em 29/10/2026");

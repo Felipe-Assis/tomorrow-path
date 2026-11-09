@@ -303,7 +303,7 @@ for (const value of ["light", "dark"] as const) {
       resultado: index % 3 ? "ok" : "erro", codigo_erro: index % 3 ? null : "ia_indisponivel" }));
     await theme(page, value);
     await routeAI(page, state);
-    await page.goto("/ajustes#ia");
+    await page.goto("/ajustes/ia");
     const section = page.locator("section#ia");
     await expect(section.getByRole("heading", { name: "IA (OpenAI)" })).toBeVisible();
     // Registro que falhou ao carregar tem como tentar de novo.

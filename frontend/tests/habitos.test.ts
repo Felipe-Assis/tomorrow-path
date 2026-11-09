@@ -15,6 +15,7 @@ import {
   pauseText,
   percent,
   periodText,
+  staleListText,
   subtitle,
 } from "../src/views/Tempo/Habitos/model";
 
@@ -141,4 +142,10 @@ test("data civil de hoje no fuso de São Paulo, como o servidor (03 §5.2)", () 
   // Revisão 2.4 M5: a janela aberta na virada do dia precisa perceber que a lista é de ontem.
   expect(civilToday(new Date("2026-10-25T02:50:00Z"))).toBe("2026-10-24");
   expect(civilToday(new Date("2026-10-25T03:10:00Z"))).toBe("2026-10-25");
+});
+
+test("aviso de lista antiga: hora de São Paulo e a data quando não é de hoje", () => {
+  const updated = new Date("2026-10-24T17:30:00Z");
+  expect(staleListText(updated, new Date("2026-10-24T20:00:00Z"))).toBe("A lista é de hoje às 14:30.");
+  expect(staleListText(updated, new Date("2026-10-25T12:00:00Z"))).toBe("A lista é de 24/10 às 14:30.");
 });

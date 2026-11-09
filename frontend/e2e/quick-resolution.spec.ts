@@ -69,7 +69,7 @@ test("seleção explícita, categoria por grupo e regra futura sem tocar revisad
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("resolver.png"), fullPage: true });
   await resolver.getByRole("button", { name: "Categorizar e revisar 2", exact: true }).click();
-  await expect(resolver.getByRole("status")).toContainText("2 lançamentos categorizados e revisados. 1 regras salvas");
+  await expect(resolver.getByRole("status")).toContainText("2 lançamentos categorizados e revisados. 1 regra salva");
   await expect(resolver.getByRole("status")).toBeFocused();
   expect(mock.writes).toEqual([{ items: [
     { transaction_id: 101, expected_revision: 1, category_id: 3 }, { transaction_id: 102, expected_revision: 1, category_id: 3 },

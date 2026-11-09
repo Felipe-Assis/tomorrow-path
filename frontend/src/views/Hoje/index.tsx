@@ -3,8 +3,9 @@
 // (draft modo-volta.html). O céu vivo é da 2.10: o palco reserva o lugar dele, vazio.
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useStagedEntrance } from "../../app/entrance";
 import Button, { ButtonLink } from "../../components/Button";
+import ActionLink from "../../components/ActionLink";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import { useKeysOn } from "../../components/QuickCapture";
@@ -41,7 +42,7 @@ function NextStepCard({ view, now, onNotice }: { view: TodayView; now: Date; onN
   const firstUse = useFirstUse(noTasks);
   if (noTasks && firstUse.data) action = <>{action}<StartLink /></>;
   return (
-    <section className="next-step" aria-labelledby="h-proximo">
+    <section className="next-step" aria-labelledby="h-proximo" data-enter="3">
       <div className="next-step__body">
         <h2 className="next-step__title" id="h-proximo">{step.title}</h2>
         {step.meta && <p className="next-step__meta">{step.meta}</p>}
@@ -83,7 +84,7 @@ function Plan({ view, now, stale }: { view: TodayView; now: Date; stale: ReactNo
       {!view.window && (
         <div className="hoje-nowindow">
           <p className="hoje-muted">Para ver o que sobra, defina a janela do dia em Ajustes › Horários.</p>
-          <Link className="ghost-link" to="/ajustes#horarios">Definir a janela do dia</Link>
+          <ActionLink icon="i-tempo" to="/ajustes#horarios">Definir a janela do dia</ActionLink>
         </div>
       )}
       {stale}
@@ -121,6 +122,7 @@ export default function Hoje() {
     });
   }
   const view = today.data;
+  useStagedEntrance("hoje", !!view && visited);
   const showVolta = !!view && visited && (volta ?? isVolta(view));
   const count = view?.carried.length ?? 0;
   // Um só cabeçalho em todos os estados: o h1 que a casca focou ao chegar continua o mesmo

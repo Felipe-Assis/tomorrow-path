@@ -112,10 +112,13 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
   const errorSummary = useRef<HTMLParagraphElement>(null);
   // Cada abertura é uma sessão; a resposta de uma sessão anterior não fecha a folha de agora.
   const session = useRef(0);
+  // A revisão que o rascunho viu: salvar com a mais recente apagaria o que outra aba mudou.
+  const baseRevision = useRef(goal?.revision);
   useEffect(() => {
-    if (open) { session.current += 1; setDraft(draftFrom(goal, areas)); setErrors({}); if (!save.isPending) save.reset(); }
-    // Recomeça só ao abrir; as áreas carregadas depois não apagam o que já foi digitado.
-  }, [open, goal]);
+    if (open) { session.current += 1; baseRevision.current = goal?.revision; setDraft(draftFrom(goal, areas)); setErrors({}); if (!save.isPending) save.reset(); }
+    // Recomeça ao abrir ou ao trocar de meta. Meta ou áreas que recarregam com a folha aberta
+    // (mesmo id) não apagam o que já foi digitado.
+  }, [open, goal?.id]);
 
   const save = useMutation({
     mutationFn: async ({ body, session: started }: { body: Record<string, unknown>; session: number }) => {
@@ -130,7 +133,7 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
       }
       const payload = { ...body, area_id: areaId };
       return goal
-        ? patchJson<Goal>(`/api/goals/${goal.id}`, { expected_revision: goal.revision, ...payload })
+        ? patchJson<Goal>(`/api/goals/${goal.id}`, { expected_revision: baseRevision.current, ...payload })
         : postJson<Goal>("/api/goals", { ...payload, start_date: civilToday(), progress_source: "manual" });
     },
     onSuccess: (saved, variables) => {

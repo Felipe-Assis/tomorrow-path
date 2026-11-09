@@ -1,0 +1,12 @@
+/* Ação de apoio: encosta à esquerda (o .button centraliza o conteúdo e, como item de grid,
+   esticaria na largura toda) e usa padding lateral menor para o ícone ficar perto da coluna do
+   texto. */
+.action-link {
+  justify-self: start;
+  width: fit-content;
+  padding-inline: var(--space-2);
+}
+.action-link .icon {
+  width: 1em;
+  height: 1em;
+}

@@ -2,6 +2,7 @@
 // Fontes: 02-voz-e-tom §6.2 regra 6 e §6.4 (Metas, Detalhe), 03 §5.3 e §5.4, dados-do-dia "Fatos",
 // MASTER invariante 5 (status com ícone e texto), 01 Princípio 4 (pausar e desistir sem culpa).
 import { expect, test } from "vitest";
+import { formatMinutes } from "../src/views/Tempo/Tarefas/format";
 import {
   adjustment,
   areaSlug,
@@ -13,6 +14,7 @@ import {
   shortDate,
   status,
   summaryHeadline,
+  weeksText,
   weekBounds,
   weeklyMinutes,
   weeklyProgress,
@@ -105,6 +107,21 @@ test("ajuste sugerido tira as horas da meta que mais pede", () => {
   const result = adjustment([livros, japones, rpg], 120, { 1: 0, 2: 0, 3: 0 }, { 1: 240, 2: 120, 3: 360 });
   expect(result).toEqual({ goal: rpg, from: 360, to: 240, weeksBefore: 10, weeksAfter: 15, effortMinutes: 240 });
   expect(adjustment([livros], 600, { 1: 0 }, { 1: 240 })).toBeNull();
+});
+
+test("semanas no singular e prazo de zero semanas sem número", () => {
+  expect(weeksText(1)).toBe("1 semana");
+  expect(weeksText(5)).toBe("5 semanas");
+  expect(detailHeadline({ status: "no_ritmo", remaining: "2", unit: "livro", weeksLeft: 1 })).toBe("Faltam 2 livros em 1 semana, e você está no ritmo.");
+  expect(detailHeadline({ status: "no_ritmo", remaining: "2", unit: "livro", weeksLeft: 0 })).toBe("Faltam 2 livros nesta semana, e você está no ritmo.");
+});
+
+test("horas com dois dígitos nos minutos, igual ao Hoje", () => {
+  expect(hours(65)).toBe("1 h 05");
+  expect(hours(90)).toBe("1 h 30");
+  expect(hours(45)).toBe("45 min");
+  expect(hours(0)).toBe("0 h");
+  expect(formatMinutes(65)).toBe("1 h 05");
 });
 
 test("manchete do detalhe fecha com o estado", () => {

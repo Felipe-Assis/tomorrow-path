@@ -3,6 +3,8 @@
 // casca, para o dono avaliar (decisão 18). Pergunta da tela: como está sendo o ano? (narrativa §3.9)
 import { useEffect, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useStagedEntrance } from "../../app/entrance";
+import ActionLink from "../../components/ActionLink";
 import Button, { ButtonLink } from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
@@ -41,7 +43,7 @@ function Step({ view }: { view: YearView }) {
   const step = nextStep(view);
   if (!step) return null;
   return (
-    <section className="next-step" aria-labelledby="ano-proximo">
+    <section className="next-step" aria-labelledby="ano-proximo" data-enter="3">
       <div className="next-step__body">
         <h2 className="next-step__title" id="ano-proximo">{step.title}</h2>
         <p className="next-step__meta">{step.meta}</p>
@@ -81,9 +83,10 @@ function Body({ view, visao, goals }: { view: YearView; visao: Visao; goals: Ret
       {selector}
       {!narrow && <Step view={view} />}
       {empty && (
-        <p className="ano-empty">
-          Nenhum mês de {view.year} tem lançamentos ainda. <Link className="support__more" to="/dinheiro/importar">Importar extrato ou fatura</Link>
-        </p>
+        <div className="ano-empty">
+          <p>Nenhum mês de {view.year} tem lançamentos ainda.</p>
+          <ActionLink icon="i-importar" to="/dinheiro/importar">Importar extrato ou fatura</ActionLink>
+        </div>
       )}
       <Facts view={view} narrow={narrow} />
       <MonthGrid view={view} />
@@ -100,6 +103,7 @@ export default function Ano({ year }: { year: number }) {
   const query = useYear(year);
   const goals = useYearGoals();
   const view = query.data;
+  useStagedEntrance("ano", !!view);
   const title = view ? headline(view, visao) : "Ano";
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   const period = view ? kicker(view) : { long: String(year), short: String(year) };

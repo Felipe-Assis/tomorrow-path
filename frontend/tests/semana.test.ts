@@ -62,6 +62,14 @@ describe("manchete e subtítulo da Semana (voz §6.4)", () => {
     const three = [...two, { category: "Mercado", limit_cents: 1, spent_cents: 2, exceeded_cents: 1 }];
     expect(headline({ ...view, sheet: { ...view.sheet, over_limit: three } })).toBe("13 tarefas feitas até agora. Restaurantes e mais 2 passaram do limite.");
   });
+  it("semana sem nada planejado, feito nem hábito fica em branco, sem cobrança", () => {
+    const blank = { ...view.sheet, planned_count: 0, planned_min: 0, done_count: 0, habits: [], over_limit: [] };
+    expect(headline({ ...view, sheet: blank })).toBe("A semana ainda está em branco.");
+    expect(headline({ ...view, week_start: "2026-10-26", sheet: blank })).toBe("A semana ainda está em branco.");
+    expect(headline({ ...view, current_week: "2026-10-26", sheet: blank })).toBe("A semana ficou em branco.");
+    // Basta uma coisa planejada para a manchete voltar a contar as tarefas feitas.
+    expect(headline({ ...view, sheet: { ...blank, planned_count: 1, planned_min: 30 } })).toBe("Nenhuma tarefa feita até agora.");
+  });
   it("saídas a revisar entram separadas", () => {
     expect(subline({ ...view, sheet: { ...view.sheet, pending_cents: 3800 } })).toContainEqual(["R$ 38,00", "a revisar"]);
   });

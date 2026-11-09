@@ -68,7 +68,7 @@ test("sem atualização preserva a data e cripto explica uma vez", async ({ page
 });
 
 test("Ajustes aponta para a meta e retira o formulário do alvo", async ({ page }) => {
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   await expect(page.getByRole("link", { name: "Ver a meta" })).toHaveAttribute("href", "/metas/1");
   await expect(page.getByLabel("Valor alvo em reais")).toHaveCount(0);
 });

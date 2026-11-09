@@ -32,7 +32,7 @@ test("lote real revisa a seleção, preserva outros meses/revisados e regra só 
   await group.getByLabel(`Categoria de ${merchant}`, { exact: true }).selectOption(String(category.id));
   await group.getByRole("checkbox", { name: "Salvar regra para próximas importações" }).check();
   await resolver.getByRole("button", { name: "Categorizar e revisar 2", exact: true }).click();
-  await expect(resolver.getByRole("status")).toContainText("2 lançamentos categorizados e revisados. 1 regras salvas");
+  await expect(resolver.getByRole("status")).toContainText("2 lançamentos categorizados e revisados. 1 regra salva");
   const current = await (await page.request.get(`/api/money/transactions?account_id=${account.id}&limit=500`)).json() as S["TransactionPage"];
   expect(current.items.find(item => item.id === reviewed.id)).toMatchObject(protectedItem);
   expect(current.items.find(item => item.id === priorMonth.id)).toMatchObject({ review_state: "pendente", category_id: null, revision: priorMonth.revision });

@@ -26,6 +26,20 @@ export function signedMoney(cents: number, kind: Kind): string {
   return cents < 0 ? money(cents) : `+${money(cents)}`;
 }
 
+export type FreeToday = S["FreeToday"];
+
+/** "R$ 42 por dia até o dia 30." Reais inteiros, para baixo; abaixo de R$ 1 mostra os centavos.
+ * Sem número, ou com livre zero ou negativo, devolve nulo: "por dia" negativo não ajuda na loja. */
+export function perDayText(free: FreeToday | null | undefined): string | null {
+  const cents = free?.per_day_cents;
+  if (!free || cents == null || cents <= 0) return null;
+  const amount = cents >= 100 ? money(cents - (cents % 100)).replace(/,00$/, "") : money(cents);
+  return `${amount} por dia até o dia ${free.until_day}.`;
+}
+
+/** "Livre de verdade: R$ 880,00", negativo com o menos U+2212. */
+export const freeText = (free: FreeToday) => `Livre de verdade: ${money(free.free_cents)}`;
+
 /** "1.600", "1.600,00" ou "600,5" → centavos; qualquer outra forma é recusada, nunca adivinhada. */
 export function centsInput(value: string): number | null {
   const text = value.trim();

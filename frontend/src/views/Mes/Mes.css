@@ -19,6 +19,16 @@
 .closing-sheet__surplus { font-family: var(--font-display); font-size: var(--step-6); font-weight: var(--weight-medium); line-height: var(--leading-tight); overflow-wrap: anywhere; }
 .closing-sheet__flow { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-size: var(--step--1); }
 .closing-sheet__flow b { margin-left: var(--space-1); font-weight: var(--weight-medium); }
+/* As cinco maiores compras: lista quieta dentro da folha, antes da barra de categorias. */
+.closing-top { margin-top: var(--space-4); }
+.closing-top h3 { margin: 0 0 var(--space-2); font-size: var(--step--1); font-weight: var(--weight-medium); color: var(--fg-muted); }
+.closing-top ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.closing-top li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-left: var(--space-2); border-left: var(--space-1) solid var(--cat, var(--border-strong)); }
+.closing-top__what { display: grid; gap: 2px; min-width: 0; }
+.closing-top__name { overflow-wrap: anywhere; }
+.closing-top__meta { color: var(--fg-muted); }
+.closing-top__meta .icon { width: 16px; height: 16px; margin-right: var(--space-1); vertical-align: -3px; }
+.closing-top b { flex: none; font-weight: var(--weight-medium); }
 .category-bar { display: flex; gap: 3px; height: 42px; margin: var(--space-5) 0 var(--space-3); }
 /* Forma preenchida em pastel com filete na cor cheia (MASTER, invariante 22); sem [data-cat] conhecido
    ("Sem categoria", "Outros") os tokens dão --surface-2 com filete --border-strong. */

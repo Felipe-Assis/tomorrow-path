@@ -11,6 +11,8 @@ import { useSettings } from "../../../api/settings";
 import { currentMonth, monthLabel, parseMonth } from "../../../app/month";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
+import FormInput from "../../../components/FormInput";
+import { displayInput, inputError, parseMonthInput } from "../../../components/FormInput/parse";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts } from "../api";
 import { importHeadline, money, plural, shiftMonth, shortDate, type Account } from "../model";
@@ -54,7 +56,9 @@ export default function Importar() {
   const [source, setSource] = useState<Source>(() => SOURCES.find((item) => item === searchParams.get("origem")) ?? "b3");
   const [driveWealthTitle, setDriveWealthTitle] = useState("O extrato da DriveWealth entra por aqui.");
   const [accountId, setAccountId] = useState("");
-  const [month, setMonth] = useState(shiftMonth(today, -1));
+  const [monthField, setMonthField] = useState(displayInput(shiftMonth(today, -1), "month"));
+  // Chega à API sempre como AAAA-MM; texto que não vira mês fica vazio e cai na validação do envio.
+  const month = parseMonthInput(monthField) ?? "";
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -106,10 +110,10 @@ export default function Importar() {
   function askPreview(event: FormEvent) {
     event.preventDefault();
     const problems: Record<string, string> = {};
-    if (source === "b3" && !parseMonth(month)) problems.month = "Escolha o mês do relatório.";
+    if (source === "b3" && !parseMonth(month)) problems.month = monthField.trim() ? inputError("month") : "Escolha o mês do relatório.";
     if (!file) problems.file = source === "b3" ? "Escolha o relatório em Excel." : "Escolha o arquivo CSV da OKX.";
     setErrors(problems);
-    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
+    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`#import-${Object.keys(problems)[0]}`)?.focus(); return; }
     void run(async () => {
       const data = await postFile<Preview>(`/api/investments/imports/${source}/preview?${query()}`, file!);
       focusHeading.current = true;
@@ -178,10 +182,8 @@ export default function Importar() {
                 {usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select></div>}
             {usable.length === 1 && <p className="money-note">Vai para a conta {account!.name}.</p>}
-            {source === "b3" && <div className="field"><label className="field__label" htmlFor="import-month">Mês do relatório</label>
-              <input id="import-month" disabled={busy} name="month" className="field__control" type="month" value={month} max={today} aria-invalid={Boolean(errors.month) || undefined} aria-describedby={errors.month ? "import-month-error" : "import-month-hint"} onChange={(event) => setMonth(event.target.value)} />
-              <p id="import-month-hint" className="field__hint">Vale para o consolidado mensal, que chega no começo do mês seguinte. Em Movimentação e Negociação, os anos serão lidos do arquivo.</p>
-              <FieldError id="import-month-error" message={errors.month} /></div>}
+            {source === "b3" && <FormInput id="import-month" label="Mês do relatório" kind="month" value={monthField} onChange={setMonthField} disabled={busy} error={errors.month}
+              note="Vale para o consolidado mensal, que chega no começo do mês seguinte. Em Movimentação e Negociação, os anos serão lidos do arquivo." />}
             <div className="field"><label className="field__label" htmlFor="import-file">{source === "b3" ? "Arquivo do relatório" : "Arquivo CSV"}</label>
               <input id="import-file" disabled={busy} name="file" className="field__control" type="file" accept={source === "b3" ? ".xlsx" : ".csv"} aria-invalid={Boolean(errors.file) || undefined} aria-describedby={errors.file ? "import-file-error" : undefined} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
               <FieldError id="import-file-error" message={errors.file} /></div>

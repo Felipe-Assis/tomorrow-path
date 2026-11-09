@@ -71,14 +71,15 @@ test("banco vazio abre em /comecar com os cinco passos por fazer", async ({ page
   await empty(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/comecar$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cinco passos levam ao primeiro fechamento do mês.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comece pelas contas.");
+  await expect(page.getByRole("img", { name: "Uma estrada entre colinas segue até o sol nascendo." })).toBeVisible();
   const steps = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
   await expect(steps).toHaveCount(5);
   await expect(steps.getByText("Ainda não", { exact: true })).toHaveCount(5);
   await expect(page.getByText("%")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Cadastrar as contas" })).toHaveAttribute("href", "/dinheiro/contas");
   await expect(page.getByRole("link", { name: "Ir para o fechamento" })).toHaveAttribute("href", /\/mes\/\d{4}-\d{2}\/fechamento$/);
-  await expect(page).toHaveTitle("Cinco passos levam ao primeiro fechamento do mês. · TomorrowPath");
+  await expect(page).toHaveTitle("Comece pelas contas. · TomorrowPath");
   await layoutChecks(page, info, "comecar");
   await page.getByRole("button", { name: "Colar uma lista de tarefas" }).click();
   await expect(page.getByRole("dialog", { name: "Anotar tarefa" })).toBeVisible();

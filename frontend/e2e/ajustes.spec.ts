@@ -3,7 +3,53 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { settings as initial } from "../tests/settings-data";
 
-test("Revisão agendada abre pelo sumário e começa desligada", async ({ page }, info) => {
+// O tema mora em Ajustes › Aparência. Nas outras subpáginas o teste só troca o atributo, como em google.spec.
+const applyTheme = (page: Page, label: string) => page.evaluate(value => document.documentElement.setAttribute("data-theme", value), label === "Noite" ? "dark" : "light");
+
+test("índice de Ajustes agrupa as seções, mostra o estado e abre a subpágina", async ({ page }, info) => {
+  await page.goto("/ajustes");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
+  await expect(page.getByRole("link", { name: "Ver como começar" })).toBeVisible();
+  const index = page.getByRole("navigation", { name: "Seções de Ajustes" });
+  for (const group of ["Fontes e importação", "Claude e IA", "Dia a dia", "Dados", "Sobre"]) {
+    await expect(index.getByRole("heading", { name: group, level: 2, exact: true })).toBeVisible();
+  }
+  await expect(index.getByRole("link")).toHaveCount(17);
+  await expect(index.getByRole("link", { name: "Integrações", exact: true })).toHaveAccessibleDescription("1 fonte em dia");
+  await expect(index.getByRole("link", { name: "Horários", exact: true })).toHaveAccessibleDescription("Ainda sem janela");
+  await expect(index.getByRole("link", { name: "Claude (MCP)", exact: true })).toHaveAccessibleDescription("Desligado");
+  for (const theme of ["Dia", "Noite"]) {
+    await applyTheme(page, theme);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`ajustes-indice-${theme}.png`), fullPage: true });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (info.project.name === "celular") {
+    expect(await index.getByRole("link").evaluateAll(elements => elements.filter(el => el.getBoundingClientRect().height < 44).map(el => el.textContent))).toEqual([]);
+  }
+  await index.getByRole("link", { name: "Horários", exact: true }).click();
+  await expect(page).toHaveURL(/\/ajustes\/horarios$/);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Horários");
+  await expect(title).toBeFocused();
+  await expect(page.getByRole("region", { name: "Horários", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar para Ajustes" }).click();
+  await expect(page).toHaveURL(/\/ajustes$/);
+  await expect(title).toHaveText("Ajustes");
+});
+
+test("âncoras antigas de Ajustes abrem a subpágina", async ({ page }) => {
+  for (const [hash, slug, title] of [
+    ["#horarios", "horarios", "Horários"], ["#sobre", "sobre", "Sobre"], ["#ia", "ia", "IA (OpenAI)"],
+    ["#reserva-title", "aparencia", "Aparência e reserva"], ["#integracoes", "integracoes", "Integrações"],
+  ]) {
+    await page.goto(`/ajustes${hash}`);
+    await expect(page).toHaveURL(new RegExp(`/ajustes/${slug}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  }
+});
+
+test("Revisão agendada abre pelo índice e começa desligada", async ({ page }, info) => {
   let data = { enabled: false, revision: 1, last_run: null, scheduler_command: "New-ScheduledTaskTrigger -Daily -At 08:00\n# IgnoreNew PT3M 15 minutos", login_command: "$env:CLAUDE_CONFIG_DIR = 'pasta-sintetica'\nclaude auth login" };
   await page.route("**/api/reviews/settings", async route => {
     if (route.request().method() === "PATCH") {
@@ -14,6 +60,7 @@ test("Revisão agendada abre pelo sumário e começa desligada", async ({ page }
   });
   await page.goto("/ajustes");
   await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Revisão agendada", exact: true }).click();
+  await expect(page).toHaveURL(/\/ajustes\/revisao-agendada$/);
   const section = page.locator("#revisao-agendada");
   const toggle = section.getByRole("button", { name: /Preparar as revisões/ });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
@@ -31,7 +78,7 @@ test("Revisão agendada nomeia cada cópia", async ({ page }) => {
     const response = await route.fetch();
     await route.fulfill({ json: { ...await response.json(), enabled: true } });
   });
-  await page.goto("/ajustes#revisao-agendada");
+  await page.goto("/ajustes/revisao-agendada");
   const section = page.locator("#revisao-agendada");
   await expect(section.getByRole("button", { name: "Copiar o comando de entrar na conta do Claude", exact: true })).toBeVisible();
   await expect(section.getByRole("button", { name: "Copiar o comando que cria a tarefa no Agendador", exact: true })).toBeVisible();
@@ -42,19 +89,19 @@ test("Revisão agendada mostra o comando longo inteiro", async ({ page }, info) 
     const response = await route.fetch();
     await route.fulfill({ json: { ...await response.json(), enabled: true } });
   });
-  await page.goto("/ajustes#revisao-agendada");
+  await page.goto("/ajustes/revisao-agendada");
   const section = page.locator("#revisao-agendada");
   const command = section.getByLabel("Criar a tarefa no Agendador", { exact: true });
   await expect(command).toHaveAttribute("readonly", "");
   expect((await command.inputValue()).length).toBeGreaterThan(800);
   expect(await command.evaluate(element => element.scrollHeight <= element.clientHeight + 2)).toBe(true);
-  await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: "Noite", exact: true }).click();
+  await applyTheme(page, "Noite");
   await section.screenshot({ path: info.outputPath("revisao-agendada-noite.png") });
 });
 
 const mcpCommand = 'claude mcp add --transport stdio --scope user tomorrowpath -- uv --directory "C:\\Projetos\\TomorrowPath\\instalacao-sintetica-com-caminho-longo" run tomorrowpath-mcp';
 
-test("Meu Pluggy abre pelo sumário e salva segredo sem guardá-lo no navegador", async ({ page }, info) => {
+test("Meu Pluggy abre pelo índice e salva segredo sem guardá-lo no navegador", async ({ page }, info) => {
   let state = { enabled: false, client_id: "", revision: 1, items: [], missing: [], batch_ids: [], pending_count: 0 };
   await page.route("**/api/pluggy", route => route.fulfill({ json: state }));
   await page.route("**/api/pluggy/credentials", async route => {
@@ -106,7 +153,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("OKX abre pelo sumário, guarda a chave e preserva a data sem rede", async ({ page }, info) => {
+test("OKX abre pelo índice, guarda a chave e preserva a data sem rede", async ({ page }, info) => {
   let state = { enabled: false, status: "desligada", last_success_at: null as string | null, error_code: null as string | null, warnings: [] };
   await page.route("**/api/okx", route => route.fulfill({ json: state }));
   await page.route("**/api/okx/credentials", async route => {
@@ -123,7 +170,7 @@ test("OKX abre pelo sumário, guarda a chave e preserva a data sem rede", async 
   await page.route("**/api/jobs/765", route => route.fulfill({ json: { id: 765, kind: "okx_sync", status: "succeeded" } }));
   await page.goto("/ajustes");
   await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "OKX", exact: true }).click();
-  await expect(page).toHaveURL(/#okx$/);
+  await expect(page).toHaveURL(/\/ajustes\/okx$/);
   const section = page.getByRole("region", { name: "OKX", exact: true });
   for (const label of ["Chave da API", "Segredo da API", "Passphrase"]) await expect(section.getByLabel(label, { exact: true })).toHaveAttribute("type", "password");
   await section.getByLabel("Chave da API", { exact: true }).fill("fake-key");
@@ -136,7 +183,7 @@ test("OKX abre pelo sumário, guarda a chave e preserva a data sem rede", async 
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("fake-");
   await expect(section.locator('input[type="password"]')).toHaveCount(0);
   for (const theme of ["Dia", "Noite"]) {
-    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    await applyTheme(page, theme);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await section.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`okx-${theme}.png`) });
@@ -149,12 +196,12 @@ test("OKX abre pelo sumário, guarda a chave e preserva a data sem rede", async 
 test("OKX pede a conta quando há mais de uma e mostra campos acessíveis", async ({ page }, info) => {
   await page.route("**/api/okx", route => route.fulfill({ json: { enabled: false, status: "desligada", last_success_at: null, error_code: null, warnings: [] } }));
   await page.route("**/api/money/accounts", route => route.fulfill({ json: [1, 2].map(id => ({ id, name: `OKX ${id}`, kind: "investimento", custodian: "OKX", archived_at: null })) }));
-  await page.goto("/ajustes#okx");
+  await page.goto("/ajustes/okx");
   const section = page.getByRole("region", { name: "OKX", exact: true });
   await expect(section.getByLabel("Conta da OKX")).toBeVisible();
   await section.getByLabel("Conta da OKX").selectOption("2");
   for (const theme of ["Dia", "Noite"]) {
-    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    await applyTheme(page, theme);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await section.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`okx-campos-${theme}.png`) });
@@ -176,7 +223,7 @@ test("OKX mantém o foco ao conectar e desconectar pelo teclado", async ({ page 
     state = { ...state, enabled: route.request().method() === "PUT", status: route.request().method() === "PUT" ? "atrasada" : "desligada" };
     await route.fulfill({ json: state });
   });
-  await page.goto("/ajustes#okx");
+  await page.goto("/ajustes/okx");
   const section = page.getByRole("region", { name: "OKX", exact: true });
   for (const label of ["Chave da API", "Segredo da API", "Passphrase"]) await section.getByLabel(label, { exact: true }).fill("fake-credential");
   await section.getByRole("button", { name: "Conectar OKX", exact: true }).focus();
@@ -193,7 +240,7 @@ test("OKX mantém o foco ao conectar e desconectar pelo teclado", async ({ page 
 
 test("OKX conectada sem leitura tem confirmação neutra sem texto repetido", async ({ page }) => {
   await page.route("**/api/okx", route => route.fulfill({ json: { enabled: true, status: "atrasada", last_success_at: null, error_code: null, warnings: [] } }));
-  await page.goto("/ajustes#okx");
+  await page.goto("/ajustes/okx");
   const section = page.getByRole("region", { name: "OKX", exact: true });
   await expect(section.getByText("Conectada, só leitura. A primeira busca sai em instantes.", { exact: true })).toBeVisible();
   await expect(section.getByText("Nenhuma leitura registrada", { exact: true })).toHaveCount(0);
@@ -209,7 +256,7 @@ test("OKX confirma a remoção do cofre e cancelar ou Esc preserva a conexão", 
     state = { ...state, enabled: false, status: "desligada" };
     await route.fulfill({ json: state });
   });
-  await page.goto("/ajustes#okx");
+  await page.goto("/ajustes/okx");
   const section = page.getByRole("region", { name: "OKX", exact: true });
   const opener = section.getByRole("button", { name: "Desconectar", exact: true });
   await expect(opener).toHaveClass(/button--secondary/);
@@ -229,7 +276,7 @@ test("OKX confirma a remoção do cofre e cancelar ou Esc preserva a conexão", 
     // O tema é aplicado antes de reabrir, sem atravessar o foco modal.
     if (theme === "Noite") {
       await page.keyboard.press("Escape");
-      await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+      await applyTheme(page, theme);
       await opener.click();
     }
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -258,7 +305,7 @@ test("OKX mostra desligada após 503 e permite tentar limpar o cofre depois de r
     state = { ...state, enabled: false, status: "desligada", error_code: "okx_vault_cleanup" };
     await route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "okx_vault", message: "A OKX foi desligada, mas não foi possível remover a chave do cofre. Tente de novo." } });
   });
-  await page.goto("/ajustes#okx");
+  await page.goto("/ajustes/okx");
   const section = page.getByRole("region", { name: "OKX", exact: true });
   await expect(section.getByRole("button", { name: "Atualizar agora", exact: true })).toBeVisible();
   const before = settingsReads;
@@ -297,7 +344,7 @@ async function mockStoredSettings(page: Page) {
 
 test("atalho de uma tecla vale no mesmo instante em que o botão muda", async ({ page }) => {
   await mockStoredSettings(page);
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
   await expect(keys).toHaveAttribute("aria-pressed", "true");
   // O atalho lê data-keys no document: o atributo não pode ficar atrás do estado que o botão mostra.
@@ -319,7 +366,7 @@ test("atalho de uma tecla vale no mesmo instante em que o botão muda", async ({
 test("preferências persistem mesmo com localStorage bloqueado (servidor simulado)", async ({ page }) => {
   await mockStoredSettings(page);
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
   await keys.click();
   await expect(keys).toHaveAttribute("aria-pressed", "false");
@@ -329,7 +376,7 @@ test("preferências persistem mesmo com localStorage bloqueado (servidor simulad
   await expect(keys).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.keyboard.press("2");
-  await expect(page).toHaveURL(/\/ajustes$/);
+  await expect(page).toHaveURL(/\/ajustes\/aparencia$/);
   await keys.click();
   await expect(keys).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("2");
@@ -342,7 +389,7 @@ test("preferências gravadas no servidor voltam após recarregar com localStorag
   // Desktop e celular gravavam a mesma preferência ao mesmo tempo no SQLite compartilhado do e2e.
   test.skip(info.project.name === "celular", "O banco do e2e é único: só um projeto grava atalho e tema.");
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("bloqueado"); } }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   const keys = page.getByRole("button", { name: "Atalho de uma tecla" });
   const themes = page.getByRole("group", { name: "Tema", exact: true });
   const html = page.locator("html");
@@ -373,7 +420,7 @@ test("preferências gravadas no servidor voltam após recarregar com localStorag
 });
 
 test("reserva usa centavos e exportação baixa o arquivo", async ({ page }) => {
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   await page.getByLabel("Valor alvo em reais").fill("60.000,00");
   const saved = page.waitForRequest(r => r.url().endsWith("/api/settings") && r.method() === "PATCH");
   await page.getByRole("button", { name: "Salvar valor alvo" }).click();
@@ -382,6 +429,7 @@ test("reserva usa centavos e exportação baixa o arquivo", async ({ page }) => 
   expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(["tp.keys", "tp.nav", "tp.navSide", "tp.theme"]);
   await page.reload();
   await expect(page.getByLabel("Valor alvo em reais")).toHaveValue("60.000,00");
+  await page.goto("/ajustes/exportar");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportar dados" }).click();
   expect((await download).suggestedFilename()).toBe("tomorrowpath.zip");
@@ -389,7 +437,7 @@ test("reserva usa centavos e exportação baixa o arquivo", async ({ page }) => 
 
 test("barra muda de lado, recolhe, oculta e recupera o foco", async ({ page }, info) => {
   test.skip(info.project.name === "celular", "Barra lateral só a partir de 720 px.");
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   await page.getByRole("button", { name: "Direita", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-nav-side", "right");
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
@@ -418,7 +466,7 @@ test("trilho automático anuncia a barra recolhida em 768 px", async ({ page }, 
   await expect(collapse).toBeFocused();
 });
 
-test("Pulseira abre pelo sumário, guarda a pasta e mostra o arquivo que não deu para ler", async ({ page }) => {
+test("Pulseira abre pelo índice, guarda a pasta e mostra o arquivo que não deu para ler", async ({ page }) => {
   let band = { folder: null as string | null, device_id: null as number | null, devices_seen: [] as number[], status: "desligada", last_success_at: null as string | null, last_error_code: null as string | null, unreadable_file_date: null as string | null, last_batch: null };
   await page.route("**/api/time/band**", async route => {
     const request = route.request();
@@ -428,8 +476,8 @@ test("Pulseira abre pelo sumário, guarda a pasta e mostra o arquivo que não de
   });
   await page.goto("/ajustes");
   await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Pulseira", exact: true }).click();
-  await expect(page).toHaveURL(/#pulseira$/);
-  await expect(page.getByRole("heading", { name: "Pulseira", level: 2 })).toBeVisible();
+  await expect(page).toHaveURL(/\/ajustes\/pulseira$/);
+  await expect(page.getByRole("heading", { name: "Pulseira", level: 1 })).toBeVisible();
   await page.getByLabel("Pasta do Gadgetbridge").fill("C:/Sync/Gadgetbridge-export");
   const saved = page.waitForRequest(r => r.url().endsWith("/api/time/band") && r.method() === "PUT");
   await page.getByRole("button", { name: "Salvar pulseira" }).click();
@@ -440,23 +488,24 @@ test("Pulseira abre pelo sumário, guarda a pasta e mostra o arquivo que não de
 });
 
 for (const theme of ["Dia", "Noite"]) {
-  test(`Ajustes tem fontes, datas, disponibilidade, axe e alvos de toque (${theme})`, async ({ page }, info) => {
-    await page.goto("/ajustes");
+  test(`Integrações tem fontes, datas, disponibilidade, axe e alvos de toque (${theme})`, async ({ page }, info) => {
+    await page.goto("/ajustes/aparencia");
     await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
+    await page.goto("/ajustes/integracoes");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "Dia" ? "light" : "dark");
     await expect(page.getByText("Posição de 23/10", { exact: true })).toBeVisible();
     await expect(page.getByText("Última leitura em 23/10 às 08:38", { exact: true })).toBeVisible();
     await expect(page.getByText("Ainda não disponível", { exact: true })).toHaveCount(0);
-    await expect(page.locator("#integration-google").getByRole("link", { name: "Ver a conexão com o Google" })).toHaveAttribute("href", "#google");
+    await expect(page.locator("#integration-google").getByRole("link", { name: "Ver a conexão com o Google" })).toHaveAttribute("href", "/ajustes/google");
     await expect(page.locator("#integration-mcp .ajustes__state")).toHaveText("Desligado");
     await expect(page.locator("#integration-quotes .ajustes__state")).toHaveText("Desligada");
     await expect(page.locator("#integration-band .ajustes__state")).not.toHaveText("Ainda não disponível");
     await expect(page.getByText("Histórico por arquivo CSV · API só de leitura", { exact: true })).toBeVisible();
-    await expect(page.getByText("Demonstração do céu", { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: info.outputPath(`ajustes-${theme}.png`) });
+    await page.screenshot({ path: info.outputPath(`ajustes-integracoes-${theme}.png`) });
     expect(await page.locator("main").innerText()).not.toMatch(/pede aten??o|com erro|\bfolga\b|\bmodo\b/i);
     if (info.project.name !== "celular") return;
     const small = await page.locator("main a, main button, main input, main select").evaluateAll(elements => elements.filter(el => {
@@ -468,7 +517,7 @@ for (const theme of ["Dia", "Noite"]) {
   });
 }
 
-test("Cotações abre pelo sumário e salva a chave sem devolvê-la", async ({ page }, info) => {
+test("Cotações abre pelo índice e salva a chave sem devolvê-la", async ({ page }, info) => {
   let quotes = { tiingo_configured: false, alpha_vantage_configured: false, fallback_enabled: false, sources: [
     { name: "tiingo", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null },
     { name: "ptax", status: "ok", last_success_at: "2026-10-23T11:38:00Z", last_error_code: null, detail: null },
@@ -483,9 +532,9 @@ test("Cotações abre pelo sumário e salva a chave sem devolvê-la", async ({ p
   });
   await page.goto("/ajustes");
   await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Cotações", exact: true }).click();
-  await expect(page).toHaveURL(/#cotacoes$/);
+  await expect(page).toHaveURL(/\/ajustes\/cotacoes$/);
   const section = page.locator("#cotacoes");
-  await expect(section.getByRole("heading", { name: "Cotações", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cotações", level: 1, exact: true })).toBeVisible();
   await expect(section.getByText("Desligada: falta a chave do Tiingo.", { exact: true })).toBeVisible();
   await section.getByLabel("Chave do Tiingo", { exact: true }).fill("chave-ficticia-cotacoes");
   await section.getByRole("button", { name: "Salvar chave do Tiingo", exact: true }).click();
@@ -517,8 +566,8 @@ async function openPulseira(page: import("@playwright/test").Page, initial: Band
     if (reply) band = reply.json as BandMock;
     await route.fulfill({ json: band });
   });
-  await page.goto("/ajustes#pulseira");
-  await expect(page.getByRole("heading", { name: "Pulseira", level: 2 })).toBeVisible();
+  await page.goto("/ajustes/pulseira");
+  await expect(page.getByRole("heading", { name: "Pulseira", level: 1 })).toBeVisible();
 }
 
 test("Pulseira só pede o aparelho quando o arquivo tem mais de um, sem termo interno", async ({ page }) => {
@@ -588,7 +637,7 @@ test("Pulseira diz o que a leitura trouxe e avisa quando a última noite tem tr�
   await expect(page.getByRole("status").filter({ hasText: "Nenhuma noite nova." })).toBeVisible();
 });
 
-test("Claude MCP abre pelo sumário e só liga por escolha explícita", async ({ page }, testInfo) => {
+test("Claude MCP abre pelo índice e só liga por escolha explícita", async ({ page }, testInfo) => {
   await page.goto("/ajustes");
   await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Claude (MCP)" }).click();
   const section = page.getByRole("region", { name: "Claude (MCP)", exact: true });
@@ -607,7 +656,7 @@ test("Claude MCP abre pelo sumário e só liga por escolha explícita", async ({
 });
 
 test("MCP usa interruptor compacto do sistema", async ({ page }) => {
-  await page.goto("/ajustes#mcp");
+  await page.goto("/ajustes/mcp");
   const section = page.locator("#mcp");
   const toggle = section.locator("button[aria-pressed]");
   await expect(toggle).toHaveClass(/\bswitch\b/);
@@ -619,7 +668,7 @@ test("MCP usa interruptor compacto do sistema", async ({ page }) => {
 });
 
 test("MCP explica o envio sem repetir o aviso antigo", async ({ page }) => {
-  await page.goto("/ajustes#mcp");
+  await page.goto("/ajustes/mcp");
   const section = page.locator("#mcp");
   await expect(section.getByText("As respostas destas ferramentas são enviadas ao Claude quando ele as usa.", { exact: false })).toHaveCount(0);
   await expect(section).toContainText("Quando o Claude usa estas ferramentas, as respostas delas vão para a Anthropic junto com a conversa. Ligue só se quiser isso.");
@@ -627,17 +676,18 @@ test("MCP explica o envio sem repetir o aviso antigo", async ({ page }) => {
 });
 
 test("MCP informa o alcance e nomeia a decisão de acesso", async ({ page }) => {
-  await page.goto("/ajustes#mcp");
+  await page.goto("/ajustes/mcp");
   const section = page.locator("#mcp");
   await expect(section).toContainText("Deixa o Claude ler suas fichas de semana e mês, metas e lançamentos mascarados. Nada muda seus dados. Sono, chaves e senhas ficam de fora.");
   await expect(section.getByRole("button", { name: "Deixar o Claude ler o TomorrowPath" })).toBeVisible();
-  await expect(page.locator("#integration-mcp").getByRole("link", { name: "Ver o acesso do Claude" })).toHaveAttribute("href", "#mcp");
+  await page.goto("/ajustes/integracoes");
+  await expect(page.locator("#integration-mcp").getByRole("link", { name: "Ver o acesso do Claude" })).toHaveAttribute("href", "/ajustes/mcp");
 });
 
 for (const theme of ["Dia", "Noite"]) {
   test(`MCP mostra e copia o comando inteiro (${theme})`, async ({ page }, info) => {
-    await page.goto("/ajustes#mcp");
-    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    await page.goto("/ajustes/mcp");
+    await applyTheme(page, theme);
     const section = page.locator("#mcp");
     await section.locator("button[aria-pressed]").click();
     const command = section.locator("#mcp-command");
@@ -661,7 +711,7 @@ for (const theme of ["Dia", "Noite"]) {
 }
 
 test("MCP mantém o comando selecionável se a cópia falhar", async ({ page }) => {
-  await page.goto("/ajustes#mcp");
+  await page.goto("/ajustes/mcp");
   const section = page.locator("#mcp");
   await section.locator("button[aria-pressed]").click();
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new DOMException("bloqueado", "NotAllowedError"); } } }));
@@ -689,7 +739,7 @@ test("MCP mantém o foco e bloqueia pedidos duplicados enquanto salva", async ({
     }
     await route.fallback();
   });
-  await page.goto("/ajustes#mcp");
+  await page.goto("/ajustes/mcp");
   const toggle = page.locator("#mcp button[aria-pressed]");
   try {
     await toggle.focus();
@@ -718,7 +768,7 @@ test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) 
       return fetch(input, init);
     };
   });
-  await page.goto("/ajustes#mcp");
+  await page.goto("/ajustes/mcp");
   const section = page.locator("#mcp");
   const toggle = section.locator("button[aria-pressed]");
   await toggle.click();
@@ -731,16 +781,16 @@ test("MCP permite tentar de novo quando não consegue salvar", async ({ page }) 
 
 test("sugestão de categoria pelo modelo local aparece desligada por padrão", async ({ page }) => {
   await page.goto("/ajustes");
+  await page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Sugestão de categoria" }).click();
   const section = page.getByRole("region", { name: "Sugestão de categoria" });
   await expect(section.getByText("Desligada")).toBeVisible();
   await expect(section).toContainText("TOMORROW_PATH_LOCAL_LLM_URL");
   await expect(section).toContainText("TOMORROW_PATH_LOCAL_LLM_MODEL");
-  await expect(page.getByRole("navigation", { name: "Seções de Ajustes" }).getByRole("link", { name: "Sugestão de categoria" })).toBeVisible();
 });
 
 test("sugestão de categoria ligada mostra endereço, modelo e que nada sai do PC", async ({ page }) => {
   await page.route("**/api/money/category-suggestions/status", route => route.fulfill({ json: { enabled: true, url: "http://127.0.0.1:11434", model: "modelo-sintetico" } }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/sugestao-categoria");
   const section = page.getByRole("region", { name: "Sugestão de categoria" });
   await expect(section.getByText("Ligada")).toBeVisible();
   await expect(section).toContainText("http://127.0.0.1:11434");
@@ -756,7 +806,7 @@ test("Cotações mostra a leitura atrasada no cartão de Integrações", async (
     data.integrations.push({ name: "quotes", status: "atrasada", last_success_at: "2026-10-23T11:38:00Z", last_error_code: "unavailable", detail: null });
     await route.fulfill({ json: data });
   });
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/integracoes");
   const card = page.locator("#integration-quotes");
   await expect(card.locator(".ajustes__state")).toHaveText("Leitura atrasada");
   await expect(card.locator(".ajustes__state use")).toHaveAttribute("href", "#i-erro");
@@ -772,8 +822,8 @@ const reviewQuotes = { tiingo_configured: true, alpha_vantage_configured: true, 
 for (const theme of ["Dia", "Noite"]) {
   test(`Cotações distingue falha inicial com ícone e texto (${theme})`, async ({ page }, info) => {
     await page.route("**/api/quotes", route => route.fulfill({ json: reviewQuotes }));
-    await page.goto("/ajustes#cotacoes");
-    await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: theme, exact: true }).click();
+    await page.goto("/ajustes/cotacoes");
+    await applyTheme(page, theme);
     const section = page.locator("#cotacoes");
     const tiingo = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Tiingo", exact: true }) });
     const alpha = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Alpha Vantage", exact: true }) });
@@ -793,7 +843,7 @@ for (const [provider, label] of [["tiingo", "Tiingo"], ["alpha_vantage", "Alpha 
   test(`Cotações identifica erro ao salvar e remover a chave do ${label}`, async ({ page }) => {
     await page.route("**/api/quotes", route => route.fulfill({ json: reviewQuotes }));
     await page.route(`**/api/quotes/keys/${provider}`, route => route.fulfill({ json: null }));
-    await page.goto("/ajustes#cotacoes");
+    await page.goto("/ajustes/cotacoes");
     const input = page.getByLabel(`Chave do ${label}`, { exact: true });
     const form = page.locator("form").filter({ has: input });
     await input.fill("chave-sintetica-revisao");
@@ -811,7 +861,7 @@ test("Cotações identifica erro ao mudar a reserva e atualizar", async ({ page 
   await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, fallback_enabled: false } }));
   await page.route("**/api/quotes/fallback", route => route.fulfill({ json: null }));
   await page.route("**/api/quotes/refresh", route => route.fulfill({ json: null }));
-  await page.goto("/ajustes#cotacoes");
+  await page.goto("/ajustes/cotacoes");
   const section = page.locator("#cotacoes");
   await section.getByRole("button", { name: /reserva/i }).click();
   await expect(section.getByRole("alert")).toHaveText("Não foi possível ligar a fonte de reserva. Tente de novo.");
@@ -821,7 +871,7 @@ test("Cotações identifica erro ao mudar a reserva e atualizar", async ({ page 
 
 test("Cotações deixa a chave e a reserva junto da fonte e explica a falta da chave", async ({ page }) => {
   await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, tiingo_configured: false, alpha_vantage_configured: false, fallback_enabled: false } }));
-  await page.goto("/ajustes#cotacoes");
+  await page.goto("/ajustes/cotacoes");
   const section = page.locator("#cotacoes");
   const tiingo = section.getByRole("article").filter({ has: page.getByRole("heading", { name: "Tiingo", exact: true }) });
   await expect(tiingo.getByText("Desligada: falta a chave do Tiingo.", { exact: true })).toBeVisible();
@@ -837,7 +887,7 @@ test("Cotações deixa a chave e a reserva junto da fonte e explica a falta da c
 test("Cotações avisa quando a CoinGecko não escolhe entre moedas com o mesmo símbolo", async ({ page }) => {
   const coingecko = { name: "coingecko", status: "atrasada", last_success_at: null, last_error_code: "invalid_response", detail: null, position_as_of: null };
   await page.route("**/api/quotes", route => route.fulfill({ json: { ...reviewQuotes, sources: [...reviewQuotes.sources, coingecko] } }));
-  await page.goto("/ajustes#cotacoes");
+  await page.goto("/ajustes/cotacoes");
   const card = page.locator("#cotacoes").getByRole("article").filter({ has: page.getByRole("heading", { name: "CoinGecko", exact: true }) });
   await expect(card.getByText("mais de uma moeda com esse símbolo", { exact: false })).toBeVisible();
 });

@@ -5,6 +5,7 @@ import type { components } from "../../../api/types";
 import { request } from "../../../api/client";
 import { monthLabel, parseMonth } from "../../../app/month";
 import { Icon, type IconName } from "../../../app/Icons";
+import { useStagedEntrance } from "../../../app/entrance";
 import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
 import EmptyState from "../../../components/EmptyState";
@@ -12,7 +13,7 @@ import StartLink from "../../Comecar/StartLink";
 import ErrorState from "../../../components/ErrorState";
 import MesNav from "../MesNav";
 import BillDialog from "./BillDialog";
-import { dayLabel, money, shortDate } from "./format";
+import { dayLabel, money, moneyRound, shortDate } from "./format";
 import "./Calendario.css";
 
 type Calendar = components["schemas"]["CalendarOut"];
@@ -57,6 +58,7 @@ export default function Calendario({ month }: { month: string }) {
   const params = new URLSearchParams(location.search);
   const duesOn = location.hash === "#vencimentos";
   const data = query.data;
+  useStagedEntrance("mes-calendario", !!data);
   const selected = params.get("dia") ?? (location.hash.startsWith("#d-") ? location.hash.slice(3) : data?.today.startsWith(month) ? data.today : `${month}-01`);
   const day = data?.days.find((item) => item.date === selected) ?? data?.days[0];
   const cycle = data?.cycles.find((item) => String(item.account_id) === params.get("cartao")) ?? data?.cycles[0];
@@ -79,7 +81,7 @@ export default function Calendario({ month }: { month: string }) {
   const invoiceAmount = cycle?.amount_cents == null ? "Total não informado" : `${money(cycle.amount_cents)}${!closed && cycle.statement_status === "aberta" ? " até agora" : ""}`;
   const invoiceSentence = cycle ? `A fatura do ${cycle.name} ${closingText}${cycle.amount_cents === null ? "" : `, com ${invoiceAmount}`}.` : "";
   const pending = data?.pending_count ?? 0;
-  const nextStep = <section className="calendar__next" aria-label="Fatura do cartão">
+  const nextStep = <section className="calendar__next" aria-label="Fatura do cartão" data-enter="3">
     <h2>{pending ? `${pending === 1 ? "Falta 1 lançamento" : `Faltam ${pending} lançamentos`} de ${label.name} para revisar.` : cycle ? invoiceSentence : "Nenhum lançamento para revisar."}</h2>
     {cycle && <>{pending > 0 && <p className="tabular-nums">{invoiceSentence}</p>}<p>Vence {shortDate(cycle.due_on)}{cycle.amount_cents === null && ` · ${invoiceAmount}`}</p></>}
     {pending > 0 && <ButtonLink to={`/dinheiro/lancamentos?mes=${month}&estado=revisar`} variant="primary">{pending === 1 ? "Revisar o lançamento" : `Revisar os ${pending} lançamentos`}</ButtonLink>}
@@ -112,7 +114,7 @@ export default function Calendario({ month }: { month: string }) {
       {empty && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: "/dinheiro/importar" }}>Importe o extrato ou a fatura para ver os gastos por dia.</EmptyState>}
       <div className="calendar">
         {narrow && nextStep}
-        <section className="calendar__stage" aria-label="Calendário do mês">
+        <section className="calendar__stage" aria-label="Calendário do mês" data-enter="2">
           <div className="calendar__toolbar">
             <Button aria-label="Mês anterior" disabled={month === "0002-01"} onClick={() => changeMonth(-1)}>‹</Button>
             <h2>{label.full}</h2>
@@ -144,7 +146,7 @@ export default function Calendario({ month }: { month: string }) {
           </table></div>
           {cycle && <ul className="calendar__cycles"><li><span className="calendar__line" />Dias 1 a {Number(cycle.closes_on.slice(8))} · fatura de {label.name}, de {shortDate(cycle.starts_on)} a {shortDate(cycle.closes_on)}</li>{Number(cycle.closes_on.slice(8)) < data.days.length && <li><span className="calendar__line calendar__line--next" />Dias {Number(cycle.closes_on.slice(8)) + 1} a {data.days.length} · próxima fatura, até {shortDate(cycle.next_closes_on)}</li>}</ul>}
           <ul className="calendar__legend" aria-label="Símbolos do calendário">{(Object.keys(markIcons) as Mark[]).map((mark) => <li key={mark}><Icon name={markIcons[mark]} />{mark}</li>)}</ul>
-          <div className="calendar__scale"><p>Gasto variável por dia</p>{data.heat_cuts_cents.length > 0 ? <ol>{data.heat_cuts_cents.map((cut, i) => i > 0 && cut === data.heat_cuts_cents[i - 1] ? null : <li key={i}><span data-heat={i + 1} />até {money(cut, 0)}</li>)}<li><span data-heat="5" />acima de {money(data.heat_cuts_cents[3], 0)}</li></ol> : <p>Sem saídas revisadas para calcular a escala.</p>}</div>
+          <div className="calendar__scale"><p>Gasto variável por dia</p>{data.heat_cuts_cents.length > 0 ? <ol>{data.heat_cuts_cents.map((cut, i) => i > 0 && cut === data.heat_cuts_cents[i - 1] ? null : <li key={i}><span data-heat={i + 1} />até {moneyRound(cut)}</li>)}<li><span data-heat="5" />acima de {moneyRound(data.heat_cuts_cents[3])}</li></ol> : <p>Sem saídas revisadas para calcular a escala.</p>}</div>
           {duesOn && <DueList data={data} edit={(bill) => setEditor({ bill })} />}
           <details className="calendar__table"><summary>Ver em tabela</summary><table><thead><tr><th>Dia</th><th>Saídas</th><th>Contas fixas</th><th>Marcas</th></tr></thead><tbody>{data.days.map((item) => <tr key={item.date}><th scope="row">{shortDate(item.date)}</th><td>{money(item.spent_cents)}</td><td>{money(item.fixed_cents)}</td><td>{marks(item).join(" · ") || "—"}</td></tr>)}</tbody></table></details>
         </section>

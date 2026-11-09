@@ -406,12 +406,6 @@ dialog.sheet-dialog::backdrop {
 .nowrap {
   white-space: nowrap;
 }
-.link-target {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--target-min);
-}
 /* Link no rótulo da manchete ("Metas ›") com alvo cheio no celular. */
 @media (max-width: 719px) {
   .headline__kicker a {

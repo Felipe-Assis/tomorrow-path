@@ -28,8 +28,11 @@ export function dollars(value: string | null): string {
   return `${integer.startsWith("-") ? "−" : ""}US$\u00a0${absolute.toLocaleString("pt-BR")},${fraction.padEnd(2, "0")}`;
 }
 
+/** Aceita data civil ("2026-10-29") ou instante UTC; o instante vira o dia de São Paulo antes de cortar. */
 export function day(iso: string, today: string): string {
-  const date = iso.slice(0, 10);
+  const date = iso.length > 10 && Number.isFinite(Date.parse(iso))
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso))
+    : iso.slice(0, 10);
   return `${date.slice(8, 10)}/${date.slice(5, 7)}${date.slice(0, 4) === today.slice(0, 4) ? "" : `/${date.slice(0, 4)}`}`;
 }
 

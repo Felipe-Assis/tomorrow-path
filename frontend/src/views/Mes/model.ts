@@ -1,7 +1,8 @@
 // Textos e contas do fechamento e da importação do Mês (F-17; 02-voz-e-tom, vocabulário do fechamento
 // e tabela 6.4). Valores em centavos inteiros; a prévia soma o revisado e o que falta revisar.
 import type { components } from "../../api/types";
-import { money, plural, shortDate } from "../Dinheiro/model";
+import { money, plural, shortDate, type Transaction } from "../Dinheiro/model";
+import type { Installment, Purchase } from "../Dinheiro/Fatura/model";
 
 type S = components["schemas"];
 export type MonthView = S["MonthView"];
@@ -98,4 +99,24 @@ export function futureInstallments(items: { expected_month: string; expected_amo
     cents: future.reduce((sum, item) => sum + Math.abs(item.expected_amount_cents), 0),
     last: future.reduce<string | null>((last, item) => (last === null || item.expected_month > last ? item.expected_month : last), null),
   };
+}
+
+export interface BigPurchase { item: Transaction; parcel: { number: number; total: number | null } | null }
+
+/**
+ * As maiores compras novas do mês: saída que não é transferência, estorno, IOF nem compra já estornada,
+ * e não é parcela 2 ou mais de uma compra parcelada (a parcela 1 conta como nova). Parcela sem
+ * identidade conhecida fica de fora, porque pode ser de um mês anterior.
+ */
+export function biggestPurchases(items: Transaction[], installments: Installment[], purchases: Purchase[], limit = 5): BigPurchase[] {
+  const reversed = new Set(items.filter((item) => item.kind === "estorno" && item.reversal_of_id !== null).map((item) => item.reversal_of_id));
+  const result: BigPurchase[] = [];
+  for (const item of items) {
+    if (item.kind !== "despesa" || item.amount_cents >= 0 || item.iof_of_id !== null || reversed.has(item.id)) continue;
+    if (item.installment_id === null) { result.push({ item, parcel: null }); continue; }
+    const installment = installments.find((entry) => entry.id === item.installment_id);
+    if (!installment || installment.number !== 1) continue;
+    result.push({ item, parcel: { number: 1, total: purchases.find((entry) => entry.id === installment.purchase_id)?.total_count ?? null } });
+  }
+  return result.sort((a, b) => a.item.amount_cents - b.item.amount_cents || a.item.posted_on.localeCompare(b.item.posted_on) || a.item.id - b.item.id).slice(0, limit);
 }

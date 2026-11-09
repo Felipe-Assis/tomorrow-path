@@ -92,7 +92,7 @@ async function closingFlow(page: Page, info: TestInfo) {
   const manual = page.locator("details.manual-entry");
   await press(info, manual.locator("summary"));
   await manual.getByLabel("Conta").selectOption({ label: `Conta sintética ${tag}` });
-  await manual.getByLabel("Data").fill(`${month}-15`);
+  await manual.getByLabel("Data").fill(`15/${month.slice(5)}/${month.slice(0, 4)}`);
   await manual.getByLabel("Descrição").fill(`FEIRA ${tag}`);
   await manual.getByLabel("Valor em reais").fill("32,50");
   await press(info, manual.getByRole("button", { name: "Lançar" }));
@@ -104,7 +104,7 @@ async function closingFlow(page: Page, info: TestInfo) {
   await expect(page.locator("#import-file")).toBeVisible();
   const b3Account = page.locator("#import-account");
   if (await b3Account.count()) await b3Account.selectOption({ label: `B3 sintética ${tag}` });
-  await page.locator("#import-month").fill(month);
+  await page.locator("#import-month").fill(`${month.slice(5)}/${month.slice(0, 4)}`);
   await page.locator("#import-file").setInputFiles(path.join(root, "tests/fixtures/investimentos/b3/consolidado-mensal/b3-relatorio-consolidado-mensal.sintetico.xlsx"));
   await press(info, page.getByRole("button", { name: "Ver a prévia" }));
   await page.getByLabel(`O relatório é de ${name} de 2026`).check();

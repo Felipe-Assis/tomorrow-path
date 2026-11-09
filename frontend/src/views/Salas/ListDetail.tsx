@@ -12,6 +12,7 @@ import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
+import { plural } from "../Dinheiro/model";
 import { listCount } from "../Metas/model";
 import Sheet, { closeSheet } from "../Metas/Sheet";
 import { BADGE, DOMAINS, STATES, itemState, listKeys, type ListDetail as Detail, type FiniteList, type ListItem } from "./Lists";
@@ -214,7 +215,7 @@ export default function ListDetail() {
           const started = session.current;
           remove.mutate(removing, { onSuccess: () => { if (started === session.current) document.getElementById(`${field}-remover`)?.closest("dialog")?.close(); } });
         }}>
-        <p>{`A lista passa de ${total} para ${Math.max(0, total - 1)} itens, e o percentual muda junto.`}</p>
+        <p>{`A lista passa de ${total} para ${plural(Math.max(0, total - 1), "item", "itens")}, e o percentual muda junto.`}</p>
         {remove.isError && <p className="notice notice--attention" role="alert">{remove.error instanceof ApiError ? remove.error.message : "Não foi possível tirar o item."}</p>}
         <div className="sheet__actions" id={`${field}-remover`}>
           <Button type="submit" aria-disabled={remove.isPending || undefined}>Tirar da lista</Button>

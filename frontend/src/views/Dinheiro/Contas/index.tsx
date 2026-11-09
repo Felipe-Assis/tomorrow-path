@@ -6,6 +6,8 @@ import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
+import FormInput from "../../../components/FormInput";
+import { displayInput, inputError, parseDateInput } from "../../../components/FormInput/parse";
 import StartLink from "../../Comecar/StartLink";
 import PageHeader from "../../../components/PageHeader";
 import { useAccounts, useRefreshMoney } from "../api";
@@ -38,15 +40,16 @@ function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { accoun
   const [currency, setCurrency] = useState<Account["currency"]>(account?.currency ?? "BRL");
   const [custodian, setCustodian] = useState(account?.custodian ?? "B3");
   const [opening, setOpening] = useState(account ? money(account.opening_balance_cents).replace("R$ ", "") : "");
-  const [openingDate, setOpeningDate] = useState(account?.opening_date ?? today());
+  const [openingDate, setOpeningDate] = useState(displayInput(account?.opening_date ?? today(), "date"));
   const [closing, setClosing] = useState(account?.closing_day ? String(account.closing_day) : "");
   const [due, setDue] = useState(account?.due_day ? String(account.due_day) : "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const earlier = Boolean(account && openingDate && openingDate < account.opening_date);
-  const later = Boolean(account && openingDate && openingDate > account.opening_date);
+  const openingIso = parseDateInput(openingDate);
+  const earlier = Boolean(account && openingIso && openingIso < account.opening_date);
+  const later = Boolean(account && openingIso && openingIso > account.opening_date);
 
   async function send(close: () => void, body: object, text: string, archived?: boolean) {
     setBusy(true); setError("");
@@ -76,15 +79,15 @@ function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { accoun
     const day = (value: string) => (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31 ? Number(value) : null);
     if (!name.trim()) problems.name = "Dê um nome à conta.";
     if (balance === null) problems.opening = "Use só números, como 1.600 ou 1.600,00.";
-    if (!openingDate) problems.openingDate = "Escolha a data do saldo inicial.";
+    if (!openingIso) problems.openingDate = openingDate.trim() ? inputError("date") : "Escolha a data do saldo inicial.";
     if (kind === "cartao" && closing && day(closing) === null) problems.closing = "Use um dia de 1 a 31.";
     if (kind === "cartao" && due && day(due) === null) problems.due = "Use um dia de 1 a 31.";
     setErrors(problems);
-    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
+    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`#account-${Object.keys(problems)[0]}`)?.focus(); return; }
     const card = kind === "cartao";
     // Nas duas direções, a prévia ajusta o saldo e manda data e saldo no mesmo PATCH.
     if (account && (earlier || later)) {
-      onMove({ account, date: openingDate, extra: {
+      onMove({ account, date: openingIso!, extra: {
         name: name.trim(), institution: institution.trim() || null, kind, currency: kind === "investimento" ? currency : "BRL",
         custodian: kind === "investimento" ? custodian : null, closing_day: card ? day(closing) : null, due_day: card ? day(due) : null,
       } });
@@ -92,7 +95,7 @@ function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { accoun
     }
     void send(close, {
       name: name.trim(), institution: institution.trim() || null, kind, currency: kind === "investimento" ? currency : "BRL",
-      custodian: kind === "investimento" ? custodian : null, opening_balance_cents: balance, opening_date: openingDate,
+      custodian: kind === "investimento" ? custodian : null, opening_balance_cents: balance, opening_date: openingIso,
       closing_day: card ? day(closing) : null, due_day: card ? day(due) : null,
     }, account ? "Conta salva." : "Conta adicionada.");
   }
@@ -127,7 +130,8 @@ function AccountSheet({ account, onClose, saved, onMove, returnFocus }: { accoun
         <p className="field__hint">O saldo do dia novo é calculado no próximo passo, e você pode corrigir.</p></div>
       : field("opening", "Saldo inicial", <input {...describe("opening")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={opening} onChange={(event) => setOpening(event.target.value)} />,
         kind === "cartao" ? "Fatura em aberto entra com o sinal de menos, como −1.200,50. O saldo inicial não conta como entrada." : "O saldo inicial não conta como entrada.")}
-      {field("openingDate", "Data do saldo inicial", <input {...describe("openingDate")} className="field__control" type="date" value={openingDate} onChange={(event) => setOpeningDate(event.target.value)} />, "O saldo soma o saldo inicial e os lançamentos a partir desta data. Lançamentos anteriores ficam só no histórico.")}
+      <FormInput id="account-openingDate" label="Data do saldo inicial" kind="date" value={openingDate} onChange={setOpeningDate} error={errors.openingDate}
+        note="O saldo soma o saldo inicial e os lançamentos a partir desta data. Lançamentos anteriores ficam só no histórico." />
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>
         <Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : earlier || later ? "Conferir o saldo do dia novo" : "Salvar conta"}</Button>

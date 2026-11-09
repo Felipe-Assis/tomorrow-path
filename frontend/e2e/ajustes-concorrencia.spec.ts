@@ -21,10 +21,10 @@ test("rascunho da reserva mantém sua revisão após atualização em outra aba"
     }
     await route.fulfill({ json: stored });
   });
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   await page.getByLabel("Valor alvo em reais").fill("65.000,00");
   const other = await context.newPage();
-  await other.goto("/ajustes");
+  await other.goto("/ajustes/aparencia");
   await other.getByLabel("Valor alvo em reais").fill("70.000,00");
   await other.getByRole("button", { name: "Salvar valor alvo" }).click();
   await expect(other.getByRole("status").filter({ hasText: "Valor alvo salvo." })).toBeVisible();
@@ -48,7 +48,7 @@ test("rascunho da reserva mantém sua revisão após atualização em outra aba"
 test("reserva sem edição acompanha a atualização do valor salvo", async ({ page }) => {
   let stored = { ...initial, reserve_target_cents: 6000000 };
   await page.route("**/api/settings", route => route.fulfill({ json: stored }));
-  await page.goto("/ajustes");
+  await page.goto("/ajustes/aparencia");
   await expect(page.getByLabel("Valor alvo em reais")).toHaveValue("60.000,00");
   stored = { ...stored, reserve_target_cents: 7000000, revision: 2 };
   await page.getByRole("button", { name: "Atualizar ajustes" }).click();
@@ -85,7 +85,7 @@ for (const preference of [
         await route.fulfill({ json: snapshot });
       }
     });
-    await page.goto("/ajustes");
+    await page.goto("/ajustes/aparencia");
     await expect(page.getByLabel("Valor alvo em reais")).toBeVisible();
     hold = true;
     // O clima dispara o GET retido; clicar em Atualizar ajustes disputaria com esse GET.

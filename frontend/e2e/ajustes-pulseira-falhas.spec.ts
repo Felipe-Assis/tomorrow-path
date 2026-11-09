@@ -11,8 +11,8 @@ test("Pulseira confirma o que salvou e aponta o campo da pasta quando a pasta é
     if (mode === "servidor") return route.fulfill({ status: 500, json: { code: "internal", message: "Erro." } });
     return route.fulfill({ json: band });
   });
-  await page.goto("/ajustes#pulseira");
-  await expect(page.getByRole("heading", { name: "Pulseira", level: 2 })).toBeVisible();
+  await page.goto("/ajustes/pulseira");
+  await expect(page.getByRole("heading", { name: "Pulseira", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Salvar pulseira" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Pulseira salva." })).toBeVisible();
 

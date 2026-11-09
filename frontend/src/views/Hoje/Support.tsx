@@ -1,11 +1,12 @@
 // Apoio do Hoje (narrativa §3.1, zonas 4 a 7): tarefas, hábitos e dinheiro, sem caixa; salas em Rooms.tsx.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { ApiError } from "../../api/client";
+import ActionLink from "../../components/ActionLink";
 import { useHabits, useMark } from "../Tempo/Habitos/api";
 import { percent, type Habit } from "../Tempo/Habitos/model";
 import { money } from "../Investimentos/model";
+import { freeText, perDayText } from "../Dinheiro/model";
 import Glyph, { AreaChip } from "./Glyph";
 import { markTask, refreshDay } from "./api";
 import { barText, formatMinutes, invoiceText, shortDate, type TodayTask, type TodayView } from "./model";
@@ -66,7 +67,7 @@ export function Tasks({ view, onDone }: { view: TodayView; onDone: (text: string
           </details>
         </div>
       )}
-      <Link className="ghost-link" to="/tempo/tarefas">Ver todas as tarefas</Link>
+      <ActionLink icon="i-tarefa" to="/tempo/tarefas">Ver todas as tarefas</ActionLink>
     </section>
   );
 }
@@ -87,7 +88,7 @@ export function Habits({ today, title = "Hábitos", children }: { today: string;
       <h2 id="h-habitos">{title}</h2>
       {habits.isPending && <p className="hoje-muted">Carregando os hábitos…</p>}
       {habits.isError && <p className="hoje-muted" role="alert">Não foi possível carregar os hábitos.</p>}
-      {habits.isSuccess && !list.length && <><p className="hoje-muted">Nenhum hábito ainda.</p><Link className="ghost-link" to="/tempo/habitos">Criar um hábito</Link></>}
+      {habits.isSuccess && !list.length && <><p className="hoje-muted">Nenhum hábito ainda.</p><ActionLink icon="i-habito" to="/tempo/habitos">Criar um hábito</ActionLink></>}
       {list.length > 0 && (
         <ul className="hoje-habits" aria-label={title}>
           {list.map((habit) => {
@@ -111,17 +112,30 @@ export function Habits({ today, title = "Hábitos", children }: { today: string;
   );
 }
 
+/** Livre de verdade (D-13) e quanto cabe por dia (C-10); sem conta corrente, nada aparece. */
+export function FreeLine({ free }: { free: TodayView["free_today"] }) {
+  if (!free) return null;
+  const perDay = perDayText(free);
+  return (
+    <div className="hoje-row">
+      <span className="hoje-row__name tabular-nums">{perDay ?? freeText(free)}
+        {perDay && <span className="hoje-row__sub">{freeText(free)}</span>}</span>
+    </div>
+  );
+}
+
 export function Money({ view }: { view: TodayView }) {
   return (
     <section className="support__block" aria-labelledby="h-dinheiro">
       <h2 id="h-dinheiro">Dinheiro</h2>
+      <FreeLine free={view.free_today} />
       {view.invoices.length ? view.invoices.map((invoice) => (
         <div className="hoje-row" key={invoice.id}>
           <span className="hoje-row__name">Fatura do {invoice.account_name}<span className="hoje-row__sub"><Glyph name="fatura" />{invoiceText(invoice, view.date)}</span></span>
           {invoice.total_cents > 0 && <span className="hoje-row__value">{money(invoice.total_cents)}</span>}
         </div>
       )) : <p className="hoje-muted">Nenhuma fatura fecha ou vence nestes dias.</p>}
-      <Link className="ghost-link" to={`/mes/${view.date.slice(0, 7)}`}>Ver o mês</Link>
+      <ActionLink icon="i-mes" to={`/mes/${view.date.slice(0, 7)}`}>Ver o mês</ActionLink>
     </section>
   );
 }

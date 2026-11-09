@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { patchJson } from "../../api/client";
 import { useSettings } from "../../api/settings";
+import ActionLink from "../../components/ActionLink";
 import Button, { ButtonLink } from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
@@ -17,7 +18,7 @@ import GoalRow from "./GoalRow";
 import { GoalIcon, areaIcon } from "./icons";
 import { goalRoom, moneyPill } from "./pills";
 import {
-  adjustment, areaSlug, civilToday, hours, money, shortDate, status, summaryHeadline, weeklyMinutes,
+  adjustment, areaSlug, civilToday, hours, money, shortDate, status, summaryHeadline, weeklyMinutes, weeksText,
   type Adjustment, type Area, type Goal,
 } from "./model";
 import "./Kit.css";
@@ -74,7 +75,7 @@ export default function Metas() {
       </>
     );
   }
-  const areasLink = <p><Link className="link-target" to="/metas/areas">Ajustar as áreas da vida</Link></p>;
+  const areasLink = <p><ActionLink icon="i-area" to="/metas/areas">Ajustar as áreas da vida</ActionLink></p>;
   const form = <GoalForm open={formOpen} areas={areas.data ?? []} onClose={() => setFormOpen(false)} />;
   if (!all.length) {
     return (
@@ -117,7 +118,7 @@ export default function Metas() {
   if (applied && week?.status === "cabe") {
     next = {
       title: "Agora tudo cabe",
-      meta: `${applied.goal.title} ficou com ${hours(applied.to)} por semana${applied.weeksAfter ? ` e leva ${applied.weeksAfter} semanas em vez de ${applied.weeksBefore}` : ""}.`,
+      meta: `${applied.goal.title} ficou com ${hours(applied.to)} por semana${applied.weeksAfter ? ` e leva ${weeksText(applied.weeksAfter)} em vez de ${applied.weeksBefore}` : ""}.`,
       actions: <>
         <ButtonLink to="/semana">Ver a semana</ButtonLink>
         <Button variant="ghost" disabled={change.isPending} onClick={() => change.mutate(
@@ -131,7 +132,7 @@ export default function Metas() {
     next = suggestion && !kept
       ? {
         title: `Faltam ${gap} por semana`,
-        meta: `Com ${hours(suggestion.to)} para ${suggestion.goal.title}, tudo cabe.${suggestion.weeksAfter ? ` A meta leva ${suggestion.weeksAfter} semanas em vez de ${suggestion.weeksBefore}.` : ""}`,
+        meta: `Com ${hours(suggestion.to)} para ${suggestion.goal.title}, tudo cabe.${suggestion.weeksAfter ? ` A meta leva ${weeksText(suggestion.weeksAfter)} em vez de ${suggestion.weeksBefore}.` : ""}`,
         actions: <>
           <Button variant="primary" disabled={change.isPending} onClick={() => {
             const goal = active.find((item) => item.id === suggestion.goal.id)!;

@@ -12,6 +12,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from app.db import write_tx
 from app.models.sleep import TodayOut
+from app.services.money.free import FreeToday, free_today
 from app.services.money.invoices import get_invoice
 from app.services.time import calendar
 from app.services.time.calendar import CalendarIssue
@@ -136,6 +137,7 @@ class TodayView(TodayOut):
     close_state: Literal["rascunho", "encerrado"] | None
     habits: list[TodayHabit] = Field(default_factory=list)
     upload_destinations: list[UploadDestination] = Field(default_factory=list)
+    free_today: FreeToday | None = None
 
 
 TASK_SELECT = (
@@ -242,4 +244,5 @@ def today_view(
                 " WHERE archived_at IS NULL ORDER BY name,id"
             )
         ],
+        free_today=free_today(con, day),
     )

@@ -398,7 +398,7 @@ export default function Importacao({ month }: { month: string }) {
           onCancel={reset} onSaved={(saved) => run(() => previewSheet(saved, null))} />
       </>}
       {preview && batch && <>
-        {statement && <p className="money-note"><ButtonLink variant="ghost" to="/dinheiro/regras">Dinheiro › Regras</ButtonLink> · {rules.data ? `${rules.data.filter(rule => rule.active).length} regras ativas` : rules.isError ? "Não foi possível carregar a contagem de regras." : "Carregando regras…"}. Categorias atribuídas por regras são preservadas.</p>}
+        {statement && <p className="money-note"><ButtonLink variant="ghost" to="/dinheiro/regras">Dinheiro › Regras</ButtonLink> · {rules.data ? plural(rules.data.filter(rule => rule.active).length, "regra ativa", "regras ativas") : rules.isError ? "Não foi possível carregar a contagem de regras." : "Carregando regras…"}. Categorias atribuídas por regras são preservadas.</p>}
         {statement && <FaturaResumo statement={statement} dates={statementDates} busy={busy} needsConfirmation={statementConflict}
           error={statementError} onRefresh={() => void run(() => load(batch.id))}
           newAmount={preview.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").reduce((sum, row) => sum - row.amount_cents, 0)}

@@ -100,11 +100,12 @@ export function startSteps(facts: StartFacts): StartStep[] {
   ];
 }
 
-/** A manchete diz o estado: o mês fechado, o próximo passo ou, no banco vazio, o caminho todo. */
+/** A manchete diz o estado: o mês fechado, o próximo passo ou, no banco vazio, por onde começar
+ *  (voz §3, primeiro uso: "Comece pelo dinheiro"; "caminho" fica só na marca). */
 export function startHeadline(steps: StartStep[]): string {
   if (steps.find((step) => step.id === "fechamento")?.done) return "O primeiro mês está fechado.";
   const next = steps.find((step) => !step.done);
-  if (!next || steps.every((step) => !step.done)) return "Cinco passos levam ao primeiro fechamento do mês.";
+  if (!next || steps.every((step) => !step.done)) return "Comece pelas contas.";
   return `O próximo passo é ${next.title.charAt(0).toLowerCase()}${next.title.slice(1)}.`;
 }
 

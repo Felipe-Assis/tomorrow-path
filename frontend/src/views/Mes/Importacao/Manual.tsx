@@ -5,6 +5,8 @@ import { ApiError, postJson } from "../../../api/client";
 import type { components } from "../../../api/types";
 import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
+import FormInput from "../../../components/FormInput";
+import { displayInput, inputError, parseDateInput } from "../../../components/FormInput/parse";
 import { centsInput, type Account } from "../../Dinheiro/model";
 import { FieldError } from "../../Dinheiro/shared";
 import { useRefreshMonth } from "../api";
@@ -14,7 +16,7 @@ type Created = components["schemas"]["TransactionCreated"];
 export default function Manual({ month, accounts, today }: { month: string; accounts: Account[]; today: string }) {
   const refresh = useRefreshMonth();
   const [accountId, setAccountId] = useState("");
-  const [date, setDate] = useState(today.startsWith(month) ? today : `${month}-01`);
+  const [date, setDate] = useState(displayInput(today.startsWith(month) ? today : `${month}-01`, "date"));
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [kind, setKind] = useState<"despesa" | "receita">("despesa");
@@ -31,15 +33,16 @@ export default function Manual({ month, accounts, today }: { month: string; acco
     if (busyRef.current) return;
     const cents = centsInput(amount);
     const problems: Record<string, string> = {};
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) problems.date = "Informe a data do lançamento.";
+    const postedOn = parseDateInput(date);
+    if (!postedOn) problems.date = date.trim() ? inputError("date") : "Informe a data do lançamento.";
     if (!description.trim()) problems.description = "Escreva a descrição, como aparece no extrato.";
     if (!cents) problems.amount = "Use só números, como 32,50 ou 1.600,00.";
     setErrors(problems); setStatus(""); setError("");
-    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
+    if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`#manual-${Object.keys(problems)[0]}`)?.focus(); return; }
     busyRef.current = true; setBusy(true);
     try {
       const result = await postJson<Created>("/api/money/transactions", {
-        account_id: account!.id, posted_on: date, kind, description: description.trim(), amount_cents: kind === "despesa" ? -cents! : cents,
+        account_id: account!.id, posted_on: postedOn, kind, description: description.trim(), amount_cents: kind === "despesa" ? -cents! : cents,
       });
       setDescription(""); setAmount("");
       setStatus(`Lançamento criado. Ele aparece para revisar no Fechamento.${result.possible_duplicate_ids.length ? " Já existe um lançamento igual neste dia; confira na revisão." : ""}`);
@@ -57,10 +60,7 @@ export default function Manual({ month, accounts, today }: { month: string; acco
         <select id="manual-account" className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
           {accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></div>
-      <div className="field"><label className="field__label" htmlFor="manual-date">Data</label>
-        <input id="manual-date" name="date" className="field__control" type="date" value={date} onChange={(event) => setDate(event.target.value)}
-          aria-invalid={Boolean(errors.date) || undefined} aria-describedby={errors.date ? "manual-date-error" : undefined} />
-        <FieldError id="manual-date-error" message={errors.date} /></div>
+      <FormInput id="manual-date" label="Data" kind="date" value={date} onChange={setDate} error={errors.date} />
       <div className="field"><label className="field__label" htmlFor="manual-description">Descrição</label>
         <input id="manual-description" name="description" className="field__control" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)}
           aria-invalid={Boolean(errors.description) || undefined} aria-describedby={errors.description ? "manual-description-error" : undefined} />
