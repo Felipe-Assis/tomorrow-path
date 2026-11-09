@@ -17,8 +17,8 @@ test("Hoje offline sobrevive à recarga e envia tarefa e hábito uma vez", async
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();
     await expect(page.getByRole("button", { name: "Marcar feito · Hábito offline sintético", exact: true })).toBeVisible();
-    await expect.poll(() => page.evaluate(async () => !!await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))).toBe(true);
-    const readAt = await page.evaluate(async () => (await (await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))!.json()).read_at);
+    await expect.poll(() => page.evaluate(async () => !!await (await caches.open("tomorrowpath-mobile-v3")).match("/m/__today"))).toBe(true);
+    const readAt = await page.evaluate(async () => (await (await (await caches.open("tomorrowpath-mobile-v3")).match("/m/__today"))!.json()).read_at);
     await context.setOffline(true);
     await page.getByRole("button", { name: "Anotar", exact: true }).click();
     await page.getByLabel("Tarefa", { exact: true }).fill("Captura offline sintética");
@@ -32,7 +32,7 @@ test("Hoje offline sobrevive à recarga e envia tarefa e hábito uma vez", async
     await expect(page.getByText(/Sem conexão com o PC. Mostrando o Hoje das/)).toBeVisible();
     await expect(pending.getByRole("listitem")).toHaveCount(1);
     await expect(task.getByText("◷ Pendente de envio", { exact: true })).toBeVisible();
-    expect(await page.evaluate(async () => (await (await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))!.json()).read_at)).toBe(readAt);
+    expect(await page.evaluate(async () => (await (await (await caches.open("tomorrowpath-mobile-v3")).match("/m/__today"))!.json()).read_at)).toBe(readAt);
     await page.getByRole("button", { name: "Enviar arquivo", exact: true }).click();
     await expect(page.getByText("Sem conexão com o PC.", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("offline-390.png"), fullPage: true });
@@ -178,7 +178,7 @@ test("celular offline: colar 5 linhas enfileira 5 tarefas e sincroniza cada uma 
   await page.goto("/m/hoje");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await expect.poll(() => page.evaluate(async () => !!await (await caches.open("tomorrowpath-mobile-v2")).match("/m/__today"))).toBe(true);
+  await expect.poll(() => page.evaluate(async () => !!await (await caches.open("tomorrowpath-mobile-v3")).match("/m/__today"))).toBe(true);
   await context.setOffline(true);
   await page.getByRole("button", { name: "Anotar", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });

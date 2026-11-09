@@ -269,7 +269,8 @@ export default function Importacao({ month }: { month: string }) {
       const result = await postJson<Batch>(`/api/imports/${batch!.id}/commit`, { expected_revision: batch!.revision, ...(tabular ? { historical } : {}) });
       focusOn("h1");
       setPreview(null); setFile(null); setSheet(null); setStatus(""); setDoneStatus(""); setDone(result);
-      await refreshAll();
+      // Sem await: a tela de concluído já tem botões, e o run ocupado engoliria o clique.
+      void refreshAll();
     });
   };
   const confirmStatement = () => {

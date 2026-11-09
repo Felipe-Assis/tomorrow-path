@@ -3,7 +3,7 @@
 // os outros testes usam o mesmo banco ao mesmo tempo.
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page, Route, TestInfo } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -12,24 +12,30 @@ const page0 = { items: [], total: 0, limit: 1, offset: 0 };
 
 const WEEK_8_18 = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [String(day), { wake: "08:00", bed: "18:00" }]));
 
+type Json = Record<string, unknown>;
+
+/** Altera a resposta real. A navigação seguinte ou o fim do teste podem descartá-la no meio do caminho. */
+async function changeJson(route: Route, change: (body: Json) => Json) {
+  try {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: change(await response.json()) });
+  } catch {
+    // Ninguém mais espera esta resposta.
+  }
+}
+
 /** Banco vazio para o primeiro uso e os passos; `tasks` simula uma tarefa já criada, `dayWindow` a janela do dia já definida. */
 async function empty(page: Page, { tasks = 0, dayWindow = {} as Record<string, unknown> } = {}) {
   // O banco do e2e é dividido: outro teste pode ter gravado a janela em Ajustes › Horários.
-  await page.route((url) => url.pathname === "/api/settings", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), day_window: dayWindow } });
-  });
+  await page.route((url) => url.pathname === "/api/settings", (route) => changeJson(route, (body) => ({ ...body, day_window: dayWindow })));
   await page.route((url) => url.pathname === "/api/money/accounts", (route) => route.fulfill({ json: [] }));
   await page.route((url) => url.pathname === "/api/money/transactions", (route) => route.fulfill({ json: page0 }));
   await page.route((url) => url.pathname === "/api/time/tasks" && url.searchParams.get("limit") === "1",
     (route) => route.fulfill({ json: { ...page0, total: tasks } }));
   await page.route((url) => url.pathname === "/api/time/habits", (route) => route.fulfill({ json: { date: today, habits: [] } }));
   await page.route((url) => url.pathname === "/api/goals", (route) => route.fulfill({ json: [] }));
-  await page.route((url) => /^\/api\/rituals\/months\/\d{4}-\d{2}$/.test(url.pathname), async (route) => {
-    // A navegação seguinte pode descartar esta resposta antes da leitura.
-    const body = await (await route.fetch()).json().catch(() => null);
-    if (body) await route.fulfill({ json: { ...body, state: "importado", closed_at: null } });
-  });
+  await page.route((url) => /^\/api\/rituals\/months\/\d{4}-\d{2}$/.test(url.pathname),
+    (route) => changeJson(route, (body) => ({ ...body, state: "importado", closed_at: null })));
 }
 
 async function graves(page: Page) {
@@ -98,16 +104,17 @@ test("banco vazio abre em /comecar com os seis passos por fazer", async ({ page 
 test("definir o dia em um toque grava os sete dias, não tira do Começar e avança a manchete", async ({ page }) => {
   await empty(page);
   let saved: Record<string, { wake: string; bed: string }> | null = null;
-  let base: Record<string, unknown> = {};
+  let base: Json = {};
   await page.route((url) => url.pathname === "/api/settings", async (route) => {
     // A gravação fica na página: o banco do e2e é dividido com os outros testes.
     if (route.request().method() === "PATCH") {
       saved = route.request().postDataJSON().day_window;
       return route.fulfill({ json: { ...base, day_window: saved } });
     }
-    const response = await route.fetch();
-    base = await response.json();
-    await route.fulfill({ response, json: { ...base, day_window: saved ?? {} } });
+    await changeJson(route, (body) => {
+      base = body;
+      return { ...body, day_window: saved ?? {} };
+    });
   });
   await page.goto("/");
   await expect(page).toHaveURL(/\/comecar$/);
