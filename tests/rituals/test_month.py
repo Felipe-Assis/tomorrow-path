@@ -511,6 +511,30 @@ def test_investment_cutoff_uses_local_today_or_month_end(client, monkeypatch, da
     assert data["investment_positions"][0]["fx_date"] == ("2026-10-23" if early else "2026-10-31")
 
 
+def test_future_month_cannot_close_but_current_month_can(client, db_path):
+    # O relógio do teste está em 01/11/2026: novembro é o mês corrente, dezembro ainda não começou.
+    def call(month, name, revision):
+        return client.post(
+            f"/api/rituals/months/{month}/{name}",
+            headers=HEADERS,
+            json={"expected_revision": revision, "account_ids": [], "invoice_ids": []}
+            if name == "review"
+            else {"expected_revision": revision},
+        )
+
+    assert call("2026-12", "review", 0).status_code == 200
+    refused = call("2026-12", "close", 1)
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "month_future"
+    with closing(get_conn(db_path)) as con:
+        row = con.execute("SELECT state FROM month_close WHERE month='2026-12'").fetchone()
+        assert row["state"] == "revisado"
+    assert call("2026-11", "review", 0).status_code == 200
+    closed = call("2026-11", "close", 1)
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["state"] == "fechado"
+
+
 @pytest.mark.parametrize(
     "month", ["2026-00", "2026-13", "0000-10", "outubro"], ids=["zero", "13", "year0", "text"]
 )

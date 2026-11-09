@@ -409,6 +409,21 @@ def test_card_transaction_takes_competence_from_the_invoice(client, db_path):
     assert unknown_account.json()["code"] == "account_unknown"
 
 
+def test_manual_card_purchase_after_closing_day_takes_next_invoice_month(client):
+    post(client, "/api/money/accounts", CORRENTE)
+    post(client, "/api/money/accounts", CARTAO)
+    on_closing = post(
+        client, "/api/money/transactions", {**STEAM, "account_id": 2, "posted_on": "2026-10-24"}
+    )["transaction"]
+    after = post(
+        client, "/api/money/transactions", {**STEAM, "account_id": 2, "posted_on": "2026-10-27"}
+    )["transaction"]
+    current = post(client, "/api/money/transactions", {**STEAM, "posted_on": "2026-10-27"})
+    assert on_closing["competence_month"] == "2026-10"
+    assert after["competence_month"] == "2026-11"
+    assert current["transaction"]["competence_month"] == "2026-10"
+
+
 def test_current_account_competence_is_the_month_of_posting(client):
     post(client, "/api/money/accounts", CORRENTE)
     post(client, "/api/money/accounts", CARTAO)

@@ -330,14 +330,9 @@ def unlink(con: sqlite3.Connection, transfer_id: int, expected_revision: int) ->
             (row["out_transaction_id"], row["in_transaction_id"]),
         )
     )
-    months = {t["competence_month"] for t in legs}
-    if row["invoice_id"] is not None:
-        invoice = fetch_one(
-            con, "SELECT competence_month FROM invoice WHERE id = ?", row["invoice_id"]
-        )
-        assert invoice is not None
-        months.add(invoice["competence_month"])
-    open_months(con, months)
+    # Mesma regra da confirmação: só os meses das pontas. O mês da fatura não entra, porque o
+    # fechamento guarda a foto da fatura; o pagamento muda só o estado derivado, não a foto.
+    open_months(con, {t["competence_month"] for t in legs})
     con.execute("DELETE FROM transfer WHERE id = ?", (transfer_id,))
     for leg in legs:
         con.execute(

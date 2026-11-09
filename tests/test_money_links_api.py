@@ -660,7 +660,9 @@ def test_explicit_card_dates_and_year_boundary(client):
     assert (inv["closes_on"], inv["due_on"]) == ("2026-12-23", "2027-01-02")
 
 
-def test_november_payment_of_closed_october_invoice_needs_no_reopening(client, db_path):
+def test_november_payment_of_closed_october_invoice_links_and_unlinks_without_reopening(
+    client, db_path
+):
     accounts(client)
     inv = invoice(client)
     out = post(
@@ -678,7 +680,10 @@ def test_november_payment_of_closed_october_invoice_needs_no_reopening(client, d
         con.execute("INSERT INTO month_close(month,state) VALUES('2026-10', 'fechado')")
     linked = transfer(client, out, kind="pagamento_fatura", invoice_id=inv["id"])
     assert client.get(f"/api/money/invoices/{inv['id']}").json()["payment_status"] == "paga"
+    # Auditoria A5 (09/11/2026): desfazer segue a mesma regra de confirmar. A foto de outubro
+    # está guardada no fechamento; o vínculo só muda o estado derivado da fatura.
     response = client.delete(
         f"/api/money/transfers/{linked['id']}?expected_revision=1", headers=HEADERS
     )
-    assert response.status_code == 409
+    assert response.status_code == 204, response.text
+    assert client.get(f"/api/money/invoices/{inv['id']}").json()["payment_status"] == "em_aberto"

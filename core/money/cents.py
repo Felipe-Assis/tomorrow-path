@@ -4,6 +4,7 @@ Dinheiro nunca passa por float. A faixa é a dos inteiros exatos do JavaScript, 
 entrega os centavos ao cliente como número.
 """
 
+import calendar
 import re
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
@@ -50,3 +51,19 @@ def infer_exchange_rate(
 def competence_month(posted_on: date) -> str:
     """Mês civil `YYYY-MM` do lançamento (conta e carteira; o cartão usa o mês da fatura)."""
     return f"{posted_on.year:04d}-{posted_on.month:02d}"
+
+
+def card_competence_month(posted_on: date, closing_day: int | None) -> str:
+    """Mês da fatura do cartão (03 §5.6): a fatura de `M` fecha no `closing_day` de `M`.
+
+    A compra do próprio dia do fechamento ainda entra na fatura que fecha nele; depois dele, na
+    seguinte. Dia de fechamento além do fim do mês vale no último dia, como em `month_date`.
+    Sem dia de fechamento cadastrado não há como saber o ciclo: fica o mês civil.
+    """
+    if closing_day is None:
+        return competence_month(posted_on)
+    last_day = calendar.monthrange(posted_on.year, posted_on.month)[1]
+    if posted_on.day <= min(closing_day, last_day):
+        return competence_month(posted_on)
+    year, month = divmod(posted_on.year * 12 + posted_on.month, 12)
+    return f"{year:04d}-{month + 1:02d}"

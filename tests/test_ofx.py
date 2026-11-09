@@ -78,6 +78,13 @@ def test_invalid_date_is_refused(stamp):
     assert error.value.code == "ofx_date_invalid"
 
 
+def test_last_unclosed_transaction_ends_at_the_list_and_keeps_the_balance():
+    statement = parse_ofx((FIXTURES / "conta-sgml-sem-fechamento.ofx").read_bytes())
+    assert [row.fitid for row in statement.rows] == ["S01", "S02", "S03"]
+    assert statement.rows[-1].description_original == "SALARIO SINTETICO"
+    assert statement.ledger_balance_cents == 387450
+
+
 def test_name_is_used_when_memo_is_missing():
     row = parse_ofx(one("<DTPOSTED>20260902<TRNAMT>1.00<NAME>SO NOME")).rows[0]
     assert row.description_original == "SO NOME"

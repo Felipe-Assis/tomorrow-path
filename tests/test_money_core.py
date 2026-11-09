@@ -140,3 +140,20 @@ def test_ensure_cents_limits_to_the_javascript_exact_range():
 def test_competence_month_is_civil_month_of_the_date():
     assert competence_month(date(2026, 10, 24)) == "2026-10"
     assert competence_month(date(2026, 1, 1)) == "2026-01"
+
+
+@pytest.mark.parametrize(
+    ("posted_on", "closing_day", "expected"),
+    [
+        (date(2026, 10, 24), 24, "2026-10"),
+        (date(2026, 10, 27), 24, "2026-11"),
+        (date(2026, 12, 27), 24, "2027-01"),
+        # Fechamento depois do último dia do mês vale no último dia.
+        (date(2026, 2, 28), 31, "2026-02"),
+        (date(2026, 10, 27), None, "2026-10"),
+    ],
+)
+def test_card_competence_follows_the_invoice_closing_day(posted_on, closing_day, expected):
+    from core.money.cents import card_competence_month
+
+    assert card_competence_month(posted_on, closing_day) == expected

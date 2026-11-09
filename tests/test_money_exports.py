@@ -21,6 +21,32 @@ client = money_client
 db_path = money_db_path
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        # Texto decimal com sinal (quantidade, cotação) é número, não fórmula.
+        ("-0.5", "-0.5"),
+        ("-12", "-12"),
+        ("-1234.56789", "-1234.56789"),
+        # Tudo que pode virar fórmula continua neutralizado.
+        ("-Texto", "'-Texto"),
+        ("-1+1", "'-1+1"),
+        ("-", "'-"),
+        (" -0.5", "' -0.5"),
+        ("-1e3", "'-1e3"),
+        ("=1+1", "'=1+1"),
+        ("+5", "'+5"),
+        ("@SOMA", "'@SOMA"),
+        ("'já", "''já"),
+        (-5, -5),
+    ],
+)
+def test_signed_decimal_text_is_kept_and_formulas_stay_inert(value, expected):
+    from app.services.money.exports import spreadsheet_value
+
+    assert spreadsheet_value(value) == expected
+
+
 def seed_export(path):
     with closing(get_conn(path)) as con, con:
         con.execute(

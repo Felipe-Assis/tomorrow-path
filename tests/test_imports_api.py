@@ -250,6 +250,31 @@ def test_same_file_is_represented_with_the_existing_batch(client):
     assert again == {"batch_id": first["batch_id"], "job_id": first["job_id"], "reused": True}
 
 
+def test_reupload_after_interrupted_parse_reads_the_file_again(client):
+    from contextlib import closing
+
+    from app.db import get_conn
+
+    first = upload(client)
+    wait_jobs(client)
+    # Reinício no meio da leitura: o job vira interrupted e o lote fica pendente, com o upload.
+    with closing(get_conn(client.app.state.settings.app_db_path)) as con, con:
+        con.execute("UPDATE job SET status='failed', error_code='interrupted'")
+        con.execute("DELETE FROM import_row")
+        con.execute("UPDATE import_batch SET parser_version='pendente', row_count=0")
+    again = upload(client)
+    assert (again["batch_id"], again["reused"]) == (first["batch_id"], True)
+    assert again["job_id"] != first["job_id"]
+    wait_jobs(client)
+    batch = client.get(f"/api/imports/{first['batch_id']}").json()["batch"]
+    assert (batch["state"], batch["parser_version"], batch["row_count"]) == (
+        "preview",
+        "fake-1",
+        2,
+    )
+    assert batch["job_id"] == again["job_id"]
+
+
 def test_commit_row_decisions_and_undo_through_the_api(client):
     upload(client)
     wait_jobs(client)

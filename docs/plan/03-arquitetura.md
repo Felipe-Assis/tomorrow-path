@@ -282,8 +282,10 @@ distribuir o resto nas primeiras, preservando valores já informados. Cada linha
 com identidade própria; unir com uma previsão existente exige confirmar os IDs da parcela e do
 lançamento. Aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
 sem confirmar conta de destino nem criar contrapartida.
-Confirmar pagamento exige meses abertos apenas para as pontas observadas; desfazer exige também
-reabrir o mês da fatura vinculada. Assim, pagar em novembro a fatura de outubro não reabre outubro.
+Confirmar e desfazer pagamento exigem meses abertos apenas para as pontas observadas. Assim, pagar
+em novembro a fatura de outubro não reabre outubro, e desfazer esse vínculo também não. O
+fechamento guarda a foto da fatura; o vínculo muda só o estado derivado (pago/parcial), não a foto
+(auditoria A5, 09/11/2026; antes, desfazer exigia reabrir o mês da fatura).
 
 `comprometido(m)=Σ expected_amount_cents das parcelas ativas do mês m ainda não contabilizadas como lançamento revisado naquele mês`.
 

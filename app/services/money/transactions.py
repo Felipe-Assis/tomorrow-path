@@ -28,7 +28,7 @@ from core.imports.normalized import (
     effective_exchange_rate,
     normalize_description,
 )
-from core.money.cents import competence_month
+from core.money.cents import card_competence_month, competence_month
 from core.money.types import (
     AccountKind,
     CategorySource,
@@ -64,12 +64,14 @@ def active_category_or_422(
         raise api_error(422, "category_type", "Categoria incompatível com o lançamento.")
 
 
-def resolve_competence(con: sqlite3.Connection, body: TransactionIn, account_kind: str) -> str:
+def resolve_competence(con: sqlite3.Connection, body: TransactionIn, account: sqlite3.Row) -> str:
     if body.invoice_id is None:
         posted = competence_month(body.posted_on)
         if body.competence_month is None:
+            if account["kind"] == AccountKind.cartao:
+                return card_competence_month(body.posted_on, account["closing_day"])
             return posted
-        if account_kind != AccountKind.cartao and body.competence_month != posted:
+        if account["kind"] != AccountKind.cartao and body.competence_month != posted:
             raise api_error(
                 422, "competence_month", "Fora do cartão, a competência é o mês do lançamento."
             )
@@ -87,7 +89,7 @@ def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> Transact
         raise api_error(
             422, "transfer_manual", "Transferência é criada pelo fluxo de transferências."
         )
-    account = fetch_one(con, "SELECT kind FROM account WHERE id = ?", body.account_id)
+    account = fetch_one(con, "SELECT kind, closing_day FROM account WHERE id = ?", body.account_id)
     if account is None:
         raise api_error(422, "account_unknown", "Conta não encontrada.")
     if body.category_id is not None:
@@ -114,7 +116,7 @@ def create_transaction(con: sqlite3.Connection, body: TransactionIn) -> Transact
         )
         if taken is not None:
             raise api_error(409, "installment_taken", "A parcela já tem lançamento.")
-    competence = resolve_competence(con, body, str(account["kind"]))
+    competence = resolve_competence(con, body, account)
     open_months(con, {competence})
     row = NormalizedRow(
         posted_on=body.posted_on,

@@ -15,6 +15,7 @@ from app.errors import api_error
 XML_ILLEGAL_CHARACTERS_RE = re.compile(
     r"[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]"
 )
+SIGNED_DECIMAL_RE = re.compile(r"-[0-9]+(\.[0-9]+)?")
 
 # Lista explícita: novas tabelas precisam ser avaliadas antes de sair do banco.
 EXPORT_TABLES = (
@@ -99,6 +100,10 @@ EXPORT_TABLES = (
 
 
 def spreadsheet_value(value: object) -> object:
+    # Texto decimal negativo (quantidade, cotação) é número para a planilha, não fórmula; com
+    # apóstrofo o valor voltaria corrompido. Qualquer outro `-` inicial segue neutralizado.
+    if isinstance(value, str) and SIGNED_DECIMAL_RE.fullmatch(value):
+        return value
     if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "'")):
         return "'" + value
     return value

@@ -137,6 +137,11 @@ def parse_ofx(content: bytes) -> OfxStatement:
     open_aggregates = dict.fromkeys(_AGGREGATES, 0)
     for closing, tag, value in tokens:
         tag, value = tag.upper(), unescape(value).strip()
+        if current is not None and tag in open_aggregates:
+            # Nenhum agregado vive dentro de STMTTRN: abrir ou fechar um (`</BANKTRANLIST>`,
+            # `<LEDGERBAL>`) encerra o último lançamento que o SGML deixou sem fechamento.
+            rows.append(_row(current))
+            current = None
         if tag in open_aggregates:
             open_aggregates[tag] += -1 if closing else 1
         if tag == "CURDEF" and not closing and value.upper() != "BRL":
@@ -158,7 +163,7 @@ def parse_ofx(content: bytes) -> OfxStatement:
         elif tag == "BALAMT" and in_ledger and not closing and ledger is None:
             ledger = _cents(value)
     if current is not None:
-        # Arquivo cortado no meio de um lançamento.
+        # Arquivo cortado no meio de um lançamento, sem nenhum agregado depois dele.
         raise OfxError("ofx_transaction_invalid")
     if any(open_aggregates.values()):
         raise OfxError("ofx_truncated")

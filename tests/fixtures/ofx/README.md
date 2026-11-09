@@ -11,6 +11,7 @@ real foi aberto nem copiado. Os bytes vêm de um script de desenvolvimento, não
 | `conta-virgula-mista.ofx` | SGML com LF; vírgula e ponto decimais misturados, milhar com ponto ou vírgula, valor entre parênteses, valor com uma casa, sinal `+`, `&amp;`, hora com `.000[-3:BRT]`; `NAME` ou `MEMO` conforme a linha |
 | `conta-xml-utf8.ofx` | OFX 2.0.2 XML em uma linha só, UTF-8, com `<?OFX ...?>` |
 | `cartao-sgml.ofx` | Cartão (`CCSTMTRS`) sem `BANKID`; cabeçalho com `ENCODING:1252` (valor fora da norma) |
+| `conta-sgml-sem-fechamento.ofx` | SGML sem nenhum `</STMTTRN>`: o último lançamento só termina no `</BANKTRANLIST>`, antes do `LEDGERBAL`. Escrita em 2026-11-09 (auditoria A7) |
 
 `esperado.json` traz, por arquivo, a contagem, a soma em centavos, o saldo final (`LEDGERBAL`), o
 namespace e a primeira linha. Foi calculado à mão a partir dos valores escritos, não pela saída do

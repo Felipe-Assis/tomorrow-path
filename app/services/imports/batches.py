@@ -39,7 +39,7 @@ from app.services.money.invoices import open_months
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
 from core.imports.tabular import fold
-from core.money.cents import competence_month
+from core.money.cents import card_competence_month, competence_month
 from core.money.types import ReviewState, Source, TransactionKind
 from scripts.backup import create_backup
 
@@ -204,6 +204,20 @@ def create_preview(
     return PreviewCreated(cursor.lastrowid, reused=False)
 
 
+def needs_parse(con: sqlite3.Connection, batch_id: int) -> bool:
+    """Prévia ainda sem leitura e sem job vivo: o job falhou, foi cancelado ou o app reiniciou
+    no meio dele (queue marca `interrupted`). O reenvio do arquivo precisa ler de novo."""
+    row = fetch_one(
+        con,
+        "SELECT 1 FROM import_batch b LEFT JOIN job j ON j.id = b.job_id"
+        " WHERE b.id = ? AND b.state = 'preview' AND b.parser_version = ?"
+        " AND (j.id IS NULL OR j.status NOT IN ('queued', 'running'))",
+        batch_id,
+        PARSER_PENDING,
+    )
+    return row is not None
+
+
 def set_job(con: sqlite3.Connection, batch_id: int, job_id: int) -> None:
     con.execute("UPDATE import_batch SET job_id = ? WHERE id = ?", (job_id, batch_id))
 
@@ -242,6 +256,10 @@ def parse_batch(path: Path, batch_id: int) -> int:
                 card_statement.validate_total(
                     card_statement.from_metadata(document.card_statement), document.rows
                 )
+            # Dentro do try: falha ao gravar a prévia também precisa terminar o lote com código,
+            # senão ele fica "pendente" para sempre.
+            with write_tx(con):
+                write_preview(con, batch, document)
         except ReaderError as exc:
             logger.warning(
                 "Leitura do arquivo falhou.", extra={"batch_id": batch_id, "error_code": exc.code}
@@ -255,8 +273,6 @@ def parse_batch(path: Path, batch_id: int) -> int:
             )
             mark_failed(con, batch_id, "reader_failed")
             return batch_id
-        with write_tx(con):
-            write_preview(con, batch, document)
         logger.info("Prévia pronta.", extra={"batch_id": batch_id, "row_count": len(document.rows)})
     return batch_id
 
@@ -857,6 +873,15 @@ def apply_row(con: sqlite3.Connection, batch: sqlite3.Row, row: sqlite3.Row, now
     if effect is Effect.alterar:
         if target["fitid"] is not None:
             raise api_error(409, "preview_stale", "Um lançamento mudou; gere a prévia de novo.")
+        if closed_months(con, {str(target["competence_month"])}):
+            # Mês fechado não muda: a linha só se liga ao lançamento, sem gravar o FITID, e
+            # leva o aviso. Recusar o lote todo travaria a reimportação de extratos que se cruzam.
+            con.execute(
+                "UPDATE import_row SET effect = ?, error_code = 'month_closed' WHERE batch_id = ?"
+                " AND row_number = ?",
+                (Effect.vincular, batch["id"], number),
+            )
+            return Effect.vincular
         before = {"fitid": target["fitid"], "external_namespace": target["external_namespace"]}
         try:
             con.execute(
@@ -899,7 +924,19 @@ def insert_transaction(
         or any(item["match"] == MatchKind.fitid for item in json.loads(row["candidates_json"]))
     ):
         fitid = None
-    competence = batch["competence_month"] or competence_month(normalized.posted_on)
+    # PDF e Pluggy trazem a competência da fatura no lote; OFX/CSV/XLSX de cartão usam o ciclo
+    # cadastrado na conta (03 §5.6). Só vale para inserções novas: nada é recalculado para trás.
+    competence = batch["competence_month"]
+    if competence is None:
+        account = fetch_one(
+            con, "SELECT kind, closing_day FROM account WHERE id = ?", batch["account_id"]
+        )
+        assert account is not None
+        competence = (
+            card_competence_month(normalized.posted_on, account["closing_day"])
+            if account["kind"] == "cartao"
+            else competence_month(normalized.posted_on)
+        )
     try:
         cursor = con.execute(
             "INSERT INTO [transaction](account_id, posted_on, competence_month, amount_cents,"
@@ -1272,6 +1309,7 @@ __all__: Sequence[str] = (
     "get_batch",
     "list_batches",
     "list_rows",
+    "needs_parse",
     "parse_batch",
     "set_job",
     "undo_batch",

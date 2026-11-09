@@ -325,6 +325,69 @@ def test_linking_a_row_with_fitid_to_a_transaction_without_one_fills_the_fitid(p
     assert row["before_json"] is not None and row["after_revision"] == 2
 
 
+@pytest.mark.parametrize("fmt", [OFX, CSV])
+def test_card_purchase_after_closing_day_enters_next_invoice(path, fmt):
+    # 03 §5.6: no cartão a competência é o mês da fatura. Fechamento no dia 24: a compra do dia
+    # 24 ainda entra em outubro; a do dia 27 já é da fatura de novembro.
+    with closing(get_conn(path)) as con, con:
+        con.execute("UPDATE account SET closing_day=24, due_day=1 WHERE id=2")
+        con.execute(
+            "INSERT INTO invoice(account_id,competence_month,closes_on,due_on,statement_status)"
+            " VALUES(2,'2026-11','2026-11-24','2026-12-01','aberta')"
+        )
+    content = b"2026-10-24;-1000;NO FECHAMENTO\n2026-10-27;-2000;DEPOIS DO FECHAMENTO\n"
+    commit(path, preview(path, content, fmt=fmt, account_id=2, name=f"cartao.{fmt}"))
+    with closing(get_conn(path)) as con:
+        found = [
+            tuple(row)
+            for row in con.execute(
+                "SELECT posted_on, competence_month, invoice_id FROM [transaction] ORDER BY id"
+            )
+        ]
+    assert found == [("2026-10-24", "2026-10", None), ("2026-10-27", "2026-11", 1)]
+
+
+def test_current_account_import_keeps_civil_month_after_day_24(path):
+    commit(path, preview(path, b"2026-10-27;-2000;PADARIA\n"))
+    assert active(path)[0][3] == "2026-10"
+
+
+def test_reimport_with_fitid_does_not_change_transaction_in_closed_month(path):
+    commit(path, preview(path, PADARIA, fmt=CSV, name="a.csv"))
+    with closing(get_conn(path)) as con, con:
+        con.execute("INSERT INTO month_close(month,state) VALUES('2026-10','fechado')")
+        before = tuple(con.execute("SELECT * FROM [transaction]").fetchone())
+    batch_id = preview(path, b"2026-10-21;-4599;PADARIA DO BAIRRO;F9\n")
+    assert rows(path, batch_id)[0]["effect"] == "alterar"
+    batch = commit(path, batch_id)
+    # A linha fica só ligada ao lançamento, com o aviso de mês fechado; nada muda no lançamento.
+    assert (batch.changed_count, batch.linked_count) == (0, 1)
+    row = rows(path, batch_id)[0]
+    assert (row["effect"], row["error_code"], row["before_json"]) == (
+        "vincular",
+        "month_closed",
+        None,
+    )
+    with closing(get_conn(path)) as con:
+        assert tuple(con.execute("SELECT * FROM [transaction]").fetchone()) == before
+    assert undo(path, batch_id).state == "undone"
+    with closing(get_conn(path)) as con:
+        assert tuple(con.execute("SELECT * FROM [transaction]").fetchone()) == before
+
+
+def test_unexpected_failure_while_writing_preview_marks_the_batch_failed(path, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("falha sintética")
+
+    monkeypatch.setattr(batches, "write_preview", broken)
+    batch_id = preview(path, PADARIA)
+    with closing(get_conn(path)) as con:
+        batch = batches.get_batch(con, batch_id)
+        upload = con.execute("SELECT 1 FROM import_upload WHERE batch_id=?", (batch_id,))
+        assert upload.fetchone() is None
+    assert (batch.state, batch.error_code) == ("failed", "reader_failed")
+
+
 def test_user_decision_must_name_a_candidate(path):
     commit(path, preview(path, OUTUBRO))
     batch_id = preview(path, b"2026-10-23;350000;SALARIO\n", fmt=CSV, name="a.csv")

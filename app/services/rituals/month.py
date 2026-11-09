@@ -25,6 +25,7 @@ from app.services.money.installments import list_installments
 from app.services.money.invoices import get_invoice
 from app.services.money.limits import month_limits
 from core.money.alerts import month_alerts
+from core.money.cents import card_competence_month
 from core.money.consolidation import FlowEntry, month_totals
 from core.money.types import ReviewState, TransactionKind
 
@@ -141,14 +142,31 @@ def _pending(con: sqlite3.Connection, month: str, invoice_ids: list[int]) -> lis
             result.append(MonthPending(kind="fatura_sem_conciliar", invoice_id=invoice_id))
     # Antes de o parser identificar o período, a prévia não prova cobertura de nenhum mês.
     for row in con.execute(
-        "SELECT b.id FROM import_batch b WHERE b.state='preview' AND ("
-        " coalesce(b.competence_month,b.period_key)=? OR (b.competence_month IS NULL"
-        " AND b.period_key IS NULL AND (EXISTS(SELECT 1 FROM import_row r WHERE r.batch_id=b.id"
-        " AND substr(r.posted_on,1,7)=?) OR NOT EXISTS(SELECT 1 FROM import_row r"
-        " WHERE r.batch_id=b.id)))) ORDER BY b.id",
-        (month, month),
+        "SELECT b.id, coalesce(b.competence_month,b.period_key) AS known, a.kind, a.closing_day"
+        " FROM import_batch b JOIN account a ON a.id=b.account_id"
+        " WHERE b.state='preview' ORDER BY b.id"
     ):
-        result.append(MonthPending(kind="importacao_aberta", batch_id=row[0]))
+        if row["known"] is not None:
+            covers = row["known"] == month
+        else:
+            days = [
+                r[0]
+                for r in con.execute(
+                    "SELECT DISTINCT posted_on FROM import_row WHERE batch_id=?", (row["id"],)
+                )
+            ]
+            # O cartão entra pelo ciclo da fatura, como a gravação do lote fará.
+            covers = not days or any(
+                (
+                    card_competence_month(date.fromisoformat(d), row["closing_day"])
+                    if row["kind"] == "cartao"
+                    else d[:7]
+                )
+                == month
+                for d in days
+            )
+        if covers:
+            result.append(MonthPending(kind="importacao_aberta", batch_id=row["id"]))
     return result
 
 
@@ -310,6 +328,10 @@ def review_month(conn: sqlite3.Connection, month: str, body: MonthReviewIn) -> M
 
 def close_month(conn: sqlite3.Connection, month: str, expected_revision: int) -> MonthView:
     _end(month)
+    # Decisão 70: o mês corrente pode fechar antes do fim (o fechamento é puxado pelo dia 24);
+    # mês que ainda não começou gravaria uma foto vazia.
+    if month > _today().strftime("%Y-%m"):
+        raise api_error(422, "month_future", "Este mês ainda não começou. Feche depois do dia 1.")
     with write_tx(conn):
         row = _row(conn, month)
         _check_revision(row, expected_revision)

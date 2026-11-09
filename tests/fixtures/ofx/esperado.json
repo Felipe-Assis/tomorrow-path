@@ -30,5 +30,13 @@
     "namespace": "ofx:cartao",
     "primeira_descricao": "COMPRA PARC 02/03 LOJA TESTE",
     "primeira_data": "2026-08-05"
+  },
+  "conta-sgml-sem-fechamento.ofx": {
+    "contagem": 3,
+    "soma_centavos": 187450,
+    "saldo_final_centavos": 387450,
+    "namespace": "ofx:341",
+    "primeira_descricao": "PADARIA SINTETICA",
+    "primeira_data": "2026-09-01"
   }
 }
