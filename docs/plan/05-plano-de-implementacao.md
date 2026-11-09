@@ -2,9 +2,11 @@
 
 ## Resumo
 
-- Este é o plano completo: MVP (fases 0 a 3), V1 inteira e o que vem depois. **Estado em 02/11/2026:** o plano
+- Este é o plano completo: MVP (fases 0 a 3), V1 inteira e o que vem depois. **Estado em 09/11/2026:** o plano
   foi executado quase todo. Dos 77 WPs, 68 estavam integrados no início da rodada de 02/11, e a rodada somou
-  mais 17 WPs (importação genérica, fatura, transferências, áreas, captura, rotina por planilha, docs). Ficam
+  mais 19 WPs (importação genérica, fatura, transferências, áreas, captura, rotina por planilha, docs; a I-3
+  ficou adiada, e A-1, I-2b e B-1 só foram integradas em 08/11). A rodada de 09/11 somou os WPs K, U, J e D-4 (correções e
+  cara de diário; ver o progresso). Ficam
   abertos os que dependem do dono: 0.2, 1.4 e 1.5 (esperam os extratos reais), os releases 1.12, 2.8, 3.8 e
   V-12, e X-11 e X-12. O estado de cada WP está em `docs/orquestracao/progresso.md`. O texto abaixo é o plano
   original; onde ele descreve "o que fazer", o código já fez, e vale o que o progresso diz. O dono aprovou em

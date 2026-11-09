@@ -35,15 +35,20 @@ estão no código. O que falta depende de arquivos ou contas do dono (veja "O qu
 - **Metas e áreas da vida:** cada meta diz quanto custa em horas e em reais e se cabe (a agenda do Google entra
   na conta). As áreas se criam, renomeiam e arquivam em Metas.
 - **Salas:** o Reading Room e o Gaming Room continuam apps independentes. O TomorrowPath lê um resumo de cada um.
-- **Celular:** páginas `/m` pelo Tailscale Serve: Hoje, anotar tarefa, marcar hábito, enviar extrato OFX para a
-  prévia e fila para quando o PC não responde. Falta instalar o Tailscale e conferir no seu celular ([docs/dev/celular.md](docs/dev/celular.md)).
+- **Celular:** páginas `/m` pelo Tailscale Serve: Hoje, anotar tarefa, marcar hábito, enviar arquivo para a
+  prévia (extrato OFX, fatura Inter em PDF, PDF da DriveWealth, planilha da B3 e CSV da OKX) e fila para quando o PC não responde. Falta instalar o Tailscale e conferir no seu celular ([docs/dev/celular.md](docs/dev/celular.md)).
 - **App desktop (Electron):** janela, ícone na bandeja, captura rápida e avisos do Windows (evento nos próximos
   10 minutos e fatura que vence hoje). Veja [desktop/README.md](desktop/README.md).
 - **Claude, só se você ligar:** um servidor MCP (consultas e propostas que você aplica com um toque) e um
   rascunho da revisão da semana, do mês e da fatura, que o app confere antes de mostrar
   ([guia do desenvolvedor](docs/dev/automacao.md)). O Claude não escreve nos seus dados.
-- **IA remota (OpenAI) para ler arquivo de formato desconhecido:** em revisão de segurança, ainda não está no app.
+- **IA remota (OpenAI) para ler arquivo de formato desconhecido:** está em Ajustes › IA, desligada por padrão.
+  Só sugere como ler o arquivo, nunca os números; você vê o que vai ser enviado e confirma antes. A chave fica no cofre do Windows.
 - **Dados no PC:** banco SQLite no próprio PC, segredos no cofre do Windows, nada de nuvem obrigatória.
+
+A rodada de 09/11 corrigiu falhas de dinheiro e de importação e mexeu na cara do app: Ajustes virou um índice com uma
+subpágina por assunto, o Mês e o Hoje dizem "R$ X por dia" até o fim do mês, a captura rápida responde "Cabe?" e o
+fechamento mostra as cinco maiores compras.
 
 Ainda faltam perfis prontos de CSV por banco e leitores de fatura PDF além do layout Inter validado, o widget do Windows e o bot de mensagem. Para a fatura Inter, o PDF é o formato disponível; a leitura é local e exige confirmação das datas e revisão da prévia. Também faltam passos que dependem de você para ligar o que já está pronto: as chaves da OKX, do Tiingo e do Last.fm, o projeto do Google, o Tailscale, o Gadgetbridge
 com o Syncthing, o login do Claude da automação e a tarefa no Agendador (veja "Passos que dependem de você" no
@@ -67,7 +72,8 @@ uv run python run.py
 Abra `http://127.0.0.1:8792`. A API responde em `/api/health`, e o mesmo servidor entrega a SPA.
 O banco padrão fica em `%LOCALAPPDATA%/TomorrowPath/app.db`; `TOMORROW_PATH_APP_DB_PATH`
 aceita outro caminho local absoluto. Segredos usam o serviço `tomorrowpath` do keyring do Windows.
-O app não precisa de `.env` e não o lê.
+O app não precisa de `.env`. A única exceção é o botão **Trazer do .env** em Ajustes › IA, que lê a
+`OPENAI_API_KEY` do `.env` da raiz do projeto, guarda a chave no cofre e pede que você apague a linha.
 
 Para usar como programa do Windows (janela, bandeja e Ctrl+Alt+T), há o app desktop: `cd desktop`, `npm ci`
 e `npm start`; `npm run dist` gera o instalador. Detalhes em [desktop/README.md](desktop/README.md).

@@ -4,6 +4,49 @@ Ainda não há versão lançada. A primeira é a 0.1.0 (fechamento do mês), e a
 (`docs/plan/05-plano-de-implementacao.md`, WPs 1.12, 2.8 e 3.8) preenchem este arquivo. Até lá, as seções abaixo
 contam o que entrou, da mais recente para a mais antiga.
 
+## Rodada de 09/11/2026: auditoria, correções e cara de diário
+
+Spec: `docs/superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md`.
+
+- Dinheiro e importação:
+  - Compra de cartão feita depois do fechamento (OFX, CSV ou lançamento manual) cai na fatura certa, não mais na do mês civil.
+  - Reimportar um arquivo não altera lançamento de mês fechado.
+  - Uma prévia travada no meio se recupera; o reenvio não reaproveita o trabalho que falhou.
+  - A exportação não corrompe mais decimal negativo.
+  - Dá para desfazer o pagamento de fatura de um mês fechado, como já dava para confirmar.
+  - Mês futuro não pode ser fechado; o mês corrente continua podendo.
+  - OFX no formato SGML sem o fechamento final é lido.
+- Rotinas automáticas:
+  - Os trabalhos diários (cotações, OKX, Last.fm, Google) não morrem mais em silêncio na primeira falha.
+  - A OKX não tenta de novo a cada minuto quando dá erro.
+  - A cotação mais recente é escolhida pelo instante real, mesmo com horários gravados em formatos diferentes.
+  - Recalcular o sono não apaga mais a marca de hábito feita no celular (migração 47).
+- 11 correções de tela: plurais ("1 item", "1 semana", sem "0 semanas"), evento de dia inteiro no celular sem "00:00",
+  datas no formato brasileiro nos campos de dinheiro que faltavam, progresso de meta acima do alvo, rascunho da meta que
+  não zera, `?data=` inválida na Agenda, duração no mesmo formato em todo lugar, entre outras.
+- Atualização que não quebra mais o app: a página principal sai com `Cache-Control` e o service worker do celular só
+  guarda arquivos para as páginas `/m`. Depois desta atualização pode ser preciso um recarregamento forçado (Ctrl+F5) uma vez.
+- Ajustes virou um índice de cartões por grupo, com uma subpágina por assunto (`/ajustes/horarios`, por exemplo).
+  Os endereços antigos com `#` redirecionam. `/dinheiro` e `/tempo` abrem Contas e Agenda.
+- Ação isolada deixa de ser link sublinhado e vira botão com ícone. O Começar ganhou ilustração, e as telas passam a
+  entrar em camadas (manchete, depois o principal, depois o próximo passo), respeitando "reduzir movimento".
+- "Cabe?" na captura rápida: antes de confirmar, o app diz se a tarefa cabe no dia.
+- "R$ X por dia até o dia N" no Mês e no Hoje, com o "livre de verdade" (saldo menos fatura e parcelas).
+- Fechamento do mês mostra as cinco maiores compras.
+
+## Rodada de 08/11/2026: IA remota, backup e saldo
+
+- IA remota (OpenAI) em Ajustes › IA, desligada por padrão. Só sugere como ler um arquivo de formato desconhecido.
+  Você vê o pedido exato e confirma antes de enviar; a chave fica no cofre; nomes livres e descrições não saem do PC;
+  o histórico guarda só metadados. O mapeamento sugerido passa por conferência sua antes de virar perfil (ADR-13).
+  A avaliação com a chave real ainda depende de você.
+- Backup antes da primeira carga histórica, com acesso em Ajustes › Backup, e saldo de Contas que não conta lançamentos
+  anteriores à abertura.
+- Correções de tela: nova área que não se repete quando a meta falha, prazo de meta com data brasileira, aviso claro
+  quando desfazer uma importação falha, estados vazios de filtro e de paginação, atalhos desligados que não são mais
+  anunciados e a camada Agenda do Ano que não aparece sem dados.
+- Testes de ponta a ponta isolados: cada cenário usa o próprio mês e espera o leitor da fatura terminar.
+
 ## Rodada de 03/11/2026: fatura Inter em PDF
 
 - Leitura local do layout validado da fatura Inter em PDF, com prévia e confirmação de competência e fechamento.
@@ -30,8 +73,8 @@ contam o que entrou, da mais recente para a mais antiga.
 - Celular: o envio não oferece mais "Extrato CSV" (o mapeamento é no PC); nenhum item da fila some sem aviso.
 - Docs atualizados: README, índice, guia do usuário, brief, arquitetura, plano, decisões pendentes e
   `docs/dev/celular.md`.
-- Em revisão de segurança, ainda fora do app: IA remota (OpenAI) para sugerir como ler um arquivo de formato desconhecido
-  (ADR-13).
+- IA remota (OpenAI) para sugerir como ler um arquivo de formato desconhecido (ADR-13): ficou de fora desta rodada
+  por falta de revisão de segurança e entrou na rodada de 08/11.
 
 ## Google, celular e app desktop (29 e 30/10/2026)
 
@@ -65,7 +108,8 @@ contam o que entrou, da mais recente para a mais antiga.
 ## Fase 1 (dinheiro e investimentos), em andamento
 
 - Contas, categorias, lançamentos, fatura, parcelas, estorno e transferências, com importação reversível
-  em OFX e deduplicação (os leitores de CSV e de PDF dos bancos ainda não existem).
+  em OFX e deduplicação. Depois vieram o leitor de CSV e XLSX com mapeamento de colunas (rodada de 02/11) e o PDF
+  da fatura Inter (rodada de 03/11); perfis prontos por banco e outros layouts de PDF seguem pendentes.
 - Regras de categoria que aprendem, limites por categoria, exportação completa e backup.
 - Mês: calendário com o ciclo da fatura e as contas fixas, importação e fechamento com fotografia que não muda.
 - Investimentos: B3 (consolidado mensal, Movimentação e Negociação), OKX (CSVs e API só de leitura),
@@ -73,7 +117,8 @@ contam o que entrou, da mais recente para a mais antiga.
   valor de hoje e a data de cada número.
 - Ajustes: integrações com estado, Meu Pluggy opcional, OKX, cotações, exportação, aparência e a barra lateral.
 - Guia do usuário com o fechamento do mês passo a passo (`docs/guia-do-usuario.md`).
-- Falta para a 0.1.0: CSV e PDF dos bancos, envio pelo celular e o primeiro fechamento real do dono.
+- Falta para a 0.1.0: perfis prontos por banco e PDFs de outros bancos (dependem dos arquivos do dono), conferir o
+  envio pelo celular com o Tailscale real, o gate verde duas vezes e o primeiro fechamento real do dono, cronometrado.
 
 ## Fase 0 (fundação), em andamento
 

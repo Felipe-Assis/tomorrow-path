@@ -2,7 +2,9 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
-Rodada atual: [correções e integração de 08/11](rodada-2026-11-08.md). A-1, B-1, I-2b e as correções UI foram integradas e revisadas; as worktrees encerradas foram removidas. Verificações finais aprovadas, incluindo os projetos E2E completos após corrigir isolamento dos testes; aceites externos permanecem documentados.
+Rodada atual: [auditoria, correções e "diário visual" de 09/11](../superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md) (decisões 70 a 74). Os WPs são K-1 a K-4 (correções de dinheiro, jobs, telas e atualização), U-1 a U-5 (ação com ícone, primeira experiência, Ajustes em subpáginas, datas e entrada em camadas), J-1 a J-3 ("Cabe?", "R$ X por dia", cinco maiores compras) e D-4 (docs). Os resultados ficam no CHANGELOG.
+
+Rodada anterior: [correções e integração de 08/11](rodada-2026-11-08.md). A-1, B-1, I-2b e as correções UI foram integradas e revisadas; as worktrees encerradas foram removidas. Verificações finais aprovadas, incluindo os projetos E2E completos após corrigir isolamento dos testes; aceites externos permanecem documentados.
 
 **68 de 77 WPs integrados.** A 1.11, a 2.1, a 2.6, a V-2 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais. Entre os outros nove há leitores/perfis dependentes de amostras, quatro marcos de release dependentes de aceite e uso real, e widget/bot ainda adiados por escopo (ver `pendencias-do-dono.md`).
 

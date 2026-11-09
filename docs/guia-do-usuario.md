@@ -700,8 +700,9 @@ apaga o resumo guardado.
 
 ## Sugestão de categoria por um modelo local
 
-Opcional e desligada. Se você roda o Ollama neste PC, aponte `TOMORROW_PATH_LOCAL_LLM_URL` (só endereço local) e
-`TOMORROW_PATH_LOCAL_LLM_MODEL` no `.env`. Ajustes › Sugestão de categoria mostra se está ligada. Então um
+Opcional e desligada. Se você roda o Ollama neste PC, defina `TOMORROW_PATH_LOCAL_LLM_URL` (só endereço local) e
+`TOMORROW_PATH_LOCAL_LLM_MODEL` como variáveis de ambiente do Windows e reinicie o app. O app não lê essas duas
+chaves de um `.env`. Ajustes › Sugestão de categoria mostra se está ligada. Então um
 lançamento sem categoria e sem regra ganha "Sugerir categoria": só o texto do lançamento e os nomes das
 categorias vão ao modelo, nunca valor, conta ou data. A resposta aparece como "Sugestão do modelo local: X.
 Nada foi salvo." e "Usar X" só preenche o campo; salvar continua no botão da revisão. Um modelo "cloud" é

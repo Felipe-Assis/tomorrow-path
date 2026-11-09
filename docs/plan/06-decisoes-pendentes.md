@@ -1,6 +1,6 @@
 # 06 — Decisões do dono
 
-Atualizado em 25/10/2026 com as respostas do dono à lista da revisão final; revisto em 02/11/2026 (WP D-3) com as decisões da execução e da rodada de 02/11. "Decidido" vale como
+Atualizado em 25/10/2026 com as respostas do dono à lista da revisão final; revisto em 02/11/2026 (WP D-3) com as decisões da execução e da rodada de 02/11, e em 09/11/2026 (WP D-4) com a lista do que segue em aberto. "Decidido" vale como
 requisito; "em estudo" está numa pesquisa da iteração 4.
 
 ## Respostas e decisões
@@ -132,6 +132,18 @@ do orquestrador).
 | 68 | Google Agenda no "Cabe" e no MCP | o Cabe usa a agenda guardada, com a mesma conta de tempo livre do Hoje. O MCP devolve evento só com início, fim, dia inteiro e se ocupa tempo, sem título (G-2; restrição da revisão de segurança) |
 | 69 | Celular e CSV | o envio pelo celular não oferece CSV: sem perfil não há leitura, e o mapeamento é no PC |
 
+## Decisões da rodada de 09/11/2026
+
+Detalhes e motivos em `docs/superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md`.
+
+| # | Assunto | Decisão |
+|---|---|---|
+| 70 | Fechar mês | mês futuro é recusado; o mês corrente continua permitido (decisão 40: o fechamento é puxado pelo dia 24) |
+| 71 | Ação isolada × link | ação isolada vira botão fantasma com ícone; link sublinhado fica para navegação dentro de frase |
+| 72 | Ajustes | `/ajustes` é um índice de cartões por grupo e cada seção é uma subpágina `/ajustes/<seção>`; os endereços antigos com `#` redirecionam |
+| 73 | Mascote e elemento vivo | Sem personagem que fala: o guia de voz (§ o que evitar) e o banco de ideias já recusam mascote por infantilizar. O dono sugeriu "mascote talvez, ou algo que evolua com a rotina": entra o Caminho, uma paisagem feita dos dias da pessoa, com um andarilho em silhueta que nunca fala nem cobra. Escolha do orquestrador; o dono pode rever |
+| 74 | Endereços curtos | `/dinheiro` abre `/dinheiro/contas` e `/tempo` abre `/tempo/agenda` |
+
 ## Pendências baixas da fase 1
 
 Sem decisão do dono. Cada uma tem dono no WP que a toca.
@@ -149,7 +161,28 @@ Sem decisão do dono. Cada uma tem dono no WP que a toca.
 
 ## Ainda em aberto, menores
 
-Perguntas com contexto nos próprios documentos: banco de ideias
-(`docs/brainstorm/01-banco-de-ideias.md`, 9), finanças no Brasil (`08-…` §7, 5), IA e privacidade
-(`09-…` §5.3, 4), visualizações do mês (`02a-…` §7, 3) e do ano (`02b-…`, 4), interações
-(`03-interacoes.md`, 3).
+Revisto em 09/11/2026. Só ficam as perguntas que ninguém respondeu e que nenhuma tela decidiu na prática.
+Nenhuma bloqueia código.
+
+- **Banco de ideias** (`docs/brainstorm/01-banco-de-ideias.md`, §20), cinco perguntas:
+  - 1: três tarefas em destaque por dia, ou um limite por horas.
+  - 2: a noite é mesmo quando você lê e joga, ou isso varia.
+  - 3: quais categorias são fixas e quais variáveis.
+  - 4: o "livre de verdade" soma todas as contas correntes em reais; falta saber se alguma reserva deve ficar de fora.
+  - 6: se você quer ver o custo por hora do hobby (e o "comprou e ainda não jogou").
+- **Finanças no Brasil** (`docs/research/08-financas-no-brasil-e-comportamento.md`, §7), quatro perguntas: adiantamento,
+  PLR, 13º e férias; aluguel, reajuste e plano de saúde; conta conjunta ou despesa dividida; uso de Pix no crédito ou
+  parcelamento de fatura. A primeira (estado e cidade) foi respondida pela decisão 4. O calendário de IPVA e IPTU
+  do Rio que a decisão 4 promete ainda não existe no código.
+- **IA e privacidade** (`docs/research/09-ia-e-privacidade.md`, §5.3), duas perguntas: se a outra pessoa da conta pode ter
+  a própria conta do Claude e se há um e-mail só seu para uma organização do Console. Só importam se o plano B por
+  créditos de API (decisão 35) for usado.
+- **Ano** (`docs/brainstorm/02b-visualizacoes-ano-e-situacionais.md`, §4, linha "O que fica para o dono"): o Relógio do ano e as "Doze coisas" do fim de
+  ano não têm decisão nem tela. A altura da colina ficou como a sobra do mês, e a volta aparece depois de um dia
+  inteiro sem abrir o app; as duas foram resolvidas na implementação.
+- **Interações** (`docs/brainstorm/03-interacoes.md`, §9), uma pergunta: o aviso com desfazer deve existir também no
+  celular para "marcar hábito"? A proposta é não.
+
+Já respondidas e fora da lista: visualizações do mês (`02a-…` §7, decisões 42, 40 e 41), arrastar tarefa e atalhos de
+`03-interacoes` §9 (decisões 8 e 9), e no banco de ideias a 5 (decisão 40), a 7 (decisões 37 e 52), a 8 (atalho global
+Ctrl+Alt+T, entregue) e a 9 (decisão 64).

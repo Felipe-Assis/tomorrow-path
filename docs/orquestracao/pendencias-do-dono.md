@@ -31,6 +31,13 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 | 14 | Antes de ligar a sugestão por IA (OpenAI): guardar a chave em Ajustes › IA (ou "Trazer do .env" e apagar a linha), manter desligada e rodar `uv run python -m scripts.ai_eval_mapping --model <modelo escolhido na tela>`. Só ligar após PASSOU: 100% em data, valor e sinal e leitura local equivalente. Repetir se modelo, prompt ou mascaramento mudarem; o código atualizado de 08/11 exige nova avaliação. Faz cinco chamadas reais e pode consumir créditos. | `docs/adr/13-ia-remota-openai-para-formato-de-arquivo.md`; guia do usuário, seção OpenAI; Ajustes › IA |
 | 15 | Confirmar visualmente que o banner do Windows aparece com a janela escondida e que seu clique abre o app. O smoke e Ctrl+Alt+T com outro app em foco já passaram em 08/11 com dados sintéticos; o disparo do aviso foi observado, mas a exibição do toast não foi comprovada. | `docs/reviews/2026-11-08-desktop-smoke.md` |
 
+## Repositórios irmãos e atualização
+
+| # | Passo | Onde |
+|---|---|---|
+| 16 | Dar o push (ou o merge, se preferir revisar antes) do `GET /api/hub/summary` nos dois apps irmãos. As duas mudanças (S-1, no Gaming Room, e S-2, no Reading Room) já estão no `main` local de cada repositório, sem push. Sem isso, o resumo das salas só existe na sua máquina. | `docs/orquestracao/progresso.md` (S-1 e S-2); repositórios `gaming-room` e `stacks/librarian/webapp` |
+| 17 | Depois de atualizar o TomorrowPath, pode ser preciso **um** recarregamento forçado (Ctrl+F5) no navegador e no app desktop. O cache antigo pode segurar a tela de um build anterior; a correção da rodada de 09/11 (K-4) evita isso daqui para frente, mas não limpa o que já está guardado. | `docs/superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md` (K-4) |
+
 ## Uso real
 
 Os releases (1.12, 2.8, 3.8 e V-12) pedem o gate verde duas vezes e uso de verdade: o primeiro fechamento do mês cronometrado e uma semana de uso, conforme o critério de cada marco. Confira as contas e os dados necessários ao marco; não é preciso ativar todas as integrações opcionais desta lista. As chaves opcionais não bloqueiam o uso local.
