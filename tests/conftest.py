@@ -1,7 +1,9 @@
 # Origem: gaming-room@07eab5c, tests/conftest.py, 2026-10-26;
 # isolamento sem provedores e bloqueio de rede.
 import ipaddress
+import os
 import socket
+import tempfile
 from pathlib import Path
 
 import keyring
@@ -9,8 +11,25 @@ import pytest
 
 from tests.memory_keyring import MemoryKeyring
 
-# O diretório pai precisa existir antes de o pytest criar --basetemp.
-(Path(__file__).resolve().parents[1] / "tmp").mkdir(exist_ok=True)
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    if config.option.basetemp is not None:
+        return
+    configured_root = os.environ.get("PYTEST_DEBUG_TEMPROOT")
+    if configured_root:
+        root = Path(configured_root)
+    elif os.name == "nt":
+        if not Path("X:/").is_dir():
+            raise pytest.UsageError("X: indisponível; defina PYTEST_DEBUG_TEMPROOT para os testes.")
+        root = Path("X:/dev-tmp/tomorrow-path/pytest")
+    else:
+        root = Path(tempfile.gettempdir()) / "tomorrow-path" / "pytest"
+    root.mkdir(parents=True, exist_ok=True)
+    # Cada sessão limpa apenas a pasta que criou, inclusive quando um teste falha.
+    temporary = tempfile.TemporaryDirectory(prefix="session-", dir=root)
+    config.add_cleanup(temporary.cleanup)
+    config.option.basetemp = str(Path(temporary.name) / "pytest")
 
 
 @pytest.fixture(autouse=True)

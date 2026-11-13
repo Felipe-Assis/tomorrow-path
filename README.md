@@ -89,6 +89,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
 
 O gate executa as 12 etapas do [contrato de verificação](docs/plan/08-gate-e-verificacao.md).
+
+No Windows, o pytest cria uma pasta exclusiva por execução em
+`X:/dev-tmp/tomorrow-path/pytest` e a remove ao encerrar, mesmo com testes falhando.
+Os temporários de testes aprovados são descartados durante a execução. Se o X: estiver
+indisponível, a execução para; `PYTEST_DEBUG_TEMPROOT` permite escolher outro destino.
+Para investigar arquivos temporários depois dos testes, use `--basetemp` com uma pasta
+exclusiva no X: e `-o tmp_path_retention_policy=all`. Remova-a ao terminar; esse destino
+explícito fica sob sua responsabilidade.
 `-SemE2E` pula os e2e e serve só para rodadas intermediárias; `-SoDocs` executa segredos e
 privacidade. `TOMORROW_PATH_E2E_PORT` troca a porta do e2e (padrão 8793).
 Testes usam banco descartável, cofre em memória e bloqueio de rede externa. O e2e usa o build
