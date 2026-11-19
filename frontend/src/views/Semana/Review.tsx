@@ -1,11 +1,13 @@
 // Próximo passo da Semana (draft semana.html, zona 3): a revisão em três fases com o tempo de cada
 // uma (F-24; R02 §3.2) e a versão de 5 min, que também conta (03 §4.2). Cada troca de fase grava o
 // rascunho, e a tela volta a ele ao abrir.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useBlocker, useNavigate } from "react-router-dom";
 import { ApiError, postJson } from "../../api/client";
 import Button, { ButtonLink } from "../../components/Button";
+import Sheet, { closeSheet } from "../Metas/Sheet";
+import type { TaskChange } from "../Hoje/api";
 import { hm } from "../Hoje/model";
 import { changeTasks, getWeek, refreshWeek, saveReview, weekKey } from "./api";
 import { Icon } from "./icons";
@@ -33,38 +35,66 @@ function Steps({ screen }: { screen: Screen }) {
   );
 }
 
-function Leftovers({ view, onNotice }: { view: WeekView; onNotice: (text: string) => void }) {
+function Leftovers({ view }: { view: WeekView }) {
   const client = useQueryClient();
   const nextMonday = addDays(view.week_start, 7);
+  // A API confere até cem revisões em uma única transação.
+  const batch = view.left_open.slice(0, 100);
+  const [notice, setNotice] = useState("");
+  const [reverse, setReverse] = useState<TaskChange[]>([]);
   const change = useMutation({
     mutationFn: ({ tasks, drop }: { tasks: WeekView["left_open"]; drop: boolean }) =>
       changeTasks(tasks.map(({ id, revision }) => drop ? { task_id: id, expected_revision: revision, state: "largada" } : { task_id: id, expected_revision: revision, planned_on: nextMonday })),
-    onSuccess: async (_, input) => {
+    onSuccess: async (saved, input) => {
+      const originals = new Map(input.tasks.map(task => [task.id, task]));
+      setReverse(saved.map(task => ({
+        task_id: task.id, expected_revision: task.revision,
+        ...(input.drop ? { state: "aberta" as const } : { planned_on: originals.get(task.id)!.planned_on }),
+      })));
       const moved = input.tasks.length === 1 ? `${input.tasks[0].title} vai` : `${input.tasks.length} tarefas vão`;
-      onNotice(input.drop ? `${input.tasks[0].title} foi deixada de lado.` : `${moved} para ${dayLong(nextMonday).toLowerCase()}.`);
+      setNotice(input.drop ? `${input.tasks[0].title} foi deixada de lado.` : `${moved} para ${dayLong(nextMonday).toLowerCase()}.`);
       await refreshWeek(client);
     },
     onError: () => void refreshWeek(client),
   });
-  if (!view.left_open.length && !change.isError) return null;
+  const undo = useMutation({
+    mutationFn: changeTasks,
+    onSuccess: (restored) => {
+      setReverse([]);
+      setNotice(restored.length === 1 ? "A tarefa voltou." : "As tarefas voltaram às datas anteriores.");
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        setReverse([]);
+        setNotice("Uma tarefa mudou em outra tela. Confira a versão atual em Tarefas.");
+      } else {
+        setNotice("Não foi possível confirmar se a ação foi desfeita. Confira em Tarefas antes de tentar de novo.");
+      }
+    },
+    onSettled: () => refreshWeek(client),
+  });
+  const busy = change.isPending || undo.isPending;
   return (
     <>
-      {view.left_open.length > 1 && <Button disabled={change.isPending} onClick={() => change.mutate({ tasks: view.left_open, drop: false })}>Passar todas para a semana que vem</Button>}
+      {batch.length > 1 && <Button disabled={busy} onClick={() => change.mutate({ tasks: batch, drop: false })}>
+        {batch.length === view.left_open.length ? "Passar todas" : "Passar as primeiras 100"} para a semana que vem
+      </Button>}
       <ul className="leftovers">
         {view.left_open.map((task) => (
           <li key={task.id} className="leftovers__row">
             <span className="leftovers__title">{task.title}</span>
             <span className="leftovers__actions">
-              <Button aria-label={`Passar ${task.title} para a semana que vem`} disabled={change.isPending} onClick={() => change.mutate({ tasks: [task], drop: false })}>
+              <Button aria-label={`Passar ${task.title} para a semana que vem`} disabled={busy} onClick={() => change.mutate({ tasks: [task], drop: false })}>
                 Para a semana que vem
               </Button>
-              <Button variant="ghost" aria-label={`Deixar de lado ${task.title}`} disabled={change.isPending} onClick={() => change.mutate({ tasks: [task], drop: true })}>
+              <Button variant="ghost" aria-label={`Deixar de lado ${task.title}`} disabled={busy} onClick={() => change.mutate({ tasks: [task], drop: true })}>
                 Deixar de lado
               </Button>
             </span>
           </li>
         ))}
       </ul>
+      <div role="status">{notice}{reverse.length > 0 && <> <Button disabled={busy} onClick={() => undo.mutate(reverse)}>Desfazer</Button></>}</div>
       {change.isError && <p className="next-step__meta" role="alert">{change.error instanceof ApiError && change.error.status === 409
         ? "A tarefa mudou em outra tela. Confira a lista antes de tentar de novo."
         : "Não foi possível confirmar a alteração. Confira as tarefas antes de tentar de novo."}</p>}
@@ -88,6 +118,22 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
   const focusField = useRef(false);
   const [base, setBase] = useState(view.review);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const dirty = Object.keys(answers).length > 0;
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && (
+    currentLocation.pathname !== nextLocation.pathname ||
+    new URLSearchParams(currentLocation.search).get("inicio") !== new URLSearchParams(nextLocation.search).get("inicio")
+  ));
+  const activeBlocker = useRef<typeof blocker | null>(null);
+  useLayoutEffect(() => {
+    activeBlocker.current = blocker;
+    return () => { activeBlocker.current = null; };
+  }, [blocker]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [conflicts, setConflicts] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const save = useMutation({
@@ -107,6 +153,12 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
         }
       }
       await client.invalidateQueries({ queryKey: weekKey(view.week_start) });
+      // A resposta pode chegar depois de a pessoa escolher outra tela enquanto o pedido estava em voo.
+      if (!activeBlocker.current) return;
+      if (activeBlocker.current.state === "blocked") {
+        activeBlocker.current.proceed();
+        return;
+      }
       if (limits) { navigate("/dinheiro/limites"); return; }
       onScreen(to);
       if (to === "fim") setNotice("Revisão da semana concluída.");
@@ -187,7 +239,7 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
           requestAnimationFrame(() => fieldRef.current?.focus());
           if (text.length <= 500) save.mutate({ body: { expected_revision: base?.revision ?? 0, mode: "completa", step: "rever", answers: { ...answers, rever: text }, finish: false }, to: "rever", limits: false });
         }} />}
-        {screen === "limpar" && !future && <Leftovers view={view} onNotice={setNotice} />}
+        {screen === "limpar" && !future && <Leftovers view={view} />}
         {field && !future && (
           <label className="field semana-field">
             <span className="field__label">{field.label}</span>
@@ -222,6 +274,14 @@ export default function Review({ view, screen, onScreen }: { view: WeekView; scr
         </div>
       )}
       <p className="visually-hidden" role="status">{notice}</p>
+      {blocker.state === "blocked" && <Sheet open title="Sair com texto por salvar?" onClose={() => {
+        blocker.reset();
+        requestAnimationFrame(() => fieldRef.current?.focus());
+      }}>
+        <p role="status">{save.isPending ? "Salvando o texto. A outra tela abre quando terminar." : "Se sair agora, a Semana volta ao último texto salvo."}</p>
+        <Button variant="primary" onClick={closeSheet}>{save.isPending ? "Continuar aqui" : "Continuar escrevendo"}</Button>
+        <Button disabled={save.isPending} onClick={() => blocker.proceed()}>Sair sem salvar</Button>
+      </Sheet>}
     </section>
   );
 }

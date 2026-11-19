@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, useLocation } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, useLocation } from "react-router-dom";
 import AppShell from "./AppShell";
 import AppRoutes from "./routes";
 import QuickCapture from "../components/QuickCapture";
@@ -13,12 +13,12 @@ function Surface() {
   return <><WeatherRefresh /><AppShell><QuickCapture /><AppRoutes /></AppShell></>;
 }
 
+const router = createBrowserRouter([{ path: "*", element: <Surface /> }]);
+
 export default function App() {
   return (
     <QueryClientProvider client={client}>
-      <BrowserRouter>
-        <Surface />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   );
 }

@@ -418,6 +418,54 @@ for (const failure of ["conflict", "network"] as const) {
   });
 }
 
+// Auditoria de Metas: Tirar o prazo oferece o mesmo Desfazer do Pausar. A primeira tentativa cai
+// na rede; o Desfazer continua com o foco e a segunda devolve a data exata com a revisão nova.
+faultTest("revisão: desfazer Tirar o prazo devolve a data exata e tenta de novo depois de uma falha", async ({ page, context, baseURL }) => {
+  const errors: string[] = [];
+  const unexpected: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !/Failed to load resource:.*ERR_FAILED/.test(message.text())) unexpected.push(message.text());
+  });
+  await context.route("**/*", (route) => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
+  const state = await mockGoals(page);
+  let failNext = false;
+  const failed: unknown[] = [];
+  await page.route("**/api/goals/1", (route) => {
+    if (route.request().method() !== "PATCH" || !failNext) return route.fallback();
+    failNext = false;
+    failed.push(route.request().postDataJSON());
+    return route.abort("failed");
+  });
+  await page.goto("/metas/1");
+  await expect(page.locator(".headline__sub")).toContainText("até 31/12");
+  await page.getByText("Mais ações").click();
+  await page.getByRole("button", { name: "Tirar o prazo" }).click();
+  const offer = page.getByRole("status").filter({ hasText: "Prazo retirado." });
+  await expect(offer).toBeVisible();
+  await expect(page.getByText("Mais ações")).toBeFocused();
+  await expect(page.locator(".headline__sub")).toContainText("sem prazo");
+  expect(state.patches).toEqual([{ id: 1, expected_revision: 1, due_date: null }]);
+
+  failNext = true;
+  const undo = offer.getByRole("button", { name: "Desfazer" });
+  await undo.click();
+  await expect(page.getByRole("alert")).toContainText("Não foi possível mudar a meta");
+  expect(failed).toEqual([{ due_date: "2026-12-31", expected_revision: 2 }]);
+  await expect(undo).toBeFocused();
+  await expect(undo).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator(".headline__sub")).toContainText("sem prazo");
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".headline__sub")).toContainText("até 31/12");
+  await expect(offer).toHaveCount(0);
+  await expect(page.getByText("Mais ações")).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(state.patches).toEqual([{ id: 1, expected_revision: 1, due_date: null }, { id: 1, due_date: "2026-12-31", expected_revision: 2 }]);
+  expect(errors).toEqual([]);
+  expect(unexpected).toEqual([]);
+});
+
 // WP 3.6: o "De onde vem" mostra o hábito ligado (draft metas-detalhe.html) e liga a meta ao resumo
 // anual da sala. A sala nunca é chamada: o vínculo e o refresh são simulados.
 test("detalhe: hábito ligado com a força e contar pelo Reading Room", async ({ page }, info) => {

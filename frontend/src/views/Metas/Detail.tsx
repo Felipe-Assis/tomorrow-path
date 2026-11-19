@@ -31,6 +31,8 @@ import { percent } from "../Tempo/Habitos/model";
 import GoalAllocations from "../Investimentos/GoalAllocation";
 
 type Summary = components["schemas"]["CachedSummary"];
+type GoalPatch = components["schemas"]["GoalPatch"];
+type Restore = { due_date: Goal["due_date"] } | { state: Goal["state"]; operation_id: string };
 
 export default function Detail() {
   const id = Number(useParams().id);
@@ -76,7 +78,7 @@ function GoalDetailView({ id }: { id: number }) {
   });
   const [editing, setEditing] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [undo, setUndo] = useState<{ text: string; state: Goal["state"]; revision: number } | null>(null);
+  const [undo, setUndo] = useState<{ text: string; restore: Restore; revision: number } | null>(null);
   const nextTitle = useRef<HTMLHeadingElement>(null);
   const sourceTitle = useRef<HTMLHeadingElement>(null);
   const habits = useHabits();
@@ -92,7 +94,7 @@ function GoalDetailView({ id }: { id: number }) {
   const more = useRef<HTMLDetailsElement>(null);
 
   const change = useMutation({
-    mutationFn: (body: Record<string, unknown>) => patchJson<Goal>(`/api/goals/${id}`, body),
+    mutationFn: (body: GoalPatch) => patchJson<Goal>(`/api/goals/${id}`, body),
     onSettled: () => client.invalidateQueries({ queryKey: goalKeys.all }),
   });
 
@@ -137,9 +139,16 @@ function GoalDetailView({ id }: { id: number }) {
   const canLinkRoom = data.progress_source === "manual" && data.state === "ativa" && countable !== null
     && (!data.due_date || Number(data.due_date.slice(0, 4)) === startYear);
   const focusNext = () => requestAnimationFrame(() => nextTitle.current?.focus());
+  const focusMore = () => requestAnimationFrame(() => more.current?.querySelector("summary")?.focus());
+  const offerUndo = (text: string, restore: Restore, revision: number) => {
+    setUndo({ text, restore, revision });
+    focusMore();
+  };
+  // O operation_id do desfazer nasce com a oferta: repetir depois de uma falha de rede não cria
+  // um segundo evento de estado se o primeiro envio chegou ao servidor.
   const setState = (state: Goal["state"], text: string) => change.mutate(
     { expected_revision: data.revision, state, operation_id: crypto.randomUUID() },
-    { onSuccess: (saved) => { setUndo({ text, state: data.state, revision: saved.revision }); requestAnimationFrame(() => more.current?.querySelector("summary")?.focus()); } },
+    { onSuccess: (saved) => offerUndo(text, { state: data.state, operation_id: crypto.randomUUID() }, saved.revision) },
   );
 
   let next: { title: string; meta: ReactNode; actions: ReactNode };
@@ -330,9 +339,9 @@ function GoalDetailView({ id }: { id: number }) {
           <summary>Mais ações</summary>
           <ul>
             {data.due_date && data.state === "ativa" && (
-              <li><Button variant="ghost" disabled={change.isPending} onClick={() => change.mutate(
+              <li><Button variant="ghost" aria-disabled={change.isPending || undefined} onClick={() => !change.isPending && change.mutate(
                 { expected_revision: data.revision, due_date: null },
-                { onSuccess: () => requestAnimationFrame(() => more.current?.querySelector("summary")?.focus()) },
+                { onSuccess: (saved) => offerUndo("Prazo retirado.", { due_date: data.due_date }, saved.revision) },
               )}>Tirar o prazo</Button></li>
             )}
             {data.state === "ativa" && <li><Button variant="ghost" disabled={change.isPending} onClick={() => setState("pausada", "Meta pausada.")}><GoalIcon name="pausa" />Pausar a meta</Button></li>}
@@ -343,12 +352,14 @@ function GoalDetailView({ id }: { id: number }) {
         </details>
       </div>
       <p className="goal-undo" role="status">
-        {undo && <>{undo.text} <Button variant="ghost" disabled={change.isPending} onClick={() => change.mutate(
-          { expected_revision: undo.revision, state: undo.state, operation_id: crypto.randomUUID() },
-          { onSuccess: () => { setUndo(null); requestAnimationFrame(() => more.current?.querySelector("summary")?.focus()); } },
-        )}>Desfazer</Button></>}
+        {undo && undo.revision === data.revision && <>{undo.text} <Button variant="ghost" aria-disabled={change.isPending || undefined} onClick={() => {
+          if (change.isPending) return;
+          change.mutate({ ...undo.restore, expected_revision: undo.revision }, { onSuccess: () => { setUndo(null); focusMore(); } });
+        }}>Desfazer</Button></>}
       </p>
-      {change.isError && <p className="notice notice--attention" role="alert"><Icon name="i-erro" />Não foi possível mudar a meta. Ela pode ter mudado em outra aba; recarregue a tela e tente de novo.</p>}
+      {change.isError && <p className="notice notice--attention" role="alert"><Icon name="i-erro" />{change.error instanceof ApiError && change.error.status === 409
+        ? "Não foi possível mudar a meta. Ela mudou em outra tela. Confira a versão atual."
+        : "Não foi possível mudar a meta. Confira os dados antes de tentar de novo."}</p>}
       <GoalForm open={editing} areas={areas.data ?? []} goal={data} onClose={() => setEditing(false)} />
       <Progress open={recording} goal={data} onClose={() => setRecording(false)} />
     </>
