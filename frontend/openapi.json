@@ -32099,12 +32099,31 @@
             "title": "Day"
           },
           "result": {
-            "type": "string",
-            "enum": [
-              "feito",
-              "minimo"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "feito",
+                  "minimo"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Result"
+          },
+          "previous_client_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Client Id"
           }
         },
         "additionalProperties": false,

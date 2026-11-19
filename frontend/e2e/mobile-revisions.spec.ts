@@ -7,6 +7,50 @@ const DAY = "2026-10-29";
 const EMPTY = { date: DAY, read_at: "2026-10-29T10:40:00Z", events: [], tasks: [], habits: [], upload_destinations: [] };
 const HABIT = { id: 1, name: "Leitura sintética", minimum: "Ler uma página", result: null as "feito" | null, paused: false };
 
+test("corrige e desfaz antes do envio, em voo e após recarregar o celular", async ({ page }) => {
+  let offline = true, current: "feito" | "minimo" | null = null;
+  type Mark = { client_id: string; previous_client_id?: string; result: typeof current };
+  const sent: Mark[] = [];
+  let release = () => {};
+  const firstReply = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, offline, habits: [{ ...HABIT, result: current }] } }));
+  await page.route("**/api/mobile/sync", async route => {
+    const [item] = route.request().postDataJSON().items;
+    sent.push(item);
+    if (sent.length === 1) await firstReply;
+    current = item.result;
+    await route.fulfill({ json: { results: [{ client_id: item.client_id, status: "applied" }] } });
+  });
+  await page.goto("/m/hoje");
+  const done = page.getByRole("button", { name: /Marcar feito/ }), minimum = page.getByRole("button", { name: /Marcar mínimo/ });
+  const undo = page.getByRole("button", { name: /Desfazer marcação/ });
+  const habit = page.getByRole("listitem").filter({ has: done });
+  await done.click();
+  await minimum.click();
+  await expect(habit).toContainText("Mínimo feito · ◷ Pendente");
+  await page.reload();
+  await undo.click();
+  await expect(habit).toContainText("Sem marca");
+  await expect(done).toBeFocused();
+  await expect(page.getByRole("heading", { name: /pendente de envio/ })).toHaveCount(0);
+  expect(sent).toHaveLength(0);
+  await minimum.click();
+  offline = false;
+  await page.getByRole("button", { name: "Atualizar e enviar pendentes" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await done.click();
+  await expect(habit).toContainText("Feito · ◷ Pendente");
+  release();
+  await expect.poll(() => current).toBe("feito");
+  expect(sent[1].previous_client_id).toBe(sent[0].client_id);
+  await expect(habit).not.toContainText("Pendente");
+  await page.reload();
+  await undo.click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).toMatchObject({ result: null, previous_client_id: sent[1].client_id });
+  await expect(habit).toContainText("Sem marca");
+});
+
 async function captureThemes(page: Page, testInfo: TestInfo, state: string) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.fonts.ready);
@@ -22,6 +66,43 @@ async function captureThemes(page: Page, testInfo: TestInfo, state: string) {
     await page.screenshot({ path: testInfo.outputPath(`${state}-${name}-390.png`), fullPage: true });
   }
 }
+
+test("resposta perdida conserva o envio original e a correção depois de recarregar", async ({ page }) => {
+  let offline = false, result: "feito" | "minimo" | null = null;
+  const sent: { client_id: string; result: string; previous_client_id?: string }[] = [];
+  await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, offline, habits: [{ ...HABIT, result }] } }));
+  await page.route("**/api/mobile/sync", async route => {
+    const [item] = route.request().postDataJSON().items;
+    sent.push(item);
+    result = item.result;
+    if (sent.length === 1) {
+      offline = true;
+      return route.fulfill({ contentType: "application/json", body: '{"results":' }); // resposta interrompida após a gravação
+    }
+    return route.fulfill({ json: { results: [{ client_id: item.client_id, status: sent.length === 2 ? "duplicate" : "applied" }] } });
+  });
+  await page.goto("/m/hoje");
+  await page.getByRole("button", { name: /Marcar feito/ }).click();
+  await expect(page.getByRole("alert")).not.toBeEmpty();
+  await page.getByRole("button", { name: /Marcar mínimo/ }).click();
+  await page.reload();
+  await expect(page.getByText("✓ Mínimo feito · ◷ Pendente de envio")).toBeVisible();
+  offline = false;
+  await page.getByRole("button", { name: "Atualizar e enviar pendentes" }).click();
+  await expect(page.getByText("✓ Mínimo feito", { exact: true })).toBeVisible();
+  expect(sent).toHaveLength(3);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[2]).toMatchObject({ previous_client_id: sent[0].client_id, result: "minimo" });
+});
+
+test("uma marca já existente sem recibo deste aparelho e dia fica no PC", async ({ page }) => {
+  await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, habits: [{ ...HABIT, result: "feito" }] } }));
+  await page.goto("/m/hoje");
+  await seedQueue(page, [{ kind: "habit", habit_id: 1, day: "2026-10-28", result: "feito", phase: "settled", client_id: "00000000-0000-4000-8000-000000000001" }]);
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Marcar mínimo/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: /Desfazer marcação/ })).toHaveCount(0);
+});
 
 async function seedQueue(page: Page, items: object[]) {
   await page.evaluate(async items => {

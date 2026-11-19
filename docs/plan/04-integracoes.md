@@ -1113,7 +1113,9 @@ construção).
 - Ao voltar, `POST /api/mobile/sync` manda a fila; o servidor ignora `client_id` já visto
   (idempotente). Hábito é por (hábito, dia), então duas marcações viram uma; tarefa é só acréscimo.
 - Conflito (decisão do coordenador, 29/10/2026): a captura nunca altera uma tarefa existente.
-  Uma marca offline só preenche um dia sem marca; marca, correção ou exclusão feita no PC vence.
+  A primeira marca móvel preenche um dia vazio. Para mudar ou desfazer a sua própria marca, o
+  mesmo navegador envia outro UUID e o `previous_client_id` da marca atual naquele hábito e dia.
+  A correção ou exclusão feita no PC vence.
   A exclusão deixa um registro por hábito e dia para impedir que um envio atrasado ressuscite a
   marca. O servidor reconhece o UUID repetido sem gravar de novo; recibo e efeito são atômicos.
 - O Hoje guardado é uma projeção explícita de eventos, tarefas e hábitos com data e hora da leitura.

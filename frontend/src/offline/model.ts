@@ -53,14 +53,17 @@ export function projectToday(value: unknown, readAt: string): MobileToday {
 export function normalizeOperation(value: unknown): Operation {
   const item = record(value);
   const client_id = text(item.client_id);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(client_id)) throw new Error("Identificador inválido.");
-  const keys = item.kind === "task" ? ["kind", "client_id", "title", "planned_on", "estimate_min"] : ["kind", "client_id", "habit_id", "day", "result"];
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(client_id)) throw new Error("Identificador inválido.");
+  const keys = item.kind === "task" ? ["kind", "client_id", "title", "planned_on", "estimate_min"] : ["kind", "client_id", "habit_id", "day", "result", "previous_client_id"];
   if (Object.keys(item).some(key => !keys.includes(key))) throw new Error("Campo não permitido na fila.");
   if (item.kind === "task") {
     const title = text(item.title).trim();
     if (!title || title.length > 500) throw new Error("Confira o título da tarefa.");
     return { kind: "task", client_id, title, planned_on: item.planned_on == null ? null : civil(item.planned_on), estimate_min: item.estimate_min == null ? null : id(item.estimate_min) };
   }
-  if (item.kind !== "habit" || !["feito", "minimo"].includes(text(item.result))) throw new Error("Ação não permitida na fila.");
-  return { kind: "habit", client_id, habit_id: id(item.habit_id), day: civil(item.day), result: item.result as "feito" | "minimo" };
+  const previous = item.previous_client_id;
+  if (previous != null && (typeof previous !== "string" || !uuid.test(previous))) throw new Error("Marca anterior inválida.");
+  if (item.kind !== "habit" || !(item.result === "feito" || item.result === "minimo" || (previous && item.result === null))) throw new Error("Ação não permitida na fila.");
+  return { kind: "habit", client_id, habit_id: id(item.habit_id), day: civil(item.day), result: item.result as "feito" | "minimo" | null, ...(previous ? { previous_client_id: previous } : {}) };
 }

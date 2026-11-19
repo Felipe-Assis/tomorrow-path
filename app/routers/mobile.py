@@ -3,12 +3,12 @@
 from collections.abc import Callable, Coroutine
 from datetime import UTC, date, datetime
 from sqlite3 import Connection
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.types import Message
 
 from app.db import write_tx
@@ -84,7 +84,14 @@ class HabitMark(BaseModel):
     client_id: UUID
     habit_id: Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
     day: CivilDate
-    result: Literal["feito", "minimo"]
+    result: Literal["feito", "minimo"] | None
+    previous_client_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def require_previous_for_undo(self) -> Self:
+        if self.result is None and self.previous_client_id is None:
+            raise ValueError("Para desfazer, informe a marca anterior.")
+        return self
 
 
 class MobileSyncIn(BaseModel):
@@ -104,8 +111,13 @@ class MobileSyncOut(BaseModel):
 
 def apply_item(con: Connection, item: Capture | HabitMark, today: date) -> MobileSyncResult:
     client_id = str(item.client_id)
-    if con.execute("SELECT 1 FROM mobile_receipt WHERE client_id=?", (client_id,)).fetchone():
-        return MobileSyncResult(client_id=item.client_id, status="duplicate")
+    receipt = con.execute(
+        "SELECT kept FROM mobile_receipt WHERE client_id=?", (client_id,)
+    ).fetchone()
+    if receipt is not None:
+        return MobileSyncResult(
+            client_id=item.client_id, status="kept" if receipt["kept"] else "duplicate"
+        )
     stamp = datetime.now(UTC).isoformat()
     status: Literal["applied", "kept", "duplicate"] = "applied"
     if isinstance(item, Capture):
@@ -132,20 +144,41 @@ def apply_item(con: Connection, item: Capture | HabitMark, today: date) -> Mobil
             return MobileSyncResult(client_id=item.client_id, status="rejected", code=code)
         key = (item.habit_id, item.day.isoformat())
         # Não há last-write-wins por relógio do telefone: uma correção do PC é definitiva.
-        occupied = con.execute(
-            "SELECT 1 FROM habit_record WHERE habit_id=? AND local_date=?"
-            " UNION ALL SELECT 1 FROM mobile_habit_deleted WHERE habit_id=? AND local_date=?",
-            (*key, *key),
+        record = con.execute(
+            "SELECT origin, mobile_client_id FROM habit_record WHERE habit_id=? AND local_date=?",
+            key,
         ).fetchone()
-        if occupied:
+        deleted = con.execute(
+            "SELECT 1 FROM mobile_habit_deleted WHERE habit_id=? AND local_date=?", key
+        ).fetchone()
+        if deleted or (item.previous_client_id is None and record is not None):
             status = "kept"
+        elif item.previous_client_id is None:
+            con.execute(
+                "INSERT INTO habit_record(habit_id,local_date,result,recorded_at,"
+                "origin,mobile_client_id)"
+                " VALUES (?,?,?,?,'celular',?)",
+                (*key, item.result, stamp, client_id),
+            )
+        elif (
+            not record
+            or record["origin"] != "celular"
+            or record["mobile_client_id"] != str(item.previous_client_id)
+        ):
+            status = "kept"
+        elif item.result is None:
+            con.execute("DELETE FROM habit_record WHERE habit_id=? AND local_date=?", key)
+            # Só o DELETE acima criou a lápide, nesta mesma transação. O aparelho pode remarcar.
+            con.execute("DELETE FROM mobile_habit_deleted WHERE habit_id=? AND local_date=?", key)
         else:
             con.execute(
-                "INSERT INTO habit_record(habit_id,local_date,result,recorded_at,origin)"
-                " VALUES (?,?,?,?,'celular')",
-                (*key, item.result, stamp),
+                "UPDATE habit_record SET result=?, recorded_at=?, mobile_client_id=?"
+                " WHERE habit_id=? AND local_date=?",
+                (item.result, stamp, client_id, *key),
             )
-    con.execute("INSERT INTO mobile_receipt(client_id) VALUES (?)", (client_id,))
+    con.execute(
+        "INSERT INTO mobile_receipt(client_id,kept) VALUES (?,?)", (client_id, status == "kept")
+    )
     return MobileSyncResult(client_id=item.client_id, status=status)
 
 

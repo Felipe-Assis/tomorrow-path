@@ -5,7 +5,7 @@ import PageHeader from "../../components/PageHeader";
 import EmptyState from "../../components/EmptyState";
 import { ApiError, request } from "../../api/client";
 import type { components } from "../../api/types";
-import { discard, enqueue, flush, pending, rejected, type RejectedOperation } from "../../offline/queue";
+import { changeMark, discard, enqueue, flush, forgetOlderMarks, readQueue as storedQueue, type RejectedOperation } from "../../offline/queue";
 import { projectToday, type Operation, type MobileToday } from "../../offline/model";
 import { hm, shortDate } from "../Hoje/model";
 import { focusHeading } from "../Hoje/shared";
@@ -45,6 +45,7 @@ function Day({ view }: { view: MobileToday }) {
 export default function Mobile() {
   const today = useQuery({ queryKey: ["mobile", "today"], queryFn: readToday, enabled: false, retry: false, networkMode: "always" });
   const [queue, setQueue] = useState<Operation[]>([]);
+  const [owned, setOwned] = useState<Extract<Operation, { kind: "habit" }>[]>([]);
   const [refused, setRefused] = useState<RejectedOperation[]>([]);
   const [connected, setConnected] = useState(navigator.onLine);
   const [notice, setNotice] = useState("");
@@ -59,8 +60,10 @@ export default function Mobile() {
   const habitsHeading = useRef<HTMLHeadingElement>(null);
   const focusedHabit = useRef<HTMLButtonElement | null>(null);
   async function readQueue() {
-    setQueue(await pending());
-    setRefused(await rejected());
+    const snapshot = await storedQueue();
+    setQueue(snapshot.pending);
+    setRefused(snapshot.rejected);
+    setOwned(snapshot.owned);
   }
   async function refresh() {
     if (busy.current) { again.current = true; return; }
@@ -82,6 +85,7 @@ export default function Mobile() {
       if (refusedCount) messages.push(`${refusedCount} ${refusedCount === 1 ? "item não entrou." : "itens não entraram."} Confira abaixo o motivo.`);
       if (messages.length) setNotice(messages.join(" "));
       setError("");
+      await forgetOlderMarks(result.data.view.date);
       await readQueue();
       if (sent.results.length) await today.refetch();
     } catch (e) {
@@ -112,16 +116,23 @@ export default function Mobile() {
       refreshButton.current?.focus();
     } catch { setError("Não foi possível remover a marcação deste celular. Tente de novo."); }
   }
-  async function mark(id: number, result: "feito" | "minimo") {
+  async function mark(id: number, result: "feito" | "minimo" | null) {
     if (marking.current || !today.data) return;
     const habit = today.data.view.habits.find(h => h.id === id);
-    if (!habit || habit.paused || habit.result !== null || queue.some(i => i.kind === "habit" && i.habit_id === id && i.day === today.data.view.date)) return;
+    if (!habit || habit.paused) return;
+    const button = focusedHabit.current;
     marking.current = true;
     setError("");
     setHabitNotice("");
     try {
-      await save({ kind: "habit", client_id: crypto.randomUUID(), habit_id: id, day: today.data.view.date, result });
-      setNotice(`Hábito “${habit.name}” marcado como ${result === "feito" ? "feito" : "mínimo feito"} neste celular. Pendente de envio.`);
+      const queued = await changeMark(id, today.data.view.date, result);
+      if (result === null && button === document.activeElement) {
+        button?.closest("li")?.querySelector("button")?.focus();
+      }
+      await readQueue();
+      const message = result === null ? `Marcação de “${habit.name}” desfeita neste celular.` : `Hábito “${habit.name}” marcado como ${result === "feito" ? "feito" : "mínimo feito"} neste celular.`;
+      setNotice(message + (queued ? " Pendente de envio." : ""));
+      if (navigator.onLine) void refresh();
     }
     catch { setError("Não foi possível guardar neste celular. Tente de novo."); }
     finally { marking.current = false; }
@@ -171,10 +182,14 @@ export default function Mobile() {
       <h2 ref={habitsHeading} id="mobile-habits">Hábitos</h2>
       {!view.habits.length && <p>Nenhum hábito ainda. Crie os hábitos no PC.</p>}
       <ul className="mobile__list">{view.habits.map(h => {
-        const queued = queue.some(i => i.kind === "habit" && i.habit_id === h.id && i.day === view.date);
-        const done = h.result !== null || queued;
-        return <li key={h.id} className="mobile__habit"><div><b>{h.name}</b><p>{queued ? "◷ Pendente de envio" : h.paused ? "Pausado" : h.result === "feito" ? "✓ Feito" : h.result === "minimo" ? "✓ Mínimo feito" : h.result === "falta" ? "Não feito" : "Sem marca"}</p></div>
-          {!h.paused && <div className="mobile__actions"><Button aria-label={`Marcar feito · ${h.name}`} aria-disabled={done} onClick={() => { if (!done) void mark(h.id, "feito"); }}>Marcar feito</Button>{h.minimum && <Button aria-label={`Marcar mínimo de ${h.name} · ${h.minimum}`} aria-disabled={done} onClick={() => { if (!done) void mark(h.id, "minimo"); }}>{h.minimum}</Button>}</div>}
+        const queued = queue.find((i): i is Extract<Operation, { kind: "habit" }> => i.kind === "habit" && i.habit_id === h.id && i.day === view.date);
+        const own = owned.some(i => i.habit_id === h.id && i.day === view.date && i.result === h.result);
+        const current = queued ? queued.result : h.result;
+        const editable = !!queued || own || h.result === null;
+        const state = current === "feito" ? "✓ Feito" : current === "minimo" ? "✓ Mínimo feito" : current === "falta" ? "Não feito" : "Sem marca";
+        return <li key={h.id} className="mobile__habit"><div><b>{h.name}</b><p>{h.paused ? "Pausado" : state}{queued && " · ◷ Pendente de envio"}</p></div>
+          {!h.paused && <div className="mobile__actions"><Button aria-label={`Marcar feito · ${h.name}`} aria-disabled={!editable || current === "feito"} onClick={() => { if (editable && current !== "feito") void mark(h.id, "feito"); }}>Marcar feito</Button>{h.minimum && <Button aria-label={`Marcar mínimo de ${h.name} · ${h.minimum}`} aria-disabled={!editable || current === "minimo"} onClick={() => { if (editable && current !== "minimo") void mark(h.id, "minimo"); }}>{h.minimum}</Button>}
+            {editable && current !== null && <Button aria-label={`Desfazer marcação · ${h.name}`} onClick={() => void mark(h.id, null)}>Desfazer marcação</Button>}</div>}
         </li>;
       })}</ul>
     </section>

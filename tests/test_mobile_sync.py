@@ -88,6 +88,59 @@ def test_task_replay_preserves_pc_edit(mobile_client, local_client):
     assert tasks[0]["title"] == "Corrigida no PC"
 
 
+def test_phone_corrects_and_undoes_only_its_current_mark(mobile_client, local_client):
+    first = mark(local_client)
+
+    def send(item):
+        response = sync(mobile_client, [item])
+        assert response.status_code == 200, response.text
+        return response.json()["results"][0]["status"]
+
+    assert send(first) == "applied"
+    other_habit = mark(local_client)
+    assert send({**other_habit, "previous_client_id": first["client_id"]}) == "kept"
+    change = {
+        **first,
+        "client_id": str(uuid4()),
+        "previous_client_id": first["client_id"],
+        "result": "minimo",
+    }
+    assert send({**change, "client_id": str(uuid4()), "previous_client_id": str(uuid4())}) == "kept"
+    assert send(change) == "applied"
+    assert send(change) == "duplicate"
+    undo = {**change, "client_id": str(uuid4()), "result": None}
+    assert send(undo) == "kept"  # O primeiro UUID perdeu a vez.
+    assert (
+        send({**undo, "client_id": str(uuid4()), "previous_client_id": change["client_id"]})
+        == "applied"
+    )
+    assert send(first) == "duplicate"
+    assert send({**first, "client_id": str(uuid4())}) == "applied"
+    assert (
+        sync(mobile_client, [{**first, "client_id": str(uuid4()), "result": None}]).status_code
+        == 422
+    )
+
+
+@pytest.mark.parametrize("delete", [True, False])
+def test_mobile_correction_cannot_replace_pc_edit_or_deletion(mobile_client, local_client, delete):
+    first = mark(local_client)
+    assert sync(mobile_client, [first]).json()["results"][0]["status"] == "applied"
+    path = f"/api/time/habits/{first['habit_id']}/records/{day()}"
+    if delete:
+        assert local_client.delete(path, headers=LOCAL).status_code == 200
+    else:
+        assert local_client.put(path, headers=LOCAL, json={"result": "feito"}).status_code == 200
+    correction = {
+        **first,
+        "client_id": str(uuid4()),
+        "previous_client_id": first["client_id"],
+        "result": "minimo",
+    }
+    assert sync(mobile_client, [correction]).json()["results"][0]["status"] == "kept"
+    assert sync(mobile_client, [correction]).json()["results"][0]["status"] == "kept"
+
+
 def test_pc_deletion_of_absent_mark_blocks_delayed_phone(mobile_client, local_client):
     habit = mark(local_client)
     path = f"/api/time/habits/{habit['habit_id']}/records/{day()}"

@@ -83,18 +83,22 @@ No PC, o loopback é contexto seguro para testar; no celular é necessário o HT
 - **Hoje** (`/m/hoje`): próxima ação, agenda, tarefas e hábitos do dia, com o céu.
 - **Anotar tarefa:** só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista, e cada
   linha vira um item da fila.
-- **Marcar hábito:** aceita feito ou mínimo e coloca a marca na fila. Depois do envio, use o PC para
-  corrigir ou remover a marca.
+- **Marcar hábito:** escolha feito ou mínimo. No mesmo navegador, a outra opção corrige a marca de hoje
+  e **Desfazer marcação** a remove. Antes do primeiro envio, desfazer cancela a marca na fila.
+  Se o envio já começou, o celular espera a confirmação e envia a correção. Pode fechar e reabrir a página.
+  Marcas sincronizadas antes desta versão continuam editáveis no PC.
 - **Enviar arquivo:** OFX, fatura Inter em PDF, PDF da DriveWealth, planilha da B3 e CSV da OKX vão
   para a prévia. Confirme no PC. Extratos bancários em CSV e XLSX precisam de mapeamento no PC.
 - **Sem o PC:** o celular mostra o último Hoje guardado, com a hora da leitura, e avisa "Sem conexão com o PC.".
   Marcar hábito e anotar tarefa ficam numa fila no celular (IndexedDB) e vão quando o PC volta, sozinhos ou por
   "Atualizar e enviar pendentes". Cada item tem um identificador, então repetir o envio não duplica nada
   (`POST /api/mobile/sync`, até 100 itens por lote).
-- **Conflitos:** o PC vence. Tarefa do celular só entra como nova; nunca troca a do PC. A marca do celular só preenche um dia vazio; correção ou
+- **Conflitos:** o PC vence. Tarefa do celular só entra como nova. A primeira marca preenche um dia vazio.
+  Para corrigir ou desfazer, o aparelho precisa do recibo da última marca daquele hábito e dia. Correção ou
   exclusão feita no PC fica, e um registro de exclusão impede que um envio atrasado desfaça a exclusão. O relógio
   do celular não decide nada. O que o PC recusa aparece em "Não foi enviado", com o motivo.
-- Dinheiro não fica no celular. Só a fila de tarefa e de hábito e o último Hoje são guardados ali.
+- O navegador guarda a fila, o último Hoje e o recibo das suas marcas. Os recibos locais de dias anteriores
+  saem na próxima atualização com o PC conectado. Dinheiro não fica no celular.
 
 ## Limites que já valem
 

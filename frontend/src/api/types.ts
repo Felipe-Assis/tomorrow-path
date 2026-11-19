@@ -5039,11 +5039,10 @@ export interface components {
              * Format: date
              */
             day: string;
-            /**
-             * Result
-             * @enum {string}
-             */
-            result: "feito" | "minimo";
+            /** Result */
+            result: ("feito" | "minimo") | null;
+            /** Previous Client Id */
+            previous_client_id?: string | null;
         };
         /** HabitOut */
         HabitOut: {
