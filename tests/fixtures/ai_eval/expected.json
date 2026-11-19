@@ -176,7 +176,7 @@
     "rows": [
       {
         "date": "2026-11-02",
-        "amount_cents": -1200,
+        "amount_cents": -1234,
         "description": "COMPRA EXEMPLO"
       },
       {
@@ -186,7 +186,7 @@
       },
       {
         "date": "2026-11-04",
-        "amount_cents": -4500,
+        "amount_cents": -4567,
         "description": "PIX NOME SINTETICO"
       }
     ]
@@ -236,6 +236,63 @@
         "date": "2026-11-04",
         "amount_cents": 10000,
         "description": "ENTRADA EXEMPLO"
+      }
+    ]
+  },
+  {
+    "id": "cartao-internacional",
+    "file": "cartao-internacional.csv",
+    "mapping": {
+      "version": 1,
+      "file": {
+        "kind": "csv",
+        "encoding": "utf-8",
+        "delimiter": ",",
+        "sheet": null,
+        "header_row": 0
+      },
+      "columns": {
+        "date": "Data compra",
+        "description": ["Histórico"],
+        "amount": "Saída positiva BRL / estorno negativo",
+        "debit": null,
+        "credit": null,
+        "installment": "Parcela",
+        "category": "Categoria",
+        "original_amount": "Valor original",
+        "original_currency": "Moeda original"
+      },
+      "date_format": "aaaa-mm-dd",
+      "decimal": ".",
+      "sign": "invertido",
+      "ignore_rows_containing": []
+    },
+    "rows": [
+      {
+        "date": "2026-11-13",
+        "amount_cents": -7284,
+        "description": "Curso de marcenaria de papel",
+        "category_hint": "Educação",
+        "installment_number": 2,
+        "installment_total": 3,
+        "original_currency": "USD",
+        "original_minor_units": 1200,
+        "original_scale": 2
+      },
+      {
+        "date": "2026-11-17",
+        "amount_cents": 2428,
+        "description": "Estorno do cinema de argila",
+        "category_hint": "Lazer",
+        "original_currency": "EUR",
+        "original_minor_units": -400,
+        "original_scale": 2
+      },
+      {
+        "date": "2026-11-19",
+        "amount_cents": -575,
+        "description": "Passagem do ônibus de giz",
+        "category_hint": "Transporte"
       }
     ]
   }

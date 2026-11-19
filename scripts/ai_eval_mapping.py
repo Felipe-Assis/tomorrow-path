@@ -72,14 +72,20 @@ def evaluate_fixture(actual: object, case: dict[str, Any]) -> dict[str, bool]:
         return scores
     try:
         parsed = read_tabular((FIXTURES / case["file"]).read_bytes(), actual)
-        rows = [
-            {
+        rows = []
+        for row in parsed.rows:
+            fields = {
                 "date": row.posted_on.isoformat(),
                 "amount_cents": row.amount_cents,
                 "description": row.description_original,
+                "category_hint": row.category_hint,
+                "installment_number": row.installment_number,
+                "installment_total": row.installment_total,
+                "original_currency": row.original_currency,
+                "original_minor_units": row.original_minor_units,
+                "original_scale": row.original_scale,
             }
-            for row in parsed.rows
-        ]
+            rows.append({name: value for name, value in fields.items() if value is not None})
         scores["leitura"] = bool(rows) and rows == case["rows"]
     except (TabularError, ValueError, KeyError, TypeError):
         pass
@@ -89,21 +95,25 @@ def evaluate_fixture(actual: object, case: dict[str, Any]) -> dict[str, bool]:
 def load_sample(path: Path) -> dict[str, Any]:
     # A inspeção local escolhe o cabeçalho sem consultar a resposta esperada.
     sample = inspect(path.read_bytes())
-    native_dates = [
-        i for i, column in enumerate(sample.columns) if column.date_format == "data_excel"
-    ]
-    rows = [
-        [cell[:10] if i in native_dates else cell for i, cell in enumerate(row)]
-        for row in sample.sample_rows
-    ]
+    native_dates: set[int] = set()
+    rows = []
+    for cells, types in zip(sample.sample_rows, sample.sample_types, strict=True):
+        row = []
+        for index in range(len(sample.headers)):
+            cell = cells[index] if index < len(cells) else ""
+            if index < len(types) and types[index] == "date":
+                native_dates.add(index)
+                cell = cell[:10]
+            row.append(cell[:2000])
+        rows.append(row)
     return {
         "file_kind": sample.kind,
-        "headers": sample.headers,
+        "headers": [header[:2000] for header in sample.headers],
         "rows": rows,
         "delimiter": sample.delimiter,
         "encoding": sample.encoding,
         "header_row": sample.header_row,
-        "native_date_columns": native_dates,
+        "native_date_columns": sorted(native_dates),
     }
 
 
@@ -119,7 +129,7 @@ def main() -> int:
         parser.error("modelo inválido")
     print(f"Avaliação manual G16 — modelo {model}; destino OpenAI, EUA.")
     print("Envia datas, valores, tipos e estatísticas locais das fixtures sintéticas.")
-    print("Cabeçalhos viram aliases e pistas fechadas; descrições não saem. Não altera o app.")
+    print("Os cabeçalhos das amostras são substituídos por aliases e pistas fechadas.")
     try:
         key = read_env_key(args.env_file) if args.env_file else Secrets().get("openai.api_key")
         if not key:

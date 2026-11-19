@@ -6,7 +6,7 @@ from datetime import datetime
 
 import httpx
 import pytest
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 from scripts.ai_eval_mapping import FIXTURES, evaluate_mapping, evaluation_passed, load_sample
 from tests.test_ai_mapping import mapping, payload_data
@@ -122,9 +122,9 @@ def test_g16_runner_restores_aliases_before_evaluating_original_files(
         runner, "OpenAIClient", lambda: OpenAIClient(transport=httpx.MockTransport(reply))
     )
     assert runner.main() == 0
-    assert len(seen) == 5
+    assert len(seen) == len(cases) == 6
     output = capsys.readouterr().out
-    assert "PASSOU" in output and "leitura: 5/5" in output
+    assert "PASSOU" in output and "leitura: 6/6" in output
 
 
 def test_every_fixture_has_expected_local_rows_and_passes():
@@ -151,7 +151,12 @@ def test_every_fixture_has_expected_local_rows_and_passes():
             [["12.34", "[VAZIO]"], ["[VAZIO]", "100.00"], ["45.67", "[VAZIO]"]],
             1,
         ),
-        ("planilha", ["2026-11-02", "2026-11-03", "2026-11-04"], [["-12"], ["100"], ["-45"]], 1),
+        (
+            "planilha",
+            ["2026-11-02", "2026-11-03", "2026-11-04"],
+            [["-12.34"], ["100"], ["-45.67"]],
+            1,
+        ),
         (
             "metadados",
             ["02/11/2026", "03/11/2026", "04/11/2026"],
@@ -252,3 +257,42 @@ def test_offline_loader_reports_native_excel_dates():
     assert sample["native_date_columns"] == [0]
     assert sample["rows"][0][0] == "2026-11-02"
     assert '"native_date_columns":[0]' in build_payload(**sample)
+
+
+def test_xlsx_decimal_separator_is_decidable_from_a_text_amount():
+    workbook = load_workbook(FIXTURES / "planilha.xlsx", read_only=True, data_only=True)
+    try:
+        assert workbook.active["C2"].value == -12.34
+        assert workbook.active["C4"].value == "-45.67"
+    finally:
+        workbook.close()
+
+
+def test_loader_matches_browser_preview_for_mixed_excel_column(tmp_path):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Data", "Histórico", "Valor"])
+    sheet.append([datetime(2026, 11, 19), "Loja exemplo", 5])
+    sheet.append(["2026-11-20 simulado", "x" * 2100, 12])
+    path = tmp_path / "mista.xlsx"
+    try:
+        workbook.save(path)
+    finally:
+        workbook.close()
+    sample = load_sample(path)
+    assert sample["native_date_columns"] == [0]
+    assert sample["rows"][0][0] == "2026-11-19"
+    assert sample["rows"][1] == ["2026-11-20 simulado", "x" * 2000, "12"]
+
+
+@pytest.mark.parametrize("field", ["category", "installment", "original_amount"])
+def test_local_reading_requires_optional_values_present_in_the_foreign_card_fixture(field):
+    from scripts.ai_eval_mapping import evaluate_fixture
+
+    case = next(c for c in fixture_cases() if c["id"] == "cartao-internacional")
+    assert evaluate_fixture(case["mapping"], case)["leitura"]
+    altered = deepcopy(case["mapping"])
+    altered["columns"][field] = None
+    if field == "original_amount":
+        altered["columns"]["original_currency"] = None
+    assert not evaluate_fixture(altered, case)["leitura"]

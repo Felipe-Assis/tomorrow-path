@@ -1,5 +1,6 @@
 """X-7: sugestão de categoria por modelo local (R09 §2.1, G3, G5, G8). Cliente injetado."""
 
+from collections import Counter
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -31,8 +32,15 @@ def suggest_category(
     client: LocalClient, *, description: str, kind: str, categories: Sequence[tuple[int, str]]
 ) -> int | None:
     """Id de uma das `categories` ou None. Resposta fora da lista é descartada."""
-    if not categories:
+    counts = Counter(name.strip().casefold() for _, name in categories)
+    # O modelo escolhe por nome. Homônimos e a opção de abstenção não identificam um ID.
+    options = {
+        name: id_
+        for id_, name in categories
+        if counts[name.strip().casefold()] == 1 and name.strip().casefold() != NAO_SEI
+    }
+    if not options:
         return None
-    names = [name for _, name in categories]
+    names = list(options)
     answer = client.choose(build_prompt(description, kind, names), names).strip().casefold()
-    return next((id_ for id_, name in categories if name.casefold() == answer), None)
+    return next((id_ for name, id_ in options.items() if name.strip().casefold() == answer), None)

@@ -65,6 +65,19 @@ def test_headers_use_unique_aliases_and_only_closed_hints():
     assert "CORREA" not in build_payload(**{**SAMPLE, "headers": ["AMELIA CORREA"]})
 
 
+def test_sign_hints_preserve_which_direction_is_positive_and_negative():
+    headers = [
+        "Saída POSITIVA / estorno negativo (Nome Exemplo)",
+        "Saída negativa / ESTORNO positivo (Nome Exemplo)",
+    ]
+    data = payload_data({**SAMPLE, "headers": headers})
+    first, second = data["header_hints"]
+    assert "saida positiva" in first and "estorno negativo" in first
+    assert "saida negativa" in second and "estorno positivo" in second
+    assert "estorno negativo" not in second and "saida negativa" not in first
+    assert "exemplo" not in json.dumps(data).lower()
+
+
 def test_restore_all_column_references_locally():
     from core.ai.import_mapping import restore_mapping_columns
 

@@ -31,6 +31,25 @@ def test_nao_sei_and_answers_outside_the_list_are_dropped():
     assert ask(Fake("")) is None
 
 
+def test_uncertainty_is_preserved_when_a_category_has_that_name():
+    categories = [(3, "Não Sei"), (4, "Mercado")]
+    client = Fake(NAO_SEI)
+    assert (
+        suggest_category(client, description="PIX", kind="despesa", categories=categories) is None
+    )
+    assert client.calls[0][1] == ["Mercado"]
+
+
+def test_duplicate_names_cannot_select_an_arbitrary_category():
+    categories = [(3, "Filmes"), (4, "FILMES"), (5, "Mercado")]
+    client = Fake("Filmes")
+    assert (
+        suggest_category(client, description="CINEMA", kind="despesa", categories=categories)
+        is None
+    )
+    assert client.calls[0][1] == ["Mercado"]
+
+
 def test_no_categories_skips_the_client():
     client = Fake("Lazer")
     assert suggest_category(client, description="X", kind="despesa", categories=[]) is None
