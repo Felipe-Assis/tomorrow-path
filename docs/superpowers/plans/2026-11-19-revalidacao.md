@@ -14,6 +14,16 @@ Usar bases de teste e a configuração local de cada projeto. Guardar temporári
 
 Os três workers Codex usaram o modelo herdado da sessão. O Opus 5.5 fez duas leituras da interface e o `gpt-6-luna` foi usado nos experimentos de dados sintéticos. O [relatório da execução](../../reviews/2026-11-19-revalidacao.md) reúne resultados e pendências.
 
+### Modelos e atribuições confirmados
+
+| Tarefa | Modelo | Conferência |
+|---|---|---|
+| Coordenação, correções da Semana e integração final | `gpt-6.2-astra` | Metadados da sessão Codex `01a1f21a-ec0e-70d1-a9b1-03e09b39378d` |
+| Gate e diagnóstico do Gaming Room | `gpt-6.2-astra` | Worker `gaming`, sessão `01a1f21c-1698-7a21-8280-f013be11c5d1` |
+| Backend, testes e integração do Reading Room | `gpt-6.2-astra` | Worker `reading`, sessão `01a1f21c-327d-7f22-b39a-61ce9328f006` |
+| Importação, fila móvel e catálogo offline do Gaming Room | `gpt-6.2-astra` | Worker `importacao`, sessão `01a1f21c-51ab-7b32-bf29-cfeeef4b0edb` |
+| Interfaces de Metas e clippings, revisão de navegação e de apresentação do catálogo | `claude-opus-5-5` | CLI Claude com o modelo explícito. Na conferência final de Semana e Metas, o provedor registrou esse identificador em `modelUsage`, sessão `92bae152-c5db-45fb-8c86-802e9bede0be`. |
+
 ## Continuação após a auditoria
 
 | Ordem | Estado | Entrega |
@@ -21,5 +31,7 @@ Os três workers Codex usaram o modelo herdado da sessão. O Opus 5.5 fez duas l
 | 1 | Concluída | Confirmar o ponto de partida nas três branches locais e distribuir os trabalhos. |
 | 2 | Concluída | Codex corrigiu a fila de hábitos e a revisão semanal. Opus 5.5 revisou as interações e implementou o desfazer do prazo em Metas. Um worker Codex corrigiu a prévia de clippings no Reading Room. Outro iniciou o gate integral do Gaming Room. |
 | 3 | Concluída | Por escolha do usuário, as duas salas receberam entregas de produto. No Reading Room, Codex e Opus 5.5 implementaram a importação de trechos por leitor e edição e a correção de um vínculo errado. No Gaming Room, Codex incorporou a busca em um catálogo distribuído com o programa e o comando para atualizá-lo. |
-| 4 | Em andamento | Conferir os patches e os guias, executar as verificações integrais sobre o código reunido e registrar os resultados. O gate do hub pode rodar em paralelo porque os contratos públicos das salas são independentes das novas telas. |
-| 5 | Pendente | Conferir os commits nas branches principais locais e os temporários das execuções. |
+| 4 | Verificação executada | Conferidos os patches, guias e resultados dos três repositórios. O gate do hub e as verificações do Reading Room passaram. O bloqueio do gate do Gaming Room está registrado no item 7. |
+| 5 | Concluída | O Gaming Room agora identifica a falha de carregamento e oferece recarregar a página. O texto foi revisado por `claude-opus-5-5`, confirmado em `modelUsage` na sessão `043ac2ca-8479-4d8b-931f-4d00cad4bb7e`. A coordenação `gpt-6.2-astra` confirmou no Chromium que o botão recupera a tela de busca. |
+| 6 | Concluída | Entregas integradas nas branches principais locais. Cada repositório tem um único worktree. A limpeza e a exceção de uma pasta vazia estão no relatório. |
+| 7 | Em andamento · bloqueada no Windows | Obter saída zero em uma execução integral do Gaming Room nesta máquina. Todos os 374 cenários passaram ao menos uma vez. O Windows recusou uma conexão até na execução em grupos curtos. As três rodadas e a evidência do Winsock estão no relatório. |
