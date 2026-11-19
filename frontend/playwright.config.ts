@@ -9,9 +9,11 @@ const tempRoot = process.env.TOMORROW_PATH_E2E_TEMP_ROOT ?? path.resolve(import.
 process.env.TOMORROW_PATH_E2E_DATA_DIR ??= path.join(tempRoot, `e2e-${randomUUID()}`);
 const python = process.env.TOMORROW_PATH_E2E_PYTHON;
 if (python && (!path.isAbsolute(python) || python.includes('"'))) throw new Error("Python do e2e inválido.");
+const workers = Number(process.env.TOMORROW_PATH_E2E_WORKERS ?? 2);
+if (!Number.isSafeInteger(workers) || workers < 1) throw new Error("Número de workers do e2e inválido.");
 
 export default defineConfig({
-  testDir: "./e2e", outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "./test-results", workers: 2, retries: 0, forbidOnly: !!process.env.CI,
+  testDir: "./e2e", outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "./test-results", workers, retries: 0, forbidOnly: !!process.env.CI,
   reporter: "list", globalTeardown: "./e2e/cleanup.ts",
   use: {
     baseURL: `http://127.0.0.1:${port}`, reducedMotion: "reduce",

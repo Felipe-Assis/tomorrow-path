@@ -126,6 +126,9 @@ saída dela. No fim imprime o bloco de resumo (HEAD, branch, árvore limpa, uma 
 O script também define `VITEST_MAX_WORKERS=2` quando ela não vem definida, porque a máquina é
 compartilhada, e limpa `NO_COLOR`.
 
+O Playwright usa dois workers por padrão. Para reduzir a carga em uma máquina compartilhada, defina
+`$env:TOMORROW_PATH_E2E_WORKERS='1'` antes de executar o gate. A quantidade de cenários é a mesma.
+
 ### O que mais vale saber
 
 - O e2e usa o `dist` que a etapa 9 acabou de gerar. Para rodar só o e2e à mão, faça `npm run build`
