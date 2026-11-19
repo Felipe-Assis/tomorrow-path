@@ -512,8 +512,11 @@ min) e planejar (5 a 10 min). Na tela, as sete janelas mostram o planejado por d
 px também dá para ver em faixas, a um toque.
 
 - A **versão de 5 min** conta como revisão.
-- Cada troca de fase grava o rascunho. Se quiser sair pelo menu enquanto escreve, use **Salvar texto**
-  antes de sair. A Semana reabre com a última fase e o último texto salvos.
+- Cada troca de fase grava o rascunho. **Salvar texto** guarda a resposta sem mudar de fase. Se tentar sair
+  pelo menu ou abrir outra semana com texto por salvar, você pode continuar escrevendo ou descartar a edição.
+- Na fase **Limpar**, **Desfazer** devolve cada tarefa à data anterior depois de passar o lote para a semana
+  seguinte. Também funciona quando você move uma tarefa ou a deixa de lado. Se uma tarefa mudou em outra
+  tela, confira o estado atual em Tarefas.
 - Os gastos da semana não incluem transferências. As saídas sem categoria ou sem revisão ficam à parte.
 - Ao concluir, a tela guarda uma foto dos números daquela semana. Ela não muda depois.
 - Semana futura não pode ser revisada. A semana vai de segunda a domingo.
@@ -529,8 +532,9 @@ O que o celular faz:
 
 - **Hoje.** A próxima ação, a agenda, as tarefas e os hábitos do dia, com o céu.
 - **Anotar tarefa.** Só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista.
-- **Marcar hábito.** Marque o hábito como feito ou escolha o mínimo. Depois da sincronização,
-  corrija ou remova a marca na tela de hábitos do PC.
+- **Marcar hábito.** Escolha feito ou mínimo. Para corrigir a marca de hoje neste mesmo celular,
+  toque na outra opção ou em **Desfazer marcação**. Isso também funciona durante o envio e depois
+  que a marca chega ao PC. Marcas anteriores à atualização e marcas de outro aparelho podem ser editadas no PC.
 - **Enviar para o PC.** O celular aceita extrato OFX, fatura Inter em PDF, extrato DriveWealth em PDF,
   planilha da B3 e CSV da OKX. Confira a prévia e confirme a importação no PC. CSV e XLSX de banco
   que exigem mapeamento entram pelo PC em Mês › Importação.
@@ -543,11 +547,11 @@ quando a conexão voltar." A fila é enviada sozinha quando o PC volta, e també
 pendentes**. Cada item tem um número próprio, então repetir o envio não duplica nada.
 
 **Quando o PC e o celular discordam, o PC vence.** Tarefa do celular só entra como nova. A marca de hábito do
-celular só preenche um dia vazio: se você corrigiu ou apagou no PC, a correção fica e a tela diz "As marcações do
+celular preenche um dia vazio ou corrige a sua própria marca. Se você corrigiu ou apagou no PC, a correção fica e a tela diz "As marcações do
 PC foram mantidas." Um item que o PC recusa (hábito arquivado, data que ainda não chegou) aparece em "Não foi enviado",
 com o motivo, e você o remove do celular.
 
-O celular guarda só a fila e o último Hoje. Não guarda dinheiro, arquivo enviado nem senha de PDF.
+O celular guarda a fila, o último Hoje e o recibo que permite corrigir sua marca do dia.
 
 ## Horários: janela do dia, margem e sono
 
@@ -618,6 +622,7 @@ unidade (item, livro, jogo, filme, página, minuto ou reais), um alvo, a data de
   entram na conta, descontados do tempo livre antes da margem, como no Hoje. Se o Google estiver desligado ou sem atualizar, a tela diz que a conta pode estar incompleta.
 - **Ritmo.** Se a meta tem ritmo (3 livros por mês) ou prazo, a tela diz se você está no ritmo. Meta sem
   prazo e sem ritmo não mostra "atrás" nem "adiantada".
+- Em **Mais ações**, **Tirar o prazo** remove a data. Use **Desfazer** no aviso para recuperar o prazo anterior.
 - **Pausar ou desistir.** As duas coisas são normais e ficam no histórico. A pausa suspende o ritmo, e as
   duas aparecem sem vermelho.
 - **Etapas.** Dividem a meta em partes. Concluir uma etapa não soma progresso se ele vem de outra fonte.

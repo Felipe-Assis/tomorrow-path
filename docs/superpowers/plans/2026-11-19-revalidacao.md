@@ -13,3 +13,13 @@ Ponto de partida em 19/11: TomorrowPath `323f34b`, Gaming Room `35c17cb` e Readi
 Usar bases de teste e a configuração local de cada projeto. Guardar temporários de cada execução no X:. Usar a chave apenas nas chamadas autorizadas que precisem dela.
 
 Os três workers Codex usaram o modelo herdado da sessão. O Opus 5.5 fez duas leituras da interface e o `gpt-6-luna` foi usado nos experimentos de dados sintéticos. O [relatório da execução](../../reviews/2026-11-19-revalidacao.md) reúne resultados e pendências.
+
+## Continuação após a auditoria
+
+| Ordem | Estado | Entrega |
+|---|---|---|
+| 1 | Concluída | Confirmar o ponto de partida nas três branches locais e distribuir os trabalhos. |
+| 2 | Concluída | Codex corrigiu a fila de hábitos e a revisão semanal. Opus 5.5 revisou as interações e implementou o desfazer do prazo em Metas. Um worker Codex corrigiu a prévia de clippings no Reading Room. Outro iniciou o gate integral do Gaming Room. |
+| 3 | Concluída | Por escolha do usuário, as duas salas receberam entregas de produto. No Reading Room, Codex e Opus 5.5 implementaram a importação de trechos por leitor e edição e a correção de um vínculo errado. No Gaming Room, Codex incorporou a busca em um catálogo distribuído com o programa e o comando para atualizá-lo. |
+| 4 | Em andamento | Conferir os patches e os guias, executar as verificações integrais sobre o código reunido e registrar os resultados. O gate do hub pode rodar em paralelo porque os contratos públicos das salas são independentes das novas telas. |
+| 5 | Pendente | Conferir os commits nas branches principais locais e os temporários das execuções. |

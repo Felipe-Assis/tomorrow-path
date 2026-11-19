@@ -2,6 +2,8 @@
 
 O [plano da rodada](../superpowers/plans/2026-11-19-revalidacao.md) parte da [auditoria anterior](2026-11-19-integracao.md). As verificações de integração usaram os três aplicativos com bancos sintéticos. A avaliação da OpenAI usou a chave local em memória.
 
+Na continuação, o TomorrowPath passou a proteger o texto da Semana e a permitir desfazer mudanças em tarefas, prazos e hábitos. O Gaming Room ganhou um catálogo offline com 6.123 jogos, e o Reading Room passou a guardar trechos por leitor e edição. As seções da auditoria inicial preservam os resultados anteriores a essas entregas. As verificações da continuação estão no fim deste relatório.
+
 ## Importação
 
 | O que foi exercitado | Resultado observado |
@@ -32,7 +34,18 @@ Uma segunda leitura do Opus 5.5 cobriu Hoje, Diário, Semana, Ano, Metas, Ajuste
 - **Ações reversíveis.** Em Metas, “Tirar o prazo” remove a data imediatamente. A pessoa pode digitar outra data, mas o botão não oferece recuperar a anterior. Na Semana, mover todas as tarefas oferece confirmação do resultado sem ação para desfazer o lote.
 - **Pulseira.** Desligar passos e frequência cardíaca e salvar apaga as medidas importadas. A tela avisa sobre esse efeito. Recuperá-las depende de ainda haver histórico no arquivo do Gadgetbridge.
 
-## Contrato e pendências das salas
+### Correções após a auditoria
+
+- **Semana.** Ao sair com texto por salvar, a pessoa escolhe entre continuar escrevendo e sair. Se a gravação está em curso, o retorno da API respeita o destino escolhido. Na fase Limpar, **Desfazer** usa as revisões devolvidas pelo servidor e restaura a data de cada tarefa. Acima de cem tarefas, a tela informa quantas serão movidas por vez.
+- **Metas.** Depois de tirar o prazo, **Desfazer** restaura a data anterior com a revisão da meta. Uma falha de rede permite tentar de novo pelo teclado. Se houver outra edição, a revisão impede sobrescrevê-la.
+- **Hábitos.** No mesmo navegador do celular, a marca de hoje pode ser corrigida ou desfeita antes, durante e depois do envio. A operação em voo conserva o identificador mesmo se a resposta se perder. Correções no PC continuam tendo prioridade. Marcas sincronizadas antes desta versão só podem ser corrigidas no PC.
+- **Reading Room.** Editar o texto de My Clippings ou abrir outro arquivo invalida a prévia anterior, inclusive uma resposta que chegue atrasada. A correção da prévia está no commit `85f3a85`. A gravação dos trechos é uma ação posterior à prévia.
+
+Na repetição com três serviços reais e bancos sintéticos, o hub recebeu dois livros em andamento, 261 páginas anuais estimadas e um jogo com dez minutos no ano. Depois que o Gaming Room fechou, o hub preservou o conteúdo e a data do último resumo e continuou atualizando a leitura.
+
+O ensaio móvel usou Chromium a 390 px, service worker, IndexedDB e API reais. Com um hábito sintético, o celular registrou feito, mudou para mínimo, desfez após recarregar e marcou feito novamente. Por fim, enviou uma correção que tinha preparado offline depois que o PC já havia marcado falta. Os cinco envios receberam HTTP 200. No último, o resultado `kept` conservou a falta. Uma consulta independente ao Hoje conferiu o resultado de cada envio. A migração da versão 48 para a 49 também foi verificada com marca e recibo antigos.
+
+## Contrato e pendências identificadas na auditoria inicial
 
 Com os dois servidores ativos, o hub consultou cada um por HTTP no loopback. O Reading Room em 8788 retornou dois livros em andamento e quatro medidas anuais. O Gaming Room em 8790 retornou a biblioteca vazia e cinco medidas anuais. Na repetição após os commits das salas, o bloqueio exclusivo do banco de jogos produziu HTTP 503 com `no-store`; o hub marcou erro e conservou o resumo. Liberar o banco restaurou o estado aberto. Encerrar o processo produziu o estado “Sala fechada”, com o último resumo e sua data. A consulta de leitura continuou aberta.
 
@@ -44,7 +57,11 @@ Com os dois servidores ativos, o hub consultou cada um por HTTP no loopback. O R
 
 No Gaming Room, as recomendações usam pontuação local em SQL. No Reading Room, usam dados locais de livros, séries, autores e assuntos. Nenhum dos dois fluxos consome OpenAI. Os arquivos `.env` das salas não precisaram receber a chave.
 
-## Verificações
+O plano original do Gaming Room condicionava o índice offline a uma avaliação da busca com IGDB desligado. Quando o usuário incluiu o catálogo na continuação, uma primeira amostra de vinte consultas retornou sugestões para dezessete. Entre as ausências estavam Hollow Knight e Skyrim. A extração exigia um rótulo em inglês e ignorava títulos internacionais com idioma `mul`. Aceitando ambos, o índice passou a conter 6.123 jogos distintos em oito plataformas. Na mesma amostra, as vinte consultas passaram a retornar sugestões. O arquivo SQLite ocupa 628 KiB e passou na verificação de integridade. A amostra mede a presença de sugestões e não estima a cobertura de todo o mercado. No navegador, o cadastro mostrou as duas edições de Bomberman 64 e preservou o identificador da edição escolhida. O catálogo entrou na `main` em `a79f394`. O cadastro por foto ou código de barras permanece reservado para uma versão com câmera ou celular.
+
+No Reading Room, a confirmação grava os trechos escolhidos para um leitor e uma edição. Um vínculo faltante impede a gravação do lote, e reimportar a mesma seleção preserva a contagem. A ficha mostra os trechos do leitor selecionado. Se um trecho ficar na edição errada, é possível confirmar a remoção daquele vínculo e reimportá-lo na edição correta. Os vínculos dos outros leitores e edições são preservados. Para confirmar compatibilidade com o Kindle do dono, falta validar formato e datas com uma amostra do aparelho. O histórico de sessões também depende de uma fonte que relacione cada posição a uma data e a um ciclo de leitura.
+
+## Verificações da auditoria inicial
 
 - **TomorrowPath, backend.** A coleta final encontrou 3.604 testes em 151 arquivos. Os três grupos executados com os arquivos finais passaram (1.202, 1.201 e 1.201), incluindo privacidade, importação e integração. Ruff, formatação, mypy e geração do OpenAPI também passaram.
 - **TomorrowPath, frontend e Electron.** O build de produção, a correspondência entre os tipos e o OpenAPI, o lint, os 429 testes do frontend e os 34 testes da aplicação desktop passaram.
@@ -59,3 +76,9 @@ No Gaming Room, as recomendações usam pontuação local em SQL. No Reading Roo
 Os testes reutilizaram os ambientes Python e as dependências Node já instalados. As três entregas foram feitas nas branches `main` locais, sem worktree auxiliar. O ensaio HTTP encerrou os três processos próprios e removeu suas bases. Nenhum teste criou recurso Docker. O engine local estava indisponível para inventário.
 
 Uma coleta interrompida ao paginar a lista de testes deixou a pasta vazia `X:/dev-tmp/tomorrow-path/pytest/session-n5b3v34s`. A revisão automática bloqueou sua exclusão com `blocked by policy`. A pasta pertence a esta auditoria do TomorrowPath e pode ser removida na próxima limpeza autorizada. As capturas e amostras de outras rodadas foram preservadas.
+
+## Verificações da continuação
+
+- **Reading Room.** As duas entregas entraram na `main` em `04234ee` e `b56e418`. Passaram 961 testes de backend, 1.196 de frontend e 42 cenários Chromium, além do lint e da compilação. O teste optativo que lê uma biblioteca pessoal ficou desativado.
+- **Integração final.** Os três servidores executaram o código de `74a5a00` (TomorrowPath), `b56e418` (Reading Room) e `a79f394` (Gaming Room), com bases sintéticas. Antes, durante e depois da importação e remoção de um trecho, o resumo de leitura manteve os mesmos dois livros em andamento, dois concluídos e 261 páginas estimadas. O texto do trecho ficou fora do resumo. Um jogo escolhido pelo catálogo offline entrou na biblioteca e voltou a aparecer na busca; o hub continuou recebendo o resumo de jogos.
+- **Documentação.** A conferência dos 689 arquivos Markdown encontrou 690 destinos relativos e 20 âncoras locais válidas. Os guias das três aplicações e os contratos alterados foram revisados depois das correções.
