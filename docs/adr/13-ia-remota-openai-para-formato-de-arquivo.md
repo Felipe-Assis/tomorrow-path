@@ -4,8 +4,9 @@ A OpenAI pode receber linhas mascaradas de uma planilha ou de um PDF que nenhum 
 propor como ler o arquivo. Só com o interruptor ligado, só por pedido do dono a cada arquivo, com prévia do texto
 exato e registro do que saiu. A IA propõe; o leitor local lê, confere e o dono confirma.
 
-**Registro:** 02/11/2026. **Status:** decidida pelo dono; implementação nos WPs A-1 (base e mapeamento de
-planilha) e I-3 (PDF). **Requisitos:** F-12, F-13. **Muda:** a regra G4 e o item 5 do mascaramento de
+**Registro:** 02/11/2026. **Estado em 19/11:** A-1 está em uso para planilhas CSV e XLSX.
+I-3, a proposta para PDF de formato desconhecido, continua adiada. A fatura Inter com layout conhecido tem leitor local.
+**Requisitos:** F-12, F-13. **Muda:** a regra G4 e o item 5 do mascaramento de
 `docs/research/09-ia-e-privacidade.md` §3.3 e §5.2, e o "LLM remoto não por padrão" do brief, só para este uso.
 
 ## Contexto

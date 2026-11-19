@@ -217,7 +217,7 @@ export function cleanMapping(mapping: Mapping): Mapping {
   };
 }
 
-export type Choice = { kind: "categoria"; id: number } | { kind: "nova"; name: string; type: "despesa" | "receita" } | { kind: "nenhuma" } | { kind: "regras" };
+export type Choice = { kind: "categoria"; id: number } | { kind: "nova"; name: string; type: "despesa" | "receita" } | { kind: "nenhuma" } | { kind: "nome" };
 export type NewCategory = { name: string; type: "despesa" | "receita"; keys: string[] };
 
 export const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();

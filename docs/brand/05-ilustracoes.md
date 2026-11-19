@@ -400,8 +400,8 @@ com Lanczos para 640 px no lado maior. PNG RGBA, cópias iguais em `assets/brand
 `frontend/public/ilustracoes/`. A paleta reduzida foi descartada: em planos escuros o gradiente fino do gerador
 virava mancha. Conferidas sobre Dia `#E8EEEA` e Noite `#111917`. Decorativas, com `alt=""`.
 
-### Hoje sem astro ? complemento B4b (24/10/2026)
+### Hoje sem astro — complemento B4b (24/10/2026)
 
-Conforme a [decis?o ?10.1](01-decisao-de-direcao.md#101-pend?ncias-da-n1-decididas-2026-10-24), usar no Hoje as nove variantes `assets/brand/ilustracoes/v2/hoje-ceu-{manha,tarde,noite}-{1440x360,768x320,390x260}.png`. Elas substituem, nesse uso, as vers?es com sol ou lua listadas acima: o marcador ?agora? da tela representa o astro.
+Conforme a [decisão §10.1](01-decisao-de-direcao.md#101-pendências-da-n1-decididas-2026-10-24), usar no Hoje as nove variantes `assets/brand/ilustracoes/v2/hoje-ceu-{manha,tarde,noite}-{1440x360,768x320,390x260}.png`. Elas substituem, nesse uso, as versões com sol ou lua listadas acima. O marcador “agora” da tela representa o astro.
 
-Edi??o local autorizada com Pillow a partir dos nove recortes existentes: remo??o do sol ou da lua e recomposi??o do c?u; na tarde, continuidade do campo p?ssego. Mantidos enquadramentos, dimens?es e canal alfa id?ntico ao de cada fonte, incluindo o exterior transparente; as tr?s estrelas da noite permanecem. Os nove resultados foram conferidos visualmente e validados como PNG RGBA nos tr?s tamanhos. Originais, vers?es anteriores e prancha v2 permanecem como registro; a prancha anterior ainda mostra os astros. Nenhuma nova gera??o, arquivo tempor?rio ou altera??o no produto.
+Edição local autorizada com Pillow a partir dos nove recortes existentes. O sol ou a lua foram removidos e o céu foi recomposto. Na tarde, o campo pêssego tem continuidade. Os recortes mantêm enquadramento, dimensões e canal alfa de cada fonte, incluindo o exterior transparente. As três estrelas da noite permanecem. Os nove resultados foram conferidos visualmente e validados como PNG RGBA nos três tamanhos. Originais, versões anteriores e prancha v2 permanecem como registro. A prancha anterior ainda mostra os astros.

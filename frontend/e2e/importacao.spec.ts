@@ -260,7 +260,8 @@ test("histórico: categorias da planilha, data de corte e abertura da conta", as
     const history = page.getByRole("region", { name: "Histórico da planilha" });
     await expect(history).toContainText("Comece pelos últimos 12 meses.");
     const market_ = history.getByLabel(`Categoria para “Mercado ${tag}”`);
-    await expect(market_).toHaveValue(String(market.id));
+    await expect(market_.locator("option:checked")).toHaveText("Usar o nome da planilha");
+    await expect(market_.locator(`option[value="${market.id}"]`)).toHaveText(`Mercado ${tag}`);
     await history.getByLabel(`Categoria para “Salário ${tag}”`).selectOption("nova");
     await history.getByLabel("Tipo", { exact: true }).selectOption("receita");
     await expect(history.getByRole("row", { name: `Mercado ${tag} 2` })).toBeVisible();

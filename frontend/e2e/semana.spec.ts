@@ -300,6 +300,20 @@ test("três fases com tempo visível, rascunho retomado e versão curta que cont
   await expect(page.getByRole("status").filter({ hasText: "Revisão da semana concluída." })).toBeAttached();
 });
 
+test("falhas ao mover ou deixar tarefas na Semana distinguem conflito de indisponibilidade", async ({ page }) => {
+  await mockWeek(page, { ...WEEK, left_open: [task(8, "Marcar dentista", "2026-10-20")] });
+  let status = "503";
+  await page.route("**/api/rituals/today/tasks", route => route.fulfill({
+    headers: { "x-mock-status": status }, json: {},
+  }));
+  await page.goto("/semana");
+  await page.getByRole("button", { name: "Passar Marcar dentista para a semana que vem" }).click();
+  await expect(page.getByRole("alert")).toContainText("Não foi possível confirmar a alteração");
+  status = "409";
+  await page.getByRole("button", { name: "Deixar de lado Marcar dentista" }).click();
+  await expect(page.getByRole("alert")).toContainText("A tarefa mudou em outra tela");
+});
+
 test("Limpar leva as tarefas que ficaram para a semana que vem", async ({ page }) => {
   const state = await mockWeek(page, { ...WEEK, left_open: [task(8, "Marcar dentista", "2026-10-20"), task(9, "Ligar para a tia", "2026-10-23")] });
   await page.goto("/semana");

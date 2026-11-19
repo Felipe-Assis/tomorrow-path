@@ -57,9 +57,14 @@ Em Ajustes › IA, o botão **Trazer do .env** importa `OPENAI_API_KEY` para o c
 O arquivo é lido quando o usuário aciona esse botão.
 
 Para avaliar o mapeamento de colunas nas amostras sintéticas do repositório, rode
-`uv run python scripts/ai_eval_mapping.py --env-file .env`. Essa avaliação manual faz
+`uv run python -m scripts.ai_eval_mapping --env-file .env`. Essa avaliação manual faz
 chamadas à OpenAI. O script usa `OPENAI_MODEL` do arquivo quando presente e permite
 escolher outro modelo com `--model`. A configuração da interface continua independente.
+
+Para avaliar sugestões de categoria, rode `uv run python -m scripts.ai_eval_categories --env-file .env`.
+O experimento envia à OpenAI 18 descrições inventadas, uma por chamada, e conta os acertos de categoria
+e as abstenções nos casos ambíguos. O código de saída é 1 se uma chamada falhar ou a resposta divergir
+do gabarito. O experimento não lê extratos nem habilita classificação remota no aplicativo.
 
 | Variável | Para que serve | Padrão |
 |---|---|---|

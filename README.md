@@ -42,8 +42,9 @@ e os que já podem ser ligados com arquivos, contas ou dispositivos do dono. As 
 - **Claude, só se você ligar:** um servidor MCP (consultas e propostas que você aplica com um toque) e um
   rascunho da revisão da semana, do mês e da fatura, que o app confere antes de mostrar
   ([guia do desenvolvedor](docs/dev/automacao.md)). O Claude não escreve nos seus dados.
-- **IA remota (OpenAI) para ler arquivo de formato desconhecido:** está em Ajustes › IA, desligada por padrão.
-  Só sugere como ler o arquivo, nunca os números; você vê o que vai ser enviado e confirma antes. A chave fica no cofre do Windows.
+- **OpenAI para mapear colunas de CSV e XLSX:** em Ajustes › IA, você pode ligar a sugestão de formato
+  para planilhas sem perfil. Antes de enviar a amostra mascarada, você vê o conteúdo e confirma. O leitor
+  local calcula os valores. A chave fica no cofre do Windows. A sugestão de categoria de um lançamento usa Ollama no PC.
 - **Dados no PC:** banco SQLite no próprio PC, segredos no cofre do Windows, nada de nuvem obrigatória.
 
 O **Diário** mostra os dias como uma estrada: cada dia encerrado é uma pedra. Lembretes opcionais saem pelo app desktop, e o app sugere duração, área e contas fixas a partir do que você já fez, sem gravar nada sozinho.

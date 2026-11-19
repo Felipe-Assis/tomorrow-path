@@ -1,6 +1,6 @@
 # Documentação do TomorrowPath
 
-A [auditoria integrada de 19/11](reviews/2026-11-19-integracao.md) registra os testes com IA e as correções nos três aplicativos.
+A [revalidação de 19/11](reviews/2026-11-19-revalidacao.md) registra os testes de interface, a classificação de gastos e a integração dos três servidores. A [primeira auditoria](reviews/2026-11-19-integracao.md) contém a linha de base.
 
 O TomorrowPath é um app que já roda no PC do dono (uso local). Este diretório guarda a documentação:
 o [guia do usuário](guia-do-usuario.md), o [guia de desenvolvimento](dev/rodar-e-verificar.md) e os

@@ -15,7 +15,6 @@ Algumas coisas do plano ainda não estão no app. Ele funciona sem elas.
 | Perfis prontos por banco | CSV e XLSX de qualquer banco ou planilha entram pelo mapeamento de colunas (veja "Importar planilha ou extrato em CSV ou XLSX"). O app não traz um perfil pronto para cada banco. | Você baixa os arquivos de cada banco (passo T-1, em [plan/09-fase-menos-1.md](plan/09-fase-menos-1.md) §2) e guarda em `C:/Users/Felipe/Documents/Extratos`, fora do repositório. Com eles, os perfis por banco (WP 1.4) viram perfis salvos do mesmo formato. Você confere cada um no seu PC. |
 | Outros layouts de fatura em PDF | O layout Inter validado já tem leitor local; outros layouts e bancos ainda não. | Amostras de outros meses/layouts permitem ampliar o leitor e seus testes. PDF escaneado ou protegido por senha não é aceito nesta entrega. |
 | PDF de banco sem leitor dedicado, com IA | A sugestão opcional para mapear CSV/XLSX existe; ler outros PDFs por IA continua adiado. | O leitor local do Inter continua disponível. Outros PDFs precisam de amostra e de uma entrega própria; a sugestão de colunas não cria um leitor de PDF. |
-| Celular no endereço Tailscale | As telas `/m` e a fila offline existem e foram testadas no PC (veja "Celular e fila offline"). | Você instala o Tailscale, liga o HTTPS e confere o Host recebido (passo P-T, em [dev/celular.md](dev/celular.md)). |
 | Widget do Windows e bot de mensagem | Não existem. | Ficam para depois. |
 
 Quando cada uma entrar, este guia ganha a seção dela.
@@ -116,8 +115,8 @@ Fechamento e Importação.
 
 4. **Revise os lançamentos.** Em Dinheiro › Lançamentos, a fila de revisão mostra um lançamento por vez, com a
    categoria. Corrija a categoria quando precisar e use "Marcar como revisado", ou "Pular por agora". Ao
-   corrigir, o app oferece criar uma regra e mostra quantos lançamentos ela alcança. Em Mês › Importação, o
-   botão "Confirmar os N com categoria por regra" confirma de uma vez os que as regras já categorizaram.
+   corrigir, o app oferece criar uma regra e mostra quantos lançamentos ela alcança. Em Mês › Fechamento,
+   **Confirmar N lançamentos com categoria pela regra** confirma de uma vez os que as regras já categorizaram.
    Se você rodar um modelo local (veja "Sugestão de categoria por um modelo local"), um lançamento sem
    categoria e sem regra ganha o botão "Sugerir categoria".
 
@@ -195,7 +194,7 @@ Os perfis ficam em **Ajustes › Importação de planilhas**: lista com a origem
 **Apagar**. Um perfil usado por uma importação confirmada não pode ser apagado, e a tela explica o que fazer.
 Nada do arquivo, da amostra ou do mapeamento fica guardado no navegador.
 
-**Pelo celular** não há mapeamento. Para planilha e CSV, a tela do celular manda mapear no PC, em
+**Pelo celular** não há mapeamento de colunas. Para extratos bancários em XLSX ou CSV, faça o mapeamento no PC, em
 Mês › Importação.
 
 ### Carga histórica
@@ -205,8 +204,9 @@ na prévia de CSV ou XLSX. A tela sugere começar pelos últimos 12 meses.
 
 - **Categorias.** O app lista os textos de categoria da planilha, agrupados sem diferença de maiúscula ou acento,
   com a quantidade de cada um. Para cada texto você escolhe uma categoria que já existe, **Criar categoria nova**
-  (nome e tipo), **Deixar sem categoria** ou **Seguir as regras de categoria**. A escolha fica salva no perfil. Uma
-  escolha explícita vence as regras, e "Deixar sem categoria" também vence.
+  (nome e tipo), **Deixar sem categoria** ou **Usar o nome da planilha**. Esta última é a opção padrão. Cada linha
+  procura uma categoria ativa de mesmo nome e tipo (entrada ou saída). Se houver mais de uma ou nenhuma, o
+  lançamento fica sem categoria para revisão. As regras de categoria se aplicam quando a célula está vazia.
 - **Data de corte.** Se a planilha tem meses que o app já tem, a tela mostra quais meses já estão no app e sugere um
   corte no último dia antes do primeiro mês ocupado. O campo **Importar até** muda a data, e **Importar sem data
   de corte** traz tudo. Linhas depois do corte ficam fora da prévia, da checagem de repetidos e do total, e a tela conta
@@ -512,7 +512,8 @@ min) e planejar (5 a 10 min). Na tela, as sete janelas mostram o planejado por d
 px também dá para ver em faixas, a um toque.
 
 - A **versão de 5 min** conta como revisão.
-- Cada troca de fase grava o rascunho. Se você sair no meio, a Semana abre onde parou.
+- Cada troca de fase grava o rascunho. Se quiser sair pelo menu enquanto escreve, use **Salvar texto**
+  antes de sair. A Semana reabre com a última fase e o último texto salvos.
 - Os gastos da semana não incluem transferências. As saídas sem categoria ou sem revisão ficam à parte.
 - Ao concluir, a tela guarda uma foto dos números daquela semana. Ela não muda depois.
 - Semana futura não pode ser revisada. A semana vai de segunda a domingo.
@@ -528,9 +529,11 @@ O que o celular faz:
 
 - **Hoje.** A próxima ação, a agenda, as tarefas e os hábitos do dia, com o céu.
 - **Anotar tarefa.** Só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista.
-- **Marcar hábito.** Marcar e remover a marca do dia.
-- **Enviar para o PC.** Extrato OFX ou fatura para a prévia. A tela diz "Prévia pronta. Confira e confirme a
-  importação no PC." Confirmar importação, planilha e CSV (que precisam de mapeamento) ficam no PC.
+- **Marcar hábito.** Marque o hábito como feito ou escolha o mínimo. Depois da sincronização,
+  corrija ou remova a marca na tela de hábitos do PC.
+- **Enviar para o PC.** O celular aceita extrato OFX, fatura Inter em PDF, extrato DriveWealth em PDF,
+  planilha da B3 e CSV da OKX. Confira a prévia e confirme a importação no PC. CSV e XLSX de banco
+  que exigem mapeamento entram pelo PC em Mês › Importação.
 
 O que **não** fica no celular: dinheiro, lançamentos, ajustes e qualquer confirmação de importação.
 
@@ -715,7 +718,8 @@ chaves de um `.env`. Ajustes › Sugestão de categoria mostra se está ligada. 
 lançamento sem categoria e sem regra ganha "Sugerir categoria": só o texto do lançamento e os nomes das
 categorias vão ao modelo, nunca valor, conta ou data. A resposta aparece como "Sugestão do modelo local: X.
 Nada foi salvo." e "Usar X" só preenche o campo; salvar continua no botão da revisão. Um modelo "cloud" é
-recusado.
+recusado. Quando duas categorias elegíveis têm o mesmo nome, o modelo não consegue distinguir os IDs.
+Essas categorias continuam disponíveis para seleção manual. A resposta “não sei” deixa o campo como estava.
 
 ## Backup local e saldo de abertura
 
@@ -730,7 +734,7 @@ diferente de propósito; nesse caso, o saldo atual também pode mudar.
 
 ## OpenAI para sugerir o formato de uma planilha
 
-Esta função começa desligada. Antes de ligá-la, avalie o modelo com os cinco
+Esta função começa desligada. Antes de ligá-la, avalie o modelo com os seis
 layouts sintéticos em `tests/fixtures/ai_eval/`. Em **Ajustes › IA (OpenAI)**, guarde a chave no cofre,
 confira o modelo e mantenha a função desligada. Rode na raiz do projeto, usando o mesmo modelo da tela:
 
@@ -738,7 +742,7 @@ confira o modelo e mantenha a função desligada. Rode na raiz do projeto, usand
 uv run python -m scripts.ai_eval_mapping --model gpt-6-luna
 ```
 
-O comando faz cinco chamadas reais à OpenAI, nos EUA, e pode consumir créditos.
+O comando faz uma chamada real à OpenAI por layout e pode consumir créditos.
 Envia só as amostras sintéticas mascaradas. O comando acima busca a chave no cofre.
 Para avaliar com o arquivo local de desenvolvimento, rode
 `uv run python -m scripts.ai_eval_mapping --env-file .env`. Essa opção lê
@@ -754,23 +758,25 @@ erro nesses campos reprova. A leitura local também precisa reproduzir todas as 
 datas, descrições e centavos esperados; erros de aba, delimitador ou filtro reprovam.
 Confira também os demais campos impressos. Guarde o
 modelo, a data e a saída da avaliação; repita ao trocar o modelo, o prompt ou o
-mascaramento. Essa é uma avaliação inicial de cinco layouts, não uma garantia
-para qualquer arquivo. O comando não liga a função nem altera seus dados, e não
+mascaramento. Os resultados valem para as amostras avaliadas. O comando não liga a função nem altera seus dados, e não
 é executado pelos testes ou pelo gate.
 
 Depois da avaliação aprovada, ligue a função em Ajustes. No mapeamento de uma planilha sem perfil,
 **Pedir sugestão à IA** abre a prévia exata do pedido. Confira destino, retenção, modelo, quantidade de
-linhas e custo estimado antes de **Enviar à OpenAI**. Cabeçalhos viram identificadores com pistas fechadas;
-descrições e nomes livres não são enviados. As amostras conservam datas, valores, tipos e estatísticas
-necessárias para propor o formato. O arquivo original continua neste PC.
+linhas e custo estimado antes de **Enviar à OpenAI**. Os cabeçalhos viram identificadores com pistas
+de formato. Em qualquer coluna, uma célula inteira reconhecida como data ou valor monetário pode aparecer
+literalmente na amostra. O restante vira marcador de tipo. A amostra também contém estatísticas das colunas.
+O arquivo original continua neste PC.
 
 A resposta preenche um rascunho de mapeamento. Confira as colunas e a conversão local e marque a
 conferência antes de salvar o perfil e ver a prévia. A IA não grava lançamentos nem salva perfis sozinha.
 Mudar a amostra ou o modelo exige outra prévia e outra confirmação. O mapeamento manual continua disponível,
 e o envio por IA só é oferecido no PC.
 
-**Ajustes › IA › O que saiu deste PC** lista metadados dos pedidos, resultados, tokens, custos e hash;
-não guarda o conteúdo enviado. Se a resposta se perder, confira esse registro antes de pedir novamente.
+**Ajustes › IA › O que saiu deste PC** lista destino, resultado, tokens, custo estimado e hash do pedido.
+O banco local também guarda o texto mascarado enviado. Ao iniciar o app ou consultar esse histórico,
+o TomorrowPath apaga o texto dos pedidos com 90 dias ou mais. A lista em Ajustes exibe apenas os metadados.
+Se a resposta se perder, confira esse registro antes de pedir novamente.
 Você pode desligar a função ou apagar a chave. **Trazer do .env** só aparece quando há uma chave antiga
 disponível e o cofre está vazio; depois de trazê-la, apague a linha do arquivo local.
 

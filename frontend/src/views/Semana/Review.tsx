@@ -46,7 +46,7 @@ function Leftovers({ view, onNotice }: { view: WeekView; onNotice: (text: string
     },
     onError: () => void refreshWeek(client),
   });
-  if (!view.left_open.length) return null;
+  if (!view.left_open.length && !change.isError) return null;
   return (
     <>
       {view.left_open.length > 1 && <Button disabled={change.isPending} onClick={() => change.mutate({ tasks: view.left_open, drop: false })}>Passar todas para a semana que vem</Button>}
@@ -65,7 +65,9 @@ function Leftovers({ view, onNotice }: { view: WeekView; onNotice: (text: string
           </li>
         ))}
       </ul>
-      {change.isError && <p className="next-step__meta" role="alert">A tarefa mudou em outra tela. A lista foi atualizada.</p>}
+      {change.isError && <p className="next-step__meta" role="alert">{change.error instanceof ApiError && change.error.status === 409
+        ? "A tarefa mudou em outra tela. Confira a lista antes de tentar de novo."
+        : "Não foi possível confirmar a alteração. Confira as tarefas antes de tentar de novo."}</p>}
     </>
   );
 }

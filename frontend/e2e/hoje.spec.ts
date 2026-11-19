@@ -277,6 +277,36 @@ test("o Anotar mora na linha da data e a confirmação não segue para outra pá
   await page.keyboard.press("Escape");
 });
 
+test("falhas ao alterar e desfazer tarefas na Volta distinguem rede de conflito", async ({ page }) => {
+  const carried = task(7, "Marcar dentista", 15, { planned_on: "2026-10-19" });
+  await mockDay(page, { ...APPENDIX, carried: [carried], previous_open_on: "2026-10-18" }, "08:40");
+  await page.addInitScript((updated) => {
+    const fetch = window.fetch.bind(window);
+    const outcomes = ["network", "conflict", "ok", "network", "conflict"];
+    window.fetch = (input, init) => {
+      if (input !== "/api/rituals/today/tasks") return fetch(input, init);
+      const outcome = outcomes.shift();
+      if (outcome === "network") return Promise.reject(new TypeError("Failed to fetch"));
+      return Promise.resolve(outcome === "ok" ? Response.json([updated]) : Response.json({}, { status: 409 }));
+    };
+  }, { ...carried, state: "largada", revision: 2 });
+  await page.goto("/hoje");
+  const drop = page.getByRole("button", { name: "Começar só com hoje" });
+  await drop.click();
+  await expect(page.getByRole("alert")).toContainText("Não foi possível confirmar a alteração");
+  await drop.click();
+  await expect(page.getByRole("alert")).toContainText("Uma tarefa mudou em outro lugar");
+  await drop.click();
+  const toast = page.locator(".hoje-toast");
+  const undo = toast.getByRole("button", { name: "Desfazer" });
+  await undo.click();
+  await expect(toast).toContainText("Não foi possível confirmar se a ação foi desfeita");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await undo.click();
+  await expect(toast).toContainText("Uma tarefa mudou em outro lugar");
+  await expect(undo).toHaveCount(0);
+});
+
 test("a volta usa a frase de dias anteriores, sem lista vermelha, e desfaz pelo aviso", async ({ page }, info) => {
   const mobile = info.project.name === "celular";
   const carried = [

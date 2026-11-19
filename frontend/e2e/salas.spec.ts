@@ -338,6 +338,17 @@ test("leitor inexistente oferece voltar ao leitor principal", async ({ page }) =
   await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));
   let reader: unknown = null;
   await page.route("**/api/rooms/reading/reader", (route) => { reader = route.request().postDataJSON(); return route.fulfill({ json: reader }); });
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    let failOnce = true;
+    window.fetch = (input, init) => {
+      if (failOnce && String(input) === "/api/rooms/reading/reader" && init?.method === "PUT") {
+        failOnce = false;
+        return Promise.resolve(new Response(null, { status: 503 }));
+      }
+      return send(input, init);
+    };
+  });
   await page.route("**/api/rooms/reading/refresh*", (route) => route.fulfill({ json: {
     ...empty("reading"), state: "reader_not_found", title: "Leitor não encontrado", error_code: "reader_not_found",
     message: "O Reading Room não tem o leitor escolhido. Volte ao leitor principal.",
@@ -346,5 +357,8 @@ test("leitor inexistente oferece voltar ao leitor principal", async ({ page }) =
   const reading = page.getByRole("article", { name: "Reading Room" });
   await expect(reading).toContainText("Leitor não encontrado · O Reading Room não tem o leitor escolhido.");
   await reading.getByRole("button", { name: "Usar o leitor principal" }).click();
+  await expect(reading.getByRole("alert")).toHaveText("Não foi possível trocar o leitor. Tente de novo.");
+  await reading.getByRole("button", { name: "Usar o leitor principal" }).click();
   await expect.poll(() => reader).toEqual({ reader_id: 1 });
+  await expect(reading.getByRole("alert")).toHaveCount(0);
 });

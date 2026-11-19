@@ -1,7 +1,7 @@
 // Salas (WP 3.7; draft salas.html; N1 §3.10; V§6 6.4). Pergunta: o que estou lendo e jogando? As duas
 // portas são o próximo passo e não há botão primário (06 decisão 19). O resumo vem do cache da 3.5:
 // abrir a tela pede uma consulta com os intervalos de 04 §3.5, e "Tentar de novo" força a consulta.
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { postJson, putJson, request } from "../../api/client";
 import type { components } from "../../api/types";
 import Button from "../../components/Button";
@@ -57,10 +57,10 @@ export default function Salas() {
     ]);
   }
 
-  async function selectMainReader() {
-    await putJson("/api/rooms/reading/reader", { reader_id: 1 }).catch(() => null);
-    await retry("reading");
-  }
+  const selectMainReader = useMutation({
+    mutationFn: () => putJson("/api/rooms/reading/reader", { reader_id: 1 }),
+    onSuccess: () => retry("reading"),
+  });
 
   const views: RoomView[] = ROOMS.map((item, index) => {
     const door = doors.data?.find((entry) => entry.room === item.room);
@@ -152,13 +152,14 @@ export default function Salas() {
                   {view.open !== true || (summary && summary.state !== "open" && summary.state !== "unknown")
                     ? <Button className="door__go" aria-disabled={retrying} onClick={() => void retry(item.room)}><GoalIcon name="recarregar" />Tentar de novo</Button>
                     : null}
-                  {summary?.state === "reader_not_found" && <Button variant="ghost" onClick={() => void selectMainReader()}>Usar o leitor principal</Button>}
+                  {summary?.state === "reader_not_found" && <Button variant="ghost" disabled={selectMainReader.isPending || retrying} onClick={() => selectMainReader.mutate()}>Usar o leitor principal</Button>}
                   {onPc ? (
                     <a className={`button button--${closed ? "ghost" : "secondary"} door__go`} href={item.url} target="_blank" rel="noopener noreferrer">
                       Abrir o {item.name}<GoalIcon name="externo" /><span className="visually-hidden"> (abre em outra aba)</span>
                     </a>
                   ) : <span className="door__pc"><GoalIcon name="sala-fechada" />A sala abre no PC.</span>}
                 </div>
+                {summary?.state === "reader_not_found" && selectMainReader.isError && <p className="door__notice" role="alert">Não foi possível trocar o leitor. Tente de novo.</p>}
               </article>
             );
           })}

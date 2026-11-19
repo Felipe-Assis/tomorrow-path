@@ -83,9 +83,10 @@ No PC, o loopback é contexto seguro para testar; no celular é necessário o HT
 - **Hoje** (`/m/hoje`): próxima ação, agenda, tarefas e hábitos do dia, com o céu.
 - **Anotar tarefa:** só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista, e cada
   linha vira um item da fila.
-- **Marcar hábito:** marcar e remover a marca do dia.
-- **Enviar arquivo:** OFX e PDF vão para a prévia, e a tela manda confirmar no PC. A opção "Extrato CSV" saiu:
-  planilha e CSV precisam de mapeamento, que é no PC (Mês › Importação).
+- **Marcar hábito:** aceita feito ou mínimo e coloca a marca na fila. Depois do envio, use o PC para
+  corrigir ou remover a marca.
+- **Enviar arquivo:** OFX, fatura Inter em PDF, PDF da DriveWealth, planilha da B3 e CSV da OKX vão
+  para a prévia. Confirme no PC. Extratos bancários em CSV e XLSX precisam de mapeamento no PC.
 - **Sem o PC:** o celular mostra o último Hoje guardado, com a hora da leitura, e avisa "Sem conexão com o PC.".
   Marcar hábito e anotar tarefa ficam numa fila no celular (IndexedDB) e vão quando o PC volta, sozinhos ou por
   "Atualizar e enviar pendentes". Cada item tem um identificador, então repetir o envio não duplica nada

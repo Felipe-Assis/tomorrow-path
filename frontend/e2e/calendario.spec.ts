@@ -180,11 +180,17 @@ test("conta fixa pode ser cadastrada, editada e desativada na folha", async ({ p
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Nome da conta").fill(billName);
   await dialog.getByLabel("Dia do vencimento").fill("30");
-  await dialog.getByLabel("Valor previsto (R$)").fill("286,40");
+  await dialog.getByLabel("Valor previsto (R$)").fill("1.60,00");
+  await dialog.getByRole("button", { name: "Salvar conta" }).click();
+  await expect(dialog.getByLabel("Valor previsto (R$)")).toBeFocused();
+  await expect(dialog.getByText("Informe o valor em reais, como 1.600,00.")).toBeVisible();
+  await dialog.getByLabel("Valor previsto (R$)").fill("1.600,00");
   await dialog.getByRole("button", { name: "Salvar conta" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("region", { name: "Vencimentos do mês" })).toContainText(billName);
   await page.getByRole("button", { name: `Editar ${billName}` }).click();
+  await expect(dialog.getByLabel("Pagamento de outubro de 2026")).toBeVisible();
+  await expect(dialog.getByLabel("Valor previsto (R$)")).toHaveValue("1600,00");
   await dialog.getByLabel("Valor previsto (R$)").fill("290,00");
   await dialog.getByRole("button", { name: "Salvar conta" }).click();
   await expect(dialog).toBeHidden();

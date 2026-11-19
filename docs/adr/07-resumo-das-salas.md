@@ -35,10 +35,11 @@ As duas salas publicam `GET /api/hub/summary` na v1 e o hub lê só essa rota. A
 5. **Metas.** Cada resumo válido vira uma observação absoluta das metas ligadas à medida (`resumo_sala`), na
    mesma transação do refresh, e o progresso é a última observação. Desligar a sala copia a última medida
    como manual.
-6. **Fora do esperado.** Os links fixos de loopback também aparecem no celular, onde só abrem no próprio
-   aparelho. Foi decisão explícita do coordenador na 3.3.
+6. **Links para as salas.** Na tela Salas, os links aparecem quando o endereço do hub é `localhost` ou
+   `127.0.0.1`. Nos demais hosts, a tela indica que a sala abre no PC.
 
-**Ainda por conferir:** as duas salas reais rodando juntas, lidas pelo hub (WP 3.8).
+Em 19/11/2026, os três servidores rodaram juntos no loopback com bancos sintéticos. O hub atualizou
+os dois resumos e conservou os dados e a data do Gaming Room quando essa sala foi encerrada.
 
 ## Alternativas descartadas
 

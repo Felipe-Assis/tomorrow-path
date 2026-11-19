@@ -3,6 +3,7 @@
 // data; tudo se desfaz pelo aviso.
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "../../api/client";
 import Button from "../../components/Button";
 import { AreaChip } from "./Glyph";
 import { changeTasks, refreshDay, type TaskChange } from "./api";
@@ -52,9 +53,19 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
   }
 
   async function undo(changes: TaskChange[]) {
-    setNotice(null);
-    const back = await apply.mutateAsync(changes).catch(() => null);
-    setNotice({ text: back ? (back.length === 1 ? `${back[0].title} voltou.` : `As ${back.length} tarefas voltaram.`) : "Não foi possível desfazer. Confira em Tarefas." });
+    if (apply.isPending) return;
+    try {
+      const back = await apply.mutateAsync(changes);
+      setNotice({ text: back.length === 1 ? `${back[0].title} voltou.` : `As ${back.length} tarefas voltaram.` });
+    } catch (failure) {
+      apply.reset();
+      if (failure instanceof ApiError && failure.status === 409) {
+        setNotice({ text: "Uma tarefa mudou em outro lugar. Confira a versão atual em Tarefas." });
+      } else {
+        setNotice({ text: "Não foi possível confirmar se a ação foi desfeita. Confira em Tarefas antes de tentar de novo.", undo: changes });
+        return;
+      }
+    }
     focusHeading(title.current);
   }
 
@@ -87,7 +98,9 @@ export default function Volta({ view, now, stale, onLeave }: { view: TodayView; 
             ))}
           </ul>
         )}
-        {apply.isError && <p className="next-step__meta" role="alert">Uma tarefa mudou em outro lugar. A lista foi atualizada; tente de novo.</p>}
+        {apply.isError && <p className="next-step__meta" role="alert">{apply.error instanceof ApiError && apply.error.status === 409
+          ? "Uma tarefa mudou em outro lugar. Confira a lista antes de tentar de novo."
+          : "Não foi possível confirmar a alteração. Confira as tarefas antes de tentar de novo."}</p>}
       </div>
       <div className="next-step__actions">
         {count > 0 && <Button variant="primary" onClick={startToday}>Começar só com hoje</Button>}

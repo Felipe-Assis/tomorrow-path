@@ -36,7 +36,8 @@ export default function Manual({ month, accounts, today }: { month: string; acco
     const postedOn = parseDateInput(date);
     if (!postedOn) problems.date = date.trim() ? inputError("date") : "Informe a data do lançamento.";
     if (!description.trim()) problems.description = "Escreva a descrição, como aparece no extrato.";
-    if (!cents) problems.amount = "Use só números, como 32,50 ou 1.600,00.";
+    if (cents === null) problems.amount = "Use só números, como 32,50 ou 1.600,00.";
+    else if (cents === 0) problems.amount = "Informe um valor maior que zero.";
     setErrors(problems); setStatus(""); setError("");
     if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`#manual-${Object.keys(problems)[0]}`)?.focus(); return; }
     busyRef.current = true; setBusy(true);

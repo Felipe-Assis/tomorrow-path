@@ -308,7 +308,7 @@ export default function Importacao({ month }: { month: string }) {
     } finally { await client.invalidateQueries({ queryKey: ["money", "categories"] }); }
     const map: Record<string, number | null> = { ...profile!.category_map };
     for (const [key, choice] of Object.entries(choices)) {
-      if (choice.kind === "regras") delete map[key];
+      if (choice.kind === "nome") delete map[key];
       else if (choice.kind === "nenhuma") map[key] = null;
       else if (choice.kind === "categoria") map[key] = choice.id;
       else map[key] = ids[key];

@@ -812,7 +812,7 @@ Chaves de medida da v1 (lista fechada; chave nova exige combinar dos dois lados)
 | Sala | Onde | `key` | `unit` | `quality` |
 |---|---|---|---|---|
 | RR | item | `progress` | fraction | measured (fonte `kindle`, `calibre`, `manual`) ou unknown |
-| GR | item | `playtime` | minutes | measured (`sessions`) |
+| GR | item | `playtime` | minutes | total das cópias (`game_copies`), medido quando há evidência; sem histórico suficiente, desconhecido |
 | GR | item | `achievements` | fraction | measured (`steam` etc.) ou unknown |
 | RR | ano | `books_finished` | count | measured |
 | RR | ano | `books_finished_undated` | count | measured (concluídos sem data; não entram no ano) |
@@ -864,7 +864,7 @@ De onde vem cada campo no Reading Room (`stacks/librarian/webapp@02dbf2c`, somen
 | `progress` + `source` | `Book.progress` (0–1) e `progress_source` (`manual`, `kindle`, `calibre`, `none`) (V, `app/models.py:29-30`) | `none` → `quality: unknown`, `value: null` |
 | `last_activity_at` | `last_read_at` (texto vindo do Kindle, `app/services/library.py:105`) | converter para UTC; ausente → `null`, nunca "agora" |
 | `path` | rota `/book/:id` do frontend (V) | — |
-| `books_finished` | `finished_by_month` filtrado pelo ano (V, A1 §5) | soma dos meses do ano |
+| `books_finished` | histórico de conclusões do leitor no ano | conta livros distintos; uma releitura do mesmo livro no mesmo ano conta uma vez |
 | `books_finished_undated` | `finished_undated` (V, A1 §5) | é do acervo todo, não do ano: daí a `note` |
 | `pages_read` | `totals.pages_read` é do acervo todo e estimado (V, A1 §5) | **cálculo novo**: páginas dos concluídos no ano; continua estimado |
 
@@ -888,7 +888,7 @@ De onde vem cada campo no Reading Room (`stacks/librarian/webapp@02dbf2c`, somen
       "last_activity_at": "2026-10-23T22:10:00Z",
       "platform": "PC",
       "measures": [
-        { "key": "playtime", "value": 1080, "unit": "minutes", "quality": "measured", "source": "sessions" },
+        { "key": "playtime", "value": 1080, "unit": "minutes", "quality": "measured", "source": "game_copies" },
         { "key": "achievements", "value": 0.41, "unit": "fraction", "quality": "measured", "source": "steam" }
       ]
     }

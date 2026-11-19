@@ -94,6 +94,10 @@ async function closingFlow(page: Page, info: TestInfo) {
   await manual.getByLabel("Conta").selectOption({ label: `Conta sintética ${tag}` });
   await manual.getByLabel("Data").fill(`15/${month.slice(5)}/${month.slice(0, 4)}`);
   await manual.getByLabel("Descrição").fill(`FEIRA ${tag}`);
+  await manual.getByLabel("Valor em reais").fill("0,00");
+  await press(info, manual.getByRole("button", { name: "Lançar" }));
+  await expect(manual.getByLabel("Valor em reais")).toBeFocused();
+  await expect(manual.getByText("Informe um valor maior que zero.")).toBeVisible();
   await manual.getByLabel("Valor em reais").fill("32,50");
   await press(info, manual.getByRole("button", { name: "Lançar" }));
   await expect(manual.getByRole("status")).toHaveText("Lançamento criado. Ele aparece para revisar no Fechamento.");

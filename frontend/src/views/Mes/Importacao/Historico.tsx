@@ -13,7 +13,7 @@ import { displayInput, inputError, parseDateInput } from "../../../components/Fo
 import { useCategories } from "../../Dinheiro/api";
 import { plural, type Account } from "../../Dinheiro/model";
 import { FieldError } from "../../Dinheiro/shared";
-import { fold, fullDate, newCategories, suggestedCutoff, type Choice, type NewCategory } from "./Mapeamento/model";
+import { fullDate, newCategories, suggestedCutoff, type Choice, type NewCategory } from "./Mapeamento/model";
 
 type Batch = components["schemas"]["BatchPreview"]["batch"];
 type Hint = components["schemas"]["CategoryHintOut"];
@@ -47,6 +47,10 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [problems, setProblems] = useState<Record<string, string>>({});
   const active = (categories.data ?? []).filter((item) => !item.archived_at);
+  const names = new Map(categories.data?.map((item) => [item.id, item.name]));
+  const categoryOption = (item: (typeof active)[number]) => <option key={item.id} value={item.id}>
+    {item.parent_id && names.has(item.parent_id) ? `${names.get(item.parent_id)} › ${item.name}` : item.name}
+  </option>;
   const occupied = overlap.filter((item) => item.active_count > 0);
   const showOverlap = historical || occupied.length > 0 || batch.cutoff_on !== null;
   const showOpening = beforeOpening > 0 && account;
@@ -54,12 +58,11 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
   const fieldOf = (hint: Hint) => `history-category-${hint.normalized_text.replace(/[^a-z0-9]+/g, "-")}`;
   const initial = (hint: Hint): Choice => {
     if (hint.mapped) return hint.category_id === null ? { kind: "nenhuma" } : { kind: "categoria", id: hint.category_id };
-    const same = active.find((item) => fold(item.name) === hint.normalized_text);
-    return same ? { kind: "categoria", id: same.id } : { kind: "regras" };
+    return { kind: "nome" };
   };
   const choiceOf = (hint: Hint) => choices[hint.normalized_text] ?? initial(hint);
   function choose(hint: Hint, value: string) {
-    const next: Choice = value === "nova" ? { kind: "nova", name: hint.text, type: "despesa" } : value === "nenhuma" ? { kind: "nenhuma" } : value === "regras" ? { kind: "regras" } : { kind: "categoria", id: Number(value) };
+    const next: Choice = value === "nova" ? { kind: "nova", name: hint.text, type: "despesa" } : value === "nenhuma" ? { kind: "nenhuma" } : value === "nome" ? { kind: "nome" } : { kind: "categoria", id: Number(value) };
     setChoices((previous) => ({ ...previous, [hint.normalized_text]: next }));
     setProblems((previous) => ({ ...previous, [hint.normalized_text]: "" }));
   }
@@ -91,7 +94,7 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
       {hints.isError && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />Não foi possível carregar as categorias da planilha. <Button variant="ghost" onClick={() => void hints.refetch()}>Tentar de novo</Button></p>}
       {hints.data && !hints.data.length && <p className="money-note">A planilha não tem coluna de categoria, ou ela está vazia. Os lançamentos seguem as regras de categoria.</p>}
       {hints.data && hints.data.length > 0 && <>
-        <p className="money-note">Cada texto vale para todas as linhas iguais, sem diferença de maiúsculas e acentos. A escolha fica guardada no perfil.</p>
+        <p className="money-note">Por padrão, cada linha usa a categoria ativa de mesmo nome e tipo (entrada ou saída). Se nenhuma ou mais de uma corresponder, a linha fica sem categoria. Você pode guardar outra escolha no perfil.</p>
         <div className="import-table" role="region" aria-labelledby="history-categories" tabIndex={0}><table>
           <caption id="history-categories">Correspondência das categorias</caption>
           <thead><tr><th scope="col">Na planilha</th><th scope="col" className="num">Linhas</th><th scope="col">No TomorrowPath</th></tr></thead>
@@ -103,12 +106,12 @@ export default function Historico({ batch, historical, account, canRedo, busy, o
               <td>{hint.text}</td><td className="num">{hint.count}</td>
               <td className="history__choice">
                 <select id={field} className="field__control" aria-label={`Categoria para “${hint.text}”`} value={choiceValue(choice)} disabled={busy || !canRedo} onChange={(event) => choose(hint, event.target.value)}>
-                  <optgroup label="Saídas">{active.filter((item) => item.type === "despesa").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
-                  <optgroup label="Entradas">{active.filter((item) => item.type === "receita").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
+                  <optgroup label="Saídas">{active.filter((item) => item.type === "despesa").map(categoryOption)}</optgroup>
+                  <optgroup label="Entradas">{active.filter((item) => item.type === "receita").map(categoryOption)}</optgroup>
                   <optgroup label="Outras escolhas">
                     <option value="nova">Criar categoria nova</option>
                     <option value="nenhuma">Deixar sem categoria</option>
-                    <option value="regras">Seguir as regras de categoria</option>
+                    <option value="nome">Usar o nome da planilha</option>
                   </optgroup>
                 </select>
                 {choice.kind === "nova" && <div className="history__new">

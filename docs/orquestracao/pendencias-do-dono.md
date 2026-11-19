@@ -28,7 +28,7 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 | 11 | Entrar na conta do Claude da automação e registrar a tarefa no Agendador do Windows (o comando está pronto em Ajustes) | `docs/dev/automacao.md`; Ajustes › Revisão agendada |
 | 12 | Se quiser a sugestão de categoria, apontar um modelo local (endereço e nome do modelo) | Ajustes › Sugestão de categoria |
 | 13 | Exportar uma lista do Trakt e conferir o cabeçalho (o formato foi deduzido) | Salas › lista |
-| 14 | Antes de ligar a sugestão por IA (OpenAI): guardar a chave em Ajustes › IA (ou "Trazer do .env" e apagar a linha), manter desligada e rodar `uv run python -m scripts.ai_eval_mapping --model <modelo escolhido na tela>`. Só ligar após PASSOU: 100% em data, valor e sinal e leitura local equivalente. Repetir se modelo, prompt ou mascaramento mudarem; o código atualizado de 08/11 exige nova avaliação. Faz cinco chamadas reais e pode consumir créditos. | `docs/adr/13-ia-remota-openai-para-formato-de-arquivo.md`; guia do usuário, seção OpenAI; Ajustes › IA |
+| 14 | Para ativar a sugestão de formato da OpenAI, guardar a chave em Ajustes › IA e avaliar o mesmo modelo com `uv run python -m scripts.ai_eval_mapping --model <modelo>`. O teste faz uma chamada por layout (seis atualmente) e pode consumir créditos. O critério é 100% em data, valor, sinal e leitura local. Repetir a avaliação se o modelo, o prompt ou o mascaramento mudarem. | [ADR-13](../adr/13-ia-remota-openai-para-formato-de-arquivo.md) e [guia do usuário](../guia-do-usuario.md) |
 | 15 | Confirmar visualmente que o banner do Windows aparece com a janela escondida e que seu clique abre o app. O smoke e Ctrl+Alt+T com outro app em foco já passaram em 08/11 com dados sintéticos; o disparo do aviso foi observado, mas a exibição do toast não foi comprovada. | `docs/reviews/2026-11-08-desktop-smoke.md` |
 
 ## Repositórios irmãos e atualização
@@ -40,8 +40,8 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 
 ## Uso real
 
-Em 19/11/2026, a avaliação do item 14 passou com `gpt-6-luna` nos cinco layouts
-sintéticos. Todos os campos e a leitura local acertaram 5/5. A avaliação usou o
+Em 19/11/2026, a avaliação do item 14 passou com `gpt-6-luna` nos seis layouts
+sintéticos, incluindo um cartão internacional. Todos os campos e a leitura local acertaram 6/6. A avaliação usou o
 arquivo local de desenvolvimento. A ativação continua a cargo do dono em Ajustes.
 Repita o teste se mudar o modelo, o prompt ou o mascaramento.
 

@@ -84,8 +84,9 @@ test("Last.fm abre pelo sumário e guarda a chave sem deixá-la no navegador", a
 
 test("Usuário inválido é explicado em português, junto do campo", async ({ page }) => {
   let sent = 0;
-  await page.route("**/api/lastfm", (route) => route.fulfill({ json: { enabled: false, username: null, status: null, error_code: null, last_success_at: null } }));
+  const disconnected = { enabled: false, username: null, status: null, error_code: null, last_success_at: null };
   const connected = { enabled: true, username: "usuario-teste", status: "atrasada", error_code: null, last_success_at: null };
+  await page.route("**/api/lastfm", (route) => route.fulfill({ json: sent ? connected : disconnected }));
   await page.route("**/api/lastfm/credentials", (route) => { sent += 1; return route.fulfill({ json: connected }); });
   await page.route("**/api/lastfm/sync", (route) => route.fulfill({ status: 202, json: { job_id: 7 } }));
   await page.route("**/api/jobs/7", (route) => route.fulfill({ json: { id: 7, kind: "lastfm_sync", status: "succeeded", stage: null, error_code: null, result_id: null } }));
@@ -103,7 +104,9 @@ test("Usuário inválido é explicado em português, junto do campo", async ({ p
   expect(described).toContain("lastfm-username-error");
   expect(sent).toBe(0);
   await user.fill("usuario-teste");
+  const refreshed = page.waitForResponse((response) => sent > 0 && new URL(response.url()).pathname === "/api/lastfm");
   await section.getByRole("button", { name: "Conectar o Last.fm" }).click();
+  await refreshed;
   await expect(section.getByText("Conectado como usuario-teste")).toBeVisible();
   expect(sent).toBe(1);
 });
