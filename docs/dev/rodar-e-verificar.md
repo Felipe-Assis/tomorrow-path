@@ -52,7 +52,14 @@ que a ocupa. Ele também exige `.venv` e `frontend/node_modules`, e diz o comand
 
 ## Configuração
 
-Toda chave tem o prefixo `TOMORROW_PATH_`. O app não lê `.env`.
+As configurações do app usam o prefixo `TOMORROW_PATH_` nas variáveis de ambiente.
+Em Ajustes › IA, o botão **Trazer do .env** importa `OPENAI_API_KEY` para o cofre do Windows.
+O arquivo é lido quando o usuário aciona esse botão.
+
+Para avaliar o mapeamento de colunas nas amostras sintéticas do repositório, rode
+`uv run python scripts/ai_eval_mapping.py --env-file .env`. Essa avaliação manual faz
+chamadas à OpenAI. O script usa `OPENAI_MODEL` do arquivo quando presente e permite
+escolher outro modelo com `--model`. A configuração da interface continua independente.
 
 | Variável | Para que serve | Padrão |
 |---|---|---|

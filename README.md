@@ -9,8 +9,8 @@ App pessoal de planejamento de vida: junta dinheiro, tempo, metas e as salas (Re
 Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 
 **Estado: app em uso local, ainda sem versão lançada (a 0.1.0 não saiu).** O MVP, a V1 e boa parte do "Depois"
-estão no código. O que falta depende de arquivos ou contas do dono (veja "O que ainda não existe" no
-[guia do usuário](docs/guia-do-usuario.md)). Para usar, leia o guia; o que muda a cada versão sai no
+estão no código. O [guia do usuário](docs/guia-do-usuario.md) lista os recursos ainda por implementar
+e os que já podem ser ligados com arquivos, contas ou dispositivos do dono. As mudanças por versão estão no
 [CHANGELOG](CHANGELOG.md).
 
 ## O que o app faz hoje
@@ -74,7 +74,7 @@ uv run python run.py
 Abra `http://127.0.0.1:8792`. A API responde em `/api/health`, e o mesmo servidor entrega a SPA.
 O banco padrão fica em `%LOCALAPPDATA%/TomorrowPath/app.db`; `TOMORROW_PATH_APP_DB_PATH`
 aceita outro caminho local absoluto. Segredos usam o serviço `tomorrowpath` do keyring do Windows.
-O app não precisa de `.env`. A única exceção é o botão **Trazer do .env** em Ajustes › IA, que lê a
+O app inicia sem `.env`. O botão **Trazer do .env** em Ajustes › IA lê a
 `OPENAI_API_KEY` do `.env` da raiz do projeto, guarda a chave no cofre e pede que você apague a linha.
 
 Para usar como programa do Windows (janela, bandeja e Ctrl+Alt+T), há o app desktop: `cd desktop`, `npm ci`
@@ -131,5 +131,5 @@ tecla `[`.
 | App | Repositório | Porta |
 |---|---|---|
 | TomorrowPath | `tomorrow-path` | 8792 |
-| Reading Room | `stacks/librarian/webapp` (privado) | 8788 |
+| Reading Room | `reading-room` (também mantido em `stacks/librarian/webapp`) | 8788 |
 | Gaming Room | `gaming-room` | 8790 |

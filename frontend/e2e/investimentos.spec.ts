@@ -163,6 +163,12 @@ test("trocar a conta não leva o saldo anterior para outra conta", async ({ page
   await page.getByRole("button", { name: "Informar saldo", exact: true }).click();
   await page.getByLabel("Conta", { exact: true }).selectOption("20");
   await expect(page.getByLabel("Saldo em dólar")).toHaveValue("");
+  await expect(page.getByLabel("PTAX de venda")).toHaveValue("");
+  await expect(page.getByLabel("Data do saldo")).toHaveValue(data.summary.as_of);
+  await expect(page.getByLabel("Data da PTAX")).toHaveValue(data.summary.as_of);
+  await page.getByLabel("Conta", { exact: true }).selectOption("2");
+  await expect(page.getByLabel("Saldo em dólar")).toHaveValue("2480,00");
+  await expect(page.getByLabel("PTAX de venda")).toHaveValue("5,0377");
 });
 
 test("conflito preserva rascunho sem anunciar PTAX salva", async ({ page }) => {

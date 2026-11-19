@@ -469,7 +469,7 @@ export default function Importacao({ month }: { month: string }) {
       {accounts.data && <Batches accounts={accounts.data} openId={batch?.id} onOpen={(item) => void run(async () => { setSheet(null); setProfile(null); setHistorical(false); setStatus(""); await load(item.id); })} />}
       <section className="import-links" aria-labelledby="investments-title">
         <h2 id="investments-title">Relatórios de investimentos</h2>
-        <p className="money-note">O relatório mensal da B3 e os arquivos da OKX entram pela importação de investimentos.</p>
+        <p className="money-note">Importe os relatórios da B3, os arquivos da OKX e o extrato mensal da DriveWealth em PDF.</p>
         <ButtonLink to="/dinheiro/importar">Importar investimentos</ButtonLink>
       </section>
     </div>

@@ -67,7 +67,10 @@ def fixture_cases():
     return json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
 
 
-def test_g16_runner_restores_aliases_before_evaluating_original_files(monkeypatch, capsys):
+@pytest.mark.parametrize("source", ["cofre", "arquivo", "override"])
+def test_g16_runner_restores_aliases_before_evaluating_original_files(
+    monkeypatch, capsys, tmp_path, source
+):
     from app.services.ai.openai_client import OpenAIClient
     from core.integrations.secrets import Secrets
     from scripts import ai_eval_mapping as runner
@@ -75,8 +78,25 @@ def test_g16_runner_restores_aliases_before_evaluating_original_files(monkeypatc
 
     cases = fixture_cases()
     seen = []
+    key = "sk-teste-" + "x" * 32
+    model = runner.DEFAULT_MODEL
+    argv = ["ai_eval_mapping"]
+    if source == "cofre":
+        Secrets().set("openai.api_key", key)
+    else:
+        config = tmp_path / ".env"
+        config.write_text(
+            f'OPENAI_API_KEY="{key}"\nOPENAI_MODEL="modelo-local"\n', encoding="utf-8"
+        )
+        argv.extend(["--env-file", str(config)])
+        model = "modelo-local"
+        if source == "override":
+            model = "modelo-cli"
+            argv.extend(["--model", model])
 
     def reply(request):
+        assert request.headers["Authorization"] == f"Bearer {key}"
+        assert json.loads(request.content)["model"] == model
         case = cases[len(seen)]
         sample = load_sample(FIXTURES / case["file"])
         data = json.loads(
@@ -97,8 +117,7 @@ def test_g16_runner_restores_aliases_before_evaluating_original_files(monkeypatc
         seen.append(request)
         return httpx.Response(200, json=completion(proposed))
 
-    Secrets().set("openai.api_key", "sk-teste-" + "x" * 32)
-    monkeypatch.setattr("sys.argv", ["ai_eval_mapping"])
+    monkeypatch.setattr("sys.argv", argv)
     monkeypatch.setattr(
         runner, "OpenAIClient", lambda: OpenAIClient(transport=httpx.MockTransport(reply))
     )

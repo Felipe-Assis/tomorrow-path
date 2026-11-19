@@ -44,6 +44,10 @@ def vault_delete() -> None:
 
 
 def read_env_key(path: Path | None) -> str | None:
+    return read_env_value(path, b"OPENAI_API_KEY")
+
+
+def read_env_value(path: Path | None, field: bytes) -> str | None:
     if path is None:
         return None
     try:
@@ -51,7 +55,7 @@ def read_env_key(path: Path | None) -> str | None:
         with path.open("rb") as source:
             for line in source:
                 name, separator, value = line.partition(b"=")
-                if separator and name.strip() == b"OPENAI_API_KEY":
+                if separator and name.strip() == field:
                     text = value.decode("utf-8").strip()
                     if text.startswith(('"', "'")):
                         quote = text[0]

@@ -10,6 +10,7 @@ from typing import Any
 from keyring.errors import KeyringError
 
 from app.services.ai.openai_client import AIError, OpenAIClient
+from app.services.ai.settings import read_env_key, read_env_value
 from app.services.ai.storage import DEFAULT_MODEL
 from core.ai.import_mapping import build_payload, restore_mapping_columns, validate_mapping
 from core.imports.tabular import TabularError, inspect, read_tabular
@@ -108,18 +109,22 @@ def load_sample(path: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--model")
+    parser.add_argument(
+        "--env-file", type=Path, help="Arquivo local com OPENAI_API_KEY e OPENAI_MODEL."
+    )
     args = parser.parse_args()
-    if not re.fullmatch(r"[a-z0-9][a-z0-9.:-]{1,63}", args.model):
+    model = args.model or read_env_value(args.env_file, b"OPENAI_MODEL") or DEFAULT_MODEL
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.:-]{1,63}", model):
         parser.error("modelo inválido")
-    print(f"Avaliação manual G16 — modelo {args.model}; destino OpenAI, EUA.")
+    print(f"Avaliação manual G16 — modelo {model}; destino OpenAI, EUA.")
     print("Envia datas, valores, tipos e estatísticas locais das fixtures sintéticas.")
     print("Cabeçalhos viram aliases e pistas fechadas; descrições não saem. Não altera o app.")
     try:
-        key = Secrets().get("openai.api_key")
+        key = read_env_key(args.env_file) if args.env_file else Secrets().get("openai.api_key")
         if not key:
             print(
-                "ia_sem_chave: guarde a chave no cofre antes de avaliar; mantenha a IA desligada."
+                "ia_sem_chave: confira a origem da chave antes de avaliar; mantenha a IA desligada."
             )
             return 1
         cases = json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
@@ -130,7 +135,7 @@ def main() -> int:
             for case in cases:
                 sample = load_sample(FIXTURES / case["file"])
                 try:
-                    remote = client.suggest(build_payload(**sample), key, args.model).mapping
+                    remote = client.suggest(build_payload(**sample), key, model).mapping
                     actual = restore_mapping_columns(remote, sample["headers"])
                 except (AIError, ValueError) as error:
                     code = error.code if isinstance(error, AIError) else "ia_resposta_invalida"

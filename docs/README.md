@@ -1,5 +1,7 @@
 # Documentação do TomorrowPath
 
+A [auditoria integrada de 19/11](reviews/2026-11-19-integracao.md) registra os testes com IA e as correções nos três aplicativos.
+
 O TomorrowPath é um app que já roda no PC do dono (uso local). Este diretório guarda a documentação:
 o [guia do usuário](guia-do-usuario.md), o [guia de desenvolvimento](dev/rodar-e-verificar.md) e os
 documentos de planejamento (pesquisa, decisões, plano, marca e mockups), que ficam como histórico do que foi

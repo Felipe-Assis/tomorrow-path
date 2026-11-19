@@ -40,4 +40,9 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 
 ## Uso real
 
+Em 19/11/2026, a avaliação do item 14 passou com `gpt-6-luna` nos cinco layouts
+sintéticos. Todos os campos e a leitura local acertaram 5/5. A avaliação usou o
+arquivo local de desenvolvimento. A ativação continua a cargo do dono em Ajustes.
+Repita o teste se mudar o modelo, o prompt ou o mascaramento.
+
 Os releases (1.12, 2.8, 3.8 e V-12) pedem o gate verde duas vezes e uso de verdade: o primeiro fechamento do mês cronometrado e uma semana de uso, conforme o critério de cada marco. Confira as contas e os dados necessários ao marco; não é preciso ativar todas as integrações opcionais desta lista. As chaves opcionais não bloqueiam o uso local.

@@ -16,9 +16,9 @@ Servir a raiz por HTTP. Cada HTML carrega as três folhas de estilo do kit e o s
 | Fechamento | [mes-fechamento.html](mes-fechamento.html) | [Dia](mes-fechamento.png) · [Noite](mes-fechamento-noite.png) | 1440 × 900 |
 | Importação | [mes-importacao.html](mes-importacao.html) | [Dia](mes-importacao.png) · [Noite](mes-importacao-noite.png) | 1440 × 900 |
 | Semana | [semana.html](semana.html) | [Dia](semana.png) · [Noite](semana-noite.png) | 1440 × 900 |
-| Fechamento celular | [mes-fechamento-celular.html](mes-fechamento-celular.html) | [Dia](mes-fechamento-celular.png) · [Noite](mes-fechamento-celular-noite.png) | 390 × 844 |
-| Importação celular | [importacao-celular.html](importacao-celular.html) | [Dia](importacao-celular.png) · [Noite](importacao-celular-noite.png) | 390 × 844 |
-| Semana celular | [semana-celular.html](semana-celular.html) | [Dia](semana-celular.png) · [Noite](semana-celular-noite.png) | 390 × 844 |
+| Fechamento celular | [mes-fechamento-celular.html](../v1/mes-fechamento-celular.html) | [Dia](../v1/mes-fechamento-celular.png) · [Noite](../v1/mes-fechamento-celular-noite.png) | 390 × 844 |
+| Importação celular | [importacao-celular.html](../v1/importacao-celular.html) | [Dia](../v1/importacao-celular.png) · [Noite](../v1/importacao-celular-noite.png) | 390 × 844 |
+| Semana celular | [semana-celular.html](../v1/semana-celular.html) | [Dia](../v1/semana-celular.png) · [Noite](../v1/semana-celular-noite.png) | 390 × 844 |
 
 Os PNGs de celular mostram a primeira dobra; o HTML permite rolar até os detalhes restantes. As ações principais estão acima da navegação inferior. Os links Hoje, Metas, Ano e Salas dependem das entregas dos outros grupos; não alterei seus arquivos.
 

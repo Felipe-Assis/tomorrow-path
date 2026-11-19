@@ -443,7 +443,8 @@ test("importar: banco vai para Mês › Importação, B3 com prévia, mês confi
   await page.goto("/dinheiro/importar");
   await page.getByRole("radio", { name: /Extrato ou fatura do banco/ }).check();
   const bank = page.getByRole("region", { name: "Arquivo" });
-  await expect(bank).toContainText("OFX, CSV e planilhas XLSX do banco entram por Mês > Importação, com a prévia antes de gravar.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Importar extrato ou fatura do banco");
+  await expect(bank).toContainText("fatura do cartão Inter em PDF");
   await expect(bank).not.toContainText("ainda não estão disponíveis");
   await expect(bank.getByRole("link", { name: "Importar extrato ou fatura do mês" })).toHaveAttribute("href", /^\/mes\/\d{4}-\d{2}\/importacao$/);
   await expect(bank.getByRole("button")).toHaveCount(0);

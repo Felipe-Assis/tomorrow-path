@@ -2,6 +2,8 @@
 
 Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-implementacao.md`. Decisões e pendências: `execucao.md`. Relatórios e revisões de cada WP: `.superpowers/sdd/05-plano/reports/` e `reviews/`.
 
+Em 19/11, a [auditoria do hub e das salas](../reviews/2026-11-19-integracao.md) verificou a importação com IA, o contrato dos dois produtores e os fluxos de saldo e importação.
+
 Segunda onda de 09/11: [Diário e Caminho](../superpowers/specs/2026-11-09-diario-e-caminho-design.md), WPs W-1 a W-5 (Opus e Sonnet na execução; Sol e Terra na revisão).
 
 Rodada atual: [auditoria, correções e "diário visual" de 09/11](../superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md) (decisões 70 a 74). Os WPs são K-1 a K-4 (correções de dinheiro, jobs, telas e atualização), U-1 a U-5 (ação com ícone, primeira experiência, Ajustes em subpáginas, datas e entrada em camadas), J-1 a J-3 ("Cabe?", "R$ X por dia", cinco maiores compras) e D-4 (docs). Os resultados ficam no CHANGELOG.

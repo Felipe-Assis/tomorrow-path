@@ -4,6 +4,12 @@ Ainda não há versão lançada. A primeira é a 0.1.0 (fechamento do mês), e a
 (`docs/plan/05-plano-de-implementacao.md`, WPs 1.12, 2.8 e 3.8) preenchem este arquivo. Até lá, as seções abaixo
 contam o que entrou, da mais recente para a mais antiga.
 
+## 19/11/2026
+
+- Ao trocar de conta ou investimento em **Informar saldo**, o formulário carrega os valores e as datas da posição escolhida.
+- As telas de importação indicam onde abrir a fatura do cartão Inter e o extrato mensal da DriveWealth.
+- O avaliador de formatos pode usar a chave e o modelo do arquivo local de desenvolvimento. O [relatório](docs/reviews/2026-11-19-integracao.md) registra o resultado para os cinco formatos sintéticos.
+
 ## Rodada de 09/11/2026, segunda onda: Diário, Caminho e lembretes
 
 Spec: `docs/superpowers/specs/2026-11-09-diario-e-caminho-design.md`.

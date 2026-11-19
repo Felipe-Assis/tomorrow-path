@@ -14,7 +14,7 @@ export default function ManualBalance({ data: initialData, close, saved }: { dat
   const accounts = data.summary.accounts.filter(account => account.custodian === "DriveWealth" && account.currency === "USD");
   const candidates = data.assets.filter(asset => asset.quote_currency === "USD" && !asset.archived_at);
   const [accountId, setAccountId] = useState(accounts[0]?.account_id ?? 0);
-  const [assetId, setAssetId] = useState(data.positions.find(p => p.account_id === accountId && p.quote_currency === "USD")?.asset_id ?? candidates[0]?.id ?? 0);
+  const [assetId, setAssetId] = useState(data.positions.find(p => p.account_id === accountId && candidates.some(asset => asset.id === p.asset_id))?.asset_id ?? candidates[0]?.id ?? 0);
   const current = data.positions.find(p => p.account_id === accountId && p.asset_id === assetId);
   const [balance, setBalance] = useState(current?.value_native?.replace(".", ",") ?? "");
   const [asOf, setAsOf] = useState(current?.as_of ?? data.summary.as_of);
@@ -27,6 +27,18 @@ export default function ManualBalance({ data: initialData, close, saved }: { dat
     dialog.current?.showModal(); title.current?.focus();
     return () => { if (opener.current?.isConnected) opener.current.focus(); };
   }, []);
+
+  function selectPosition(nextAccount: number, nextAsset: number) {
+    const position = data.positions.find(item => item.account_id === nextAccount && item.asset_id === nextAsset);
+    setAccountId(nextAccount);
+    setAssetId(nextAsset);
+    setBalance(position?.value_native?.replace(".", ",") ?? "");
+    setAsOf(position?.as_of ?? data.summary.as_of);
+    setFx(position?.fx_rate?.replace(".", ",") ?? "");
+    setFxDate(position?.fx_date ?? data.summary.as_of);
+    setErrors({});
+    setError(null);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -56,8 +68,8 @@ export default function ManualBalance({ data: initialData, close, saved }: { dat
       <span className="sheet__handle" aria-hidden="true" />
       <h2 id="balance-title" ref={title} tabIndex={-1}>Saldo da conta internacional do Inter</h2>
       {available ? <>
-        <div className="field"><label className="field__label" htmlFor="balance-account">Conta</label><select id="balance-account" className="field__control" value={accountId} disabled={pending} onChange={event => { setAccountId(Number(event.target.value)); setBalance(""); setErrors({}); setError(null); }}>{accounts.map(account => <option key={account.account_id} value={account.account_id}>{account.name}</option>)}</select></div>
-        <div className="field"><label className="field__label" htmlFor="balance-asset">Investimento</label><select id="balance-asset" className="field__control" value={assetId} disabled={pending} onChange={event => { setAssetId(Number(event.target.value)); setBalance(""); }}>{candidates.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></div>
+        <div className="field"><label className="field__label" htmlFor="balance-account">Conta</label><select id="balance-account" className="field__control" value={accountId} disabled={pending} onChange={event => selectPosition(Number(event.target.value), assetId)}>{accounts.map(account => <option key={account.account_id} value={account.account_id}>{account.name}</option>)}</select></div>
+        <div className="field"><label className="field__label" htmlFor="balance-asset">Investimento</label><select id="balance-asset" className="field__control" value={assetId} disabled={pending} onChange={event => selectPosition(accountId, Number(event.target.value))}>{candidates.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></div>
         {([
           ["balance", "Saldo em dólar", balance, setBalance, "text"], ["asOf", "Data do saldo", asOf, setAsOf, "date"],
           ["fx", "PTAX de venda", fx, setFx, "text"], ["fxDate", "Data da PTAX", fxDate, setFxDate, "date"],

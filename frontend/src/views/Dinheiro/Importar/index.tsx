@@ -79,7 +79,7 @@ export default function Importar() {
   const confirmLabel = annual ? `Substituir os movimentos de ${yearsText} nesta conta` : `O relatório é de ${monthText?.full}`;
   const confirmAction = source === "okx" ? "Importar o arquivo da OKX" : annual ? `Substituir ${yearsText}` : `Importar o relatório de ${monthText?.name}`;
   const title = result?.title ?? (preview ? importHeadline({ positions: preview.positions.length, movements: preview.movements.length, prices: preview.prices.length }, source === "b3" ? "b3" : "okx")
-    : source === "drivewealth" ? driveWealthTitle : "Relatórios da B3 e arquivos da OKX entram por aqui.");
+    : source === "banco" ? "Importar extrato ou fatura do banco" : source === "drivewealth" ? driveWealthTitle : "Relatórios da B3 e arquivos da OKX entram por aqui.");
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   useEffect(() => {
     if (!focusHeading.current) return;
@@ -163,13 +163,13 @@ export default function Importar() {
       {accounts.data && !result && !preview && <>
         <fieldset className="import-kinds" disabled={busy}>
           <legend>O que você vai importar</legend>
-          {([["b3", "Relatório da B3", "Consolidado mensal, Movimentação ou Negociação em Excel"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["drivewealth", "Extrato mensal da DriveWealth", "PDF da conta internacional do Inter"], ["banco", "Extrato ou fatura do banco", "OFX, CSV ou XLSX"]] as const).map(([value, label, hint]) =>
+          {([["b3", "Relatório da B3", "Consolidado mensal, Movimentação ou Negociação em Excel"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["drivewealth", "Extrato mensal da DriveWealth", "PDF da conta internacional do Inter"], ["banco", "Extrato ou fatura do banco", "OFX, CSV, XLSX ou fatura Inter em PDF"]] as const).map(([value, label, hint]) =>
             <label key={value} className="money-check"><input type="radio" name="source" value={value} checked={source === value} onChange={() => { setSource(value); setAccountId(""); setFile(null); setErrors({}); setError(""); }} /><span>{label} <span className="money-note">· {hint}</span></span></label>)}
         </fieldset>
         {source === "drivewealth" ? <DriveWealth onTitleChange={setDriveWealthTitle} accounts={accounts.data.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD")} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
           {source === "banco" ? <div className="import-form">
             <h2>Extratos e faturas dos bancos</h2>
-            <p>OFX, CSV e planilhas XLSX do banco entram por Mês &gt; Importação, com a prévia antes de gravar.</p>
+            <p>Em Mês › Importação, escolha o extrato em OFX, CSV ou XLSX, ou a fatura do cartão Inter em PDF. Confira a prévia antes de importar.</p>
             <ButtonLink variant="primary" to={`/mes/${today}/importacao`}>Importar extrato ou fatura do mês</ButtonLink>
           </div> : !usable.length ? <div className="import-form">
             <h2>{source === "b3" ? "Relatório da B3" : "Arquivo da OKX"}</h2>

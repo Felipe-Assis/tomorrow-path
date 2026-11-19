@@ -739,8 +739,12 @@ uv run python -m scripts.ai_eval_mapping --model gpt-6-luna
 ```
 
 O comando faz cinco chamadas reais à OpenAI, nos EUA, e pode consumir créditos.
-Envia só as amostras sintéticas mascaradas. A chave vem do cofre; não passe a chave
-no comando nem em arquivo. A API não usa esses dados para treino por padrão e pode
+Envia só as amostras sintéticas mascaradas. O comando acima busca a chave no cofre.
+Para avaliar com o arquivo local de desenvolvimento, rode
+`uv run python -m scripts.ai_eval_mapping --env-file .env`. Essa opção lê
+`OPENAI_API_KEY` e `OPENAI_MODEL` apenas para a avaliação. Se informado,
+`--model` tem precedência. O app continua usando o modelo escolhido em Ajustes.
+A API não usa esses dados para treino por padrão e pode
 reter registros de abuso por até 30 dias, com exceções legais ou de segurança.
 
 O resultado mostra os acertos por campo. **Só ligue a função depois de PASSOU:
