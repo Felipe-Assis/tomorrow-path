@@ -334,7 +334,7 @@ escala passa a 1,2 e `--target-min` a 44 px (bloco "Celular e toque" do `tokens.
 | `.ledger` | Mês, Dinheiro | tabela nativa; parcela (inclusive "parcela antiga", que é tipo e não situação), estorno e câmbio em texto na linha de detalhe; câmbio como "US$ 19,99 → R$ 109,15 (cotação R$ 5,46)"; valor com sinal colado ao `R$` (−R$ 38,00), ícone e texto oculto; estorno com o ícone de estorno e nome acessível "Estorno de R$ 64,90", nunca "Entrada de" |
 | `.goal` | **Metas** (assinatura) | percurso em SVG: feito cheio, à frente tracejado, etapas, ritmo pontilhado, faixa de margem; fatos em `<dl>` |
 | `.almanac` | **Ano** (assinatura) | duas colunas; números em Newsreader com filete; sem gráfico |
-| `.room-door` | **Salas** (assinatura) | link inteiro; borda `--room` em `--radius-door`; capa em placa |
+| `.room-door` | **Salas** (assinatura) | link inteiro; borda `--room` em `--radius-door`; capa em placa; ícone da sala (`rr-simbolo`/`gr-simbolo`, `assets/brand/familia`) em `--room` acima do nome, mesmo vazia ou fechada |
 | `.cashflow`, `.tooltip`, `.table-view` | gráficos | SVG com `<g tabindex="0">` por categoria, dica no hover e no foco, tabela em `<details>`. `.tooltip` é o nome antigo: dica nova usa `.tip` (§5.3) |
 | `.table-view > summary`, `.fold` (`__chevron`) | todo recolhido | alvo de `--target-min` e chevron que gira ao abrir (§5.5) |
 | `.tip`, `.tip-trigger` | detalhe no hover e no foco | dica sem botão nem link; conteúdo em `<template>`; no toque vira folha (§5.3) |
