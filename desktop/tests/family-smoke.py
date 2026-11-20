@@ -29,9 +29,12 @@ def main():
     parser.add_argument(
         "--check-picker", action="store_true", help="Exercise the native Reading folder picker"
     )
+    parser.add_argument(
+        "--conflict", action="store_true", help="Verify isolation when Reading's port is occupied"
+    )
     args = parser.parse_args()
     ports = {"hub": [8792, 8794], "reading": [8788], "gaming": [8790]}
-    for product in args.products:
+    for product in ports if args.conflict else args.products:
         for port in ports[product]:
             with socket.socket() as probe:
                 probe.settimeout(1)
@@ -81,6 +84,17 @@ def main():
                 if args.app:
                     lifecycle.append(str(args.app.resolve()))
                 subprocess.run(lifecycle, env=env, cwd=root, check=True, timeout=100)
+        if args.conflict:
+            (root / "lifecycle-fixture").write_text("synthetic", encoding="utf-8")
+            conflict = [
+                "node",
+                str(Path(__file__).with_name("family-lifecycle.cjs").resolve()),
+                str(args.executable.resolve()),
+                "conflict",
+            ]
+            if args.app:
+                conflict.append(str(args.app.resolve()))
+            subprocess.run(conflict, env=env, cwd=root, check=True, timeout=100)
 
 
 if __name__ == "__main__":

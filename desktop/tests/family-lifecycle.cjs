@@ -1,6 +1,7 @@
 ﻿// Executado por family-smoke.py, com acervo, serviços e perfil sintéticos.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const http = require("node:http");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { DatabaseSync } = require("node:sqlite");
@@ -31,11 +32,49 @@ async function secondClick(exe, args) {
   });
 }
 
+async function portConflict(exe, root, appArgs) {
+  const listener = http.createServer((_req, res) => res.end("synthetic listener"));
+  await new Promise((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(8788, "127.0.0.1", resolve);
+  });
+  const args = [...appArgs, "--user-data-dir=" + path.join(root, "conflict-chromium")];
+  try {
+    const app = await _electron.launch({ executablePath: exe, args: [...args, "--product=hub"], cwd: root });
+    try {
+      const hub = await app.firstWindow();
+      await hub.waitForURL("http://127.0.0.1:8792/**");
+      await app.evaluate(({ dialog }) => {
+        dialog.showMessageBox = async (_parent, options) => {
+          globalThis.conflictMessage = options.message;
+          return { response: options.cancelId };
+        };
+      });
+      await secondClick(exe, [...args, "--product=reading"]);
+      await until(() => app.evaluate(() => globalThis.conflictMessage?.includes("8788")), "Conflito de leitura ausente.");
+      const next = app.waitForEvent("window");
+      await secondClick(exe, [...args, "--product=gaming"]);
+      await (await next).waitForURL("http://127.0.0.1:8790/**");
+      assert(await healthy(8792));
+      assert(await healthy(8790));
+    } finally {
+      await app.close();
+    }
+    assert.equal(await (await fetch("http://127.0.0.1:8788")).text(), "synthetic listener");
+    assert(!await healthy(8790));
+    assert(!await healthy(8792));
+    console.log("Conflito na leitura preservou hub, jogos e o servidor independente.");
+  } finally {
+    await new Promise((resolve) => listener.close(resolve));
+  }
+}
+
 async function main() {
   const [exe, product, ...appArgs] = process.argv.slice(2);
   assert.equal(process.env.TOMORROW_PATH_FRESH_PROFILE, "1");
   const root = fs.realpathSync(process.env.LOCALAPPDATA);
   assert.equal(fs.readFileSync(path.join(root, "lifecycle-fixture"), "utf8"), "synthetic");
+  if (product === "conflict") return portConflict(exe, root, appArgs);
   const profile = path.join(root, product + "-chromium");
   fs.mkdirSync(profile, { recursive: true });
   if (product === "gaming") fs.writeFileSync(path.join(profile, "gaming-background.json"), "true");
@@ -46,6 +85,13 @@ async function main() {
   try {
     const page = await app.firstWindow();
     await page.waitForURL("http://127.0.0.1:" + port + "/**");
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async (...args) => {
+        const options = args.at(-1);
+        process.getBuiltinModule("fs").appendFileSync(process.getBuiltinModule("path").join(process.env.LOCALAPPDATA, "unexpected-dialog"), options.message + "\n");
+        return { response: options.buttons.length - 1 };
+      };
+    });
     await until(() => healthy(port), "O serviço não iniciou.");
     await secondClick(exe, args);
     assert.equal(app.windows().length, 1);
@@ -83,6 +129,7 @@ async function main() {
     await app.close();
   }
   await until(async () => !await healthy(port), "O serviço não encerrou com o aplicativo.");
+  assert.equal(fs.existsSync(path.join(root, "unexpected-dialog")), false, "Diálogo inesperado no encerramento.");
   console.log(product + ": retomada pelo atalho e atividade em segundo plano verificadas.");
 }
 
