@@ -254,8 +254,12 @@ for (const theme of ["light", "dark"] as const) {
     await expect(gaming.getByText("Sala fechada", { exact: true })).toBeVisible();
     await expect(reading.getByRole("link", { name: "Abrir o Reading Room" })).toHaveAttribute("href", doors[0].url);
     await expect(gaming.getByRole("link", { name: "Abrir o Gaming Room" })).toHaveAttribute("href", doors[1].url);
-    await expect(reading.locator("svg").first()).toBeVisible();
-    await expect(gaming.locator("svg").first()).toBeVisible();
+    // Mesmo vazia ou fechada, cada porta mostra o ícone da sua sala, o mesmo do atalho do Windows.
+    await expect(reading.locator(".room-door__mark")).toBeVisible();
+    await expect(reading.locator(".room-door__mark use")).toHaveAttribute("href", "#rr-simbolo");
+    await expect(gaming.locator(".room-door__mark")).toBeVisible();
+    await expect(gaming.locator(".room-door__mark use")).toHaveAttribute("href", "#gr-simbolo");
+    await page.screenshot({ path: info.outputPath(`salas-vazias-${theme}.png`), fullPage: true });
     expect((await new AxeBuilder({ page }).analyze()).violations.filter(
       (violation) => violation.impact === "serious" || violation.impact === "critical",
     )).toEqual([]);
@@ -300,6 +304,7 @@ test("sem consulta anterior não mostra zero e permite tentar de novo", async ({
   await page.route("**/api/rooms", (route) => route.fulfill({ json: [] }));
   await page.goto("/salas");
   await expect(page.getByText("Sem consulta", { exact: true })).toHaveCount(2);
+  await expect(page.locator(".room-door__mark")).toHaveCount(2);
   await expect(page.getByRole("link", { name: "Abrir o Gaming Room" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/0 livros|0 h/);
   await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));

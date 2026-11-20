@@ -17,8 +17,8 @@ type RoomDoor = components["schemas"]["RoomDoorResponse"];
 type Summary = components["schemas"]["CachedSummary"];
 
 const ROOMS = [
-  { room: "reading", name: "Reading Room", kind: "Livros", url: "http://127.0.0.1:8788/", icon: "reading-room", doing: "Lendo agora" },
-  { room: "gaming", name: "Gaming Room", kind: "Jogos", url: "http://127.0.0.1:8790/", icon: "gaming-room", doing: "Jogando" },
+  { room: "reading", name: "Reading Room", kind: "Livros", url: "http://127.0.0.1:8788/", icon: "reading-room", mark: "rr-simbolo", doing: "Lendo agora" },
+  { room: "gaming", name: "Gaming Room", kind: "Jogos", url: "http://127.0.0.1:8790/", icon: "gaming-room", mark: "gr-simbolo", doing: "Jogando" },
 ] as const;
 
 const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
@@ -104,7 +104,9 @@ export default function Salas() {
             return (
               <article key={item.room} className={`room-door door${closed ? " door--closed" : ""}`} data-room={`${item.room}-room`} aria-labelledby={`${item.room}-nome`}>
                 <div className="door__head">
-                  <h3 className="room-door__name" id={`${item.room}-nome`}><span className="room-door__dot" aria-hidden="true" />{item.name}</h3>
+                  {/* O ícone da sala (o mesmo do atalho e da sala avulsa) fica mesmo com a porta vazia ou fechada. */}
+                  <svg className="room-door__mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href={`#${item.mark}`} /></svg>
+                  <h3 className="room-door__name" id={`${item.room}-nome`}>{item.name}</h3>
                   <span className="room-door__kind">{item.kind}</span>
                   <p className="door__state">
                     {view.open === null

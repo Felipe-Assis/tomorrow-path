@@ -1,6 +1,6 @@
 /* Salas (WP 3.7). Adaptado do CSS local do draft salas.html e do bloco "Porta de sala" do
    ui-kit.css (26/10/2026): as duas portas em arco com a capa grande, os números do ano e as listas
-   em fileiras de capas. A cor da sala fica só na borda do arco e no ponto (invariante 4). */
+   em fileiras de capas. A cor da sala fica só na borda do arco e no ícone da sala (invariante 4). */
 
 /* --- Porta de sala (kit) --------------------------------------------------------------------- */
 .room-door {
@@ -18,11 +18,12 @@
   gap: var(--space-2);
   text-align: center;
 }
-.room-door__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-full);
-  background: var(--room);
+/* O ícone da família ocupa o lugar do ponto: mesma cor de sala, agora com a silhueta do produto. */
+.room-door__mark {
+  display: block;
+  width: 48px;
+  height: 48px;
+  color: var(--room);
 }
 .room-door__kind {
   display: block;

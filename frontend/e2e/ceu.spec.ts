@@ -188,6 +188,10 @@ test("demonstração: Ajustes › Sobre abre o Hoje em outra hora e com outro te
   await page.clock.setFixedTime(new Date(AT("08:40")));
   await mock(page, "limpo");
   await page.goto("/ajustes/sobre");
+  // Sobre apresenta a família com os ícones dos atalhos; o nome escrito acompanha cada ícone.
+  const familia = page.getByRole("list", { name: "Aplicativos da família" });
+  await expect(familia.getByRole("listitem")).toHaveText([/TomorrowPath/, /Reading Room/, /Gaming Room/]);
+  await expect(familia.locator("use")).toHaveCount(3);
   const hour = page.getByLabel("Hora");
   await hour.fill("930");
   await page.getByRole("button", { name: "Chuva", exact: true }).click();

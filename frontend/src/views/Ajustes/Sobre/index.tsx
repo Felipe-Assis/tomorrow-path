@@ -43,9 +43,24 @@ function SkyDemo() {
   );
 }
 
+// Os três produtos da família, com o mesmo ícone do atalho do Windows. As salas também abrem sozinhas.
+const FAMILIA = [
+  { mark: "tp-simbolo", name: "TomorrowPath", what: "Hoje, semana, mês e ano", room: undefined },
+  { mark: "rr-simbolo", name: "Reading Room", what: "Livros e leituras", room: "reading-room" },
+  { mark: "gr-simbolo", name: "Gaming Room", what: "Jogos e partidas", room: "gaming-room" },
+] as const;
+
 export default function Sobre() {
   return <section id="sobre" className="ajustes__section" aria-labelledby="about-title"><h2 id="about-title">Sobre</h2>
-    <p>TomorrowPath</p>
+    <ul className="familia" aria-label="Aplicativos da família">
+      {FAMILIA.map(item => (
+        <li key={item.name} className="familia__item" data-room={item.room}>
+          <svg className="familia__mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href={`#${item.mark}`} /></svg>
+          <span className="familia__name">{item.name}</span>
+          <span className="familia__what muted">{item.what}</span>
+        </li>
+      ))}
+    </ul>
     <p className="muted">Sol e lua: <a className="sobre__license" href="/licenses/suncalc.txt">SunCalc (BSD-2)</a>, calculados neste aparelho.</p>
     <SkyDemo />
   </section>;

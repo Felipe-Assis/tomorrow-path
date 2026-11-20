@@ -29,3 +29,34 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* Família: os mesmos ícones dos atalhos, com o nome ao lado. A sala usa a sua cor, o hub o texto. */
+.familia {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+.familia__item {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--space-3);
+  align-items: center;
+}
+.familia__mark {
+  grid-row: 1 / 3;
+  width: 40px;
+  height: 40px;
+  color: var(--fg);
+}
+.familia__item[data-room] .familia__mark {
+  color: var(--room);
+}
+.familia__name {
+  font-weight: var(--weight-medium);
+}
+.familia__what {
+  font-size: var(--step--1);
+}
