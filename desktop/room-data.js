@@ -26,8 +26,13 @@ async function prepareRoomData(product, parentWindow, { python } = {}) {
   const root = path.join(process.env.LOCALAPPDATA, title.replace(" ", ""));
   const directory = path.join(root, "data");
   const env = roomEnvironment(product, directory);
+  async function readyEnvironment() {
+    // O formulário de biblioteca exige uma pasta de entrada existente, inclusive após importar.
+    await fs.mkdir(product === "reading" ? env.INCOMING_PATH : directory, { recursive: true });
+    return env;
+  }
   try {
-    if ((await fs.stat(directory)).isDirectory()) return env;
+    if ((await fs.stat(directory)).isDirectory()) return readyEnvironment();
     throw new Error("O caminho do perfil da sala precisa ser uma pasta.");
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
@@ -60,11 +65,10 @@ async function prepareRoomData(product, parentWindow, { python } = {}) {
       } catch (error) {
         throw new Error(error.stderr?.trim() || "Não foi possível importar o acervo.");
       }
-      return env;
+      return readyEnvironment();
     }
   }
-  await fs.mkdir(directory, { recursive: true });
-  return env;
+  return readyEnvironment();
 }
 
 module.exports = { prepareRoomData, roomEnvironment };
