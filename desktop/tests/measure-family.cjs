@@ -97,6 +97,8 @@ async function measure(executablePath, mode, directory) {
       const browserWindow = await app.browserWindow(gamingWindow);
       await browserWindow.evaluate((window) => window.close());
       await waitUntil(async () => !(await listening(ports.gaming)), "Jogos continuou ativo.");
+      // O Chromium pode liberar o renderer um pouco depois de o Python devolver a porta.
+      await wait(2000);
       afterClosingGaming = privateMiB(app.process().pid);
     }
     return { mode, ms, privateMiB: memory, afterClosingGaming };
