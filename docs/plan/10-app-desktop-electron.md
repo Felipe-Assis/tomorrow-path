@@ -1,7 +1,8 @@
 # 10 — App desktop com Electron
 
-Implementado em 30/10/2026 (fases 0 a 5). Uso e comandos: `desktop/README.md`. Objetivo: abrir o TomorrowPath como um programa do Windows, com ícone na
-bandeja, início com o Windows e sem terminal. Um único usuário, um único PC.
+As fases 0 a 5, implementadas em 30/10/2026, descrevem a primeira versão do hub para Windows. O usuário abre o programa pelo atalho e pode mantê-lo na bandeja.
+
+A versão 0.2.0 acrescenta atalhos para Reading Room e Gaming Room e permite escolher os produtos instalados. As instruções atuais de instalação, atualização e build estão no [guia do desktop](../../desktop/README.md).
 
 ## Decisões já tomadas
 

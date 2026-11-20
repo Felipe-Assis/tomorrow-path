@@ -4,6 +4,8 @@ Decisão do coordenador a partir da auditoria `docs/research/04-reuso-dos-apps-i
 Responde às perguntas do pedido: dá para aproveitar os componentes? Como seguir daqui para frente?
 Submódulos? A integração é necessária?
 
+Desde a versão Windows 0.2.0, o build do TomorrowPath monta as revisões das salas fixadas em `desktop/rooms.lock.json`. Cada projeto mantém seu repositório, sua interface web e seu banco. A instalação completa compartilha o Electron e abre as salas sob demanda. Consulte o [guia do desktop](../../desktop/README.md).
+
 ## Respostas curtas
 
 | Pergunta | Resposta |

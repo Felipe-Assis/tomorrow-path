@@ -27,7 +27,7 @@ cd desktop
 npm run dist
 ```
 
-O build usa Git, Node, Python, uv e os clones irmãos de `reading-room` e `gaming-room`. As revisões das salas estão em [rooms.lock.json](rooms.lock.json). Para clones em outras pastas, use `./build.ps1 -ReadingRepo <caminho> -GamingRepo <caminho>`. Os arquivos de montagem ficam no X:. Na saída, `release.json` identifica as revisões e o SHA-256 do instalador, e `win-unpacked` contém a versão portátil completa. O pacote usa uma cópia do Electron e inicia o Python de cada produto sob demanda.
+O build usa Git, Node, Python, uv e os clones irmãos de `reading-room` e `gaming-room`. As revisões das salas estão em [rooms.lock.json](rooms.lock.json). Para clones em outras pastas, use `./build.ps1 -ReadingRepo <caminho> -GamingRepo <caminho>`. A saída fica em `X:\releases\TomorrowPath\<versão>-<commit>\`. O arquivo `release.json` identifica as revisões e o SHA-256 do instalador, e `win-unpacked` contém a versão portátil completa. O pacote usa uma cópia do Electron e inicia o Python de cada produto sob demanda.
 
 Para abrir a versão portátil em uma sala específica, execute `TomorrowPath.exe --product=reading` ou `TomorrowPath.exe --product=gaming`. Mantenha o executável junto à pasta `resources` e aos demais arquivos da distribuição. O instalador por usuário é distribuído localmente sem assinatura.
 
