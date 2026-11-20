@@ -51,14 +51,17 @@ async function ready(page, id) {
 
 async function measure(executablePath, mode, directory) {
   const product = mode === "suite" ? "hub" : mode;
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
-    !/^(TOMORROW_PATH_|GAMING_ROOM_|OPENAI_|PYTHONPATH|PYTHONHOME|APP_DB_PATH|CALIBRE_|INCOMING_PATH)/i.test(k)
-  ));
+  const systemVariables = new Set([
+    "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "PATH", "PATHEXT", "COMSPEC", "PROCESSOR_ARCHITECTURE",
+    "NUMBER_OF_PROCESSORS", "OS", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
+  ]);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => systemVariables.has(key.toUpperCase())));
   for (const [key, folder] of Object.entries({ TEMP: "tmp", TMP: "tmp", APPDATA: "roaming", LOCALAPPDATA: "local", USERPROFILE: "user" })) {
     env[key] = path.join(directory, folder);
     await fs.mkdir(env[key], { recursive: true });
   }
   Object.assign(env, {
+    HOME: env.USERPROFILE,
     TOMORROW_PATH_FRESH_PROFILE: "1", TOMORROW_PATH_APP_DB_PATH: path.join(directory, "hub.db"),
     PYTHON_KEYRING_BACKEND: "keyring.backends.null.Keyring", PYTHONDONTWRITEBYTECODE: "1",
     CALIBRE_LIBRARY_PATH: path.join(directory, "calibre"), CALIBREDB_PATH: path.join(directory, "absent.exe"),
