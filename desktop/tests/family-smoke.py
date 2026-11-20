@@ -68,6 +68,8 @@ def main():
                 or not result.get("refocused")
                 or not result.get("hiddenOnClose")
                 or not result.get("portsFreedOnQuit")
+                or product == "reading"
+                and "Reading Room" not in result.get("title", "")
                 or result.get("healthyAfterClose") != (product == "hub")
                 or product == "hub"
                 and result.get("mobileForeignHost") != 403
