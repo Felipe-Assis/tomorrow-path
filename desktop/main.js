@@ -3,7 +3,7 @@ const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeI
 const fs = require("node:fs");
 const path = require("node:path");
 const { Backend, PORTS, get, portInUse } = require("./backend");
-const { products, destination, layout, origin, navigation } = require("./rooms");
+const { products, destination, layout, origin, navigation, createFolderChooser, isLocalFolder } = require("./rooms");
 const { prepareRoomData } = require("./room-data");
 const { startNotifier } = require("./notifications");
 const { createCaptureHost, isAppPage } = require("./capture-core");
@@ -88,7 +88,8 @@ function roomWindow(id) {
   const window = new BrowserWindow({
     ...bounds, minWidth: 480, minHeight: 600, show: false, autoHideMenuBar: true,
     title: products[id].name, icon: fs.existsSync(icon) ? icon : path.join(__dirname, "icons", "app.png"),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true,
+      ...(id === "reading" ? { preload: path.join(__dirname, "reading-preload.js") } : {}) },
   });
   windows.set(id, window);
   if (id === "hub") win = window;
@@ -248,6 +249,12 @@ function notifyTasksChanged() {
 ipcMain.handle("capture:send", (event, title) => captureHost.send(event.sender, title));
 ipcMain.on("capture:close", (event) => captureHost.close(event.sender));
 
+ipcMain.handle("reading:choose-folder", createFolderChooser({
+  readingWindow: () => windows.get("reading"),
+  showDialog: (window, options) => dialog.showOpenDialog(window, options),
+  isLocal: isLocalFolder,
+}));
+
 
 async function runSmoke(id) {
   const window = windows.get(id);
@@ -332,3 +339,4 @@ if (!app.requestSingleInstanceLock()) {
     if (!finished) { event.preventDefault(); void quit(); }
   });
 }
+

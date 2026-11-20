@@ -62,3 +62,34 @@ test("hub de desenvolvimento reutiliza o serviço saudável e preserva seu proce
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("seletor aceita apenas o frame principal do Reading e um diálogo por vez", async () => {
+  const { createFolderChooser } = require("../rooms");
+  const frame = { url: origin("reading") + "/ajustes" };
+  const sender = { mainFrame: frame };
+  const event = { senderFrame: frame, sender };
+  const room = { webContents: sender, isDestroyed: () => false };
+  let finish;
+  const chooser = createFolderChooser({
+    readingWindow: () => room,
+    showDialog: (_parent, options) => {
+      assert.deepEqual(options, { title: "Escolher biblioteca Calibre", properties: ["openDirectory"] });
+      return new Promise((resolve) => { finish = resolve; });
+    },
+    isLocal: async (folder) => folder === "X:\\Acervo",
+  });
+  assert.equal(await chooser({ ...event, sender: {} }, "library"), null);
+  assert.equal(await chooser({ ...event, senderFrame: { ...frame } }, "library"), null);
+  frame.url = origin("hub");
+  assert.equal(await chooser(event, "library"), null);
+  frame.url = origin("reading");
+  assert.equal(await chooser(event, "__proto__"), null);
+  assert.equal(await chooser(event, {}), null);
+  const picked = chooser(event, "library");
+  assert.equal(await chooser(event, "library"), null);
+  finish({ canceled: false, filePaths: ["X:\\Acervo"] });
+  assert.equal(await picked, "X:\\Acervo");
+  const remote = chooser(event, "library");
+  finish({ canceled: false, filePaths: ["\\\\servidor\\acervo"] });
+  assert.equal(await remote, null);
+});

@@ -39,4 +39,45 @@ function navigation(product, source, target) {
   } catch { return "deny"; }
 }
 
-module.exports = { products, destination, layout, origin, navigation };
+function createFolderChooser({ readingWindow, showDialog, isLocal }) {
+  const titles = { library: "Escolher biblioteca Calibre", incoming: "Escolher pasta de entrada" };
+  let busy = false;
+  return async (event, kind) => {
+    const window = readingWindow();
+    if (!window || window.isDestroyed() || window.webContents !== event.sender ||
+        !event.senderFrame || event.senderFrame !== event.sender.mainFrame ||
+        navigation("reading", event.senderFrame.url, event.senderFrame.url) !== "self" ||
+        typeof kind !== "string" || !Object.hasOwn(titles, kind) || busy) return null;
+    busy = true;
+    try {
+      const result = await showDialog(window, { title: titles[kind], properties: ["openDirectory"] });
+      const chosen = result.filePaths[0];
+      if (result.canceled || !chosen || !await isLocal(chosen)) return null;
+      return chosen;
+    } finally { busy = false; }
+  };
+}
+
+async function isLocalFolder(folder) {
+  // Recuse UNC e caminhos de dispositivo antes de consultar o sistema de arquivos.
+  if (!/^[A-Za-z]:\\/.test(folder) || path.win32.normalize(folder) !== folder) return false;
+  const script = [
+    "$ErrorActionPreference='Stop'",
+    "$folder=$env:TP_PICKED_DIRECTORY",
+    "$root=[IO.Path]::GetPathRoot($folder)",
+    "if ([IO.DriveInfo]::new($root).DriveType -notin 'Fixed','Removable','CDRom','Ram') { exit 1 }",
+    "$part=$root",
+    "foreach ($name in $folder.Substring($root.Length).Split('\\')) {",
+    "  if (!$name) { continue }; $part=[IO.Path]::Combine($part,$name)",
+    "  if ([IO.File]::GetAttributes($part) -band [IO.FileAttributes]::ReparsePoint) { exit 1 }",
+    "}",
+    "if (![IO.Directory]::Exists($folder)) { exit 1 }",
+  ].join("\n");
+  const exe = path.join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  return new Promise((resolve) => require("node:child_process").execFile(exe,
+    ["-NoProfile", "-NonInteractive", "-Command", script],
+    { windowsHide: true, timeout: 5000, env: { ...process.env, TP_PICKED_DIRECTORY: folder } },
+    (error) => resolve(!error)));
+}
+
+module.exports = { products, destination, layout, origin, navigation, createFolderChooser, isLocalFolder };
