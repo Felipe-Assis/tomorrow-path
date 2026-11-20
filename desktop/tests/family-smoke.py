@@ -2,11 +2,12 @@
 
 import argparse
 import json
-import os
 import socket
 import subprocess
 import tempfile
 from pathlib import Path
+
+from family_fixture import synthetic_environment
 
 
 def main():
@@ -38,30 +39,7 @@ def main():
     args.temp_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.temp_root, prefix="smoke-") as directory:
         root = Path(directory)
-        env = {
-            k: v
-            for k, v in os.environ.items()
-            if not k.upper().startswith(
-                ("TOMORROW_PATH_", "GAMING_ROOM_", "CALIBRE_", "PYTHONPATH", "PYTHONHOME")
-            )
-        }
-        env.update(
-            LOCALAPPDATA=directory,
-            APPDATA=directory,
-            USERPROFILE=directory,
-            TMP=directory,
-            TEMP=directory,
-            TOMORROW_PATH_FRESH_PROFILE="1",
-            TOMORROW_PATH_APP_DB_PATH=str(root / "hub.db"),
-            CALIBRE_LIBRARY_PATH=str(root / "calibre"),
-            CALIBREDB_PATH=str(root / "absent.exe"),
-            GAMING_ROOM_SCHEDULER_ENABLED="false",
-            GAMING_ROOM_TRACKER_ENABLED="false",
-            GAMING_ROOM_STEAM_ROOT=str(root / "steam"),
-            GAMING_ROOM_GOG_DB_PATH=str(root / "gog.db"),
-            GAMING_ROOM_EPIC_MANIFESTS_PATH=str(root / "epic"),
-            PYTHON_KEYRING_BACKEND="keyring.backends.null.Keyring",
-        )
+        env = synthetic_environment(root)
         for product in args.products:
             report = root / (product + ".json")
             command = [str(args.executable.resolve())]

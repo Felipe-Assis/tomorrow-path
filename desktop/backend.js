@@ -48,7 +48,7 @@ class Backend {
     const { python, cwd } = layout(this.product, this.options);
     const ports = products[this.product].ports;
     if (this.product === "hub" && !this.options.isPackaged) {
-      const health = await get(PORTS.pc, "/api/health");
+      const health = await get(ports[0], "/api/health");
       try {
         if (health?.status === 200 && JSON.parse(health.body).status === "ok") {
           this.ready = true;

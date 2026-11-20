@@ -1,12 +1,13 @@
 """Exercise graceful shutdown and parent loss with a synthetic game process."""
 
 import argparse
-import os
 import socket
 import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+from family_fixture import synthetic_environment
 
 APP = """
 import subprocess, sys
@@ -61,7 +62,7 @@ def main():
         proc = subprocess.Popen(
             [str(args.python.resolve()), "-B", "-u", "-c", launcher, str(port)],
             cwd=root,
-            env={**os.environ, "LOCALAPPDATA": str(root), "APPDATA": str(root)},
+            env=synthetic_environment(root),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )

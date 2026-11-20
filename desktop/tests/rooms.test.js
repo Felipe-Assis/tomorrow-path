@@ -1,6 +1,7 @@
 ﻿const assert = require("node:assert/strict");
 const test = require("node:test");
 const net = require("node:net");
+const http = require("node:http");
 const { navigation, destination, origin } = require("../rooms");
 const { Backend } = require("../backend");
 
@@ -38,6 +39,26 @@ test("porta ocupada por servidor TCP estrangeiro impede migração e permanece a
     assert.equal(server.listening, true);
   } finally {
     products.reading.ports = previous;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("hub de desenvolvimento reutiliza o serviço saudável e preserva seu processo", async () => {
+  const { products } = require("../rooms");
+  const server = http.createServer((_req, res) => res.end(JSON.stringify({ status: "ok" })));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const previous = products.hub.ports;
+  products.hub.ports = [server.address().port];
+  try {
+    const service = new Backend("hub", { repoRoot: __dirname, resourcesPath: __dirname, isPackaged: false });
+    assert.equal(await service.start(), "reused");
+    assert.equal(service.child, null);
+    await service.stop();
+    assert.equal(server.listening, true);
+    const packaged = new Backend("hub", { repoRoot: __dirname, resourcesPath: __dirname, isPackaged: true });
+    await assert.rejects(packaged.start(), { code: "PORT_BUSY" });
+  } finally {
+    products.hub.ports = previous;
     await new Promise((resolve) => server.close(resolve));
   }
 });
