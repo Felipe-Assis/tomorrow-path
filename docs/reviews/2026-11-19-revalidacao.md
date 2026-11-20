@@ -94,7 +94,11 @@ Uma coleta interrompida ao paginar a lista de testes deixou a pasta vazia `X:/de
 
 O commit local `95f6878` corrigiu a configuração de conexões dos testes de navegador. O Chromium abria uma conexão TCP por requisição. Num ensaio controlado, com esse comportamento, houve falha em cinco de cinco rodadas. Com a reutilização das conexões, as cinco passaram. As mudanças ficaram restritas ao ambiente de testes. O worker confirmou o uso de `claude-opus-5-5` nos metadados da sessão.
 
-O gate integral passou duas vezes seguidas. Cada execução terminou com código zero, com 3.237 testes de backend, 2.368 de frontend e 374 de navegador aprovados, sem repetição automática ou novos casos omitidos. A investigação também identificou um problema de interface. Quem escolhe outro controle antes de o detalhe do jogo terminar de carregar pode perder o foco para o botão **Jogar**. A correção de produto está em andamento.
+Após a correção das conexões, o gate integral passou duas vezes seguidas. Cada execução terminou com código zero, com 3.237 testes de backend, 2.368 de frontend e 374 de navegador aprovados.
+
+A investigação também identificou que a Sala movia o foco para **Jogar** mesmo depois de a pessoa escolher outro controle. O Claude Opus 5.5 corrigiu o comportamento no commit local `409a0c8`. Quando os jogos parecidos terminam de carregar, a Sala preserva o foco escolhido. Ao abrir o detalhe sem interação, o foco inicial continua em **Jogar**. Os testes reproduziram a falha com teclado e controle na versão anterior.
+
+Uma execução foi interrompida pela suspensão do Windows. Nas duas execuções integrais seguintes, passaram 3.237 testes de backend, 2.371 de frontend e os 377 cenários de navegador, sem repetição automática nem novos casos omitidos. O guia do usuário e a documentação da Sala foram atualizados. A pasta temporária exclusiva desta correção foi removida.
 
 ## Encerramento do ambiente
 
