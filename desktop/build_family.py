@@ -145,19 +145,19 @@ def package(stage, args):
     snapshot = stage / "source"
     archive(ROOT, revision, snapshot, ["desktop"])
     shell = snapshot / "desktop"
-    config = json.loads((shell / "package.json").read_text())
+    config = json.loads((shell / "package.json").read_text(encoding="utf-8"))
     version = config["version"]
     release = args.output or Path(f"X:/releases/TomorrowPath/{version}-{revision[:7]}")
     release = release.resolve()
     if release.exists():
         raise FileExistsError(f"Use a new release directory: {release}")
-    lock = json.loads((shell / "rooms.lock.json").read_text())
-    node_lock = json.loads((shell / "package-lock.json").read_text())
+    lock = json.loads((shell / "rooms.lock.json").read_text(encoding="utf-8"))
+    node_lock = json.loads((shell / "package-lock.json").read_text(encoding="utf-8"))
     builder_version = node_lock["packages"]["node_modules/electron-builder"]["version"]
     installed_builder = DESKTOP / "node_modules/electron-builder/package.json"
     if (
         not installed_builder.is_file()
-        or json.loads(installed_builder.read_text())["version"] != builder_version
+        or json.loads(installed_builder.read_text(encoding="utf-8"))["version"] != builder_version
     ):
         raise RuntimeError(f"Run npm ci in desktop to install electron-builder {builder_version}")
     home = python_home(stage, args.python_home)
