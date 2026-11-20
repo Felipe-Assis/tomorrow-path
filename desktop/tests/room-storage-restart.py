@@ -1,6 +1,7 @@
 """Verify room storage across desktop backend restarts with synthetic data."""
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -246,6 +247,38 @@ def verify_gaming(payload, root):
     return {"wal_bytes": size, "offline_matches": len(matches), "game_after_restart": title}
 
 
+@contextmanager
+def protect_installation(install, enabled):
+    if not enabled:
+        yield
+        return
+    account = subprocess.check_output(
+        ["whoami", "/user", "/fo", "csv", "/nh"], text=True, errors="replace"
+    ).strip()
+    sid = "*" + next(csv.reader([account]))[1]
+    # Only the disposable installation receives this inherited ACE. Keep WRITE_DAC so the
+    # owner can remove the test's rule on exit without administrator privileges.
+    try:
+        subprocess.run(
+            ["icacls", install, "/deny", sid + ":(OI)(CI)(WD,AD,WEA,WA,DE,DC)", "/q"],
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+        nested = next(install.glob("*/app/run.py"))
+        for path, mode in [(install / "write probe", "xb"), (nested, "r+b")]:
+            try:
+                with path.open(mode):
+                    pass
+            except PermissionError:
+                continue
+            raise AssertionError(f"write access still available: {path}")
+        yield
+    finally:
+        subprocess.run(
+            ["icacls", install, "/remove:d", sid, "/q"], stdout=subprocess.DEVNULL, check=True
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("resources", type=Path, help="win-unpacked/resources from the family build")
@@ -255,6 +288,11 @@ def main():
     parser.add_argument(
         "--products", nargs="+", choices=["reading", "gaming"], default=["reading", "gaming"]
     )
+    parser.add_argument(
+        "--read-only-acl",
+        action="store_true",
+        help="deny writes to the disposable installation using a Windows ACL",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.temp_root, prefix="Room storage ") as temp:
         root = Path(temp)
@@ -263,16 +301,25 @@ def main():
         if "reading" in args.products:
             shutil.copy2(args.resources / "import-room-data.py", install)
         for product in args.products:
-            verify = {"reading": verify_reading, "gaming": verify_gaming}[product]
-            payload = install / product
-            shutil.copytree(args.resources / product, payload)
-            before = manifest(payload)
-            result = verify(payload, root)
-            check(before == manifest(payload), f"{product} installer resources changed")
-            print(
-                json.dumps({"product": product, "unchanged_files": len(before), **result}),
-                flush=True,
-            )
+            shutil.copytree(args.resources / product, install / product)
+        with protect_installation(install, args.read_only_acl):
+            for product in args.products:
+                verify = {"reading": verify_reading, "gaming": verify_gaming}[product]
+                payload = install / product
+                before = manifest(payload)
+                result = verify(payload, root)
+                check(before == manifest(payload), f"{product} installer resources changed")
+                print(
+                    json.dumps(
+                        {
+                            "product": product,
+                            "read_only_acl": args.read_only_acl,
+                            "unchanged_files": len(before),
+                            **result,
+                        }
+                    ),
+                    flush=True,
+                )
 
 
 if __name__ == "__main__":
