@@ -50,13 +50,18 @@ async function main() {
     await secondClick(exe, args);
     assert.equal(app.windows().length, 1);
     if (product === "reading") {
+      assert.equal(await page.evaluate(() => typeof window.capture), "undefined");
+      await app.evaluate(({ dialog }, dir) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
+      }, root);
+      assert.equal(await page.evaluate(() => window.familyDesktop.chooseFolder("library")), root);
       const file = path.join(root, "ReadingRoom", "data", "app.db");
       assert(fs.existsSync(file));
       db = new DatabaseSync(file);
       db.exec("INSERT INTO acquisitions(requested_title,status) VALUES ('Fixture de aquisição','pending')");
       const rows = await (await fetch("http://127.0.0.1:8788/api/acquisitions?status=pending&limit=1")).json();
       assert.equal(rows[0].requested_title, "Fixture de aquisição");
-    }
+    } else assert.equal(await page.evaluate(() => typeof window.familyDesktop), "undefined");
     const window = await app.browserWindow(page);
     await window.evaluate((w) => w.close());
     await until(() => !app.windows().length, "A janela não fechou.");
