@@ -169,6 +169,30 @@ def verify_reading(payload, root):
                 "snapshot changed",
             )
         size = check_wal(db)
+        copied = root / "Imported Reading Room"
+        subprocess.run(
+            [
+                payload / "python/python.exe",
+                "-I",
+                "-B",
+                "-X",
+                "utf8",
+                payload.parent / "import-room-data.py",
+                "reading",
+                db,
+                copied,
+            ],
+            cwd=root,
+            check=True,
+            timeout=30,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        with server(payload, root, {**env, "APP_DB_PATH": str(copied / "app.db")}) as port:
+            copied_clips = api(port, "books/1/clippings?reader_id=1")
+            check(
+                [clip["text"] for clip in copied_clips] == [EXCERPT],
+                "WAL excerpt missing from imported profile",
+            )
         with server(payload, root, env) as port:
             info = api(port, "system")
             check(
@@ -178,7 +202,12 @@ def verify_reading(payload, root):
             clips = api(port, "books/1/clippings?reader_id=1")
             check([clip["text"] for clip in clips] == [EXCERPT], "excerpt did not persist")
     check(manifest(library) == catalog_before, "external Calibre catalog changed")
-    return {"wal_bytes": size, "clippings_after_restart": len(clips), "saved_paths": len(paths)}
+    return {
+        "wal_bytes": size,
+        "clippings_after_restart": len(clips),
+        "clippings_after_import": len(copied_clips),
+        "saved_paths": len(paths),
+    }
 
 
 def verify_gaming(payload, root):
@@ -229,9 +258,13 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.temp_root, prefix="Room storage ") as temp:
         root = Path(temp)
+        install = root / "Installed Program"
+        install.mkdir()
+        if "reading" in args.products:
+            shutil.copy2(args.resources / "import-room-data.py", install)
         for product in args.products:
             verify = {"reading": verify_reading, "gaming": verify_gaming}[product]
-            payload = root / "Installed Program" / product
+            payload = install / product
             shutil.copytree(args.resources / product, payload)
             before = manifest(payload)
             result = verify(payload, root)
