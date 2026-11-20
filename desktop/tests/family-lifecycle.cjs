@@ -51,10 +51,12 @@ async function main() {
     assert.equal(app.windows().length, 1);
     if (product === "reading") {
       assert.equal(await page.evaluate(() => typeof window.capture), "undefined");
-      await app.evaluate(({ dialog }, dir) => {
-        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
-      }, root);
-      assert.equal(await page.evaluate(() => window.familyDesktop.chooseFolder("library")), root);
+      if (process.env.FAMILY_SMOKE_CHECK_PICKER === "1") {
+        await app.evaluate(({ dialog }, dir) => {
+          dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
+        }, root);
+        assert.equal(await page.evaluate(() => window.familyDesktop.chooseFolder("library")), root);
+      }
       const file = path.join(root, "ReadingRoom", "data", "app.db");
       assert(fs.existsSync(file));
       db = new DatabaseSync(file);

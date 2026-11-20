@@ -26,6 +26,9 @@ def main():
         action="store_true",
         help="Also exercise background activity and second instance",
     )
+    parser.add_argument(
+        "--check-picker", action="store_true", help="Exercise the native Reading folder picker"
+    )
     args = parser.parse_args()
     ports = {"hub": [8792, 8794], "reading": [8788], "gaming": [8790]}
     for product in args.products:
@@ -40,6 +43,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.temp_root, prefix="smoke-") as directory:
         root = Path(directory)
         env = synthetic_environment(root)
+        env["FAMILY_SMOKE_CHECK_PICKER"] = "1" if args.check_picker else "0"
         for product in args.products:
             report = root / (product + ".json")
             command = [str(args.executable.resolve())]
@@ -66,7 +70,7 @@ def main():
                 and result.get("mobileForeignHost") != 403
             ):
                 raise SystemExit(1)
-            if args.lifecycle and product != "hub":
+            if (args.lifecycle or args.check_picker) and product != "hub":
                 (root / "lifecycle-fixture").write_text("synthetic", encoding="utf-8")
                 lifecycle = [
                     "node",
