@@ -323,8 +323,11 @@ if (!app.requestSingleInstanceLock()) {
       const id = destination(process.argv, installed);
       if (!id) throw new Error("Nenhum produto foi instalado.");
       lastProduct = id;
-      tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icons", "tray.png")));
-      tray.setToolTip("TomorrowPath");
+      const hasHub = installed.includes("hub");
+      const trayIcon = hasHub ? path.join(__dirname, "icons", "tray.png") :
+        path.join(app.isPackaged ? process.resourcesPath : __dirname, "icons", id + ".ico");
+      tray = new Tray(nativeImage.createFromPath(trayIcon));
+      tray.setToolTip(hasHub ? products.hub.name : installed.map((room) => products[room].name).join(" e "));
       refreshTray();
       tray.on("click", () => void openProduct(lastProduct));
       await openProduct(id);
