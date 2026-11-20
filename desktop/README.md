@@ -40,6 +40,12 @@ python desktop/tests/family-smoke.py "X:/caminho/win-unpacked/TomorrowPath.exe" 
 
 Execute a partir da raiz do repositório, com as portas 8788, 8790, 8792 e 8794 livres. O teste cria um perfil e bancos sintéticos, verifica a abertura das três aplicações e confere a liberação das portas ao sair. Para comparar tempo até a primeira tela, memória e funcionamento combinado, execute `node desktop/tests/measure-family.cjs <caminho-do-exe>` em uma máquina com as dependências de desenvolvimento do frontend.
 
+Para comparar os arquivos do instalador com o portátil, execute `python desktop/tests/inspect-installer.py <pasta-da-release>` com 7-Zip instalado. Para testar também os atalhos do menu Iniciar, o registro, a atualização e a desinstalação, use o PowerShell em uma conta Windows descartável, com a rede desligada:
+
+```powershell
+./desktop/tests/installer-acceptance.ps1 -DisposableProfile -Installer "<instalador 0.2.0>" -LegacyInstaller "<instalador 0.1.0>"
+```
+
 ## O que o app faz
 
 - Fechar a janela do TomorrowPath mantém o hub na bandeja. **Sair** encerra os serviços iniciados pelo aplicativo e libera suas portas. O aplicativo abre quando você usa um atalho.
