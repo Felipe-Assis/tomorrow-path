@@ -1,4 +1,5 @@
-﻿"""Exercise graceful shutdown and parent loss with a synthetic game process."""
+"""Exercise graceful shutdown and parent loss with a synthetic game process."""
+
 import argparse
 import os
 import socket
@@ -6,7 +7,6 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-
 
 APP = """
 import subprocess, sys
@@ -58,9 +58,13 @@ def main():
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
-        proc = subprocess.Popen([str(args.python.resolve()), "-B", "-u", "-c", launcher, str(port)],
-                                cwd=root, env={**os.environ, "LOCALAPPDATA": str(root), "APPDATA": str(root)},
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        proc = subprocess.Popen(
+            [str(args.python.resolve()), "-B", "-u", "-c", launcher, str(port)],
+            cwd=root,
+            env={**os.environ, "LOCALAPPDATA": str(root), "APPDATA": str(root)},
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
         try:
             wait_for(lambda: (root / "heartbeat").exists())
             proc.stdin.close()

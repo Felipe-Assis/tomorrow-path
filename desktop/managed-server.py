@@ -1,4 +1,5 @@
-﻿"""Serve the selected product until Electron closes its private stdin pipe."""
+"""Serve the selected product until Electron closes its private stdin pipe."""
+
 import os
 import socket
 import sys
@@ -19,9 +20,16 @@ class ManagedServer(uvicorn.Server):
 
 def main():
     ports = [int(value) for value in sys.argv[1:]]
-    server = ManagedServer(uvicorn.Config("app.main:create_app", factory=True,
-                           host="127.0.0.1", port=ports[0], access_log=False,
-                           timeout_graceful_shutdown=3))
+    server = ManagedServer(
+        uvicorn.Config(
+            "app.main:create_app",
+            factory=True,
+            host="127.0.0.1",
+            port=ports[0],
+            access_log=False,
+            timeout_graceful_shutdown=3,
+        )
+    )
 
     def watch_parent():
         sys.stdin.buffer.read()
