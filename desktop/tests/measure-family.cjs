@@ -49,7 +49,22 @@ async function ready(page, id) {
   await page.getByRole("heading").first().waitFor({ state: "visible", timeout: 30000 });
 }
 
-async function measure(executablePath, mode, directory) {
+async function checkRoomSettings(page, product) {
+  const settings = page.getByRole("link", { name: "Ajustes", exact: true }).first();
+  await settings.click();
+  if (product === "reading") {
+    const field = page.getByRole("textbox", { name: "Biblioteca Calibre", exact: true });
+    await field.fill("");
+    await page.getByRole("form", { name: "Pastas da biblioteca" }).getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByText("Informe a pasta da biblioteca Calibre.", { exact: true }).waitFor();
+    assert(await field.evaluate((input) => input === document.activeElement));
+    assert.equal(await page.getByRole("button", { name: "Escolher pasta", exact: true }).count(), 2);
+  } else {
+    await page.locator("#sistema").getByText("Gaming Room", { exact: true }).waitFor();
+  }
+}
+
+async function measure(executablePath, mode, directory, checkSettings) {
   const product = mode === "suite" ? "hub" : mode;
   const systemVariables = new Set([
     "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "PATH", "PATHEXT", "COMSPEC", "PROCESSOR_ARCHITECTURE",
@@ -80,6 +95,7 @@ async function measure(executablePath, mode, directory) {
     await ready(first, product);
     for (const [id, port] of Object.entries(ports)) assert.equal(await listening(port), id === product);
     let gamingWindow;
+    let readingWindow;
     if (mode === "suite") {
       await first.goto("http://127.0.0.1:8792/salas");
       for (const id of ["reading", "gaming"]) {
@@ -88,6 +104,7 @@ async function measure(executablePath, mode, directory) {
         const page = await next;
         await ready(page, id);
         if (id === "gaming") gamingWindow = page;
+        if (id === "reading") readingWindow = page;
       }
     }
     const ms = Math.round(performance.now() - started);
@@ -100,6 +117,16 @@ async function measure(executablePath, mode, directory) {
       // O Chromium pode liberar o renderer um pouco depois de o Python devolver a porta.
       await wait(2000);
       afterClosingGaming = privateMiB(app.process().pid);
+    }
+    if (checkSettings && mode === "suite") {
+      await checkRoomSettings(readingWindow, "reading");
+      const next = app.waitForEvent("window");
+      await first.locator(`a[href="http://127.0.0.1:${ports.gaming}/"]`).click();
+      const reopened = await next;
+      await ready(reopened, "gaming");
+      await checkRoomSettings(reopened, "gaming");
+    } else if (checkSettings && (mode === "reading" || mode === "gaming")) {
+      await checkRoomSettings(first, mode);
     }
     return { mode, ms, privateMiB: memory, afterClosingGaming };
   } finally {
@@ -121,7 +148,7 @@ async function main() {
   try {
     for (let run = 1; run <= 3; run++) {
       for (const mode of modes) {
-        const result = await measure(exe, mode, path.join(scratch, run + "-" + mode));
+        const result = await measure(exe, mode, path.join(scratch, run + "-" + mode), run === 1);
         console.log(JSON.stringify({ run, ...result }));
       }
     }
