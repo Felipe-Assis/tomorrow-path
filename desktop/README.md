@@ -24,6 +24,7 @@ não o derruba ao sair.
 
 ```powershell
 cd desktop
+npm ci
 npm run dist
 ```
 
