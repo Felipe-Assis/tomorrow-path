@@ -288,7 +288,8 @@ let finished = false;
 async function quit() {
   if (decidingQuit) return;
   decidingQuit = true;
-  if (services.get("reading")?.ready && await acquiring() && !smokeFile) {
+  const reading = services.get("reading");
+  if (reading?.ready && !reading.stopping && await acquiring() && reading.ready && !reading.stopping && !smokeFile) {
     const answer = await dialog.showMessageBox({ type: "question", title: "Reading Room",
       message: "Há uma aquisição em andamento ou seu estado não pôde ser consultado. Deseja interrompê-la?",
       buttons: ["Continuar aquisição", "Interromper e sair"], cancelId: 0, defaultId: 0 });
@@ -339,4 +340,3 @@ if (!app.requestSingleInstanceLock()) {
     if (!finished) { event.preventDefault(); void quit(); }
   });
 }
-
