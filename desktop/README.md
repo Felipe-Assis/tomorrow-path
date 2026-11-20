@@ -2,7 +2,7 @@
 
 ## Instalar no Windows
 
-Execute **TomorrowPath Setup 0.2.0.exe**. Para instalar as três aplicações, escolha **TomorrowPath completo**. Para instalar só a biblioteca de livros ou de jogos, desmarque a opção completa e escolha a sala desejada. Também é possível selecionar as duas salas juntas. Cada escolha cria um atalho no menu Iniciar. Para acrescentar outra sala, execute o instalador novamente.
+Execute **TomorrowPath Setup 0.2.0.exe**. Na tela **Escolha os aplicativos**, selecione **TomorrowPath completo** para instalar os três. Para usar só as salas, escolha **Reading Room**, **Gaming Room** ou **Reading Room e Gaming Room**. Cada aplicativo selecionado ganha seu próprio atalho no menu Iniciar. Para acrescentar outra sala, execute o instalador novamente.
 
 O primeiro acesso a uma sala oferece **Criar acervo vazio** ou **Importar acervo existente**. Para importar, feche o serviço de origem e escolha o seu `app.db`. A cópia inclui a pasta `cache` ao lado do banco e, para jogos, também a pasta `backups`. Quem usa pastas personalizadas deve conferir onde estão seus arquivos auxiliares antes de copiar. A sala instala seus dados em `%LOCALAPPDATA%\ReadingRoom\data` ou `%LOCALAPPDATA%\GamingRoom\data`. No Reading Room, selecione a biblioteca Calibre correspondente ao acervo em Ajustes. Os livros, jogos e ROMs continuam nas pastas de origem.
 
