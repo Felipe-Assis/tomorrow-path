@@ -1,8 +1,10 @@
 # Mudanças
 
-Ainda não há versão lançada. A primeira é a 0.1.0 (fechamento do mês), e as releases do plano
-(`docs/plan/05-plano-de-implementacao.md`, WPs 1.12, 2.8 e 3.8) preenchem este arquivo. Até lá, as seções abaixo
-contam o que entrou, da mais recente para a mais antiga.
+## 20/11/2026 · Windows 0.2.0
+
+- O mesmo instalador oferece TomorrowPath completo, Reading Room, Gaming Room ou as duas salas. Cada aplicativo escolhido ganha seu próprio atalho no menu Iniciar e usa a mesma instalação do Electron.
+- As salas abrem sob demanda. Você pode começar com um acervo vazio ou importar o banco da versão web. Os livros e jogos continuam nas pastas de origem.
+- O Reading Room permite configurar a biblioteca Calibre depois da instalação. O Gaming Room oferece a opção de continuar rastreando jogos depois de fechar a janela. Consulte o [guia do aplicativo Windows](desktop/README.md).
 
 ## 19/11/2026
 

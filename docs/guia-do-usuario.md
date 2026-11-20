@@ -677,8 +677,8 @@ A tela Salas mostra as portas do Reading Room e do Gaming Room, abertas ou fecha
 uma: o que você está lendo ou jogando e os números do ano. Os mesmos itens aparecem no Hoje, como "lendo" e
 "jogando".
 
-- O app só pergunta à sala o resumo, no endereço local fixo. Ele não abre o banco da sala nem inicia a
-  sala por você.
+- No aplicativo Windows, escolha **Abrir o Reading Room** ou **Abrir o Gaming Room** para iniciar a sala em sua própria janela. Você também pode abri-la diretamente pelo menu Iniciar. No navegador, o link abre a versão web e precisa que o serviço da sala esteja em execução.
+- Consultar o resumo usa o endereço local da sala. Você pode olhar o painel com a sala fechada.
 - Sala fechada mostra o último resumo com a data: "Última consulta ontem às 22:10". Quando a sala não mede
   um dado, ele aparece como "sem dado", nunca como zero.
 - O app consulta uma sala no máximo a cada 5 minutos. Você pode pedir de novo, mas ele espera 60 segundos entre

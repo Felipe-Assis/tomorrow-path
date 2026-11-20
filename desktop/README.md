@@ -41,8 +41,7 @@ Execute a partir da raiz do repositório, com as portas 8788, 8790, 8792 e 8794 
 
 ## O que o app faz
 
-- Fechar a janela esconde na bandeja; **Sair** (menu da bandeja) encerra o backend e libera as
-  portas 8792 e 8794. Não inicia com o Windows.
+- Fechar a janela do TomorrowPath mantém o hub na bandeja. **Sair** encerra os serviços iniciados pelo aplicativo e libera suas portas. O aplicativo abre quando você usa um atalho.
 - **Ctrl+Alt+T** abre a captura rápida de tarefa (vai para hoje, no fuso de São Paulo; até 500 caracteres).
   Enter envia uma vez só (o campo fica só leitura até a resposta), mostra "Tarefa guardada." e fecha; Esc
   fecha e descarta; perder o foco só esconde a janela e o texto volta ao reabrir. Se a resposta se perder,
