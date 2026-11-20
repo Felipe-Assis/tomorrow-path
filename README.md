@@ -8,7 +8,7 @@
 App pessoal de planejamento de vida: junta dinheiro, tempo, metas e as salas (Reading Room e
 Gaming Room) num caminho só, e mostra se o plano cabe no dia, no mês e no ano.
 
-**Estado: app em uso local, ainda sem versão lançada (a 0.1.0 não saiu).** O MVP, a V1 e boa parte do "Depois"
+**Distribuição local para Windows.** O instalador da família permite escolher Reading Room, Gaming Room, as duas salas ou TomorrowPath completo. Cada produto tem seu atalho no menu Iniciar. O MVP, a V1 e boa parte do "Depois"
 estão no código. O [guia do usuário](docs/guia-do-usuario.md) lista os recursos ainda por implementar
 e os que já podem ser ligados com arquivos, contas ou dispositivos do dono. As mudanças por versão estão no
 [CHANGELOG](CHANGELOG.md).
@@ -34,7 +34,7 @@ e os que já podem ser ligados com arquivos, contas ou dispositivos do dono. As 
   tarefas, pelo celular e, no app desktop, por **Ctrl+Alt+T**.
 - **Metas e áreas da vida:** cada meta diz quanto custa em horas e em reais e se cabe (a agenda do Google entra
   na conta). As áreas se criam, renomeiam e arquivam em Metas.
-- **Salas:** o Reading Room e o Gaming Room continuam apps independentes. O TomorrowPath lê um resumo de cada um.
+- **Salas:** o TomorrowPath consulta o resumo de livros e jogos. No aplicativo completo, **Abrir o Reading Room** e **Abrir o Gaming Room** iniciam a sala escolhida em sua própria janela. Cada sala também pode ser instalada e aberta diretamente.
 - **Celular:** páginas `/m` pelo Tailscale Serve: Hoje, anotar tarefa, marcar hábito, enviar arquivo para a
   prévia (extrato OFX, fatura Inter em PDF, PDF da DriveWealth, planilha da B3 e CSV da OKX) e fila para quando o PC não responde. Falta instalar o Tailscale e conferir no seu celular ([docs/dev/celular.md](docs/dev/celular.md)).
 - **App desktop (Electron):** janela, ícone na bandeja, captura rápida e avisos do Windows (evento nos próximos
