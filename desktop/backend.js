@@ -1,29 +1,23 @@
-// Sobe e derruba o backend Python do TomorrowPath (docs/plan/10-app-desktop-electron.md, fase 1).
-const { spawn, execFile } = require("node:child_process");
+﻿const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
+const net = require("node:net");
 const path = require("node:path");
+const readline = require("node:readline");
+const { products, layout } = require("./rooms");
 
 const PORTS = { pc: 8792, mobile: 8794 };
-const HEALTH_TIMEOUT_MS = 60_000;
-const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
-
-const dataDir = path.join(process.env.LOCALAPPDATA || require("node:os").homedir(), "TomorrowPath");
+const local = process.env.LOCALAPPDATA || require("node:os").homedir();
+const dataDir = path.join(local, "TomorrowPath");
 const logDir = path.join(dataDir, "logs");
-
-function layout(isPackaged, resourcesPath, repoRoot) {
-  if (isPackaged) {
-    return { python: path.join(resourcesPath, "python", "python.exe"), cwd: path.join(resourcesPath, "app") };
-  }
-  const venv = path.join(repoRoot, ".venv", "Scripts", "python.exe");
-  return { python: venv, cwd: repoRoot };
-}
+const launcher = fs.readFileSync(path.join(__dirname, "managed-server.py"), "utf8").replace(/^\uFEFF/, "");
 
 function get(port, route, timeoutMs = 1500) {
   return new Promise((resolve) => {
     const req = http.get({ host: "127.0.0.1", port, path: route, timeout: timeoutMs }, (res) => {
       let body = "";
       res.on("data", (chunk) => (body += chunk));
+      res.on("error", () => resolve(null));
       res.on("end", () => resolve({ status: res.statusCode, body }));
     });
     req.on("timeout", () => req.destroy());
@@ -31,77 +25,98 @@ function get(port, route, timeoutMs = 1500) {
   });
 }
 
-async function isHealthy(port = PORTS.pc) {
-  const res = await get(port, "/api/health");
-  return res !== null && res.status === 200 && res.body.includes('"ok"');
-}
-
-async function portInUse(port) {
-  return (await get(port, "/")) !== null;
-}
-
-function openLog() {
-  fs.mkdirSync(logDir, { recursive: true });
-  const file = path.join(logDir, "backend.log");
-  try {
-    if (fs.statSync(file).size > LOG_ROTATE_BYTES) fs.renameSync(file, `${file}.1`);
-  } catch {
-    // Sem log anterior: nada a girar.
-  }
-  return fs.openSync(file, "a");
+function portInUse(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect(port, "127.0.0.1");
+    const finish = (busy) => { socket.destroy(); resolve(busy); };
+    socket.once("connect", () => finish(true));
+    socket.once("error", (err) => finish(err.code !== "ECONNREFUSED"));
+    socket.setTimeout(1500, () => finish(true));
+  });
 }
 
 class Backend {
-  constructor(options) {
+  constructor(product, options) {
+    this.product = product;
     this.options = options;
     this.child = null;
+    this.ready = false;
+    this.dir = path.join(local, products[product].folder);
   }
 
-  // Devolve "reused" se já havia um backend saudável (não é nosso, não derrubamos) ou "started".
   async start() {
-    // Só o modo de desenvolvimento reaproveita um backend já no ar. No pacote, qualquer coisa na
-    // porta é recusada: o /api/health não prova quem está do outro lado.
-    if (!this.options.isPackaged && (await isHealthy())) return "reused";
-    if (await portInUse(PORTS.pc)) {
-      throw new Error(`A porta ${PORTS.pc} está ocupada. Feche o programa que a usa (ou um TomorrowPath que ficou aberto) e tente de novo.`);
+    const { python, cwd } = layout(this.product, this.options);
+    const ports = products[this.product].ports;
+    if (this.product === "hub" && !this.options.isPackaged) {
+      const health = await get(PORTS.pc, "/api/health");
+      try {
+        if (health?.status === 200 && JSON.parse(health.body).status === "ok") {
+          this.ready = true;
+          return "reused";
+        }
+      } catch { /* A porta está ocupada por outro serviço. */ }
     }
-    const { python, cwd } = layout(this.options.isPackaged, this.options.resourcesPath, this.options.repoRoot);
-    if (!fs.existsSync(python)) throw new Error(`Python não encontrado em ${python}.`);
-    const env = { ...process.env, PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" };
-    delete env.VIRTUAL_ENV;
-    const log = openLog();
-    this.child = spawn(python, ["run.py"], { cwd, env, windowsHide: true, stdio: ["ignore", log, log] });
-    fs.closeSync(log);
-    let exited = null;
-    this.child.on("exit", (code) => (exited = code));
-    const deadline = Date.now() + HEALTH_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-      if (exited !== null) {
-        this.child = null;
-        throw new Error(`O backend encerrou na partida (código ${exited}). Veja ${path.join(logDir, "backend.log")}.`);
+    for (const port of ports) {
+      if (await portInUse(port)) {
+        const error = new Error("A porta " + port + " está em uso. Feche o serviço para iniciar pelo aplicativo.");
+        error.code = "PORT_BUSY";
+        throw error;
       }
-      if (await isHealthy()) return "started";
-      await new Promise((resolve) => setTimeout(resolve, 400));
     }
-    await this.stop();
-    throw new Error("O backend não respondeu em 60 segundos.");
+    if (!fs.existsSync(python)) throw new Error("Python ausente em " + python);
+    const overrides = this.product === "hub" ? {} : await this.options.prepare(this.product, python);
+    if (this.options.quitting()) throw new Error("Encerrando o aplicativo.");
+    const env = { ...process.env, ...overrides, PYTHONUTF8: "1", PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1" };
+    delete env.VIRTUAL_ENV;
+    const logs = path.join(this.dir, "logs");
+    fs.mkdirSync(logs, { recursive: true });
+    const file = path.join(logs, "backend.log");
+    if (fs.existsSync(file) && fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, file + ".1");
+    const fd = fs.openSync(file, "a");
+    let child;
+    try {
+      child = spawn(python, ["-B", "-u", "-c", launcher, ...ports.map(String)], {
+        cwd, env, windowsHide: true, stdio: ["pipe", "pipe", fd],
+      });
+    } finally { fs.closeSync(fd); }
+    this.child = child;
+    child.stdin.on("error", () => {});
+    this.exited = new Promise((resolve) => child.once("close", () => {
+      const unexpected = this.ready && !this.stopping;
+      this.ready = false;
+      this.child = null;
+      if (unexpected) this.options.onExit?.(this.product);
+      resolve();
+    }));
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Prazo de partida excedido.")), 60000);
+        const lines = readline.createInterface({ input: child.stdout });
+        lines.on("line", (line) => {
+          if (line === "DESKTOP_READY") { clearTimeout(timer); resolve(); }
+        });
+        child.once("error", (error) => { clearTimeout(timer); reject(error); });
+        child.once("close", () => { clearTimeout(timer); reject(new Error("O serviço encerrou. Consulte " + file)); });
+      });
+      if (!this.child || this.options.quitting()) throw new Error("O serviço encerrou durante a partida.");
+      this.ready = true;
+      return "started";
+    } catch (error) {
+      await this.stop();
+      throw error;
+    }
   }
 
-  // Mata a árvore inteira e confere que as duas portas ficaram livres.
   async stop() {
+    if (!this.child) return true;
     const child = this.child;
-    this.child = null;
-    if (!child || child.exitCode !== null) return true;
-    await new Promise((resolve) => {
-      execFile("taskkill", ["/PID", String(child.pid), "/T", "/F"], () => resolve());
-    });
-    const deadline = Date.now() + 8000;
-    while (Date.now() < deadline) {
-      if (!(await portInUse(PORTS.pc)) && !(await portInUse(PORTS.mobile))) return true;
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    return false;
+    const exited = this.exited;
+    this.stopping = true;
+    child.stdin.end();
+    const timer = setTimeout(() => child.kill(), 10000);
+    try { await exited; } finally { clearTimeout(timer); this.stopping = false; }
+    return true;
   }
 }
 
-module.exports = { Backend, PORTS, dataDir, logDir, get };
+module.exports = { Backend, PORTS, dataDir, logDir, get, portInUse };

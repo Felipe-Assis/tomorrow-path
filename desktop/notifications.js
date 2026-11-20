@@ -72,8 +72,8 @@ function startNotifier({ stateFile, onClick }) {
   }
 
   const timer = setInterval(() => void poll(), POLL_MS);
-  setTimeout(() => void poll(), 5000);
-  return () => clearInterval(timer);
+  const first = setTimeout(() => void poll(), 5000);
+  return () => { clearTimeout(first); clearInterval(timer); };
 }
 
 module.exports = { startNotifier };

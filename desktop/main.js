@@ -1,120 +1,207 @@
-// Casca Electron do TomorrowPath (docs/plan/10-app-desktop-electron.md).
-// Sobe o backend Python, abre a janela, fica na bandeja e avisa pelo Windows.
+﻿// Uma instância do Electron atende os atalhos dos produtos instalados.
 const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
-const { Backend, PORTS, dataDir, logDir, get } = require("./backend");
+const { Backend, PORTS, get, portInUse } = require("./backend");
+const { products, destination, layout, origin, navigation } = require("./rooms");
+const { prepareRoomData } = require("./room-data");
 const { startNotifier } = require("./notifications");
 const { createCaptureHost, isAppPage } = require("./capture-core");
 const { appUrl } = require("./reminders-core");
 
-const APP_URL = `http://127.0.0.1:${PORTS.pc}`;
+const APP_URL = origin("hub");
 const CAPTURE_SHORTCUT = "Control+Alt+T";
 const repoRoot = path.resolve(__dirname, "..");
-const stateFile = path.join(app.getPath("userData"), "window-state.json");
-
-const backend = new Backend({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, repoRoot });
+const options = {
+  isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, repoRoot,
+  prepare: (id, python) => prepareRoomData(id, windows.get(id) || null, { python }),
+  quitting: () => quitting,
+  onExit: (id) => {
+    if (quitting) return;
+    if (id === "hub") {
+      globalShortcut.unregister(CAPTURE_SHORTCUT);
+      stopNotifier?.();
+      stopNotifier = null;
+      refreshTray();
+    }
+    const window = windows.get(id);
+    if (window && !window.isDestroyed()) void window.loadFile(path.join(__dirname, "status.html"), {
+      search: "msg=" + encodeURIComponent("O serviço encerrou. Abra o produto pela bandeja para tentar de novo."),
+    });
+  },
+};
+const installed = Object.keys(products).filter((id) => fs.existsSync(path.join(layout(id, options).cwd, "run.py")));
+const windows = new Map();
+const services = new Map(installed.map((id) => [id, new Backend(id, options)]));
+const queues = new Map();
+const profile = app.getPath("userData");
+const gamingPref = path.join(profile, "gaming-background.json");
+let backgroundGaming = readJson(gamingPref, false) === true;
 let win = null;
-let tray = null;
+let tray;
 let quitting = false;
-// --smoke <arquivo>: abre, esconde, confere as portas, sai e grava o resultado (teste do pacote).
+let lastProduct;
+let stopNotifier;
+let readingTimer;
 const smokeIndex = process.argv.indexOf("--smoke");
 const smokeFile = smokeIndex > 0 ? process.argv[smokeIndex + 1] : null;
 const smoke = {};
 
-function loadState() {
-  try {
-    return JSON.parse(fs.readFileSync(stateFile, "utf8"));
-  } catch {
-    return { width: 1280, height: 860 };
-  }
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
 }
 
-function saveState() {
-  if (!win || win.isDestroyed() || win.isMinimized()) return;
-  const { x, y, width, height } = win.getNormalBounds();
-  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
-  fs.writeFileSync(stateFile, JSON.stringify({ x, y, width, height, maximized: win.isMaximized() }));
+function enqueue(id, work) {
+  const next = (queues.get(id) || Promise.resolve()).catch(() => {}).then(work);
+  queues.set(id, next);
+  return next;
 }
 
-// Compara a origem já interpretada; startsWith aceitaria http://127.0.0.1:8792@outro-host.
-function isInternalUrl(url) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.username || parsed.password) return false;
-    if (parsed.protocol === "file:") return parsed.pathname.endsWith("/status.html");
-    return parsed.origin === APP_URL;
-  } catch {
-    return false;
-  }
+function showWindow(window = win) {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
 }
 
-function showWindow() {
-  if (!win) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
-}
-
-// Clique num lembrete: mostra a janela e abre a tela dele; sem rota, só mostra a janela.
 function openFromReminder(route) {
   showWindow();
   const url = appUrl(APP_URL, route);
   if (url && win && !win.isDestroyed()) void win.loadURL(url);
 }
 
-function createWindow() {
-  const { maximized, ...bounds } = loadState();
-  win = new BrowserWindow({
-    ...bounds,
-    minWidth: 480,
-    minHeight: 600,
-    show: false,
-    autoHideMenuBar: true,
-    title: "TomorrowPath",
-    icon: path.join(__dirname, "icons", "app.png"),
+function routeWindow(id, window, url, popup) {
+  const action = navigation(id, window.webContents.getURL(), url);
+  if (action === "self") {
+    if (popup) void window.loadURL(url);
+    return true;
+  }
+  if ((action === "reading" || action === "gaming") && installed.includes(action)) void openProduct(action);
+  else if (action !== "deny") void shell.openExternal(url);
+  return false;
+}
+
+function roomWindow(id) {
+  const stateFile = path.join(profile, id === "hub" ? "window-state.json" : id + "-window.json");
+  const { maximized, ...bounds } = readJson(stateFile, { width: 1280, height: 860 });
+  const icon = path.join(process.resourcesPath, "icons", id + ".ico");
+  const window = new BrowserWindow({
+    ...bounds, minWidth: 480, minHeight: 600, show: false, autoHideMenuBar: true,
+    title: products[id].name, icon: fs.existsSync(icon) ? icon : path.join(__dirname, "icons", "app.png"),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  if (maximized) win.maximize();
-  win.once("ready-to-show", () => win.show());
-  win.on("close", (event) => {
-    saveState();
-    if (!quitting) {
-      event.preventDefault();
-      win.hide();
-    }
-  });
-  // Links externos abrem no navegador; a janela só navega dentro do app.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+  windows.set(id, window);
+  if (id === "hub") win = window;
+  if (maximized) window.maximize();
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    routeWindow(id, window, url, true);
     return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (event, url) => {
-    if (!isInternalUrl(url)) {
-      event.preventDefault();
-      if (/^https?:/.test(url)) void shell.openExternal(url);
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!routeWindow(id, window, url, false)) event.preventDefault();
+  });
+  window.webContents.on("will-redirect", (event, url) => {
+    if (navigation(id, window.webContents.getURL(), url) !== "self") event.preventDefault();
+  });
+  window.on("focus", () => { lastProduct = id; });
+  window.on("close", (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(stateFile, JSON.stringify({ ...window.getNormalBounds(), maximized: window.isMaximized() }));
+    if (id === "hub") window.hide();
+    else void enqueue(id, () => closeRoom(id, window));
+  });
+  window.on("closed", () => { if (windows.get(id) === window) windows.delete(id); });
+  return window;
+}
+
+async function acquiring() {
+  // Uma aquisição pode passar de pending para running entre as duas leituras.
+  for (const status of ["pending", "running"]) {
+    const res = await get(products.reading.ports[0], "/api/acquisitions?limit=1&status=" + status);
+    try {
+      if (res?.status !== 200 || JSON.parse(res.body).length !== 0) return true;
+    } catch { return true; }
+  }
+  return false;
+}
+
+async function closeRoom(id, window) {
+  if (window.isDestroyed() || quitting) return;
+  window.destroy();
+  if (id === "gaming" && backgroundGaming) return;
+  if (id === "reading" && services.get(id).ready && await acquiring()) {
+    clearInterval(readingTimer);
+    readingTimer = setInterval(() => void enqueue(id, async () => {
+      if (!windows.has(id) && !await acquiring()) {
+        clearInterval(readingTimer);
+        await services.get(id).stop();
+      }
+    }), 5000);
+    return;
+  }
+  await services.get(id).stop();
+}
+
+async function openProduct(id) {
+  return enqueue(id, async () => {
+    if (quitting) return;
+    lastProduct = id;
+    if (id === "reading") clearInterval(readingTimer);
+    const service = services.get(id);
+    let window = windows.get(id);
+    if (service.ready && window) { showWindow(window); return; }
+    window ||= roomWindow(id);
+    try {
+      if (!service.ready) smoke.backend = await service.start();
+      await window.loadURL(origin(id));
+      showWindow(window);
+      if (id === "hub" && !stopNotifier) {
+        globalShortcut.register(CAPTURE_SHORTCUT, openCapture);
+        stopNotifier = startNotifier({ stateFile: path.join(profile, "notified.json"), onClick: openFromReminder });
+        refreshTray();
+      }
+      smoke.title = window.getTitle();
+    } catch (error) {
+      if (quitting) return;
+      smoke.error = error.message;
+      await window.loadFile(path.join(__dirname, "status.html"), { search: "msg=" + encodeURIComponent(error.message) });
+      showWindow(window);
+      if (!smokeFile) {
+        const busy = error.code === "PORT_BUSY";
+        const buttons = ["Tentar de novo", ...(busy ? ["Abrir no navegador"] : []), "Fechar"];
+        const answer = await dialog.showMessageBox(window, { type: "warning", title: products[id].name, message: error.message, buttons, cancelId: buttons.length - 1 });
+        if (answer.response === 0) void openProduct(id);
+        else {
+          if (busy && answer.response === 1) void shell.openExternal(origin(id));
+          window.close();
+        }
+      }
     }
   });
-  void win.loadFile(path.join(__dirname, "status.html"));
 }
 
-function createTray() {
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icons", "tray.png")));
-  tray.setToolTip("TomorrowPath");
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: "Abrir", click: showWindow },
-      { label: "Nova tarefa (Ctrl+Alt+T)", click: openCapture },
-      { type: "separator" },
-      { label: "Abrir pasta de dados", click: () => void shell.openPath(dataDir) },
-      { label: "Ver logs", click: () => void shell.openPath(logDir) },
-      { type: "separator" },
-      { label: "Sair", click: () => app.quit() },
-    ]),
-  );
-  tray.on("click", showWindow);
+function refreshTray() {
+  tray.setContextMenu(Menu.buildFromTemplate([
+    ...installed.map((id) => ({ label: products[id].name, click: () => void openProduct(id) })),
+    ...(stopNotifier ? [{ label: "Nova tarefa (Ctrl+Alt+T)", click: openCapture }] : []),
+    ...(installed.includes("gaming") ? [{
+      type: "checkbox", checked: backgroundGaming, label: "Continuar rastreando jogos ao fechar a janela",
+      click: (item) => {
+        backgroundGaming = item.checked;
+        fs.mkdirSync(profile, { recursive: true });
+        fs.writeFileSync(gamingPref, JSON.stringify(backgroundGaming));
+        if (!backgroundGaming) void enqueue("gaming", () => !windows.has("gaming") && services.get("gaming").stop());
+      },
+    }] : []),
+    { type: "separator" },
+    { label: "Abrir pasta de dados", click: () => void shell.openPath(services.get(lastProduct).dir) },
+    { label: "Ver logs", click: () => void shell.openPath(path.join(services.get(lastProduct).dir, "logs")) },
+    { type: "separator" },
+    { label: "Sair", click: () => app.quit() },
+  ]));
 }
-
 // Cada janela de captura tem o seu estado em capture-core; aqui só entram o Electron e o fetch.
 const captureHost = createCaptureHost({
   createWindow: ({ onBlur }) => {
@@ -134,6 +221,7 @@ const captureHost = createCaptureHost({
   },
   // A captura grava pelo processo principal, com os cabeçalhos que o backend exige nas mudanças.
   post: async (request) => {
+    if (!services.get("hub")?.ready) throw new Error("O TomorrowPath está fechado.");
     const res = await fetch(`${APP_URL}/api/time/tasks`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: APP_URL, "X-TomorrowPath": "1" },
@@ -160,60 +248,87 @@ function notifyTasksChanged() {
 ipcMain.handle("capture:send", (event, title) => captureHost.send(event.sender, title));
 ipcMain.on("capture:close", (event) => captureHost.close(event.sender));
 
-async function boot() {
-  try {
-    smoke.backend = await backend.start();
-    await win.loadURL(APP_URL);
-    smoke.title = win.getTitle();
-  } catch (error) {
-    smoke.error = String(error.message ?? error);
-    const message = encodeURIComponent(smoke.error);
-    await win.loadFile(path.join(__dirname, "status.html"), { search: `msg=${message}` });
+
+async function runSmoke(id) {
+  const window = windows.get(id);
+  if (window) {
+    if (!smoke.error) {
+      const until = Date.now() + 10000;
+      do {
+        smoke.rendered = await window.webContents.executeJavaScript(
+          'Boolean(document.querySelector("#root")?.innerText.trim())');
+        if (!smoke.rendered) await new Promise((resolve) => setTimeout(resolve, 100));
+      } while (!smoke.rendered && Date.now() < until);
+      await openProduct(id);
+      smoke.refocused = windows.get(id) === window;
+    }
+    window.close();
+    await queues.get(id);
+    smoke.hiddenOnClose = window.isDestroyed() || !window.isVisible();
+    smoke.healthyAfterClose = (await get(products[id].ports[0], "/api/health"))?.status === 200;
   }
-  if (smokeFile) await runSmoke();
+  if (id === "hub") {
+    smoke.mobileForeignHost = await new Promise((resolve) => {
+      require("node:http").get({ host: "127.0.0.1", port: PORTS.mobile, path: "/api/health", headers: { Host: "evil.example" } },
+        (res) => { res.resume(); resolve(res.statusCode); }).on("error", () => resolve(null));
+    });
+  }
+  app.quit();
 }
 
-async function runSmoke() {
-  win.close();
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  smoke.hiddenOnClose = !win.isVisible();
-  smoke.healthyAfterClose = (await get(PORTS.pc, "/api/health")) !== null;
-  const foreign = await new Promise((resolve) => {
-    require("node:http")
-      .get({ host: "127.0.0.1", port: PORTS.mobile, path: "/api/health", headers: { Host: "evil.example" } }, (res) => resolve(res.statusCode))
-      .on("error", () => resolve(null));
-  });
-  smoke.mobileForeignHost = foreign;
-  app.quit();
+let decidingQuit = false;
+let finished = false;
+async function quit() {
+  if (decidingQuit) return;
+  decidingQuit = true;
+  if (services.get("reading")?.ready && await acquiring() && !smokeFile) {
+    const answer = await dialog.showMessageBox({ type: "question", title: "Reading Room",
+      message: "Há uma aquisição em andamento ou seu estado não pôde ser consultado. Deseja interrompê-la?",
+      buttons: ["Continuar aquisição", "Interromper e sair"], cancelId: 0, defaultId: 0 });
+    if (answer.response !== 1) { decidingQuit = false; return; }
+  }
+  quitting = true;
+  clearInterval(readingTimer);
+  globalShortcut.unregisterAll();
+  stopNotifier?.();
+  const ownedPorts = [...services].filter(([, service]) => service.child).flatMap(([id]) => products[id].ports);
+  await Promise.all([...services.values()].map((service) => service.stop()));
+  if (smokeFile) {
+    smoke.portsFreedOnQuit = !(await Promise.all(ownedPorts.map(portInUse))).some(Boolean);
+    fs.writeFileSync(smokeFile, JSON.stringify(smoke));
+  }
+  finished = true;
+  app.exit(0);
 }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", showWindow);
-  app.whenReady().then(() => {
-    createWindow();
-    createTray();
-    if (!globalShortcut.register(CAPTURE_SHORTCUT, openCapture)) {
-      console.warn(`Atalho ${CAPTURE_SHORTCUT} já está em uso.`);
-    }
-    startNotifier({ stateFile: path.join(app.getPath("userData"), "notified.json"), onClick: openFromReminder });
-    void boot();
+  app.on("second-instance", (_event, argv) => {
+    void app.whenReady().then(() => {
+      try { void openProduct(destination(argv, installed)); }
+      catch (error) { dialog.showErrorBox("TomorrowPath", error.message); }
+    });
   });
-  // A janela escondida na bandeja não encerra o app; só o item Sair.
+  app.whenReady().then(async () => {
+    try {
+      const id = destination(process.argv, installed);
+      if (!id) throw new Error("Nenhum produto foi instalado.");
+      lastProduct = id;
+      tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icons", "tray.png")));
+      tray.setToolTip("TomorrowPath");
+      refreshTray();
+      tray.on("click", () => void openProduct(lastProduct));
+      await openProduct(id);
+      if (smokeFile) await runSmoke(id);
+    } catch (error) {
+      if (!smokeFile) dialog.showErrorBox("TomorrowPath", error.message);
+      smoke.error = error.message;
+      app.quit();
+    }
+  });
   app.on("window-all-closed", () => {});
   app.on("before-quit", (event) => {
-    if (quitting) return;
-    quitting = true;
-    event.preventDefault();
-    globalShortcut.unregisterAll();
-    backend.stop().then((freed) => {
-      if (smokeFile) {
-        smoke.portsFreedOnQuit = freed;
-        fs.writeFileSync(smokeFile, JSON.stringify(smoke));
-      }
-      if (!freed) dialog.showErrorBox("TomorrowPath", "As portas 8792 e 8794 não ficaram livres ao sair.");
-      app.exit(0);
-    });
+    if (!finished) { event.preventDefault(); void quit(); }
   });
 }
