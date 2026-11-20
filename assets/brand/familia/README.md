@@ -20,7 +20,9 @@ Como no favicon do hub, 16 e 20 px usam um desenho próprio na grade de 16, alin
 
 ## Na interface
 
-O símbolo de cada sala aparece na entrada (barra lateral), em Ajustes e nos cards de Salas do hub, inclusive vazios ou fechados. Nas salas ele herda `currentColor`; o desenho é o mesmo destes arquivos.
+O símbolo de cada sala aparece na entrada (barra lateral), em Ajustes e nos cards de Salas do hub, inclusive vazios ou fechados. Nas salas ele herda `currentColor`; o desenho é o mesmo destes arquivos. No modo Sala do Gaming Room a marca fica na barra superior, fora do foco do controle.
+
+[`comparacao-escuro.png`](comparacao-escuro.png) põe lado a lado, no tema escuro e em cinza, Salas vazias no hub, Ajustes › Biblioteca no Reading Room e o Início vazio do Gaming Room, com dados sintéticos dos testes. Sem cor, cada produto continua reconhecível pela marca e pelo nome no mesmo lugar.
 
 ## Gerar de novo
 
