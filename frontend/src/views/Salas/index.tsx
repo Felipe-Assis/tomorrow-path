@@ -157,7 +157,7 @@ export default function Salas() {
                   {summary?.state === "reader_not_found" && <Button variant="ghost" disabled={selectMainReader.isPending || retrying} onClick={() => selectMainReader.mutate()}>Usar o leitor principal</Button>}
                   {onPc ? (
                     <a className={`button button--${closed ? "ghost" : "secondary"} door__go`} href={item.url} target="_blank" rel="noopener noreferrer">
-                      Abrir o {item.name}<GoalIcon name="externo" /><span className="visually-hidden"> (abre em outra aba)</span>
+                      Abrir o {item.name}<GoalIcon name="externo" /><span className="visually-hidden"> (abre em outra janela)</span>
                     </a>
                   ) : <span className="door__pc"><GoalIcon name="sala-fechada" />A sala abre no PC.</span>}
                 </div>

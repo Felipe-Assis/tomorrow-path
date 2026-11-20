@@ -254,6 +254,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(gaming.getByText("Sala fechada", { exact: true })).toBeVisible();
     await expect(reading.getByRole("link", { name: "Abrir o Reading Room" })).toHaveAttribute("href", doors[0].url);
     await expect(gaming.getByRole("link", { name: "Abrir o Gaming Room" })).toHaveAttribute("href", doors[1].url);
+    // No navegador abre outra aba; no aplicativo do Windows, a janela da sala. O aviso serve aos dois.
+    await expect(reading.getByRole("link", { name: "Abrir o Reading Room (abre em outra janela)", exact: true })).toBeVisible();
     // Mesmo vazia ou fechada, cada porta mostra o ícone da sua sala, o mesmo do atalho do Windows.
     await expect(reading.locator(".room-door__mark")).toBeVisible();
     await expect(reading.locator(".room-door__mark use")).toHaveAttribute("href", "#rr-simbolo");
