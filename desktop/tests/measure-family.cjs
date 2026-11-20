@@ -60,7 +60,7 @@ async function checkRoomSettings(page, product) {
     assert(await field.evaluate((input) => input === document.activeElement));
     assert.equal(await page.getByRole("button", { name: "Escolher pasta", exact: true }).count(), 2);
   } else {
-    await page.locator("#sistema").getByText("Gaming Room", { exact: true }).waitFor();
+    await page.locator("#sistema .sistema__product").getByText("Gaming Room", { exact: true }).waitFor();
   }
 }
 
