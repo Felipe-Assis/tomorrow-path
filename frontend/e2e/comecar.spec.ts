@@ -211,6 +211,8 @@ test("quem sai por um passo tem o caminho de volta na tela de destino", async ({
   await page.getByRole("link", { name: "Voltar aos passos" }).click();
   await expect(page).toHaveURL(/\/comecar$/);
   // Voltou aos passos: a marca da sessão sai, e chegar pelo menu não é mais "vim do Começar".
+  // Ela sai num efeito do Começar, depois da troca de URL; abrir a outra tela antes ainda a encontraria.
+  await expect.poll(() => page.evaluate(() => window.sessionStorage.getItem("tp-comecar-veio"))).toBeNull();
   await page.goto("/dinheiro/contas");
   await expect(page.locator(".empty-state").getByRole("link", { name: "Ver como começar" })).toBeVisible();
 });

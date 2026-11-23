@@ -85,6 +85,8 @@ test("resposta perdida conserva o envio original e a correção depois de recarr
   await page.getByRole("button", { name: /Marcar feito/ }).click();
   await expect(page.getByRole("alert")).not.toBeEmpty();
   await page.getByRole("button", { name: /Marcar mínimo/ }).click();
+  // A tela só mostra a correção depois do commit na fila; recarregar antes disso interrompe a gravação.
+  await expect(page.getByText("✓ Mínimo feito · ◷ Pendente de envio")).toBeVisible();
   await page.reload();
   await expect(page.getByText("✓ Mínimo feito · ◷ Pendente de envio")).toBeVisible();
   offline = false;
