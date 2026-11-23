@@ -4,7 +4,7 @@ Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-impleme
 
 Em 19/11, a [auditoria do hub e das salas](../reviews/2026-11-19-integracao.md) verificou a importação com IA, o contrato dos dois produtores e os fluxos de saldo e importação. A [revalidação](../reviews/2026-11-19-revalidacao.md) ampliou a avaliação para seis layouts, testou a classificação e consultou as duas salas por HTTP real.
 
-Rodada atual: [pendências que andam sem o dono, de 23/11](../superpowers/plans/2026-11-23-pendencias-sem-o-dono.md), WPs N-1 a N-8, D-5a e D-5b. Em 23/11 todos estão no `main` local, menos a N-8; o estado de cada um está na tabela do fim desta página.
+Rodada atual: [pendências que andam sem o dono, de 23/11](../superpowers/plans/2026-11-23-pendencias-sem-o-dono.md), WPs N-1 a N-8, D-5a e D-5b. Em 23/11 todos estão no `main` local; o estado de cada um está na tabela do fim desta página.
 
 Segunda onda de 09/11: [Diário e Caminho](../superpowers/specs/2026-11-09-diario-e-caminho-design.md), WPs W-1 a W-5 (Opus e Sonnet na execução; Sol e Terra na revisão).
 
@@ -137,4 +137,4 @@ Plano: `docs/superpowers/plans/2026-11-23-pendencias-sem-o-dono.md`. Nenhum dest
 | N-7 | 2 | Texto do lembrete do mês, links de Ajustes e estados vazios sem rota | integrado (`f901b20`) |
 | D-5a | 2 | Guia, README e docs de desenvolvimento conferidos contra o código | integrado (`1f4caf2`) |
 | D-5b | 2 | Planos, ADRs, progresso e pendências do dono conferidos contra o código | integrado (`b39c018`) |
-| N-8 | 3 | Falha de `mobile-revisions.spec.ts:70` vista no gate do `main` | em andamento |
+| N-8 | 3 | Dois e2e que corriam na frente da tela: `mobile-revisions.spec.ts:70` e `comecar.spec.ts:204` (só os testes; o app não mudou) | integrado (`1cb6533`) |
