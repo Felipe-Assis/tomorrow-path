@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from core.reviews.week import (
     DueFact,
+    FreeFact,
     GoalFact,
     HabitFact,
     LimitFact,
@@ -94,6 +95,7 @@ def sheet(**overrides):
             DueFact(date(2026, 10, 10), "conta", "Aluguel", 245000, "2026-10"),
         ],
     }
+    args["free"] = {d: None for d in [day(7 + i) for i in range(7)]}
     return week_sheet(MONDAY, SATURDAY, **(args | overrides))
 
 
@@ -184,6 +186,7 @@ def test_past_week_counts_everything_and_has_no_sunday_ahead():
         habits=[],
         goals=[],
         dues=[],
+        free={},
     )
     assert [d.state for d in result.days] == ["passado"] * 7
     assert result.sunday_without_agenda is False
@@ -201,6 +204,7 @@ def test_empty_week_is_zero_not_missing():
         habits=[],
         goals=[],
         dues=[],
+        free={},
     )
     assert (result.planned_min, result.done_count, result.spent_cents) == (0, 0, 0)
     assert result.areas == []
@@ -220,6 +224,7 @@ def test_week_must_start_on_monday():
             habits=[],
             goals=[],
             dues=[],
+            free={},
         )
     except ValueError:
         return
@@ -264,3 +269,75 @@ def test_unknown_goal_effort_keeps_the_total_unknown():
     )
     assert result.next_goal_minutes is None
     assert result.next_goal_missing_count == 1
+
+
+NEXT = [day(7 + i) for i in range(7)]
+
+
+def free(margin: int, raw: int, complete: bool = True) -> dict:
+    """Sete dias iguais da semana que vem: sobra com margem e janela menos planejado."""
+    return {d: FreeFact(margin, raw, complete) for d in NEXT}
+
+
+def goals(minutes):
+    return [GoalFact("Leitura", "no_ritmo", None, minutes)]
+
+
+def test_next_week_fits_up_to_the_free_time_with_margin():
+    result = sheet(free=free(60, 90), goals=goals(420))
+    assert result.next_free_min == 420
+    assert result.next_window_missing_count == 0
+    assert result.next_fit == "cabe"
+
+
+def test_next_week_is_tight_when_only_the_margin_holds_the_goals():
+    assert sheet(free=free(60, 90), goals=goals(421)).next_fit == "apertado"
+    assert sheet(free=free(60, 90), goals=goals(630)).next_fit == "apertado"
+
+
+def test_next_week_does_not_fit_beyond_window_minus_planned():
+    assert sheet(free=free(60, 90), goals=goals(631)).next_fit == "nao_cabe"
+
+
+def test_next_week_with_zero_free_time():
+    result = sheet(free=free(0, 0), goals=goals(30))
+    assert result.next_free_min == 0
+    assert result.next_fit == "nao_cabe"
+    # Mais planejado que janela não vira sobra negativa.
+    over = sheet(free=free(-30, -10), goals=goals(30))
+    assert over.next_free_min == 0
+    assert over.next_fit == "nao_cabe"
+
+
+def test_an_overbooked_day_takes_from_the_others():
+    days = free(60, 90) | {NEXT[0]: FreeFact(-120, -60, True)}
+    assert sheet(free=days, goals=goals(240)).next_free_min == 6 * 60 - 120
+
+
+def test_goals_that_ask_no_time_have_no_verdict():
+    result = sheet(free=free(60, 90), goals=goals(0))
+    assert result.next_free_min == 420
+    assert result.next_fit is None
+
+
+def test_incomplete_agenda_is_reported_without_suspending_the_verdict():
+    days = free(60, 90) | {NEXT[3]: FreeFact(60, 90, False)}
+    result = sheet(free=days, goals=goals(60))
+    assert result.next_coverage_complete is False
+    assert result.next_fit == "cabe"
+    assert sheet(free=free(60, 90), goals=goals(60)).next_coverage_complete is True
+
+
+def test_next_week_without_a_window_is_missing_data_not_zero():
+    days = free(60, 90) | {NEXT[2]: None, NEXT[5]: None}
+    result = sheet(free=days, goals=goals(60))
+    assert result.next_free_min is None
+    assert result.next_window_missing_count == 2
+    assert result.next_fit is None
+
+
+def test_next_week_without_goal_time_has_no_verdict():
+    result = sheet(free=free(60, 90), goals=[*goals(60), GoalFact("Estudo", "no_ritmo", None)])
+    assert result.next_free_min == 420
+    assert result.next_fit is None
+    assert sheet(free=free(60, 90), goals=[]).next_fit is None

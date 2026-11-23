@@ -12,6 +12,11 @@ de segunda a domingo em fuso local (03 §4.2). Regras:
   (dados-do-dia, D7).
 - "Domingo sem agenda" só com a agenda conectada; sem ela o app não sabe (decisão do
   coordenador na 2.7).
+- A semana que vem cabe? (S-04, decisão do coordenador na N-6): soma a Sobra de cada dia (a do
+  Hoje, com margem). Cabe se as metas pedem até essa sobra; fica apertado se só cabem usando a
+  margem (até janela menos planejado); não cabe acima disso. Dia estourado abate dos outros na
+  soma; soma negativa aparece como zero, e a tela diz "Não cabe por X". Dia sem janela é dado que
+  falta, não zero. Metas que não pedem tempo (só dinheiro, por exemplo) não dão veredito.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from pydantic import BaseModel
 
 DayState = Literal["passado", "hoje", "futuro"]
 DueKind = Literal["fatura_fecha", "fatura_vence", "conta"]
+Fit = Literal["cabe", "apertado", "nao_cabe"]
 
 
 @dataclass(frozen=True)
@@ -76,6 +82,16 @@ class DueFact:
     amount_cents: int | None
     # Mês do calendário que mostra a marca (a fatura de outubro vence em 01/11).
     month: str
+
+
+@dataclass(frozen=True)
+class FreeFact:
+    """Sobra de um dia: com a margem (`saldo_min` do Hoje) e sem ela (livre − planejado)."""
+
+    margin_min: int
+    raw_min: int
+    # `cobertura_completa` do Hoje: agenda conectada e em dia.
+    complete: bool
 
 
 class AreaMinutes(BaseModel):
@@ -142,6 +158,10 @@ class WeekSheet(BaseModel):
     next_days: list[NextDay]
     next_goal_minutes: int | None
     next_goal_missing_count: int
+    next_free_min: int | None
+    next_window_missing_count: int
+    next_coverage_complete: bool
+    next_fit: Fit | None
 
 
 def _planned(
@@ -166,6 +186,7 @@ def week_sheet(
     habits: Sequence[HabitFact],
     goals: Sequence[GoalFact],
     dues: Sequence[DueFact],
+    free: Mapping[date, FreeFact | None],
 ) -> WeekSheet:
     if start.weekday() != 0:
         raise ValueError("A semana começa na segunda-feira.")
@@ -226,6 +247,19 @@ def week_sheet(
                 dues=tuple(due.kind for due in dues if due.on == current),
             )
         )
+    found = [free.get(item.date) for item in following]
+    known = [item for item in found if item is not None]
+    missing = len(found) - len(known)
+    free_min = None if missing else max(sum(item.margin_min for item in known), 0)
+    raw_min = max(sum(item.raw_min for item in known), 0)
+    asked = (
+        None
+        if any(g.next_week_minutes is None for g in goals)
+        else sum(g.next_week_minutes or 0 for g in goals)
+    )
+    fit: Fit | None = None
+    if free_min is not None and asked:
+        fit = "cabe" if asked <= free_min else "apertado" if asked <= raw_min else "nao_cabe"
     horizon = end + timedelta(days=7)
     sunday = days[-1]
     return WeekSheet(
@@ -264,10 +298,12 @@ def week_sheet(
         ),
         habits=list(habits),
         goals=list(goals),
-        next_goal_minutes=None
-        if any(g.next_week_minutes is None for g in goals)
-        else sum(g.next_week_minutes or 0 for g in goals),
+        next_goal_minutes=asked,
         next_goal_missing_count=sum(g.next_week_minutes is None for g in goals),
+        next_free_min=free_min,
+        next_window_missing_count=missing,
+        next_coverage_complete=all(item.complete for item in known),
+        next_fit=fit,
         upcoming=sorted(
             (due for due in dues if today <= due.on <= horizon),
             key=lambda due: due.on,

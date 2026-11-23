@@ -180,3 +180,51 @@ export function stepCard(view: WeekView, step: Step | "curta"): { title: string;
     meta: planned ? `${formatMinutes(planned)} já planejadas para a semana que vem.` : "Nada planejado ainda para a semana que vem.",
   };
 }
+
+export interface NextFit {
+  icon: "concluido" | "andamento" | "atencao" | "circulo" | "tempo";
+  text: string;
+  /** Ressalva do número, coerente com o aviso do Hoje; não suspende o veredito. */
+  note: string | null;
+  links: ("horarios" | "metas")[];
+}
+
+/** Sobra no singular até 1 h 59, como se diz: "Sobra 1 h 30", "Sobram 14 h". */
+function leftover(minutes: number): string {
+  if (minutes <= 0) return "Não sobra tempo";
+  return `${minutes >= 60 && minutes < 120 ? "Sobra" : "Sobram"} ${formatMinutes(minutes)}`;
+}
+
+function caveat(sheet: WeekSheet): string | null {
+  const unestimated = sheet.next_days.reduce((sum, day) => sum + day.unestimated_count, 0);
+  const parts = [];
+  if (unestimated) parts.push(unestimated === 1 ? "1 tarefa sem estimativa ficou fora da conta." : `${unestimated} tarefas sem estimativa ficaram fora da conta.`);
+  if (!sheet.next_coverage_complete) parts.push(sheet.calendar_connected ? "A agenda não está em dia." : "Sem agenda conectada, só as janelas contam.");
+  return parts.length ? parts.join(" ") : null;
+}
+
+/** "A semana que vem cabe?" (S-04): o veredito vem da ficha; sem dado, diz o que falta. */
+export function nextFit(sheet: WeekSheet): NextFit {
+  const windows = sheet.next_window_missing_count;
+  const goals = sheet.goals.length ? sheet.next_goal_missing_count : 0;
+  const free = sheet.next_free_min;
+  const asked = sheet.next_goal_minutes;
+  if (windows || goals || free === null) {
+    const missing = [
+      windows && `o horário de ${windows} ${windows === 1 ? "dia" : "dias"}`,
+      goals && `${windows ? "o tempo" : "informar o tempo"} de ${goals} ${goals === 1 ? "meta" : "metas"}`,
+    ].filter(Boolean).join(" e ");
+    return {
+      icon: "circulo",
+      text: `Falta ${missing}${sheet.goals.length ? " para saber se cabe" : ""}.`,
+      note: null,
+      links: windows ? (goals ? ["horarios", "metas"] : ["horarios"]) : ["metas"],
+    };
+  }
+  const note = caveat(sheet);
+  if (!sheet.next_fit || asked === null) return { icon: "tempo", text: `${leftover(free)}.`, note, links: ["metas"] };
+  const head = `${leftover(free)} e as metas pedem ${formatMinutes(asked)}.`;
+  if (sheet.next_fit === "cabe") return { icon: "concluido", text: `${head} Cabe.`, note, links: ["metas"] };
+  if (sheet.next_fit === "apertado") return { icon: "andamento", text: `${head} Fica apertado, só cabe usando a margem.`, note, links: ["metas"] };
+  return { icon: "atencao", text: `${head} Não cabe por ${formatMinutes(asked - free)}.`, note, links: ["metas"] };
+}

@@ -7,7 +7,7 @@ import Glyph, { areaKey, type GlyphName } from "../Hoje/Glyph";
 import { money, plural } from "../Dinheiro/model";
 import { formatMinutes } from "../Tempo/Tarefas/format";
 import { Icon } from "./icons";
-import { dueRows, measuredDays, type WeekView } from "./model";
+import { dueRows, measuredDays, nextFit, type WeekView } from "./model";
 
 export function LogoAli({ view }: { view: WeekView }) {
   const rows = dueRows(view);
@@ -84,6 +84,7 @@ export function NextWeek({ view }: { view: WeekView }) {
   const days = view.sheet.next_days;
   const planned = days.reduce((sum, day) => sum + day.planned_min, 0);
   const dueInvoice = days.some((day) => day.dues.includes("fatura_vence"));
+  const fit = nextFit(view.sheet);
   return (
     <section className="apoio__item" aria-labelledby="semana-que-vem">
       <h2 id="semana-que-vem">Semana que vem</h2>
@@ -101,13 +102,10 @@ export function NextWeek({ view }: { view: WeekView }) {
         {dueInvoice && " A fatura vence nesta semana."}
       </p>}
       <p className="support__fit">
-        {view.sheet.goals.length > 0 && <>
-          {view.sheet.next_goal_minutes == null
-            ? `Falta informar o tempo de ${view.sheet.next_goal_missing_count} ${view.sheet.next_goal_missing_count === 1 ? "meta" : "metas"}.`
-            : `Metas pedem ${formatMinutes(view.sheet.next_goal_minutes)} por semana.`}
-          {" "}
-        </>}
-        <ActionLink icon="i-metas" to="/metas">Ver em Metas</ActionLink>
+        <span className="support__verdict"><Icon name={fit.icon} />{fit.text}</span>
+        {fit.note && <span className="support__note">{fit.note}</span>}
+        {fit.links.includes("horarios") && <ActionLink icon="i-tempo" to="/ajustes/horarios">Informar horários</ActionLink>}
+        {fit.links.includes("metas") && <ActionLink icon="i-metas" to="/metas">Ver em Metas</ActionLink>}
       </p>
     </section>
   );

@@ -44612,6 +44612,41 @@
           "next_goal_missing_count": {
             "type": "integer",
             "title": "Next Goal Missing Count"
+          },
+          "next_free_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Free Min"
+          },
+          "next_window_missing_count": {
+            "type": "integer",
+            "title": "Next Window Missing Count"
+          },
+          "next_coverage_complete": {
+            "type": "boolean",
+            "title": "Next Coverage Complete"
+          },
+          "next_fit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cabe",
+                  "apertado",
+                  "nao_cabe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Fit"
           }
         },
         "type": "object",
@@ -44637,7 +44672,11 @@
           "upcoming",
           "next_days",
           "next_goal_minutes",
-          "next_goal_missing_count"
+          "next_goal_missing_count",
+          "next_free_min",
+          "next_window_missing_count",
+          "next_coverage_complete",
+          "next_fit"
         ],
         "title": "WeekSheet"
       },

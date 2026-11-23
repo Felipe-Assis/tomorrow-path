@@ -8844,6 +8844,14 @@ export interface components {
             next_goal_minutes: number | null;
             /** Next Goal Missing Count */
             next_goal_missing_count: number;
+            /** Next Free Min */
+            next_free_min: number | null;
+            /** Next Window Missing Count */
+            next_window_missing_count: number;
+            /** Next Coverage Complete */
+            next_coverage_complete: boolean;
+            /** Next Fit */
+            next_fit: ("cabe" | "apertado" | "nao_cabe") | null;
         };
         /** WeekView */
         WeekView: {

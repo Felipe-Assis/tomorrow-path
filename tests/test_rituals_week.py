@@ -236,6 +236,43 @@ def test_next_week_sums_active_goal_effort(client):
     sheet = client.get(WEEK).json()["sheet"]
     assert sheet["next_goal_minutes"] == 720
     assert sheet["next_goal_missing_count"] == 0
+    assert sheet["next_fit"] == "cabe"
+
+
+def settings(client, **changes):
+    current = client.get("/api/settings").json()
+    response = client.patch(
+        "/api/settings", headers=HEADERS, json={"expected_revision": current["revision"], **changes}
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_next_week_free_time_uses_the_day_capacity_with_margin(client, db_path):
+    settings(client, margin_pct=20)
+    with closing(get_conn(db_path)) as con:
+        task(con, "Relatório", "2026-10-26", 120)
+        task(con, "Feita", "2026-10-27", 60, done_at="2026-10-23T12:00:00Z")
+        con.commit()
+    sheet = client.get(WEEK).json()["sheet"]
+    # 08:00 às 18:00 com 20% de margem = 480 por dia; a tarefa aberta sai da segunda.
+    assert sheet["next_free_min"] == 480 * 7 - 120
+    assert sheet["next_window_missing_count"] == 0
+    # Sem agenda conectada a cobertura não é completa, como no Hoje.
+    assert sheet["next_coverage_complete"] is False
+
+
+def test_next_week_day_without_window_is_missing(client, db_path):
+    # A tela de Ajustes exige os sete dias; um banco antigo pode não ter todos.
+    with closing(get_conn(db_path)) as con:
+        con.execute(
+            "UPDATE settings SET day_window=? WHERE id=1",
+            (json.dumps({str(i): WINDOW[str(i)] for i in range(5)}),),
+        )
+        con.commit()
+    sheet = client.get(WEEK).json()["sheet"]
+    assert sheet["next_free_min"] is None
+    assert sheet["next_window_missing_count"] == 2
+    assert sheet["next_fit"] is None
 
 
 def test_stale_revision_is_a_conflict_and_changes_nothing(client):

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayAria, dueLink, dueRows, headline, kicker, measuredDays, mondayOf, share, stepCard, subline, type WeekView,
+  dayAria, dueLink, dueRows, headline, kicker, measuredDays, mondayOf, nextFit, share, stepCard, subline, type WeekView,
 } from "../src/views/Semana/model";
 
 const day = (date: string, state: "passado" | "hoje" | "futuro", planned: number, extra: Partial<WeekView["sheet"]["days"][number]> = {}) => ({
@@ -20,7 +20,7 @@ const view: WeekView = {
     calendar_connected: true, sunday_without_agenda: true,
     planned_min: 1540, done_count: 13, spent_cents: 84223, pending_cents: 0,
     planned_count: 7, unestimated_count: 0, actual_min: 0, reported_count: 0,
-    next_goal_minutes: 0, next_goal_missing_count: 0,
+    next_goal_minutes: 0, next_goal_missing_count: 0, next_window_missing_count: 0, next_free_min: null, next_coverage_complete: true, next_fit: null,
     days: [
       day("2026-10-19", "passado", 225), day("2026-10-20", "passado", 210),
       day("2026-10-21", "passado", 395, {
@@ -125,5 +125,47 @@ describe("dias com medida", () => {
     expect(measuredDays(1)).toBe("em 1 dia com medida");
     expect(measuredDays(4)).toBe("em 4 dias com medida");
     expect(measuredDays(1200)).toBe("em 1.200 dias com medida");
+  });
+});
+
+describe("a semana que vem cabe?", () => {
+  const goal = { title: "Leitura", status: "no_ritmo", difference: null, next_week_minutes: 360 };
+  const fit = (extra: Partial<WeekView["sheet"]>) => nextFit({
+    ...view.sheet, goals: [goal], next_goal_minutes: 360, next_goal_missing_count: 0,
+    next_free_min: 840, next_window_missing_count: 0, next_coverage_complete: true, next_fit: "cabe", ...extra,
+  });
+
+  it("diz a sobra, o que as metas pedem e o veredito, com ícone", () => {
+    expect(fit({})).toEqual({ icon: "concluido", text: "Sobram 14 h e as metas pedem 6 h. Cabe.", note: null, links: ["metas"] });
+    expect(fit({ next_free_min: 300, next_fit: "apertado" }).text).toBe("Sobram 5 h e as metas pedem 6 h. Fica apertado, só cabe usando a margem.");
+    expect(fit({ next_free_min: 90, next_fit: "apertado" }).text).toBe("Sobra 1 h 30 e as metas pedem 6 h. Fica apertado, só cabe usando a margem.");
+    expect(fit({ next_free_min: 0, next_fit: "nao_cabe" })).toMatchObject({ icon: "atencao", text: "Não sobra tempo e as metas pedem 6 h. Não cabe por 6 h." });
+  });
+
+  it("acrescenta a ressalva sem suspender o veredito", () => {
+    const days = view.sheet.next_days;
+    const unestimated = [{ date: "2026-10-26", planned_min: 0, planned_count: 2, unestimated_count: 2, window_min: 600, dues: [] }];
+    expect(fit({ next_days: unestimated })).toMatchObject({ text: "Sobram 14 h e as metas pedem 6 h. Cabe.", note: "2 tarefas sem estimativa ficaram fora da conta." });
+    expect(fit({ next_coverage_complete: false, calendar_connected: false }).note).toBe("Sem agenda conectada, só as janelas contam.");
+    expect(fit({ next_coverage_complete: false, next_days: [{ ...unestimated[0], unestimated_count: 1 }] }).note)
+      .toBe("1 tarefa sem estimativa ficou fora da conta. A agenda não está em dia.");
+    expect(days).toEqual(view.sheet.next_days);
+  });
+
+  it("diz o que falta em vez de dar veredito, com o link de cada coisa", () => {
+    expect(fit({ next_free_min: null, next_window_missing_count: 2, next_fit: null })).toEqual({
+      icon: "circulo", text: "Falta o horário de 2 dias para saber se cabe.", note: null, links: ["horarios"],
+    });
+    expect(fit({ next_goal_minutes: null, next_goal_missing_count: 1, next_fit: null })).toEqual({
+      icon: "circulo", text: "Falta informar o tempo de 1 meta para saber se cabe.", note: null, links: ["metas"],
+    });
+    expect(fit({ next_free_min: null, next_window_missing_count: 1, next_goal_minutes: null, next_goal_missing_count: 3, next_fit: null }))
+      .toMatchObject({ text: "Falta o horário de 1 dia e o tempo de 3 metas para saber se cabe.", links: ["horarios", "metas"] });
+  });
+
+  it("sem meta de tempo mostra só a sobra", () => {
+    expect(fit({ goals: [], next_goal_minutes: 0, next_fit: null })).toMatchObject({ icon: "tempo", text: "Sobram 14 h." });
+    expect(fit({ next_goal_minutes: 0, next_fit: null })).toMatchObject({ icon: "tempo", text: "Sobram 14 h." });
+    expect(fit({ goals: [], next_free_min: null, next_window_missing_count: 7, next_fit: null }).text).toBe("Falta o horário de 7 dias.");
   });
 });

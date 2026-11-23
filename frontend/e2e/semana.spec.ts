@@ -26,6 +26,7 @@ const WEEK = {
     planned_min: 1540, done_count: 13, spent_cents: 84223, pending_cents: 0,
     planned_count: 30, unestimated_count: 13, actual_min: 0, reported_count: 0,
     next_goal_minutes: null as number | null, next_goal_missing_count: 1,
+    next_free_min: 1800 as number | null, next_window_missing_count: 0, next_coverage_complete: true, next_fit: null as string | null,
     days: [
       day("2026-10-19", "passado", 225, [["Trabalho", 195], ["Casa", 30]], 3, 24023),
       day("2026-10-20", "passado", 210, [["Trabalho", 165], ["Saúde", 45]], 3, 5999),
@@ -225,14 +226,28 @@ test("autorrelato mostra minutos e cobertura", async ({ page }) => {
   await expect(numbers).toContainText("1 de 3 tarefas feitas");
 });
 
-test("metas mostram a soma com o link para Metas", async ({ page }) => {
+test("semana que vem diz a sobra, o que as metas pedem e se cabe, com a ressalva", async ({ page }) => {
   const week = structuredClone(WEEK);
-  Object.assign(week.sheet, { next_goal_minutes: 720, next_goal_missing_count: 0, calendar_connected: false });
+  Object.assign(week.sheet, { next_goal_minutes: 720, next_goal_missing_count: 0, next_free_min: 840, next_fit: "cabe", calendar_connected: false, next_coverage_complete: false });
   await mockWeek(page, week);
   await page.goto("/semana");
   const nextWeek = page.getByRole("region", { name: "Semana que vem" });
-  await expect(nextWeek).toContainText("Metas pedem 12 h por semana.");
+  await expect(nextWeek.locator(".support__verdict")).toHaveText("Sobram 14 h e as metas pedem 12 h. Cabe.");
+  await expect(nextWeek.locator(".support__verdict svg")).toHaveCount(1);
+  await expect(nextWeek).toContainText("Sem agenda conectada, só as janelas contam.");
   await expect(nextWeek.getByRole("link", { name: "Ver em Metas" })).toBeVisible();
+});
+
+test("sem a janela de um dia nem o tempo de uma meta, a Semana diz o que falta e leva aos dois lugares", async ({ page }) => {
+  const week = structuredClone(WEEK);
+  Object.assign(week.sheet, { next_goal_minutes: null, next_goal_missing_count: 1, next_free_min: null, next_window_missing_count: 2 });
+  await mockWeek(page, week);
+  await page.goto("/semana");
+  const nextWeek = page.getByRole("region", { name: "Semana que vem" });
+  await expect(nextWeek).toContainText("Falta o horário de 2 dias e o tempo de 1 meta para saber se cabe.");
+  await expect(nextWeek).not.toContainText("Cabe");
+  await expect(nextWeek.getByRole("link", { name: "Informar horários" })).toHaveAttribute("href", "/ajustes/horarios");
+  await expect(nextWeek.getByRole("link", { name: "Ver em Metas" })).toHaveAttribute("href", "/metas");
 });
 
 async function mockWeek(page: Page, week: Week = WEEK) {

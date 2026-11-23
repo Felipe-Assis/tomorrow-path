@@ -19,7 +19,7 @@ from app.services.goals.fit import effort, pauses_for, progress_at
 from app.services.money.invoices import get_invoice, month_date
 from app.services.money.limits import month_limits
 from app.services.rituals.calendar import bill_occurs, invoice_dates, list_bills
-from app.services.rituals.today import TodayTask, task_rows
+from app.services.rituals.today import TodayTask, agenda_snapshot, cached_agenda, task_rows
 from app.services.time import daily_metrics
 from app.services.time.calendar import CalendarIssue
 from app.services.time.habits import list_habits
@@ -27,6 +27,7 @@ from app.services.time.sleep import today_snapshot
 from core.goals.pace import goal_pace
 from core.reviews.week import (
     DueFact,
+    FreeFact,
     GoalFact,
     HabitFact,
     LimitFact,
@@ -91,6 +92,18 @@ def _window_minutes(con: sqlite3.Connection, day: date) -> int | None:
     wake, bed = time.fromisoformat(window.wake), time.fromisoformat(window.bed)
     minutes = (bed.hour * 60 + bed.minute) - (wake.hour * 60 + wake.minute)
     return minutes if minutes > 0 else minutes + 24 * 60
+
+
+def _free(con: sqlite3.Connection, day: date) -> FreeFact | None:
+    """A Sobra que o Hoje mostrará no dia, com e sem a margem; None sem janela."""
+    capacity = agenda_snapshot(con, day, cached_agenda(con, day)).capacity
+    if capacity is None:
+        return None
+    return FreeFact(
+        capacity.saldo_min,
+        capacity.livre_min - capacity.planejado_min,
+        capacity.cobertura_completa,
+    )
 
 
 def _local(value: str) -> date:
@@ -223,6 +236,9 @@ def build_sheet(
         ],
         goals=_goals(con, today, start + timedelta(days=7)),
         dues=_dues(con, today),
+        free={
+            start + timedelta(days=i): _free(con, start + timedelta(days=i)) for i in range(7, 14)
+        },
     )
     incomplete = con.execute(
         "SELECT 1 FROM calendar_connection WHERE status<>'ok' OR NOT EXISTS"
