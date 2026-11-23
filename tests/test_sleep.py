@@ -23,14 +23,12 @@ WINDOW = {str(i): {"wake": "07:30", "bed": "00:30"} for i in range(7)}
 def morning_clock(monkeypatch):
     from datetime import datetime
 
-    from app.services.time import sleep
+    from core import clock as wall_clock
 
-    class Morning(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime.fromisoformat("2026-10-24T10:00:00-03:00")
+    def fixed_now(tz):
+        return datetime.fromisoformat("2026-10-24T10:00:00-03:00").astimezone(tz)
 
-    monkeypatch.setattr(sleep, "datetime", Morning)
+    monkeypatch.setattr(wall_clock, "now", fixed_now)
 
 
 def configure(client, **changes):
@@ -422,15 +420,14 @@ def test_margin_only_in_morning(client, db_path, monkeypatch):
     from datetime import datetime
 
     from app.services.time import sleep
+    from core import clock as wall_clock
 
-    class Afternoon(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime.fromisoformat("2026-10-24T13:00:00-03:00")
+    def fixed_now(tz):
+        return datetime.fromisoformat("2026-10-24T13:00:00-03:00").astimezone(tz)
 
     configure(client, sleep_enabled=True, sleep_window=WINDOW)
     put(client, {**NIGHT, "bed_at": "2026-10-24T02:10:00-03:00"})
-    monkeypatch.setattr(sleep, "datetime", Afternoon)
+    monkeypatch.setattr(wall_clock, "now", fixed_now)
     with closing(get_conn(db_path)) as con:
         assert sleep.today_snapshot(con, date(2026, 10, 24)).margin_offer is False
 

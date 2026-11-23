@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
 from app.services.rituals.week import monday
+from core import clock as wall_clock
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 MIN_CLOSINGS = 5
@@ -52,7 +53,7 @@ def _previous_month(day: date) -> str:
 
 
 def due_reminders(con: sqlite3.Connection, now: datetime | None = None) -> DueReminders:
-    now = (now or datetime.now(FUSO)).astimezone(FUSO)
+    now = (now or wall_clock.now(FUSO)).astimezone(FUSO)
     today = now.date()
     prefs = con.execute("SELECT * FROM settings WHERE id=1").fetchone()
     due: list[Reminder] = []

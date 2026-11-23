@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from app.db import write_tx
 from app.errors import api_error
 from app.services.time import daily_metrics, sleep
+from core import clock as wall_clock
 from core.integrations.gadgetbridge import (
     GadgetbridgeUnreadable,
     SleepSession,
@@ -142,7 +143,7 @@ def _longest_per_day(sessions: list[SleepSession], now: datetime) -> list[SleepS
 
 
 def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandOut:
-    now = now or datetime.now(UTC)
+    now = now or wall_clock.now(UTC)
     state = con.execute("SELECT * FROM band_import_state WHERE id=1").fetchone()
     if not state["folder"]:
         return status(con)
@@ -287,7 +288,7 @@ def import_now(con: sqlite3.Connection, *, now: datetime | None = None) -> BandO
 
 
 def undo_batch(con: sqlite3.Connection, batch_id: int, *, now: datetime | None = None) -> BandOut:
-    stamp = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+    stamp = (now or wall_clock.now(UTC)).isoformat(timespec="seconds")
     with write_tx(con):
         batch = con.execute(
             "SELECT state, replaced, replaced_metrics FROM sleep_import_batch WHERE id=?",

@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError
 
 from app.services.time.tasks import CivilDate, Estimate, TaskCreate, Title, insert_task
 from app.settings import ROOT
+from core import clock as wall_clock
 from core.goals.model import Identifier, Unit
 from core.goals.model import Number as GoalNumber
 from core.reviews.pending import Attempt, ReviewPeriod, pending_reviews
@@ -992,7 +993,7 @@ def main() -> None:
             result = run_reviews(
                 conn,
                 root,
-                now=datetime.now(FUSO),
+                now=wall_clock.now(FUSO),
                 manual="--manual" in sys.argv,
                 database=settings.app_db_path,
             )

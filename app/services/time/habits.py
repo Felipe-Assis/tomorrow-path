@@ -6,11 +6,12 @@ abre um segmento datado em `frequency_segments`, sem tocar no passado (ADR-09).
 
 import json
 import sqlite3
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, timedelta
 from typing import Any
 
 from app.db import write_tx
 from app.errors import api_error
+from core import clock as wall_clock
 from core.time.habits import Pause, Segment, habit_strength
 
 DIAS_NA_FAIXA = 7
@@ -18,7 +19,7 @@ EDITAVEIS = ("name", "trigger", "minimum", "target", "unit", "auto_rule", "archi
 
 
 def now_utc() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return wall_clock.now(UTC).isoformat(timespec="seconds")
 
 
 def not_found() -> Exception:

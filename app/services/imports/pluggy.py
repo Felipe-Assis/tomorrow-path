@@ -22,6 +22,7 @@ from app.services.imports.readers import ParsedDocument
 from app.services.money import fetch_one, now_iso
 from app.services.money.invoices import open_months
 from app.settings import Settings
+from core import clock as wall_clock
 from core.imports.normalized import content_key
 from core.integrations.pluggy import (
     ZONE,
@@ -36,7 +37,7 @@ from core.integrations.secrets import Secrets
 
 
 def utcnow() -> datetime:
-    return datetime.now(UTC)
+    return wall_clock.now(UTC)
 
 
 def enqueue_if_due(

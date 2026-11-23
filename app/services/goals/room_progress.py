@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.errors import api_error
+from core import clock as wall_clock
 from core.goals.model import LinkCreate
 from core.integrations.rooms import RoomSummary
 
@@ -128,7 +129,7 @@ def unlink(con: sqlite3.Connection, goal_id: int, link_id: int) -> None:
         "VALUES (?,?,?,?,'manual',?,?)",
         (
             goal_id,
-            datetime.now(UTC).isoformat(),
+            wall_clock.now(UTC).isoformat(),
             last["value"] if last else None,
             unit,
             last["quality"] if last else "unknown",

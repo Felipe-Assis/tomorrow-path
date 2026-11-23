@@ -1,7 +1,7 @@
 """Persistência transacional de metas e listas; GETs só leem."""
 
 import sqlite3
-from datetime import UTC, datetime
+from datetime import UTC
 from decimal import Decimal
 from typing import Any
 
@@ -10,12 +10,13 @@ from pydantic import BaseModel, ValidationError
 from app.db import write_tx
 from app.errors import api_error
 from app.services.goals import portfolio_progress, room_progress
+from core import clock as wall_clock
 from core.goals import model as m
 from core.investments.decimals import format_decimal
 
 
 def now() -> str:
-    return datetime.now(UTC).isoformat()
+    return wall_clock.now(UTC).isoformat()
 
 
 def measure_fields(fields: dict[str, Any], unit: str) -> dict[str, Any]:

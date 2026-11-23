@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.db import write_tx
 from app.errors import api_error
+from core import clock as wall_clock
 from core.goals.allocation import Fraction, allocate_cents
 from core.goals.model import Identifier, Model
 from core.investments.decimals import NumericRangeError, exact_cents
@@ -98,7 +99,7 @@ def set_reserve_target(con: sqlite3.Connection, target: int | None) -> None:
         "INSERT INTO goal(area_id,title,unit,target,initial_value,start_date,"
         "tolerance,remaining_minutes) "
         "VALUES (?, 'Reserva de emergência','BRL',?,0,?,0,0)",
-        (area_id, target, datetime.now(FUSO).date().isoformat()),
+        (area_id, target, wall_clock.now(FUSO).date().isoformat()),
     )
     con.execute("UPDATE settings SET reserve_goal_id=? WHERE id=1", (cursor.lastrowid,))
 

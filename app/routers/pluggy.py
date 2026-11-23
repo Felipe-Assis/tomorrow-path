@@ -13,13 +13,14 @@ from app.errors import api_error
 from app.routers.money_core import Db
 from app.services.imports import pluggy
 from app.services.imports.pluggy import PluggyOut
+from core import clock as wall_clock
 from core.integrations.pluggy import PluggyClient, PluggyError
 
 router = APIRouter(prefix="/api/pluggy", tags=["pluggy"])
 
 
 def get_clock() -> Callable[[], datetime]:
-    return lambda: datetime.now(UTC)
+    return lambda: wall_clock.now(UTC)
 
 
 def get_sleep() -> Callable[[float], None]:

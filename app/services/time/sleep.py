@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from app.db import write_tx
 from app.errors import api_error
 from app.models.sleep import CapacityOut, SleepIn, SleepOut, SleepWindow, TodayOut
+from core import clock as wall_clock
 from core.time.capacity import FUSO, AllDayEvent, DayWindow, Event, day_capacity
 
 
@@ -65,7 +66,7 @@ def _sync_habits(con: sqlite3.Connection, day: date) -> None:
 def put_night(
     con: sqlite3.Connection, day: date, body: SleepIn, today: date, *, now: datetime | None = None
 ) -> SleepOut:
-    now = now or datetime.now(UTC)
+    now = now or wall_clock.now(UTC)
     wake = body.wake_at.astimezone(FUSO)
     bed = body.bed_at.astimezone(FUSO)
     if wake.date() != day or day > today or wake > now:
@@ -101,7 +102,7 @@ def today_snapshot(
     calendar_coverage: bool = False,
     now: datetime | None = None,
 ) -> TodayOut:
-    local_now = (now or datetime.now(FUSO)).astimezone(FUSO)
+    local_now = (now or wall_clock.now(FUSO)).astimezone(FUSO)
     settings = con.execute("SELECT * FROM settings WHERE id=1").fetchone()
     enabled = bool(settings["sleep_enabled"])
     windows = json.loads(settings["sleep_window"]) if enabled else {}

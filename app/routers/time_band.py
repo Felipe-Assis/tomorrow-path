@@ -10,12 +10,13 @@ from app.models.money import Strict
 from app.routers.time_habits import Db
 from app.services.time import sleep_import
 from app.services.time.sleep_import import BandOut
+from core import clock as wall_clock
 
 router = APIRouter(prefix="/api/time/band", tags=["pulseira"])
 
 
 def get_clock() -> Callable[[], datetime]:
-    return lambda: datetime.now(UTC)
+    return lambda: wall_clock.now(UTC)
 
 
 Clock = Annotated[Callable[[], datetime], Depends(get_clock)]

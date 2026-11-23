@@ -12,6 +12,7 @@ from app.db import get_conn
 from app.jobs.coingecko import sync as coingecko_sync
 from app.jobs.queue import JobQueue, JobRun
 from app.services.investments import coingecko, prices
+from core import clock as wall_clock
 
 logger = logging.getLogger(__name__)
 
@@ -25,14 +26,14 @@ def sync(run: JobRun) -> int | None:
         ).fetchone():
             return None
         with httpx.Client(trust_env=False, follow_redirects=False) as client:
-            prices.refresh(conn, client, now=datetime.now(prices.TZ))
+            prices.refresh(conn, client, now=wall_clock.now(prices.TZ))
     return None
 
 
 class DailyPrices:
     def __init__(self, queue: JobQueue, clock: Callable[[], datetime] | None = None) -> None:
         self.queue = queue
-        self.clock = clock or (lambda: datetime.now(prices.TZ))
+        self.clock = clock or (lambda: wall_clock.now(prices.TZ))
         self.last_day: date | None = None
         self.closed = threading.Event()
         self.thread = threading.Thread(target=self._run, name="tomorrowpath-prices", daemon=True)

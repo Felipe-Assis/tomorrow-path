@@ -1,13 +1,14 @@
 """Serviços de dinheiro. Erros viram `api_error` plano `{code, message}` sem ecoar dados."""
 
 import sqlite3
-from datetime import UTC, datetime
+from datetime import UTC
 
 from app.errors import api_error
+from core import clock as wall_clock
 
 
 def now_iso() -> str:
-    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return wall_clock.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def fetch_one(con: sqlite3.Connection, sql: str, *params: object) -> sqlite3.Row | None:

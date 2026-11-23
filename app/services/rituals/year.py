@@ -19,6 +19,7 @@ from app.services.money.installments import list_installments
 from app.services.rituals import month as month_service
 from app.services.rituals.calendar import list_bills
 from app.services.rooms import CachedSummary, cached_summary
+from core import clock as wall_clock
 from core.investments.guardado import MovementEntry, guardado_basis, guardado_cents
 from core.investments.types import GuardadoBasis, MovementKind
 from core.time.capacity import FUSO
@@ -404,7 +405,7 @@ def year_view(con: sqlite3.Connection, year: int, today: date) -> YearView:
         _month(con, f"{year - 1}-{number:02d}", False, names) for number in range(1, counted + 1)
     ]
     blocks = [block for provider in list(_providers.values()) if (block := provider(con, year))]
-    now = datetime.now(UTC)
+    now = wall_clock.now(UTC)
     return YearView(
         year=year,
         today=today,

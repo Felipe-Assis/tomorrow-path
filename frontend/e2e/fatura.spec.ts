@@ -67,7 +67,7 @@ async function night(page: Page) {
   await page.route("**/api/settings", async (route) => route.fulfill({ json: { ...await (await route.fetch()).json(), theme: "dark" } }));
 }
 
-const today = () => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date());
+const reconciledDay = "26/10";
 
 async function layoutChecks(page: Page, info: TestInfo) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -127,8 +127,8 @@ test("abre pelo fechamento, concilia a fatura que bate e o fechamento deixa de e
 
   await press(info, page.getByRole("button", { name: "Conciliar fatura" }));
   await expect(page.locator(".invoice-next .money-status")).toHaveText("Fatura conciliada.");
-  await expect(h1).toHaveText(`Fatura de ${data.name} conciliada em ${today()}.`);
-  await expect(page.locator(".invoice-next")).toContainText(`Conciliada em ${today()}`);
+  await expect(h1).toHaveText(`Fatura de ${data.name} conciliada em ${reconciledDay}.`);
+  await expect(page.locator(".invoice-next")).toContainText(`Conciliada em ${reconciledDay}`);
   await expect(page.getByRole("button", { name: "Conciliar fatura" })).toHaveCount(0);
   // O botão some ao conciliar: o foco vai para o passo seguinte, não para o <body> (MASTER inv. 17).
   await expect(page.getByRole("link", { name: "Voltar ao fechamento" })).toBeFocused();
@@ -166,7 +166,7 @@ plain("fatura que não bate mostra a diferença em reais e mantém o botão; 409
   await expect(alert).toHaveText("A fatura mudou desde a última leitura. Os números foram recarregados: confira e tente de novo.");
   await expect(h1).toHaveText(`A fatura de ${data.name} bate com o total impresso.`);
   await press(info, reconcile);
-  await expect(h1).toHaveText(`Fatura de ${data.name} conciliada em ${today()}.`);
+  await expect(h1).toHaveText(`Fatura de ${data.name} conciliada em ${reconciledDay}.`);
   await expect(alert).toHaveCount(0);
 });
 
@@ -228,7 +228,7 @@ test("sem total impresso, a tela pede o total; a folha da fatura recebe total e 
   await expect(next.getByRole("button", { name: "Editar fatura" })).toBeFocused();
   await expect(next.locator(".button--primary")).toHaveText("Conciliar fatura");
   await press(info, next.getByRole("button", { name: "Conciliar fatura" }));
-  await expect(h1).toHaveText(`Fatura de ${data.name} conciliada em ${today()}.`);
+  await expect(h1).toHaveText(`Fatura de ${data.name} conciliada em ${reconciledDay}.`);
 });
 
 test("com lançamento para revisar, a primária leva à revisão e não oferece conciliar", async ({ page }, info) => {

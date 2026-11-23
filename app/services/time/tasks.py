@@ -9,6 +9,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_valida
 
 from app.db import get_conn, write_tx
 from app.errors import api_error
+from core import clock as wall_clock
 
 MAX_INTEGER = 9007199254740991
 TaskState = Literal["aberta", "feita", "largada"]
@@ -95,7 +96,7 @@ def insert_task(
     ).fetchone()
     if existing is not None:
         return Task.model_validate(dict(existing)), False
-    now = datetime.now(UTC).isoformat()
+    now = wall_clock.now(UTC).isoformat()
     fields = body.model_dump(mode="json")
     if body.area_id is not None:
         area = con.execute("SELECT archived FROM life_area WHERE id=?", (body.area_id,)).fetchone()
@@ -149,7 +150,7 @@ def patch_task(path: Path, task_id: int, body: TaskPatch) -> Task:
             raise api_error(404, "area_not_found", "Área não encontrada.")
         if not fields:
             return Task.model_validate(dict(row))
-        now = datetime.now(UTC).isoformat()
+        now = wall_clock.now(UTC).isoformat()
         if "state" in fields and fields["state"] != row["state"]:
             fields["done_at"] = now if fields["state"] == "feita" else None
         fields.update(updated_at=now, revision=row["revision"] + 1)

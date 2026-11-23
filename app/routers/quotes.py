@@ -10,6 +10,7 @@ from pydantic import Field, SecretStr, StrictBool, field_validator
 from app.models.money import Strict
 from app.routers.money_core import Db
 from app.services.investments import prices
+from core import clock as wall_clock
 
 router = APIRouter(prefix="/api/quotes", tags=["quotes"])
 
@@ -20,7 +21,7 @@ def get_client() -> Iterator[httpx.Client]:
 
 
 def get_now() -> datetime:
-    return datetime.now(prices.TZ)
+    return wall_clock.now(prices.TZ)
 
 
 class KeyIn(Strict):

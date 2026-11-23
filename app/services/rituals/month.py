@@ -6,7 +6,7 @@ import json
 import re
 import sqlite3
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date
 from typing import Annotated, Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -24,6 +24,7 @@ from app.services.money import fetch_one, now_iso
 from app.services.money.installments import list_installments
 from app.services.money.invoices import get_invoice
 from app.services.money.limits import month_limits
+from core import clock as wall_clock
 from core.money.alerts import month_alerts
 from core.money.cents import card_competence_month
 from core.money.consolidation import FlowEntry, month_totals
@@ -101,7 +102,7 @@ class MonthView(MonthSnapshot):
 
 
 def _today() -> date:
-    return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    return wall_clock.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
 def _end(month: str) -> date:

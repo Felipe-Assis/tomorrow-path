@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from app.db import get_conn, write_tx
 from app.jobs.queue import JobRun
 from app.services.investments.okx_sync import ZONE, _sync, record_failure
+from core import clock as wall_clock
 from core.integrations.okx import OkxClient, OkxError
 
 logger = logging.getLogger(__name__)
@@ -45,21 +46,23 @@ def enqueue(app: FastAPI) -> int:
                 with app.state.okx_client_factory() as client:
                     _sync(conn, client, connection)
             except OkxError as error:
-                record_failure(conn, error.code, datetime.now(UTC), revision=connection["revision"])
+                record_failure(
+                    conn, error.code, wall_clock.now(UTC), revision=connection["revision"]
+                )
             except Exception as error:
                 # Falha fora do _sync (ex.: ao abrir o cliente) também conta como tentativa do dia.
                 logger.error(
                     "Falha inesperada na OKX.", extra={"exception_type": type(error).__name__}
                 )
                 record_failure(
-                    conn, "okx_internal", datetime.now(UTC), revision=connection["revision"]
+                    conn, "okx_internal", wall_clock.now(UTC), revision=connection["revision"]
                 )
 
     return int(app.state.jobs.submit("okx_sync", "okx", work))
 
 
 def enqueue_daily(app: FastAPI, *, now: datetime | None = None) -> None:
-    now = now or datetime.now(UTC)
+    now = now or wall_clock.now(UTC)
     with closing(get_conn(app.state.settings.app_db_path)) as conn:
         connection = conn.execute("SELECT * FROM okx_connection WHERE id=1").fetchone()
         if not connection or not connection["enabled"]:

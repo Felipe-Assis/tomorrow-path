@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from app.db import get_conn, write_tx
 from app.oauth import GoogleOAuth
 from app.services.time import calendar, google_tasks
+from core import clock as wall_clock
 from core.integrations.google_calendar import (
     BLOCKS_SCOPE,
     EVENTS_SCOPE,
@@ -393,7 +394,7 @@ class GoogleRuntime:
 
 def install(app: FastAPI):
     app.state.google_client_factory = open_client
-    app.state.google_now = lambda: datetime.now(UTC)
+    app.state.google_now = lambda: wall_clock.now(UTC)
     app.state.google_sleep = time.sleep
     app.state.google_oauth = None
     app.state.google = GoogleRuntime(app)

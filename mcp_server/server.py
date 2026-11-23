@@ -19,6 +19,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 
 from app.db import _MIGRATIONS
 from app.services.reviews import inbox
+from core import clock as wall_clock
 from core.time.capacity import FUSO
 from mcp_server import schemas
 from mcp_server.queries import query
@@ -105,7 +106,7 @@ def create_server(
     database: Path,
     log_directory: Path,
     *,
-    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    now: Callable[[], datetime] = lambda: wall_clock.now(UTC),
     origin: str = "sob_demanda",
 ) -> MCPServer:
     class SafeMCPServer(MCPServer):

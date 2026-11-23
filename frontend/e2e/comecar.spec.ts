@@ -6,13 +6,18 @@ import { randomUUID } from "node:crypto";
 import type { Page, Route, TestInfo } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+// O servidor do e2e está parado em 26/10/2026; a página e os mocks usam a mesma data.
+const today = "2026-10-26";
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const page0 = { items: [], total: 0, limit: 1, offset: 0, oldest_competence_month: null };
 
 const WEEK_8_18 = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [String(day), { wake: "08:00", bed: "18:00" }]));
 
 type Json = Record<string, unknown>;
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
+});
 
 /** Altera a resposta real. A navigação seguinte ou o fim do teste podem descartá-la no meio do caminho. */
 async function changeJson(route: Route, change: (body: Json) => Json) {
@@ -181,6 +186,13 @@ test("o cartão lançado antes não esconde o histórico de uma competência ant
   const step = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Trazer o histórico" }) });
   await expect(step.getByText("Feito", { exact: true })).toBeVisible();
   await expect(step).toContainText("Lançamentos desde fevereiro de 2024.");
+});
+
+test("a data dos mocks e da página é a do servidor do e2e", async ({ page, request }) => {
+  const server: { date: string } = await (await request.get("/api/time/habits")).json();
+  expect(today).toBe(server.date);
+  await page.goto("/comecar");
+  expect(await page.evaluate(() => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()))).toBe(server.date);
 });
 
 test("com uma tarefa a raiz não redireciona", async ({ page }) => {

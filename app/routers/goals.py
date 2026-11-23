@@ -1,6 +1,5 @@
 from collections.abc import Iterator
 from contextlib import closing
-from datetime import datetime
 from sqlite3 import Connection
 from typing import Annotated
 
@@ -9,6 +8,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from app.db import get_conn
 from app.services.goals import store
 from app.services.goals.portfolio_progress import PairAllocation, PortfolioOut, replace_allocation
+from core import clock as wall_clock
 from core.goals import model as m
 from core.time.capacity import FUSO
 
@@ -27,7 +27,7 @@ Database = Annotated[Connection, Depends(connection)]
 
 @router.put("/portfolio/allocation")
 def put_allocation(body: PairAllocation, con: Database) -> list[PortfolioOut]:
-    return replace_allocation(con, body, datetime.now(FUSO).date())
+    return replace_allocation(con, body, wall_clock.now(FUSO).date())
 
 
 @router.get("/areas")

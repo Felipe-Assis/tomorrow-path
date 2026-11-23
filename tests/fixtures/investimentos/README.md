@@ -41,8 +41,9 @@ futuros, valores sem sinal e moedas diferentes. Não somar quantidades entre moe
 
 ## Privacidade e execução
 
-O aceite usa o teste de privacidade comum do WP 0.1 (`uv run pytest -m privacidade -q`) e, depois, a
-extração de XLSX e lista de termos proibidos do WP 0.2, conforme `docs/plan/08-gate-e-verificacao.md` §4.
+O gate de privacidade (`uv run pytest -m privacidade -q`) verifica também o texto de XLSX e PDF.
+Para conferir os termos privados, indique o arquivo local em `TOMORROW_PATH_TERMOS_PROIBIDOS`.
+Sem a variável, o gate avisa que pulou a lista e continua verificando CPF, cartão, e-mail e origem.
 Nenhuma regra local substitui esse teste. O coordenador confirmou em 2026-10-26 a preservação do domínio
 sintético `.invalid` e dos identificadores repetidos das fontes; o ajuste correspondente do gate fica na 0.1.
 Os seis arquivos devem continuar idênticos às fontes até uma alteração de fixture autorizada e documentada.

@@ -2,7 +2,7 @@
 
 import calendar
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -13,6 +13,7 @@ from app.models.money import Cents, Month, Name, Strict, not_null
 from app.services.money import fetch_one
 from app.services.money.invoices import get_invoice, month_date, open_months, safe_cents
 from app.services.money.transactions import active_category_or_422
+from core import clock as wall_clock
 from core.money.cents import JS_SAFE_MAX
 
 PositiveId = Annotated[StrictInt, Field(ge=1, le=JS_SAFE_MAX)]
@@ -117,7 +118,7 @@ class CalendarOut(BaseModel):
 
 
 def today() -> date:
-    return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    return wall_clock.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
 def check_month(month: str) -> date:

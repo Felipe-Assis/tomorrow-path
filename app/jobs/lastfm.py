@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from app.db import get_conn
 from app.jobs.queue import JobQueue, JobRun
 from app.services import lastfm as service
+from core import clock as wall_clock
 from core.integrations.lastfm import LastFm, LastFmError
 from core.time.capacity import FUSO
 
@@ -63,7 +64,7 @@ class DailyLastFm:
     ) -> None:
         self.queue = queue
         self.work = work
-        self.clock = clock or (lambda: datetime.now(UTC))
+        self.clock = clock or (lambda: wall_clock.now(UTC))
         self.last_day: date | None = None
         self.closed = threading.Event()
         self.thread = threading.Thread(target=self._run, name="tomorrowpath-lastfm", daemon=True)

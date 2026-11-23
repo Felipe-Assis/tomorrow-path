@@ -8,7 +8,7 @@ import json
 import logging
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -29,6 +29,7 @@ from app.routers.time_habits import HabitCreate
 from app.services.goals import store
 from app.services.time.habits import insert_habit
 from app.services.time.tasks import TaskCreate, insert_task
+from core import clock as wall_clock
 from core.goals.model import AreaCreate, GoalCreate
 from core.imports.routine_sheet import (
     SHEETS,
@@ -291,7 +292,7 @@ def commit_import(
             "INSERT INTO routine_import_batch(created_at,file_sha256,areas,tasks,habits,goals)"
             " VALUES (?,?,?,?,?,?)",
             (
-                datetime.now(UTC).isoformat(),
+                wall_clock.now(UTC).isoformat(),
                 file_sha,
                 counts["area"],
                 counts["tarefa"],
@@ -389,7 +390,7 @@ def undo_batch(con: sqlite3.Connection, batch_id: int) -> RoutineUndoResult:
             )
         con.execute(
             "UPDATE routine_import_batch SET undone_at=? WHERE id=?",
-            (datetime.now(UTC).isoformat(), batch_id),
+            (wall_clock.now(UTC).isoformat(), batch_id),
         )
     log.info("routine_import undo batch=%d removed=%d", batch_id, removed)
     return RoutineUndoResult(removed=removed)

@@ -3,7 +3,7 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
-from datetime import date, datetime
+from datetime import date
 from typing import Annotated, Literal, Self
 from zoneinfo import ZoneInfo
 
@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from app.db import get_conn
 from app.services.time import habits
+from core import clock as wall_clock
 
 router = APIRouter(prefix="/api/time/habits", tags=["tempo"])
 
@@ -25,7 +26,7 @@ Result = Literal["feito", "minimo", "falta"]
 
 
 def get_today() -> date:
-    return datetime.now(FUSO).date()
+    return wall_clock.now(FUSO).date()
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:

@@ -4,10 +4,13 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 test.use({ serviceWorkers: "allow" });
+const day = "2026-10-26";
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${day}T12:00:00Z`));
+});
 
 test("Hoje offline sobrevive à recarga e envia tarefa e hábito uma vez", async ({ page, context, request }, testInfo) => {
   test.skip(testInfo.project.name !== "celular");
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const habit = await request.post("/api/time/habits", { headers: { "X-TomorrowPath": "1" }, data: { name: "Hábito offline sintético", start_date: day } });
   expect(habit.status()).toBe(201);
   const id = (await habit.json()).id;
@@ -200,7 +203,7 @@ test("celular offline: colar 5 linhas enfileira 5 tarefas e sincroniza cada uma 
   await page.screenshot({ path: testInfo.outputPath("c3-fila-390.png"), fullPage: true });
   await context.setOffline(false);
   await expect(page.getByText("5 itens do celular entraram.", { exact: true })).toBeVisible();
-  const tasks = (await (await request.get("/api/time/tasks?limit=100&state=aberta&planned_on=" + new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()))).json()).items.filter((t: { title: string }) => t.title.endsWith(tag));
+  const tasks = (await (await request.get(`/api/time/tasks?limit=100&state=aberta&planned_on=${day}`)).json()).items.filter((t: { title: string }) => t.title.endsWith(tag));
   expect(tasks.map((t: { title: string }) => t.title).sort()).toEqual([1, 2, 3, 4, 5].map(n => `Linha ${n} ${tag}`));
   expect(syncs.filter(n => n > 0)).toEqual([5]);
 });
@@ -219,7 +222,6 @@ async function pasteLines(page: import("@playwright/test").Page, lines: string[]
 }
 
 async function titlesWith(request: import("@playwright/test").APIRequestContext, tag: string) {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const body = await (await request.get(`/api/time/tasks?limit=100&state=aberta&planned_on=${day}`)).json();
   return (body.items as { title: string }[]).map(t => t.title).filter(t => t.endsWith(tag)).sort();
 }

@@ -1,7 +1,7 @@
 """Fila fechada de tarefa e hábito (04 §4.5): o PC prevalece sobre envios atrasados."""
 
 from collections.abc import Callable, Coroutine
-from datetime import UTC, date, datetime
+from datetime import UTC, date
 from sqlite3 import Connection
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
@@ -22,6 +22,7 @@ from app.services.time.tasks import (
     Title,
     insert_task,
 )
+from core import clock as wall_clock
 
 # Comporta 100 títulos de 500 caracteres, inclusive escapados no JSON.
 SYNC_MAX_BYTES = 1024 * 1024
@@ -118,7 +119,7 @@ def apply_item(con: Connection, item: Capture | HabitMark, today: date) -> Mobil
         return MobileSyncResult(
             client_id=item.client_id, status="kept" if receipt["kept"] else "duplicate"
         )
-    stamp = datetime.now(UTC).isoformat()
+    stamp = wall_clock.now(UTC).isoformat()
     status: Literal["applied", "kept", "duplicate"] = "applied"
     if isinstance(item, Capture):
         body = TaskCreate.model_validate(

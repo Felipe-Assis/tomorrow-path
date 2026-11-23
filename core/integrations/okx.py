@@ -10,6 +10,8 @@ from urllib.parse import urlencode
 
 import httpx
 
+from core import clock as wall_clock
+
 BASE = "https://openapi.okx.com/api/v5/"
 PUBLIC = frozenset({"public/time", "public/instruments", "market/ticker"})
 PRIVATE = frozenset(
@@ -41,7 +43,7 @@ class OkxClient:
         api_key: str = "",
         secret_key: str = "",
         passphrase: str = "",
-        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        clock: Callable[[], datetime] = lambda: wall_clock.now(UTC),
         sleep: Callable[[float], None] = lambda seconds: None,
     ) -> None:
         self.client = client

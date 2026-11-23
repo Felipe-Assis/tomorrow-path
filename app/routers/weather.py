@@ -8,13 +8,14 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, StrictBool
 
 from app.routers.money_core import Db
 from app.services.weather import WeatherOut, cached_weather, refresh_weather, set_enabled
+from core import clock as wall_clock
 from core.integrations.weather import TIMEOUT
 
 router = APIRouter(prefix="/api/weather", tags=["weather"])
 
 
 def get_clock() -> Callable[[], datetime]:
-    return lambda: datetime.now(UTC)
+    return lambda: wall_clock.now(UTC)
 
 
 async def get_weather_client() -> AsyncIterator[httpx.AsyncClient]:

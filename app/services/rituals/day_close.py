@@ -16,6 +16,7 @@ from app.db import write_tx
 from app.errors import api_error
 from app.services.rituals.today import TodayTask, task_rows
 from app.services.rituals.year import YearBlock, register_year_block
+from core import clock as wall_clock
 from core.time.capacity import FUSO
 
 MAX_INTEGER = 9007199254740991
@@ -106,7 +107,7 @@ class ReopenOut(BaseModel):
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return wall_clock.now(UTC).isoformat(timespec="seconds")
 
 
 def _locked_tasks(
@@ -302,7 +303,7 @@ def reopen(con: sqlite3.Connection, day: date, body: ReopenIn) -> ReopenOut:
 
 
 def _today() -> date:
-    return datetime.now(FUSO).date()
+    return wall_clock.now(FUSO).date()
 
 
 def mood_year_block(con: sqlite3.Connection, year: int) -> YearBlock | None:

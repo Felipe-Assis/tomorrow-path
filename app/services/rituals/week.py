@@ -24,6 +24,7 @@ from app.services.time import daily_metrics
 from app.services.time.calendar import CalendarIssue
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
+from core import clock as wall_clock
 from core.goals.pace import goal_pace
 from core.reviews.week import (
     DueFact,
@@ -305,7 +306,7 @@ def save_review(
     check_start(start)
     if start > monday(today):
         raise api_error(422, "week_future", "A revisão é da semana atual ou de uma anterior.")
-    now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    now = wall_clock.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     with write_tx(con):
         current = _review(con, start)
         if (current.revision if current else 0) != body.expected_revision:

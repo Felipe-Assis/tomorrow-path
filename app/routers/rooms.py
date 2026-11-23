@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 
+from core import clock as wall_clock
 from core.integrations.rooms_probe import DoorState, Room, probe_rooms
 
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
@@ -27,6 +28,6 @@ async def get_probe_client() -> AsyncIterator[httpx.AsyncClient]:
 async def rooms(
     response: Response, client: Annotated[httpx.AsyncClient, Depends(get_probe_client)]
 ) -> list[RoomDoorResponse]:
-    doors = await probe_rooms(client, now=lambda: datetime.now(UTC))
+    doors = await probe_rooms(client, now=lambda: wall_clock.now(UTC))
     response.headers["Cache-Control"] = "no-store"
     return [RoomDoorResponse.model_validate(door, from_attributes=True) for door in doors]

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.db import get_conn
 from app.errors import api_error
 from app.services.rooms import CachedSummary, cached_summary, refresh_summary, select_reader
+from core import clock as wall_clock
 from core.goals.model import MAX_INTEGER
 from core.integrations.rooms import TIMEOUT
 from core.integrations.rooms_probe import Room
@@ -25,7 +26,7 @@ async def get_connection(request: Request) -> AsyncIterator[sqlite3.Connection]:
 
 
 def get_clock() -> Callable[[], datetime]:
-    return lambda: datetime.now(UTC)
+    return lambda: wall_clock.now(UTC)
 
 
 async def get_summary_client() -> AsyncIterator[httpx.AsyncClient]:

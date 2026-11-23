@@ -2,7 +2,6 @@
 
 import time
 from contextlib import closing
-from datetime import datetime
 
 import httpx
 
@@ -10,6 +9,7 @@ from app.db import get_conn
 from app.jobs.queue import JobRun
 from app.services.investments import coingecko
 from app.services.investments.prices import TZ
+from core import clock as wall_clock
 from core.integrations.coingecko import CoinGecko
 from core.integrations.okx import OkxClient
 
@@ -23,6 +23,6 @@ def sync(run: JobRun) -> int | None:
                 conn,
                 CoinGecko(client),
                 OkxClient(client, sleep=time.sleep),
-                now=datetime.now(TZ),
+                now=wall_clock.now(TZ),
             )
     return None

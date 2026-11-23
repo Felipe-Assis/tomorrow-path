@@ -1,6 +1,6 @@
 """Rotas de investimentos (`/api/investments/*`). HTTP e validação; a regra mora em `core/`."""
 
-from datetime import date, datetime
+from datetime import date
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -33,6 +33,7 @@ from app.services.investments import (
     positions,
     valuation,
 )
+from core import clock as wall_clock
 from core.investments.types import MovementKind
 
 router = APIRouter(prefix="/api/investments", tags=["investments"])
@@ -40,7 +41,7 @@ _TZ = ZoneInfo("America/Sao_Paulo")
 
 
 def today() -> date:
-    return datetime.now(_TZ).date()
+    return wall_clock.now(_TZ).date()
 
 
 @router.get("/assets")

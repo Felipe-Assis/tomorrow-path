@@ -3,7 +3,7 @@
 from asyncio import Lock
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing
-from datetime import UTC, datetime
+from datetime import UTC
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -65,6 +65,7 @@ from app.security import LocalOnlyMiddleware
 from app.services.ai.storage import purge_payloads
 from app.services.imports.pluggy import enqueue_if_due as enqueue_pluggy
 from app.settings import Settings
+from core import clock as wall_clock
 from core.time.capacity import FUSO
 from mcp_server.audit import cleanup_logs
 
@@ -77,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         init_db(config.app_db_path)
         with closing(get_conn(config.app_db_path)) as con:
             purge_payloads(con, app.state.ai_now())
-        cleanup_logs(config.app_db_path.parent / "logs", datetime.now(FUSO).date())
+        cleanup_logs(config.app_db_path.parent / "logs", wall_clock.now(FUSO).date())
         jobs = JobQueue(config.app_db_path)
         app.state.jobs = jobs
         jobs.start()
@@ -116,11 +117,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = config
     app.state.ai_previews = {}
     app.state.ai_operation_lock = Lock()
-    app.state.ai_now = lambda: datetime.now(UTC)
+    app.state.ai_now = lambda: wall_clock.now(UTC)
     install_google(app)
     app.state.okx_client_factory = open_client
     app.state.lastfm_client_factory = open_lastfm
-    app.state.lastfm_now = lambda: datetime.now(UTC)
+    app.state.lastfm_now = lambda: wall_clock.now(UTC)
     install_error_handlers(app)
     app.add_middleware(
         LocalOnlyMiddleware,

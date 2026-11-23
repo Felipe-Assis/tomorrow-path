@@ -11,6 +11,7 @@ import httpx
 from app.db import get_conn
 from app.jobs.queue import JobQueue, JobRun
 from app.services.investments import benchmarks, prices
+from core import clock as wall_clock
 
 logger = logging.getLogger(__name__)
 
@@ -19,14 +20,14 @@ def sync(run: JobRun) -> int | None:
     with closing(get_conn(run.path)) as conn:
         if benchmarks.get_settings(conn).enabled:
             with httpx.Client(trust_env=False, follow_redirects=False) as client:
-                benchmarks.refresh(conn, client, now=datetime.now(prices.TZ))
+                benchmarks.refresh(conn, client, now=wall_clock.now(prices.TZ))
     return None
 
 
 class DailyBenchmarks:
     def __init__(self, queue: JobQueue, clock: Callable[[], datetime] | None = None) -> None:
         self.queue = queue
-        self.clock = clock or (lambda: datetime.now(prices.TZ))
+        self.clock = clock or (lambda: wall_clock.now(prices.TZ))
         self.last_day: date | None = None
         self.closed = threading.Event()
         self.thread = threading.Thread(target=self._run, name="tomorrowpath-sgs", daemon=True)

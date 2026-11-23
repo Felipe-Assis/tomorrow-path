@@ -16,6 +16,7 @@ from app.routers.money_core import Db
 from app.routers.rituals_day import no_store
 from app.services.reviews import inbox
 from app.settings import ROOT
+from core import clock as wall_clock
 from core.reviews.pending import ReviewPeriod, pending_reviews
 from core.time.capacity import FUSO
 
@@ -23,7 +24,7 @@ router = APIRouter(prefix="/api/reviews", tags=["reviews"], dependencies=[Depend
 
 
 def clock() -> datetime:
-    return datetime.now(FUSO)
+    return wall_clock.now(FUSO)
 
 
 Clock = Annotated[datetime, Depends(clock)]
