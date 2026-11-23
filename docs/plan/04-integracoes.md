@@ -63,7 +63,8 @@ Biblioteca `keyring`, backend "Windows Credential Locker" (V, [X2]). Serviço ú
 | Chave, segredo e passphrase da OKX | keyring | `okx.api_key`, `okx.secret_key`, `okx.passphrase` | só leitura; o app recusa `perm` diferente de `read_only` (V-7) |
 | Chave do Tiingo | keyring | `tiingo.api_key` | cotação dos EUA (V-9). O Alpha Vantage reserva usa a sua chave do mesmo jeito |
 | Chave do Last.fm | keyring | `lastfm.api_key` | o usuário do Last.fm é público e fica no SQLite (X-9) |
-| Login do Tailscale permitido | settings | — | `TP_TAILSCALE_OWNER=felipe@…` |
+| Login do Tailscale permitido | settings | — | `TOMORROW_PATH_TAILSCALE_OWNER=felipe@…` |
+| Chave da OpenAI | keyring | `openai.api_key` | só para a sugestão de formato de planilha (ADR-13), desligada por padrão |
 
 Limite honesto: qualquer processo rodando com o mesmo usuário do Windows consegue ler o keyring.
 O README do `keyring` diz sobre o backend do Windows: "No analysis has been performed" (V, [X2]).
@@ -1042,8 +1043,11 @@ na internet) **nunca**.
 `TOMORROW_PATH_ALLOWED_HOSTS` e `TOMORROW_PATH_TAILSCALE_OWNER`, o manifesto e o worker estão
 implementados. A entrada do Serve tem porta própria, configurada por `TOMORROW_PATH_MOBILE_PORT`
 (padrão 8794). O Tailscale não está instalado: a conferência real da §4.3 continua pendente.
-As telas `/m` e a fila offline ficam para a 2.6; até lá o endereço remoto não mostra
-uma tela útil. O passo a passo está em `docs/dev/celular.md`. No primeiro
+O passo a passo está em `docs/dev/celular.md`.
+
+**Estado em 23/11/2026:** as telas `/m` e a fila offline entraram na 2.6, e em 19/11 o celular ganhou corrigir e
+desfazer a marca de hábito. Pelo registro das pendências, o Tailscale ainda não foi instalado, então nada disto foi conferido com o Serve real
+(`docs/orquestracao/pendencias-do-dono.md`, passo 3). No primeiro
 dia com o Serve ligado, registrar aqui o `Host` recebido, o que `tailscale serve status` mostrou e a
 data da renovação do certificado.
 
@@ -1163,6 +1167,12 @@ fichas não trazem esses campos. O snapshot `tests/mcp/snapshots/tools_list.json
 mudar uma ferramenta exige mudar o snapshot de propósito. A agenda do Google ainda não existe, então a cobertura
 da agenda vem como ausente. Em Ajustes › Claude (MCP) o comando de configuração aparece com a pasta real.
 
+**Estado em 23/11/2026.** O servidor tem 16 ferramentas: as 13 de leitura e três de proposta (`propor_tarefa`,
+`propor_partes_da_meta` e `propor_categoria`, do X-4), que não são `readOnlyHint`, pedem aprovação a cada chamada
+e só funcionam na conversa com o dono presente. A proposta vira um arquivo na caixa de entrada; o banco continua
+aberto só para leitura. A agenda do Google já existe (2.1), e a `agenda_da_semana` devolve os eventos guardados
+sem título, só com início, fim, dia inteiro e se ocupa tempo (G-2, decisão 68 de `06`).
+
 ### 5.1 Objetivo
 
 Perguntar ao Claude sobre os próprios dados ("quanto gastei com restaurante em outubro?", "como
@@ -1262,14 +1272,14 @@ with the ability to deny tool invocations" (V, [M5]).
         "run",
         "tomorrowpath-mcp"
       ],
-      "env": { "TP_DB_PATH": "C:\\Users\\Felipe\\AppData\\Local\\TomorrowPath\\tomorrowpath.db" }
+      "env": { "TOMORROW_PATH_APP_DB_PATH": "C:\\Users\\Felipe\\AppData\\Local\\TomorrowPath\\app.db" }
     }
   }
 }
 ```
 
 Pode ser preciso usar o caminho completo do `uv` (`where uv`) em `command` (V, [M2]). O caminho do
-banco é ilustrativo; o real sai da A2.
+banco acima é o padrão do app (`%LOCALAPPDATA%\TomorrowPath\app.db`); a variável só é necessária se o banco estiver em outro lugar.
 
 **Claude Code:**
 
@@ -1286,7 +1296,7 @@ Erros de ferramenta voltam com `isError: true` e texto que o modelo entende (V, 
 
 | Situação | Texto |
 |---|---|
-| Banco não encontrado | "Banco do TomorrowPath não encontrado em TP_DB_PATH. Confira o caminho nos ajustes do Claude." |
+| Banco não encontrado | "Banco do TomorrowPath não encontrado em TOMORROW_PATH_APP_DB_PATH. Confira o caminho nos ajustes do Claude." |
 | Banco em migração ou bloqueado | "O TomorrowPath está atualizando o banco. Tente de novo em alguns segundos." |
 | Versão do banco mais nova que o servidor | "O banco é de uma versão mais nova do TomorrowPath. Atualize o repositório." |
 | Mês sem dados | resposta normal com lista vazia e `"motivo": "sem lançamentos importados em 2026-11"`, nunca zero silencioso |
@@ -1309,7 +1319,8 @@ Ver `07-mcp-e-automacao.md` (M1, 2026-10-25). Resumo: a revisão da semana pode 
 pelo Agendador do Windows com `claude -p` e a assinatura, só com este servidor ligado, e voltar como
 rascunho num arquivo que o app confere e mostra (F-46, proposta). O 07 acrescenta a esta seção as
 ferramentas `ficha_da_semana`, `ficha_do_mes` e `agenda_da_semana`, três prompts MCP e
-`readOnlyHint: true`. O servidor continua só leitura; ferramentas de proposta ficam para depois.
+`readOnlyHint: true`. O servidor continua só leitura no banco. As ferramentas de proposta entraram depois, no X-4
+(veja "Estado em 23/11/2026" no começo desta seção).
 
 ---
 

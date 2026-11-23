@@ -10,7 +10,7 @@ O Google Agenda é lido sem escrita; a única escrita no Google é a de blocos d
 As salas continuam independentes, consultadas pelo backend por um resumo pequeno e versionado.
 Segredos ficam no cofre do Windows, separados do banco e das exportações.
 Copiar somente a infraestrutura e os componentes necessários do Gaming Room, com origem registrada.
-Este documento nasceu como proposta em 24/10/2026. Em 02/11/2026 (WP D-3) ele ganhou o que já existe. Onde uma linha diz "Ainda não existe", vale essa linha. O resto descreve o desenho; o código seguiu com os ajustes de `06-decisoes-pendentes.md` e dos ADRs.
+Este documento nasceu como proposta em 24/10/2026. Em 02/11/2026 (WP D-3) ele ganhou o que já existe, e em 23/11/2026 (WP D-5b) as linhas de estado foram conferidas de novo contra o código. Onde uma linha diz "Ainda não existe", vale essa linha. O resto descreve o desenho; o código seguiu com os ajustes de `06-decisoes-pendentes.md` e dos ADRs.
 
 **Data:** 24/10/2026. **Autoridade de escopo:** [brief do produto](01-product-brief.md), depois [integração com as salas](02-integracao-com-as-salas.md). Os IDs F-xx abaixo são desse brief, não dos apps irmãos. Decisões novas são **inferidas/recomendadas**. Fatos externos **verificados** têm URL e data na seção 10; observações locais vêm da [auditoria A1](../research/04-reuso-dos-apps-irmaos.md), lida nesta data. [Índice dos ADRs](../adr/README.md).
 
@@ -52,7 +52,7 @@ Jobs têm `queued → running → succeeded/failed/cancelled`, progresso por eta
 
 Salas: links desde a fase 1 (F-34 antecipada conforme a decisão de integração); resumo na fase 3. Consultas têm destino fixo, timeout proposto de 2 s e corpo máximo proposto de 256 KiB. Esses valores são limites do TomorrowPath a validar, não limites das salas. `GET` no TomorrowPath lê cache; um `POST` de atualização ou scheduler busca o resumo. Falha preserva a última leitura válida, com data e indicação de indisponibilidade.
 
-Google: OAuth desktop com PKCE S256, `state` de uso único, navegador do sistema e callback loopback temporário. Só `calendar.events.readonly`. Começar por `primary`; agendas adicionais recebem ID explícito informado pelo usuário. Não chamar `calendarList.list` presumindo que esse escopo também permite listar agendas [S2, S3]. O listener de callback é temporário, dentro do mesmo processo, com porta efêmera; a URL do produto continua 8792.
+Google: OAuth desktop com PKCE S256, `state` de uso único, navegador do sistema e callback loopback temporário. O desenho pedia só `calendar.events.readonly`; o código pede também `calendar.calendarlist.readonly`, para a pessoa escolher as agendas numa lista (`04` §1.3, decisão de 29/10/2026), porque o escopo de eventos não permite listar agendas [S2, S3]. Os blocos de tempo e o Google Tasks pedem os seus escopos à parte, só quando ligados (`calendar.app.created` e `tasks.readonly`). O listener de callback é temporário, dentro do mesmo processo, com porta efêmera; a URL do produto continua 8792.
 
 Para cada agenda, guardar um `syncToken` e um conjunto fixo de parâmetros. Sync completo usa `singleEvents=false`, conservando séries e exceções; instâncias são expandidas localmente apenas para o intervalo solicitado pela tela. Sync incremental inclui cancelamentos e só avança o cursor depois da última página aplicada. Não combinar `syncToken` com `timeMin`, `timeMax` ou `orderBy` [S1, S2]. Em 410, invalidar cursor/cache corrente dessa agenda, reconstruir em uma nova geração e só publicar a geração completa; a anterior pode aparecer como desatualizada, nunca como agenda atual. Testar RRULE, exceções e fusos antes de aceitar a fase 2.
 
@@ -60,7 +60,7 @@ Meu Pluggy é F-40/V1 e já existe (V-1, desligado por padrão): reaproveita o c
 
 ## 3. Repositório e origem das cópias
 
-Layout **atual**, conferido no repositório em 02/11/2026 (WP D-3). Os módulos novos de cada WP entram em `app/routers`, `app/services`, `app/models`, `core` e `frontend/src/views`.
+Layout **atual**, conferido no repositório em 02/11/2026 (WP D-3) e de novo em 23/11/2026. Os módulos novos de cada WP entram em `app/routers`, `app/services`, `app/models`, `core` e `frontend/src/views`.
 
 ```text
 tomorrow-path/
@@ -80,7 +80,7 @@ tomorrow-path/
   desktop/             app Electron: janela, bandeja, captura Ctrl+Alt+T, avisos (plano 10)
   frontend/
     src/app/           App, AppShell, rotas, navegação, tema
-    src/views/         uma pasta por tela: Hoje, Semana, Mes, Ano, Dinheiro, Investimentos, Metas, Salas,
+    src/views/         uma pasta por tela: Hoje, Semana, Mes, Ano, Diario, Dinheiro, Investimentos, Metas, Salas,
                        Tempo, Ajustes, Comecar, Propostas, Mobile
     src/components/    Button, EmptyState, QuickCapture, ... (Nome/index.tsx + Nome.css, BEM)
     src/offline/       fila do celular (IndexedDB) e projeção do último Hoje
@@ -93,7 +93,7 @@ tomorrow-path/
     openapi.json       contrato gerado e versionado
   design-system/tomorrow-path/   referência visual e tokens aprovados
   docs/                plan, research, adr, brand, design, contracts, dev, orquestracao, superpowers
-  scripts/             run_dev.ps1, check.ps1, gen_openapi.py, scan_secrets.py
+  scripts/             run_dev.ps1, check.ps1, gen_openapi.py, scan_secrets.py, backup.py, ai_eval_*.py
   tests/               unidades, API, contrato das salas, gate, fixtures sintéticas
   assets/              marca e aplicações
   automacao/           script e prompt da revisão agendada
@@ -133,7 +133,7 @@ Fontes locais: A1 §2–4 e ADRs do Gaming Room, consultados em 24/10/2026. O en
 | Entidade / F-xx | Campos principais e chaves | Regras |
 |---|---|---|
 | `account` — F-10, F-14, F-15 | `id`, nome, instituição?, `kind` corrente/cartão/carteira, `currency=BRL`, `opening_balance_cents`, `opening_date`, `closing_day?`, `due_day?`, `archived_at?` | Conta própria; saldo inicial não é receita. Cartão usa saldo negativo para dívida. Dia de fechamento/vencimento é previsão; datas reais pertencem à fatura. |
-| `import_profile` — F-12, F-13 | `id`, nome, banco, formato, `parser_version`, encoding, separador, mapa de colunas, formato de data/número, convenção de sinal, `revision` | **Ainda não existe** (WP 1.4 e 1.5, esperam os arquivos dos bancos do passo T-1). Perfil CSV/XLSX e identificação do leitor PDF por banco. Uma alteração exige nova prévia; não guardar senha do PDF. |
+| `import_profile` — F-12, F-13 | `id`, nome, banco, formato, `parser_version`, encoding, separador, mapa de colunas, formato de data/número, convenção de sinal, `revision` | Existe desde a I-1 (migração 43): guarda o mapeamento que a pessoa salva. **Ainda não existem** os perfis prontos por banco (WP 1.4, esperam os arquivos do passo T-1). Perfil CSV/XLSX e identificação do leitor PDF por banco. Uma alteração exige nova prévia; não guardar senha do PDF. |
 | `import_batch` — F-11–13, F-19 | `id`, `account_id`, `profile_id?`, hash SHA-256, nome exibido sanitizado, formato, versão do parser/perfil, estado, contagens, datas, `undo_at?`, `revision` | Estados `preview/committed/undone/failed`. Mesmo hash+conta em lote ativo é reapresentado, não reaplicado; lote desfeito pode ser reimportado explicitamente. Upload bruto temporário, apagado após aplicação/cancelamento/expiração. |
 | `import_row` — F-11–14, F-19 | PK `(batch_id,row_number)`, dados normalizados, hash de conteúdo, FITID?, candidatos, decisão, `transaction_id?`, `effect` criar/vincular/alterar/ignorar, `before_json?`, `after_revision?` | Proveniência por linha para deduplicação e undo. Snapshot só dos campos/registros alterados pelo lote. Dados financeiros protegidos como o banco; nenhum payload bruto em log. |
 | `transaction` — F-10–19 | `id`, `account_id`, `posted_on`, `competence_month`, `amount_cents` com sinal, `kind` receita/despesa/estorno/transferência, descrição original e normalizada, `category_id?`, categoria origem/manual?, `review_state`, `invoice_id?`, `installment_id?`, `reversal_of_id?`, `iof_of_id?`, `source`, `external_namespace?`, `fitid?`, `content_key`, `original_currency?`, `original_minor_units?`, `original_scale?`, `exchange_rate_decimal?`, `iof_cents?`, `iof_mode?`, `voided_at?` | Débito negativo, crédito positivo também no cartão. BRL do documento é autoridade. `review_state` pendente/revisado; pendente não compõe totais definitivos. Categoria não decide se é transferência. `UNIQUE(account_id,external_namespace,fitid)` para FITID ativo não nulo; conteúdo é índice de candidatos, não UNIQUE. |
@@ -225,7 +225,7 @@ decimal exato para as demais unidades. Custos e aportes em centavos usam colunas
 | `settings` — F-00, F-22, F-31 | PK singleton, fuso, janelas disponíveis por dia da semana, folga padrão 30%, previsões por mês (entrada, reserva e despesa por categoria)?, `revision` | Previsões são uma lista JSON de esquema fechado com mês único e IDs de categoria válidos; sem chave arbitrária. Capacidade e orçamento exigem essas entradas; sem cobertura, resposta é “faltam dados”. Hosts/portas e diretório do banco são configuração de inicialização, não editáveis pela UI. |
 | `integration_state` — F-54 | `name` (PK), `status` desligada/ok/atrasada/precisa_entrar/erro, `last_success_at?`, `last_error_code?` (unavailable, unauthorized, invalid_response, timeout), `detail?` | Uma linha por integração (b3, inter, google, okx, quotes, band, mcp, tiingo, ptax e outras). B3, OKX por arquivo e a posição manual dos EUA atualizam a linha na mesma transação dos dados. GET não grava. Mostra "sem atualização desde" a data, sem zero e sem erro na tela principal. |
 
-Não há tabela de usuário, sessão de mídia, domínio genérico ou fila offline. Investimentos e o Meu Pluggy têm tabelas próprias (§4.1). Exportação F-19 inclui todas as tabelas de domínio e suas relações em arquivos CSV por entidade ou abas XLSX, com manifesto de versão/unidades; exclui segredos e uploads temporários. Escape de fórmulas de planilha protege títulos/descrições que começam por `=`, `+`, `-` ou `@`. Exportação e backup são operações distintas: o backup consistente do SQLite preserva o banco para restauração.
+Não há tabela de usuário, sessão de mídia ou domínio genérico. A fila offline do celular fica no IndexedDB do aparelho; o banco guarda só os recibos do que já foi aplicado (`mobile_receipt`). Investimentos e o Meu Pluggy têm tabelas próprias (§4.1). Exportação F-19 inclui todas as tabelas de domínio e suas relações em arquivos CSV por entidade ou abas XLSX, com manifesto de versão/unidades; exclui segredos e uploads temporários. Escape de fórmulas de planilha protege títulos/descrições que começam por `=`, `+`, `-` ou `@`. Exportação e backup são operações distintas: o backup consistente do SQLite preserva o banco para restauração.
 
 ## 5. Cálculos e exemplos do apêndice
 
@@ -439,7 +439,7 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `PATCH /goals/{id}/milestones/{milestone_id}` | Edita ou conclui marco — F-30. |
 | `POST /goals/{id}/links` | Liga tarefa/hábito/lista/item/medida da sala — F-30, F-35. |
 | `DELETE /goals/{id}/links/{link_id}` | Remove vínculo e recalcula cobertura, sem apagar origem — F-30, F-35. |
-| `GET /goals/{id}/fit?from=&to=&covered_by_category=` | Compara custo com tempo e orçamento no mesmo horizonte; o tempo vem das janelas de Ajustes › Horários (sem agenda do Google, `calendar_coverage=false`); `no-store`, não escreve — F-31. |
+| `GET /goals/{id}/fit?from=&to=&covered_by_category=` | Compara custo com tempo e orçamento no mesmo horizonte; o tempo vem das janelas de Ajustes › Horários, descontada a agenda do Google guardada quando ela está conectada e em dia (`calendar_coverage`; G-2); `no-store`, não escreve — F-31. |
 | `GET /goals/{id}/portfolio` e `PUT /goals/{id}/portfolio` | Lê e grava os pares conta–ativo que formam o progresso da meta ligada à carteira (gravação atômica por revisão) — F-31, F-52. |
 | `GET /lists` | Listas finitas — F-33. |
 | `POST /lists` | Cria lista manual — F-33. |
@@ -455,7 +455,7 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /rooms/{room}/summary?year=` | Resumo validado do cache com leitor configurado — F-35. |
 | `POST /rooms/{room}/refresh` | Busca apenas endpoint de resumo fixo — F-34, F-35. |
 | `PUT /rooms/reading/reader` | Seleciona ID explícito sem trocar leitor ativo da sala — F-35. |
-| `GET /rituals/today?date=` | Janela, noite, capacidade, tarefas, tarefas trazidas de dias anteriores, hábitos, salas e fatura; agenda só quando conectada (hoje `calendar_connected=false`); `no-store`, não escreve — F-22. |
+| `GET /rituals/today?date=` | Janela, noite, capacidade, tarefas, tarefas trazidas de dias anteriores, hábitos, salas e fatura; agenda só quando conectada (`calendar_connected`); `no-store`, não escreve — F-22. |
 | `POST /rituals/today/visit` | Grava a abertura do Hoje e devolve a anterior (base da Volta) — F-22. |
 | `POST /rituals/today/tasks` | Muda estado e dia planejado de várias tarefas, todas ou nenhuma; revisão vencida é 409 e não aplica nada — F-22. |
 | `GET /rituals/days/{date}/close` | Rascunho/resultado do encerramento — F-22. |
@@ -468,7 +468,7 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `POST /rituals/months/{month}/close` | Grava fechamento e snapshot imutável — F-17. |
 | `POST /rituals/months/{month}/reopen` | Reabre com motivo e evento, liberando correção — F-17. |
 
-Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` e fora da SPA. É a única exceção intencional ao GET sem efeito: consome `state` válido de uso único e troca o código; não aceita mutação financeira. Não há endpoints de Ano, escrita no Google nem PWA offline. O servidor MCP (V-4) é um processo à parte, fora de `/api`.
+Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` e fora da SPA. É a única exceção intencional ao GET sem efeito: consome `state` válido de uso único e troca o código; não aceita mutação financeira. O servidor MCP (V-4) é um processo à parte, fora de `/api`. A tabela acima cobre o desenho do MVP e parte da V1; rotas que vieram depois (Ano, Diário, lembretes, IA, sugestões) não estão todas nela. A lista completa e atual é o `frontend/openapi.json`, gerado do código.
 
 ## 7. Frontend, rotas e tokens
 
@@ -478,15 +478,18 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 | `/hoje/encerrar` | Encerramento F-22, fase 2. |
 | `/semana` | Revisão F-24, fase 2; semana, etapa e vista (`?inicio=…&etapa=…&vista=faixas`) na URL. As faixas só aparecem a partir de 1024 px (decisão 42). |
 | `/mes/:month`, `/mes/:month/fechamento`, `/mes/:month/importacao` | Calendário F-55, Fechamento F-17 e Importação de extrato e fatura em OFX (WP 1.9b), ligados por um segmentado de links. |
-| `/ano/:year` | Reservada ao almanaque F-43/V1; sem tela vazia navegável no MVP. |
+| `/ano/:year` | Almanaque do Ano (F-43, V-3): Meses, Dias, Dinheiro e Prateleira. `/ano` abre o ano atual. |
+| `/diario` | Diário do mês, dia a dia (rodada de 09/11). Fora do `/m` (decisão 77). |
 | `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
-| `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. |
-| `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. `/tempo/agenda` ainda é a tela vazia do esqueleto: a agenda entra com a 2.1. |
+| `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/transferencias`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. `/dinheiro` abre `/dinheiro/contas` (decisão 74). |
+| `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. `/tempo/agenda` mostra a agenda do Google guardada (2.1); `/tempo` abre `/tempo/agenda` (decisão 74). |
 | `/metas`, `/metas/:id`, `/metas/areas`, `/listas/:id` | Metas, custos, listas finitas e marcos. |
 | `/salas` | Links desde a fase 1; resumo na fase 3; listas nativas também acessíveis aqui. |
-| `/ajustes` | Seções Integrações (inclui Clima), Meu Pluggy, OKX, Cotações, Claude (MCP), Horários (janela do dia, margem, sono), Pulseira, Aparência (Geral), Exportar e Sobre (inclui a demonstração do céu). |
+| `/ajustes`, `/ajustes/<seção>` | Índice de cartões por grupo; cada seção é uma subpágina (decisão 72): Integrações, Google Agenda, Meu Pluggy, OKX, Cotações, Last.fm, Importação de planilhas, Claude (MCP), Revisão agendada, Sugestão de categoria, IA (OpenAI), Horários, Lembretes, Pulseira, Aparência e reserva, Backup, Exportar e Sobre (inclui a demonstração do céu). |
+| `/comecar`, `/comecar/rotina` | Primeira experiência e carga de rotina por planilha (R-2). |
+| `/m/*` | Telas do celular pelo Tailscale Serve (2.6). |
 
-**Estado e consultas.** TanStack Query para dados do servidor; URL para mês, data e filtros; formulário local para edição não salva. Não copiar transações nem agenda para localStorage. Cache persistente de dados financeiros no navegador e fila offline ficam fora do MVP. Atalho de captura funciona com o TomorrowPath em foco; atalho global do Windows não é requisito.
+**Estado e consultas.** TanStack Query para dados do servidor; URL para mês, data e filtros; formulário local para edição não salva. Não copiar transações nem agenda para localStorage. Cache persistente de dados financeiros no navegador continua proibido. A fila offline existe só no celular e só para tarefa e marca de hábito (2.6). Atalho de captura funciona com o TomorrowPath em foco; o atalho global Ctrl+Alt+T vem do app desktop (`10-app-desktop-electron.md`).
 
 | Família de query keys | Invalidar quando |
 |---|---|
@@ -505,18 +508,18 @@ Edições financeiras confirmadas só aparecem como concluídas após resposta d
 
 | Controle | Decisão do TomorrowPath |
 |---|---|
-| Escuta e Host | Bind só `127.0.0.1:8792`; allowlist exata de Host/porta para app e dev; rejeitar fora antes de servir API ou SPA. Não confiar em `X-Forwarded-Host` no MVP. |
+| Escuta e Host | Bind só em `127.0.0.1`: 8792 para o PC e 8794 para a entrada do Tailscale Serve, com política própria (`04` §4.3 e §4.4); allowlist exata de Host/porta para app e dev; rejeitar fora antes de servir API ou SPA. Não confiar em `X-Forwarded-Host` no MVP. |
 | Mutação | Exigir `X-TomorrowPath: 1` e validar Origin/Referer presentes contra origens locais exatas; ausência permitida só para cliente local sem navegador, que ainda precisa do cabeçalho. GET de domínio não altera dados. Callback OAuth tem validação própria de state/PKCE/expiração. |
 | CORS | Nenhum middleware CORS. Frontend usa mesma origem/proxy; backend consulta salas. Não abrir LAN para facilitar testes. |
 | Conteúdo | CSP restritiva, fontes/scripts locais e proibição de framing; conteúdo externo é texto, sem HTML cru. Links das salas limitados às origens cadastradas. |
 | Segredos | `keyring` com backend Windows suportado [S5], namespace próprio. Refresh/access token não entram em SQLite, exportação, resposta ou log. Não usar fallback de texto se o cofre falhar. Backup exige reconectar em outro perfil Windows. |
 | Arquivos | Upload por seletor, nunca abrir caminho arbitrário recebido em JSON. Arquivo temporário com nome gerado e tamanho/páginas/tempo limitados; rejeitar caminhos UNC/dispositivos. Senha PDF só em memória durante leitura. Arquivo com OCR necessário fica como não suportado neste corte, sem serviço remoto. Decisão da WP 1.2, 26/10/2026: o upload fica como BLOB em `import_upload`, apagado ao confirmar ou descartar, em vez de arquivo temporário; motivo: atomicidade com o lote e nenhum arquivo solto no disco. |
 | Logs | Apenas códigos, duração, contagem e IDs internos de operação. Sem valor, descrição, conta bancária, título de evento, payload, senha ou token; também sanitizar exceções e validações. Redigir query string do callback para não registrar código OAuth. |
-| Integrações | Destinos fixos HTTPS no Google; salas com IP/porta/caminho permitidos, sem redirect, cookies ou encaminhamento de cabeçalho de mutação. Sem telemetria, Gmail, LLM remoto ou senha bancária. |
+| Integrações | Destinos fixos HTTPS no Google; salas com IP/porta/caminho permitidos, sem redirect, cookies ou encaminhamento de cabeçalho de mutação. Sem telemetria, Gmail ou senha bancária. LLM remoto só nos dois usos que o dono liga, ambos desligados por padrão: o Claude pelo MCP (ADR-12) e a sugestão de formato de planilha pela OpenAI (ADR-13). |
 | Backup e migração | `user_version` sequencial, backup consistente via API SQLite antes de reconstruir tabela [S6]. Validar integridade/FKs e versão na mesma migração; falha mantém banco anterior utilizável. Não copiar apenas `.db` aberto em WAL [S7]. Testar restauração. |
 | Limite da proteção | App pessoal sem login no MVP. SQLite e backups contêm informações pessoais em claro no disco; cofre protege segredos, não os lançamentos. Não promete isolamento contra processos maliciosos no mesmo perfil Windows. |
 
-F-41 muda a fronteira de acesso: Tailscale Serve é adiado à V1 (ADR-10). Antes de expor: revisar Host/origem do proxy, identidade autorizada, proteção contra cabeçalhos forjados e armazenamento offline. Não basta trocar bind para `0.0.0.0`.
+F-41 muda a fronteira de acesso. O ADR-10 adiava o Tailscale Serve à V1 e foi substituído: a base entrou na 1.11 e as telas do celular na 2.6, ainda sem conferência com o Tailscale real (`docs/orquestracao/pendencias-do-dono.md`, passo 3). O que vale antes de expor: revisar Host/origem do proxy, identidade autorizada, proteção contra cabeçalhos forjados e armazenamento offline. Não basta trocar bind para `0.0.0.0`.
 
 ## 9. Testes e critérios obrigatórios
 
@@ -540,6 +543,8 @@ Aceite de cada fase exige cobertura de estados vazio/carregando/erro/desatualiza
 ## 10. Riscos, perguntas abertas e fontes
 
 ### Riscos e próximos passos
+
+Tabela de 24/10/2026, mantida como registro. Em 23/11/2026 já estão resolvidas no código as linhas do resumo de sala (S-1, S-2 e 3.5), da PWA e do acesso externo (1.11 e 2.6) e da expansão de recorrências (`python-dateutil`, 2.1). O que segue em aberto está em `06-decisoes-pendentes.md` e em `docs/orquestracao/pendencias-do-dono.md`.
 
 | Questão | Decisão até esclarecer / impacto |
 |---|---|

@@ -106,3 +106,5 @@ da raiz).
 A revisão e a integração de 08/11/2026 estão em
 [rodada de correções](orquestracao/rodada-2026-11-08.md), com prioridade, dificuldade e tipo de cada item;
 o [plano de orquestração](superpowers/plans/2026-11-08-pendencias-e-integracao.md) registra responsáveis, esforço e critérios.
+
+A rodada em curso, de 23/11/2026, trata do que anda sem o dono: [plano da rodada](superpowers/plans/2026-11-23-pendencias-sem-o-dono.md).

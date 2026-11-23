@@ -38,6 +38,20 @@ tudo isto nasce desligado. Os fatos do `claude -p`, do Agendador e dos limites e
 7. **Ligar é do dono.** `mcp_enabled` e `review_config.enabled` vêm desligados, com revisão otimista. A tela
    avisa que o que o Claude usa vai para a Anthropic e pede para conferir que o treino está desligado.
 
+## Estado em 23/11/2026
+
+A decisão continua valendo. A implementação andou em dois pontos que o texto acima não cobre:
+
+- **Ferramentas de proposta (X-4).** Além das 13 de leitura, o servidor tem `propor_tarefa`,
+  `propor_partes_da_meta` e `propor_categoria`. Elas não gravam no banco, que continua aberto só para leitura:
+  a proposta vira um arquivo na caixa de entrada e só é aplicada pelo toque do dono no app. Pedem aprovação a
+  cada chamada e são recusadas na execução agendada. Era a alternativa "ferramentas MCP que escrevem", deixada
+  para depois.
+- **Agenda do Google no MCP (G-2).** A `agenda_da_semana` passou a trazer os eventos guardados, sem título
+  (decisão 68 de `06`).
+
+A primeira execução real segue pendente.
+
 ## Consequências
 
 - Uma revisão que falha deixa só um código (`login`, `limite`, `indisponivel`, `timeout`), nunca o texto bruto do

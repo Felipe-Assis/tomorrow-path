@@ -40,6 +40,12 @@ que a execução mudou em relação ao desenho acima:
 - **O que não sai:** sono, passos, humor, Pluggy e Last.fm ficam fora das fichas e das ferramentas (5.4), e o
   snapshot de `tools/list` trava a lista.
 
+**Estado em 23/11/2026 (WP D-5b).** O que as seções 5.3 e 7 tratam como "depois" já está no código: as três
+ferramentas de proposta (X-4), com as regras de 5.3, e o rascunho por fatura importada (X-5). O servidor tem hoje
+16 ferramentas, 13 de leitura e 3 de proposta. A `agenda_da_semana` devolve os eventos do Google guardados sem
+título (G-2, decisão 68 de `06`). A primeira execução real da revisão agendada continua pendente
+(`docs/orquestracao/pendencias-do-dono.md`, passo 11), e o plano B por créditos de API segue sem código.
+
 ## Resumo
 
 - **O app não usa o MCP; ele oferece o MCP.** Quem usa é o Claude, que consulta o TomorrowPath.
@@ -603,9 +609,9 @@ Os prompts agendados (`automacao/revisao-semanal.md` e `automacao/revisao-mensal
 texto de `revisao_da_semana` e `revisao_do_mes`, para o resultado sob demanda e o agendado saírem
 iguais (I).
 
-### 5.3 Escrita só de rascunho (depois)
+### 5.3 Escrita só de rascunho (entregue no X-4)
 
-Só quando a leitura estiver em uso e o dono pedir. Regras (I):
+O desenho previa esperar a leitura estar em uso; as três ferramentas entraram no X-4, com estas regras (I):
 
 - A ferramenta grava uma **proposta** na caixa de entrada (arquivo, como o rascunho da seção 3.3),
   nunca no banco. O banco continua aberto só para leitura no servidor MCP, sem exceção.

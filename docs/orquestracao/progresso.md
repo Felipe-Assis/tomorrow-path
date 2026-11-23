@@ -4,15 +4,17 @@ Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-impleme
 
 Em 19/11, a [auditoria do hub e das salas](../reviews/2026-11-19-integracao.md) verificou a importação com IA, o contrato dos dois produtores e os fluxos de saldo e importação. A [revalidação](../reviews/2026-11-19-revalidacao.md) ampliou a avaliação para seis layouts, testou a classificação e consultou as duas salas por HTTP real.
 
+Rodada atual: [pendências que andam sem o dono, de 23/11](../superpowers/plans/2026-11-23-pendencias-sem-o-dono.md), WPs N-1 a N-6. Em 23/11 só a N-1 está no `main` (`a053a21`); o estado de cada uma está na tabela do fim desta página.
+
 Segunda onda de 09/11: [Diário e Caminho](../superpowers/specs/2026-11-09-diario-e-caminho-design.md), WPs W-1 a W-5 (Opus e Sonnet na execução; Sol e Terra na revisão).
 
-Rodada atual: [auditoria, correções e "diário visual" de 09/11](../superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md) (decisões 70 a 74). Os WPs são K-1 a K-4 (correções de dinheiro, jobs, telas e atualização), U-1 a U-5 (ação com ícone, primeira experiência, Ajustes em subpáginas, datas e entrada em camadas), J-1 a J-3 ("Cabe?", "R$ X por dia", cinco maiores compras) e D-4 (docs). Os resultados ficam no CHANGELOG.
+Rodada de 09/11: [auditoria, correções e "diário visual"](../superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md) (decisões 70 a 74). Os WPs são K-1 a K-4 (correções de dinheiro, jobs, telas e atualização), U-1 a U-5 (ação com ícone, primeira experiência, Ajustes em subpáginas, datas e entrada em camadas), J-1 a J-3 ("Cabe?", "R$ X por dia", cinco maiores compras) e D-4 (docs). Os resultados ficam no CHANGELOG.
 
-Rodada anterior: [correções e integração de 08/11](rodada-2026-11-08.md). A-1, B-1, I-2b e as correções UI foram integradas e revisadas; as worktrees encerradas foram removidas. Verificações finais aprovadas, incluindo os projetos E2E completos após corrigir isolamento dos testes; aceites externos permanecem documentados.
+Rodada de 08/11: [correções e integração](rodada-2026-11-08.md). A-1, B-1, I-2b e as correções UI foram integradas e revisadas; as worktrees encerradas foram removidas. Verificações finais aprovadas, incluindo os projetos E2E completos após corrigir isolamento dos testes; aceites externos permanecem documentados.
 
-**68 de 77 WPs integrados.** A 1.11, a 2.1, a 2.6, a V-2 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais. Entre os outros nove há leitores/perfis dependentes de amostras, quatro marcos de release dependentes de aceite e uso real, e widget/bot ainda adiados por escopo (ver `pendencias-do-dono.md`).
+**68 de 77 WPs do plano original integrados** (contagem conferida em 23/11; as rodadas de 02/11 em diante têm tabelas e documentos próprios). A 1.11, a 2.1, a 2.6, a V-2 e o X-6 entraram antecipados, sem o Tailscale e a conta Google reais. Entre os outros nove há leitores/perfis dependentes de amostras, quatro marcos de release dependentes de aceite e uso real, e widget/bot ainda adiados por escopo (ver `pendencias-do-dono.md`).
 
-Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`.
+Política de modelos desde 28/10/2026 (`docs/superpowers/specs/2026-10-27-orquestracao-restante-design.md` §3): Opus 5.5 nas telas; Sonnet 5.5 no código objetivo; Codex Sol 6.1 high no código com risco (dinheiro, segredo, segurança); revisão sempre por outro modelo (Sol 6.1 ou Astra 6; segurança Astra high; tela Opus medium); Terra 6.1 ou o orquestrador no mecânico; Sonnet escreve docs e Haiku revisa a linguagem. Fable fora. Plano: `docs/superpowers/plans/2026-10-28-orquestracao-restante.md`. Essa política valeu até as rodadas de novembro; a de 23/11 tem a sua, no plano da rodada.
 
 | WP | Fase | O quê | Implementou | Revisou | Estado |
 |---|---|---|---|---|---|
@@ -107,7 +109,7 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | R-1 | 1 | Carga de rotina por planilha (backend) | Sonnet; correção Sonnet high | Terra (3 médios corrigidos) | integrado (migração 42) |
 | F-1 | 1 | Tela da fatura, parcelas, estorno e IOF | Opus; correção Opus xhigh | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
 | I-2 | 2 | Tela de importação genérica (fase 1, sem IA) | Opus; correção Opus xhigh | Sol + Opus (2 altos, 7 médios corrigidos) | integrado; a parte de IA vira I-2b |
-| I-3 | 2 | PDF de banco sem leitor, com IA | — | — | adiada para a próxima rodada (depende da A-1 e de um banco que só exporte PDF) |
+| I-3 | 2 | PDF de banco sem leitor, com IA | — | — | adiada, sem rodada marcada (a A-1 já entrou; falta um banco que só exporte PDF e não tenha leitor) |
 | R-2 | 2 | Tela de carga inicial e "Começar" | Opus; correção Opus high | Opus (1 médio corrigido) | integrado |
 | F-2 | 2 | Transferências entre contas | Opus; correção Opus high | Sol + Opus (2 altos, 5 médios corrigidos) | integrado |
 | G-1 | 2 | Áreas da vida | Opus | Opus (aprovado, 5 baixos) | integrado |
@@ -119,3 +121,16 @@ Spec: `docs/superpowers/specs/2026-11-02-importacao-ia-e-coerencia-design.md`.
 | FX-1 | 3 | Pendências de tela da rodada | Opus | Opus (aprovado, 4 baixos) | integrado |
 | FX-2 | 3 | Teste instável e fila do celular | Sonnet; correção Sonnet high | Terra (1 alto, 1 médio corrigidos) | integrado |
 | D-3 | 3 | Docs atualizados | Sonnet | Haiku (linguagem) + orquestrador (conteúdo) | integrado |
+
+## Rodada de 23/11/2026
+
+Plano: `docs/superpowers/plans/2026-11-23-pendencias-sem-o-dono.md`. Nenhum destes pacotes depende do dono.
+
+| WP | Onda | O quê | Estado |
+|---|---|---|---|
+| N-1 | 1 | Histórico do Começar e maiores compras do mês com estornos | integrado em 23/11 (`a053a21`) |
+| N-2 | 1 | Ajustes de tela: captura, Começar, Diário, aviso do Google, limites, Contas e Categorias | ainda não entrou no `main` |
+| N-3 | 1 | Relógio único no backend e privacidade das fixtures XLSX e PDF | ainda não entrou no `main` |
+| N-4 | 2 | Prioridade e faixa de valor na tela de Regras | ainda não entrou; vem depois da onda 1 |
+| N-5 | 2 | IPVA e IPTU como modelos de conta fixa; tipo próprio para airdrop da OKX | ainda não entrou; vem depois da onda 1 |
+| N-6 | 2 | "Cabe" da próxima semana | ainda não entrou; vem depois da onda 1 |

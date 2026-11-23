@@ -81,9 +81,10 @@ Detalhes que valem para todas as etapas:
 | Celular | sem rolagem horizontal (`scrollWidth ≤ clientWidth`); todo elemento interativo visível com caixa ≥ 44 × 44 px |
 | Movimento | `reducedMotion: 'reduce'` por padrão; animação é testada em teste próprio |
 | Espera | sempre por estado (`expect(...).toBeVisible()`, resposta da rota). Nunca `waitForTimeout` |
+| Concorrência | 2 workers por padrão; `TOMORROW_PATH_E2E_WORKERS` troca o número (por exemplo `1` numa máquina ocupada). Os cenários são os mesmos |
 | Repetição | `retries: 0`. Teste que falha e depois passa é instável: vira achado, não aprovação |
 | Offline | `context.setOffline(true)` só nos testes da fila offline (2.6), no projeto `celular` |
-| Artefatos | trace e captura só em falha, em `frontend/test-results/` (o 0.1 acrescenta `test-results/` e `playwright-report/` ao `.gitignore`). Só dados sintéticos aparecem neles |
+| Artefatos | trace e captura só em falha, em `frontend/test-results/` ou na pasta de `PLAYWRIGHT_OUTPUT_DIR`, quando definida (o 0.1 acrescenta `test-results/` e `playwright-report/` ao `.gitignore`). Só dados sintéticos aparecem neles |
 
 Fluxos de ponta a ponta que cada release exige estão no WP de release do `05`. O gate roda todos os
 e2e existentes, não só os do WP.
@@ -101,6 +102,12 @@ lista.
 | Número de cartão | as mesmas | 13 a 19 dígitos seguidos (espaço e hífen permitidos) que passam no Luhn, exceto sequência de um único dígito repetido (ex.: UID `000…0`). Cartão em fixture aparece mascarado (`**** 1234`) |
 | E-mail | as mesmas | domínio fora de `example.com`, `example.org`, `example.net` e dos TLDs reservados `.test`, `.example` e `.invalid` (RFC 2606), além de `exemplo.*` |
 | Origem | cada pasta de fixture | tem `README.md` com origem, data e o que foi trocado |
+
+**Estado em 23/11/2026.** O teste que está no gate cobre a base: CPF, cartão, e-mail e README de origem, nos
+arquivos de texto das pastas de fixture (`.txt`, `.csv`, `.json`, `.md`, `.xml`, `.ofx`, `.qfx`), mais um teste
+do PDF sintético da fatura Inter. A lista de termos proibidos e a leitura de XLSX e dos demais PDFs ainda não
+existem: a 0.2 segue bloqueada, e essa parte está no pacote N-3 da rodada de 23/11, que ainda não entrou. Até lá,
+a linha "Termos proibidos" da tabela acima é plano.
 
 Quem cria o quê:
 
@@ -171,7 +178,8 @@ Tudo verde.
 
 ## 7. Como o verificador trabalha
 
-O verificador é o Codex `gpt-6-astra` high (política de modelos), num WP que não implementou.
+O verificador é de outro modelo que o implementador, num WP que não implementou (na política original, o Codex
+`gpt-6-astra` high; cada rodada registra a sua no plano).
 Somente leitura sobre o código: não altera arquivo versionado, não faz commit, não cria tag.
 
 1. Na worktree do spec: `git rev-parse HEAD` igual ao sha do spec e `git status --porcelain` vazio.

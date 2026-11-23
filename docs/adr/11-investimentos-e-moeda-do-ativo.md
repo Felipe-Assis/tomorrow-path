@@ -131,6 +131,8 @@ Registro dos desvios dos relatórios da V1 e da B3 anual, para ficarem rastreáv
 6. **Guardado sem movimento (1.16).** Na tela Investimentos, uma conta sem movimento elegível até a data mostra
    guardado e rendeu nulos, com o motivo `sem_movimentacao`. O endpoint `GET /investments/summary` ainda
    devolve zero nesse caso. Os dois precisam ser alinhados (item 47 de `docs/plan/06-decisoes-pendentes.md`).
+   **Estado em 23/11/2026:** alinhados desde 29/10; a regra passou para o resumo e vale para a API, o MCP e o
+   fechamento (decisão 61 de `06`). O item 5 (airdrop) segue como está, à espera do pacote N-5.
 
 O ADR-11 continua valendo nos itens 1 a 12.
 

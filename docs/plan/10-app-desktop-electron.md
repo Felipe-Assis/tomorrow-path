@@ -116,3 +116,8 @@ Atualização de 08/11/2026: o Electron do checkout atual passou no smoke com ba
 externa bloqueada. Ctrl+Alt+T com a Calculadora em primeiro plano abriu a captura e gravou uma única tarefa;
 as portas ficaram livres ao sair. O aviso foi disparado com a janela escondida, mas o banner e seu clique
 continuam sem comprovação visual. Evidência e limites em `docs/reviews/2026-11-08-desktop-smoke.md`.
+
+Atualização de 20/11/2026: a versão 0.2.0 empacota o hub e as duas salas num instalador só, com escolha dos
+produtos e um atalho para cada um. O pacote portátil e a extração do instalador foram verificados; a atualização
+por cima e a desinstalação registradas no Windows ainda pedem uma conta descartável para fechar o aceite. Registro
+em `docs/reviews/2026-11-20-instalador-familia.md`.

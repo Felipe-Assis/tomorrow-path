@@ -19,6 +19,19 @@ Usar Host/origem permitidos, `X-TomorrowPath: 1` nas mutações, sem CORS e sem 
 
 O servidor precisa estar aberto para sincronizar. Reinício interrompe jobs; nova tentativa deve ser idempotente. Há um banco próprio e nenhuma instalação obrigatória de Docker, broker ou serviço Windows. Acesso de celular exige revisão de segurança na V1.
 
+## Estado em 23/11/2026
+
+A decisão vale como está. A implementação foi além dela em três pontos:
+
+- **Duas entradas, ambas em `127.0.0.1`.** Além da 8792, o mesmo processo escuta na 8794, que recebe só o
+  Tailscale Serve e tem política própria. O celular entrou no MVP, com revisão de segurança na 1.11 e na 2.6
+  (o ADR-10 foi substituído).
+- **App desktop com Electron.** Por escolha do dono (30/10/2026), existe uma casca Electron em `desktop/` que
+  sobe este mesmo servidor como processo filho (`docs/plan/10-app-desktop-electron.md`). O Electron tinha sido
+  descartado abaixo por falta de requisito; o servidor e o banco não mudaram.
+- **Revisão agendada fora do app.** O app continua sem rodar jobs quando está fechado, mas o Agendador do
+  Windows pode chamar o script da revisão agendada (ADR-12).
+
 ## Alternativas descartadas
 
 Node-only perderia a base de reuso já escolhida. Electron/Tauri acrescentariam empacotamento sem requisito. Celery/Redis e processos de worker separados aumentariam operação sem demanda concreta.

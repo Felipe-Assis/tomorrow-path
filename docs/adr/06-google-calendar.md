@@ -3,7 +3,7 @@
 Google continua dono dos eventos; o TomorrowPath mantém apenas um cache para os rituais.
 OAuth desktop e sincronização incremental não concedem autorização para escrever na agenda.
 
-**Registro:** 24/10/2026. **Status:** diretriz do brief; estratégia de cache **ainda proposta**: a implementação (WP 2.1) não rodou, porque depende do passo P-G do dono. **Requisito:** F-20.
+**Registro:** 24/10/2026. **Status:** diretriz do brief; estratégia de cache implementada com API simulada (WP 2.1; veja "Situação em 29/10/2026" e "Estado em 23/11/2026"). Falta conferir na conta real do dono. **Requisito:** F-20.
 
 ## Contexto
 
@@ -33,6 +33,18 @@ Os dois dados do cliente e o refresh token ficam no cofre `tomorrowpath`; o acce
 **Ainda falta confirmação na conta real.** O dono precisa criar o projeto, conectar e conferir os
 escopos concedidos, o callback efêmero e os eventos/recorrências. Este ADR permanece proposto até
 essa conferência; testes simulados não comprovam o consentimento do Google na conta do dono.
+
+## Estado em 23/11/2026
+
+Nada mudou na leitura da agenda desde 29/10, e a conta real continua por conectar. Duas funções opcionais
+pedem escopos próprios, cada uma com consentimento separado e só quando o dono liga:
+
+- **Blocos de tempo (V-2):** `calendar.app.created`, para escrever só na agenda que o próprio app cria. É a
+  F-42 que este ADR deixava para a V1.
+- **Google Tasks (X-6):** `tasks.readonly`, para importar as tarefas abertas a pedido.
+
+Desde a G-2, a agenda guardada também entra no "Cabe" das metas e no MCP, sem título do evento (decisão 68 de
+`docs/plan/06-decisoes-pendentes.md`).
 
 ## Alternativas descartadas
 

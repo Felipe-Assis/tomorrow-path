@@ -41,6 +41,11 @@ As duas salas publicam `GET /api/hub/summary` na v1 e o hub lê só essa rota. A
 Em 19/11/2026, os três servidores rodaram juntos no loopback com bancos sintéticos. O hub atualizou
 os dois resumos e conservou os dados e a data do Gaming Room quando essa sala foi encerrada.
 
+**Estado em 23/11/2026.** O contrato e o cliente seguem como descritos. Mudou a frase "não abrir processos de
+sala": o servidor do hub continua sem abrir sala nenhuma, mas o app desktop 0.2.0 instala as três e a casca
+Electron inicia o servidor de cada sala sob demanda, quando a pessoa abre a sala (`desktop/README.md`). O push
+do `GET /api/hub/summary` nos repositórios das salas continua na lista de pendências do dono.
+
 ## Alternativas descartadas
 
 Leitura direta de SQLite acopla o hub ao schema e amplia acesso a dados privados. Iframe mistura navegação e segurança. Buscar múltiplos endpoints para preencher um campo ausente viola o contrato mínimo. CORS amplo não é necessário para o backend consultar o loopback.

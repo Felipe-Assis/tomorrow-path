@@ -1,6 +1,6 @@
 # 06 — Decisões do dono
 
-Atualizado em 25/10/2026 com as respostas do dono à lista da revisão final; revisto em 02/11/2026 (WP D-3) com as decisões da execução e da rodada de 02/11, e em 09/11/2026 (WP D-4) com a lista do que segue em aberto. "Decidido" vale como
+Atualizado em 25/10/2026 com as respostas do dono à lista da revisão final; revisto em 02/11/2026 (WP D-3) com as decisões da execução e da rodada de 02/11, em 09/11/2026 (WP D-4) com a lista do que segue em aberto, e em 23/11/2026 (WP D-5b) com essa lista conferida contra o código. "Decidido" vale como
 requisito; "em estudo" está numa pesquisa da iteração 4.
 
 ## Respostas e decisões
@@ -156,17 +156,20 @@ Sem decisão do dono. Cada uma tem dono no WP que a toca.
   CSV e XLSX entram por Mês › Importação e leva ao mês atual.
 - Resolvido: Ajustes › Meu Pluggy abre a revisão no mês da importação, em Mês › Importação.
 - Resolvido: estornos ligados acompanham a categoria da compra; mês fechado impede a mudança (decisão 60).
-- Regra de categoria com prioridade 0 em conflito exige ajuste manual da regra anterior (1.7).
+- Regra de categoria com prioridade 0 em conflito exige ajuste manual da regra anterior (1.7). A tela de Regras
+  ainda não deixa mudar a prioridade; isso está no pacote N-4 da rodada de 23/11, que ainda não entrou.
 - ~~Ajustes aponta B3, Inter e OKX para `/dinheiro/importar` sem escolher o tipo (1.10).~~ Resolvido na I-2: os
   links abrem `?origem=b3`, `?origem=drivewealth` e `?origem=okx`.
 - Renda fixa da B3 só guarda a soma por emissor, indexador e vencimento. O lote individual não é guardado
   (1.14).
-- O leitor da OKX não separa airdrop de staking em tipo próprio (1.16).
+- O leitor da OKX não separa airdrop de staking em tipo próprio (1.16). Está no pacote N-5 da rodada de 23/11,
+  que ainda não entrou.
 
 ## Ainda em aberto, menores
 
-Revisto em 09/11/2026. Só ficam as perguntas que ninguém respondeu e que nenhuma tela decidiu na prática.
-Nenhuma bloqueia código.
+Revisto em 09/11/2026 e em 23/11/2026. Só ficam as perguntas que ninguém respondeu e que nenhuma tela decidiu na
+prática. Nenhuma bloqueia código. O que anda sem resposta do dono está no plano da rodada de 23/11
+(`docs/superpowers/plans/2026-11-23-pendencias-sem-o-dono.md`).
 
 - **Banco de ideias** (`docs/brainstorm/01-banco-de-ideias.md`, §20), cinco perguntas:
   - 1: três tarefas em destaque por dia, ou um limite por horas.
@@ -177,16 +180,16 @@ Nenhuma bloqueia código.
 - **Finanças no Brasil** (`docs/research/08-financas-no-brasil-e-comportamento.md`, §7), quatro perguntas: adiantamento,
   PLR, 13º e férias; aluguel, reajuste e plano de saúde; conta conjunta ou despesa dividida; uso de Pix no crédito ou
   parcelamento de fatura. A primeira (estado e cidade) foi respondida pela decisão 4. O calendário de IPVA e IPTU
-  do Rio que a decisão 4 promete ainda não existe no código.
+  do Rio que a decisão 4 promete ainda não existe no código. O orquestrador decidiu em 23/11 que o app não inventa
+  data oficial: IPVA e IPTU entram como modelos prontos de conta fixa, com dia e valor informados pela pessoa
+  (pacote N-5, que ainda não entrou).
 - **IA e privacidade** (`docs/research/09-ia-e-privacidade.md`, §5.3), duas perguntas: se a outra pessoa da conta pode ter
   a própria conta do Claude e se há um e-mail só seu para uma organização do Console. Só importam se o plano B por
   créditos de API (decisão 35) for usado.
 - **Ano** (`docs/brainstorm/02b-visualizacoes-ano-e-situacionais.md`, §4, linha "O que fica para o dono"): o Relógio do ano e as "Doze coisas" do fim de
-  ano não têm decisão nem tela. A altura da colina ficou como a sobra do mês, e a volta aparece depois de um dia
+  ano não têm decisão nem tela, e ficaram fora da rodada de 23/11 até o dono responder. A altura da colina ficou como a sobra do mês, e a volta aparece depois de um dia
   inteiro sem abrir o app; as duas foram resolvidas na implementação.
-- **Interações** (`docs/brainstorm/03-interacoes.md`, §9), uma pergunta: o aviso com desfazer deve existir também no
-  celular para "marcar hábito"? A proposta é não.
-
 Já respondidas e fora da lista: visualizações do mês (`02a-…` §7, decisões 42, 40 e 41), arrastar tarefa e atalhos de
-`03-interacoes` §9 (decisões 8 e 9), e no banco de ideias a 5 (decisão 40), a 7 (decisões 37 e 52), a 8 (atalho global
+`03-interacoes` §9 (decisões 8 e 9), o desfazer de hábito no celular (a tela `/m` ganhou o botão "Desfazer marcação"
+no próprio hábito em 19/11, commit `74a5a00`, sem aviso temporário), e no banco de ideias a 5 (decisão 40), a 7 (decisões 37 e 52), a 8 (atalho global
 Ctrl+Alt+T, entregue) e a 9 (decisão 64).

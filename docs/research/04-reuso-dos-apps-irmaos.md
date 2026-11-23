@@ -251,7 +251,7 @@ Fontes desta comparação: `RR/frontend/src/styles/tokens.css:11`, `RR/frontend/
 
 ### Contrato de sala proposto
 
-**Proposta, ainda não implementada:** cada sala oferecer `GET /api/hub/summary?year=2026` e, no RR, seleção explícita de leitor. Um JSON pequeno deve conter:
+**Proposta, ainda não implementada** (nota de 23/11/2026: implementada depois, nos WPs S-1 e S-2; o contrato congelado está em `docs/contracts/`)**:** cada sala oferecer `GET /api/hub/summary?year=2026` e, no RR, seleção explícita de leitor. Um JSON pequeno deve conter:
 
 | Campo/conceito | Decisão proposta |
 |---|---|
