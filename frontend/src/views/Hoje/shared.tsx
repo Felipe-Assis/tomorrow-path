@@ -57,7 +57,7 @@ export function eventBlocks(view: TodayView): LineBlock[] {
 }
 
 export function AgendaFoot({ view }: { view: TodayView }) {
-  if (!view.calendar_connected) return <ActionLink icon="i-tempo" to="/ajustes#google">Conectar o Google Agenda</ActionLink>;
+  if (!view.calendar_connected) return <ActionLink icon="i-tempo" to="/ajustes/google">Conectar o Google Agenda</ActionLink>;
   return (
     <details className="table-view">
       <summary>Agenda em lista</summary>

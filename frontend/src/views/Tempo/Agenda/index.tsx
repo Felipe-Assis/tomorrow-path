@@ -35,12 +35,12 @@ export default function Agenda() {
   }
   return <>
     <PageHeader kicker="Tempo" title="Agenda" />
-    <div className="agenda__controls"><label htmlFor="agenda-date">Data<input id="agenda-date" type="date" value={date} onChange={event => { if (event.target.value) setParams({ data: event.target.value }); }} /></label>{data?.connected && <><ButtonLink to="/ajustes#google">Ajustar o Google</ButtonLink><Button disabled={busy} onClick={() => void refresh()}>Buscar eventos agora</Button></>}</div>
+    <div className="agenda__controls"><label htmlFor="agenda-date">Data<input id="agenda-date" type="date" value={date} onChange={event => { if (event.target.value) setParams({ data: event.target.value }); }} /></label>{data?.connected && <><ButtonLink to="/ajustes/google">Ajustar o Google</ButtonLink><Button disabled={busy} onClick={() => void refresh()}>Buscar eventos agora</Button></>}</div>
     {!data && query.isPending && <p role="status">Carregando agenda…</p>}
     {query.isError && <ErrorState title="Não foi possível ler a agenda" onRetry={() => void query.refetch()}>Tente de novo para ler os eventos guardados neste PC.</ErrorState>}
     {error && <p role="alert">{error}</p>}
     {busy && <p role="status">Buscando eventos…</p>}
-    {data && !data.connected && <EmptyState art="01-hoje-dia-livre" title="Agenda sem conexão" action={{ label: "Conectar o Google Agenda", to: "/ajustes#google" }} />}
+    {data && !data.connected && <EmptyState art="01-hoje-dia-livre" title="Agenda sem conexão" action={{ label: "Conectar o Google Agenda", to: "/ajustes/google" }} />}
     {data?.connected && <div className="agenda">
       <GoogleFreshness status={data.status} last={data.last_success_at} code={data.last_error_code} issues={data.calendar_errors} />
       {!data.events.length && <EmptyState art="01-hoje-dia-livre" title="Nenhum evento neste dia" />}

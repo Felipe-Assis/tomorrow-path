@@ -121,7 +121,7 @@ export const grupos: { title: string; items: Secao[] }[] = [
 
 export const secoes = grupos.flatMap(group => group.items);
 
-/** Âncora antiga de /ajustes#... para o slug da subpágina; outras telas ainda usam esses links. */
+/** Âncora antiga de /ajustes#... para o slug da subpágina: links salvos e o retorno do OAuth ainda chegam assim. */
 export function sectionForHash(hash: string): string | undefined {
   const id = decodeURIComponent(hash.replace(/^#/, ""));
   if (!id) return undefined;

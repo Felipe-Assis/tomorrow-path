@@ -235,7 +235,7 @@ test("Hoje sem agenda conectada funciona só com as tarefas", async ({ page, req
   expect(created.status()).toBe(201);
   await page.goto("/hoje");
   const main = page.locator("main");
-  await expect(main.getByRole("link", { name: "Conectar o Google Agenda" })).toHaveAttribute("href", "/ajustes#google");
+  await expect(main.getByRole("link", { name: "Conectar o Google Agenda" })).toHaveAttribute("href", "/ajustes/google");
   const row = main.getByRole("button", { name: new RegExp(title) });
   await expect(row).toHaveAttribute("aria-pressed", "false");
   await row.click();

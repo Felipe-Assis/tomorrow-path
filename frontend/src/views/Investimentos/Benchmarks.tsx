@@ -48,7 +48,7 @@ export default function Benchmarks({ open }: { open: (body: ReactNode) => void }
         <p className="investments__source">O mesmo dinheiro, entrando e saindo nas mesmas datas{data.cash_flows_since ? `, desde ${fullDate(data.cash_flows_since)}` : ""}. Banco Central.{data.cdi_cents != null && data.cdi_as_of && <> CDI até {day(data.cdi_as_of, data.end)}.</>}{data.ipca_cents != null && data.ipca_as_of && <> IPCA até {month(data.ipca_as_of)}.</>}</p>
         {data.estimated && <p className="ajustes__state"><Icon name="i-erro" />Não foi possível atualizar. Mostrando os últimos dados, com as datas.</p>}
       </>}
-      {(data.cdi_cents == null || data.ipca_cents == null) && <ButtonLink to="/ajustes#cotacoes">Ver as cotações</ButtonLink>}
+      {(data.cdi_cents == null || data.ipca_cents == null) && <ButtonLink to="/ajustes/cotacoes">Ver as cotações</ButtonLink>}
       {(hasValue || data.time_weighted_pct != null) && <Button onClick={() => open(<Percentage data={data} />)}>Ver o percentual ponderado pelo tempo</Button>}
     </>}
   </section>;

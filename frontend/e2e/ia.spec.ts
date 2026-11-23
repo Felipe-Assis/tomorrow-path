@@ -287,7 +287,7 @@ test("mapeamento: IA desligada não oferece envio e aponta para Ajustes", async 
   await routeAI(page, state);
   const { mapping } = await openMapping(page, info);
   await expect(mapping.getByText("A IA está desligada.")).toBeVisible();
-  await expect(mapping.getByRole("link", { name: "Ajustes › IA" })).toHaveAttribute("href", "/ajustes#ia");
+  await expect(mapping.getByRole("link", { name: "Ajustes › IA" })).toHaveAttribute("href", "/ajustes/ia");
   await expect(mapping.getByRole("button", { name: "Pedir sugestão à IA" })).toHaveCount(0);
   expect(state.previews).toHaveLength(0);
 });

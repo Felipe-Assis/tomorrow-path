@@ -38,6 +38,8 @@ test("três interruptores desligados, cada um com a sua hora, e a ilustração d
   expect(html.match(/aria-pressed="false"/g)).toHaveLength(3);
   expect(html.match(/type="time"/g)).toHaveLength(3);
   for (const name of ["Encerrar o dia", "Revisar a semana", "Fechar o mês"]) expect(html).toContain(name);
+  // O backend só avisa do mês nos dias 1 a 3 (app/services/reminders.py).
+  expect(html).toContain("Dias 1 a 3, depois da hora");
   expect(html).toContain('src="/ilustracoes/12-lanterna.png"');
   expect(html).toContain('alt=""');
   expect(html).toContain("programa do Windows");

@@ -165,7 +165,7 @@ export function SkyToday({ sky, weather }: { sky: LiveSky; weather: Weather | un
       </ul>
       <p className="live-sky__about">
         Calculado neste aparelho para o Rio de Janeiro, sem internet. {source ? `O tempo é buscado só com a cidade. ${source}.` : "Sem previsão do tempo, o céu segue só a hora."}{" "}
-        Para ver o céu em outra hora, use a <Link to="/ajustes#sobre">demonstração em Ajustes › Sobre</Link>.
+        Para ver o céu em outra hora, use a <Link to="/ajustes/sobre">demonstração em Ajustes › Sobre</Link>.
       </p>
     </details>
   );

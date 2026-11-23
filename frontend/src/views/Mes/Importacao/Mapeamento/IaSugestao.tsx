@@ -35,7 +35,7 @@ export default function IaSugestao({ inspection, disabled, onSuggested, focusAft
   const ai = settings.data;
   const prepared = sampleFor(inspection);
   if (!ai.enabled || !ai.key_present) {
-    return <p className="money-note mapping__ai-note">{ai.key_present ? "A IA está desligada." : "A IA não tem chave."} Para pedir uma sugestão de colunas, ligue em <Link to="/ajustes#ia">Ajustes › IA</Link>.</p>;
+    return <p className="money-note mapping__ai-note">{ai.key_present ? "A IA está desligada." : "A IA não tem chave."} Para pedir uma sugestão de colunas, ligue em <Link to="/ajustes/ia">Ajustes › IA</Link>.</p>;
   }
   if (!prepared.ok) return <p className="money-note mapping__ai-note">{prepared.reason}</p>;
   return <div className="mapping__ai">

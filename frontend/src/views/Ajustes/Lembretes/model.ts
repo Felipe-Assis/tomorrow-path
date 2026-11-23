@@ -6,7 +6,7 @@ export type ReminderKey = "dia" | "semana" | "mes";
 export const reminders: { key: ReminderKey; name: string; when: string }[] = [
   { key: "dia", name: "Encerrar o dia", when: "Todo dia, depois da hora" },
   { key: "semana", name: "Revisar a semana", when: "Domingo, depois da hora" },
-  { key: "mes", name: "Fechar o mês", when: "Do dia 1 em diante, depois da hora" },
+  { key: "mes", name: "Fechar o mês", when: "Dias 1 a 3, depois da hora" },
 ];
 
 export const fields = {

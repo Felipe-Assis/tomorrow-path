@@ -102,7 +102,7 @@ export default function Investimentos() {
         <section aria-labelledby="sources-title" className="investments__sources"><h2 id="sources-title">De onde vêm os números</h2>
           {sourceList.map(line => <p key={line}>{line}</p>)}
           {settings.data?.integrations.filter(i => ["b3", "okx"].includes(i.name)).map(i => <p className="investments__source" key={i.name}>{i.name.toUpperCase()} · {i.last_success_at ? `última importação em ${day(i.last_success_at, data.summary.as_of)} às ${new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(i.last_success_at))}` : "nenhuma importação registrada"}{["erro", "atrasada", "precisa_entrar"].includes(i.status) && <span> · <Icon name="i-erro" />Leitura desatualizada</span>}</p>)}
-          <ButtonLink to="/ajustes#integracoes">Ver as integrações</ButtonLink>
+          <ButtonLink to="/ajustes/integracoes">Ver as integrações</ButtonLink>
           <p className="investments__source">Valores antes do imposto.</p>
         </section>
       </div>

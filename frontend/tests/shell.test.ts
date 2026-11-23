@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
@@ -197,4 +199,29 @@ test("lista pertence a Salas na navegação", () => {
   const html = render("/listas/1");
   expect(html).toMatch(/aria-current="page"[^>]*href="\/salas"/);
   expect(html).not.toMatch(/aria-current="page"[^>]*href="\/metas"/);
+});
+
+const src = path.resolve(import.meta.dirname, "../src");
+const fontes = () => readdirSync(src, { recursive: true, encoding: "utf8" })
+  .filter(file => /\.tsx?$/.test(file))
+  .map(file => ({ file, text: readFileSync(path.join(src, file), "utf8") }));
+
+test("os links das telas apontam para a subpágina de Ajustes, não para a âncora antiga", () => {
+  // O redirecionamento de /ajustes#... continua para links salvos; o código não depende mais dele.
+  const antigos = fontes().flatMap(({ file, text }) => [...text.matchAll(/["'`]\/ajustes#[\w-]+/g)].map(match => `${file}: ${match[0]}`));
+  expect(antigos).toEqual([]);
+  expect(sectionForHash("#horarios")).toBe("horarios");
+});
+
+test("as rotas do MVP abrem telas reais, sem os estados vazios provisórios", () => {
+  const routes = readFileSync(path.join(src, "app/routes.tsx"), "utf8");
+  expect(routes).not.toContain("OFX, CSV ou PDF do banco");
+  expect(routes).not.toContain("quando forem ligados em Ajustes");
+  expect(routes).not.toContain("PlaceholderView");
+  // Hoje, Encerramento, Semana, Mês e Investimentos têm testes próprios acima e no e2e.
+  for (const pattern of mvpPaths.slice(mvpPaths.indexOf("/dinheiro/contas"))) {
+    const html = render(pattern.replace(":month", "2026-10").replace(":id", "7"));
+    expect(html, pattern).not.toContain("Página não encontrada");
+    expect(html.match(/<h1[\s>]/g), pattern).toHaveLength(1);
+  }
 });

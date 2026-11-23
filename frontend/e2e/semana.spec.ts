@@ -454,7 +454,7 @@ test("em tela grande abre nas janelas, com as faixas a um toque", async ({ page 
 test("sem a agenda do Google, oferece conectar", async ({ page }, info) => {
   await mockWeek(page, { ...WEEK, sheet: { ...WEEK.sheet, calendar_connected: false, sunday_without_agenda: false } });
   await page.goto("/semana");
-  await expect(page.getByRole("link", { name: "Conectar o Google Agenda" })).toHaveAttribute("href", "/ajustes#google");
+  await expect(page.getByRole("link", { name: "Conectar o Google Agenda" })).toHaveAttribute("href", "/ajustes/google");
   await expect(page.locator(".headline__sub")).not.toContainText("domingo");
   await audit(page, info, "sem-agenda");
 });

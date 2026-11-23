@@ -150,7 +150,7 @@ export default function Metas() {
     next = {
       title: "Faltam os horários do dia",
       meta: "Com a janela de cada dia em Ajustes, a conta compara as horas pedidas com as livres.",
-      actions: <ButtonLink variant="primary" to="/ajustes#horarios">Abrir os horários</ButtonLink>,
+      actions: <ButtonLink variant="primary" to="/ajustes/horarios">Abrir os horários</ButtonLink>,
     };
   } else if (noHours) {
     next = {

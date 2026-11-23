@@ -280,7 +280,7 @@ for (const closeEvent of ["normal", "adiado"] as const) {
     // Sem Ajustes › Horários a conta do tempo fica em aberto e a tela diz o que falta (2.3, 2.11).
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ainda não dá para dizer se as metas cabem.");
     await expect(page.getByRole("heading", { name: "Faltam os horários do dia" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Abrir os horários" })).toHaveAttribute("href", "/ajustes#horarios");
+    await expect(page.getByRole("link", { name: "Abrir os horários" })).toHaveAttribute("href", "/ajustes/horarios");
     await expect(page.getByText("Tempo: faltam os horários")).toHaveCount(0);
     await expect(page.getByText("Dinheiro: falta a previsão do mês")).toBeVisible();
   });

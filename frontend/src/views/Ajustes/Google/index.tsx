@@ -34,9 +34,9 @@ export function GoogleFreshness({ status, last, code, issues = [], onRemove, bus
       : status === "atrasada" && message ? <p><Icon name="i-erro" /> {message}</p> : null}
     {status === "atrasada" && inaccessible.map(issue => <p key={issue.calendar_id}><Icon name="i-erro" />
       A agenda “{issue.name}” não está mais acessível. {issue.last_success_at ? `Os eventos mostrados são de ${new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(issue.last_success_at))}.` : "Nenhuma sincronização dessa agenda foi concluída."}
-      {onRemove ? <Button disabled={busy} onClick={() => onRemove(issue.calendar_id)}>Tirar da lista</Button> : <ButtonLink to="/ajustes#google">Tirar da lista</ButtonLink>}
+      {onRemove ? <Button disabled={busy} onClick={() => onRemove(issue.calendar_id)}>Tirar da lista</Button> : <ButtonLink to="/ajustes/google">Tirar da lista</ButtonLink>}
     </p>)}
-    {needsLogin && !onRemove && <ButtonLink to="/ajustes#google">Entrar no Google</ButtonLink>}
+    {needsLogin && !onRemove && <ButtonLink to="/ajustes/google">Entrar no Google</ButtonLink>}
     <p className="muted">{when ? `Última sincronização em ${when}.` : "Nenhuma sincronização concluída."}</p>
   </div>;
 }

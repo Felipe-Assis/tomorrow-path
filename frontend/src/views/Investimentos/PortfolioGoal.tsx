@@ -81,7 +81,7 @@ export default function PortfolioGoal({ settings, settingsError, today }: { sett
     {!goalId && <>
       <p>{settings?.reserve_target_cents == null ? "Valor alvo ainda não definido." : `Valor alvo ${money(settings.reserve_target_cents)}.`}</p>
       <p>Ainda não está ligada aos investimentos.</p>
-      <ButtonLink to="/ajustes#reserva-title">Ajustar o valor alvo</ButtonLink>
+      <ButtonLink to="/ajustes/aparencia">Ajustar o valor alvo</ButtonLink>
     </>}
     {(settingsError || query.isError) && <p role="alert">Não foi possível atualizar a reserva. {data ? "Mostrando a última leitura." : "Tente atualizar de novo."}</p>}
     {goalId && query.isFetching && <p role="status">Carregando a reserva…</p>}
