@@ -80,6 +80,24 @@ class RulePatch(Strict):
         return value
 
 
+class RuleOrderItem(Strict):
+    id: Id
+    expected_revision: Id
+
+
+class RuleOrderIn(Strict):
+    """A lista inteira, na ordem em que as regras valem; a posição vira a prioridade."""
+
+    rules: Annotated[list[RuleOrderItem], Field(min_length=1, max_length=10_000)]
+
+    @model_validator(mode="after")
+    def distinct_ids(self) -> Self:
+        ids = [item.id for item in self.rules]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Regra repetida na ordem.")
+        return self
+
+
 class RulePreviewIn(Strict):
     rule_id: Id | None = None
     rule: RuleIn | None = None

@@ -530,3 +530,112 @@ def test_saved_correction_suggestion_precedes_matching_rule_when_possible(
     else:
         # No limite zero, o desempate por ID exige editar a regra anterior explicitamente.
         assert future["rows"][0]["category_rule_id"] == previous["id"]
+
+
+def put_order(client, items, status=200):
+    response = client.put(f"{URL}/order", json={"rules": items}, headers=money_api.HEADERS)
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def test_rules_reorder_is_atomic_and_stable(client):
+    cat = setup_money(client)
+    a, b, c = (rule(client, cat, description=name) for name in ("ALFA", "BETA", "GAMA"))
+    # As três empatam em 100: a ordem nasce do id. Subir GAMA para o topo regrava as três.
+    saved = put_order(
+        client,
+        [{"id": r["id"], "expected_revision": r["revision"]} for r in (c, a, b)],
+    )
+    assert [r["id"] for r in saved] == [c["id"], a["id"], b["id"]]
+    assert [r["priority"] for r in saved] == [100, 101, 102]
+    assert [r["id"] for r in client.get(URL).json()] == [c["id"], a["id"], b["id"]]
+    assert all(r["revision"] == 2 for r in saved)
+    # Repetir a mesma ordem não muda prioridade nem revisão.
+    again = put_order(client, [{"id": r["id"], "expected_revision": r["revision"]} for r in saved])
+    assert [r["revision"] for r in again] == [2, 2, 2]
+
+
+def test_rules_reorder_refuses_stale_or_partial_list(client):
+    cat = setup_money(client)
+    a, b = rule(client, cat, description="ALFA"), rule(client, cat, description="BETA")
+    stale = [{"id": b["id"], "expected_revision": 1}, {"id": a["id"], "expected_revision": 1}]
+    patch(client, f"{URL}/{a['id']}", {"expected_revision": 1, "active": False})
+    assert put_order(client, stale, 409)["code"] == "revision_conflict"
+    assert [r["priority"] for r in client.get(URL).json()] == [100, 101]
+    partial = [{"id": b["id"], "expected_revision": 1}]
+    assert put_order(client, partial, 409)["code"] == "rules_changed"
+    repeated = [{"id": b["id"], "expected_revision": 1}] * 2
+    assert put_order(client, repeated, 422)["code"] == "validation_error"
+
+
+def order_of(rules):
+    return [{"id": r["id"], "expected_revision": r["revision"]} for r in rules]
+
+
+def test_rule_created_after_reorder_goes_last(client):
+    cat = setup_money(client)
+    a, b = rule(client, cat, description="ALFA"), rule(client, cat, description="BETA")
+    put_order(client, order_of([b, a]))
+    created = rule(client, cat, description="GAMA")
+    assert [r["id"] for r in client.get(URL).json()] == [b["id"], a["id"], created["id"]]
+    # Com mais de cem regras reordenadas, a nova continua no fim (antes nascia com 100, no meio).
+    for index in range(100):
+        rule(client, cat, description=f"LOJA {index}")
+    put_order(client, order_of(list(reversed(client.get(URL).json()))))
+    last = rule(client, cat, description="DELTA")
+    assert client.get(URL).json()[-1]["id"] == last["id"]
+
+
+def test_correction_suggestion_beats_top_rule_after_reorder(client, db_path, monkeypatch):
+    cat = setup_money(client)
+    other = rule(client, cat, description="OUTRA")
+    top = rule(client, cat)
+    put_order(client, order_of([top, other]))
+    data = imported(client, db_path, monkeypatch)
+    commit_import(db_path, data["batch"]["id"])
+    tx = client.get("/api/money/transactions").json()["items"][0]
+    corrected = patch(
+        client, f"/api/money/transactions/{tx['id']}", {"expected_revision": 1, "category_id": 1}
+    )
+    saved = post(client, URL, corrected["rule_suggestion"])
+    assert client.get(URL).json()[0]["id"] == saved["id"]
+    future = imported(client, db_path, monkeypatch, b"2026-10-21;-10915;STEAMGAMES.COM;F2\n")
+    assert future["rows"][0]["category_rule_id"] == saved["id"]
+
+
+def test_proposed_rule_preview_uses_priority_it_will_get(client):
+    cat = setup_money(client)
+    transaction(client)
+    rule(client, cat, description="OUTRA")
+    later = rule(client, 1, description="STEAMGAMES", priority=150)
+    assert post(client, f"{URL}/preview", {"rule_id": later["id"]}, 200)["total"] == 1
+    # A proposta com o padrão 100 entra no fim, depois da regra de 150, e não alcança nada.
+    proposal = {"description": "STEAM", "category_id": cat}
+    assert post(client, f"{URL}/preview", {"rule": proposal}, 200)["total"] == 0
+    assert post(client, URL, proposal)["priority"] == 151
+
+
+def test_reorder_keeps_disabled_and_archived_rules_and_refuses_unknown_id(client):
+    cat = setup_money(client)
+    on, off = rule(client, cat, description="ALFA"), rule(client, cat, description="BETA")
+    other = rule(client, cat, description="GAMA", category_id=1)
+    off = patch(client, f"{URL}/{off['id']}", {"expected_revision": 1, "active": False})
+    patch(client, f"/api/money/categories/{cat}", {"expected_revision": 1, "archived": True})
+    saved = put_order(client, order_of([off, other, on]))
+    assert [r["id"] for r in saved] == [off["id"], other["id"], on["id"]]
+    assert not saved[0]["active"]
+    unknown = order_of(saved) + [{"id": 999, "expected_revision": 1}]
+    assert put_order(client, unknown, 409)["code"] == "rules_changed"
+    swapped = order_of(saved)[:-1] + [{"id": 999, "expected_revision": 1}]
+    assert put_order(client, swapped, 409)["code"] == "rules_changed"
+
+
+def test_order_changes_winner_on_import(client, db_path, monkeypatch):
+    cat = setup_money(client)
+    broad = rule(client, cat, description="STEAM")
+    narrow = rule(client, cat, description="STEAMGAMES", category_id=1)
+    assert imported(client, db_path, monkeypatch)["rows"][0]["category_rule_id"] == broad["id"]
+    put_order(client, order_of([narrow, broad]))
+    again = imported(client, db_path, monkeypatch, b"2026-10-21;-10915;STEAMGAMES.COM;F2\n")
+    assert again["rows"][0]["category_rule_id"] == narrow["id"]
+    assert again["rows"][0]["category_id"] == 1

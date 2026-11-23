@@ -119,15 +119,67 @@ export function limitLine(item: Limit): string {
 type RuleShape = Pick<RuleDraft, "description" | "match_mode" | "category_id" | "account_id" | "min_amount_cents" | "max_amount_cents">;
 
 /** A regra lida como frase (voz §3: "Sempre que a descrição tiver…"). */
-export function ruleSentence(rule: RuleShape, categoryName: string, accountName: string | null): string {
+export function ruleSentence(rule: RuleShape, categoryName: string, accountName: string | null, type: Category["type"]): string {
   const start = rule.match_mode === "exact" ? `Quando a descrição for “${rule.description}”` : `Sempre que a descrição tiver “${rule.description}”`;
   const parts = [start];
   if (accountName) parts.push(`no ${accountName}`);
-  const min = rule.min_amount_cents ?? null, max = rule.max_amount_cents ?? null;
-  if (min !== null && max !== null) parts.push(`de ${money(min)} a ${money(max)}`);
-  else if (min !== null) parts.push(`a partir de ${money(min)}`);
-  else if (max !== null) parts.push(`até ${money(max)}`);
+  const { from, to } = rangeMagnitude(rule, type);
+  if (from !== null && to !== null) parts.push(`de ${money(from)} a ${money(to)}`);
+  else if (from !== null) parts.push(`a partir de ${money(from)}`);
+  else if (to !== null) parts.push(`até ${money(to)}`);
   return `${parts.join(", ")}, usar ${categoryName}.`;
+}
+
+type RangeShape = Pick<RuleDraft, "min_amount_cents" | "max_amount_cents">;
+
+/** Gasto chega negativo (−R$ 50 < −R$ 10): a faixa de despesa é gravada com sinal e invertida.
+ * Na tela a faixa aparece sem sinal, do menor para o maior valor. O tipo vem da categoria, nunca do
+ * sinal gravado. Um "De" de zero ou menos não limita nada e some; um "Até" abaixo de zero vira zero,
+ * para a faixa vinda da API com sinal misto ou trocado aparecer sem sinal e salvar de novo. */
+function rangeMagnitude(rule: RangeShape, type: Category["type"]): { from: number | null; to: number | null } {
+  const min = rule.min_amount_cents ?? null, max = rule.max_amount_cents ?? null;
+  const [from, to] = type === "despesa" ? [max === null ? null : -max, min === null ? null : -min] : [min, max];
+  return { from: from !== null && from > 0 ? from : null, to: to === null ? null : Math.max(0, to) };
+}
+
+const reaisText = (cents: number | null) => (cents === null ? "" : money(cents).replace(/^R\$\s/, ""));
+
+export function rangeFields(rule: RangeShape, type: Category["type"]): { from: string; to: string } {
+  const { from, to } = rangeMagnitude(rule, type);
+  return { from: reaisText(from), to: reaisText(to) };
+}
+
+type RangeResult = { range: { min_amount_cents: number | null; max_amount_cents: number | null } } | { errors: { from?: string; to?: string } };
+
+/** "De" e "até" em reais, sem sinal, para os centavos que a API compara com o valor do lançamento. */
+export function rangeCents(fromText: string, toText: string, type: Category["type"]): RangeResult {
+  const read = (text: string): { cents: number | null; error?: string } => {
+    if (!text.trim()) return { cents: null };
+    if (/^\s*[-−]/.test(text)) return { cents: null, error: "Escreva o valor sem sinal, como 50 ou 50,00." };
+    const cents = centsInput(text);
+    return cents === null ? { cents, error: "Use só números, como 50 ou 50,00." } : { cents };
+  };
+  const from = read(fromText), to = read(toText);
+  const errors: { from?: string; to?: string } = {};
+  if (from.error) errors.from = from.error;
+  if (to.error) errors.to = to.error;
+  if (from.cents !== null && to.cents !== null && from.cents > to.cents) errors.to = "Use um valor maior que o do campo De.";
+  if (errors.from || errors.to) return { errors };
+  // "De 0" é o mesmo que sem limite de baixo.
+  const low = from.cents || null, high = to.cents;
+  return type === "despesa"
+    ? { range: { min_amount_cents: high === null ? null : -high, max_amount_cents: low === null ? null : -low } }
+    : { range: { min_amount_cents: low, max_amount_cents: high } };
+}
+
+/** Sobe (−1) ou desce (+1) uma regra uma posição; nulo na ponta. A posição volta contada de 1. */
+export function moveRule<T extends { id: number }>(list: T[], id: number, step: -1 | 1): { order: T[]; position: number } | null {
+  const index = list.findIndex((item) => item.id === id);
+  const target = index + step;
+  if (index < 0 || target < 0 || target >= list.length) return null;
+  const order = [...list];
+  [order[index], order[target]] = [order[target], order[index]];
+  return { order, position: target + 1 };
 }
 
 const collator = new Intl.Collator("pt-BR");

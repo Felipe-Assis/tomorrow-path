@@ -156,8 +156,10 @@ Sem decisão do dono. Cada uma tem dono no WP que a toca.
   CSV e XLSX entram por Mês › Importação e leva ao mês atual.
 - Resolvido: Ajustes › Meu Pluggy abre a revisão no mês da importação, em Mês › Importação.
 - Resolvido: estornos ligados acompanham a categoria da compra; mês fechado impede a mudança (decisão 60).
-- Regra de categoria com prioridade 0 em conflito exige ajuste manual da regra anterior (1.7). A tela de Regras
-  ainda não deixa mudar a prioridade; isso está no pacote N-4 da rodada de 23/11, que ainda não entrou.
+- ~~Regra de categoria com prioridade 0 em conflito exige ajuste manual da regra anterior (1.7).~~ Resolvido na
+  N-4: Dinheiro › Regras sobe e desce cada regra, e a ordem da lista é a ordem em que valem. A ordem gravada
+  começa em 100, então a regra sugerida por uma correção (prioridade − 1) passa à frente da regra do topo, e
+  regra nova entra no fim. Só uma regra gravada pela API com prioridade 0 ainda empata; reordenar na tela resolve.
 - ~~Ajustes aponta B3, Inter e OKX para `/dinheiro/importar` sem escolher o tipo (1.10).~~ Resolvido na I-2: os
   links abrem `?origem=b3`, `?origem=drivewealth` e `?origem=okx`.
 - Renda fixa da B3 só guarda a soma por emissor, indexador e vencimento. O lote individual não é guardado

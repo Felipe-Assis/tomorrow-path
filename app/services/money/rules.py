@@ -12,6 +12,7 @@ from app.models.money_rules import (
     RuleApplied,
     RuleApplyIn,
     RuleIn,
+    RuleOrderIn,
     RuleOut,
     RulePatch,
     RulePreviewIn,
@@ -54,9 +55,21 @@ def validate_references(con: sqlite3.Connection, body: RuleIn) -> str:
     return str(category["type"])
 
 
+DEFAULT_PRIORITY = RuleIn.model_fields["priority"].default
+
+
+def priority_on_create(con: sqlite3.Connection, priority: int) -> int:
+    """Regra com a prioridade padrão entra no fim da lista; a reordenação numera a partir de 100."""
+    if priority != DEFAULT_PRIORITY:
+        return priority
+    last = con.execute("SELECT MAX(priority) FROM category_rule").fetchone()[0]
+    return max(DEFAULT_PRIORITY, int(last) + 1) if last is not None else DEFAULT_PRIORITY
+
+
 def create_rule(con: sqlite3.Connection, body: RuleIn) -> RuleOut:
     validate_references(con, body)
     values = body.model_dump()
+    values["priority"] = priority_on_create(con, body.priority)
     columns = ", ".join(values)
     marks = ", ".join("?" for _ in values)
     cursor = con.execute(
@@ -83,6 +96,26 @@ def update_rule(con: sqlite3.Connection, rule_id: int, body: RulePatch) -> RuleO
     assignments = ", ".join(f"{key} = ?" for key in values)
     con.execute(f"UPDATE category_rule SET {assignments} WHERE id = ?", (*values.values(), rule_id))
     return get_rule(con, rule_id)
+
+
+def reorder_rules(con: sqlite3.Connection, body: RuleOrderIn) -> list[RuleOut]:
+    # Só aceita a lista completa: uma regra criada ou vista com outra revisão no meio vira 409.
+    current = {int(row["id"]): row for row in con.execute("SELECT * FROM category_rule")}
+    if set(current) != {item.id for item in body.rules}:
+        raise api_error(409, "rules_changed", "As regras mudaram. Confira a ordem e tente de novo.")
+    for item in body.rules:
+        if current[item.id]["revision"] != item.expected_revision:
+            raise api_error(409, "revision_conflict", "O registro mudou desde a última leitura.")
+    now = now_iso()
+    # Começa em 100: a sugestão por correção usa prioridade − 1 e ainda passa à frente do topo.
+    for position, item in enumerate(body.rules, start=DEFAULT_PRIORITY):
+        if current[item.id]["priority"] != position:
+            con.execute(
+                "UPDATE category_rule SET priority = ?, revision = revision + 1, updated_at = ?"
+                " WHERE id = ?",
+                (position, now, item.id),
+            )
+    return list_rules(con)
 
 
 def load_rules(con: sqlite3.Connection) -> list[Rule]:
@@ -153,7 +186,10 @@ def preview_rule(con: sqlite3.Connection, body: RulePreviewIn) -> RulePreviewOut
             id=new_id,
             revision=1,
             category_type=category_type,
-            **body.rule.model_dump(exclude={"origin"}),
+            **{
+                **body.rule.model_dump(exclude={"origin"}),
+                "priority": priority_on_create(con, body.rule.priority),
+            },
         )
         rules.append(proposed)
         rule_id, revision, target_id = None, None, new_id

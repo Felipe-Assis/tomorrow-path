@@ -1,5 +1,6 @@
-// Dinheiro › Regras (F-16; 03 §4.1 e §6). Primeira regra aplicável vence; ao salvar, a prévia do
-// alcance mostra só lançamentos para revisar, e aplicar exige a prévia aprovada (preview → apply).
+// Dinheiro › Regras (F-16; 03 §4.1 e §6). Primeira regra aplicável vence, na ordem da lista; ao salvar,
+// a prévia do alcance mostra só lançamentos para revisar, e aplicar exige a prévia aprovada (preview → apply).
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, patchJson, postJson } from "../../../api/client";
 import { currentMonth, monthLabel, parseMonth } from "../../../app/month";
@@ -7,8 +8,8 @@ import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
 import PageHeader from "../../../components/PageHeader";
-import { applyRule, previewRule, useAccounts, useCategories, useCoverage, useRefreshMoney, useRules, type RulePreview } from "../api";
-import { plural, reach, ruleSentence, type Account, type Category, type Rule } from "../model";
+import { applyRule, previewRule, saveRuleOrder, useAccounts, useCategories, useCoverage, useRefreshMoney, useRules, type RulePreview } from "../api";
+import { moveRule, plural, rangeCents, rangeFields, reach, ruleSentence, type Account, type Category, type Rule } from "../model";
 import { FieldError, LoadState, MoneyNav, Pill, Sheet, SheetActions } from "../shared";
 
 type Focus = { current: (() => HTMLElement | null) | null };
@@ -20,6 +21,7 @@ function RuleSheet({ rule, categories, accounts, onClose, saved, returnFocus }: 
   const [mode, setMode] = useState<Rule["match_mode"]>(rule?.match_mode ?? "contains");
   const [category, setCategory] = useState(rule ? String(rule.category_id) : "");
   const [account, setAccount] = useState(rule?.account_id ? String(rule.account_id) : "");
+  const [range, setRange] = useState(() => rangeFields(rule ?? { min_amount_cents: null, max_amount_cents: null }, categories.find((item) => item.id === rule?.category_id)?.type ?? "despesa"));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,10 +38,13 @@ function RuleSheet({ rule, categories, accounts, onClose, saved, returnFocus }: 
     const problems: Record<string, string> = {};
     if (!description.trim()) problems.description = "Escreva o texto que a descrição tem, como UBER.";
     if (!category) problems.category = "Escolha a categoria que a regra põe.";
+    const type = categories.find((item) => item.id === Number(category))?.type ?? "despesa";
+    const amounts = rangeCents(range.from, range.to, type);
+    if ("errors" in amounts) Object.assign(problems, amounts.errors);
     setErrors(problems);
     if (Object.keys(problems).length) { form.current?.querySelector<HTMLElement>(`[name="${Object.keys(problems)[0]}"]`)?.focus(); return; }
     setBusy(true); setError("");
-    const body = { description: description.trim(), match_mode: mode, category_id: Number(category), account_id: account ? Number(account) : null };
+    const body = { description: description.trim(), match_mode: mode, category_id: Number(category), account_id: account ? Number(account) : null, ...("range" in amounts ? amounts.range : {}) };
     try {
       const result = rule
         ? await patchJson<Rule>(`/api/money/category-rules/${rule.id}`, { expected_revision: rule.revision, ...body })
@@ -109,6 +114,11 @@ function RuleSheet({ rule, categories, accounts, onClose, saved, returnFocus }: 
           <option value="">Qualquer conta</option>
           {accounts.filter((item) => !item.archived_at && item.kind !== "investimento").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></div>
+      <fieldset className="rule-range"><legend>Faixa de valor, em reais, se quiser</legend>
+        {(["from", "to"] as const).map((key) => <div className="field" key={key}><label className="field__label" htmlFor={`rule-${key}`}>{key === "from" ? "De" : "Até"}</label>
+          <input {...describe(key)} className="field__control" inputMode="decimal" autoComplete="off" value={range[key]} onChange={(event) => setRange({ ...range, [key]: event.target.value })} />
+          <FieldError id={`rule-${key}-error`} message={errors[key]} /></div>)}
+      </fieldset>
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}><Button type="submit" variant="primary" aria-disabled={busy || undefined}>{busy ? "Salvando…" : "Salvar regra"}</Button></SheetActions>
     </form>; }}
@@ -125,9 +135,12 @@ export default function Regras() {
   const [editing, setEditing] = useState<{ rule?: Rule } | null>(null);
   const [status, setStatus] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [moving, setMoving] = useState(false);
+  const client = useQueryClient();
   const returnFocus = useRef<(() => HTMLElement | null) | null>(null);
   const list = [...(rules.data ?? [])].sort((a, b) => a.priority - b.priority || a.id - b.id);
   const names = new Map((categories.data ?? []).map((item) => [item.id, item.name]));
+  const types = new Map((categories.data ?? []).map((item) => [item.id, item.type]));
   const accountNames = new Map((accounts.data ?? []).map((item) => [item.id, item.name]));
   const monthName = monthLabel(parseMonth(month)!).name;
   const active = list.filter((rule) => rule.active).length;
@@ -149,6 +162,21 @@ export default function Regras() {
       setStatus(failure instanceof ApiError ? failure.message : "Não foi possível mudar a regra. Tente de novo.");
     } finally { setBusyId(null); }
   }
+  async function move(rule: Rule, step: -1 | 1) {
+    const next = moveRule(list, rule.id, step);
+    if (moving || !next) return;
+    setMoving(true); setStatus("");
+    try {
+      client.setQueryData(["money", "rules"], await saveRuleOrder(next.order));
+      setStatus(`Regra de “${rule.description}” na posição ${next.position} de ${list.length}.`);
+      // A troca move o nó na lista; o foco volta ao mesmo botão para quem segue pelo teclado.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-move="${rule.id}:${step}"]`)?.focus());
+    } catch (failure) {
+      setStatus(failure instanceof ApiError && failure.status === 409 ? "A lista mudou. Confira a ordem e tente de novo."
+        : failure instanceof ApiError ? failure.message : "Não foi possível mudar a ordem. Tente de novo.");
+      await refresh();
+    } finally { setMoving(false); }
+  }
   const open = (rule?: Rule) => { returnFocus.current = null; setEditing({ rule }); };
 
   return <>
@@ -162,21 +190,29 @@ export default function Regras() {
       {rules.data && categories.data && accounts.data && list.length > 0 && <>
         <section className="next-step" aria-labelledby="rules-next">
           <div className="next-step__body"><h2 id="rules-next" className="next-step__title">Criar uma regra para os lançamentos que se repetem</h2>
-            <p className="next-step__meta">A primeira regra que combina põe a categoria. A escolha feita à mão fica como está.</p>
+            <p className="next-step__meta">Vale a primeira regra da lista que combinar. A escolha feita à mão fica como está.</p>
             <p className="money-status" role="status">{status}</p></div>
           <div className="next-step__actions"><Button variant="primary" onClick={() => open()}>Nova regra</Button></div>
         </section>
-        <ul className="money-list" aria-label="Regras">{list.map((rule) => <li key={rule.id}>
-          <div className="money-list__main">
-            <span className="money-list__name">{ruleSentence(rule, names.get(rule.category_id) ?? "uma categoria arquivada", rule.account_id ? accountNames.get(rule.account_id) ?? null : null)}</span>
-            <span className="money-note">{rule.origin === "correcao" ? "Nasceu de uma correção" : "Criada à mão"}</span>
+        <ol className="money-list" aria-label="Regras">{list.map((rule, index) => <li key={rule.id} className="rule-item">
+          <span className="rule-move">{([-1, 1] as const).map((step) => {
+            const edge = step === -1 ? index === 0 : index === list.length - 1;
+            return <Button key={step} variant="ghost" className={`rule-move__button rule-move__button--${step === -1 ? "up" : "down"}`} data-move={`${rule.id}:${step}`}
+              aria-label={`${step === -1 ? "Subir" : "Descer"} a regra de “${rule.description}”`} title={`${step === -1 ? "Subir" : "Descer"} a regra de “${rule.description}”`} aria-disabled={edge || moving || undefined}
+              onClick={() => { if (!edge) void move(rule, step); }}><Icon name="i-chevron" /></Button>;
+          })}</span>
+          <div className="rule-body">
+            <div className="money-list__main">
+              <span className="money-list__name">{ruleSentence(rule, names.get(rule.category_id) ?? "uma categoria arquivada", rule.account_id ? accountNames.get(rule.account_id) ?? null : null, types.get(rule.category_id) ?? "despesa")}</span>
+              <span className="money-note">{rule.origin === "correcao" ? "Nasceu de uma correção" : "Criada à mão"}</span>
+            </div>
+            <div className="money-list__side">
+              {rule.active ? <Pill tone="progress" icon="i-revisado">Ligada</Pill> : <Pill tone="neutral" icon="i-arquivo">Desligada</Pill>}
+              <Button aria-label={`${rule.active ? "Desligar" : "Ligar"} a regra de “${rule.description}”`} aria-disabled={busyId === rule.id || undefined} onClick={() => void toggle(rule)}>{rule.active ? "Desligar" : "Ligar"}</Button>
+              <Button variant="ghost" aria-label={`Editar a regra de “${rule.description}”`} onClick={() => open(rule)}>Editar</Button>
+            </div>
           </div>
-          <div className="money-list__side">
-            {rule.active ? <Pill tone="progress" icon="i-revisado">Ligada</Pill> : <Pill tone="neutral" icon="i-arquivo">Desligada</Pill>}
-            <Button aria-label={`${rule.active ? "Desligar" : "Ligar"} a regra de “${rule.description}”`} aria-disabled={busyId === rule.id || undefined} onClick={() => void toggle(rule)}>{rule.active ? "Desligar" : "Ligar"}</Button>
-            <Button variant="ghost" aria-label={`Editar a regra de “${rule.description}”`} onClick={() => open(rule)}>Editar</Button>
-          </div>
-        </li>)}</ul>
+        </li>)}</ol>
       </>}
     </div>
     {editing && categories.data && accounts.data && <RuleSheet rule={editing.rule} categories={categories.data} accounts={accounts.data} returnFocus={returnFocus} onClose={() => setEditing(null)} saved={(text) => { setStatus(text); void refresh(); }} />}

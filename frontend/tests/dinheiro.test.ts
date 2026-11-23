@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   categoryTree, centsInput, importHeadline, ledgerFilters, ledgerSearch, limitLine, limitsHeadline,
-  ruleSentence, signedMoney, transactionsHeadline,
+  moveRule, rangeCents, rangeFields, ruleSentence, signedMoney, transactionsHeadline,
 } from "../src/views/Dinheiro/model";
 import { categories, limits } from "../e2e/dinheiro-data";
 
@@ -61,9 +61,65 @@ describe("dinheiro", () => {
 
   it("regra em frase, com conta e faixa quando existem", () => {
     const rule = { description: "PAG*JOSEMARIA", match_mode: "contains" as const, category_id: 5, account_id: null, min_amount_cents: null, max_amount_cents: null };
-    expect(ruleSentence(rule, "Restaurantes", null)).toBe("Sempre que a descrição tiver “PAG*JOSEMARIA”, usar Restaurantes.");
-    expect(ruleSentence({ ...rule, match_mode: "exact", account_id: 1, min_amount_cents: -5000, max_amount_cents: -1000 }, "Restaurantes", "Cartão Nubank"))
-      .toBe("Quando a descrição for “PAG*JOSEMARIA”, no Cartão Nubank, de −R$ 50,00 a −R$ 10,00, usar Restaurantes.");
+    expect(ruleSentence(rule, "Restaurantes", null, "despesa")).toBe("Sempre que a descrição tiver “PAG*JOSEMARIA”, usar Restaurantes.");
+    expect(ruleSentence({ ...rule, match_mode: "exact", account_id: 1, min_amount_cents: -5000, max_amount_cents: -1000 }, "Restaurantes", "Cartão Nubank", "despesa"))
+      .toBe("Quando a descrição for “PAG*JOSEMARIA”, no Cartão Nubank, de R$ 10,00 a R$ 50,00, usar Restaurantes.");
+    expect(ruleSentence({ ...rule, max_amount_cents: -1000 }, "Restaurantes", null, "despesa")).toBe("Sempre que a descrição tiver “PAG*JOSEMARIA”, a partir de R$ 10,00, usar Restaurantes.");
+    expect(ruleSentence({ ...rule, min_amount_cents: -10915 }, "Restaurantes", null, "despesa")).toBe("Sempre que a descrição tiver “PAG*JOSEMARIA”, até R$ 109,15, usar Restaurantes.");
+    expect(ruleSentence({ ...rule, min_amount_cents: 500000 }, "Salário", null, "receita")).toBe("Sempre que a descrição tiver “PAG*JOSEMARIA”, a partir de R$ 5.000,00, usar Salário.");
+  });
+
+  it("faixa em reais sem sinal vira centavos com o sinal da categoria", () => {
+    expect(rangeCents("10", "50", "despesa")).toEqual({ range: { min_amount_cents: -5000, max_amount_cents: -1000 } });
+    expect(rangeCents("1.200,50", "", "receita")).toEqual({ range: { min_amount_cents: 120050, max_amount_cents: null } });
+    expect(rangeCents("", "109,15", "despesa")).toEqual({ range: { min_amount_cents: -10915, max_amount_cents: null } });
+    expect(rangeCents(" ", "", "despesa")).toEqual({ range: { min_amount_cents: null, max_amount_cents: null } });
+    expect(rangeCents("50", "10", "despesa")).toEqual({ errors: { to: "Use um valor maior que o do campo De." } });
+    expect(rangeCents("-10", "abc", "receita")).toEqual({ errors: { from: "Escreva o valor sem sinal, como 50 ou 50,00.", to: "Use só números, como 50 ou 50,00." } });
+  });
+
+  it("faixa gravada volta para os campos em reais", () => {
+    expect(rangeFields({ min_amount_cents: -5000, max_amount_cents: -1000 }, "despesa")).toEqual({ from: "10,00", to: "50,00" });
+    expect(rangeFields({ min_amount_cents: 120050, max_amount_cents: null }, "receita")).toEqual({ from: "1.200,50", to: "" });
+    expect(rangeFields({ min_amount_cents: -10915, max_amount_cents: null }, "despesa")).toEqual({ from: "", to: "109,15" });
+    expect(rangeFields({ min_amount_cents: null, max_amount_cents: null }, "despesa")).toEqual({ from: "", to: "" });
+  });
+
+  it("receita com De 0 e com um limite só vai e volta sem virar despesa", () => {
+    const rule = { description: "SALARIO", match_mode: "contains" as const, category_id: 7, account_id: null, min_amount_cents: null, max_amount_cents: null };
+    // "De 0" não limita nada: fica vazio, e a regra não vira "até R$ 0,00".
+    expect(rangeCents("0", "", "receita")).toEqual({ range: { min_amount_cents: null, max_amount_cents: null } });
+    expect(rangeCents("0,00", "", "despesa")).toEqual({ range: { min_amount_cents: null, max_amount_cents: null } });
+    expect(rangeFields({ min_amount_cents: 0, max_amount_cents: null }, "receita")).toEqual({ from: "", to: "" });
+    expect(ruleSentence({ ...rule, min_amount_cents: 0 }, "Salário", null, "receita")).toBe("Sempre que a descrição tiver “SALARIO”, usar Salário.");
+    const only = rangeCents("", "500", "receita");
+    expect(only).toEqual({ range: { min_amount_cents: null, max_amount_cents: 50000 } });
+    const saved = { ...rule, ...("range" in only ? only.range : {}) };
+    expect(rangeFields(saved, "receita")).toEqual({ from: "", to: "500,00" });
+    expect(ruleSentence(saved, "Salário", null, "receita")).toBe("Sempre que a descrição tiver “SALARIO”, até R$ 500,00, usar Salário.");
+    const from = rangeCents("1.000", "", "receita");
+    expect(rangeFields({ ...rule, ...("range" in from ? from.range : {}) }, "receita")).toEqual({ from: "1.000,00", to: "" });
+  });
+
+  it("faixa com sinal misto ou trocado vinda da API aparece e salva de novo", () => {
+    // Despesa de −R$ 1,00 a +R$ 1,00: o lado positivo não limita gasto; fica só "até R$ 1,00".
+    const mixed = rangeFields({ min_amount_cents: -100, max_amount_cents: 100 }, "despesa");
+    expect(mixed).toEqual({ from: "", to: "1,00" });
+    expect(rangeCents(mixed.from, mixed.to, "despesa")).toEqual({ range: { min_amount_cents: -100, max_amount_cents: null } });
+    // Receita gravada com sinal de despesa: nenhum campo fica com sinal, e salvar não trava.
+    const swapped = rangeFields({ min_amount_cents: -5000, max_amount_cents: -1000 }, "receita");
+    expect(swapped).toEqual({ from: "", to: "0,00" });
+    expect("range" in rangeCents(swapped.from, swapped.to, "receita")).toBe(true);
+    expect(ruleSentence({ description: "X", match_mode: "contains", category_id: 7, account_id: null, min_amount_cents: -5000, max_amount_cents: -1000 }, "Salário", null, "receita"))
+      .toBe("Sempre que a descrição tiver “X”, até R$ 0,00, usar Salário.");
+  });
+
+  it("subir e descer uma regra troca só a vizinha e diz a nova posição", () => {
+    const list = [{ id: 7 }, { id: 3 }, { id: 9 }];
+    expect(moveRule(list, 9, -1)).toEqual({ order: [{ id: 7 }, { id: 9 }, { id: 3 }], position: 2 });
+    expect(moveRule(list, 7, 1)).toEqual({ order: [{ id: 3 }, { id: 7 }, { id: 9 }], position: 2 });
+    expect(moveRule(list, 7, -1)).toBeNull();
+    expect(moveRule(list, 9, 1)).toBeNull();
   });
 
   it("categorias em dois níveis, filhas logo abaixo da mãe, arquivadas à parte", () => {

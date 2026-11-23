@@ -94,6 +94,17 @@
 .money-sheet .sheet__title { overflow-wrap: anywhere; }
 .money-sheet fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
 .money-sheet legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--step--1); font-weight: var(--weight-medium); }
+.money-sheet .rule-range { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-3); }
+.money-sheet .rule-range legend { grid-column: 1 / -1; }
+
+/* --- Regras: subir e descer (a ordem da lista é a ordem em que valem) --------------------------- */
+/* Coluna à esquerda da frase: no celular não toma uma linha só para as setas. */
+.money-list > .rule-item { flex-wrap: nowrap; align-items: flex-start; }
+.rule-move { display: grid; flex: none; }
+.rule-body { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); min-width: 0; }
+.rule-move__button { min-width: var(--target-min); padding: 0; }
+.rule-move__button--up .icon { transform: rotate(-90deg); }
+.rule-move__button--down .icon { transform: rotate(90deg); }
 .money-check { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-min); cursor: pointer; }
 /* O próprio controle tem 44 px, como a escolha de Investimentos (.investments__choice). */
 .money-check input { flex: 0 0 var(--target-min); width: var(--target-min); height: var(--target-min); margin: 0; accent-color: var(--accent); cursor: pointer; }

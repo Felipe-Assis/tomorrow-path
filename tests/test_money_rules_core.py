@@ -62,3 +62,31 @@ def test_transfer_never_categorized_and_category_type_matches():
     assert match([BASE], kind="transferencia") is None
     assert match([BASE], kind="receita", amount_cents=10915) is None
     assert match([BASE], kind="estorno", amount_cents=10915) == BASE
+
+
+@pytest.mark.parametrize(
+    "amount,expected", [(999, False), (1000, True), (3000, True), (8000, True), (8001, False)]
+)
+def test_reversal_is_compared_with_the_expense_range(amount, expected):
+    # Faixa de despesa "De 10 Até 80" gravada com sinal; o estorno chega positivo.
+    candidate = replace(BASE, min_amount_cents=-8000, max_amount_cents=-1000)
+    found = match([candidate], amount_cents=amount, kind="estorno")
+    assert (found is not None) == expected
+
+
+@pytest.mark.parametrize(
+    "bounds,amount,expected",
+    [
+        ({"min_amount_cents": -5000}, 5000, True),
+        ({"min_amount_cents": -5000}, 5001, False),
+        ({"max_amount_cents": -1000}, 1000, True),
+        ({"max_amount_cents": -1000}, 999, False),
+    ],
+)
+def test_reversal_with_one_bound(bounds, amount, expected):
+    found = match([replace(BASE, **bounds)], amount_cents=amount, kind="estorno")
+    assert (found is not None) == expected
+
+
+def test_reversal_matches_rule_without_range():
+    assert match([BASE], amount_cents=10915, kind="estorno") == BASE

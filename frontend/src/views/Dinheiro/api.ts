@@ -1,7 +1,7 @@
 // Consultas de Dinheiro com as chaves do 03 §7 (['money', ...]). Toda escrita invalida a família
 // inteira e o calendário do Mês, que lê os mesmos lançamentos.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { postJson, request } from "../../api/client";
+import { postJson, putJson, request } from "../../api/client";
 import type { components } from "../../api/types";
 import type { Account, Category, Limits, Rule, Transaction } from "./model";
 
@@ -59,6 +59,11 @@ export function useTransactionPages(params: Record<string, string | number | nul
 /** Prévia do alcance e aplicação aos lançamentos para revisar aprovados (03 §4.1 e §6). */
 export function previewRule(ruleId: number): Promise<RulePreview> {
   return postJson<RulePreview>("/api/money/category-rules/preview", { rule_id: ruleId, limit: 500 });
+}
+
+/** A lista inteira numa só gravação: a posição vira a prioridade, e a revisão de cada uma protege a ordem. */
+export function saveRuleOrder(order: Rule[]): Promise<Rule[]> {
+  return putJson<Rule[]>("/api/money/category-rules/order", { rules: order.map(({ id, revision }) => ({ id, expected_revision: revision })) });
 }
 
 export async function applyRule(preview: RulePreview): Promise<number> {

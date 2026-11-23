@@ -95,6 +95,12 @@ async function mockMoney(page: Page, options: { empty?: boolean; fail?: string; 
       return json(route, { rule_id: (body as { rule_id?: number }).rule_id ?? null, expected_revision: 1, items, total: items.length, limit: 200, offset: 0 });
     }
     if (path === "/money/category-rules/apply") return json(route, { applied_count: (body as { transactions: unknown[] }).transactions.length });
+    if (path === "/money/category-rules/order" && method === "PUT") {
+      const order = (body as { rules: { id: number }[] }).rules.map(({ id }) => state.rules.find((r) => r.id === id)!);
+      order.forEach((item, index) => { if (item.priority !== index) Object.assign(item, { priority: index, revision: item.revision + 1 }); });
+      state.rules = order;
+      return json(route, order);
+    }
     if (path.startsWith("/money/category-rules/") && method === "PATCH") {
       const item = state.rules.find((r) => r.id === Number(path.split("/").pop()))!;
       const { expected_revision: _r, ...rest } = body as { expected_revision: number };
@@ -431,6 +437,71 @@ test("limites: cada barra tem a cor da sua categoria, e o estouro não depende s
   const over = page.getByRole("listitem").filter({ hasText: "Restaurantes" });
   await expect(over.locator(".limit-bar__over").first()).toHaveCSS("background-image", /repeating-linear-gradient/);
   await expect(over.locator(".limits__line .icon")).toBeVisible();
+});
+
+test("regras: subir e descer muda a ordem em que valem, com uma gravação por toque", async ({ page }) => {
+  const writes = await mockMoney(page);
+  await page.goto("/dinheiro/regras");
+  const list = page.getByRole("list", { name: "Regras" });
+  await expect(page.getByText("Vale a primeira regra da lista que combinar.")).toBeVisible();
+  const names = () => list.getByRole("listitem").locator(".money-list__name").allTextContents();
+  await expect.poll(names).toEqual([expect.stringContaining("PAG*JOSEMARIA"), expect.stringContaining("UBER"), expect.stringContaining("OFICINA")]);
+  await expect(page.getByRole("button", { name: "Subir a regra de “PAG*JOSEMARIA”" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "Descer a regra de “OFICINA”" })).toHaveAttribute("aria-disabled", "true");
+  const up = page.getByRole("button", { name: "Subir a regra de “OFICINA”" });
+  await expect(up).toHaveAttribute("title", "Subir a regra de “OFICINA”");
+  await up.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "OFICINA" })).toHaveText("Regra de “OFICINA” na posição 2 de 3.");
+  await expect.poll(names).toEqual([expect.stringContaining("PAG*JOSEMARIA"), expect.stringContaining("OFICINA"), expect.stringContaining("UBER")]);
+  await expect(up).toBeFocused();
+  const orders = () => writes.filter((w) => w.path === "/money/category-rules/order");
+  expect(orders()).toHaveLength(1);
+  expect(orders()[0]).toMatchObject({ method: "PUT", body: { rules: [{ id: 1, expected_revision: 1 }, { id: 3, expected_revision: 2 }, { id: 2, expected_revision: 1 }] } });
+  await page.getByRole("button", { name: "Descer a regra de “PAG*JOSEMARIA”" }).click();
+  await expect.poll(names).toEqual([expect.stringContaining("OFICINA"), expect.stringContaining("PAG*JOSEMARIA"), expect.stringContaining("UBER")]);
+  expect(orders()).toHaveLength(2);
+  expect(orders()[1].body).toEqual({ rules: [{ id: 3, expected_revision: 3 }, { id: 1, expected_revision: 2 }, { id: 2, expected_revision: 2 }] });
+  // 44 px no toque; com mouse o kit usa 32 px (--target-min).
+  const box = await up.boundingBox();
+  const target = test.info().project.name === "celular" ? 44 : 32;
+  expect(box!.width).toBeGreaterThanOrEqual(target);
+  expect(box!.height).toBeGreaterThanOrEqual(target);
+});
+
+test("regras: faixa de valor em reais, validada junto do campo e mostrada na linha", async ({ page }) => {
+  const writes = await mockMoney(page);
+  await page.goto("/dinheiro/regras");
+  await page.getByRole("button", { name: "Nova regra" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("A descrição tem").fill("ifood");
+  await dialog.getByLabel("Categoria").selectOption({ label: "Restaurantes" });
+  await dialog.getByLabel("De", { exact: true }).fill("-5");
+  await dialog.getByLabel("Até", { exact: true }).fill("10");
+  await dialog.getByRole("button", { name: "Salvar regra" }).click();
+  await expect(dialog.getByLabel("De", { exact: true })).toHaveAccessibleDescription("Escreva o valor sem sinal, como 50 ou 50,00.");
+  await expect(dialog.getByLabel("De", { exact: true })).toBeFocused();
+  await dialog.getByLabel("De", { exact: true }).fill("80");
+  await dialog.getByRole("button", { name: "Salvar regra" }).click();
+  await expect(dialog.getByLabel("Até", { exact: true })).toHaveAccessibleDescription("Use um valor maior que o do campo De.");
+  expect(writes.filter((w) => w.path === "/money/category-rules")).toHaveLength(0);
+  await dialog.getByLabel("De", { exact: true }).fill("10");
+  await dialog.getByLabel("Até", { exact: true }).fill("80,50");
+  await dialog.getByRole("button", { name: "Salvar regra" }).click();
+  await expect(dialog).toContainText("entra nesta regra.");
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await expect(dialog).toBeHidden();
+  expect(writes.find((w) => w.path === "/money/category-rules")?.body).toMatchObject({ description: "ifood", category_id: 5, min_amount_cents: -8050, max_amount_cents: -1000 });
+  await expect(page.getByRole("list", { name: "Regras" })).toContainText("Sempre que a descrição tiver “ifood”, de R$ 10,00 a R$ 80,50, usar Restaurantes.");
+  await page.getByRole("button", { name: "Editar a regra de “ifood”" }).click();
+  await expect(dialog.getByLabel("De", { exact: true })).toHaveValue("10,00");
+  await expect(dialog.getByLabel("Até", { exact: true })).toHaveValue("80,50");
+  await dialog.getByLabel("De", { exact: true }).fill("");
+  await dialog.getByRole("button", { name: "Salvar regra" }).click();
+  await expect(dialog).toContainText("entra nesta regra.");
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await expect(dialog).toBeHidden();
+  expect(writes.find((w) => w.path === "/money/category-rules/70")?.body).toMatchObject({ expected_revision: 1, min_amount_cents: -8050, max_amount_cents: null });
 });
 
 test("limites: quem passou, quanto resta, definir com revisão e erro do servidor junto do campo", async ({ page }) => {

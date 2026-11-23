@@ -10,6 +10,7 @@ from app.models.money_rules import (
     RuleApplied,
     RuleApplyIn,
     RuleIn,
+    RuleOrderIn,
     RuleOut,
     RulePatch,
     RulePreviewIn,
@@ -49,6 +50,12 @@ def preview_rule(body: RulePreviewIn, con: Db) -> RulePreviewOut:
 def apply_rule(body: RuleApplyIn, con: Db) -> RuleApplied:
     with write_tx(con):
         return rules.apply_rule(con, body)
+
+
+@router.put("/order")
+def reorder_rules(body: RuleOrderIn, con: Db) -> list[RuleOut]:
+    with write_tx(con):
+        return rules.reorder_rules(con, body)
 
 
 @router.patch("/{rule_id}")

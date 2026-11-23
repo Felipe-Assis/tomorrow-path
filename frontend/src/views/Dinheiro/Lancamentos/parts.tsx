@@ -135,7 +135,7 @@ export function RuleOffer({ offer, names, onDone }: { offer: Offer; names: Map<n
   }
   return <section className="rule-offer" aria-labelledby="rule-offer-title">
     <h2 id="rule-offer-title">Criar regra</h2>
-    <p>{ruleSentence(offer.suggestion, names.get(offer.suggestion.category_id) ?? "a categoria escolhida", null)}</p>
+    <p>{ruleSentence(offer.suggestion, names.get(offer.suggestion.category_id) ?? "a categoria escolhida", null, "despesa")}</p>
     <p className="money-note">{offer.total === null ? "Conferindo quantos lançamentos para revisar entram nela…"
       : total > 0 ? `${plural(total, "lançamento", "lançamentos")} para revisar também ${total === 1 ? "entra" : "entram"} nela.` : "Nenhum outro lançamento para revisar entra nela agora."}</p>
     {changed && <p className="notice notice--attention"><Icon name="i-atencao" />Os lançamentos mudaram. Confira o alcance e confirme a aplicação.</p>}
