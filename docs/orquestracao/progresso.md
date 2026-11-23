@@ -4,7 +4,7 @@ Atualizado pelo orquestrador a cada merge. Plano: `docs/plan/05-plano-de-impleme
 
 Em 19/11, a [auditoria do hub e das salas](../reviews/2026-11-19-integracao.md) verificou a importação com IA, o contrato dos dois produtores e os fluxos de saldo e importação. A [revalidação](../reviews/2026-11-19-revalidacao.md) ampliou a avaliação para seis layouts, testou a classificação e consultou as duas salas por HTTP real.
 
-Rodada atual: [pendências que andam sem o dono, de 23/11](../superpowers/plans/2026-11-23-pendencias-sem-o-dono.md), WPs N-1 a N-6. Em 23/11 só a N-1 está no `main` (`a053a21`); o estado de cada uma está na tabela do fim desta página.
+Rodada atual: [pendências que andam sem o dono, de 23/11](../superpowers/plans/2026-11-23-pendencias-sem-o-dono.md), WPs N-1 a N-8, D-5a e D-5b. Em 23/11 todos estão no `main` local, menos a N-8; o estado de cada um está na tabela do fim desta página.
 
 Segunda onda de 09/11: [Diário e Caminho](../superpowers/specs/2026-11-09-diario-e-caminho-design.md), WPs W-1 a W-5 (Opus e Sonnet na execução; Sol e Terra na revisão).
 
@@ -128,9 +128,13 @@ Plano: `docs/superpowers/plans/2026-11-23-pendencias-sem-o-dono.md`. Nenhum dest
 
 | WP | Onda | O quê | Estado |
 |---|---|---|---|
-| N-1 | 1 | Histórico do Começar e maiores compras do mês com estornos | integrado em 23/11 (`a053a21`) |
-| N-2 | 1 | Ajustes de tela: captura, Começar, Diário, aviso do Google, limites, Contas e Categorias | ainda não entrou no `main` |
-| N-3 | 1 | Relógio único no backend e privacidade das fixtures XLSX e PDF | ainda não entrou no `main` |
-| N-4 | 2 | Prioridade e faixa de valor na tela de Regras | ainda não entrou; vem depois da onda 1 |
-| N-5 | 2 | IPVA e IPTU como modelos de conta fixa; tipo próprio para airdrop da OKX | ainda não entrou; vem depois da onda 1 |
-| N-6 | 2 | "Cabe" da próxima semana | ainda não entrou; vem depois da onda 1 |
+| N-1 | 1 | Histórico do Começar e maiores compras do mês com estornos | integrado (`a053a21`) |
+| N-2 | 1 | Ajustes de tela: captura, Começar, Diário, aviso do Google, limites, Contas e Categorias | integrado (`9022579`) |
+| N-3 | 1 | Relógio único no backend e privacidade das fixtures XLSX e PDF | integrado (`36f358d`) |
+| N-4 | 2 | Ordem e faixa de valor na tela de Regras | integrado (`2f223ed`) |
+| N-5 | 2 | IPVA e IPTU como modelos de conta fixa anual; tipo próprio para airdrop da OKX (migrações 50 e 51) | integrado (`2b54f2b`) |
+| N-6 | 2 | Sobra da próxima semana e se as metas cabem | integrado (`4150d83`) |
+| N-7 | 2 | Texto do lembrete do mês, links de Ajustes e estados vazios sem rota | integrado (`f901b20`) |
+| D-5a | 2 | Guia, README e docs de desenvolvimento conferidos contra o código | integrado (`1f4caf2`) |
+| D-5b | 2 | Planos, ADRs, progresso e pendências do dono conferidos contra o código | integrado (`b39c018`) |
+| N-8 | 3 | Falha de `mobile-revisions.spec.ts:70` vista no gate do `main` | em andamento |

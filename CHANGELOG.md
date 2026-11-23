@@ -1,5 +1,19 @@
 # Mudanças
 
+## 23/11/2026
+
+Plano: `docs/superpowers/plans/2026-11-23-pendencias-sem-o-dono.md`.
+
+- **Regras de categoria:** setas para subir e descer cada regra (vale a primeira da lista que combinar) e faixa de valor "De" e "Até". Uma regra nova entra por último, e a sugestão feita ao corrigir uma categoria passa na frente da regra que errou. Estorno passa a respeitar a faixa.
+- **IPVA e IPTU:** em Mês › Calendário, "Adicionar conta fixa" tem os modelos IPVA (cota única ou 3 parcelas) e IPTU (cota única ou 10 parcelas). Você informa o mês, o dia e o valor; a conta repete todo ano nos mesmos meses.
+- **Semana que vem:** a Semana diz quanto sobra e se as metas cabem ("Sobram 14 h e as metas pedem 6 h. Cabe."), com ressalva quando há tarefa sem estimativa ou a agenda não está em dia.
+- **Fechamento:** as maiores compras do mês descontam estornos de qualquer mês, funcionam com qualquer quantidade de lançamentos e ficam gravadas quando o mês é fechado. Contas em dólar ficam fora dessa lista.
+- **Airdrop da OKX:** o "Received" do arquivo vira um tipo próprio, fora do guardado e do rendimento. As linhas já importadas são convertidas na atualização (o banco vai para a versão 51, com cópia de segurança antes).
+- **Começar:** o histórico importado é reconhecido mesmo quando o lançamento mais antigo é de cartão com competência atual. Sem os ajustes de horário, a tela mostra o erro com "Tentar de novo".
+- **Captura:** escolher "Sem área" não é mais trocado por uma sugestão que chega depois.
+- Diário leva o foco ao primeiro dia novo ao buscar mais dias; o aviso do Google só mostra a data da leitura quando há atraso; a barra de limite usa a cor da categoria; o lembrete do mês diz "Dias 1 a 3".
+- Por dentro: relógio único no backend (testes de data estáveis) e teste de privacidade que lê fixtures XLSX e PDF e compara com uma lista de termos fora do git.
+
 ## 20/11/2026 · Windows 0.2.0
 
 - O mesmo instalador oferece TomorrowPath completo, Reading Room, Gaming Room ou as duas salas. Cada aplicativo escolhido ganha seu próprio atalho no menu Iniciar e usa a mesma instalação do Electron.

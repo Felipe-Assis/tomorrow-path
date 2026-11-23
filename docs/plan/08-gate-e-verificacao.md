@@ -105,9 +105,9 @@ lista.
 
 **Estado em 23/11/2026.** O teste que está no gate cobre a base: CPF, cartão, e-mail e README de origem, nos
 arquivos de texto das pastas de fixture (`.txt`, `.csv`, `.json`, `.md`, `.xml`, `.ofx`, `.qfx`), mais um teste
-do PDF sintético da fatura Inter. A lista de termos proibidos e a leitura de XLSX e dos demais PDFs ainda não
-existem: a 0.2 segue bloqueada, e essa parte está no pacote N-3 da rodada de 23/11, que ainda não entrou. Até lá,
-a linha "Termos proibidos" da tabela acima é plano.
+do PDF sintético da fatura Inter. Desde a N-3 (23/11) o teste também lê XLSX e PDF (escolhe o leitor pelo conteúdo e
+confere metadados) e compara com a lista de termos proibidos do caminho em `TOMORROW_PATH_TERMOS_PROIBIDOS`. Sem
+a variável, essa parte é pulada com aviso; a lista real é criada pelo dono e fica fora do git.
 
 Quem cria o quê:
 

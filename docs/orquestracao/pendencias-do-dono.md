@@ -46,6 +46,12 @@ cinco perguntas do banco de ideias, quatro de finanças no Brasil, duas sobre a 
 for usado) e a retrospectiva do ano (Relógio do ano e "Doze coisas"), que ficou fora da rodada de 23/11 até você
 responder.
 
+## Lista de termos privados
+
+| # | Passo | Onde |
+|---|---|---|
+| 19 | Criar um arquivo de texto fora do repositório com um termo por linha (nomes, apelidos, números que nunca podem aparecer em fixture ou documento) e apontar `TOMORROW_PATH_TERMOS_PROIBIDOS` para ele. Sem isso, o gate pula essa parte do teste de privacidade com aviso. Nenhum agente cria nem lê essa lista. | `docs/plan/08-gate-e-verificacao.md` §4 |
+
 ## Uso real
 
 Em 19/11/2026, a avaliação do item 14 passou com `gpt-6-luna` nos seis layouts
