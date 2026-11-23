@@ -203,13 +203,19 @@ def list_transactions(
             conditions.append(f"{column} = ?")
             params.append(value)
     where = " AND ".join(conditions)
-    total = con.execute(f"SELECT COUNT(*) FROM [transaction] WHERE {where}", params).fetchone()[0]
+    total, oldest = con.execute(
+        f"SELECT COUNT(*), MIN(competence_month) FROM [transaction] WHERE {where}", params
+    ).fetchone()
     rows = con.execute(
         f"SELECT * FROM [transaction] WHERE {where} ORDER BY posted_on, id LIMIT ? OFFSET ?",
         (*params, limit, offset),
     )
     return TransactionPage(
-        items=[to_out(row) for row in rows], total=int(total), limit=limit, offset=offset
+        items=[to_out(row) for row in rows],
+        total=total,
+        oldest_competence_month=oldest,
+        limit=limit,
+        offset=offset,
     )
 
 

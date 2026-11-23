@@ -60,6 +60,49 @@ test("importa OFX e B3, lança um manual, revisa, fecha, reabre e desfaz o lote"
   await exclusive(() => closingFlow(page, info));
 });
 
+test("maiores compras depois da primeira página descontam os estornos do mês seguinte", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await exclusive(async () => {
+    const month = `${2030 + info.repeatEachIndex}-${info.project.name === "desktop" ? "04" : "06"}`;
+    const account = await created(page, "/api/money/accounts", { name: `Conta das compras ${month}`, kind: "corrente", opening_date: `${month}-01` });
+    const day = `${month.replace("-", "")}01`;
+    const rows = Array.from({ length: 500 }, (_, i) =>
+      `<STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>${day}</DTPOSTED><TRNAMT>-1.00</TRNAMT><FITID>${i}</FITID><MEMO>Compra pequena ${i}</MEMO></STMTTRN>`).join("");
+    const file = ofxFor(month, "conta-xml-utf8.ofx").toString("utf8").replace(/<STMTTRN>[\s\S]*<\/STMTTRN>/, rows);
+    const preview = await page.request.post(`/api/imports/preview?format=ofx&account_id=${account.id}&filename=compras.ofx`, {
+      headers: { ...headers, "Content-Type": "application/octet-stream" }, data: Buffer.from(file),
+    });
+    expect(preview.status()).toBe(202);
+    const { job_id, batch_id } = await preview.json();
+    await expect.poll(async () => (await (await page.request.get(`/api/jobs/${job_id}`)).json()).status).toBe("succeeded");
+    const { batch } = await (await page.request.get(`/api/imports/${batch_id}?limit=1`)).json();
+    const imported = await page.request.post(`/api/imports/${batch_id}/commit`, { headers, data: { expected_revision: batch.revision } });
+    expect((await imported.json()).created_count).toBe(500);
+
+    const url = "/api/money/transactions";
+    for (const [name, credit] of [["Cadeira", 3291], ["Mesa", 20000]] as const) {
+      const buy = await page.request.post(url, { headers, data: {
+        account_id: account.id, posted_on: `${month}-20`, kind: "despesa", amount_cents: -20000, description: name,
+      } });
+      const refund = await page.request.post(url, { headers, data: {
+        account_id: account.id, posted_on: `${month.slice(0, 4)}-${info.project.name === "desktop" ? "05" : "07"}-01`,
+        kind: "estorno", amount_cents: credit, description: `Estorno ${name}`,
+      } });
+      const { transaction } = await refund.json();
+      const linked = await page.request.patch(`${url}/${transaction.id}`, { headers, data: {
+        expected_revision: transaction.revision, reversal_of_id: (await buy.json()).transaction.id,
+      } });
+      expect(linked.status()).toBe(200);
+    }
+    await page.goto(`/mes/${month}/fechamento`);
+    const list = page.getByRole("region", { name: "As maiores compras do mês" });
+    await expect(list.getByRole("listitem")).toHaveCount(5);
+    await expect(list.getByRole("listitem").first()).toContainText("Cadeira");
+    await expect(list.getByRole("listitem").first()).toContainText(nb("R$ 167,09"));
+    await expect(list.getByText("Mesa", { exact: true })).toHaveCount(0);
+  });
+});
+
 async function closingFlow(page: Page, info: TestInfo) {
   const { month, name } = projectMonth(info);
   const Name = name[0].toUpperCase() + name.slice(1);

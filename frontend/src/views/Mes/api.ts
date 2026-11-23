@@ -2,20 +2,12 @@
 // Dinheiro e o Calendário, então a atualização invalida as três famílias.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "../../api/client";
-import type { Purchase } from "../Dinheiro/Fatura/model";
 import type { FreeToday } from "../Dinheiro/model";
 import type { MonthView } from "./model";
 
 export const useMonth = (month: string) => useQuery({
   queryKey: ["month", month],
   queryFn: () => request<MonthView>(`/api/rituals/months/${month}`),
-  retry: false,
-});
-
-// Todas as compras parceladas: só o total de parcelas ("1 de 10") sai daqui.
-export const usePurchases = () => useQuery({
-  queryKey: ["money", "purchases", "all"],
-  queryFn: () => request<Purchase[]>("/api/money/installment-purchases"),
   retry: false,
 });
 

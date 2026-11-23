@@ -319,6 +319,20 @@ def test_transaction_list_filters_and_pages(client):
     assert client.get("/api/money/transactions", params={"limit": 0}).status_code == 422
 
 
+def test_oldest_competence_month_ignores_posting_order_and_voided_entries(client, db_path):
+    url = "/api/money/transactions"
+    post(client, "/api/money/accounts", CARTAO)
+    post(client, url, {**IOF, "posted_on": "2026-06-01", "competence_month": "2026-10"})
+    post(client, url, {**IOF, "posted_on": "2026-09-05", "competence_month": "2026-09"})
+    voided = post(client, url, {**IOF, "posted_on": "2026-01-02"})["transaction"]["id"]
+    with closing(get_conn(db_path)) as con, con:
+        con.execute("UPDATE [transaction] SET voided_at='2026-10-01' WHERE id=?", (voided,))
+    page = client.get(url, params={"limit": 1}).json()
+    assert page["items"][0]["competence_month"] == "2026-10"
+    assert page["oldest_competence_month"] == "2026-09"
+    assert client.get(url, params={"month": "2026-01"}).json()["oldest_competence_month"] is None
+
+
 def test_transaction_review_and_category_are_manual(client):
     post(client, "/api/money/accounts", CORRENTE)
     names = {c["name"]: c for c in client.get("/api/money/categories").json()}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  bankImportHeadline, biggestPurchases, categorySlug, closingHeadline, closingSub, closingTitle, futureInstallments, invoiceDates,
+  bankImportHeadline, categorySlug, closingHeadline, closingSub, closingTitle, futureInstallments, invoiceDates,
   exceededShare, pendingCounts, previewFlow, ruleConfirmLabel, stepNote,
 } from "../src/views/Mes/model";
 
@@ -91,22 +91,5 @@ describe("mês", () => {
     expect(exceededShare(81240, 21240)).toBeCloseTo(26.14, 2);
     expect(exceededShare(10000, 0)).toBe(0);
     expect(exceededShare(10000, 25000)).toBe(100);
-  });
-
-  it("maiores compras: só saída nova, parcela 1 conta e parcela 2 ou mais não", () => {
-    const base = { account_id: 1, kind: "despesa", category_id: null, installment_id: null, reversal_of_id: null, iof_of_id: null, posted_on: "2026-10-05" };
-    const tx = (id: number, cents: number, extra = {}) => ({ ...base, id, amount_cents: cents, description_original: `Compra ${id}`, ...extra }) as never;
-    const installment = (id: number, number: number, purchase_id: number) => ({ id, number, purchase_id }) as never;
-    const items = [
-      tx(1, -5000), tx(2, -90000, { kind: "transferencia" }), tx(3, 20000, { kind: "receita" }),
-      tx(4, -30000), tx(5, -30000, { kind: "estorno", reversal_of_id: 4 }), tx(6, -80000, { installment_id: 61 }),
-      tx(7, -70000, { installment_id: 62 }), tx(8, -1200, { iof_of_id: 1 }), tx(9, -4000), tx(10, -3000), tx(11, -2000), tx(12, -100000, { installment_id: 99 }),
-    ];
-    const result = biggestPurchases(items, [installment(61, 3, 6), installment(62, 1, 7)], [{ id: 7, total_count: 10 } as never]);
-    expect(result.map((entry) => entry.item.id)).toEqual([7, 1, 9, 10, 11]);
-    expect(result[0].parcel).toEqual({ number: 1, total: 10 });
-    expect(result[1].parcel).toBeNull();
-    expect(biggestPurchases(items.slice(0, 3), [], [])).toHaveLength(1);
-    expect(biggestPurchases([tx(1, -100, { installment_id: 62 })], [installment(62, 1, 7)], [])[0].parcel).toEqual({ number: 1, total: null });
   });
 });

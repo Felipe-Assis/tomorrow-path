@@ -17,10 +17,10 @@ import { useAccounts, useCategories, useTransactions } from "../../Dinheiro/api"
 import { money, perDayText, plural, shortDate, type Transaction } from "../../Dinheiro/model";
 import { saveReview } from "../../Dinheiro/Lancamentos/parts";
 import Rascunho from "../../Semana/Rascunho";
-import { useFreeToday, useMonth, usePurchases, useRefreshMonth } from "../api";
+import { useFreeToday, useMonth, useRefreshMonth } from "../api";
 import MesNav from "../MesNav";
 import {
-  biggestPurchases, categorySlug, closingHeadline, closingSub, closingTitle, exceededShare, futureInstallments, invoiceDates, pendingCounts,
+  categorySlug, closingHeadline, closingSub, closingTitle, exceededShare, futureInstallments, invoiceDates, pendingCounts,
   previewFlow, ruleConfirmLabel, stepNote, type MonthView,
 } from "../model";
 import Alerts from "./Alerts";
@@ -68,7 +68,6 @@ export default function Fechamento({ month }: { month: string }) {
   const categories = useCategories();
   const accounts = useAccounts();
   const transactions = useTransactions({ month, limit: 500, offset: 0 });
-  const purchases = usePurchases();
   const freeToday = useFreeToday(month === today().slice(0, 7));
   const refresh = useRefreshMonth();
   const [status, setStatus] = useState("");
@@ -161,9 +160,7 @@ export default function Fechamento({ month }: { month: string }) {
     const c = counts!;
     const flow = previewFlow(data.flow);
     const parts = slices(data, names);
-    // Só com a lista inteira do mês (até 500): com menos, as maiores compras podem estar de fora.
-    const page = transactions.data;
-    const biggest = page && page.items.length >= page.total ? biggestPurchases(page.items, data.installments, purchases.data ?? []) : [];
+    const biggest = data.biggest_purchases ?? [];
     const total = parts.reduce((sum, item) => sum + item.cents, 0);
     const closed = data.state === "fechado";
     const nothing = !data.pending.length;
@@ -192,15 +189,15 @@ export default function Fechamento({ month }: { month: string }) {
             {biggest.length > 0 && <section className="closing-top" aria-labelledby="closing-top-title">
               <h3 id="closing-top-title">As maiores compras do mês</h3>
               <ul>
-                {biggest.map(({ item, parcel }) => {
+                {biggest.map((item) => {
                   const name = item.category_id === null ? "Sem categoria" : names.get(item.category_id) ?? "Categoria";
                   return <li key={item.id} data-cat={categorySlug(name)}>
                     <span className="closing-top__what">
                       <span className="closing-top__name">{item.description_original}</span>
                       <span className="closing-top__meta">{shortDate(item.posted_on)} · <Icon name={categoryIcon(categorySlug(name))} />{name}
-                        {parcel && <span> · <Icon name="i-parcela" />{parcel.total ? `Parcela ${parcel.number} de ${parcel.total}` : `Parcela ${parcel.number}`}</span>}</span>
+                        {item.installment_count !== null && <span> · <Icon name="i-parcela" />Parcela 1 de {item.installment_count}</span>}</span>
                     </span>
-                    <b className="tabular-nums">{money(Math.abs(item.amount_cents))}</b>
+                    <b className="tabular-nums">{money(item.net_cents)}</b>
                   </li>;
                 })}
               </ul>

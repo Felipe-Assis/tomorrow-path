@@ -47,7 +47,7 @@ export interface StartFacts {
   accounts: number;
   previousTransactions: number;
   currentTransactions: number;
-  /** Mês do lançamento mais antigo, quando é anterior ao mês atual; null sem histórico. */
+  /** Competência mais antiga entre os lançamentos ativos, quando é anterior ao mês atual. */
   history: string | null;
   tasks: number;
   habits: number;

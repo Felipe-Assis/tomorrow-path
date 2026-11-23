@@ -6260,6 +6260,24 @@ export interface components {
             /** Batch Id */
             batch_id?: number | null;
         };
+        /** MonthPurchase */
+        MonthPurchase: {
+            /** Id */
+            id: number;
+            /** Description Original */
+            description_original: string;
+            /**
+             * Posted On
+             * Format: date
+             */
+            posted_on: string;
+            /** Category Id */
+            category_id: number | null;
+            /** Net Cents */
+            net_cents: number;
+            /** Installment Count */
+            installment_count: number | null;
+        };
         /** MonthReopenIn */
         MonthReopenIn: {
             /** Expected Revision */
@@ -6314,6 +6332,8 @@ export interface components {
             investment_positions: components["schemas"]["CurrentPositionOut"][];
             /** Alerts */
             alerts?: components["schemas"]["MonthAlert"][];
+            /** Biggest Purchases */
+            biggest_purchases?: components["schemas"]["MonthPurchase"][];
             /**
              * State
              * @enum {string}
@@ -8449,6 +8469,8 @@ export interface components {
             items: components["schemas"]["TransactionOut"][];
             /** Total */
             total: number;
+            /** Oldest Competence Month */
+            oldest_competence_month: string | null;
             /** Limit */
             limit: number;
             /** Offset */

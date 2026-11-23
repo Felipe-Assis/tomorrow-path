@@ -225,5 +225,6 @@ class TransactionCreated(BaseModel):
 class TransactionPage(BaseModel):
     items: list[TransactionOut]
     total: int
+    oldest_competence_month: Month | None
     limit: int
     offset: int

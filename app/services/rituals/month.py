@@ -65,6 +65,15 @@ class CategoryTotal(BaseModel):
     flow: FlowOut
 
 
+class MonthPurchase(BaseModel):
+    id: int
+    description_original: str
+    posted_on: date
+    category_id: int | None
+    net_cents: int
+    installment_count: int | None
+
+
 class MonthSnapshot(BaseModel):
     formula_version: Literal["month-v1"] = "month-v1"
     month: Month
@@ -81,6 +90,7 @@ class MonthSnapshot(BaseModel):
     investment_positions: list[CurrentPositionOut]
     # Gravados só no fechamento; snapshots anteriores a F-45 não têm o campo e leem como vazio.
     alerts: list[MonthAlert] = Field(default_factory=list)
+    biggest_purchases: list[MonthPurchase] = Field(default_factory=list)
 
 
 class MonthView(MonthSnapshot):
@@ -170,6 +180,29 @@ def _pending(con: sqlite3.Connection, month: str, invoice_ids: list[int]) -> lis
     return result
 
 
+def _biggest_purchases(con: sqlite3.Connection, month: str) -> list[MonthPurchase]:
+    rows = con.execute(
+        """
+        SELECT t.id, t.description_original, t.posted_on, t.category_id,
+               -t.amount_cents - COALESCE(SUM(r.amount_cents), 0) AS net_cents,
+               p.total_count AS installment_count
+        FROM [transaction] t
+        JOIN account a ON a.id=t.account_id AND a.currency='BRL'
+        LEFT JOIN installment i ON i.id=t.installment_id
+        LEFT JOIN installment_purchase p ON p.id=i.purchase_id
+        LEFT JOIN [transaction] r ON r.reversal_of_id=t.id AND r.kind='estorno'
+                                 AND r.voided_at IS NULL
+        WHERE t.competence_month=? AND t.kind='despesa' AND t.voided_at IS NULL
+          AND t.iof_of_id IS NULL
+          AND (t.installment_id IS NULL OR (i.number=1 AND i.state<>'cancelada'))
+        GROUP BY t.id HAVING net_cents > 0
+        ORDER BY net_cents DESC, t.posted_on, t.id LIMIT 5
+        """,
+        (month,),
+    )
+    return [MonthPurchase.model_validate(dict(row)) for row in rows]
+
+
 def _snapshot(
     con: sqlite3.Connection, month: str, account_ids: list[int], invoice_ids: list[int]
 ) -> MonthSnapshot:
@@ -214,6 +247,7 @@ def _snapshot(
         invoice_ids=invoice_ids,
         investments=investments,
         investment_positions=positions,
+        biggest_purchases=_biggest_purchases(con, month),
     )
 
 
@@ -226,6 +260,9 @@ def get_month(conn: sqlite3.Connection, month: str) -> MonthView:
     row = _row(conn, month)
     if row is not None and row["state"] == "fechado":
         snapshot = MonthSnapshot.model_validate_json(row["snapshot_json"])
+        if "biggest_purchases" not in snapshot.model_fields_set:
+            # Fechamento anterior à lista: calcula só para mostrar, sem tocar no registro.
+            snapshot.biggest_purchases = _biggest_purchases(conn, month)
         pending: list[MonthPending] = []
     else:
         invoices = _selection(conn, month, row)
@@ -295,9 +332,9 @@ def _hash(con: sqlite3.Connection, snapshot: MonthSnapshot) -> str:
             (snapshot.month,),
         )
     ]
-    # Sem alertas: não existiam quando os meses já revisados foram hashados.
+    # Alertas e compras líquidas também dependem de outros meses; a foto os fixa ao fechar.
     content = {
-        "snapshot": snapshot.model_dump(mode="json", exclude={"alerts"}),
+        "snapshot": snapshot.model_dump(mode="json", exclude={"alerts", "biggest_purchases"}),
         "transactions": transactions,
     }
     return hashlib.sha256(json.dumps(content, separators=(",", ":")).encode()).hexdigest()

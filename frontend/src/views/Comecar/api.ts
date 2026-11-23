@@ -16,9 +16,8 @@ const habits = () => request<S["HabitList"]>("/api/time/habits").then((list) => 
 const goals = () => request<unknown[]>("/api/goals").then((list) => list.length);
 const transactions = (month?: string) =>
   request<Page>(`/api/money/transactions?${month ? `month=${month}&` : ""}limit=1`).then((page) => page.total);
-/** A lista sem mês vem pela data do lançamento: o primeiro item é o mais antigo. */
 const oldest = () =>
-  request<S["TransactionPage"]>("/api/money/transactions?limit=1").then((page) => page.items[0]?.competence_month ?? null);
+  request<S["TransactionPage"]>("/api/money/transactions?limit=1").then((page) => page.oldest_competence_month);
 const monthState = (month: string) => request<S["MonthView"]>(`/api/rituals/months/${month}`).then((view) => view.state);
 
 /** Primeiro uso: nenhuma conta, lançamento, tarefa, hábito nem meta (R-2 item 3). */

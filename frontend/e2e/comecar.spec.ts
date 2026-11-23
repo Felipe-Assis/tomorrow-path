@@ -8,7 +8,7 @@ import { test, expect } from "./fixtures";
 
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const page0 = { items: [], total: 0, limit: 1, offset: 0 };
+const page0 = { items: [], total: 0, limit: 1, offset: 0, oldest_competence_month: null };
 
 const WEEK_8_18 = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [String(day), { wake: "08:00", bed: "18:00" }]));
 
@@ -156,7 +156,7 @@ test("com histórico e o mês atual vazio, a manchete diz o próximo passo e o f
     const asked = new URL(route.request().url()).searchParams.get("month");
     const total = asked === month ? 0 : 12;
     const items = asked ? [] : [{ id: 1, posted_on: `${previous}-03`, competence_month: previous }];
-    return route.fulfill({ json: { ...page0, items, total } });
+    return route.fulfill({ json: { ...page0, items, total, oldest_competence_month: total ? previous : null } });
   });
   await page.goto("/comecar");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("O próximo passo é importar o mês atual.");
@@ -164,6 +164,23 @@ test("com histórico e o mês atual vazio, a manchete diz o próximo passo e o f
   await expect(historico.getByText("Feito", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ir para o fechamento" })).toHaveAttribute("href", `/mes/${previous}/fechamento`);
   await layoutChecks(page, info, "comecar-avanco");
+});
+
+test("o cartão lançado antes não esconde o histórico de uma competência anterior", async ({ page }) => {
+  await empty(page);
+  const month = today.slice(0, 7);
+  await page.route((url) => url.pathname === "/api/money/transactions", (route) => {
+    const asked = new URL(route.request().url()).searchParams.get("month");
+    const card = { id: 1, posted_on: "2024-01-05", competence_month: month };
+    const total = asked === month ? 1 : asked ? 0 : 2;
+    return route.fulfill({ json: {
+      ...page0, total, items: total ? [card] : [], oldest_competence_month: asked ? (total ? month : null) : "2024-02",
+    } });
+  });
+  await page.goto("/comecar");
+  const step = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Trazer o histórico" }) });
+  await expect(step.getByText("Feito", { exact: true })).toBeVisible();
+  await expect(step).toContainText("Lançamentos desde fevereiro de 2024.");
 });
 
 test("com uma tarefa a raiz não redireciona", async ({ page }) => {

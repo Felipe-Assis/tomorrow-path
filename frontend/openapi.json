@@ -36136,6 +36136,59 @@
         ],
         "title": "MonthPending"
       },
+      "MonthPurchase": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "description_original": {
+            "type": "string",
+            "title": "Description Original"
+          },
+          "posted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Posted On"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "net_cents": {
+            "type": "integer",
+            "title": "Net Cents"
+          },
+          "installment_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installment Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "description_original",
+          "posted_on",
+          "category_id",
+          "net_cents",
+          "installment_count"
+        ],
+        "title": "MonthPurchase"
+      },
       "MonthReopenIn": {
         "properties": {
           "expected_revision": {
@@ -36292,6 +36345,13 @@
             },
             "type": "array",
             "title": "Alerts"
+          },
+          "biggest_purchases": {
+            "items": {
+              "$ref": "#/components/schemas/MonthPurchase"
+            },
+            "type": "array",
+            "title": "Biggest Purchases"
           },
           "state": {
             "type": "string",
@@ -43434,6 +43494,18 @@
             "type": "integer",
             "title": "Total"
           },
+          "oldest_competence_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Competence Month"
+          },
           "limit": {
             "type": "integer",
             "title": "Limit"
@@ -43447,6 +43519,7 @@
         "required": [
           "items",
           "total",
+          "oldest_competence_month",
           "limit",
           "offset"
         ],

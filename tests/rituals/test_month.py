@@ -68,6 +68,81 @@ def test_get_empty_is_read_only_and_alerts_are_reserved(client, db_path):
         assert "\n".join(con.iterdump()) == before
 
 
+def refund(con, purchase, cents, month):
+    row = entry(con, cents, kind="estorno", month=month)
+    con.execute("UPDATE [transaction] SET reversal_of_id=? WHERE id=?", (purchase, row))
+    return row
+
+
+def test_biggest_purchases_net_linked_refunds_across_months_and_freeze_at_close(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        full = entry(con, -20000, category=1)
+        partial = entry(con, -10000, category=1)
+        plain = entry(con, -8000, category=1)
+        refund(con, full, 20000, "2026-11")
+        same = refund(con, partial, 1001, "2026-10")
+        con.execute("UPDATE [transaction] SET category_id=1 WHERE id=?", (same,))
+        refund(con, partial, 2200, "2026-11")
+        voided = refund(con, partial, 6799, "2026-11")
+        con.execute("UPDATE [transaction] SET voided_at='2026-11-30' WHERE id=?", (voided,))
+    purchases = client.get(URL).json()["biggest_purchases"]
+    assert [(p["id"], p["net_cents"]) for p in purchases] == [(plain, 8000), (partial, 6799)]
+    assert review(client, accounts=[1]).status_code == 200
+    closed = action(client, "close", 1).json()
+    assert closed["biggest_purchases"] == purchases
+    with closing(get_conn(db_path)) as con, con:
+        refund(con, partial, 6799, "2026-11")
+    assert client.get(URL).json() == closed
+
+
+def test_biggest_purchases_rank_the_whole_month_and_only_new_purchases(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        small = [entry(con, -100) for _ in range(500)]
+        large = entry(con, -10000)
+        con.execute(
+            "INSERT INTO installment_purchase(account_id,description,quality,total_count)"
+            " VALUES(1,'Compra parcelada','informado',3)"
+        )
+        for number in (1, 2):
+            con.execute(
+                "INSERT INTO installment(purchase_id,number,expected_month,expected_amount_cents,"
+                "quality,state) VALUES(1,?,'2026-10',20000,'informado','lancada')",
+                (number,),
+            )
+            purchase = entry(con, -20000)
+            con.execute("UPDATE [transaction] SET installment_id=? WHERE id=?", (number, purchase))
+            if number == 1:
+                first_installment = purchase
+        iof = entry(con, -1500)
+        con.execute("UPDATE [transaction] SET iof_of_id=? WHERE id=?", (large, iof))
+        entry(con, -30000, kind="transferencia")
+        entry(con, 50000, kind="receita")
+    purchases = client.get(URL).json()["biggest_purchases"]
+    assert [p["id"] for p in purchases] == [first_installment, large, *small[:3]]
+    assert [p["installment_count"] for p in purchases] == [3, None, None, None, None]
+
+
+def test_older_closed_snapshot_keeps_its_original_contents(client, db_path):
+    from app.services.rituals.month import MonthSnapshot
+
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        entry(con, -1000, category=1)
+    snapshot = MonthSnapshot.model_validate(client.get(URL).json())
+    original = snapshot.model_dump_json(exclude={"biggest_purchases"})
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "INSERT INTO month_close(month,state,snapshot_json,closed_at)"
+            " VALUES('2026-10','fechado',?,'2026-10-31T20:00:00Z')",
+            (original,),
+        )
+    assert [p["net_cents"] for p in client.get(URL).json()["biggest_purchases"]] == [1000]
+    with closing(get_conn(db_path)) as con:
+        assert con.execute("SELECT snapshot_json FROM month_close").fetchone()[0] == original
+
+
 def test_month_schemas_preserve_names_consumed_by_other_screens(client):
     schemas = client.app.openapi()["components"]["schemas"]
     assert "ReviewIn" in schemas
@@ -233,12 +308,13 @@ def test_close_rejects_category_swap_preserving_month_totals(client, db_path):
 
     post(client, "/api/money/accounts", CORRENTE)
     categories = [
-        post(client, "/api/money/categories", {"name": name, "type": "despesa"})["id"]
+        post(client, "/api/money/categories", {"name": name, "type": "receita"})["id"]
         for name in ("Categoria A", "Categoria B")
     ]
     with closing(get_conn(db_path)) as con, con:
-        first = entry(con, category=categories[0])
-        second = entry(con, category=categories[1])
+        # Receitas não aparecem na lista de compras: a troca mantém toda a prévia idêntica.
+        first = entry(con, 100, kind="receita", category=categories[0])
+        second = entry(con, 100, kind="receita", category=categories[1])
     reviewed = review(client, accounts=[1])
     assert reviewed.status_code == 200
     revision = reviewed.json()["revision"]
