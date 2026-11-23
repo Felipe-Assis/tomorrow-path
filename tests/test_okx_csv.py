@@ -67,7 +67,7 @@ def test_funding_matches_expected_totals_and_yields():
         sum(r.amount_cents for r in document.rows if r.kind in ("entrada_de_dinheiro", "retirada"))
         == 40000
     )
-    yields = [r for r in document.rows if r.kind == "rendimento" and r.asset.symbol != "ABC"]
+    yields = [r for r in document.rows if r.kind == "rendimento"]
     assert [
         {
             "data": r.posted_on.isoformat(),
@@ -82,6 +82,44 @@ def test_funding_matches_expected_totals_and_yields():
     assert "amount_brl_missing" in document.warnings
     assert next(r for r in document.rows if r.asset.symbol == "ABC").amount_cents == 0
     assert Counter(r.kind for r in document.rows)["aplicacao_interna"] == 3
+
+
+def test_received_is_airdrop_with_its_own_line_id():
+    document = parse(sample("funding"))
+    assert [
+        (r.asset.symbol, r.quantity, r.amount_cents, r.external_id)
+        for r in document.rows
+        if r.kind == "airdrop"
+    ] == [("ABC", "10", 0, "90000000002")]
+
+
+@pytest.mark.parametrize(
+    "amount_brl,cents",
+    # Meio centavo arredonda para o par, como no resto do projeto.
+    [("400.00", 40000), ("0.006", 1), ("0.005", 0), ("0.015", 2), ("", None)],
+    ids=["valor", "acima-do-meio", "meio-para-zero", "meio-para-dois", "sem-valor"],
+)
+def test_airdrop_on_the_same_day_and_currency_stays_out_of_the_yield(amount_brl, cents):
+    rows = csv_rows("funding")
+    # Mesmo dia e moeda do rendimento de ETH: o airdrop não entra na soma diária.
+    rows.append(["90000000099", "2026-09-30 22:00:00", "Received", "0.5", "0", "0.5", "ETH"])
+    rows[-1].append(amount_brl)
+    document = parse(encode_rows(rows))
+    eth = [r for r in document.rows if r.asset.symbol == "ETH" and r.posted_on.day == 30]
+    assert sorted((r.kind, r.quantity, r.amount_cents, r.external_id) for r in eth) == [
+        ("airdrop", "0.5", cents, "90000000099"),
+        ("rendimento", "0.000012345678901234", 21, "yield:2026-09-30:ETH"),
+    ]
+    airdrop = next(r for r in eth if r.kind == "airdrop")
+    assert (airdrop.brl_quality is None) == (cents is None)
+
+
+def test_negative_airdrop_is_refused():
+    rows = csv_rows("funding")
+    rows[-1][3] = "-10"
+    with pytest.raises(Exception) as error:
+        parse(encode_rows(rows))
+    assert getattr(error.value, "code", None) == "okx_invalid_row"
 
 
 def test_trading_groups_order_ids_and_preserves_legs_and_negative_fees():

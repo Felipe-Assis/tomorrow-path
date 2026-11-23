@@ -302,3 +302,12 @@ def test_core_refuses_float_money_and_malformed_decimal_text():
         MovementEntry(kind=MovementKind.compra, amount_cents=1.5, posted_on=SET)  # type: ignore[arg-type]
     with pytest.raises(ValueError):
         snap(quantity="1,5")
+
+
+@pytest.mark.parametrize("basis", list(GuardadoBasis))
+@pytest.mark.parametrize("cents", [40000, 0, None], ids=["valor", "zero", "sem-valor"])
+def test_airdrop_never_counts_as_contribution(basis, cents):
+    base = [entry(MovementKind.entrada_de_dinheiro, 50000), entry(MovementKind.compra, 30000)]
+    with_airdrop = [*base, entry(MovementKind.airdrop, cents)]
+    assert guardado_cents(with_airdrop, basis) == guardado_cents(base, basis)
+    assert guardado_cents(with_airdrop, basis).unknown_count == 0

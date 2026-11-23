@@ -51,6 +51,8 @@ export default function Calendario({ month }: { month: string }) {
   const narrow = useSyncExternalStore(subscribe, () => narrowQuery().matches, () => false);
   const query = useQuery({ queryKey: ["calendar", month], queryFn: () => request<Calendar>(`/api/rituals/months/${month}/calendar`), retry: false, staleTime: 60_000 });
   const [editor, setEditor] = useState<{ bill?: Bill } | null>(null);
+  // Conta criada que não vence no mês aberto: o aviso vale só para o mês em que ela foi criada.
+  const [created, setCreated] = useState<{ name: string; month: string; open: string } | null>(null);
   const [dayOpen, setDayOpen] = useState(false);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const parsed = parseMonth(month)!;
@@ -89,6 +91,10 @@ export default function Calendario({ month }: { month: string }) {
     {pending > 0 && <ButtonLink to={`/dinheiro/lancamentos?mes=${month}&estado=revisar`} variant="primary">{pending === 1 ? "Revisar o lançamento" : `Revisar os ${pending} lançamentos`}</ButtonLink>}
     {empty && <><ButtonLink to="/dinheiro/importar" variant="primary">Importar extrato ou fatura</ButtonLink><StartLink /></>}
     <Button id="add-fixed-bill" onClick={() => setEditor({})}>Adicionar conta fixa</Button>
+    {created?.open === month && <>
+      <p role="status">{created.name} vence em {monthLabel(parseMonth(created.month)!).full}.</p>
+      <ButtonLink to={`/mes/${created.month}#vencimentos`}>Ver {monthLabel(parseMonth(created.month)!).full}</ButtonLink>
+    </>}
   </section>;
   const side = <div className="calendar__side">{nextStep}<RecurringBills /></div>;
   function marks(item: Day): Mark[] {
@@ -160,7 +166,7 @@ export default function Calendario({ month }: { month: string }) {
       </div>
       {!query.isError && <p role="status" className="calendar__hint">{query.isFetching ? "Atualizando o calendário…" : query.isStale ? "Calendário desatualizado. Atualize para consultar de novo." : ""}</p>}
       <Button className="calendar__refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>Atualizar calendário</Button>
-      {editor && <BillDialog bill={editor.bill} data={data} onClose={() => setEditor(null)} />}
+      {editor && <BillDialog bill={editor.bill} data={data} onClose={() => setEditor(null)} onCreated={(elsewhere) => setCreated(elsewhere && { ...elsewhere, open: month })} />}
     </>}
   </>;
 }

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field, StrictInt, field_validator
+from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
 
 from app.errors import api_error
 from app.models.money import Cents, Month, Name, Strict, not_null
@@ -26,6 +26,10 @@ class FixedBillIn(Strict):
     day_of_month: BillDay
     amount_cents: Amount
     category_id: PositiveId | None = None
+    # IPVA e IPTU: months_count meses seguidos a partir de first_month, todo ano.
+    # Os dois nulos = todo mês.
+    first_month: Month | None = None
+    months_count: Annotated[StrictInt, Field(ge=1, le=12)] | None = None
 
     @field_validator("name")
     @classmethod
@@ -33,6 +37,12 @@ class FixedBillIn(Strict):
         if not value.strip():
             raise ValueError("Escreva o nome da conta.")
         return value.strip()
+
+    @model_validator(mode="after")
+    def schedule_is_whole(self) -> "FixedBillIn":
+        if (self.first_month is None) != (self.months_count is None):
+            raise ValueError("Informe o primeiro mês e o número de meses.")
+        return self
 
 
 class FixedBillPatch(Strict):
@@ -157,10 +167,20 @@ def get_bill(
 def create_bill(con: sqlite3.Connection, body: FixedBillIn) -> FixedBillOut:
     if body.category_id is not None:
         active_category_or_422(con, body.category_id, "despesa")
+    if body.first_month is not None:
+        check_month(body.first_month)
     cursor = con.execute(
-        "INSERT INTO fixed_bill(name,day_of_month,amount_cents,category_id,created_on)"
-        " VALUES(?,?,?,?,?)",
-        (body.name, body.day_of_month, body.amount_cents, body.category_id, today().isoformat()),
+        "INSERT INTO fixed_bill(name,day_of_month,amount_cents,category_id,created_on,"
+        "first_month,months_count) VALUES(?,?,?,?,?,?,?)",
+        (
+            body.name,
+            body.day_of_month,
+            body.amount_cents,
+            body.category_id,
+            today().isoformat(),
+            body.first_month,
+            body.months_count,
+        ),
     )
     assert cursor.lastrowid is not None
     return get_bill(con, cursor.lastrowid)
@@ -198,12 +218,7 @@ def deactivate_bill(con: sqlite3.Connection, bill_id: int, revision: int) -> Non
     )
 
 
-def bill_occurs(con: sqlite3.Connection, bill: FixedBillOut, month: str) -> bool:
-    if month < bill.created_on.isoformat()[:7]:
-        return False
-    if bill.deactivated_on is None or month_date(month, bill.day_of_month) <= bill.deactivated_on:
-        return True
-    # Um pagamento antecipado continua acessível mesmo depois da desativação.
+def bill_paid(con: sqlite3.Connection, bill: FixedBillOut, month: str) -> bool:
     return (
         fetch_one(
             con,
@@ -214,6 +229,30 @@ def bill_occurs(con: sqlite3.Connection, bill: FixedBillOut, month: str) -> bool
         )
         is not None
     )
+
+
+def bill_occurs(con: sqlite3.Connection, bill: FixedBillOut, month: str) -> bool:
+    created = bill.created_on.isoformat()[:7]
+    if bill.first_month is None or bill.months_count is None:
+        if month < created:
+            return False
+    else:
+        # Vale desde o primeiro mês informado, mesmo antes da criação, e repete todo ano.
+        offset = (int(month[:4]) - int(bill.first_month[:4])) * 12 + (
+            int(month[5:]) - int(bill.first_month[5:])
+        )
+        if offset < 0 or offset % 12 >= bill.months_count:
+            return False
+        # Mês que já estava fechado quando a conta nasceu não ganha vencimento novo;
+        # só continua lá o que já tinha pagamento vinculado.
+        if month < created and fetch_one(
+            con, "SELECT 1 FROM month_close WHERE month=? AND state='fechado'", month
+        ):
+            return bill_paid(con, bill, month)
+    if bill.deactivated_on is None or month_date(month, bill.day_of_month) <= bill.deactivated_on:
+        return True
+    # Um pagamento antecipado continua acessível mesmo depois da desativação.
+    return bill_paid(con, bill, month)
 
 
 def link_bill(con: sqlite3.Connection, bill_id: int, month: str, body: BillLinkIn) -> FixedBillOut:

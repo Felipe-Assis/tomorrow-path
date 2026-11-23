@@ -30382,6 +30382,31 @@
               }
             ],
             "title": "Category Id"
+          },
+          "first_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Month"
+          },
+          "months_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months Count"
           }
         },
         "additionalProperties": false,
@@ -30425,6 +30450,31 @@
               }
             ],
             "title": "Category Id"
+          },
+          "first_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Month"
+          },
+          "months_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months Count"
           },
           "id": {
             "type": "integer",
@@ -36635,7 +36685,8 @@
           "vencimento",
           "cambio",
           "evento",
-          "aplicacao_interna"
+          "aplicacao_interna",
+          "airdrop"
         ],
         "title": "MovementKind"
       },

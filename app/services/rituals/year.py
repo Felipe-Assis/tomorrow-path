@@ -232,7 +232,8 @@ def _saved(con: sqlite3.Connection, year: int, through: date | None) -> int | No
 def _fixed_day(con: sqlite3.Connection) -> YearFixedDay | None:
     by_day: dict[int, int] = defaultdict(int)
     for bill in list_bills(con):
-        if bill.active:
+        # Só o que vence todo mês: IPVA e IPTU têm meses próprios e não saem "todo dia 20".
+        if bill.active and bill.first_month is None:
             by_day[bill.day_of_month] += bill.amount_cents
     if not by_day:
         return None

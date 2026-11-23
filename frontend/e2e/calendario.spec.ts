@@ -201,6 +201,164 @@ test("conta fixa pode ser cadastrada, editada e desativada na folha", async ({ p
   await expect(page.getByRole("button", { name: "Adicionar conta fixa" })).toBeFocused();
 });
 
+test("IPVA e IPTU saem de um modelo, com parcelas a partir do mês escolhido", async ({ page }, info) => {
+  const billName = `IPVA ${info.project.name}`;
+  const dues = page.getByRole("region", { name: "Vencimentos do mês" });
+  await page.goto("/mes/2026-10#vencimentos");
+  await page.getByRole("button", { name: "Adicionar conta fixa" }).click();
+  const dialog = page.getByRole("dialog");
+  // Sem modelo, nada muda na folha.
+  await expect(dialog.getByLabel("Como você paga")).toHaveCount(0);
+  await expect(dialog.getByText("Repete todo mês.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "IPTU" }).click();
+  await expect(dialog.getByLabel("Nome da conta")).toHaveValue("IPTU");
+  await expect(dialog.getByText("Categoria: Moradia.")).toBeVisible();
+  await expect(dialog.getByLabel("Como você paga").locator("option")).toHaveText(["Cota única", "10 parcelas mensais"]);
+  await dialog.getByRole("button", { name: "IPVA" }).click();
+  await expect(dialog.getByRole("button", { name: "IPVA" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("Nome da conta")).toHaveValue("IPVA");
+  await expect(dialog.getByText("Categoria: Transporte.")).toBeVisible();
+  await expect(dialog.getByLabel("Como você paga").locator("option")).toHaveText(["Cota única", "3 parcelas mensais"]);
+  await expect(dialog.getByLabel("Mês da cota única")).toHaveValue("2026-10");
+  await expect(dialog.getByLabel("Mês da cota única").locator("option:checked")).toHaveText("outubro de 2026");
+  await expect(dialog.getByLabel("Valor previsto (R$)")).toBeVisible();
+  await dialog.getByLabel("Como você paga").selectOption("parcelas");
+  await expect(dialog.getByLabel("Mês da primeira parcela")).toHaveValue("2026-10");
+  await expect(dialog.getByText("O dia e o valor mudam a cada ano. Confira no boleto antes de salvar.")).toBeVisible();
+  await expect(dialog.getByText("Repete todo ano, nos mesmos meses.", { exact: false })).toBeVisible();
+  await dialog.getByLabel("Nome da conta").fill(billName);
+  // Dia e valor não vêm preenchidos pelo modelo: o app não inventa a data oficial.
+  await expect(dialog.getByLabel("Valor de cada parcela (R$)")).toHaveValue("");
+  await expect(dialog.getByLabel("Dia do vencimento")).toHaveValue("");
+  await dialog.getByRole("button", { name: "Salvar conta" }).click();
+  await expect(dialog.getByText("Informe um dia de 1 a 31.")).toBeVisible();
+  await dialog.getByLabel("Dia do vencimento").fill("28");
+  await dialog.getByLabel("Valor de cada parcela (R$)").fill("412,37");
+  if (info.project.name === "celular") {
+    const small = await dialog.locator("button, input, select").evaluateAll((items) => items
+      .filter((el) => { const box = el.getBoundingClientRect(); return box.width < 44 || box.height < 44; }).map((el) => el.textContent));
+    expect(small).toEqual([]);
+  }
+  const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+  expect(violations).toEqual([]);
+  const created = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/money/fixed-bills"));
+  await dialog.getByRole("button", { name: "Salvar conta" }).click();
+  const body = (await created).postDataJSON();
+  expect(body).toMatchObject({ name: billName, day_of_month: 28, amount_cents: 41237, first_month: "2026-10", months_count: 3 });
+  expect(typeof body.category_id).toBe("number");
+  await expect(dialog).toBeHidden();
+  await expect(dues).toContainText(billName);
+  await expect(dues).toContainText("R$ 412,37");
+  // Três meses seguidos, e de novo no mesmo mês do ano seguinte.
+  for (const [month, shown] of [["2026-12", true], ["2027-01", false], ["2026-09", false], ["2027-10", true]] as const) {
+    await page.goto(`/mes/${month}#vencimentos`);
+    await expect(page.getByRole("button", { name: "Adicionar conta fixa" })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Editar ${billName}` })).toHaveCount(shown ? 1 : 0);
+  }
+  await page.goto("/mes/2026-10#vencimentos");
+  await page.getByRole("button", { name: `Editar ${billName}` }).click();
+  await expect(dialog.getByRole("button", { name: "IPVA" })).toHaveCount(0);
+  await expect(dialog.getByText("Repete todo ano, nos mesmos meses.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Desativar conta" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: `Editar ${billName}` })).toHaveCount(0);
+});
+
+test("conta criada para outro mês diz onde vence e leva até lá", async ({ page }, info) => {
+  const billName = `IPVA aviso ${info.project.name}`;
+  const dues = page.getByRole("region", { name: "Vencimentos do mês" });
+  await page.goto("/mes/2026-10#vencimentos");
+  await page.getByRole("button", { name: "Adicionar conta fixa" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "IPVA" }).click();
+  await dialog.getByLabel("Nome da conta").fill(billName);
+  await dialog.getByLabel("Mês da cota única").selectOption("2027-01");
+  // O aviso de que dia e valor mudam fica antes dos dois campos e é lido junto com eles.
+  await expect(dialog.getByLabel("Dia do vencimento")).toHaveAccessibleDescription("O dia e o valor mudam a cada ano. Confira no boleto antes de salvar.");
+  await expect(dialog.getByLabel("Valor previsto (R$)")).toHaveAccessibleDescription("O dia e o valor mudam a cada ano. Confira no boleto antes de salvar.");
+  await dialog.getByLabel("Dia do vencimento").fill("28");
+  await dialog.getByLabel("Valor previsto (R$)").fill("1.237,45");
+  await dialog.getByRole("button", { name: "Salvar conta" }).click();
+  await expect(dialog).toBeHidden();
+  // Nada aparece em outubro: a tela diz onde a conta está.
+  await expect(dues).not.toContainText(billName);
+  const card = page.getByRole("region", { name: "Fatura do cartão" });
+  await expect(card.getByRole("status")).toHaveText(`${billName} vence em janeiro de 2027.`);
+  if (info.project.name === "celular") {
+    const box = await card.getByRole("link", { name: "Ver janeiro de 2027" }).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+  await card.getByRole("link", { name: "Ver janeiro de 2027" }).click();
+  await expect(page).toHaveURL(/\/mes\/2027-01#vencimentos$/);
+  await expect(dues).toContainText(billName);
+  await expect(dues).toContainText("R$ 1.237,45");
+  await expect(card.getByRole("status")).toHaveCount(0);
+  // Editar não busca as categorias: a sugestão só existe na criação.
+  let categoryRequests = 0;
+  page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/money/categories") categoryRequests += 1; });
+  await page.getByRole("button", { name: `Editar ${billName}` }).click();
+  await expect(dialog.getByLabel("Pagamento de janeiro de 2027")).toBeVisible();
+  expect(categoryRequests).toBe(0);
+  await dialog.getByRole("button", { name: "Desativar conta" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: `Editar ${billName}` })).toHaveCount(0);
+});
+
+test("conta que vence no mês aberto não ganha aviso", async ({ page }, info) => {
+  const billName = `IPTU sem aviso ${info.project.name}`;
+  await page.goto("/mes/2026-10#vencimentos");
+  await page.getByRole("button", { name: "Adicionar conta fixa" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "IPTU" }).click();
+  await dialog.getByLabel("Nome da conta").fill(billName);
+  await dialog.getByLabel("Dia do vencimento").fill("29");
+  await dialog.getByLabel("Valor previsto (R$)").fill("300,00");
+  await dialog.getByRole("button", { name: "Salvar conta" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("region", { name: "Vencimentos do mês" })).toContainText(billName);
+  await expect(page.getByRole("region", { name: "Fatura do cartão" }).getByRole("status")).toHaveCount(0);
+  await page.getByRole("button", { name: `Editar ${billName}` }).click();
+  await dialog.getByRole("button", { name: "Desativar conta" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("desmarcar o modelo limpa o nome do modelo e mantém o que a pessoa escreveu", async ({ page }) => {
+  await page.goto("/mes/2026-10#vencimentos");
+  await page.getByRole("button", { name: "Adicionar conta fixa" }).click();
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByLabel("Nome da conta");
+  await dialog.getByRole("button", { name: "IPVA" }).click();
+  await expect(name).toHaveValue("IPVA");
+  await dialog.getByRole("button", { name: "IPVA" }).click();
+  await expect(dialog.getByRole("button", { name: "IPVA" })).toHaveAttribute("aria-pressed", "false");
+  await expect(name).toHaveValue("");
+  await expect(dialog.getByLabel("Como você paga")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "IPTU" }).click();
+  await name.fill("IPTU da casa sintética");
+  await dialog.getByRole("button", { name: "IPTU" }).click();
+  await expect(name).toHaveValue("IPTU da casa sintética");
+});
+
+test("com modelo, salvar espera as categorias para não gravar a conta sem categoria", async ({ page }) => {
+  let release = () => {};
+  const loaded = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/money/categories", async (route) => { await loaded; await route.continue(); });
+  await page.goto("/mes/2026-10#vencimentos");
+  await page.getByRole("button", { name: "Adicionar conta fixa" }).click();
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "Salvar conta" });
+  // Sem modelo não há categoria a esperar.
+  await expect(save).toBeEnabled();
+  await dialog.getByRole("button", { name: "IPTU" }).click();
+  await expect(save).toBeDisabled();
+  await expect(dialog.getByText("Categoria: Moradia.")).toHaveCount(0);
+  release();
+  await expect(dialog.getByText("Categoria: Moradia.")).toBeVisible();
+  await expect(save).toBeEnabled();
+});
+
 test("carregamento, erro e nova tentativa não inventam valores", async ({ page }) => {
   await page.addInitScript(() => {
     const original = window.fetch;

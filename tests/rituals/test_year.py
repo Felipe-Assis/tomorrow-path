@@ -225,6 +225,41 @@ def test_days_count_reviewed_outflows_tasks_and_habits(client, db_path):
     assert [days[d]["habit_count"] for d in ("2026-02-07", "2026-02-08")] == [0, 1]
 
 
+@pytest.mark.parametrize("count", [1, 3], ids=["unica", "parcelas"])
+def test_fixed_day_ignores_bills_that_do_not_come_every_month(client, count):
+    post(
+        client, "/api/money/fixed-bills", {"name": "Luz", "day_of_month": 10, "amount_cents": 28640}
+    )
+    # IPVA maior que todas as contas do mês: não é o que sai "todo dia 20".
+    post(
+        client,
+        "/api/money/fixed-bills",
+        {
+            "name": "IPVA",
+            "day_of_month": 20,
+            "amount_cents": 300000,
+            "first_month": "2026-01",
+            "months_count": count,
+        },
+    )
+    assert get(client)["fixed_day"] == {"day": 10, "amount_cents": 28640}
+
+
+def test_fixed_day_is_empty_when_only_scheduled_bills_exist(client):
+    post(
+        client,
+        "/api/money/fixed-bills",
+        {
+            "name": "IPTU",
+            "day_of_month": 10,
+            "amount_cents": 41237,
+            "first_month": "2026-02",
+            "months_count": 10,
+        },
+    )
+    assert get(client)["fixed_day"] is None
+
+
 def test_fixed_day_and_largest_outflow_outside_fixed_bills(client, db_path):
     post(client, "/api/money/accounts", CORRENTE)
     for name, amount in (("Aluguel", 245000), ("Condomínio", 75000)):

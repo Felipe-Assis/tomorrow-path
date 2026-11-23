@@ -10,6 +10,7 @@ from tests.test_investments_api import (
     ABCD4,
     B3,
     EUA,
+    HEADERS,
     OKX,
     USD_ASSET_ID,
     XAAA,
@@ -192,6 +193,52 @@ def test_airdrop_in_funding_is_not_staking(client):
         )
     data = get(client, "/api/investments/overview?as_of=2026-10-24")
     assert data["staking"]["month_cents"] == 2380
+
+
+def test_airdrop_is_neither_staking_nor_contribution(client):
+    account = post(client, "/api/money/accounts", OKX)["id"]
+    for kind, external_id, cents in [
+        ("entrada_de_dinheiro", "90000000004", 50000),
+        ("rendimento", "yield:2026-10-20:ETH", 2380),
+        ("airdrop", "90000000002", 40000),
+        # Nem um ID parecido com o do rendimento faz o airdrop virar staking.
+        ("airdrop", "yield:2026-10-21:ABC", 1),
+    ]:
+        post(
+            client,
+            "/api/investments/movements",
+            {
+                "account_id": account,
+                "posted_on": "2026-10-20",
+                "kind": kind,
+                "external_namespace": "okx:csv:funding",
+                "external_id": external_id,
+                "amount_cents": cents,
+                "brl_quality": "medido",
+            },
+        )
+    data = get(client, "/api/investments/overview?as_of=2026-10-24")
+    staking = data["staking"]
+    assert (staking["month_cents"], staking["year_cents"], staking["last_on"]) == (
+        2380,
+        2380,
+        "2026-10-20",
+    )
+    assert data["summary"]["total"]["guardado_cents"] == 50000
+    page = get(client, "/api/investments/movements?kind=airdrop")
+    assert [item["amount_cents"] for item in page["items"]] == [40000, 1]
+    refused = client.post(
+        "/api/investments/movements",
+        headers=HEADERS,
+        json={
+            "account_id": account,
+            "posted_on": "2026-10-20",
+            "kind": "airdrop",
+            "amount_cents": -1,
+            "brl_quality": "medido",
+        },
+    )
+    assert refused.status_code == 422
 
 
 def test_position_without_movements_does_not_invent_profit(client):

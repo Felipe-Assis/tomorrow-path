@@ -493,7 +493,12 @@ test("importar: banco vai para Mês › Importação, B3 com prévia, mês confi
   await page.getByRole("radio", { name: /Arquivo da OKX/ }).check();
   await page.getByLabel("Arquivo CSV").setInputFiles({ name: "okx.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") });
   await page.getByRole("button", { name: "Ver a prévia" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 movimento lido no arquivo da OKX.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 movimentos lidos no arquivo da OKX.");
+  // O airdrop aparece com o próprio nome, separado do rendimento.
+  const movements = page.getByRole("region", { name: "Tabela de movimentos" });
+  await expect(movements.getByRole("row").nth(1)).toContainText("Rendimento");
+  await expect(movements.getByRole("row").nth(2)).toContainText("Airdrop");
+  await expect(movements.getByRole("row").nth(2)).toContainText("Moeda de airdrop");
   await expect(page.getByText("Há entradas sem valor em reais.")).toBeVisible();
   await page.getByRole("button", { name: "Importar o arquivo da OKX" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Arquivo da OKX importado.");

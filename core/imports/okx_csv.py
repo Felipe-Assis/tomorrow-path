@@ -246,8 +246,10 @@ def _funding(records: tuple[OkxRecord, ...]) -> tuple[MovementRow, ...]:
     rows = []
     for key, group in groups.items():
         record = group[0]
-        if record.event in YIELDS or record.event == "Received":
+        if record.event in YIELDS:
             kind = MovementKind.rendimento
+        elif record.event == "Received":
+            kind = MovementKind.airdrop
         elif record.event in INTERNAL:
             kind = MovementKind.aplicacao_interna
         elif record.event in CONVERSIONS:

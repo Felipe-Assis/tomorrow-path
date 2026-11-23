@@ -12,7 +12,7 @@ export type CategorySuggestion = components["schemas"]["CategorySuggestion"];
 export type SuggestionStatus = components["schemas"]["SuggestionStatus"];
 
 export const useAccounts = () => useQuery({ queryKey: ["money", "accounts"], queryFn: () => request<Account[]>("/api/money/accounts"), retry: false });
-export const useCategories = () => useQuery({ queryKey: ["money", "categories"], queryFn: () => request<Category[]>("/api/money/categories"), retry: false });
+export const useCategories = (enabled = true) => useQuery({ queryKey: ["money", "categories"], queryFn: () => request<Category[]>("/api/money/categories"), retry: false, enabled });
 export const useRules = () => useQuery({ queryKey: ["money", "rules"], queryFn: () => request<Rule[]>("/api/money/category-rules"), retry: false });
 export const useLimits = (month: string) => useQuery({ queryKey: ["money", "limits", month], queryFn: () => request<Limits>(`/api/money/limits?month=${month}`), retry: false });
 export const useCoverage = (month: string) => useQuery({ queryKey: ["money", "coverage", month], queryFn: () => request<Coverage>(`/api/money/category-rules/coverage?month=${month}`), retry: false });

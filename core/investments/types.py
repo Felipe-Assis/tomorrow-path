@@ -90,6 +90,8 @@ class MovementKind(StrEnum):
     cambio = "cambio"
     evento = "evento"
     aplicacao_interna = "aplicacao_interna"
+    # Moeda recebida sem aporte: fica fora do guardado e do rendimento de staking.
+    airdrop = "airdrop"
 
 
 class FxSource(StrEnum):

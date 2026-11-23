@@ -262,3 +262,21 @@ def test_investment_row_is_the_union_of_the_three_rows():
         ),
     ]
     assert [type(row).__name__ for row in rows] == ["PositionRow", "MovementRow", "PriceRow"]
+
+
+def test_airdrop_enters_the_investment_and_is_never_negative():
+    row = MovementRow(
+        kind=MovementKind.airdrop,
+        posted_on=date(2026, 8, 2),
+        amount_cents=0,
+        brl_quality=BrlQuality.medido,
+    )
+    assert row.has_brl
+    assert not MovementRow(kind=MovementKind.airdrop, posted_on=date(2026, 8, 2)).has_brl
+    with pytest.raises(ValueError):
+        MovementRow(
+            kind=MovementKind.airdrop,
+            posted_on=date(2026, 8, 2),
+            amount_cents=-1,
+            brl_quality=BrlQuality.medido,
+        )

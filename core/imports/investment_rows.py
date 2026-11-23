@@ -36,7 +36,12 @@ from core.money.cents import ensure_cents
 
 REFUSED_KINDS = frozenset({AssetKind.futuro, AssetKind.direito})
 POSITIVE_KINDS = frozenset(
-    {MovementKind.entrada_de_dinheiro, MovementKind.compra, MovementKind.rendimento}
+    {
+        MovementKind.entrada_de_dinheiro,
+        MovementKind.compra,
+        MovementKind.rendimento,
+        MovementKind.airdrop,
+    }
 )
 NEGATIVE_KINDS = frozenset(
     {

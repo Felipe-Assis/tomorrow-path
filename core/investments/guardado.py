@@ -3,7 +3,7 @@
 Com base em fluxo (OKX, EUA), só `entrada de dinheiro` e `retirada` contam: depósito menos
 saque em reais, ou o real debitado na remessa. Com base em negociação (B3), contam compras
 menos vendas e resgates pelo valor do arquivo. Aplicação interna, evento, câmbio, rendimento,
-imposto e taxa nunca mudam o guardado. Valor em reais desconhecido é contado à parte, nunca
+airdrop, imposto e taxa nunca mudam o guardado. Valor em reais desconhecido é contado à parte, nunca
 somado como zero.
 """
 

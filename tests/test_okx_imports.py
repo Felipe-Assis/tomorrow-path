@@ -108,6 +108,21 @@ def test_records_are_scoped_by_account_and_source(con):
     assert con.execute("SELECT COUNT(*) FROM investment_movement").fetchone()[0] == 20
 
 
+def test_received_is_stored_as_airdrop_outside_yield_and_guardado(con, caplog):
+    import_file(con, sample("funding"))
+    rows = con.execute(
+        "SELECT kind, quantity, amount_cents, external_id FROM investment_movement"
+        " WHERE kind IN ('airdrop', 'rendimento') ORDER BY kind, external_id"
+    ).fetchall()
+    assert [tuple(row) for row in rows] == [
+        ("airdrop", "10", 0, "90000000002"),
+        ("rendimento", "0.000012345678901234", 21, "yield:2026-09-30:ETH"),
+        ("rendimento", "0.42", None, "yield:2026-09-30:XYZ"),
+    ]
+    assert valuation.summary(con, on=date(2026, 10, 1)).total.guardado_cents == 40000
+    assert caplog.text == ""
+
+
 def test_crypto_deposit_is_event_without_contribution_or_invented_position(con):
     rows = csv_rows("funding")
     rows[2][2] = "Deposit"

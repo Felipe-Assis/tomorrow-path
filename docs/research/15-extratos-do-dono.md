@@ -336,7 +336,7 @@ coluna `Instituição` normalizada. As ações e ETFs americanos ganham uma cont
 | Negociação (Mercado à Vista e Fracionário) | `investment_movement` | kind `compra`/`venda`; quantidade; valor; código sem o "F" | Base do guardado em renda variável |
 | Negociação (Futuro) | — | — | Ignorar e avisar na prévia |
 | Funding › Deposit / Withdrawal (BRL) | `investment_movement` | kind `entrada de dinheiro` / `retirada`; ID externo = `id` | Guardado da OKX |
-| Funding › Deposit / Received (cripto) | `investment_movement` | `entrada de dinheiro` com valor do `Amount-BRL` (Deposit); `rendimento` (Received, airdrop) | — |
+| Funding › Deposit / Received (cripto) | `investment_movement` | `entrada de dinheiro` com valor do `Amount-BRL` (Deposit); `airdrop` (Received; era `rendimento` até a N-5, 23/11/2026) | — |
 | Funding › Deposit yield, Liquid Staking earnings | `investment_movement` | kind `rendimento`, **um por dia e moeda** | Agregar; `Amount-BRL` vazio fica nulo e marcado |
 | Funding › Stake, Redeem staking, Liquid Staking subscription/swapping | `investment_movement` | kind novo **`aplicação interna`** (move entre "livre" e "rendendo" dentro da OKX) | Não muda guardado nem patrimônio |
 | Funding › To/From unified trading account | — | — | Ignorar (transferência interna) |

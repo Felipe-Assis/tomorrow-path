@@ -162,8 +162,10 @@ Sem decisão do dono. Cada uma tem dono no WP que a toca.
   links abrem `?origem=b3`, `?origem=drivewealth` e `?origem=okx`.
 - Renda fixa da B3 só guarda a soma por emissor, indexador e vencimento. O lote individual não é guardado
   (1.14).
-- O leitor da OKX não separa airdrop de staking em tipo próprio (1.16). Está no pacote N-5 da rodada de 23/11,
-  que ainda não entrou.
+- ~~O leitor da OKX não separa airdrop de staking em tipo próprio (1.16).~~ Resolvido na N-5 (23/11/2026): o
+  `Received` do CSV de Funding vira movimento `airdrop`, fora do rendimento de staking e do guardado, e aparece
+  como "Airdrop" na prévia da importação. A migração converte os já importados. A sincronização pela API
+  continua sem ler airdrop: a pesquisa 14 não documenta o código desse tipo de lançamento.
 
 ## Ainda em aberto, menores
 
@@ -180,9 +182,9 @@ prática. Nenhuma bloqueia código. O que anda sem resposta do dono está no pla
 - **Finanças no Brasil** (`docs/research/08-financas-no-brasil-e-comportamento.md`, §7), quatro perguntas: adiantamento,
   PLR, 13º e férias; aluguel, reajuste e plano de saúde; conta conjunta ou despesa dividida; uso de Pix no crédito ou
   parcelamento de fatura. A primeira (estado e cidade) foi respondida pela decisão 4. O calendário de IPVA e IPTU
-  do Rio que a decisão 4 promete ainda não existe no código. O orquestrador decidiu em 23/11 que o app não inventa
-  data oficial: IPVA e IPTU entram como modelos prontos de conta fixa, com dia e valor informados pela pessoa
-  (pacote N-5, que ainda não entrou).
+  do Rio que a decisão 4 promete entrou na N-5 (23/11/2026) como modelos de conta fixa em Mês › Calendário: cota
+  única ou parcelas mensais (3 no IPVA, 10 no IPTU) a partir do mês escolhido, repetindo todo ano. O app não
+  inventa a data oficial, que muda a cada ano e pelo final da placa; a pessoa informa o dia e o valor.
 - **IA e privacidade** (`docs/research/09-ia-e-privacidade.md`, §5.3), duas perguntas: se a outra pessoa da conta pode ter
   a própria conta do Claude e se há um e-mail só seu para uma organização do Console. Só importam se o plano B por
   créditos de API (decisão 35) for usado.

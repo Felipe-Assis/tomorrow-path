@@ -482,3 +482,161 @@ def test_unlink_also_respects_invoice_competence_closed_month(client, db_path, i
         ).status_code
         == 409
     )
+
+
+def due_months(client, months):
+    return [
+        month
+        for month in months
+        if client.get(f"/api/rituals/months/{month}/calendar").json()["dues"]
+    ]
+
+
+@pytest.mark.parametrize(
+    "first,count,inside,outside",
+    [
+        # IPVA em 3 parcelas: janeiro a março, todo ano.
+        (
+            "2026-01",
+            3,
+            ["2026-01", "2026-03", "2027-01", "2027-03"],
+            ["2025-12", "2025-01", "2026-04", "2026-12", "2027-04"],
+        ),
+        ("2026-02", 1, ["2026-02", "2027-02"], ["2026-01", "2026-03", "2025-02"]),
+        # IPTU em 10 parcelas: fevereiro a novembro.
+        ("2026-02", 10, ["2026-02", "2026-11", "2027-02"], ["2026-01", "2026-12", "2027-01"]),
+        # A sequência atravessa a virada do ano.
+        (
+            "2026-11",
+            3,
+            ["2026-11", "2026-12", "2027-01", "2027-11", "2028-01"],
+            ["2026-10", "2026-01", "2027-02", "2027-10"],
+        ),
+        ("2026-01", 12, ["2026-01", "2026-12", "2027-06"], ["2025-12"]),
+    ],
+    ids=["ipva-3", "unica", "iptu-10", "virada", "doze"],
+)
+def test_scheduled_bill_occurs_in_consecutive_months_every_year(
+    client, first, count, inside, outside
+):
+    created = bill(client, name="IPVA", first_month=first, months_count=count)
+    assert (created["first_month"], created["months_count"]) == (first, count)
+    assert due_months(client, inside) == inside
+    assert due_months(client, outside) == []
+
+
+def test_bill_without_schedule_keeps_monthly_rule_and_patch_preserves_schedule(client):
+    monthly = bill(client)
+    assert (monthly["first_month"], monthly["months_count"]) == (None, None)
+    scheduled = bill(client, name="IPTU", first_month="2026-02", months_count=10)
+    changed = patch(
+        client, f"{BILLS}/{scheduled['id']}", {"expected_revision": 1, "amount_cents": 41234}
+    )
+    assert (changed["first_month"], changed["months_count"]) == ("2026-02", 10)
+    assert changed["amount_cents"] == 41234
+    # O padrão não muda pelo PATCH: para trocar, desativa e cria de novo.
+    response = client.patch(
+        f"{BILLS}/{scheduled['id']}",
+        headers=HEADERS,
+        json={"expected_revision": 2, "months_count": 3},
+    )
+    assert response.status_code == 422
+    listed = {item["name"]: item for item in client.get(BILLS).json()}
+    assert listed["IPTU"]["months_count"] == 10
+
+
+@pytest.mark.parametrize(
+    "schedule",
+    [
+        {"months_count": 3},
+        {"first_month": "2026-01"},
+        {"first_month": "2026-01", "months_count": 0},
+        {"first_month": "2026-01", "months_count": 13},
+        {"first_month": "2026-13", "months_count": 3},
+        {"first_month": "0001-01", "months_count": 3},
+        {"first_month": "2026-01", "months_count": "3"},
+    ],
+    ids=["sem-mes", "sem-total", "zero", "treze", "mes-13", "ano-1", "texto"],
+)
+def test_bill_schedule_validation(client, schedule):
+    response = client.post(
+        BILLS,
+        headers=HEADERS,
+        json={"name": "IPVA", "day_of_month": 20, "amount_cents": 50000, **schedule},
+    )
+    assert response.status_code == 422
+    assert client.get(BILLS).json() == []
+
+
+def test_scheduled_bill_deactivation_removes_only_later_occurrences(client):
+    fixed = bill(client, name="IPVA", first_month="2026-09", months_count=3)
+    assert due_months(client, ["2026-09", "2026-10", "2026-11", "2026-12"]) == [
+        "2026-09",
+        "2026-10",
+        "2026-11",
+    ]
+    assert (
+        client.delete(f"{BILLS}/{fixed['id']}?expected_revision=1", headers=HEADERS).status_code
+        == 204
+    )
+    assert due_months(client, ["2026-09", "2026-10", "2026-11", "2027-09"]) == [
+        "2026-09",
+        "2026-10",
+    ]
+
+
+def close_month(db_path, month):
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "INSERT INTO month_close(month,state,snapshot_json,closed_at)"
+            " VALUES(?,'fechado','{\"livre_cents\": 12345}','2026-02-01T00:00:00Z')",
+            (month,),
+        )
+
+
+def link(client, fixed, month, transaction_id, revision):
+    return client.put(
+        f"{BILLS}/{fixed['id']}/links/{month}",
+        headers=HEADERS,
+        json={"transaction_id": transaction_id, "expected_revision": revision},
+    )
+
+
+def test_schedule_never_adds_a_due_to_a_month_closed_before_the_bill_existed(client, db_path):
+    close_month(db_path, "2026-01")
+    with closing(get_conn(db_path)) as con:
+        before = tuple(con.execute("SELECT * FROM month_close").fetchone())
+    # Criada em outubro com a primeira parcela em janeiro: janeiro está fechado, fevereiro não.
+    fixed = bill(client, name="IPVA", first_month="2026-01", months_count=3)
+    assert due_months(client, ["2026-01", "2026-02", "2026-03", "2027-01"]) == [
+        "2026-02",
+        "2026-03",
+        "2027-01",
+    ]
+    assert client.get("/api/rituals/months/2026-01/calendar").json()["fixed_bills"] == []
+    assert link(client, fixed, "2026-01", None, 1).status_code == 422
+    with closing(get_conn(db_path)) as con:
+        assert tuple(con.execute("SELECT * FROM month_close").fetchone()) == before
+        assert con.execute("SELECT count(*) FROM month_event").fetchone()[0] == 0
+    # O mês aberto anterior à criação aceita a parcela que já foi paga.
+    account = post(client, "/api/money/accounts", CORRENTE)["id"]
+    payment = entry(client, account, -320000, day="2026-02-10")
+    assert link(client, fixed, "2026-02", payment["id"], 1).status_code == 200
+    due = client.get("/api/rituals/months/2026-02/calendar").json()["dues"][0]
+    assert (due["status"], due["transaction_id"]) == ("paga", payment["id"])
+    # Fechar depois não apaga o vencimento que já tinha pagamento vinculado.
+    close_month(db_path, "2026-02")
+    close_month(db_path, "2026-03")
+    assert due_months(client, ["2026-02", "2026-03"]) == ["2026-02"]
+
+
+def test_closing_a_month_keeps_the_dues_of_bills_that_already_existed(client, db_path):
+    # Hoje é 26/10/2026: outubro é o mês de criação e novembro vem depois.
+    bill(client, name="IPVA", first_month="2026-09", months_count=3)
+    monthly = bill(client)
+    for month in ("2026-09", "2026-10", "2026-11"):
+        close_month(db_path, month)
+    assert [
+        [due["name"] for due in client.get(f"/api/rituals/months/{m}/calendar").json()["dues"]]
+        for m in ("2026-09", "2026-10", "2026-11")
+    ] == [[], ["IPVA", monthly["name"]], ["IPVA", monthly["name"]]]

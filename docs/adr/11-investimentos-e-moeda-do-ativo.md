@@ -132,7 +132,7 @@ Registro dos desvios dos relatórios da V1 e da B3 anual, para ficarem rastreáv
    guardado e rendeu nulos, com o motivo `sem_movimentacao`. O endpoint `GET /investments/summary` ainda
    devolve zero nesse caso. Os dois precisam ser alinhados (item 47 de `docs/plan/06-decisoes-pendentes.md`).
    **Estado em 23/11/2026:** alinhados desde 29/10; a regra passou para o resumo e vale para a API, o MCP e o
-   fechamento (decisão 61 de `06`). O item 5 (airdrop) segue como está, à espera do pacote N-5.
+   fechamento (decisão 61 de `06`). O item 5 (airdrop) foi fechado pelo ajuste de 23/11/2026 (N-5), no fim deste ADR.
 
 O ADR-11 continua valendo nos itens 1 a 12.
 
@@ -210,3 +210,11 @@ servem de exemplo visual; os testes financeiros usam fluxos e taxas sintéticos 
    atrasada. O valor em reais de um preço `coingecko` é reconvertido pelo câmbio da data do preço, e a qualidade é
    sempre `estimada`. Símbolo com mais de uma moeda (`include_tokens=all`) não grava preço e marca
    `invalid_response`. `asset.price_source` não aceita `coingecko`: a escolha é do job, não do dono.
+
+## Ajuste de 23/11/2026 (WP N-5)
+
+- **Airdrop tem tipo próprio.** `investment_movement.kind` ganha `airdrop` (complementa o item 4 e fecha o
+  ajuste 5 de 28/10/2026). O `Received` do CSV de Funding entra como `airdrop`, uma linha por ID de origem, com
+  valor em reais positivo, zero ou desconhecido. Não conta no rendimento de staking nem no guardado. A migração
+  reconstrói a tabela e converte os `rendimento` do Funding sem o ID `yield:`. A sincronização pela API não lê
+  airdrop.

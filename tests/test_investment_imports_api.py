@@ -128,6 +128,22 @@ def test_okx_preview_and_confirm_keep_existing_deduplication(client, source, cou
     assert state["last_success_at"] and state["last_error_code"] is None
 
 
+def test_okx_preview_names_the_airdrop_apart_from_the_yield(client):
+    preview = upload(client, "funding").json()
+    kinds = [(row["kind"], row["asset"]["symbol"]) for row in preview["movements"]]
+    assert ("airdrop", "ABC") in kinds
+    assert sorted(symbol for kind, symbol in kinds if kind == "rendimento") == ["ETH", "XYZ"]
+    assert confirm(client, "funding", preview).status_code == 200
+    assert sql(client, "SELECT kind, count(*) AS n FROM investment_movement GROUP BY kind") == [
+        {"kind": "airdrop", "n": 1},
+        {"kind": "aplicacao_interna", "n": 3},
+        {"kind": "conversao", "n": 2},
+        {"kind": "entrada_de_dinheiro", "n": 1},
+        {"kind": "rendimento", "n": 2},
+        {"kind": "retirada", "n": 1},
+    ]
+
+
 def test_b3_requires_explicit_month_confirmation_and_keeps_mismatch_warning(client):
     preview = upload(client, month="2026-08").json()
     assert "b3_month_mismatch" in preview["warnings"]

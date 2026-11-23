@@ -28,7 +28,7 @@ type Source = (typeof SOURCES)[number];
 const movementText: Record<components["schemas"]["MovementKind"], string> = {
   entrada_de_dinheiro: "Entrada de dinheiro", retirada: "Retirada", compra: "Compra", venda: "Venda", conversao: "Conversão",
   rendimento: "Rendimento", imposto_retido: "Imposto retido", taxa: "Taxa", vencimento: "Vencimento", cambio: "Câmbio",
-  evento: "Evento do ativo", aplicacao_interna: "Aplicação interna",
+  evento: "Evento do ativo", aplicacao_interna: "Aplicação interna", airdrop: "Airdrop",
 };
 const warningText: Record<string, string> = {
   b3_month_mismatch: "As datas dentro do relatório não batem com o mês informado. Confira o mês antes de importar.",

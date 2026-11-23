@@ -92,5 +92,6 @@ export const okxPreview: S["InvestmentImportPreview"] = {
   positions: [], prices: [],
   movements: [
     { kind: "rendimento", posted_on: "2026-10-22", asset: { ...asset("Ether", "cripto", "okx"), quote_currency: "USDT", price_source: "okx" }, quantity: "0.0012", amount_cents: null, brl_quality: null, native_amount: null, native_currency: null, fee_cents: null, fx: null },
+    { kind: "airdrop", posted_on: "2026-10-23", asset: { ...asset("Moeda de airdrop", "cripto", "okx"), quote_currency: "USDT", price_source: "okx" }, quantity: "10", amount_cents: 0, brl_quality: "medido", native_amount: null, native_currency: null, fee_cents: null, fx: null },
   ],
 };

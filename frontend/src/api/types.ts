@@ -4556,6 +4556,10 @@ export interface components {
             amount_cents: number;
             /** Category Id */
             category_id?: number | null;
+            /** First Month */
+            first_month?: string | null;
+            /** Months Count */
+            months_count?: number | null;
         };
         /** FixedBillOut */
         FixedBillOut: {
@@ -4567,6 +4571,10 @@ export interface components {
             amount_cents: number;
             /** Category Id */
             category_id?: number | null;
+            /** First Month */
+            first_month?: string | null;
+            /** Months Count */
+            months_count?: number | null;
             /** Id */
             id: number;
             /** Active */
@@ -6398,7 +6406,7 @@ export interface components {
          * MovementKind
          * @enum {string}
          */
-        MovementKind: "entrada_de_dinheiro" | "retirada" | "compra" | "venda" | "conversao" | "rendimento" | "imposto_retido" | "taxa" | "vencimento" | "cambio" | "evento" | "aplicacao_interna";
+        MovementKind: "entrada_de_dinheiro" | "retirada" | "compra" | "venda" | "conversao" | "rendimento" | "imposto_retido" | "taxa" | "vencimento" | "cambio" | "evento" | "aplicacao_interna" | "airdrop";
         /** MovementOut */
         MovementOut: {
             /** Id */
