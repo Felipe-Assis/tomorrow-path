@@ -34,6 +34,9 @@ export function useKeysOn(): boolean {
   return useSettings().data?.keyboard_shortcuts ?? readKeysOn();
 }
 
+/** Teclas que só passam pelo select ou fecham a folha; não são escolha de área. */
+const PASSING_KEYS = new Set(["Tab", "Shift", "Control", "Alt", "Meta", "Escape"]);
+
 function isRejected(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
@@ -86,6 +89,10 @@ export default function QuickCapture() {
   const suggestedMinutes = estimate === undefined ? found?.estimate_min ?? null : null;
   const chosenEstimate = estimate === undefined ? suggestedMinutes : estimate;
   const chosenArea = area ?? (suggestedArea ? String(suggestedArea.id) : "");
+  // Escolher a opção que já está marcada não dispara change. Tocar no select ou usar o teclado nele com
+  // "Sem área" na tela fixa essa escolha, para uma sugestão que chega depois não trocá-la. Com a sugestão
+  // já aplicada, nada muda: ela segue sendo sugestão e o "Desfazer" continua valendo.
+  const keepNoArea = () => { if (area === undefined && !suggestedArea) setArea(""); };
   const suggestion = found && suggestionLine(found.based_on, suggestedMinutes, suggestedArea?.name ?? null);
   const ready = items?.filter((item) => !lineError(item.title)) ?? [];
   // Mesma chave do Hoje: aproveita o que a tela já buscou. Guardar invalida ["ritual"], então a Sobra
@@ -276,7 +283,8 @@ export default function QuickCapture() {
               </div>
             </fieldset>
             <label className="quick-capture__field">Área da vida
-              <select value={chosenArea} onChange={(event) => setArea(event.target.value)} aria-describedby={areas.isError ? "capture-areas-error" : undefined}>
+              <select value={chosenArea} onChange={(event) => setArea(event.target.value)}
+                onClick={keepNoArea} onKeyDown={(event) => { if (!PASSING_KEYS.has(event.key)) keepNoArea(); }} aria-describedby={areas.isError ? "capture-areas-error" : undefined}>
                 <option value="">Sem área</option>
                 {(areas.data ?? []).filter((item) => !item.archived).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>

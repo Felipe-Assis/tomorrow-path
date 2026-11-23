@@ -70,3 +70,26 @@ describe("causa da atualização atrasada do Google", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe("data da leitura do Google (N-2)", () => {
+  const render = (status: string, always?: boolean) => renderToStaticMarkup(createElement(MemoryRouter, {}, createElement(GoogleFreshness, {
+    status, last: "2026-10-29T12:00:00+00:00", code: null, always,
+  })));
+
+  it("some quando está tudo em dia", () => {
+    expect(render("ok")).toBe("");
+  });
+
+  it("aparece com atraso ou quando o Google pede para entrar", () => {
+    expect(render("atrasada")).toContain("Última sincronização");
+    expect(render("precisa_entrar")).toContain("Última sincronização");
+  });
+
+  it("continua em Ajustes mesmo em dia", () => {
+    expect(render("ok", true)).toContain("Última sincronização");
+  });
+
+  it("deixa o ícone e o texto do aviso juntos", () => {
+    expect(render("atrasada")).toMatch(/<p class="google__notice"><svg[^]*?<\/svg><span>A agenda está atrasada/);
+  });
+});

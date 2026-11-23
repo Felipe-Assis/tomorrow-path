@@ -3,6 +3,9 @@
 .google__choice input { width: var(--target-min); height: var(--target-min); accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
 .google__freshness { display: grid; gap: var(--space-2); }
 .google__freshness p { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+/* O texto encolhe ao lado do ícone em vez de cair sozinho para a linha de baixo (390 px). */
+.google__freshness .google__notice { align-items: flex-start; }
+.google__notice > span { flex: 1 1 12rem; min-width: 0; }
 .google__blocks { display: grid; gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: var(--line-width) solid var(--border); }
 .google__blocks p { margin: 0; }
 .google__tasks { display: grid; gap: var(--space-3); border-block-start: 1px solid var(--border); padding-block-start: var(--space-5); }

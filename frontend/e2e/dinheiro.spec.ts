@@ -412,6 +412,27 @@ test("regras: frase, desligar, nova regra e aplicar aos lançamentos para revisa
   await expect(page.getByRole("status").filter({ hasText: "Regra" })).toContainText("Regra salva e aplicada a 1 lançamento.");
 });
 
+test("limites: cada barra tem a cor da sua categoria, e o estouro não depende só da cor (N-2)", async ({ page }) => {
+  await mockMoney(page);
+  await page.goto("/dinheiro/limites?mes=2026-10");
+  const bars = page.locator(".limits .limit-bar");
+  await expect(bars).toHaveCount(2);
+  expect(await bars.evaluateAll((items) => items.map((item) => item.getAttribute("data-cat")))).toEqual(["restaurantes", "mercado"]);
+  const fills = await page.locator(".limits .limit-bar__in").evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor));
+  const tokens = await page.evaluate(() => ["--cat-restaurantes", "--cat-mercado", "--data-1"].map((name) => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = `var(${name})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  }));
+  expect(fills).toEqual(tokens.slice(0, 2));
+  const over = page.getByRole("listitem").filter({ hasText: "Restaurantes" });
+  await expect(over.locator(".limit-bar__over").first()).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await expect(over.locator(".limits__line .icon")).toBeVisible();
+});
+
 test("limites: quem passou, quanto resta, definir com revisão e erro do servidor junto do campo", async ({ page }) => {
   const writes = await mockMoney(page);
   await page.goto("/dinheiro/limites?mes=2026-10");

@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { APIRequestContext, Locator, Page, TestInfo } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 test("captura em até três toques, persiste e mantém datas distintas", async ({ page }, info) => {
@@ -308,6 +309,64 @@ test("áreas que não carregam deixam a captura com Sem área (C-1)", async ({ p
   const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
   await expect(dialog.getByText("Não deu para carregar as áreas.")).toBeVisible();
   await expect(dialog.getByLabel("Área da vida")).toHaveValue("");
+});
+
+/** Captura com uma área sintética e a sugestão de tarefas parecidas presa até `release()`. */
+async function heldSuggestion(page: Page, request: APIRequestContext, info: TestInfo, body: (parts: {
+  dialog: Locator; select: Locator; line: Locator; name: string; release: () => void;
+}) => Promise<void>) {
+  const name = `Área N-2 ${info.project.name} ${Date.now()}`;
+  const area = await (await request.post("/api/goals/areas", { headers: LOCAL, data: { name } })).json();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/time/tasks/suggest?**", async (route) => {
+    await held;
+    await route.fulfill({ json: { based_on: 3, estimate_min: 30, area_id: area.id } });
+  });
+  try {
+    await page.goto("/semana");
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+    const select = dialog.getByLabel("Área da vida");
+    await expect(select.locator("option", { hasText: name })).toHaveCount(1);
+    const asked = page.waitForRequest("**/api/time/tasks/suggest?**");
+    await dialog.getByLabel("Tarefa", { exact: true }).fill("Regar as plantas");
+    await asked;
+    await body({ dialog, select, line: dialog.locator(".quick-capture__suggest"), name, release });
+  } finally {
+    release();
+    const current = (await (await request.get("/api/goals/areas")).json()).find((a: { id: number }) => a.id === area.id);
+    await request.patch(`/api/goals/areas/${area.id}`, { headers: LOCAL, data: { expected_revision: current.revision, archived: true } });
+  }
+}
+
+for (const way of ["teclado", "ponteiro"] as const) {
+  test(`Sem área escolhida pelo ${way} não é trocada pela sugestão que chega depois (N-2)`, async ({ page, request }, info) => {
+    await heldSuggestion(page, request, info, async ({ select, line, name, release }) => {
+      // "Sem área" já vem marcada: escolher a mesma opção não dispara change no navegador.
+      if (way === "teclado") { await select.focus(); await page.keyboard.press("Home"); }
+      else if (info.project.name === "celular") await select.tap();
+      else await select.click();
+      release();
+      await expect(line).toContainText("Como nas últimas 3: 30 min");
+      await expect(line).not.toContainText(name);
+      await expect(select).toHaveValue("");
+    });
+  });
+}
+
+test("com a sugestão já aplicada, passar pelo select não tira o Desfazer da área (N-2)", async ({ page, request }, info) => {
+  await heldSuggestion(page, request, info, async ({ dialog, select, line, name, release }) => {
+    release();
+    await expect(line).toContainText(`Como nas últimas 3: 30 min, ${name}`);
+    await select.focus();
+    await page.keyboard.press("Shift+Tab");
+    if (info.project.name === "celular") await select.tap(); else await select.click();
+    await expect(line).toContainText(`Como nas últimas 3: 30 min, ${name}`);
+    await line.getByRole("button", { name: "Desfazer" }).click();
+    await expect(select).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: "Não sei", exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 test("editar a área em Tarefas mostra o nome na lista e marca a arquivada (C-1)", async ({ page, request }, info) => {

@@ -7,6 +7,9 @@
 .day-window__choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .day-window__choices .button { min-width: var(--target-min); font-variant-numeric: tabular-nums; }
 .day-window__error { font-size: var(--step--1); }
+.day-window__load-error { display: grid; gap: var(--space-2); justify-items: start; }
+.day-window__load-error p { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.day-window__load-error .icon { flex-shrink: 0; color: var(--danger); }
 
 /* --- ilustração: moldura do palco (.stage__frame) e recorte da faixa do mês (.month-banner) ----- */
 .start-art {

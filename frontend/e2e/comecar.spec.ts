@@ -136,6 +136,71 @@ test("definir o dia em um toque grava os sete dias, não tira do Começar e avan
   await expect(page).toHaveURL(/\/comecar$/);
 });
 
+/** Hoje sem janela do dia e /api/settings sob controle do teste (`state.fail`, `state.hold`). */
+async function failingSettings(page: Page) {
+  // Sem janela do dia, o Hoje mostra os horários em um toque; o Começar inteiro espera os ajustes.
+  await page.route((url) => url.pathname === "/api/rituals/today", (route) => changeJson(route, (body) => ({ ...body, window: null })));
+  // Como em ano.spec: o status chega ao fetch sem virar "Failed to load resource" no console.
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await original(input, init);
+      const status = response.headers.get("x-mock-status");
+      return status ? new Response(await response.text(), { status: Number(status), headers: { "content-type": "application/json" } }) : response;
+    };
+  });
+  const state = { fail: false, hold: null as Promise<void> | null };
+  await page.route((url) => url.pathname === "/api/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    if (state.hold) await state.hold;
+    return state.fail
+      ? route.fulfill({ headers: { "x-mock-status": "503" }, json: { code: "unavailable", message: "Indisponível." } })
+      : route.fallback();
+  });
+  return state;
+}
+
+test("no Hoje, ajustes que não carregam mostram o erro e deixam tentar de novo (N-2)", async ({ page }, info) => {
+  const state = await failingSettings(page);
+  state.fail = true;
+  await page.goto("/hoje");
+  const picker = page.locator(".day-window");
+  await expect(picker.getByRole("alert")).toContainText("Não foi possível ler os ajustes de horário.");
+  await layoutChecks(page, info, "hoje-ajustes-erro");
+  let release!: () => void;
+  state.hold = new Promise((resolve) => { release = resolve; });
+  state.fail = false;
+  const retry = picker.getByRole("button", { name: /Tent/ });
+  await retry.click();
+  await expect(retry).toHaveText("Tentando de novo…");
+  await expect(retry).toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect(picker.getByRole("alert")).toHaveCount(0);
+  await expect(picker.locator(".day-window__choices button").first()).toBeFocused();
+  await expect(picker.getByRole("button", { name: "8–18" })).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("no Hoje, uma releitura dos ajustes que falha com os dados já na tela não mostra o erro (N-2)", async ({ page }) => {
+  const state = await failingSettings(page);
+  await page.goto("/hoje");
+  const picker = page.locator(".day-window");
+  await expect(picker.getByRole("button", { name: "8–18" })).not.toHaveAttribute("aria-disabled", "true");
+  state.fail = true;
+  const failed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/settings");
+  // Voltar para a aba relê as consultas (refetchOnWindowFocus do TanStack Query).
+  await page.evaluate(() => {
+    for (const value of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    }
+  });
+  await failed;
+  // A resposta chega antes do React renderizar o estado de erro; meio segundo cobre essa volta.
+  await page.waitForTimeout(500);
+  await expect(picker.getByRole("alert")).toHaveCount(0);
+  await expect(picker.getByRole("button", { name: "8–18" })).not.toHaveAttribute("aria-disabled", "true");
+});
+
 test("quem sai por um passo tem o caminho de volta na tela de destino", async ({ page }) => {
   await empty(page);
   await page.goto("/comecar");

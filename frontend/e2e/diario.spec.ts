@@ -36,11 +36,45 @@ test("mostra pedras, a linha à mão, a lista real e pagina sem rolagem horizont
   await expect(line).toHaveCSS("font-family", /Shantell Sans/);
   await expect(page.getByRole("heading", { level: 2, name: "Outubro" })).toBeVisible();
   await expect(page.getByText("Mês fechado.")).toBeVisible();
-  await page.getByRole("button", { name: "Ver mais dias" }).click();
+  const more = page.getByRole("button", { name: "Ver mais dias" });
+  await more.focus();
+  await page.keyboard.press("Enter");
   await expect(days).toHaveCount(4);
-  await expect(page.getByRole("button", { name: "Ver mais dias" })).toHaveCount(0);
+  await expect(more).toHaveCount(0);
+  // O botão some com a última página: o foco vai para o primeiro dia que chegou, com o anel visível.
+  await expect(days.nth(3)).toBeFocused();
+  await expect(days.nth(3)).not.toHaveCSS("outline-style", "none");
   const [content, viewport] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(content).toBeLessThanOrEqual(viewport);
+});
+
+test("numa página do meio, o foco vai para o primeiro dia novo, sem anel no clique e sem salto (N-2)", async ({ page }) => {
+  const MIDDLE: Journal = { ...SECOND, next_before: "2026-10-03" };
+  const LAST: Journal = { ...SECOND, days: [{ ...SECOND.days[0], date: "2026-10-01", line: "Dia mais antigo." }] };
+  await page.route(/\/api\/rituals\/journal/, (route) => {
+    const before = new URL(route.request().url()).searchParams.get("before");
+    return route.fulfill({ json: before === "2026-10-03" ? LAST : before ? MIDDLE : FIRST });
+  });
+  await page.goto("/diario");
+  const days = page.locator("main ol > li");
+  await expect(days).toHaveCount(3);
+  const more = page.getByRole("button", { name: "Ver mais dias" });
+  await more.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  await more.click();
+  await expect(days).toHaveCount(4);
+  await expect(more).toBeVisible();
+  await expect(days.nth(3)).toBeFocused();
+  expect(await days.nth(3).evaluate((el) => el.matches(":focus-visible")), "anel de foco depois de clique").toBe(false);
+  await expect(days.nth(3)).toBeInViewport();
+  expect(Math.abs(await page.evaluate(() => scrollY) - before), "salto de rolagem").toBeLessThan(200);
+  // Pelo teclado, o anel aparece; a última página leva o foco do mesmo jeito.
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(days).toHaveCount(5);
+  await expect(more).toHaveCount(0);
+  await expect(days.nth(4)).toBeFocused();
+  await expect(days.nth(4)).not.toHaveCSS("outline-style", "none");
 });
 
 test("sem nenhum dia, o estado vazio leva a encerrar o dia", async ({ page }) => {

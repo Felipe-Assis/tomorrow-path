@@ -8,6 +8,7 @@ import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
 import EmptyState from "../../../components/EmptyState";
 import PageHeader from "../../../components/PageHeader";
+import { categorySlug } from "../../Mes/model";
 import { useCategories, useLimits, useRefreshMoney } from "../api";
 import { centsInput, ledgerFilters, limitLine, limitsHeadline, money, shiftMonth, type Category, type Limit } from "../model";
 import { FieldError, LoadState, MoneyNav, Sheet, SheetActions } from "../shared";
@@ -129,7 +130,7 @@ export default function Limites() {
               <span className="tabular-nums">{money(item.spent_cents)} revisados de {money(item.limit_cents)}</span>
             </div>
             <Button variant="ghost" aria-label={`Editar o limite de ${name}`} onClick={() => open(item)}>Editar</Button>
-            <span className="limit-bar" role="img" aria-label={`${name}: ${money(item.spent_cents)} revisados de ${money(item.limit_cents)}, ${money(pending)} para revisar, ${limitLine(item).toLowerCase()}`}>
+            <span className="limit-bar" data-cat={categorySlug(name)} role="img" aria-label={`${name}: ${money(item.spent_cents)} revisados de ${money(item.limit_cents)}, ${money(pending)} para revisar, ${limitLine(item).toLowerCase()}`}>
               {inside > 0 && <span className="limit-bar__in" style={{ width: `${inside / total * 100}%` } as CSSProperties} />}
               {item.exceeded_cents > 0 && <span className="limit-bar__over" style={{ width: `${item.exceeded_cents / total * 100}%` } as CSSProperties} />}
               {pending > 0 && <span className="limit-bar__over" style={{ width: `${pending / total * 100}%` } as CSSProperties} />}

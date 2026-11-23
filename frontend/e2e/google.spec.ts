@@ -45,6 +45,49 @@ for (const reverse of [false, true]) {
   });
 }
 
+test("Em dia, a data da leitura fica só em Ajustes; com atraso, ícone e texto ficam na mesma linha (N-2)", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-10-29T12:30:00Z"));
+  const last = "2026-10-29T12:00:00Z";
+  const state = {
+    configured: true, connected: true, status: "ok", last_success_at: last, last_error_code: null as string | null,
+    calendar_errors: [], list_allowed: true, events: [],
+    calendars: [{ calendar_id: "primary", name: "Principal", timezone: "America/Sao_Paulo", selected: true, status: "ok", last_success_at: last }],
+  };
+  await page.route("**/api/time/calendar?**", route => route.fulfill({ json: state }));
+  await page.route("**/api/time/calendar/status", route => route.fulfill({ json: state }));
+  for (const path of ["today", "weeks/*"]) {
+    await page.route(`**/api/rituals/${path}`, async route => {
+      const body = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...body, calendar_connected: true, calendar_status: state.status,
+        calendar_last_success_at: last, calendar_last_error_code: state.last_error_code, calendar_errors: [] } });
+    });
+  }
+  const pages = [["agenda", "/tempo/agenda?data=2026-10-29"], ["hoje", "/hoje"], ["semana", "/semana?inicio=2026-10-26"]];
+  for (const [, path] of pages) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(/Última sincronização/)).toHaveCount(0);
+  }
+  await page.goto("/ajustes/google");
+  await expect(page.locator("#google").getByText(/Última sincronização/)).toBeVisible();
+
+  Object.assign(state, { status: "atrasada", last_error_code: "invalid_request" });
+  for (const [name, path] of pages) {
+    await page.goto(path);
+    const notice = page.locator(".google__notice").first();
+    await expect(notice).toContainText("Isso é um defeito do TomorrowPath");
+    await expect(page.locator(".google__freshness")).toContainText("Última sincronização");
+    const [icon, text] = await notice.evaluate(element => [element.querySelector("svg")!, element.querySelector("span")!]
+      .map(part => { const box = part.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, left: box.left, right: box.right }; }));
+    expect(icon.right, `${name}: ícone à esquerda do texto`).toBeLessThanOrEqual(text.left);
+    expect(icon.top, `${name}: ícone na primeira linha do texto`).toBeLessThan(text.top + 24);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+      await notice.screenshot({ path: info.outputPath(`n2-${name}-${theme}.png`) });
+    }
+  }
+});
+
 test("Google conserva os campos quando o cofre falha e permite tentar de novo", async ({ page }) => {
   await page.addInitScript(() => {
     // Entrega o 503 ao fetch sem o erro de recurso do Chromium, como nos outros testes de Ajustes.

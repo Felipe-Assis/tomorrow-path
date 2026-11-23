@@ -11,7 +11,7 @@ import PageHeader from "../../components/PageHeader";
 import { moneyRound, monthName, capital } from "../Ano/model";
 import { useNow } from "../Hoje/api";
 import { MOODS } from "../Hoje/model";
-import { Loading, StaleNote } from "../Hoje/shared";
+import { focusHeading, Loading, StaleNote } from "../Hoje/shared";
 import { money } from "../Dinheiro/model";
 import { useJournal } from "./api";
 import { CairnMark, Portal, Road, StoneMark, TIP_Y, Ticks, Walker } from "./road";
@@ -151,6 +151,15 @@ export default function Diario() {
     );
   }
 
+  // Os dias novos entram acima do botão (que some na última página): o foco vai para o primeiro deles,
+  // para a leitura seguir de onde parou.
+  async function more() {
+    const before = journal?.days.length ?? 0;
+    const result = await query.fetchNextPage();
+    if (result.isError) return;
+    requestAnimationFrame(() => focusHeading(document.querySelectorAll<HTMLElement>(".diario-days > li")[before] ?? null));
+  }
+
   let road = 0;
   const groups = chapters(journal);
   const night = isNight(now);
@@ -180,7 +189,7 @@ export default function Diario() {
       })}
       {query.hasNextPage && (
         <div className="diario-more">
-          <Button variant="ghost" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          <Button variant="ghost" disabled={query.isFetchingNextPage} onClick={() => void more()}>
             {query.isFetchingNextPage ? "Buscando mais dias…" : "Ver mais dias"}
           </Button>
         </div>

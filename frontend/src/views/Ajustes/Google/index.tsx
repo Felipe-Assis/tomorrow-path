@@ -11,10 +11,12 @@ import GoogleTasks from "./Tasks";
 type Status = components["schemas"]["GoogleStatus"];
 const queryKey = ["google", "status"];
 
-export function GoogleFreshness({ status, last, code, issues = [], onRemove, busy = false }: {
+export function GoogleFreshness({ status, last, code, issues = [], onRemove, busy = false, always = false }: {
   status: string; last: string | null; code?: string | null;
   issues?: components["schemas"]["CalendarIssue"][];
   onRemove?: (id: string) => void; busy?: boolean;
+  /** Ajustes mostra a data da leitura mesmo em dia; Hoje, Semana e Agenda só quando há atraso. */
+  always?: boolean;
 }) {
   const when = last ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(last)) : null;
   const inaccessible = issues.filter(issue => ["not_found", "forbidden"].includes(issue.code));
@@ -29,11 +31,12 @@ export function GoogleFreshness({ status, last, code, issues = [], onRemove, bus
     : cause === "unavailable" ? "Sem conexão com o Google. Mostrando os eventos da última sincronização."
     : cause === "quota" ? (!last || Date.now() - Date.parse(last) > 3600000 ? "Agenda atrasada. O TomorrowPath tenta de novo sozinho." : null)
     : "A agenda está atrasada. Os eventos de antes continuam aqui.";
+  if (status === "ok" && !needsLogin && !always) return null;
   return <div className="google__freshness">
-    {needsLogin ? <p><Icon name="i-erro" /> O Google pediu para entrar de novo. A agenda mostra os eventos até a última sincronização.</p>
-      : status === "atrasada" && message ? <p><Icon name="i-erro" /> {message}</p> : null}
-    {status === "atrasada" && inaccessible.map(issue => <p key={issue.calendar_id}><Icon name="i-erro" />
-      A agenda “{issue.name}” não está mais acessível. {issue.last_success_at ? `Os eventos mostrados são de ${new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(issue.last_success_at))}.` : "Nenhuma sincronização dessa agenda foi concluída."}
+    {needsLogin ? <p className="google__notice"><Icon name="i-erro" /><span>O Google pediu para entrar de novo. A agenda mostra os eventos até a última sincronização.</span></p>
+      : status === "atrasada" && message ? <p className="google__notice"><Icon name="i-erro" /><span>{message}</span></p> : null}
+    {status === "atrasada" && inaccessible.map(issue => <p className="google__notice" key={issue.calendar_id}><Icon name="i-erro" />
+      <span>A agenda “{issue.name}” não está mais acessível. {issue.last_success_at ? `Os eventos mostrados são de ${new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(issue.last_success_at))}.` : "Nenhuma sincronização dessa agenda foi concluída."}</span>
       {onRemove ? <Button disabled={busy} onClick={() => onRemove(issue.calendar_id)}>Tirar da lista</Button> : <ButtonLink to="/ajustes/google">Tirar da lista</ButtonLink>}
     </p>)}
     {needsLogin && !onRemove && <ButtonLink to="/ajustes/google">Entrar no Google</ButtonLink>}
@@ -103,7 +106,7 @@ export default function Google() {
         <p id="google-vault" className="muted">Os dois dados ficam no cofre do Windows, neste PC. {data.configured ? "Dados já guardados. Preencha só para trocar." : "Cole os dados do cliente criado no Google Cloud."}</p>
         <Button type="submit" disabled={busy}>Salvar dados do Google</Button>
       </form>}
-      {data.connected && <GoogleFreshness status={data.status} last={data.last_success_at} code={data.last_error_code} issues={data.calendar_errors} busy={busy} onRemove={id => void act(() => putJson<Status>("/api/time/calendar/calendars", { calendar_ids: data.calendars.filter(c => c.selected && c.calendar_id !== id).map(c => c.calendar_id) }))} />}
+      {data.connected && <GoogleFreshness always status={data.status} last={data.last_success_at} code={data.last_error_code} issues={data.calendar_errors} busy={busy} onRemove={id => void act(() => putJson<Status>("/api/time/calendar/calendars", { calendar_ids: data.calendars.filter(c => c.selected && c.calendar_id !== id).map(c => c.calendar_id) }))} />}
       {data.connected && !data.list_allowed && <p>O Google não deu acesso à lista de agendas. O TomorrowPath vai ler só a agenda principal.</p>}
       {data.connected && data.calendars.length > 0 && <form noValidate onSubmit={event => { event.preventDefault(); const fields = new FormData(event.currentTarget); void act(() => putJson<Status>("/api/time/calendar/calendars", { calendar_ids: fields.getAll("calendars") })); }}>
         <fieldset className="ajustes__choice" disabled={busy} key={data.calendars.map(c => `${c.calendar_id}:${c.selected}`).join("|")}>

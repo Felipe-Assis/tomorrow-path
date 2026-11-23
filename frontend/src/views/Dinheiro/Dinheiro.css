@@ -59,6 +59,10 @@
 .money h2 { font-size: var(--step-1); }
 .money h3 { font-family: var(--font-sans); font-size: var(--step-0); font-weight: var(--weight-semibold); }
 .money section { display: grid; gap: var(--space-3); min-width: 0; align-content: start; }
+/* Com a grade acima, o space-between do .next-step deixa a coluna estreita: com texto curto, as
+   ações ficam mais estreitas que o cartão (F-1). Vale para todo .next-step dentro de .money: as telas
+   de Dinheiro, Começar › Rotina e Mês › Importação. */
+.money .next-step { justify-content: normal; }
 .money-note { color: var(--fg-muted); font-size: var(--step--1); }
 .money-loading { display: grid; gap: var(--space-3); max-width: var(--measure); }
 .money-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
@@ -117,7 +121,7 @@
 
 /* --- Limites ----------------------------------------------------------------------------------- */
 .limits > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); align-items: center; }
-.limits .limit-bar { grid-column: 1 / -1; --cat: var(--data-1); }
+.limits .limit-bar { grid-column: 1 / -1; }
 .limits__line { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .limits__line .icon { color: var(--status-attention); }
 
