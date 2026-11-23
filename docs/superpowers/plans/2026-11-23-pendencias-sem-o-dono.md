@@ -22,12 +22,12 @@ Levantamento de 10/11, reconferido contra o `main` em 23/11 (`5e1d589`). O dono 
 - Retrospectiva do ano (Relógio do ano, Doze coisas): fora desta rodada até o dono responder.
 - Livros e jogos datados no Ano: fora, depende do contrato das salas.
 
-## Modelos (regra global do dono, novembro)
+## Modelos
 
-| WP | Implementa | Revisa |
-|---|---|---|
-| N-1, N-3, N-5 | Codex `gpt-6.2-astra` | Claude Opus 5.5 no que toca tela; `gpt-6.2-sol` no resto |
-| N-2, N-4, N-6 | Claude Opus 5.5 | Codex `gpt-6.2-astra` |
+Onda 1: N-1 e N-3 pelo Codex `gpt-6.2-astra`, N-2 pelo Claude Opus 5.5 (regra global de novembro).
+Em 23/11 o dono pediu para favorecer o Claude: da onda 2 em diante, Opus 5.5 implementa e outra
+sessão do Claude revisa (Fable 5.2 no que mexe com dinheiro, Opus no resto). Quem implementa não
+revisa o próprio pacote.
 
 ## Ondas
 
