@@ -24,6 +24,7 @@ cada comando. O `check.ps1` e o `run_dev.ps1` já fazem isso sozinhos.
 | Porta | Quem usa |
 |---|---|
 | 8792 | o app (API e tela). Só em `127.0.0.1` |
+| 8794 | entrada do celular pelo Tailscale Serve, aberta pelo mesmo `run.py`, também só em `127.0.0.1`. Mude com `TOMORROW_PATH_MOBILE_PORT` ([celular.md](celular.md)) |
 | 5175 | Vite, só no modo de desenvolvimento. Tem `strictPort`: se estiver ocupada, o Vite para |
 | 8793 | e2e, por padrão. Mude com `TOMORROW_PATH_E2E_PORT` |
 
@@ -44,16 +45,16 @@ uv run python run.py
 
 Abra `http://127.0.0.1:8792`. A API responde em `/api/health`.
 
-Desenvolvimento: `scripts/run_dev.ps1` sobe o backend em 8792 e o Vite em 5175, os dois com
-recarga automática. O Vite repassa `/api` para o 8792. Ctrl+C encerra só os processos que o
-script iniciou. Se uma das portas estiver ocupada, o script para com erro e não encerra o processo
+Desenvolvimento: `scripts/run_dev.ps1` sobe o backend em 8792 (com a entrada do celular em 8794) e o Vite em
+5175, os dois com recarga automática. O Vite repassa `/api` para o 8792. Ctrl+C encerra só os processos que o
+script iniciou. Se uma das três portas estiver ocupada, o script para com erro e não encerra o processo
 que a ocupa. Ele também exige `.venv` e `frontend/node_modules`, e diz o comando que falta
 (`uv sync` ou `npm ci`).
 
 ## Configuração
 
 As configurações do app usam o prefixo `TOMORROW_PATH_` nas variáveis de ambiente.
-Em Ajustes › IA, o botão **Trazer do .env** importa `OPENAI_API_KEY` para o cofre do Windows.
+Em Ajustes › IA (OpenAI), o botão **Trazer do .env** importa `OPENAI_API_KEY` para o cofre do Windows.
 O arquivo é lido quando o usuário aciona esse botão.
 
 Para avaliar o mapeamento de colunas nas amostras sintéticas do repositório, rode
@@ -70,8 +71,20 @@ do gabarito. O experimento não lê extratos nem habilita classificação remota
 |---|---|---|
 | `TOMORROW_PATH_APP_DB_PATH` | caminho do banco (local e absoluto) | `%LOCALAPPDATA%/TomorrowPath/app.db` |
 | `TOMORROW_PATH_FRONTEND_DIST_PATH` | pasta da tela compilada (local e absoluta) | `frontend/dist` |
+| `TOMORROW_PATH_MOBILE_PORT` | porta da entrada do celular; precisa ser diferente da do app | 8794 |
+| `TOMORROW_PATH_ALLOWED_HOSTS` | lista JSON com os nomes `.ts.net` aceitos na entrada do celular ([celular.md](celular.md)) | vazia (celular desligado) |
+| `TOMORROW_PATH_TAILSCALE_OWNER` | login do dono no Tailscale | vazio |
+| `TOMORROW_PATH_IMPORT_MAX_BYTES` | tamanho máximo de um arquivo importado | 20 MB |
+| `TOMORROW_PATH_WEATHER_CONTACT` | contato enviado ao MET Norway, a reserva do clima | vazio (sem reserva) |
+| `TOMORROW_PATH_PLUGGY_CLIENT_ID` | Client ID do Meu Pluggy, usado quando o de Ajustes está vazio | vazio |
+| `TOMORROW_PATH_LOCAL_LLM_URL` | endereço do Ollama; só aceita endereço deste PC | vazio (desligado) |
+| `TOMORROW_PATH_LOCAL_LLM_MODEL` | modelo do Ollama | vazio |
 | `TOMORROW_PATH_E2E_PORT` | porta do servidor do e2e | 8793 |
+| `TOMORROW_PATH_E2E_TEMP_ROOT` | pasta onde o e2e cria o banco e os dados da rodada | `tmp/` da worktree |
+| `TOMORROW_PATH_E2E_WORKERS` | workers do Playwright | 2 |
 | `TOMORROW_PATH_SCAN_BASE` | ramo base da varredura de segredos nos commits | `main` |
+
+As dez primeiras são lidas por `app/settings.py`, só do ambiente do processo: o app não carrega `.env`.
 
 Segredos moram no cofre do Windows (`keyring`, serviço `tomorrowpath`). Os testes usam um cofre em
 memória, nunca o real.

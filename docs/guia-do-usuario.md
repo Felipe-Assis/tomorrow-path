@@ -4,7 +4,7 @@ Como usar o que já está pronto. O app abre em `http://127.0.0.1:8792` (como in
 [dev/rodar-e-verificar.md](dev/rodar-e-verificar.md)). Tudo fica neste PC: o banco é um arquivo local e as
 chaves ficam no cofre do Windows.
 
-Este guia explica o primeiro uso (Começar), o dinheiro, o tempo, o celular, o Ano, as metas, as áreas da vida, as salas e a ligação com o Claude. Os passos que dependem de você estão em "Passos que dependem de você".
+Este guia explica o primeiro uso (Começar), o dinheiro, o tempo, o Diário, o celular, o Ano, as metas, as áreas da vida, as salas e a ligação com o Claude. Os passos que dependem de você estão em "Passos que dependem de você".
 
 ## O que ainda não existe
 
@@ -46,14 +46,20 @@ em **Começar**. Depois que há qualquer dado, abre no Hoje. Dá para voltar à 
 "Ver como começar", que aparece em Ajustes, nas telas vazias de Dinheiro, Mês e Investimentos e no Hoje
 enquanto não há nenhum dado.
 
-São cinco passos, sempre nesta ordem. Cada um mostra "Feito" ou "Ainda não" (ícone e texto) e a ação seguinte.
+São seis passos, sempre nesta ordem. Cada um mostra "Feito" ou "Ainda não" (ícone e texto) e a ação seguinte.
 Não há barra de progresso nem contagem do que falta.
 
-1. **Cadastrar as contas.** Leva a Dinheiro › Contas.
-2. **Trazer o histórico.** Leva a Mês › Importação (veja "Carga histórica").
-3. **Importar o mês atual.** Leva à mesma tela.
-4. **Carregar a rotina.** "Carregar a planilha" ou "Colar uma lista de tarefas".
-5. **Fechar o mês.** Leva a Mês › Fechamento.
+1. **Seu dia.** Toque em 7–17, 8–18 ou 9–19 para dizer a que horas o seu dia começa e termina. "Outro horário"
+   leva a Ajustes › Horários. Os mesmos botões aparecem no Hoje enquanto não há horário.
+2. **Cadastrar as contas.** Leva a Dinheiro › Contas.
+3. **Trazer o histórico.** Leva a Mês › Importação (veja "Carga histórica"). Fica "Feito" quando há lançamento de
+   um mês anterior ao atual.
+4. **Importar o mês atual.** Leva à mesma tela.
+5. **Carregar a rotina.** "Carregar a planilha" ou "Colar uma lista de tarefas".
+6. **Fechar o mês.** Leva a Mês › Fechamento. No começo do mês, enquanto o mês atual está vazio, leva ao mês
+   anterior.
+
+Enquanto faltar algum passo, quem sai do Começar por um desses botões encontra "Voltar aos passos" na tela de destino.
 
 ### Carga de rotina por planilha
 
@@ -134,6 +140,11 @@ Fechamento e Importação.
    07/10." (mesma conta, mesmo valor, até 3 dias de distância) e "Netflix subiu de R$ 39,90 para R$ 44,90." (uma
    cobrança no mês, igual nos dois meses anteriores, e maior agora). Parcela, estorno e transferência não geram
 alerta. Ao fechar, os alertas entram na foto do mês e só mudam se você reabrir.
+
+   A mesma tela lista **As maiores compras do mês**: até cinco, com data, categoria e valor. Estorno ligado à
+   compra desconta do valor, mesmo quando cai em outro mês, e a compra estornada por inteiro sai da lista.
+   De compra parcelada, só a primeira parcela entra. No mês atual, a tela também diz quanto dá para gastar
+   por dia até o fim do mês (veja "Hoje").
 
 7. **Feche o mês.** O botão "Fechar outubro" (o nome muda com o mês) confere as contas e as faturas listadas e
    grava o fechamento. Os números do mês passam a vir dessa foto e não mudam mais, nem quando você importa
@@ -232,7 +243,8 @@ diz em que pé ela está: conciliada em tal dia, falta revisar, sem total impres
   restante.
 - **Conciliar fatura.** Confere os lançamentos com o total impresso. Se há diferença, o app não concilia e diz quanto é. Se há lançamento por revisar, o botão vira "Revisar os N lançamentos". Depois de conciliar, a
   tela oferece "Voltar ao fechamento".
-- **Editar datas.** Muda quando a fatura fecha e quando vence.
+- **Editar fatura.** Muda o total impresso, o dia em que a fatura fecha e o dia em que vence. Salvar desfaz
+  a conciliação: concilie de novo depois.
 - **Parcelas.** A tabela mostra "Parcela 3 de 10" pela parcela ligada ao lançamento, nunca pela descrição. Em
   "Editar" da compra parcelada você muda descrição, data, número de parcelas, valor total, mês da primeira
   parcela, o valor (informado ou estimado) e se a compra foi cancelada.
@@ -254,7 +266,7 @@ transferência sem a sua confirmação.
   vencimento perto da data). Com uma fatura que bate, o botão confirma o pagamento dela. Com mais de uma, você escolhe
   antes. Sem nenhuma, a tela pede para importar a fatura.
 - **Lote.** Com 2 ou mais transferências do mesmo valor, entre contas suas e com até 1 dia entre a saída e a entrada, aparece
-  "Confirmar as N de alta confiança", com a lista e a soma antes de confirmar. O app confirma uma por uma e para no
+  "Confirmar os N pares de uma vez", com a lista e a soma antes de confirmar. Pagamento de fatura fica fora do lote. O app confirma uma por uma e para no
   primeiro erro, dizendo quantas entraram.
 - **Confirmadas.** A lista mostra cada transferência com **Desfazer**. Transferência e pagamento de fatura não
   entram nas saídas.
@@ -262,7 +274,8 @@ transferência sem a sua confirmação.
 
 ## Dinheiro
 
-O dinheiro fica na barra lateral, em Dinheiro, com sete telas e Investimentos à parte.
+O dinheiro fica na barra lateral, em Dinheiro, com sete telas: as seis abaixo e Investimentos, que tem seção
+própria neste guia. A tela Importar, dos investimentos, abre por outros caminhos.
 
 - **Contas.** Conta corrente, cartão e carteira, com o saldo e a data dele. O cartão mostra "fecha dia 24 ·
   vence dia 1". Saldo inicial não é receita. As contas de investimento (B3, OKX, DriveWealth) ficam à parte,
@@ -277,8 +290,10 @@ O dinheiro fica na barra lateral, em Dinheiro, com sete telas e Investimentos à
 - **Limites.** Um limite por categoria e por mês. A barra diz "Restam R$ 119,78" ou "Passou R$ 212,40", com
   ícone e texto. Defina o limite na mãe ou nas filhas do mesmo mês, nunca nos dois.
 - **Transferências.** Sugestões, confirmação e lote (veja "Transferências entre contas").
-- **Importar.** Investimentos (B3, OKX e DriveWealth). Extrato e fatura de banco (OFX, CSV e XLSX) entram por
-  Mês › Importação. Escolher "banco" aqui leva para lá.
+- **Importar.** Investimentos (B3, OKX e DriveWealth). Não está no menu de Dinheiro: abra por **Importar
+  investimentos**, em Mês › Importação, ou pelos botões de importar em Investimentos. Neste guia ela aparece
+  como "Dinheiro › Importar". Extrato e fatura de banco (OFX, CSV, XLSX e a fatura Inter em PDF) entram por
+  Mês › Importação.
 
 **Fatura, parcela e dólar.** A fatura do cartão mostra as compras, as parcelas ("3/10"), os estornos e os
 pagamentos. Parcela futura aparece como compromisso do mês, com a origem dela (informada ou estimada). Compra
@@ -287,6 +302,10 @@ em dólar guarda o valor original, o valor em reais e a cotação. O IOF pode se
 **Contas fixas e calendário.** Em Mês › Calendário, o mês vai do dia 1 ao fim, com o ciclo da fatura marcado. A
 camada Vencimentos vem desligada. Nela você cadastra contas fixas (nome, dia do mês, valor esperado) e liga
 cada uma à saída real do mês. A conta ligada sai da cor do dia, mas continua no total gasto.
+
+Quando a mesma despesa aparece três meses seguidos e ainda não é conta fixa, o Calendário mostra "Contas que se
+repetem". **Virar conta fixa** cria a conta com o nome, o dia e o valor sugeridos. **Agora não** tira a sugestão
+da tela. Nada é criado sem o seu toque.
 
 **Exportar.** Em Ajustes › Exportar você baixa tudo em CSV ou XLSX. A exportação não leva chaves nem senhas.
 
@@ -373,7 +392,7 @@ sua conta, conectar e conferir a primeira leitura real. Cada uma pede a sua perm
 1. Siga [04 §1.2](plan/04-integracoes.md) para criar o projeto, ativar a Google Calendar API e
    criar um cliente **Desktop app**. Publique como **In production**, sem pedir verificação;
    em Testing o acesso vence a cada sete dias.
-2. Em **Ajustes › Google**, cole o Client ID e o Client Secret e escolha **Salvar dados do Google**.
+2. Em **Ajustes › Google Agenda**, cole o Client ID e o Client Secret e escolha **Salvar dados do Google**.
    Os dois ficam no cofre do Windows, neste PC. Não precisam entrar no `.env`.
 3. Escolha **Conectar o Google Agenda** e leia a permissão. O app pede só leitura dos eventos e
    da lista de agendas. No aviso de app não verificado do Google, abra “Avançado” e siga para o app.
@@ -397,7 +416,7 @@ a tela pede uma nova tentativa e conserva a conexão até conseguir concluí-la.
 
 ### Google Tasks
 
-Em **Ajustes › Google › Google Tasks** você traz as tarefas abertas do Google Tasks para o app. Nada muda no
+Em **Ajustes › Google Agenda**, no bloco **Google Tasks**, você traz as tarefas abertas do Google Tasks para o app. Nada muda no
 Google.
 
 1. Conecte o Google Agenda antes (acima).
@@ -417,7 +436,7 @@ Como funciona:
 
 ### Blocos de tempo
 
-Em **Ajustes › Google › Blocos de tempo** você deixa o TomorrowPath criar e editar blocos de tempo para as suas
+Em **Ajustes › Google Agenda**, no bloco **Blocos de tempo**, você deixa o TomorrowPath criar e editar blocos de tempo para as suas
 metas numa agenda própria do Google, chamada TomorrowPath. Nenhuma outra agenda muda.
 
 - **Ligar blocos de tempo** (ou "Criar blocos de tempo na agenda TomorrowPath") pede uma permissão a mais: criar
@@ -442,6 +461,11 @@ Embaixo da frase principal ficam a linha do dia (do acordar ao dormir, com a hor
 resumo de tarefas, hábitos, dinheiro (a fatura que fecha hoje, por exemplo) e salas. Marque tarefa feita e
 hábito do dia direto ali.
 
+**Quanto dá para gastar.** Com uma conta corrente em reais, o Hoje mostra "R$ X por dia até o dia N" e, embaixo,
+"Livre de verdade". O livre é o saldo das contas correntes menos o que falta pagar das faturas que vencem até o
+fim do mês e menos as parcelas e os gastos de cartão do mês que ainda não estão em fatura. Se o livre é zero ou
+negativo, a linha "por dia" não aparece.
+
 **Volta.** Se você ficou pelo menos um dia inteiro sem abrir o app e há tarefas de dias anteriores, o Hoje
 mostra a lista delas e deixa escolher: começar só com hoje, trazer para hoje ou deixar de lado. Dá para
 desfazer a escolha.
@@ -455,13 +479,14 @@ dia encerrado pode ser reaberto. As tarefas que você não mexeu depois voltam a
 que ficaram como estavam.
 
 **Lembretes.** Em Ajustes › Lembretes você pode ligar três avisos do Windows: encerrar o dia, revisar a semana
-(domingo) e fechar o mês (a partir do dia 1, se o mês anterior tiver lançamentos). Todos vêm desligados, cada um
-tem a sua hora e sai no máximo uma vez por dia, só pelo app desktop. Quando há encerramentos suficientes, a tela
-sugere a hora em que você costuma encerrar, e só grava se você tocar em salvar. O clique no aviso abre a tela certa.
+(domingo) e fechar o mês (só nos dias 1, 2 e 3, se o mês anterior tiver lançamentos). Todos vêm desligados, cada um
+tem a sua hora e sai no máximo uma vez por dia, só pelo app desktop. O aviso não sai se o dia já foi encerrado, a
+semana já foi revisada ou o mês já foi fechado. Com cinco encerramentos ou mais, a tela sugere a hora em que você
+costuma encerrar, e só grava se você tocar em **Salvar lembretes**. O clique no aviso abre a tela certa.
 
 ## Diário
 
-Em `/diario` (tecla 5), os dias aparecem como uma estrada: cada dia encerrado é uma pedra, com a linha que você escreveu, tarefas feitas, hábitos, humor e a maior compra. Dia sem registro é só estrada, sem aviso. O Diário abre só no PC.
+O Diário fica na barra lateral (tecla `5`). Os dias aparecem como uma estrada: cada dia encerrado é uma pedra, com a linha que você escreveu, tarefas feitas, hábitos, humor e a maior compra. Cada mês é um capítulo, e o mês fechado vem marcado. Meta concluída e mês fechado também aparecem no dia. Dia sem registro é só estrada, sem aviso. Sem nenhum dia encerrado, a tela oferece **Encerrar o dia**. As páginas do celular (`/m`) não têm o Diário.
 
 ## Tarefas e captura rápida
 
@@ -472,7 +497,11 @@ de lado tira a tarefa do plano sem apagar o histórico. O título aceita até 50
 **Onde anotar:**
 
 - **No PC, de qualquer tela:** botão **Anotar** ou a tecla `N` (a tecla vale se "Atalho de uma tecla" estiver
-  ligado em Ajustes › Geral). Esc, clicar fora ou "Fechar sem guardar" descartam o rascunho.
+  ligado em Ajustes › Aparência e reserva). Esc, clicar fora ou "Fechar sem guardar" descartam o rascunho.
+- **Cabe no dia?** Com a tarefa para hoje e um tempo informado, a captura diz antes de guardar "Cabe: sobram 2 h."
+  ou "Passa 30 min.".
+- **Sugestão.** Se você já fez tarefas parecidas, a captura preenche o tempo e a área e diz de onde veio
+  ("Como nas últimas 4: 30 min, Casa"). **Desfazer** tira a sugestão. Lista colada não recebe sugestão.
 - **Colando uma lista:** cole várias linhas no campo Tarefa. A captura vira uma lista com um campo por linha,
   contagem ("12 tarefas") e **Tirar** em cada uma. Marcadores no começo (`-`, `*`, `•`, `[ ]`, `1.`, `1)`)
   saem; `-5 graus` e `1.5 kg` ficam como estão. Os campos "Para quando", "Área da vida" e "Quanto tempo" valem
@@ -778,7 +807,7 @@ conferência antes de salvar o perfil e ver a prévia. A IA não grava lançamen
 Mudar a amostra ou o modelo exige outra prévia e outra confirmação. O mapeamento manual continua disponível,
 e o envio por IA só é oferecido no PC.
 
-**Ajustes › IA › O que saiu deste PC** lista destino, resultado, tokens, custo estimado e hash do pedido.
+**Ajustes › IA (OpenAI) › O que saiu deste PC** lista destino, resultado, tokens, custo estimado e hash do pedido.
 O banco local também guarda o texto mascarado enviado. Ao iniciar o app ou consultar esse histórico,
 o TomorrowPath apaga o texto dos pedidos com 90 dias ou mais. A lista em Ajustes exibe apenas os metadados.
 Se a resposta se perder, confira esse registro antes de pedir novamente.

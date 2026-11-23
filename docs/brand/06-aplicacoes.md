@@ -10,6 +10,9 @@
 - Dimensões, quadros do ICO e zona segura conferidos; revisão visual nos dois fundos.
 - Entrega estática de planejamento, sem código de produto ou commits.
 
+> Nota de 23/11/2026: os ícones do Reading Room e do Gaming Room, criados em 20/11 para o instalador da família,
+> não estão neste documento. Eles ficam em [assets/brand/familia/](../../assets/brand/familia/README.md).
+
 ## 1. Conferência geral
 
 ![Ícones em tamanho real e ampliados, aplicações Dia e Noite e guia maskable](../../assets/brand/aplicacoes/conferencia.png)

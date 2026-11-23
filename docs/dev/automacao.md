@@ -15,18 +15,20 @@ conta do dono ainda não aconteceu; quando acontecer, o resultado entra no [07](
 | `automacao/revisoes-pendentes.ps1` | repositório | Ponto de entrada da tarefa. Sai com erro se `ANTHROPIC_API_KEY` existir. Chama `python -m app.services.reviews.inbox` (com `--manual` quando vem do botão) |
 | `app/services/reviews/inbox.py` | repositório | Controlador: decide o que está pendente, pega a trava, roda o Claude, confere e grava o rascunho |
 | `core/reviews/pending.py` | repositório | Regra pura de pendência, com relógio injetado |
-| `automacao/revisao-semanal.md`, `revisao-mensal.md` | repositório | Prompts. Os prompts do servidor MCP usam o mesmo texto (um teste confere) |
+| `automacao/revisao-semanal.md`, `revisao-mensal.md`, `revisao-fatura.md` | repositório | Prompts da semana, do mês e da fatura. Os prompts do servidor MCP usam o mesmo texto (um teste confere) |
 | `automacao/rascunho.schema.json` | repositório | JSON Schema do rascunho, gerado do modelo Pydantic (um teste confere) |
 | `automacao/mcp-revisao.json` | repositório | Molde da configuração do MCP. O controlador preenche `args` e `env` na hora |
-| `revisoes/` | ao lado do banco | Pasta de trabalho: rascunhos, `estado.json`, `revisoes.lock`, `claude/` (configuração do Claude) e `revisao/` (pasta onde o Claude roda) |
+| `revisoes/` | ao lado do banco | Pasta de trabalho: rascunhos (em `caixa-de-entrada/`), `estado.json`, `revisoes.lock`, `claude/` (configuração do Claude) e `revisao/` (pasta onde o Claude roda) |
 
 ## Quando uma revisão está pendente
 
 - **Semana:** depois de domingo às 08:00 (fuso de São Paulo), se não existe `revisao-semana-<segunda>.json`, se a
   revisão da semana não foi concluída no app e se não houve 3 falhas.
 - **Mês:** depois do dia 1 às 08:00, se não existe `revisao-mes-<AAAA-MM>.json` e não houve 3 falhas.
+- **Fatura:** a fatura mais recente de cada cartão, sem esperar domingo nem dia 1, se ela chegou por uma
+  importação confirmada ou foi cadastrada à mão, se ainda não tem rascunho e se não houve 3 falhas.
 - Só o período mais recente. Se o PC ficou desligado duas semanas, só a última é preparada.
-- Semana e mês no mesmo dia rodam um depois do outro, sob a mesma trava.
+- Semana, mês e faturas no mesmo dia rodam um depois do outro, sob a mesma trava.
 - Falha grava `<arquivo>.erro.json` só com um código (`login`, `limite`, `indisponivel`, `timeout`...) e conta uma
   tentativa em `estado.json`. Nova tentativa automática só no gatilho seguinte e depois de pelo menos 1 hora.
   Depois de 3, só pelo botão "Preparar agora".

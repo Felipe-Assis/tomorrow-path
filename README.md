@@ -15,8 +15,8 @@ e os que já podem ser ligados com arquivos, contas ou dispositivos do dono. As 
 
 ## O que o app faz hoje
 
-- **Começar:** na primeira abertura, uma página com cinco passos (contas, histórico, mês atual, rotina e
-  fechamento do mês). A rotina entra por uma planilha-modelo (tarefas, hábitos e metas) ou colando uma lista.
+- **Começar:** na primeira abertura, uma página com seis passos (horário do dia, contas, histórico, mês atual,
+  rotina e fechamento do mês). A rotina entra por uma planilha-modelo (tarefas, hábitos e metas) ou colando uma lista.
 - **Hoje, Semana, Mês e Ano:** o Hoje diz quanto do dia sobra e tem plano, encerramento e volta (quando você fica dias sem abrir o app). A Semana é uma
   revisão guiada. O Mês tem calendário, importação e fechamento. Quando o mês é fechado, o app guarda uma cópia que não muda. O Ano é um almanaque.
 - **Dinheiro:** contas, lançamentos, categorias, regras que aprendem e limites. Importa extrato e fatura em OFX,
@@ -42,7 +42,7 @@ e os que já podem ser ligados com arquivos, contas ou dispositivos do dono. As 
 - **Claude, só se você ligar:** um servidor MCP (consultas e propostas que você aplica com um toque) e um
   rascunho da revisão da semana, do mês e da fatura, que o app confere antes de mostrar
   ([guia do desenvolvedor](docs/dev/automacao.md)). O Claude não escreve nos seus dados.
-- **OpenAI para mapear colunas de CSV e XLSX:** em Ajustes › IA, você pode ligar a sugestão de formato
+- **OpenAI para mapear colunas de CSV e XLSX:** em Ajustes › IA (OpenAI), você pode ligar a sugestão de formato
   para planilhas sem perfil. Antes de enviar a amostra mascarada, você vê o conteúdo e confirma. O leitor
   local calcula os valores. A chave fica no cofre do Windows. A sugestão de categoria de um lançamento usa Ollama no PC.
 - **Dados no PC:** banco SQLite no próprio PC, segredos no cofre do Windows, nada de nuvem obrigatória.
@@ -51,7 +51,8 @@ O **Diário** mostra os dias como uma estrada: cada dia encerrado é uma pedra. 
 
 A rodada de 09/11 corrigiu falhas de dinheiro e de importação e mexeu na cara do app: Ajustes virou um índice com uma
 subpágina por assunto, o Mês e o Hoje dizem "R$ X por dia" até o fim do mês, a captura rápida responde "Cabe?" e o
-fechamento mostra as cinco maiores compras.
+fechamento mostra as cinco maiores compras. Desde 23/11 essa lista é calculada no servidor, já descontados os
+estornos, e fica gravada quando o mês é fechado.
 
 Ainda faltam perfis prontos de CSV por banco e leitores de fatura PDF além do layout Inter validado, o widget do Windows e o bot de mensagem. Para a fatura Inter, o PDF é o formato disponível; a leitura é local e exige confirmação das datas e revisão da prévia. Também faltam passos que dependem de você para ligar o que já está pronto: as chaves da OKX, do Tiingo e do Last.fm, o projeto do Google, o Tailscale, o Gadgetbridge
 com o Syncthing, o login do Claude da automação e a tarefa no Agendador (veja "Passos que dependem de você" no
@@ -73,15 +74,16 @@ uv run python run.py
 ```
 
 Abra `http://127.0.0.1:8792`. A API responde em `/api/health`, e o mesmo servidor entrega a SPA.
+O mesmo processo abre a 8794, entrada do celular pelo Tailscale Serve, também só em `127.0.0.1`.
 O banco padrão fica em `%LOCALAPPDATA%/TomorrowPath/app.db`; `TOMORROW_PATH_APP_DB_PATH`
 aceita outro caminho local absoluto. Segredos usam o serviço `tomorrowpath` do keyring do Windows.
-O app inicia sem `.env`. O botão **Trazer do .env** em Ajustes › IA lê a
+O app inicia sem `.env`. O botão **Trazer do .env** em Ajustes › IA (OpenAI) lê a
 `OPENAI_API_KEY` do `.env` da raiz do projeto, guarda a chave no cofre e pede que você apague a linha.
 
 Para usar como programa do Windows (janela, bandeja e Ctrl+Alt+T), há o app desktop: `cd desktop`, `npm ci`
 e `npm start`; `npm run dist` gera o instalador. Detalhes em [desktop/README.md](desktop/README.md).
 
-Para desenvolver, `scripts/run_dev.ps1` inicia o backend em 8792 e o Vite em 5175.
+Para desenvolver, `scripts/run_dev.ps1` inicia o backend em 8792 (e a entrada do celular em 8794) e o Vite em 5175.
 Ctrl+C encerra os processos iniciados pelo script. Porta ocupada é erro, sem encerrar outro app.
 
 ```powershell
@@ -131,6 +133,6 @@ tecla `[`.
 
 | App | Repositório | Porta |
 |---|---|---|
-| TomorrowPath | `tomorrow-path` | 8792 |
+| TomorrowPath | `tomorrow-path` | 8792 (e 8794 para o celular) |
 | Reading Room | `reading-room` (também mantido em `stacks/librarian/webapp`) | 8788 |
 | Gaming Room | `gaming-room` | 8790 |
