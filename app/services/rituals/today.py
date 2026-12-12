@@ -15,7 +15,7 @@ from app.models.sleep import TodayOut
 from app.services.money.free import FreeToday, free_today
 from app.services.money.invoices import get_invoice
 from app.services.time import calendar
-from app.services.time.calendar import CalendarIssue
+from app.services.time.calendar import CalendarIssue, CalendarReader
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
 from core.time.capacity import FUSO, AllDayEvent, Event
@@ -41,12 +41,15 @@ class Agenda(NamedTuple):
     calendar_errors: tuple[CalendarIssue, ...] = ()
 
 
-def cached_agenda(con: sqlite3.Connection, day: date) -> Agenda:
+def cached_agenda(
+    con: sqlite3.Connection, day: date, *, read: CalendarReader | None = None
+) -> Agenda:
     end = datetime.combine(day + timedelta(days=1), time.min, FUSO)
     window = today_snapshot(con, day).window
     if window and window.bed <= window.wake:
         end = datetime.combine(day + timedelta(days=1), time.fromisoformat(window.bed), FUSO)
-    found = calendar.view(con, day, end.date() + timedelta(days=int(end.time() != time.min)))
+    stop = end.date() + timedelta(days=int(end.time() != time.min))
+    found = calendar.view(con, day, stop) if read is None else read(day, stop)
     events = [
         AgendaEvent(
             title=e.title,

@@ -8,6 +8,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.db import write_tx
+from app.services.routine_ids import routine_id_allocator
 from app.services.time.tasks import TaskCreate, insert_task
 from core.integrations.google_calendar import LIST_SCOPE, GoogleCalendar, GoogleError
 from core.integrations.google_tasks import TASKS_SCOPE, GoogleTasks
@@ -80,6 +81,7 @@ def import_tasks(
     rows = GoogleTasks(client).read()
     created = existing = 0
     with write_tx(conn):
+        allocate_id = routine_id_allocator(conn)
         for row in rows:
             origin = (config["account_key"], row.list_id, row.external_id)
             if conn.execute(
@@ -93,7 +95,7 @@ def import_tasks(
             body = TaskCreate.model_validate(
                 {"title": row.title, "due_on": row.due_on, "planned_on": row.due_on}
             )
-            insert_task(conn, body, google=origin)
+            insert_task(conn, body, google=origin, allocate_id=allocate_id)
             created += 1
         conn.execute(
             "UPDATE google_tasks_config SET last_success_at=?,last_error_code=NULL,"

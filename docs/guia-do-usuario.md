@@ -494,6 +494,9 @@ Só o título é obrigatório. Dia planejado ("Para quando"), estimativa ("Quant
 podem ser preenchidos na hora ou depois. A tarefa nasce aberta e pode ficar feita ou **deixada de lado**. Deixar
 de lado tira a tarefa do plano sem apagar o histórico. O título aceita até 500 caracteres em todas as entradas.
 
+Em **Tarefas**, se você reabrir por engano uma tarefa concluída, use **Desfazer** no aviso ou
+`Ctrl+Z`. A conclusão volta ao dia original, mesmo se já tiver começado outra semana.
+
 **Onde anotar:**
 
 - **No PC, de qualquer tela:** botão **Anotar** ou a tecla `N` (a tecla vale se "Atalho de uma tecla" estiver

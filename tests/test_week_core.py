@@ -307,6 +307,15 @@ def test_next_week_with_zero_free_time():
     over = sheet(free=free(-30, -10), goals=goals(30))
     assert over.next_free_min == 0
     assert over.next_fit == "nao_cabe"
+    assert over.next_shortfall_min == 7 * 30 + 30
+
+
+def test_overloaded_week_still_shows_deficit_when_tasks_cover_the_goal():
+    days = free(0, 0) | {NEXT[0]: FreeFact(-60, -30, True)}
+    result = sheet(free=days, goals=goals(90), covered_goal_minutes=90)
+    assert result.next_fit == "nao_cabe"
+    assert result.next_goal_minutes == 0
+    assert result.next_shortfall_min == 60
 
 
 def test_an_overbooked_day_takes_from_the_others():

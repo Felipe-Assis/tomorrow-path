@@ -216,6 +216,26 @@ test("filtro fica na URL e desfazer devolve a tarefa retirada", async ({ page },
   await expect(page.getByRole("button", { name: "Desfazer", exact: true })).not.toBeVisible();
 });
 
+test("desfazer a reabertura preserva o instante de conclusão", async ({ page, request }, info) => {
+  const title = `Desfazer reabertura ${info.project.name}`;
+  const data = { title, planned_on: "2026-12-04" };
+  const task = await (await request.post("/api/time/tasks", { headers: LOCAL, data })).json();
+  const path = `/api/time/tasks/${task.id}`;
+  const done = await (await request.patch(path, {
+    headers: LOCAL, data: { state: "feita", expected_revision: task.revision },
+  })).json();
+  expect(done.done_at).toBeTruthy();
+  await page.goto(`/tempo/tarefas?planned_on=${data.planned_on}`);
+  const row = page.getByRole("listitem").filter({ hasText: title });
+  await row.getByRole("button", { name: "Reabrir tarefa" }).click();
+  await expect(row).toContainText("Aberta");
+  const restored = page.waitForResponse(response =>
+    response.url().endsWith(path) && response.request().method() === "PATCH");
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  expect((await (await restored).json()).done_at).toBe(done.done_at);
+  await expect(row).toContainText("Feita");
+});
+
 test("carregamento, erro inicial e dados desatualizados preservam a lista", async ({ page }) => {
   let release!: () => void;
   let mode: "waiting" | "error" | "success" = "waiting";
@@ -662,10 +682,12 @@ test("filtro sem resultado diz que há filtro e limpa de volta ao Estado", async
 
 for (const theme of ["light", "dark"] as const) {
   test(`página depois do fim não fala em filtro e volta à primeira (${theme})`, async ({ page }, info) => {
-    await page.route("**/api/settings", async (route) => {
+    const response = await page.request.get("/api/settings");
+    await expect(response).toBeOK();
+    const settings = { ...(await response.json()), theme };
+    await page.route("**/api/settings", (route) => {
       if (route.request().method() !== "GET") return route.continue();
-      const response = await route.fetch();
-      return route.fulfill({ response, json: { ...(await response.json()), theme } });
+      return route.fulfill({ json: settings });
     });
     // Lista simulada com 3 tarefas: offset além do fim vem vazio, como a API responde.
     const task = { id: 902, title: "Trocar a lâmpada", state: "aberta", planned_on: null, due_on: null, estimate_min: null, actual_min: null, area_id: null, source: "manual", revision: 1 };

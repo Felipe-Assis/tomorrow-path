@@ -19,10 +19,6 @@ from app.services.investments import assets, balance, valuation
 from core.investments.decimals import exact_cents
 
 
-def _summary(con: sqlite3.Connection, on: date) -> SummaryOut:
-    return valuation.summary(con, on=on)
-
-
 def _closed(con: sqlite3.Connection) -> dict[str, SummaryOut]:
     if not con.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'month_close'"
@@ -69,20 +65,20 @@ def _staking(con: sqlite3.Connection, on: date) -> StakingIncome:
 def overview(con: sqlite3.Connection, *, on: date) -> OverviewOut:
     closed = _closed(con)
     history = []
-    for offset in range(12, -1, -1):
+    for offset in range(12, 0, -1):
         year, zero_month = divmod(on.year * 12 + on.month - 1 - offset, 12)
         month = zero_month + 1
-        day = on if offset == 0 else date(year, month, calendar.monthrange(year, month)[1])
-        frozen = closed.get(day.isoformat()[:7]) if offset else None
+        day = date(year, month, calendar.monthrange(year, month)[1])
+        frozen = closed.get(day.isoformat()[:7])
         history.append(
             HistoryPoint(
                 as_of=day,
                 source="month_close" if frozen else "positions",
-                summary=frozen if frozen else _summary(con, day),
+                summary=frozen if frozen else valuation.summary(con, on=day),
             )
         )
-    current = history[-1].summary
-    account_ids = {account.account_id for account in current.accounts}
+    current, positions = valuation.summary_with_positions(con, on=on)
+    history.append(HistoryPoint(as_of=on, source="positions", summary=current))
     all_assets = assets.list_assets(con)
     usd = next(
         (
@@ -98,9 +94,7 @@ def overview(con: sqlite3.Connection, *, on: date) -> OverviewOut:
     )
     return OverviewOut(
         summary=current,
-        positions=[
-            p for p in valuation.valued_positions(con, on=on) if p.account_id in account_ids
-        ],
+        positions=positions,
         assets=all_assets,
         history=history,
         staking=_staking(con, on),

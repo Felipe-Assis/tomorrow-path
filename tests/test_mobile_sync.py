@@ -13,9 +13,11 @@ import httpx
 import pytest
 
 from app.db import _MIGRATIONS, get_conn, init_db
+from app.routers.time_habits import get_today
 from tests.test_mobile_security import LOCAL, MOBILE, WRITE
 from tests.test_mobile_security import local_client as local_client
 from tests.test_mobile_security import mobile_client as mobile_client
+from tests.test_routine_import_api import TODAY, commit, preview
 
 
 def day():
@@ -71,6 +73,37 @@ def test_pc_correction_and_deletion_win(mobile_client, local_client, delete):
     with closing(get_conn(mobile_client.app.state.settings.app_db_path)) as con:
         row = con.execute("SELECT result FROM habit_record").fetchone()
         assert (row[0] if row else None) == (None if delete else "minimo")
+
+
+def test_delayed_phone_mark_cannot_reach_replacement_habit(mobile_client, local_client):
+    mobile_client.app.dependency_overrides[get_today] = lambda: TODAY
+    local_client.headers.update(LOCAL)
+    content = "Hábito*;Vezes;A cada (dias)\nCaminhar;1;1\n".encode()
+    sha = preview(local_client, content, "habitos.csv")["preview_sha256"]
+    imported = commit(local_client, content, sha, "habitos.csv")
+    assert imported.status_code == 200, imported.text
+    batch_id = imported.json()["batch_id"]
+    today = mobile_client.get("/api/rituals/today", headers=MOBILE).json()
+    [habit] = today["habits"]
+    queued = {
+        "kind": "habit",
+        "client_id": str(uuid4()),
+        "habit_id": habit["id"],
+        "day": TODAY.isoformat(),
+        "result": "feito",
+    }
+
+    undone = local_client.delete(f"/api/routine-import/batches/{batch_id}")
+    assert undone.json() == {"removed": 1}
+    created = local_client.post("/api/time/habits", json={"name": "Ler"})
+    assert created.status_code == 201, created.text
+
+    response = sync(mobile_client, [queued])
+    assert response.status_code == 200, response.text
+    with closing(get_conn(mobile_client.app.state.settings.app_db_path)) as con:
+        assert con.execute("SELECT count(*) FROM habit_record").fetchone()[0] == 0
+    [result] = response.json()["results"]
+    assert (result["status"], result["code"]) == ("rejected", "habit_not_found")
 
 
 def test_task_replay_preserves_pc_edit(mobile_client, local_client):

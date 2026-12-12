@@ -28,6 +28,7 @@ interface Mock {
   sendReply: (count: number) => { status: number; json: unknown };
   patchReply?: (count: number) => { status: number; json: unknown } | null;
   keyReply?: (count: number) => { status: number; json: unknown } | null;
+  removalPending?: Promise<void>;
   ledgerFailures: number;
   ledgerCalls: number;
   ledger: Ledger[];
@@ -65,8 +66,7 @@ async function routeAI(page: Page, state: Mock) {
       return json(route, { key_present: true });
     }
     if (url.pathname === "/api/settings/ai/key" && request.method() === "DELETE") {
-      // Atraso curto para os dois Esc caírem enquanto a remoção grava.
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await state.removalPending;
       state.settings = { ...state.settings, key_present: false, enabled: false, revision: state.settings.revision + 1 };
       return json(route, { key_present: false });
     }
@@ -363,10 +363,18 @@ for (const value of ["light", "dark"] as const) {
 
     await section.getByRole("button", { name: "Remover chave" }).click();
     const confirm = page.getByRole("dialog", { name: "Remover a chave da OpenAI?" });
-    await confirm.getByRole("button", { name: "Remover chave" }).click();
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await expect(confirm).toBeVisible();
+    const remove = confirm.getByRole("button", { name: "Remover chave" });
+    let finishRemoval = () => {};
+    state.removalPending = new Promise<void>((resolve) => { finishRemoval = resolve; });
+    try {
+      await remove.click();
+      await expect(remove).toHaveAttribute("aria-disabled", "true");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(confirm).toBeVisible();
+    } finally {
+      finishRemoval();
+    }
     await expect(confirm).toBeHidden();
     await expect(section.getByText("Chave removida do cofre. A IA ficou desligada.")).toBeVisible();
     await expect(section.getByLabel("Cole a chave")).toHaveValue("");

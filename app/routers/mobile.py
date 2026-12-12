@@ -14,6 +14,7 @@ from starlette.types import Message
 from app.db import write_tx
 from app.errors import ApiError, api_error, error_response
 from app.routers.time_habits import Db, Today
+from app.services.routine_ids import RoutineIdAllocator, routine_id_allocator
 from app.services.time.tasks import (
     MAX_INTEGER,
     CivilDate,
@@ -110,7 +111,13 @@ class MobileSyncOut(BaseModel):
     results: list[MobileSyncResult]
 
 
-def apply_item(con: Connection, item: Capture | HabitMark, today: date) -> MobileSyncResult:
+def apply_item(
+    con: Connection,
+    item: Capture | HabitMark,
+    today: date,
+    *,
+    allocate_id: RoutineIdAllocator | None = None,
+) -> MobileSyncResult:
     client_id = str(item.client_id)
     receipt = con.execute(
         "SELECT kept FROM mobile_receipt WHERE client_id=?", (client_id,)
@@ -127,7 +134,7 @@ def apply_item(con: Connection, item: Capture | HabitMark, today: date) -> Mobil
                 mode="json", include={"client_id", "title", "planned_on", "estimate_min"}
             )
         )
-        _, created = insert_task(con, body)
+        _, created = insert_task(con, body, allocate_id=allocate_id)
         if not created:
             status = "duplicate"
     else:
@@ -188,5 +195,6 @@ def sync(body: MobileSyncIn, con: Db, today: Today, response: Response) -> Mobil
     response.headers["Cache-Control"] = "no-store"
     # Recibo e efeito na mesma transação, inclusive sob reenvio concorrente.
     with write_tx(con):
-        results = [apply_item(con, item, today) for item in body.items]
+        allocate_id = routine_id_allocator(con)
+        results = [apply_item(con, item, today, allocate_id=allocate_id) for item in body.items]
     return MobileSyncOut(results=results)

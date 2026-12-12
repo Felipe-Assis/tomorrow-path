@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from app.db import get_conn, write_tx
 from app.errors import api_error
+from app.services.routine_ids import RoutineIdAllocator, routine_id_allocator
 from core import clock as wall_clock
 
 MAX_INTEGER = 9007199254740991
@@ -27,6 +28,12 @@ def civil_date(value: object) -> object:
 
 
 CivilDate = Annotated[date, BeforeValidator(civil_date)]
+
+
+def completion_timestamp(value: object) -> object:
+    if not isinstance(value, str) or value[10:11] != "T":
+        raise ValueError("Use uma data e hora com fuso horário.")
+    return value
 
 
 class TaskCreate(BaseModel):
@@ -48,6 +55,7 @@ class TaskPatch(BaseModel):
     planned_on: CivilDate | None = None
     due_on: CivilDate | None = None
     state: TaskState | None = None
+    restore_done_at: Annotated[AwareDatetime, BeforeValidator(completion_timestamp)] | None = None
     estimate_min: Estimate | None = None
     actual_min: Minutes | None = None
 
@@ -84,7 +92,11 @@ class TaskPage(BaseModel):
 
 
 def insert_task(
-    con: sqlite3.Connection, body: TaskCreate, *, google: tuple[str, str, str] | None = None
+    con: sqlite3.Connection,
+    body: TaskCreate,
+    *,
+    google: tuple[str, str, str] | None = None,
+    allocate_id: RoutineIdAllocator | None = None,
 ) -> tuple[Task, bool]:
     """Única inserção de tarefa (PC, celular, proposta e Google Tasks); quem chama abre a transação.
 
@@ -105,11 +117,13 @@ def insert_task(
         if area["archived"]:
             raise api_error(422, "area_archived", "Essa área está arquivada.")
     account, list_id, external_id = google or (None, None, None)
-    cursor = con.execute(
-        "INSERT INTO task (client_id,title,planned_on,due_on,estimate_min,actual_min,"
+    task_id = (allocate_id or routine_id_allocator(con))("task")
+    con.execute(
+        "INSERT INTO task (id,client_id,title,planned_on,due_on,estimate_min,actual_min,"
         "created_at,updated_at,area_id,source,external_account,external_list_id,external_id)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
+            task_id,
             fields["client_id"],
             fields["title"],
             fields["planned_on"],
@@ -125,7 +139,7 @@ def insert_task(
             external_id,
         ),
     )
-    row = con.execute("SELECT * FROM task WHERE id=?", (cursor.lastrowid,)).fetchone()
+    row = con.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
     return Task.model_validate(dict(row)), True
 
 
@@ -141,19 +155,39 @@ def patch_task(path: Path, task_id: int, body: TaskPatch) -> Task:
             raise api_error(404, "task_not_found", "Tarefa não encontrada.")
         if row["revision"] != body.expected_revision:
             raise api_error(409, "revision_conflict", "A tarefa mudou. Atualize antes de salvar.")
-        fields = body.model_dump(mode="json", exclude_unset=True, exclude={"expected_revision"})
+        fields = body.model_dump(
+            mode="json", exclude_unset=True, exclude={"expected_revision", "restore_done_at"}
+        )
         if (
             body.area_id is not None
             and con.execute("SELECT 1 FROM life_area WHERE id=?", (body.area_id,)).fetchone()
             is None
         ):
             raise api_error(404, "area_not_found", "Área não encontrada.")
+        now = wall_clock.now(UTC)
+        state_changed = body.state is not None and body.state != row["state"]
+        restored = body.restore_done_at
+        if restored is not None:
+            if not state_changed or body.state != "feita":
+                raise api_error(
+                    422, "invalid_completion_restore", "Restaure a conclusão ao voltar para feita."
+                )
+            created = datetime.fromisoformat(row["created_at"])
+            updated = datetime.fromisoformat(row["updated_at"])
+            # O fechamento diário grava a conclusão com precisão de segundos.
+            if not created.replace(microsecond=0) <= restored <= min(updated, now):
+                raise api_error(
+                    422,
+                    "invalid_completion_restore",
+                    "A data de conclusão está fora do período da tarefa.",
+                )
         if not fields:
             return Task.model_validate(dict(row))
-        now = wall_clock.now(UTC).isoformat()
-        if "state" in fields and fields["state"] != row["state"]:
-            fields["done_at"] = now if fields["state"] == "feita" else None
-        fields.update(updated_at=now, revision=row["revision"] + 1)
+        if state_changed:
+            fields["done_at"] = (
+                (restored or now).astimezone(UTC).isoformat() if body.state == "feita" else None
+            )
+        fields.update(updated_at=now.isoformat(), revision=row["revision"] + 1)
         assignments = ",".join(f"{name}=?" for name in fields)
         con.execute(f"UPDATE task SET {assignments} WHERE id=?", (*fields.values(), task_id))
         row = con.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()

@@ -59,14 +59,12 @@ def month_sheet(conn: sqlite3.Connection, month: str, *, today: date) -> dict[st
     limits = month_limits(conn, month)
     invoices = invoice_sheet(conn, month)
     installments = list_installments(conn, month, month)
+    goals, _ = _goals(conn, min(today, month_date(month, 31)), month_date(month, 1, 1))
     return {
         "mes": month,
         "fluxo": limits.flow.model_dump(mode="json"),
         "categorias": category_sheet(conn, month)["categorias"],
-        "metas": [
-            asdict(item)
-            for item in _goals(conn, min(today, month_date(month, 31)), month_date(month, 1, 1))
-        ],
+        "metas": [asdict(item) for item in goals],
         "faturas": invoices,
         "parcelas": [
             {"mes": i.expected_month, "valor_cents": i.obligation_cents, "fonte": i.source}

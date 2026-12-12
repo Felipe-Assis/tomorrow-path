@@ -126,15 +126,19 @@ def _accounts(con: sqlite3.Connection, month: str) -> list[int]:
     ]
 
 
-def _selection(con: sqlite3.Connection, month: str, row: sqlite3.Row | None) -> list[int]:
-    if row is not None:
-        return list(json.loads(row["invoice_ids_json"]))
+def _invoice_ids(con: sqlite3.Connection, month: str) -> list[int]:
     return [
         r[0]
         for r in con.execute(
             "SELECT id FROM invoice WHERE competence_month=? ORDER BY id", (month,)
         )
     ]
+
+
+def _selection(con: sqlite3.Connection, month: str, row: sqlite3.Row | None) -> list[int]:
+    if row is not None and row["state"] != "importado":
+        return list(json.loads(row["invoice_ids_json"]))
+    return _invoice_ids(con, month)
 
 
 def _pending(con: sqlite3.Connection, month: str, invoice_ids: list[int]) -> list[MonthPending]:
@@ -292,19 +296,18 @@ def _require_no_pending(con: sqlite3.Connection, month: str, invoices: list[int]
 def _coverage(
     con: sqlite3.Connection, month: str, accounts: list[int], invoices: list[int]
 ) -> None:
-    if len(set(accounts)) != len(accounts) or len(set(invoices)) != len(invoices):
+    selected_accounts = set(accounts)
+    selected_invoices = set(invoices)
+    if len(selected_accounts) != len(accounts) or len(selected_invoices) != len(invoices):
         raise api_error(422, "month_selection", "A seleção contém itens repetidos.")
     eligible = set(_accounts(con, month))
-    if set(accounts) - eligible:
+    if selected_accounts - eligible:
         raise api_error(422, "month_selection", "Selecione contas disponíveis neste mês.")
-    if eligible != set(accounts):
+    if eligible != selected_accounts:
         raise api_error(409, "month_coverage", "Confirme a cobertura de todas as contas do mês.")
-    for invoice_id in invoices:
-        row = fetch_one(con, "SELECT * FROM invoice WHERE id=?", invoice_id)
-        if row is None or row["competence_month"] != month or row["account_id"] not in accounts:
-            raise api_error(
-                422, "month_selection", "Selecione faturas das contas e do mês informado."
-            )
+    # A competência define quais documentos entram, inclusive faturas do histórico importado.
+    if selected_invoices and selected_invoices.difference(_invoice_ids(con, month)):
+        raise api_error(422, "month_selection", "Selecione faturas do mês informado.")
 
 
 def _event(

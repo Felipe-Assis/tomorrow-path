@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 
 from pydantic import BaseModel
@@ -12,6 +13,7 @@ from core.integrations.google_calendar import (
     CalendarEvent,
     GoogleCalendar,
     GoogleError,
+    RecurrenceCache,
     expand_events,
     normalize_event,
 )
@@ -32,6 +34,9 @@ class CalendarView(BaseModel):
     events: list[CalendarEvent]
     last_error_code: str | None = None
     calendar_errors: list[CalendarIssue] = []
+
+
+CalendarReader = Callable[[date, date], CalendarView]
 
 
 class CalendarChoice(BaseModel):
@@ -213,26 +218,29 @@ def sync_calendar(
 
 
 def view(conn: sqlite3.Connection, begin: date, end: date) -> CalendarView:
+    return _reader(conn, reuse=False)(begin, end)
+
+
+def view_for_days(conn: sqlite3.Connection) -> CalendarReader:
+    """Reutiliza os dados da agenda dentro da transação da Semana ou do Encaixe."""
+    return _reader(conn, reuse=True)
+
+
+def _reader(conn: sqlite3.Connection, *, reuse: bool) -> CalendarReader:
     connection = conn.execute("SELECT * FROM calendar_connection WHERE id=1").fetchone()
     calendars = conn.execute("SELECT * FROM calendar_sync WHERE selected=1").fetchall()
-    events = []
-    for calendar in calendars:
+
+    def load(calendar: sqlite3.Row) -> list[dict]:
         rows = conn.execute(
             "SELECT event_json FROM external_event WHERE calendar_id=? AND generation=?",
             (calendar["calendar_id"], calendar["generation"]),
         )
-        expanded = expand_events([json.loads(row[0]) for row in rows], begin, end)
-        events.extend(
-            [
-                item.model_copy(
-                    update={
-                        "calendar_id": calendar["calendar_id"],
-                        "calendar_name": calendar["name"],
-                    }
-                )
-                for item in expanded
-            ]
-        )
+        return [json.loads(row[0]) for row in rows]
+
+    sources = [
+        (calendar, load(calendar) if reuse else None, RecurrenceCache() if reuse else None)
+        for calendar in calendars
+    ]
     dates = [row["last_success_at"] for row in calendars]
     state = (
         "desligada"
@@ -241,22 +249,41 @@ def view(conn: sqlite3.Connection, begin: date, end: date) -> CalendarView:
     )
     if connection and connection["status"] == "precisa_entrar":
         state = "precisa_entrar"
-    return CalendarView(
+    base = CalendarView(
         connected=connection is not None,
         status=state,
         last_success_at=min(dates) if dates and all(dates) else None,
         last_error_code=connection["last_error_code"] if connection else None,
         calendar_errors=calendar_errors(conn),
-        events=sorted(
-            events,
+        events=[],
+    )
+
+    def read(begin: date, end: date) -> CalendarView:
+        events = []
+        for calendar, items, cache in sources:
+            expanded = expand_events(
+                items if items is not None else load(calendar), begin, end, cache=cache
+            )
+            for item in expanded:
+                events.append(
+                    item.model_copy(
+                        update={
+                            "calendar_id": calendar["calendar_id"],
+                            "calendar_name": calendar["name"],
+                        }
+                    )
+                )
+        events.sort(
             key=lambda e: (
                 e.start or datetime.combine(e.start_date or begin, time.min, FUSO),
                 e.start is not None,
                 e.calendar_id,
                 e.external_id,
             ),
-        ),
-    )
+        )
+        return base.model_copy(update={"events": events})
+
+    return read
 
 
 def busy_minutes(events: list[CalendarEvent], begin: date, end: date) -> dict[date, int]:

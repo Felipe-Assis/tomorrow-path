@@ -1,5 +1,6 @@
 """WP 3.6: metas que contam pelo resumo das salas (03 §4.3; 04 §3.3, §3.4). Salas simuladas."""
 
+import asyncio
 import importlib
 import json
 import sqlite3
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.db import _MIGRATIONS, get_conn, init_db
 from app.main import create_app
+from app.services.rooms import refresh_summary
 from app.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,6 +139,64 @@ def test_new_summary_replaces_value_without_summing_snapshots(api):
     assert detail(client, plan)["current_progress"]["value"] == "20"
     observations = client.get(f"/api/goals/{plan['id']}/history").json()["observations"]
     assert [item["value"] for item in observations] == ["19", "20"]
+
+
+@pytest.mark.parametrize(
+    "old_status,new_status,expected_state,expected_values",
+    [
+        (200, 200, "open", ["19", "20"]),
+        (500, 200, "open", ["19", "20"]),
+        (200, 500, "error", ["19"]),
+    ],
+    ids=["both-succeed", "older-fails", "newer-fails"],
+)
+def test_late_refresh_keeps_newer_cache_and_goal_progress(
+    api, old_status, new_status, expected_state, expected_values
+):
+    client, path, *_ = api
+    refresh(client)
+    plan = make_goal(client)
+    assert link(client, plan).status_code == 201
+
+    old_payload, new_payload = example("reading"), example("reading")
+    bump(old_payload, "books_finished", 21, "2026-10-24T11:59:30Z")
+    bump(new_payload, "books_finished", 20, "2026-10-24T11:59:00Z")
+
+    async def run():
+        old_started = asyncio.Event()
+        release_old = asyncio.Event()
+
+        async def handler(request):
+            if not old_started.is_set():
+                old_started.set()
+                await release_old.wait()
+                return httpx.Response(old_status, json=old_payload)
+            return httpx.Response(new_status, json=new_payload)
+
+        with closing(get_conn(path)) as old_con, closing(get_conn(path)) as new_con:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as rooms_client:
+                old = asyncio.create_task(
+                    refresh_summary(
+                        old_con, rooms_client, "reading", 2026, force=True, now=lambda: NOW
+                    )
+                )
+                try:
+                    await asyncio.wait_for(old_started.wait(), timeout=1)
+                    assert not old_con.in_transaction
+                    newer = await refresh_summary(
+                        new_con, rooms_client, "reading", 2026, force=True, now=lambda: NOW
+                    )
+                finally:
+                    release_old.set()
+                    older = await old
+        return older, newer
+
+    older, newer = asyncio.run(run())
+    assert newer.state == expected_state
+    assert newer.payload.year.measures[0].value == int(expected_values[-1])
+    assert older == newer
+    observations = client.get(f"/api/goals/{plan['id']}/history").json()["observations"]
+    assert [item["value"] for item in observations] == expected_values
 
 
 def test_link_without_cache_has_no_observation_until_refresh(api):

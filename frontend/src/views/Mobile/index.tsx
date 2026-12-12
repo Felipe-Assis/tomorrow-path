@@ -17,6 +17,9 @@ import "../../app/AppShell/AppShell.css";
 import "../Hoje/Hoje.css";
 import "./Mobile.css";
 
+type MarkResult = "feito" | "minimo" | null;
+type MarkIntent = { result: MarkResult };
+
 async function readToday() {
   const raw = await request<components["schemas"]["TodayView"] & { read_at?: string; offline?: boolean }>("/api/rituals/today");
   // Dinheiro não vai ao snapshot offline (05 §2.6, GC §3): o livre só aparece com o PC respondendo.
@@ -52,10 +55,12 @@ export default function Mobile() {
   const [habitNotice, setHabitNotice] = useState("");
   const [error, setError] = useState("");
   const [denied, setDenied] = useState(false);
+  const [markIntents, setMarkIntents] = useState(() => new Map<string, MarkIntent>());
+  const latestMarkIntents = useRef(markIntents);
   const busy = useRef(false);
   // Pedido que chegou durante um envio: roda de novo ao terminar, para não esperar o ciclo de 15 s.
   const again = useRef(false);
-  const marking = useRef(false);
+  const markWrites = useRef(Promise.resolve());
   const refreshButton = useRef<HTMLButtonElement>(null);
   const habitsHeading = useRef<HTMLHeadingElement>(null);
   const focusedHabit = useRef<HTMLButtonElement | null>(null);
@@ -85,6 +90,8 @@ export default function Mobile() {
       if (refusedCount) messages.push(`${refusedCount} ${refusedCount === 1 ? "item não entrou." : "itens não entraram."} Confira abaixo o motivo.`);
       if (messages.length) setNotice(messages.join(" "));
       setError("");
+      // Uma correção feita no dia exibido pode ainda precisar do recibo antigo.
+      await markWrites.current;
       await forgetOlderMarks(result.data.view.date);
       await readQueue();
       if (sent.results.length) await today.refetch();
@@ -116,26 +123,38 @@ export default function Mobile() {
       refreshButton.current?.focus();
     } catch { setError("Não foi possível remover a marcação deste celular. Tente de novo."); }
   }
-  async function mark(id: number, result: "feito" | "minimo" | null) {
-    if (marking.current || !today.data) return;
-    const habit = today.data.view.habits.find(h => h.id === id);
-    if (!habit || habit.paused) return;
-    const button = focusedHabit.current;
-    marking.current = true;
-    setError("");
-    setHabitNotice("");
-    try {
-      const queued = await changeMark(id, today.data.view.date, result);
-      if (result === null && button === document.activeElement) {
-        button?.closest("li")?.querySelector("button")?.focus();
+  function showMarkIntent(key: string, intent?: MarkIntent) {
+    const next = new Map(latestMarkIntents.current);
+    if (intent) next.set(key, intent);
+    else next.delete(key);
+    latestMarkIntents.current = next;
+    setMarkIntents(next);
+  }
+  function mark(habit: MobileToday["habits"][number], day: string, current: MobileToday["habits"][number]["result"], result: MarkResult, button: HTMLButtonElement) {
+    const key = `${day}:${habit.id}`;
+    const previous = latestMarkIntents.current.get(key);
+    if ((previous ? previous.result : current) === result) return;
+    const intent = { result };
+    showMarkIntent(key, intent);
+    // A intenção muda os controles; o resultado só aparece depois da gravação.
+    markWrites.current = markWrites.current.then(async () => {
+      setError("");
+      setHabitNotice("");
+      try {
+        const queued = await changeMark(habit.id, day, result);
+        if (result === null && button === document.activeElement) {
+          button.closest("li")?.querySelector("button")?.focus();
+        }
+        await readQueue();
+        const message = result === null ? `Marcação de “${habit.name}” desfeita neste celular.` : `Hábito “${habit.name}” marcado como ${result === "feito" ? "feito" : "mínimo feito"} neste celular.`;
+        setNotice(message + (queued ? " Pendente de envio." : ""));
+        if (navigator.onLine) void refresh();
       }
-      await readQueue();
-      const message = result === null ? `Marcação de “${habit.name}” desfeita neste celular.` : `Hábito “${habit.name}” marcado como ${result === "feito" ? "feito" : "mínimo feito"} neste celular.`;
-      setNotice(message + (queued ? " Pendente de envio." : ""));
-      if (navigator.onLine) void refresh();
-    }
-    catch { setError("Não foi possível guardar neste celular. Tente de novo."); }
-    finally { marking.current = false; }
+      catch { setError("Não foi possível guardar neste celular. Tente de novo."); }
+      finally {
+        if (latestMarkIntents.current.get(key) === intent) showMarkIntent(key);
+      }
+    });
   }
   const view = denied ? undefined : today.data?.view;
   const tasks = view?.tasks.filter(t => t.state === "aberta") ?? [];
@@ -186,10 +205,15 @@ export default function Mobile() {
         const own = owned.some(i => i.habit_id === h.id && i.day === view.date && i.result === h.result);
         const current = queued ? queued.result : h.result;
         const editable = !!queued || own || h.result === null;
+        const intent = markIntents.get(`${view.date}:${h.id}`);
+        const choice = intent ? intent.result : current;
+        const choose = (result: MarkResult, button: HTMLButtonElement) => {
+          if (editable) mark(h, view.date, current, result, button);
+        };
         const state = current === "feito" ? "✓ Feito" : current === "minimo" ? "✓ Mínimo feito" : current === "falta" ? "Não feito" : "Sem marca";
         return <li key={h.id} className="mobile__habit"><div><b>{h.name}</b><p>{h.paused ? "Pausado" : state}{queued && " · ◷ Pendente de envio"}</p></div>
-          {!h.paused && <div className="mobile__actions"><Button aria-label={`Marcar feito · ${h.name}`} aria-disabled={!editable || current === "feito"} onClick={() => { if (editable && current !== "feito") void mark(h.id, "feito"); }}>Marcar feito</Button>{h.minimum && <Button aria-label={`Marcar mínimo de ${h.name} · ${h.minimum}`} aria-disabled={!editable || current === "minimo"} onClick={() => { if (editable && current !== "minimo") void mark(h.id, "minimo"); }}>{h.minimum}</Button>}
-            {editable && current !== null && <Button aria-label={`Desfazer marcação · ${h.name}`} onClick={() => void mark(h.id, null)}>Desfazer marcação</Button>}</div>}
+          {!h.paused && <div className="mobile__actions"><Button aria-label={`Marcar feito · ${h.name}`} aria-disabled={!editable || choice === "feito"} onClick={event => choose("feito", event.currentTarget)}>Marcar feito</Button>{h.minimum && <Button aria-label={`Marcar mínimo de ${h.name} · ${h.minimum}`} aria-disabled={!editable || choice === "minimo"} onClick={event => choose("minimo", event.currentTarget)}>{h.minimum}</Button>}
+            {editable && current !== null && <Button aria-label={`Desfazer marcação · ${h.name}`} aria-disabled={choice === null} onClick={event => choose(null, event.currentTarget)}>Desfazer marcação</Button>}</div>}
         </li>;
       })}</ul>
     </section>

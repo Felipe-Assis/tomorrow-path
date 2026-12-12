@@ -1,11 +1,14 @@
 """Leitura da tela com banco descartável; valores inteiramente sintéticos."""
 
 import json
+import sqlite3
 from contextlib import closing
+from datetime import date
 
 import pytest
 
 from app.db import get_conn
+from app.services.investments.valuation import valued_positions
 from tests.test_investments_api import (
     ABCD4,
     B3,
@@ -96,6 +99,60 @@ def test_history_uses_only_positions_and_prices_known_at_month_end(client):
         17000,
     ]
     assert data["positions"][0]["as_of"] == "2026-10-23"
+
+
+@pytest.mark.parametrize("selected", [True, False], ids=["uma-conta", "todas"])
+def test_positions_load_latest_parts_once_at_cutoff(client, db_path, selected):
+    account = post(client, "/api/money/accounts", OKX)["id"]
+    other = post(client, "/api/money/accounts", B3)["id"]
+    asset = post(client, "/api/investments/assets", ABCD4)["id"]
+    photos = [
+        (account, "2026-10-01", "trading", "", 500, "arquivo", "5", "2026-10-01"),
+        (account, "2026-10-09", "trading", "", 1000, "arquivo", "5", "2026-10-09"),
+        (account, "2026-10-09", "funding", "livre", 120, "arquivo", "6", "2026-10-08"),
+        (account, "2026-10-09", "funding", "", 80, "arquivo", "7", "2026-10-07"),
+        (account, "2026-10-09", "earn", "", 8000, "calculada", "8", "2026-10-06"),
+        (account, "2026-10-11", "earn", "", 9000, "arquivo", "5", "2026-10-11"),
+        (other, "2026-10-10", "", "", 3000, "arquivo", "5", "2026-10-10"),
+    ]
+    with closing(get_conn(db_path)) as con:
+        con.executemany(
+            "INSERT INTO position(asset_id,account_id,as_of,venue,situation,value_cents,origin,"
+            " quality,fx_rate,fx_source,fx_date,batch_key,value_source)"
+            " VALUES(?,?,?,?,?,?,?,'medida',?,'remessa',?,'lote:a','saldo-informado')",
+            ((asset, *photo) for photo in photos),
+        )
+        loaded_photos = set()
+
+        def record_position_rows(cursor, values):
+            row = sqlite3.Row(cursor, values)
+            if "venue" in row.keys() and "as_of" in row.keys():
+                loaded_photos.add((row["account_id"], row["as_of"]))
+            return row
+
+        con.row_factory = record_position_rows
+        statements = []
+        con.set_trace_callback(statements.append)
+        position, *remaining = valued_positions(
+            con, on=date(2026, 10, 10), account_id=account if selected else None
+        )
+
+    expected_photos = {(account, "2026-10-09")}
+    if not selected:
+        expected_photos.add((other, "2026-10-10"))
+    assert loaded_photos == expected_photos
+    assert [p.account_id for p in remaining] == ([] if selected else [other])
+    assert position.vale_hoje_cents == 1200
+    assert position.fx_date == date(2026, 10, 7 if selected else 9)
+    assert [(part.venue, part.situation) for part in position.parts] == [
+        ("funding", ""),
+        ("funding", "livre"),
+        ("trading", ""),
+    ]
+    assert {(part.batch_key, part.value_source) for part in position.parts} == {
+        ("lote:a", "saldo-informado")
+    }
+    assert len(statements) == 1, statements
 
 
 def test_closed_snapshot_wins_over_later_corrections(client, db_path):

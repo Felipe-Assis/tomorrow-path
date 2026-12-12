@@ -20,8 +20,8 @@ from app.services.money.invoices import get_invoice, month_date
 from app.services.money.limits import month_limits
 from app.services.rituals.calendar import bill_occurs, invoice_dates, list_bills
 from app.services.rituals.today import TodayTask, agenda_snapshot, cached_agenda, task_rows
-from app.services.time import daily_metrics
-from app.services.time.calendar import CalendarIssue
+from app.services.time import calendar, daily_metrics
+from app.services.time.calendar import CalendarIssue, CalendarReader
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
 from core import clock as wall_clock
@@ -95,9 +95,9 @@ def _window_minutes(con: sqlite3.Connection, day: date) -> int | None:
     return minutes if minutes > 0 else minutes + 24 * 60
 
 
-def _free(con: sqlite3.Connection, day: date) -> FreeFact | None:
+def _free(con: sqlite3.Connection, day: date, read: CalendarReader) -> FreeFact | None:
     """A Sobra que o Hoje mostrará no dia, com e sem a margem; None sem janela."""
-    capacity = agenda_snapshot(con, day, cached_agenda(con, day)).capacity
+    capacity = agenda_snapshot(con, day, cached_agenda(con, day, read=read)).capacity
     if capacity is None:
         return None
     return FreeFact(
@@ -164,14 +164,27 @@ def _limits(con: sqlite3.Connection, month: str) -> list[LimitFact]:
     ]
 
 
-def _goals(con: sqlite3.Connection, today: date, next_start: date) -> list[GoalFact]:
+def _goals(con: sqlite3.Connection, today: date, next_start: date) -> tuple[list[GoalFact], int]:
+    next_end = next_start + timedelta(days=6)
+    task_minutes = dict(
+        con.execute(
+            "SELECT l.goal_id, sum(t.estimate_min) FROM goal_link l JOIN task t ON t.id=l.task_id"
+            " WHERE t.state='aberta' AND t.planned_on BETWEEN ? AND ?"
+            " AND t.estimate_min IS NOT NULL GROUP BY l.goal_id",
+            (next_start.isoformat(), next_end.isoformat()),
+        ).fetchall()
+    )
     result = []
+    covered_minutes = 0
     for goal in store.list_goals(con, None, "ativa"):
-        pace = goal_pace(goal, today, progress_at(con, goal, today), pauses_for(con, goal.id))
+        pauses = pauses_for(con, goal.id)
+        pace = goal_pace(goal, today, progress_at(con, goal, today), pauses)
         difference = None if pace.difference is None else str(pace.difference)
-        minutes = effort(goal, next_start, next_start + timedelta(days=6), pauses_for(con, goal.id))
+        minutes = effort(goal, next_start, next_end, pauses)
         result.append(GoalFact(goal.title, pace.status, difference, minutes))
-    return result
+        # O saldo do Hoje já desconta essas tarefas. Cada uma cobre só o esforço da sua meta.
+        covered_minutes += min(minutes or 0, task_minutes.get(goal.id, 0))
+    return result, covered_minutes
 
 
 def _months(day: date) -> list[str]:
@@ -217,9 +230,17 @@ def _dues(con: sqlite3.Connection, today: date) -> list[DueFact]:
 
 
 def build_sheet(
-    con: sqlite3.Connection, start: date, today: date, agenda: Mapping[date, int] | None
+    con: sqlite3.Connection,
+    start: date,
+    today: date,
+    agenda: Mapping[date, int] | None,
+    *,
+    read_calendar: CalendarReader | None = None,
 ) -> WeekSheet:
     end = start + timedelta(days=6)
+    if read_calendar is None:
+        read_calendar = calendar.view_for_days(con)
+    goals, covered_minutes = _goals(con, today, start + timedelta(days=7))
     sheet = week_sheet(
         start,
         today,
@@ -235,10 +256,12 @@ def build_sheet(
             HabitFact(item["name"], item["strength"], item["paused"])
             for item in list_habits(con, today)
         ],
-        goals=_goals(con, today, start + timedelta(days=7)),
+        goals=goals,
+        covered_goal_minutes=covered_minutes,
         dues=_dues(con, today),
         free={
-            start + timedelta(days=i): _free(con, start + timedelta(days=i)) for i in range(7, 14)
+            start + timedelta(days=i): _free(con, start + timedelta(days=i), read_calendar)
+            for i in range(7, 14)
         },
     )
     incomplete = con.execute(
@@ -270,19 +293,18 @@ def _review(con: sqlite3.Connection, start: date) -> ReviewOut | None:
 def week_view(
     con: sqlite3.Connection, start: date, today: date, agenda: Mapping[date, int] | None
 ) -> WeekView:
-    from app.services.time.calendar import view as calendar_view
-
     check_start(start)
-    calendar = calendar_view(con, start, start + timedelta(days=7))
+    read_calendar = calendar.view_for_days(con)
+    found = read_calendar(start, start + timedelta(days=7))
     return WeekView(
-        calendar_status=calendar.status,
-        calendar_last_success_at=calendar.last_success_at,
-        calendar_last_error_code=calendar.last_error_code,
-        calendar_errors=calendar.calendar_errors,
+        calendar_status=found.status,
+        calendar_last_success_at=found.last_success_at,
+        calendar_last_error_code=found.last_error_code,
+        calendar_errors=found.calendar_errors,
         week_start=start,
         current_week=monday(today),
         today=today,
-        sheet=build_sheet(con, start, today, agenda),
+        sheet=build_sheet(con, start, today, agenda, read_calendar=read_calendar),
         left_open=task_rows(
             con,
             "t.state='aberta' AND t.planned_on BETWEEN ? AND ?",

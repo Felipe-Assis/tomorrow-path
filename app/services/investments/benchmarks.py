@@ -13,8 +13,7 @@ from core.integrations.sgs import Sgs, SgsError
 from core.investments.benchmarks import CashFlow, Rate, ReturnPeriod, simulate, time_weighted
 from core.investments.decimals import exact_cents
 from core.investments.guardado import guardado_basis
-from core.investments.types import GuardadoBasis, QuoteCurrency
-from core.investments.valuation import native_value, value_in_brl
+from core.investments.types import GuardadoBasis
 
 SERIES = {12: "sgs_cdi", 433: "sgs_ipca"}
 
@@ -153,8 +152,12 @@ def _value(
     *,
     require_cash_coverage: bool = False,
 ) -> tuple[int | None, list[date]]:
-    positions = [p for p in valuation.valued_positions(conn, on=on) if p.account_id in account_ids]
-    if {p.account_id for p in positions} != account_ids:
+    positions = [
+        (position, fx_dates)
+        for position, fx_dates in valuation.valued_positions_with_fx_dates(conn, on=on)
+        if position.account_id in account_ids
+    ]
+    if {p.account_id for p, _ in positions} != account_ids:
         return None, []
     if not positions:
         return None, []
@@ -165,37 +168,19 @@ def _value(
             # Uma cotação nova não prova que a posição já contém o dinheiro adicionado.
             if last_flow and any(
                 part.as_of < last_flow
-                for position in positions
+                for position, _ in positions
                 if position.account_id == account_id
                 for part in position.parts
             ):
-                return None, sorted({part.as_of for p in positions for part in p.parts})
+                return None, sorted({part.as_of for p, _ in positions for part in p.parts})
     total = 0
     dates: set[date] = set()
-    for position in positions:
+    for position, fx_dates in positions:
         value = position.vale_hoje_cents
         dates.update(part.as_of for part in position.parts)
-        if position.fx_date:
-            dates.add(position.fx_date)
-        price_asset = conn.execute(
-            "SELECT COALESCE(price_asset_id,id) FROM asset WHERE id=?", (position.asset_id,)
-        ).fetchone()[0]
-        quote = prices.latest_price(conn, price_asset, on)
-        native = position.value_native
-        if quote and position.quantity is not None and quote.date > position.as_of:
-            native = native_value(position.quantity, quote.value)
-            dates.add(quote.date)
-            if position.quote_currency is QuoteCurrency.BRL:
-                value = value_in_brl(
-                    value_native=native, currency=position.quote_currency, fx=None
-                ).value_cents
-        if position.quote_currency is not QuoteCurrency.BRL and native is not None:
-            fx = prices.fx_rate(conn, position.quote_currency, on)
-            if fx and (position.fx_date is None or fx.date >= position.fx_date):
-                value = value_in_brl(
-                    value_native=native, currency=position.quote_currency, fx=fx
-                ).value_cents
-                dates.add(fx.date)
+        if position.price_date:
+            dates.add(position.price_date)
+        dates.update(fx_dates)
         if value is None:
             return None, sorted(dates)
         total += value
@@ -264,11 +249,10 @@ def compare(conn: sqlite3.Connection, start: date, end: date) -> BenchmarkCompar
     summary = valuation.summary(conn, on=end)
     account_ids = {account.account_id for account in summary.accounts}
     flows = cash_flows(conn, end, account_ids=account_ids)
-    current, _ = _value(conn, end, account_ids)
     result = BenchmarkComparison(
         start=start,
         end=end,
-        current_cents=current,
+        current_cents=summary.total.vale_hoje_cents,
         cash_flows_since=min((flow.on for flow in flows), default=None),
     )
     if summary.total.guardado_cents is None:

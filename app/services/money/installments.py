@@ -1,6 +1,7 @@
 """Previsão é compromisso; identidade explícita substitui a previsão pelo realizado."""
 
 import sqlite3
+from datetime import date
 
 from app.errors import api_error
 from app.models.money_links import InstallmentOut, PurchaseOut, PurchasePatch
@@ -8,16 +9,34 @@ from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import month_date, open_months, safe_cents
 
 
-def list_installments(con: sqlite3.Connection, start: str, end: str) -> list[InstallmentOut]:
+def list_installments(
+    con: sqlite3.Connection,
+    start: str,
+    end: str,
+    *,
+    through: date | None = None,
+    unbilled_brl_only: bool = False,
+) -> list[InstallmentOut]:
     if end < start:
         raise api_error(422, "month_range", "O fim precisa vir depois do início.")
     rows = con.execute(
         "SELECT i.*, p.cancelled_at, t.id AS transaction_id, t.amount_cents, t.review_state,"
         " t.competence_month FROM installment i JOIN installment_purchase p ON p.id = i.purchase_id"
         " LEFT JOIN [transaction] t ON t.installment_id = i.id AND t.voided_at IS NULL"
+        " AND (:through IS NULL OR t.posted_on <= :through)"
         " WHERE i.state <> 'cancelada' AND (p.cancelled_at IS NULL OR t.id IS NOT NULL)"
-        " AND i.expected_month BETWEEN ? AND ? ORDER BY i.expected_month, i.id",
-        (start, end),
+        " AND (NOT :unbilled_brl_only OR (t.invoice_id IS NULL"
+        " AND EXISTS (SELECT 1 FROM account a WHERE a.id = p.account_id"
+        " AND a.kind = 'cartao' AND a.currency = 'BRL')"
+        " AND NOT EXISTS (SELECT 1 FROM invoice f WHERE f.account_id = p.account_id"
+        " AND f.competence_month = i.expected_month AND f.informed_total_cents IS NOT NULL)))"
+        " AND i.expected_month BETWEEN :start AND :end ORDER BY i.expected_month, i.id",
+        {
+            "start": start,
+            "end": end,
+            "through": through.isoformat() if through else None,
+            "unbilled_brl_only": unbilled_brl_only,
+        },
     )
     result = []
     for row in rows:

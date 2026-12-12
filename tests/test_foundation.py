@@ -1,6 +1,8 @@
 import importlib
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -129,6 +131,7 @@ def test_database_migration_is_atomic(tmp_path):
     db = importlib.import_module("app.db")
     path = tmp_path / "test.db"
     db.init_db(path)
+    assert list(tmp_path.glob("*.bak-v*")) == []
     current_version = db._MIGRATIONS[-1][0]
     with closing(db.get_conn(path)) as con:
         assert con.execute("PRAGMA user_version").fetchone()[0] == current_version
@@ -198,6 +201,117 @@ def test_nul_path_returns_client_error(local_app):
         response = client.get("/index.html%00")
     assert response.status_code == 400
     assert response.json()["code"] == "invalid_path"
+
+
+def test_interrupted_database_creation_rolls_back_and_retries(tmp_path):
+    from app.db import get_conn, init_db
+
+    path = tmp_path / "new.db"
+    backup = path.with_suffix(".bak-v1")
+    with closing(sqlite3.connect(backup)) as con:
+        con.execute("CREATE TABLE original_backup(id INTEGER)")
+    first = (1, "CREATE TABLE first(id INTEGER);")
+    with pytest.raises(sqlite3.OperationalError, match="no such table: missing"):
+        init_db(path, migrations=[first, (2, "INSERT INTO missing VALUES (1);")])
+    with closing(get_conn(path)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 0
+        assert con.execute("SELECT name FROM sqlite_schema").fetchall() == []
+
+    init_db(path, migrations=[first, (2, "INSERT INTO first VALUES (42);")])
+    with closing(get_conn(path)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert con.execute("SELECT id FROM first").fetchone()[0] == 42
+    with closing(sqlite3.connect(backup)) as con:
+        assert con.execute("SELECT name FROM sqlite_schema").fetchall() == [("original_backup",)]
+    assert list(tmp_path.glob("*.bak-v*")) == [backup]
+
+
+def test_database_initialization_restores_wal_when_version_is_current(tmp_path):
+    from app.db import init_db
+
+    path = tmp_path / "restored.db"
+    migration = "CREATE TABLE restored(id INTEGER);"
+    with closing(sqlite3.connect(path)) as con:
+        con.executescript(f"{migration} PRAGMA user_version=1;")
+        assert con.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+
+    init_db(path, migrations=[(1, migration)])
+
+    with closing(sqlite3.connect(path)) as con:
+        assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
+
+def test_migration_backs_up_unversioned_existing_database(tmp_path):
+    from app.db import get_conn, init_db
+
+    path = tmp_path / "unversioned.db"
+    with closing(get_conn(path)) as con:
+        con.executescript("CREATE TABLE old(id INTEGER); INSERT INTO old VALUES (42);")
+
+    init_db(
+        path,
+        migrations=[(1, "ALTER TABLE old RENAME TO current;"), (2, "UPDATE current SET id=43;")],
+    )
+
+    for version, table in [(0, "old"), (1, "current")]:
+        backup_path = path.with_suffix(f".bak-v{version}")
+        assert backup_path.is_file()
+        with closing(sqlite3.connect(backup_path)) as backup:
+            assert backup.execute("PRAGMA user_version").fetchone()[0] == version
+            assert backup.execute(f"SELECT id FROM {table}").fetchone()[0] == 42
+    with closing(get_conn(path)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert con.execute("SELECT id FROM current").fetchone()[0] == 43
+
+
+def test_migration_stops_and_releases_database_when_backup_is_locked(tmp_path):
+    from app.db import get_conn, init_db
+
+    path = tmp_path / "locked.db"
+    init_db(path, migrations=[(1, "CREATE TABLE old(id INTEGER); INSERT INTO old VALUES (42);")])
+    backup_path = path.with_suffix(".bak-v1")
+    with closing(sqlite3.connect(backup_path)) as backup, ThreadPoolExecutor() as pool:
+        backup.execute("CREATE TABLE original_backup(id INTEGER)")
+        backup.execute("BEGIN IMMEDIATE")
+        try:
+            future = pool.submit(init_db, path, migrations=[(2, "DROP TABLE old;")])
+            with pytest.raises(sqlite3.OperationalError, match="Cópia de migração bloqueada"):
+                future.result(timeout=12)
+        finally:
+            backup.rollback()
+        assert backup.execute("SELECT name FROM sqlite_schema").fetchall() == [("original_backup",)]
+
+    with closing(get_conn(path)) as con:
+        con.execute("BEGIN IMMEDIATE")
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert con.execute("SELECT id FROM old").fetchone()[0] == 42
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["creation", "upgrade"])
+def test_concurrent_database_initializations_apply_each_migration_once(tmp_path, existing):
+    from app.db import get_conn, init_db
+
+    path = tmp_path / "concurrent.db"
+    migrations = [(1, "CREATE TABLE first(id INTEGER);"), (2, "INSERT INTO first VALUES (42);")]
+    if existing:
+        init_db(path, migrations=migrations[:1])
+    barrier = Barrier(2, timeout=5)
+
+    def initialize():
+        barrier.wait()
+        init_db(path, migrations=migrations)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(initialize) for _ in range(2)]
+        for future in futures:
+            future.result(timeout=15)
+
+    with closing(get_conn(path)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert [row[0] for row in con.execute("SELECT id FROM first")] == [42]
+        con.execute("BEGIN IMMEDIATE")
+        init_db(path, migrations=migrations)
+    assert list(tmp_path.glob("*.bak-v*")) == ([path.with_suffix(".bak-v1")] if existing else [])
 
 
 @pytest.mark.parametrize("invalid_reference", [False, True])

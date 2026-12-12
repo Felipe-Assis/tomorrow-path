@@ -47,6 +47,20 @@ def list_accounts(con: sqlite3.Connection) -> list[AccountOut]:
     return [to_out(row) for row in con.execute(SELECT + " ORDER BY a.id")]
 
 
+def checking_balances_on(con: sqlite3.Connection, day: date) -> list[int]:
+    return [
+        row[0]
+        for row in con.execute(
+            "SELECT a.opening_balance_cents + COALESCE(("
+            " SELECT SUM(t.amount_cents) FROM [transaction] t WHERE t.account_id = a.id"
+            " AND t.voided_at IS NULL AND t.posted_on BETWEEN a.opening_date AND :day), 0)"
+            " FROM account a WHERE a.kind = 'corrente' AND a.currency = 'BRL'"
+            " AND a.archived_at IS NULL AND a.opening_date <= :day",
+            {"day": day.isoformat()},
+        )
+    ]
+
+
 def create_account(con: sqlite3.Connection, body: AccountIn) -> AccountOut:
     cursor = con.execute(
         "INSERT INTO account(name, institution, kind, currency, custodian, opening_balance_cents,"

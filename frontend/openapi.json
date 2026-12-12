@@ -42530,6 +42530,18 @@
             ],
             "title": "State"
           },
+          "restore_done_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Done At"
+          },
           "estimate_min": {
             "anyOf": [
               {
@@ -44832,6 +44844,17 @@
               }
             ],
             "title": "Next Free Min"
+          },
+          "next_shortfall_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Shortfall Min"
           },
           "next_window_missing_count": {
             "type": "integer",

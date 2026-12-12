@@ -2,6 +2,7 @@
 
 import calendar
 import sqlite3
+from collections.abc import Iterator
 from datetime import date
 
 from app.errors import api_error
@@ -37,10 +38,20 @@ def month_date(month: str, day: int, offset: int = 0) -> date:
     return date(year, number, min(day, calendar.monthrange(year, number)[1]))
 
 
-def get_invoice(con: sqlite3.Connection, invoice_id: int) -> InvoiceOut:
+# Se as pontas têm datas diferentes, o saldo da corrente muda na data do débito.
+_PAYMENT_ON_DAY = (
+    " JOIN [transaction] leg ON leg.id = COALESCE(t.out_transaction_id, t.in_transaction_id)"
+    " AND leg.voided_at IS NULL AND leg.posted_on <= :through"
+)
+
+
+def get_invoice(
+    con: sqlite3.Connection, invoice_id: int, *, through: date | None = None
+) -> InvoiceOut:
     row = fetch_one(con, "SELECT * FROM invoice WHERE id = ?", invoice_id)
     if row is None:
         raise api_error(404, "not_found", "Fatura não encontrada.")
+    params = {"invoice_id": invoice_id, "through": through.isoformat() if through else None}
     items = list(
         con.execute(
             "SELECT t.*, i.number AS installment_number, c.name AS category_name,"
@@ -48,15 +59,18 @@ def get_invoice(con: sqlite3.Connection, invoice_id: int) -> InvoiceOut:
             " i.id = t.installment_id"
             " LEFT JOIN category c ON c.id = t.category_id LEFT JOIN category p ON"
             " p.id = c.parent_id"
-            " WHERE t.invoice_id = ? AND t.voided_at IS NULL ORDER BY t.posted_on, t.id",
-            (invoice_id,),
+            " WHERE t.invoice_id = :invoice_id AND t.voided_at IS NULL"
+            " AND (:through IS NULL OR t.posted_on <= :through) ORDER BY t.posted_on, t.id",
+            params,
         )
     )
+    payment_filter = _PAYMENT_ON_DAY if through is not None else ""
     payments = [
         TransferOut.model_validate(dict(t))
         for t in con.execute(
-            "SELECT * FROM transfer WHERE invoice_id = ? AND state = 'confirmada' ORDER BY id",
-            (invoice_id,),
+            f"SELECT t.* FROM transfer t{payment_filter}"
+            " WHERE t.invoice_id = :invoice_id AND t.state = 'confirmada' ORDER BY t.id",
+            params,
         )
     ]
     paid = safe_cents(sum(t.amount_cents for t in payments))
@@ -113,6 +127,22 @@ def list_invoices(con: sqlite3.Connection, limit: int, offset: int) -> list[Invo
             "SELECT id FROM invoice ORDER BY competence_month, id LIMIT ? OFFSET ?", (limit, offset)
         )
     ]
+
+
+def due_brl_invoices_on(
+    con: sqlite3.Connection, first: date, end: date, through: date
+) -> Iterator[InvoiceOut]:
+    # Só abre faturas com saldo ou sem total, evitando percorrer todo o histórico pago.
+    for row in con.execute(
+        "SELECT i.id FROM invoice i JOIN account a ON a.id = i.account_id"
+        " WHERE a.kind = 'cartao' AND a.currency = 'BRL' AND i.due_on <= :end AND ("
+        " (i.informed_total_cents IS NULL AND i.due_on >= :first)"
+        " OR i.informed_total_cents > COALESCE((SELECT SUM(t.amount_cents)"
+        f" FROM transfer t{_PAYMENT_ON_DAY}"
+        " WHERE t.invoice_id = i.id AND t.state = 'confirmada'), 0)) ORDER BY i.id",
+        {"end": end.isoformat(), "first": first.isoformat(), "through": through.isoformat()},
+    ):
+        yield get_invoice(con, row["id"], through=through)
 
 
 def create_invoice(

@@ -13,7 +13,8 @@ de segunda a domingo em fuso local (03 §4.2). Regras:
 - "Domingo sem agenda" só com a agenda conectada; sem ela o app não sabe (decisão do
   coordenador na 2.7).
 - A semana que vem cabe? (S-04, decisão do coordenador na N-6): soma a Sobra de cada dia (a do
-  Hoje, com margem). Cabe se as metas pedem até essa sobra; fica apertado se só cabem usando a
+  Hoje, com margem). Compara só o esforço das metas que ainda não está nas tarefas descontadas
+  dessa sobra. Cabe se esse esforço cabe na sobra; fica apertado se só cabe usando a
   margem (até janela menos planejado); não cabe acima disso. Dia estourado abate dos outros na
   soma; soma negativa aparece como zero, e a tela diz "Não cabe por X". Dia sem janela é dado que
   falta, não zero. Metas que não pedem tempo (só dinheiro, por exemplo) não dão veredito.
@@ -159,6 +160,8 @@ class WeekSheet(BaseModel):
     next_goal_minutes: int | None
     next_goal_missing_count: int
     next_free_min: int | None
+    # Fichas já encerradas guardavam só a sobra truncada em zero.
+    next_shortfall_min: int | None = None
     next_window_missing_count: int
     next_coverage_complete: bool
     next_fit: Fit | None
@@ -187,6 +190,7 @@ def week_sheet(
     goals: Sequence[GoalFact],
     dues: Sequence[DueFact],
     free: Mapping[date, FreeFact | None],
+    covered_goal_minutes: int = 0,
 ) -> WeekSheet:
     if start.weekday() != 0:
         raise ValueError("A semana começa na segunda-feira.")
@@ -250,16 +254,24 @@ def week_sheet(
     found = [free.get(item.date) for item in following]
     known = [item for item in found if item is not None]
     missing = len(found) - len(known)
-    free_min = None if missing else max(sum(item.margin_min for item in known), 0)
-    raw_min = max(sum(item.raw_min for item in known), 0)
+    margin_balance = sum(item.margin_min for item in known)
+    free_min = None if missing else max(margin_balance, 0)
+    raw_balance = sum(item.raw_min for item in known)
     asked = (
         None
         if any(g.next_week_minutes is None for g in goals)
         else sum(g.next_week_minutes or 0 for g in goals)
     )
+    remaining = None if asked is None else asked - covered_goal_minutes
     fit: Fit | None = None
-    if free_min is not None and asked:
-        fit = "cabe" if asked <= free_min else "apertado" if asked <= raw_min else "nao_cabe"
+    if free_min is not None and asked and remaining is not None:
+        fit = (
+            "cabe"
+            if remaining <= margin_balance
+            else "apertado"
+            if remaining <= raw_balance
+            else "nao_cabe"
+        )
     horizon = end + timedelta(days=7)
     sunday = days[-1]
     return WeekSheet(
@@ -298,9 +310,12 @@ def week_sheet(
         ),
         habits=list(habits),
         goals=list(goals),
-        next_goal_minutes=asked,
+        next_goal_minutes=remaining,
         next_goal_missing_count=sum(g.next_week_minutes is None for g in goals),
         next_free_min=free_min,
+        next_shortfall_min=(
+            remaining - margin_balance if fit == "nao_cabe" and remaining is not None else None
+        ),
         next_window_missing_count=missing,
         next_coverage_complete=all(item.complete for item in known),
         next_fit=fit,

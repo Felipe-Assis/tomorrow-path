@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.db import write_tx
 from app.errors import api_error
+from app.services.routine_ids import routine_id_allocator
 from core import clock as wall_clock
 from core.goals.allocation import Fraction, allocate_cents
 from core.goals.model import Identifier, Model
@@ -90,18 +91,20 @@ def set_reserve_target(con: sqlite3.Connection, target: int | None) -> None:
     area = con.execute(
         "SELECT id FROM life_area WHERE name='Dinheiro' AND archived=0 ORDER BY id LIMIT 1"
     ).fetchone()
-    area_id = (
-        area[0]
-        if area
-        else con.execute("INSERT INTO life_area(name) VALUES ('Dinheiro')").lastrowid
-    )
-    cursor = con.execute(
-        "INSERT INTO goal(area_id,title,unit,target,initial_value,start_date,"
+    allocate_id = routine_id_allocator(con)
+    if area:
+        area_id = area[0]
+    else:
+        area_id = allocate_id("life_area")
+        con.execute("INSERT INTO life_area(id,name) VALUES (?,'Dinheiro')", (area_id,))
+    goal_id = allocate_id("goal")
+    con.execute(
+        "INSERT INTO goal(id,area_id,title,unit,target,initial_value,start_date,"
         "tolerance,remaining_minutes) "
-        "VALUES (?, 'Reserva de emergência','BRL',?,0,?,0,0)",
-        (area_id, target, wall_clock.now(FUSO).date().isoformat()),
+        "VALUES (?, ?, 'Reserva de emergência','BRL',?,0,?,0,0)",
+        (goal_id, area_id, target, wall_clock.now(FUSO).date().isoformat()),
     )
-    con.execute("UPDATE settings SET reserve_goal_id=? WHERE id=1", (cursor.lastrowid,))
+    con.execute("UPDATE settings SET reserve_goal_id=? WHERE id=1", (goal_id,))
 
 
 def validate_pair(con: sqlite3.Connection, goal_id: int, pair: Pair) -> None:

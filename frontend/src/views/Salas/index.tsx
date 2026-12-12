@@ -68,17 +68,18 @@ export default function Salas() {
     return {
       room: item.room, name: item.name,
       open: door ? door.state === "open" : summary && summary.state !== "unknown" ? summary.state === "open" : null,
-      now: summary?.payload?.now[0]?.title ?? null,
+      now: summary?.payload?.now[0]?.title ??
+        (summary?.state === "open" && summary.payload?.now_total === 0 && !summaries[index].isError ? null : undefined),
     };
   });
   const today = new Date();
   // No celular (pela Tailscale) 127.0.0.1 é o próprio celular: o link para a sala só vale no PC.
   const onPc = typeof window === "undefined" || ["127.0.0.1", "localhost"].includes(window.location.hostname);
-  const loading = doors.isPending && summaries.every((summary) => summary.isPending);
+  const title = summaries.some((summary) => summary.isPending) ? "Salas" : roomsHeadline(views);
 
   return (
     <>
-      <DocTitle text={loading ? "Salas" : roomsHeadline(views)} />
+      <DocTitle text={title} />
       <PageHeader
         long
         kicker={<>
@@ -86,7 +87,7 @@ export default function Salas() {
             <span className="headline__long"> · {longDate.format(today)}</span>
             <span className="headline__short"> · {shortDate.format(today)}</span></span>
         </>}
-        title={loading ? "Salas" : roomsHeadline(views)}
+        title={title}
       />
       <section className="stage salas" aria-labelledby="portas-t">
         <h2 className="visually-hidden" id="portas-t">As duas portas</h2>
@@ -96,6 +97,7 @@ export default function Salas() {
             const summary = summaries[index].data;
             const payload = summary?.payload ?? null;
             const now = payload?.now[0];
+            const partial = payload && !now && payload.now_total > 0;
             const line = now ? nowLine(item.room, now.measures) : null;
             const numbers = payload ? yearNumbers(item.room, payload.year.year, payload.year.measures) : [];
             const closed = view.open === false;
@@ -129,7 +131,7 @@ export default function Salas() {
                       {line && <p className="door__measure tabular-nums">{line.text}</p>}
                     </div>
                   </div>
-                ) : payload && views.some((other) => other.now) ? (
+                ) : view.now === null && views.some((other) => other.now) ? (
                   <p className="door__empty">{item.room === "reading" ? "Nenhum livro em andamento." : "Nenhum jogo em andamento."}</p>
                 ) : null}
                 {notice && (
@@ -137,8 +139,10 @@ export default function Salas() {
                     {summary?.title && <><b>{summary.title}</b> · </>}{notice}
                   </p>
                 )}
-                {!summary && summaries[index].isError && (
-                  <p className="door__notice" role="status">Não foi possível consultar o resumo agora.</p>
+                {summaries[index].isError && (
+                  <p className="door__notice" role="status">
+                    {payload ? "Não foi possível atualizar o resumo. Mostrando a última consulta." : "Não foi possível consultar o resumo agora."}
+                  </p>
                 )}
                 {numbers.length > 0 && (
                   <dl className="door__year">
@@ -151,7 +155,7 @@ export default function Salas() {
                   </dl>
                 )}
                 <div className="door__actions">
-                  {view.open !== true || (summary && summary.state !== "open" && summary.state !== "unknown")
+                  {view.open !== true || summaries[index].isError || (summary && summary.state !== "open") || partial
                     ? <Button className="door__go" aria-disabled={retrying} onClick={() => void retry(item.room)}><GoalIcon name="recarregar" />Tentar de novo</Button>
                     : null}
                   {summary?.state === "reader_not_found" && <Button variant="ghost" disabled={selectMainReader.isPending || retrying} onClick={() => selectMainReader.mutate()}>Usar o leitor principal</Button>}

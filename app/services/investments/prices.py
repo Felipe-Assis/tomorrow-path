@@ -11,13 +11,13 @@ from pydantic import BaseModel
 
 from app.errors import api_error
 from app.models.settings import IntegrationState
+from app.services.investments.valuation import provider_fx_rate as fx_rate
+from app.services.investments.valuation import valued_positions
 from core.integrations.alpha_vantage import AlphaVantage
 from core.integrations.ptax import Ptax
 from core.integrations.secrets import Secrets
 from core.integrations.tiingo import PriceQuote, QuoteError, Tiingo
 from core.investments.decimals import to_cents
-from core.investments.types import FxSource
-from core.investments.valuation import FxQuote
 
 TZ = ZoneInfo("America/Sao_Paulo")
 Provider = Literal["tiingo", "alpha_vantage"]
@@ -63,32 +63,6 @@ def latest_price(conn: sqlite3.Connection, asset_id: int, on: date) -> PriceQuot
         (asset_id, on.isoformat()),
     ).fetchone()
     return PriceQuote(row["price"], row["source"], date.fromisoformat(row["date"])) if row else None
-
-
-def fx_rate(conn: sqlite3.Connection, currency: str, on: date) -> FxQuote | None:
-    if currency not in {"USD", "USDT"}:
-        return None
-    row = conn.execute(
-        "SELECT p.* FROM price p JOIN asset a ON a.id=p.asset_id"
-        " WHERE a.kind='moeda' AND a.symbol=? AND a.market=? AND a.quote_currency='BRL'"
-        " AND a.archived_at IS NULL AND p.currency='BRL' AND p.source=? AND p.date<=?"
-        " ORDER BY p.date DESC,p.fetched_at DESC LIMIT 1",
-        (
-            currency,
-            "nenhum" if currency == "USD" else "okx",
-            "bcb" if currency == "USD" else "okx",
-            on.isoformat(),
-        ),
-    ).fetchone()
-    return (
-        FxQuote(
-            row["price"],
-            FxSource.ptax if currency == "USD" else FxSource.usdt_brl,
-            date.fromisoformat(row["date"]),
-        )
-        if row
-        else None
-    )
 
 
 def _key(provider: Provider) -> str | None:
@@ -279,8 +253,6 @@ def refresh(conn: sqlite3.Connection, client: httpx.Client, *, now: datetime) ->
 
 
 def evolution(conn: sqlite3.Connection, *, on: date) -> Evolution:
-    from app.services.investments.valuation import valued_positions
-
     start = on.replace(day=1)
     result = Evolution(start=start, end=on)
     assets = {

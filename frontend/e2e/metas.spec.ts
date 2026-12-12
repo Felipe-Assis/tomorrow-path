@@ -81,7 +81,7 @@ async function mockGoals(page: Page, theme: "light" | "dark" = "light") {
       return route.fulfill({ json: goal });
     }
     return route.fulfill({ json: {
-      ...goal, links: [], current_progress: null,
+      ...goal, links: id === 1 ? [{ kind: "resumo_sala", room: "reading", room_reader: "1", room_year: 2026, role: "progresso", measure: "books_finished" }] : [], current_progress: null,
       milestones: id === 1 ? [
         { id: 1, goal_id: 1, revision: 1, title: "6 livros", position: 0, target: "6", due_date: null, done_at: "2026-03-14T12:00:00Z" },
         { id: 2, goal_id: 1, revision: 1, title: "12 livros", position: 1, target: "12", due_date: null, done_at: "2026-06-21T12:00:00Z" },
@@ -468,6 +468,19 @@ faultTest("revisão: desfazer Tirar o prazo devolve a data exata e tenta de novo
 
 // WP 3.6: o "De onde vem" mostra o hábito ligado (draft metas-detalhe.html) e liga a meta ao resumo
 // anual da sala. A sala nunca é chamada: o vínculo e o refresh são simulados.
+test("detalhe não mostra o livro de outro leitor na meta vinculada", async ({ page }) => {
+  await mockGoals(page);
+  await page.route("**/api/rooms/reading/summary*", route => route.fulfill({ json: {
+    room: "reading", reader_id: 2, year: 2026, state: "open",
+    payload: { reader: { id: 2 }, now: [{ title: "Livro do segundo leitor", measures: [] }] },
+  } }));
+  const response = page.waitForResponse(/rooms\/reading\/summary/);
+  await page.goto("/metas/1");
+  await response;
+  await expect(page.locator(".headline__sub")).toContainText("19 de 24 livros");
+  await expect(page.getByText("Livro do segundo leitor")).toHaveCount(0);
+});
+
 test("detalhe: hábito ligado com a força e contar pelo Reading Room", async ({ page }, info) => {
   const state = await mockGoals(page);
   const link = { milestone_id: null, task_id: null, list_id: null, list_item_id: null, account_id: null, asset_id: null, room: null, room_year: null, measure: null, room_reader: null };

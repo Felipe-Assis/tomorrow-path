@@ -82,9 +82,11 @@ test("revisão M3 muda a manchete na prévia, no fim e ao recomeçar", async ({ 
   await page.route("**/api/investments/imports/drivewealth/preview?*", route => route.fulfill({ json: preview }));
   await page.route("**/api/investments/imports/drivewealth/confirm?*", route => route.fulfill({ json: { positions: 1, movements: 4, prices: 1, assets_created: 1 } }));
   await page.goto("/dinheiro/importar");
-  await page.getByRole("radio", { name: /Extrato mensal da DriveWealth/ }).check();
+  const source = page.getByRole("radio", { name: /Extrato mensal da DriveWealth/ });
+  await source.press("Space");
   const headline = page.getByRole("heading", { level: 1 });
   await expect(headline).toHaveText("O extrato da DriveWealth entra por aqui.");
+  await expect(source).toBeFocused();
   await expect(page.getByRole("heading", { level: 2, name: "Escolher o PDF do mês" })).toBeVisible();
   await page.getByLabel("Arquivo PDF").setInputFiles({ name: "sintetico.pdf", mimeType: "application/pdf", buffer: Buffer.from("sintetico") });
   await page.getByRole("button", { name: "Ver a prévia", exact: true }).click();
@@ -92,11 +94,21 @@ test("revisão M3 muda a manchete na prévia, no fim e ao recomeçar", async ({ 
   await expect(page.getByRole("heading", { level: 2, name: "Extrato de setembro de 2026 da DriveWealth" })).toBeFocused();
   await page.getByLabel("Tipo de XRIT").selectOption("reit");
   await page.getByLabel(/Conferi a diferença/).check();
-  await page.getByRole("button", { name: "Importar o extrato", exact: true }).click();
-  await expect(headline).toHaveText("O extrato de setembro de 2026 da DriveWealth entrou.");
+  // O resultado já está disponível enquanto as preferências são recarregadas em segundo plano.
+  let finishReload = () => {};
+  const pending = new Promise<void>(resolve => { finishReload = resolve; });
+  await page.route("**/api/settings", async route => { await pending; await route.fallback(); });
+  try {
+    await page.getByRole("button", { name: "Importar o extrato", exact: true }).click();
+    await expect(headline).toHaveText("O extrato de setembro de 2026 da DriveWealth entrou.");
+    await expect(page.getByRole("heading", { level: 2, name: "Extrato importado." })).toBeFocused();
+  } finally {
+    finishReload();
+  }
   await expect(page.getByText("1 posição e 2 dividendos de setembro de 2026 importados.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Importar outro extrato", exact: true }).click();
   await expect(headline).toHaveText("O extrato da DriveWealth entra por aqui.");
+  await expect(page.getByRole("heading", { level: 2, name: "Escolher o PDF do mês" })).toBeFocused();
 });
 
 test("revisão M3 mostra a ação de cadastro sem repetir a manchete", async ({ page }) => {

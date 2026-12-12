@@ -1,6 +1,19 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { appUrl, showDueReminders } = require("../reminders-core");
+const { appUrl, markNotification, showDueReminders } = require("../reminders-core");
+
+test("o lembrete diário recomeça à meia-noite, mas o aviso do evento das 00:05 não se repete", () => {
+  const before = new Date("2026-12-12T02:58:00Z");
+  const after = new Date("2026-12-12T03:01:00Z");
+  const event = "event|2026-12-12T00:05:00-03:00|Passagem de plantão";
+  const state = { day: "", sent: [] };
+  assert.equal(markNotification(state, event, before), true);
+  assert.equal(markNotification(state, "reminder|dia", before), true);
+  assert.equal(markNotification(state, "reminder|dia", after), true);
+  assert.equal(markNotification(state, event, after), false);
+  assert.equal(markNotification(state, "reminder|dia", new Date("2026-12-13T03:01:00Z")), true);
+  assert.deepEqual(state.sent, ["reminder|dia"]);
+});
 
 const DAY = { key: "dia", title: "Encerrar o dia", text: "Quando quiser, a pedra de hoje espera.", route: "/hoje/encerrar" };
 

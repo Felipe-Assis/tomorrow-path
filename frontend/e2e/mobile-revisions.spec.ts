@@ -25,8 +25,12 @@ test("corrige e desfaz antes do envio, em voo e após recarregar o celular", asy
   const done = page.getByRole("button", { name: /Marcar feito/ }), minimum = page.getByRole("button", { name: /Marcar mínimo/ });
   const undo = page.getByRole("button", { name: /Desfazer marcação/ });
   const habit = page.getByRole("listitem").filter({ has: done });
-  await done.click();
-  await minimum.click();
+  await expect(minimum).toBeVisible();
+  await habit.evaluate(row => {
+    const [done, minimum] = row.querySelectorAll<HTMLButtonElement>("button");
+    done.click();
+    minimum.click();
+  });
   await expect(habit).toContainText("Mínimo feito · ◷ Pendente");
   await page.reload();
   await undo.click();
@@ -44,11 +48,45 @@ test("corrige e desfaz antes do envio, em voo e após recarregar o celular", asy
   await expect.poll(() => current).toBe("feito");
   expect(sent[1].previous_client_id).toBe(sent[0].client_id);
   await expect(habit).not.toContainText("Pendente");
+
+  offline = true;
   await page.reload();
+  await expect(undo).toBeVisible();
+  await habit.evaluate(row => {
+    const [done, minimum] = row.querySelectorAll<HTMLButtonElement>("button");
+    minimum.click();
+    done.click();
+  });
+  await expect(habit).toContainText("Feito · ◷ Pendente");
   await undo.click();
+  await expect(habit).toContainText("Sem marca");
+  offline = false;
+  await page.getByRole("button", { name: "Atualizar e enviar pendentes" }).click();
   await expect.poll(() => sent.length).toBe(3);
   expect(sent[2]).toMatchObject({ result: null, previous_client_id: sent[1].client_id });
   await expect(habit).toContainText("Sem marca");
+});
+
+test("toques seguidos em hábitos distintos preservam as marcas e o foco ao desfazer", async ({ page }) => {
+  const walking = { ...HABIT, id: 2, name: "Caminhada sintética", minimum: null };
+  await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, offline: true, habits: [HABIT, walking] } }));
+  await page.goto("/m/hoje");
+  const done = page.getByRole("button", { name: /Marcar feito/ });
+  const habits = page.getByRole("listitem").filter({ has: done });
+  await expect(done).toHaveCount(2);
+  await done.evaluateAll(buttons => buttons.forEach(button => (button as HTMLButtonElement).click()));
+  await expect(habits.filter({ hasText: "Feito · ◷ Pendente" })).toHaveCount(2);
+
+  const undo = page.getByRole("button", { name: /Desfazer marcação/ });
+  await undo.evaluateAll(buttons => {
+    for (const button of buttons as HTMLButtonElement[]) {
+      button.focus();
+      button.click();
+    }
+  });
+  await expect(habits.filter({ hasText: "Sem marca" })).toHaveCount(2);
+  await expect(done.last()).toBeFocused();
+  await expect(page.getByRole("heading", { name: /pendentes? de envio/ })).toHaveCount(0);
 });
 
 async function captureThemes(page: Page, testInfo: TestInfo, state: string) {

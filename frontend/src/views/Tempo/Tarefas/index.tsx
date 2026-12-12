@@ -126,7 +126,12 @@ export default function TasksView() {
     if (!undo || busy) return;
     setBusy(true); setError("");
     try {
-      await patchTask(undo.after.id, { expected_revision: undo.after.revision, state: undo.before.state });
+      const { before, after } = undo;
+      await patchTask(after.id, {
+        expected_revision: after.revision,
+        state: before.state,
+        ...(before.state === "feita" && before.done_at ? { restore_done_at: before.done_at } : {}),
+      });
       await refreshTasks(client);
       setUndo(null);
       setFocusAfterSave(`task-${undo.after.id}`);

@@ -9,7 +9,7 @@ Sem dado, `null` com o motivo: nunca zero.
 
 import sqlite3
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -19,6 +19,7 @@ from app.models.investments import (
     AccountSummary,
     CurrentPositionOut,
     KindSummary,
+    PositionOut,
     PriceIn,
     PriceOut,
     SummaryOut,
@@ -123,6 +124,33 @@ def latest_price(
     )
 
 
+def provider_fx_rate(conn: sqlite3.Connection, currency: str, on: date) -> FxQuote | None:
+    """Último câmbio da fonte da importação, sem substituir por um lançamento manual."""
+    if currency not in {"USD", "USDT"}:
+        return None
+    row = conn.execute(
+        "SELECT p.* FROM price p JOIN asset a ON a.id=p.asset_id"
+        " WHERE a.kind='moeda' AND a.symbol=? AND a.market=? AND a.quote_currency='BRL'"
+        " AND a.archived_at IS NULL AND p.currency='BRL' AND p.source=? AND p.date<=?"
+        " ORDER BY p.date DESC,p.fetched_at DESC LIMIT 1",
+        (
+            currency,
+            "nenhum" if currency == "USD" else "okx",
+            "bcb" if currency == "USD" else "okx",
+            on.isoformat(),
+        ),
+    ).fetchone()
+    return (
+        FxQuote(
+            row["price"],
+            FxSource.ptax if currency == "USD" else FxSource.usdt_brl,
+            date.fromisoformat(row["date"]),
+        )
+        if row
+        else None
+    )
+
+
 def fx_quote(con: sqlite3.Connection, currency: QuoteCurrency, on: date) -> FxQuote | None:
     symbol = _FX_SYMBOL.get(currency)
     if symbol is None:
@@ -193,8 +221,26 @@ def _stored(current: CurrentPosition, on: date) -> Valuation:
 def value_position(
     con: sqlite3.Connection, current: CurrentPosition, asset: sqlite3.Row, on: date
 ) -> CurrentPositionOut:
+    rows = con.execute(
+        "SELECT * FROM position WHERE account_id = ? AND asset_id = ? AND as_of = ?",
+        (current.account_id, current.asset_id, current.as_of.isoformat()),
+    ).fetchall()
+    return _value_position(con, current, asset, on, rows)[0]
+
+
+def _value_position(
+    con: sqlite3.Connection,
+    current: CurrentPosition,
+    asset: sqlite3.Row,
+    on: date,
+    part_rows: list[sqlite3.Row],
+) -> tuple[CurrentPositionOut, list[date]]:
     currency = QuoteCurrency(asset["quote_currency"])
-    price = latest_price(con, asset["price_asset_id"] or current.asset_id, on, currency)
+    price = (
+        latest_price(con, asset["price_asset_id"] or current.asset_id, on, currency)
+        if current.quantity is not None
+        else None
+    )
     price_date = date.fromisoformat(price["date"]) if price else None
     value_native = current.value_native
     price_used = False
@@ -203,18 +249,21 @@ def value_position(
             value_native = native_value(current.quantity, str(price["price"]))
             price_used = True
     estimated = price_used and price_date != on
+    valuation = None
     if currency is QuoteCurrency.BRL:
         if price_used or current.value_cents is None:
             valuation = value_in_brl(
                 value_native=value_native, currency=currency, fx=None, estimated=estimated
             )
-        else:
-            valuation = _stored(current, on)
     else:
-        # Preço da CoinGecko vem em BRL e foi gravado em USDT pelo câmbio da sua data: convertê-lo
-        # de volta por esse câmbio devolve o valor da fonte, e a conta nunca passa de estimada.
+        # Desfaz a conversão da ingestão da CoinGecko com o câmbio da OKX da data da cotação.
         converted = price_used and price is not None and price["source"] == "coingecko"
-        fx = fx_quote(con, currency, price_date if converted and price_date else on)
+        if converted and price_date is not None:
+            fx = provider_fx_rate(con, currency, price_date)
+            if fx is not None and fx.date != price_date:
+                fx = None
+        else:
+            fx = fx_quote(con, currency, on)
         stored_fx = max((p.fx_date for p in current.parts if p.fx_date), default=None)
         fresher = fx is not None and (stored_fx is None or fx.date >= stored_fx)
         if value_native is not None and (price_used or current.value_cents is None or fresher):
@@ -227,15 +276,22 @@ def value_position(
                 or (not price_used and current.as_of != on)
                 or (fx is not None and fx.date != on),
             )
-        else:
-            valuation = _stored(current, on)
+    if valuation is None:
+        valuation = _stored(current, on)
+        fx_dates = (
+            [part.fx_date for part in current.parts if part.fx_date is not None]
+            if valuation.value_cents is not None
+            else []
+        )
+    else:
+        fx_dates = [valuation.fx_date] if valuation.fx_date is not None else []
     quality_order = (PositionQuality.medida, PositionQuality.estimada, PositionQuality.desconhecida)
     quality = max((valuation.quality, *(p.quality for p in current.parts)), key=quality_order.index)
     valuation = replace(valuation, quality=quality)
     reason = valuation.missing_reason
     if reason == "sem_valor" and current.quantity is not None and price is None:
         reason = "sem_cotacao"
-    return CurrentPositionOut(
+    position = CurrentPositionOut(
         account_id=current.account_id,
         asset_id=current.asset_id,
         symbol=asset["symbol"],
@@ -257,35 +313,57 @@ def value_position(
         fx_rate=valuation.fx_rate,
         fx_source=valuation.fx_source,
         fx_date=valuation.fx_date,
-        parts=[position_out(part_row) for part_row in _part_rows(con, current)],
+        parts=_position_parts(current, part_rows),
     )
+    return position, fx_dates
 
 
-def _part_rows(con: sqlite3.Connection, current: CurrentPosition) -> list[sqlite3.Row]:
-    rows = con.execute(
-        "SELECT * FROM position WHERE account_id = ? AND asset_id = ? AND as_of = ?"
-        " ORDER BY venue, situation",
-        (current.account_id, current.asset_id, current.as_of.isoformat()),
-    ).fetchall()
+def _position_parts(current: CurrentPosition, rows: list[sqlite3.Row]) -> list[PositionOut]:
     kept = {(part.venue, part.situation) for part in current.parts}
-    return [row for row in rows if (Venue(row["venue"]), Situation(row["situation"])) in kept]
+    parts = (row for row in rows if (row["venue"], row["situation"]) in kept)
+    return [
+        position_out(row) for row in sorted(parts, key=lambda row: (row["venue"], row["situation"]))
+    ]
 
 
 def valued_positions(
     con: sqlite3.Connection, *, on: date, account_id: int | None = None
 ) -> list[CurrentPositionOut]:
-    sql = "SELECT * FROM position WHERE as_of <= ?"
+    return [
+        position
+        for position, _ in valued_positions_with_fx_dates(con, on=on, account_id=account_id)
+    ]
+
+
+def valued_positions_with_fx_dates(
+    con: sqlite3.Connection, *, on: date, account_id: int | None = None
+) -> Iterator[tuple[CurrentPositionOut, list[date]]]:
+    latest = "SELECT account_id, asset_id, MAX(as_of) AS as_of FROM position WHERE as_of <= ?"
     params: list[object] = [on.isoformat()]
+    # A primeira parte com câmbio determina os metadados do valor gravado na foto.
+    order = "p.rowid"
     if account_id is not None:
-        sql += " AND account_id = ?"
+        latest += " AND account_id = ?"
         params.append(account_id)
-    snapshots = [_snapshot(row) for row in con.execute(sql, params)]
-    result: list[CurrentPositionOut] = []
+        order = "p.asset_id, p.venue, p.situation"
+    sql = (
+        "SELECT p.*, a.symbol, a.name, a.kind, a.quote_currency, a.price_asset_id"
+        f" FROM ({latest} GROUP BY account_id, asset_id) latest"
+        " JOIN position p USING (account_id, asset_id, as_of)"
+        " LEFT JOIN asset a ON a.id = p.asset_id"
+        f" ORDER BY {order}"
+    )
+    rows_by_position: dict[tuple[int, int], list[sqlite3.Row]] = defaultdict(list)
+    snapshots = []
+    for row in con.execute(sql, params):
+        snapshot = _snapshot(row)
+        snapshots.append(snapshot)
+        rows_by_position[snapshot.account_id, snapshot.asset_id].append(row)
     for current in current_positions(snapshots):
-        asset = fetch_one(con, "SELECT * FROM asset WHERE id = ?", current.asset_id)
-        assert asset is not None
-        result.append(value_position(con, current, asset, on))
-    return result
+        rows = rows_by_position[current.account_id, current.asset_id]
+        asset = rows[0]
+        assert asset["kind"] is not None
+        yield _value_position(con, current, asset, on, rows)
 
 
 # Resumo: guardado, vale hoje e rendeu
@@ -342,6 +420,12 @@ def _guardado(
 
 
 def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
+    return summary_with_positions(con, on=on)[0]
+
+
+def summary_with_positions(
+    con: sqlite3.Connection, *, on: date
+) -> tuple[SummaryOut, list[CurrentPositionOut]]:
     accounts = con.execute(
         "SELECT * FROM account WHERE kind = 'investimento' AND opening_date <= ? ORDER BY id",
         (on.isoformat(),),
@@ -395,7 +479,7 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
             vale, reason = None, account_summary.vale_hoje_reason
             break
     complete_guardado = None if total_unknown or missing_movement else exact_cents(total_guardado)
-    return SummaryOut(
+    summary = SummaryOut(
         as_of=on,
         total=Totals(
             guardado_cents=complete_guardado,
@@ -418,3 +502,4 @@ def summary(con: sqlite3.Connection, *, on: date) -> SummaryOut:
             for value, why in [_vale_hoje(group)]
         ],
     )
+    return summary, positions

@@ -2,7 +2,7 @@
 
 import sqlite3
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -12,6 +12,7 @@ from app.services.goals import room_progress, store
 from app.services.money.installments import list_installments
 from app.services.rituals.today import agenda_snapshot, cached_agenda
 from app.services.settings import get_settings
+from app.services.time.calendar import CalendarReader, view_for_days
 from core.goals.fit import (
     CategoryCost,
     FitStatus,
@@ -50,9 +51,11 @@ class GoalFit(BaseModel):
     calendar_coverage: bool = False
 
 
-def day_capacity_minutes(con: sqlite3.Connection, day: date) -> int | None:
+def day_capacity_minutes(
+    con: sqlite3.Connection, day: date, *, read: CalendarReader | None = None
+) -> int | None:
     """Livre do dia já com a margem, como no Hoje; None quando não há janela configurada."""
-    capacity = agenda_snapshot(con, day, cached_agenda(con, day)).capacity
+    capacity = agenda_snapshot(con, day, cached_agenda(con, day, read=read)).capacity
     return None if capacity is None else capacity.capacidade_min
 
 
@@ -217,7 +220,10 @@ def evaluate(
         missing_categories={},
         missing=[],
     )
-    agenda = cached_agenda(con, start)
+    first = start
+    last = date.fromordinal(min(first.toordinal() + 6 - first.weekday(), end.toordinal()))
+    read = view_for_days(con) if goal.state == "ativa" else None
+    agenda = cached_agenda(con, start, read=read)
     result.calendar_coverage = agenda.connected and agenda.status == "ok"
     if not result.calendar_coverage:
         result.missing.append(f"calendar_{agenda.status}")
@@ -229,10 +235,7 @@ def evaluate(
         item.id: remaining_money(item, progress_at(con, item, start)) for item in goals
     }
     pauses = {item.id: pauses_for(con, item.id) for item in goals}
-    cursor = start.toordinal()
-    while cursor <= end.toordinal():
-        first = date.fromordinal(cursor)
-        last = date.fromordinal(min(cursor + 6 - first.weekday(), end.toordinal()))
+    while True:
         tasks = [
             TaskEffort(row["id"], row["estimate_min"], row["goal_id"])
             for row in con.execute(
@@ -248,12 +251,16 @@ def evaluate(
                 [GoalEffort(item.id, effort(item, first, last, pauses[item.id])) for item in goals],
                 tasks,
                 [
-                    day_capacity_minutes(con, date.fromordinal(day))
+                    day_capacity_minutes(con, date.fromordinal(day), read=read)
                     for day in range(first.toordinal(), last.toordinal() + 1)
                 ],
             )
         )
-        cursor = last.toordinal() + 1
+        if last == end:
+            break
+        first = last + timedelta(days=1)
+        last = first + timedelta(days=min(6, (end - first).days))
+        read = view_for_days(con)
     for month in month_keys(start, end):
         costs, missing, income, reserve = category_costs(con, month)
         result.missing_categories[month] = missing

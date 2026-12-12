@@ -1,7 +1,10 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
+import Ajustes from "../src/views/Ajustes";
+import { settings } from "./settings-data";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
@@ -61,10 +64,7 @@ test("desligar envia só a escolha ao backend local", async () => {
   expect(fetcher).toHaveBeenCalledWith("/api/weather/settings", expect.objectContaining({ method: "PUT", body: '{"enabled":false}', headers: expect.objectContaining({ "X-TomorrowPath": "1" }) }));
 });
 
-test("falha de clima não pede importação de arquivo na manchete", async () => {
-  const { default: Ajustes } = await import("../src/views/Ajustes");
-  const { settings } = await import("./settings-data");
-  const { MemoryRouter } = await import("react-router-dom");
+test("falha de clima não pede importação de arquivo na manchete", () => {
   const client = new QueryClient();
   client.setQueryData(["settings"], { ...settings, integrations: [...settings.integrations,
     { ...state.integration, status: "erro", last_success_at: null },

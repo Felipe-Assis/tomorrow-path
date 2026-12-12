@@ -771,6 +771,18 @@ def commit_batch(
         raise api_error(
             409, "rows_pending", f"{plural(pending, 'linha aguarda', 'linhas aguardam')} decisão."
         )
+    # A carga incremental compara com o estado anterior ao lote, antes de inserir suas linhas.
+    if (
+        batch["format"] in (Source.csv, Source.xlsx)
+        and batch["period_key"] is None
+        and con.execute(
+            "SELECT 1 FROM import_row r JOIN [transaction] t ON t.content_key = r.content_key"
+            " WHERE r.batch_id = ? AND r.fitid IS NULL AND r.decision = 'nova'"
+            " AND t.account_id = ? AND t.voided_at IS NULL LIMIT 1",
+            (batch_id, batch["account_id"]),
+        ).fetchone()
+    ):
+        raise api_error(409, "preview_stale", "Um lançamento mudou; gere a prévia de novo.")
     if historical and db_path is None:
         raise api_error(
             503,

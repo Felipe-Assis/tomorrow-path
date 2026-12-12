@@ -142,6 +142,21 @@ describe("a semana que vem cabe?", () => {
     expect(fit({ next_free_min: 0, next_fit: "nao_cabe" })).toMatchObject({ icon: "atencao", text: "Não sobra tempo e as metas pedem 6 h. Não cabe por 6 h." });
   });
 
+  it("explica o esforço coberto pelas tarefas sem mostrar uma falta de zero minutos", () => {
+    expect(fit({ next_goal_minutes: 60 }).text).toBe("Sobram 14 h e as metas ainda pedem 1 h. Cabe.");
+    expect(fit({ next_goal_minutes: 0, next_free_min: 0, next_fit: "nao_cabe" })).toMatchObject({
+      icon: "atencao", text: "As tarefas já cobrem o tempo das metas. A semana está sobrecarregada.",
+    });
+    expect(fit({ next_goal_minutes: 0, next_free_min: 19 }).text).toBe("As tarefas já cobrem o tempo das metas. Sobram 19 min. Cabe.");
+  });
+
+  it("inclui o excesso já planejado no déficit mesmo se as tarefas cobrem a meta", () => {
+    const full = { next_free_min: 0, next_fit: "nao_cabe" as const };
+    expect(fit({ ...full, next_goal_minutes: 30, next_shortfall_min: 90 }).text).toContain("Não cabe por 1 h 30.");
+    expect(fit({ ...full, next_goal_minutes: 0, next_shortfall_min: 60 }).text)
+      .toBe("As tarefas já cobrem o tempo das metas. Não cabe por 1 h.");
+  });
+
   it("acrescenta a ressalva sem suspender o veredito", () => {
     const days = view.sheet.next_days;
     const unestimated = [{ date: "2026-10-26", planned_min: 0, planned_count: 2, unestimated_count: 2, window_min: 600, dues: [] }];

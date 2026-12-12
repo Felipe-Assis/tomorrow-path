@@ -1,5 +1,20 @@
 // Lembretes do Windows sem Electron, para testar com node --test.
 // O backend decide o que está devido; aqui só se escolhe o que mostrar e para onde o clique leva.
+const { localDay } = require("./capture-core");
+
+function markNotification(state, key, now = new Date()) {
+  const today = localDay(now);
+  if (state.day !== today) {
+    state.day = today;
+    // A janela de dez minutos do aviso pode atravessar a meia-noite de Brasília.
+    state.sent = state.sent.filter((sent) =>
+      sent.startsWith("event|") && Date.parse(sent.split("|", 2)[1]) >= now.getTime()
+    );
+  }
+  if (state.sent.includes(key)) return false;
+  state.sent.push(key);
+  return true;
+}
 
 // Só rotas do próprio app: o clique nunca abre outro endereço.
 function appUrl(base, route) {
@@ -28,4 +43,4 @@ async function showDueReminders({ fetchDue, once, notify }) {
   }
 }
 
-module.exports = { appUrl, showDueReminders };
+module.exports = { appUrl, markNotification, showDueReminders };

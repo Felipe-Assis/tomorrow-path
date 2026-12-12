@@ -15,6 +15,10 @@ function localDay(date = new Date()) {
   }).format(date);
 }
 
+function localTime(date) {
+  return date.toLocaleTimeString("pt-BR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+}
+
 function validateTitle(title) {
   if (typeof title !== "string" || !title.trim()) return { ok: false, message: "Escreva um título." };
   if (title.trim().length > TITLE_MAX) {
@@ -147,4 +151,4 @@ function createCaptureHost({ createWindow, post, onSaved, newId, now }) {
   };
 }
 
-module.exports = { TITLE_MAX, TIME_ZONE, localDay, validateTitle, createCapture, createCaptureHost, isAppPage };
+module.exports = { TITLE_MAX, TIME_ZONE, localDay, localTime, validateTitle, createCapture, createCaptureHost, isAppPage };

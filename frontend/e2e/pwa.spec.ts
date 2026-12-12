@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
-import path from "node:path";
 import { test, expect } from "./fixtures";
+import { generateDriveWealthPdf } from "./python";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -51,9 +50,7 @@ test("manifesto instalável e worker ativo guardam só estáticos", async ({ pag
 test("PDF sintético enviado em 390 px chega à prévia real", async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const pdfPath = testInfo.outputPath("drivewealth-sintetico.pdf");
-  const root = path.resolve(import.meta.dirname, "../..");
-  const python = path.join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-  execFileSync(python, ["-c", "from pathlib import Path; import sys; from tests.fixtures.pdf.gerador import gerar_pdf; from tests.test_drivewealth_pdf import TEXT; gerar_pdf(TEXT.splitlines(), Path(sys.argv[1]))", pdfPath], { cwd: root, windowsHide: true });
+  generateDriveWealthPdf(pdfPath);
   const account = await request.post("/api/money/accounts", {
     headers: { "X-TomorrowPath": "1" },
     data: { name: `Conta PWA ${testInfo.project.name}`, kind: "investimento", custodian: "DriveWealth", currency: "USD", opening_date: "2025-01-01" },

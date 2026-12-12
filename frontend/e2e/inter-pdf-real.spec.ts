@@ -1,22 +1,14 @@
 // Aceite integrado: PDF inventado pelo gerador do projeto, HTTP real e SQLite descartável.
 import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
-import { execFileSync, execSync } from "node:child_process";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import type { components } from "../src/api/types";
+import { runPython } from "./python";
 
 type S = components["schemas"];
 type Batch = S["BatchPreview"]["batch"];
 const headers = { "X-TomorrowPath": "1" };
-const root = path.resolve(import.meta.dirname, "../..");
-let defaultPython: string | undefined;
-function runPython(args: string[]): Buffer {
-  // uv pode ser um .bat no Windows. Só a resolução fixa usa shell; dados vão por argv.
-  const python = process.env.TOMORROW_PATH_E2E_PYTHON ?? (defaultPython ??=
-    execSync('uv run python -c "import sys; print(sys.executable)"', { cwd: root, encoding: "utf8" }).trim());
-  return execFileSync(python, args, { cwd: root });
-}
 const dataDir = () => process.env.TOMORROW_PATH_E2E_DATA_DIR!;
 const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 

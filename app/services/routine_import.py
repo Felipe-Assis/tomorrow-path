@@ -27,6 +27,7 @@ from app.models.routine_import import (
 )
 from app.routers.time_habits import HabitCreate
 from app.services.goals import store
+from app.services.routine_ids import ROUTINE_TABLES, routine_id_allocator
 from app.services.time.habits import insert_habit
 from app.services.time.tasks import TaskCreate, insert_task
 from core import clock as wall_clock
@@ -60,7 +61,6 @@ MODEL_MESSAGES = {
     "Prazo anterior ao início.": "due_date",
     "frequência": "frequency_n",
 }
-TABLES = {"tarefa": "task", "habito": "habit", "meta": "goal", "area": "life_area"}
 
 
 @dataclass(slots=True)
@@ -269,25 +269,29 @@ def commit_import(
                 batch_id=None, areas=0, tarefas=0, habitos=0, metas=0, ja_existiam=skipped
             )
         created: list[tuple[str, int]] = []
+        allocate_id = routine_id_allocator(con)
         area_ids = dict(plan.existing_areas)
         position = con.execute("SELECT COALESCE(MAX(position)+1, 0) FROM life_area").fetchone()[0]
         for key, name in plan.new_areas.items():
             body = AreaCreate(name=name, position=position)
-            area_ids[key] = store.insert(con, "life_area", body.model_dump(mode="json"))
+            area_ids[key] = store.insert(
+                con, "life_area", body.model_dump(mode="json"), allocate_id=allocate_id
+            )
             created.append(("area", area_ids[key]))
             position += 1
         for action in plan.actions:
             area_id = area_ids[action.area_key] if action.area_key else None
             model = make_model(action.kind, action.values, area_id, today)
             if isinstance(model, TaskCreate):
-                created.append(("tarefa", insert_task(con, model)[0].id))
+                created.append(("tarefa", insert_task(con, model, allocate_id=allocate_id)[0].id))
             elif isinstance(model, HabitCreate):
-                created.append(("habito", insert_habit(con, model.model_dump(), today)))
+                habit_id = insert_habit(con, model.model_dump(), today, allocate_id=allocate_id)
+                created.append(("habito", habit_id))
             else:
                 assert isinstance(model, GoalCreate)
                 fields = store.measure_fields(model.model_dump(mode="json"), model.unit)
-                created.append(("meta", store.insert(con, "goal", fields)))
-        counts = {kind: sum(1 for k, _ in created if k == kind) for kind in TABLES}
+                created.append(("meta", store.insert(con, "goal", fields, allocate_id=allocate_id)))
+        counts = {kind: sum(1 for k, _ in created if k == kind) for kind in ROUTINE_TABLES}
         batch_id = con.execute(
             "INSERT INTO routine_import_batch(created_at,file_sha256,areas,tasks,habits,goals)"
             " VALUES (?,?,?,?,?,?)",
@@ -356,7 +360,7 @@ def undo_batch(con: sqlite3.Connection, batch_id: int) -> RoutineUndoResult:
         changed = removed = 0
         # Áreas por último: só saem quando nada mais aponta para elas.
         for kind in ("tarefa", "habito", "meta", "area"):
-            table = TABLES[kind]
+            table = ROUTINE_TABLES[kind]
             ids = [
                 row["entity_id"]
                 for row in con.execute(

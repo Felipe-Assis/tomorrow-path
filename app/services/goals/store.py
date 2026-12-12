@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 from app.db import write_tx
 from app.errors import api_error
 from app.services.goals import portfolio_progress, room_progress
+from app.services.routine_ids import ROUTINE_TABLES, RoutineIdAllocator, routine_id_allocator
 from core import clock as wall_clock
 from core.goals import model as m
 from core.investments.decimals import format_decimal
@@ -43,7 +44,15 @@ def row(con: sqlite3.Connection, table: str, identifier: int) -> dict[str, Any]:
     return dict(value)
 
 
-def insert(con: sqlite3.Connection, table: str, fields: dict[str, Any]) -> int:
+def insert(
+    con: sqlite3.Connection,
+    table: str,
+    fields: dict[str, Any],
+    *,
+    allocate_id: RoutineIdAllocator | None = None,
+) -> int:
+    if table in ROUTINE_TABLES.values():
+        fields = {**fields, "id": (allocate_id or routine_id_allocator(con))(table)}
     cursor = con.execute(
         f"INSERT INTO {table} ({','.join(fields)}) VALUES ({','.join('?' for _ in fields)})",
         tuple(fields.values()),

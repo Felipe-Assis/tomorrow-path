@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { TITLE_MAX, TIME_ZONE, localDay, validateTitle, createCapture } = require("../capture-core");
+const { TITLE_MAX, TIME_ZONE, localDay, localTime, validateTitle, createCapture } = require("../capture-core");
 
 test("título de 500 caracteres é aceito e de 501 é recusado", () => {
   assert.equal(TITLE_MAX, 500);
@@ -10,10 +10,11 @@ test("título de 500 caracteres é aceito e de 501 é recusado", () => {
   assert.equal(validateTitle(42).ok, false);
 });
 
-test("dia em São Paulo às 23:30 de Brasília quando o UTC já virou", () => {
+test("captura e aviso usam o mesmo dia e horário de Brasília quando o UTC já virou", () => {
   assert.equal(TIME_ZONE, "America/Sao_Paulo");
   const date = new Date("2026-11-03T02:30:00Z"); // 23:30 de 02/11 em Brasília
   assert.equal(localDay(date), "2026-11-02");
+  assert.equal(localTime(date), "23:30");
 });
 
 test("pedido leva título aparado, dia e client_id", () => {

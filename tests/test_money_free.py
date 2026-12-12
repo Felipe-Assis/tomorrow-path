@@ -6,8 +6,14 @@ from datetime import date
 import pytest
 
 from app.db import get_conn
+from app.models.money import TransactionIn
 from app.routers.time_habits import get_today
+from app.services.money.accounts import get_account
 from app.services.money.free import free_today
+from app.services.money.installments import list_installments
+from app.services.money.invoices import get_invoice
+from app.services.money.transactions import create_transaction
+from core.money.types import TransactionKind
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
 
@@ -22,21 +28,23 @@ def con(db_path):
         yield con
 
 
-def account(con, kind="corrente", opening=0, currency="BRL", archived=None):
+def account(con, kind="corrente", opening=0, currency="BRL", archived=None, opened="2026-01-01"):
     days = (24, 1) if kind == "cartao" else (None, None)
     return con.execute(
         "INSERT INTO account(name,kind,currency,opening_balance_cents,opening_date,closing_day,"
-        "due_day,archived_at) VALUES('Conta',?,?,?,'2026-01-01',?,?,?)",
-        (kind, currency, opening, *days, archived),
+        "due_day,archived_at) VALUES('Conta',?,?,?,?,?,?,?)",
+        (kind, currency, opening, opened, *days, archived),
     ).lastrowid
 
 
-def entry(con, account_id, amount, *, kind="despesa", invoice=None, month="2026-11", key="k"):
+def entry(
+    con, account_id, amount, *, kind="despesa", invoice=None, month="2026-11", key="k", day=5
+):
     return con.execute(
         "INSERT INTO [transaction](account_id,posted_on,competence_month,amount_cents,kind,"
         "description_original,description_normalized,review_state,source,content_key,invoice_id)"
         " VALUES(?,?,?,?,?,'SINTETICO','SINTETICO','revisado','manual',?,?)",
-        (account_id, f"{month}-05", month, amount, kind, key, invoice),
+        (account_id, f"{month}-{day:02d}", month, amount, kind, key, invoice),
     ).lastrowid
 
 
@@ -84,6 +92,105 @@ def test_checking_balance_divided_by_days_left_rounds_down(con):
         80000,
         0,
         0,
+    )
+
+
+def test_checking_account_without_opening_yet_is_left_out(con):
+    account(con, opening=500000, opened="2026-11-10")
+    assert free_today(con, DAY) is None
+
+
+def test_checking_uses_day_cutoff_and_preserves_account_balance(con):
+    checking = account(con, opening=100000, opened="2026-11-09")
+    account(con, opening=500000, opened="2026-11-10")
+    entry(con, checking, -1000, day=8, key="antes-da-abertura")
+    entry(con, checking, -20000, day=9, key="hoje")
+    entry(con, checking, 60000, kind="receita", day=10, key="amanha")
+    entry(con, checking, -5000, day=10, key="debito-amanha")
+    result = free_today(con, DAY)
+    assert result is not None
+    assert result.accounts_cents == result.free_cents == 80000
+    view = get_account(con, checking)
+    assert (view.balance_cents, view.balance_as_of) == (135000, date(2026, 11, 10))
+
+
+@pytest.mark.parametrize(
+    ("out_day", "in_day", "balance", "remaining"),
+    [
+        (10, None, 100000, 50000),
+        (None, 10, 100000, 50000),
+        (9, 10, 80000, 30000),
+        (10, 9, 100000, 50000),
+    ],
+    ids=["future-debit", "future-credit", "debit-first", "credit-first"],
+)
+def test_invoice_payment_uses_observed_posting_date(con, out_day, in_day, balance, remaining):
+    checking = account(con, opening=100000)
+    card = account(con, "cartao")
+    bill = invoice(con, card, "2026-10", "2026-10-30", total=50000)
+    out = entry(con, checking, -20000, kind="transferencia", day=out_day) if out_day else None
+    inc = entry(con, card, 20000, kind="transferencia", day=in_day) if in_day else None
+    con.execute(
+        "INSERT INTO transfer(from_account_id,to_account_id,amount_cents,out_transaction_id,"
+        "in_transaction_id,invoice_id,kind,state) VALUES(?,?,20000,?,?,?,'pagamento_fatura',"
+        "'confirmada')",
+        (checking, card, out, inc, bill),
+    )
+    assert get_invoice(con, bill).paid_cents == 20000
+    result = free_today(con, DAY)
+    assert result is not None
+    assert (result.accounts_cents, result.invoices_cents) == (balance, remaining)
+    assert result.free_cents == 50000
+
+
+@pytest.mark.parametrize("attached", [False, True], ids=["loose", "invoice-without-total"])
+def test_only_card_items_posted_through_today_change_known_debt(con, attached):
+    account(con, opening=100000)
+    card = account(con, "cartao")
+    bill = invoice(con, card, "2026-11", "2026-11-20") if attached else None
+    entry(con, card, -25000, invoice=bill, day=9, key="compra-conhecida")
+    entry(con, card, 25000, kind="estorno", invoice=bill, day=10, key="estorno-futuro")
+    entry(con, card, -5000, invoice=bill, day=10, key="compra-futura")
+    result = free_today(con, DAY)
+    assert result is not None
+    assert (result.invoices_cents, result.free_cents) == (25000, 75000)
+    if bill is not None:
+        assert get_invoice(con, bill).items_total_cents == 5000
+
+
+def test_installment_moves_from_forecast_to_invoice_on_posting_date(con):
+    account(con, opening=100000)
+    card = account(con, "cartao")
+    purchase = parcel(con, card, "2026-11", 12000)
+    item = con.execute("SELECT id FROM installment WHERE purchase_id=?", (purchase,)).fetchone()[0]
+    bill = invoice(con, card, "2026-11", "2026-11-30")
+    original = free_today(con, DAY)
+    assert original is not None and original.installments_cents == 12000
+    posting_day = date(2026, 11, 10)
+    create_transaction(
+        con,
+        TransactionIn(
+            account_id=card,
+            posted_on=posting_day,
+            amount_cents=-17000,
+            kind=TransactionKind.despesa,
+            description="Parcela sintética",
+            invoice_id=bill,
+            installment_id=item,
+        ),
+    )
+    today = free_today(con, DAY)
+    on_posting = free_today(con, posting_day)
+    assert today is not None and on_posting is not None
+    assert (today.invoices_cents, today.installments_cents, today.free_cents) == (
+        0,
+        17000,
+        83000,
+    )
+    assert (on_posting.invoices_cents, on_posting.installments_cents, on_posting.free_cents) == (
+        17000,
+        0,
+        83000,
     )
 
 
@@ -191,6 +298,41 @@ def test_refund_gives_card_spending_back_and_usd_card_stays_out(con):
     result = free_today(con, DAY)
     assert result is not None
     assert result.invoices_cents == 0
+
+
+@pytest.mark.parametrize("informed", [False, True], ids=["without-total", "with-total"])
+def test_free_counts_converted_purchase_on_brl_card_and_excludes_usd_invoice(con, informed):
+    account(con, opening=100000)
+    brl_card = account(con, "cartao")
+    brl_bill = invoice(con, brl_card, "2026-11", "2026-11-30")
+    purchase = entry(con, brl_card, -12500, invoice=brl_bill)
+    con.execute(
+        "UPDATE [transaction] SET original_currency='USD', original_minor_units=2500,"
+        " original_scale=2, exchange_rate_decimal='5' WHERE id=?",
+        (purchase,),
+    )
+    usd_card = account(con, "cartao", currency="USD")
+    usd_bill = invoice(con, usd_card, "2026-11", "2026-11-30", total=6000 if informed else None)
+    entry(con, usd_card, -6000, invoice=usd_bill)
+
+    result = free_today(con, DAY)
+    assert result is not None
+    assert (result.invoices_cents, result.free_cents) == (12500, 87500)
+    assert get_invoice(con, usd_bill).items_total_cents == 6000
+
+
+def test_free_counts_brl_card_installment_and_excludes_usd_installment(con):
+    account(con, opening=100000)
+    brl_card = account(con, "cartao")
+    usd_card = account(con, "cartao", currency="USD")
+    parcel(con, brl_card, "2026-11", 12000)
+    parcel(con, usd_card, "2026-11", 5000)
+
+    result = free_today(con, DAY)
+    assert result is not None
+    assert (result.installments_cents, result.free_cents) == (12000, 88000)
+    installments = list_installments(con, "2026-11", "2026-11")
+    assert [item.obligation_cents for item in installments] == [12000, 5000]
 
 
 def test_non_positive_free_has_no_per_day(con):

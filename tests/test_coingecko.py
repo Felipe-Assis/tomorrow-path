@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.db import _MIGRATIONS, get_conn, init_db
 from app.main import create_app
-from app.services.investments import coingecko
+from app.services.investments import benchmarks, coingecko
 from app.services.investments.valuation import valued_positions
 from app.settings import Settings
 from core.integrations.coingecko import CoinGecko
@@ -321,6 +321,47 @@ def test_value_from_coingecko_is_estimated_even_on_the_same_day(con):
     coingecko.refresh(con, gecko(gecko_handler()), okx_client(["BTC-USDT"]), now=NOW)
     zzt = next(p for p in valued_positions(con, on=DAY) if p.symbol == "ZZT")
     assert zzt.quality == "estimada"
+
+
+@pytest.mark.parametrize("keep_okx", [True, False], ids=["com-okx", "sem-okx"])
+def test_value_from_coingecko_requires_okx_fx_of_quote_date(con, keep_okx):
+    put_usdt(con, DAY - timedelta(days=1), "4")
+    put_usdt(con, DAY, "5")
+    con.execute("UPDATE price SET fetched_at=? WHERE source='okx'", (NOW.isoformat(),))
+    con.execute(
+        "INSERT INTO price(asset_id,date,source,price,currency,fetched_at)"
+        " SELECT asset_id,date,'manual','6',currency,? FROM price WHERE source='okx' AND date=?",
+        ((NOW + timedelta(hours=1)).isoformat(), DAY.isoformat()),
+    )
+    coingecko.refresh(con, gecko(lambda r: usd_quote(10)), okx_client(["BTC-USDT"]), now=NOW)
+    assert [row[3] for row in stored(con)] == ["2"]
+    if not keep_okx:
+        con.execute("DELETE FROM price WHERE source='okx' AND date=?", (DAY.isoformat(),))
+
+    zzt = next(p for p in valued_positions(con, on=DAY) if p.symbol == "ZZT")
+    assert (zzt.vale_hoje_cents, zzt.vale_hoje_reason, zzt.fx_rate) == (
+        (2000, None, "5") if keep_okx else (None, "sem_cambio", None)
+    )
+
+
+def test_benchmark_uses_coingecko_brl_value_and_dates_after_new_fx(con):
+    put_usdt(con, DAY, "5")
+    coingecko.refresh(con, gecko(lambda r: usd_quote(10)), okx_client(["BTC-USDT"]), now=NOW)
+    start = DAY - timedelta(days=1)
+    end = DAY + timedelta(days=1)
+    put_usdt(con, end, "6")
+    con.execute("DELETE FROM position WHERE asset_id=101")
+    con.execute("UPDATE position SET as_of=?, value_cents=1000", (start.isoformat(),))
+    con.execute(
+        "INSERT INTO investment_movement(account_id,posted_on,kind,amount_cents,brl_quality)"
+        " VALUES(1,?,'entrada_de_dinheiro',1000,'medido')",
+        (start.isoformat(),),
+    )
+
+    comparison = benchmarks.compare(con, start, end)
+    assert comparison.current_cents == 2000
+    assert Decimal(comparison.time_weighted_pct) == 100
+    assert comparison.photo_dates == [start, DAY]
 
 
 def test_tiny_price_is_kept_as_decimal_not_rounded_to_zero(con):

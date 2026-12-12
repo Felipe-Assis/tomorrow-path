@@ -1,7 +1,7 @@
 """Leitura de agendas e escrita só na agenda própria (F-20 e F-42)."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -411,10 +411,47 @@ class CalendarEvent(BaseModel):
     recurring: bool
 
 
+_MAX_OCCURRENCES = 10_000
+
+
+class RecurrenceCache:
+    """Candidatos de um único calendário e geração, durante a leitura de uma semana."""
+
+    def __init__(self) -> None:
+        self._series: dict[str, tuple[datetime, list[datetime], Iterator[datetime]] | None] = {}
+
+    def after(
+        self, event_id: str, rule: str, start: datetime, lower: datetime
+    ) -> Iterator[datetime]:
+        if event_id not in self._series:
+            source = rrulestr(rule, dtstart=start, forceset=True).xafter(lower, inc=True)
+            self._series[event_id] = (lower, [], source)
+        entry = self._series[event_id]
+        if entry is None or lower < entry[0]:
+            yield from rrulestr(rule, dtstart=start, forceset=True).xafter(lower, inc=True)
+            return
+        _, seen, remaining = entry
+        for candidate in seen:
+            if candidate >= lower:
+                yield candidate
+        for candidate in remaining:
+            # Guarde também a ocorrência que interrompeu a janela anterior, antes
+            # de excluir horários inexistentes ou converter o fuso da série.
+            if len(seen) < _MAX_OCCURRENCES:
+                seen.append(candidate)
+            else:
+                # Libere o histórico da série densa e releia só os próximos recortes.
+                self._series[event_id] = None
+            if candidate >= lower:
+                yield candidate
+
+
 def expand_events(
     items: list[dict[str, Any]],
     begin: date,
     end: date,
+    *,
+    cache: RecurrenceCache | None = None,
 ) -> list[CalendarEvent]:
     """Intervalo civil [begin, end); a exceção substitui a ocorrência original da série."""
     lower = datetime.combine(begin, time.min, FUSO)
@@ -454,12 +491,18 @@ def expand_events(
                     line.replace(";VALUE=DATE:", ":", 1) if all_day else line
                     for line in row["recurrence"]
                 ]
-                rules = rrulestr("\n".join(lines), dtstart=start, forceset=True)
+                rule = "\n".join(lines)
+                cutoff = window_start - duration
+                candidates = (
+                    cache.after(row["id"], rule, start, cutoff)
+                    if cache is not None
+                    else rrulestr(rule, dtstart=start, forceset=True).xafter(cutoff, inc=True)
+                )
                 occurrences = []
-                for occurrence in rules.xafter(window_start - duration, inc=True):
+                for occurrence in candidates:
                     if occurrence >= window_end:
                         break
-                    if len(occurrences) >= 10000:
+                    if len(occurrences) >= _MAX_OCCURRENCES:
                         raise ValueError
                     occurrences.append(occurrence)
             for occurrence in occurrences:

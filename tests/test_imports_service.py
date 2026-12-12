@@ -295,13 +295,20 @@ def test_same_fitid_with_different_content_is_a_conflict_and_never_overwrites(pa
     assert active(path) == before
 
 
-def test_two_identical_purchases_in_distinct_documents_confirmed_distinct_stay_two(path):
-    commit(path, preview(path, PADARIA, fmt=CSV, name="a.csv"))
+@pytest.mark.parametrize("overlapping_previews", [False, True])
+def test_two_identical_purchases_in_distinct_documents_confirmed_distinct_stay_two(
+    path, overlapping_previews
+):
+    first = preview(path, PADARIA, fmt=CSV, name="a.csv")
+    if not overlapping_previews:
+        commit(path, first)
     batch_id = preview(path, b"\n" + PADARIA, fmt=CSV, name="b.csv")
-    assert rows(path, batch_id)[0]["decision"] == "duplicata"
+    assert rows(path, batch_id)[0]["decision"] == ("nova" if overlapping_previews else "duplicata")
     with closing(get_conn(path)) as con, write_tx(con):
         batches.decide_row(con, batch_id, 1, decision="distinta", expected_revision=1)
     assert rows(path, batch_id)[0]["effect"] == "criar"
+    if overlapping_previews:
+        commit(path, first)
     commit(path, batch_id)
     assert len(active(path)) == 2
     assert len({t[11] for t in active(path)}) == 1

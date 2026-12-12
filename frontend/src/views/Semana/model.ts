@@ -223,8 +223,14 @@ export function nextFit(sheet: WeekSheet): NextFit {
   }
   const note = caveat(sheet);
   if (!sheet.next_fit || asked === null) return { icon: "tempo", text: `${leftover(free)}.`, note, links: ["metas"] };
-  const head = `${leftover(free)} e as metas pedem ${formatMinutes(asked)}.`;
+  const total = sheet.goals.reduce((sum, goal) => sum + (goal.next_week_minutes ?? 0), 0);
+  const head = asked === 0
+    ? `As tarefas já cobrem o tempo das metas. ${leftover(free)}.`
+    : `${leftover(free)} e as metas ${asked < total ? "ainda " : ""}pedem ${formatMinutes(asked)}.`;
   if (sheet.next_fit === "cabe") return { icon: "concluido", text: `${head} Cabe.`, note, links: ["metas"] };
   if (sheet.next_fit === "apertado") return { icon: "andamento", text: `${head} Fica apertado, só cabe usando a margem.`, note, links: ["metas"] };
-  return { icon: "atencao", text: `${head} Não cabe por ${formatMinutes(asked - free)}.`, note, links: ["metas"] };
+  const shortfall = sheet.next_shortfall_min ?? asked - free;
+  const explanation = shortfall > 0 ? `Não cabe por ${formatMinutes(shortfall)}.` : "A semana está sobrecarregada.";
+  const detail = asked === 0 ? "As tarefas já cobrem o tempo das metas." : head;
+  return { icon: "atencao", text: `${detail} ${explanation}`, note, links: ["metas"] };
 }

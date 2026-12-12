@@ -323,6 +323,35 @@ def test_older_cached_fx_does_not_replace_newer_snapshot_fx(con):
     assert benchmarks.compare(con, START, END).current_cents == 100754
 
 
+@pytest.mark.parametrize("revalued", [False, True], ids=["fx-gravado", "fx-externo"])
+def test_twr_tracks_only_fx_dates_used_to_value_position_parts(con, revalued):
+    con.execute("UPDATE asset SET quote_currency='USD' WHERE id=100")
+    stale = date(2025, 12, 24)
+    con.executemany(
+        "INSERT INTO position(account_id,asset_id,as_of,venue,value_native,value_cents,"
+        "fx_rate,fx_source,fx_date,origin,quality)"
+        " VALUES(100,100,?,?, '100',50000,'5','ptax',?,'manual','medida')",
+        [
+            (START.isoformat(), "trading", START.isoformat()),
+            (START.isoformat(), "funding", stale.isoformat()),
+        ],
+    )
+    if revalued:
+        con.execute(
+            "INSERT INTO price(asset_id,date,source,price,currency) VALUES(1,?,'bcb','5','BRL')",
+            (START.isoformat(),),
+        )
+
+    result = benchmarks.compare(con, START, date(2026, 1, 2))
+    assert result.current_cents == 100000
+    if revalued:
+        assert result.photo_dates == [START]
+        assert Decimal(result.time_weighted_pct) == 0
+    else:
+        assert result.photo_dates == [stale, START]
+        assert result.time_weighted_pct is None
+
+
 @pytest.mark.parametrize("closing", ["2026-01-01", "2026-01-04"], ids=["final", "entre"])
 def test_twr_rejects_positions_before_already_counted_cash_flows(con, closing):
     photo(con, "2026-01-01", 100000)

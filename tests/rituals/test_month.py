@@ -13,7 +13,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.db import _MIGRATIONS, get_conn, init_db
-from tests.test_money_api import CORRENTE, HEADERS, post
+from tests.test_money_api import CARTAO, CORRENTE, HEADERS, patch, post
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
 
@@ -241,6 +241,20 @@ def test_review_requires_explicit_coverage_and_selected_reconciled_invoices(clie
     )
     assert review(client, accounts=[1]).json()["code"] == "month_coverage"
     assert review(client, accounts=[1, 2, 3]).status_code == 422
+    next_invoice = post(
+        client,
+        "/api/money/invoices",
+        {"account_id": 3, "competence_month": "2026-11", "informed_total_cents": 0},
+    )
+    patch(
+        client,
+        f"/api/money/invoices/{next_invoice['id']}",
+        {"expected_revision": 1, "reconcile": True},
+    )
+    assert (
+        review(client, accounts=[1, 3], invoices=[next_invoice["id"]]).json()["code"]
+        == "month_selection"
+    )
     # A seleção explícita pode deixar uma fatura fora deste fechamento.
     assert review(client, accounts=[1, 3]).status_code == 200
     assert action(client, "close", 1).status_code == 200
@@ -250,6 +264,68 @@ def test_review_requires_explicit_coverage_and_selected_reconciled_invoices(clie
             "UPDATE invoice SET reconciled_at='2026-10-24T10:00:00Z' WHERE id=?", (invoice["id"],)
         )
     assert review(client, 3, [1, 3], [invoice["id"]]).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("opening_date", "archived"),
+    [("2026-01-01", True), ("2026-11-01", False)],
+    ids=["archived", "opened-after-month"],
+)
+def test_can_close_with_selected_invoice_from_card_outside_account_coverage(
+    client, opening_date, archived
+):
+    card = post(client, "/api/money/accounts", {**CARTAO, "opening_date": opening_date})
+    bill = post(
+        client,
+        "/api/money/invoices",
+        {"account_id": card["id"], "competence_month": "2026-10", "informed_total_cents": 0},
+    )
+    patch(client, f"/api/money/invoices/{bill['id']}", {"expected_revision": 1, "reconcile": True})
+    if archived:
+        patch(
+            client, f"/api/money/accounts/{card['id']}", {"expected_revision": 1, "archived": True}
+        )
+
+    view = client.get(URL).json()
+    assert (view["account_ids"], view["invoice_ids"], view["pending"]) == ([], [bill["id"]], [])
+    reviewed = review(client, accounts=view["account_ids"], invoices=view["invoice_ids"])
+    assert reviewed.status_code == 200, reviewed.text
+    closed = action(client, "close", reviewed.json()["revision"])
+    assert closed.status_code == 200, closed.text
+    assert [item["id"] for item in closed.json()["invoices"]] == [bill["id"]]
+    assert closed.json()["account_ids"] == []
+
+
+def test_reopened_month_displays_new_invoice_and_review_keeps_explicit_selection(client, db_path):
+    cards = [
+        post(client, "/api/money/accounts", {**CARTAO, "name": f"Cartão {n}"})["id"] for n in (1, 2)
+    ]
+    original_id = post(
+        client,
+        "/api/money/invoices",
+        {"account_id": cards[0], "competence_month": "2026-10", "informed_total_cents": 0},
+    )["id"]
+    assert review(client, accounts=cards).json()["invoice_ids"] == []
+    assert client.get(URL).json()["pending"] == []
+    assert action(client, "close", 1).json()["invoice_ids"] == []
+    assert action(client, "reopen", 2, reason="Conferir nova fatura").status_code == 200
+    new_id = post(
+        client,
+        "/api/money/invoices",
+        {"account_id": cards[1], "competence_month": "2026-10", "informed_total_cents": 0},
+    )["id"]
+    view = client.get(URL).json()
+    assert view["invoice_ids"] == [original_id, new_id]
+    assert [item["invoice_id"] for item in view["pending"]] == [original_id, new_id]
+    patch(client, f"/api/money/invoices/{new_id}", {"expected_revision": 1, "reconcile": True})
+    assert review(client, 3, cards, [new_id]).json()["invoice_ids"] == [new_id]
+    assert client.get(URL).json()["invoice_ids"] == [new_id]
+    assert action(client, "close", 4).json()["invoice_ids"] == [new_id]
+    with closing(get_conn(db_path)) as con:
+        closed_events = con.execute(
+            "SELECT snapshot_json FROM month_event WHERE to_state='fechado' ORDER BY id"
+        )
+        assert [json.loads(row[0])["invoice_ids"] for row in closed_events] == [[], [new_id]]
 
 
 @pytest.mark.parametrize("source", ["ofx", "csv", "xlsx", "pdf"], ids=["ofx", "csv", "xlsx", "pdf"])

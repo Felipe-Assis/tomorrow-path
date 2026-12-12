@@ -261,6 +261,58 @@ def test_next_week_free_time_uses_the_day_capacity_with_margin(client, db_path):
     assert sheet["next_coverage_complete"] is False
 
 
+@pytest.mark.parametrize(
+    ("effort_minutes", "linked_goal", "remaining", "fit"),
+    [(90, 0, 0, "cabe"), (120, 0, 30, "apertado"), (90, 1, 90, "nao_cabe")],
+    ids=["mesma-meta", "cobertura-parcial", "outra-meta"],
+)
+def test_next_week_counts_linked_task_once(
+    client, db_path, effort_minutes, linked_goal, remaining, fit
+):
+    settings(
+        client,
+        margin_pct=20,
+        day_window={str(i): {"wake": "08:00", "bed": "08:22"} for i in range(7)},
+    )
+    with closing(get_conn(db_path)) as con, con:
+        area_id = area(con, "Pessoal")
+    goal_ids = []
+    for title, effort in [("Leitura", effort_minutes), ("Outra meta", 0)]:
+        response = client.post(
+            "/api/goals",
+            headers=HEADERS,
+            json={
+                "area_id": area_id,
+                "title": title,
+                "unit": "item",
+                "target": "24",
+                "start_date": "2026-10-01",
+                "pace": "1",
+                "period_days": 7,
+                "effort_minutes": effort,
+            },
+        )
+        assert response.status_code == 201, response.text
+        goal_ids.append(response.json()["id"])
+    with closing(get_conn(db_path)) as con, con:
+        task(con, "Tarefa vinculada", "2026-10-26", 90)
+        task(con, "Tarefa avulsa", "2026-10-27", 10)
+        con.execute(
+            "INSERT INTO goal_link(goal_id,kind,task_id,role)"
+            " SELECT ?,'tarefa',id,'apoio' FROM task WHERE title='Tarefa vinculada'",
+            (goal_ids[linked_goal],),
+        )
+
+    sheet = client.get(WEEK).json()["sheet"]
+    assert sheet["next_free_min"] == 7 * 17 - 90 - 10
+    assert sheet["next_fit"] == fit
+    assert sheet["next_goal_minutes"] == remaining
+    assert {goal["title"]: goal["next_week_minutes"] for goal in sheet["goals"]} == {
+        "Leitura": effort_minutes,
+        "Outra meta": 0,
+    }
+
+
 def test_next_week_day_without_window_is_missing(client, db_path):
     # A tela de Ajustes exige os sete dias; um banco antigo pode não ter todos.
     with closing(get_conn(db_path)) as con:

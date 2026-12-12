@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { generateDriveWealthPdf } from "./python";
 
 test.use({ serviceWorkers: "allow" });
 const day = "2026-10-26";
@@ -127,9 +127,7 @@ test("tela móvel usa só rotas permitidas e mantém alvos e contraste", async (
 
 test("PDF sintético também chega pela tela móvel sem ação de confirmação", async ({ page, request }, testInfo) => {
   const pdf = testInfo.outputPath("mobile-sintetico.pdf");
-  const root = path.resolve(import.meta.dirname, "../..");
-  const python = path.join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-  execFileSync(python, ["-c", "from pathlib import Path; import sys; from tests.fixtures.pdf.gerador import gerar_pdf; from tests.test_drivewealth_pdf import TEXT; gerar_pdf(TEXT.splitlines(), Path(sys.argv[1]))", pdf], { cwd: root, windowsHide: true });
+  generateDriveWealthPdf(pdf);
   const response = await request.post("/api/money/accounts", { headers: { "X-TomorrowPath": "1" }, data: { name: `PDF celular ${testInfo.project.name}`, kind: "investimento", custodian: "DriveWealth", currency: "USD", opening_date: "2025-01-01" } });
   expect(response.status()).toBe(201);
   const account = await response.json();

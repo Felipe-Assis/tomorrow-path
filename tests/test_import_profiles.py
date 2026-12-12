@@ -144,6 +144,38 @@ def test_tabular_commit_and_undo_and_logs(client, caplog):
     assert "invalid" not in caplog.text
 
 
+def test_overlapping_csv_previews_require_a_fresh_preview_after_first_commit(client):
+    p = profile(client)
+    header, shared = CONTENT.splitlines(keepends=True)
+    second_content = header + b"05/10/2026;Outra loja;-5,00\n" + shared
+    first = preview(client, p["id"]).json()["batch_id"]
+    second = preview(client, p["id"], second_content).json()["batch_id"]
+    second_url = f"/api/imports/{second}"
+    before = client.get(second_url).json()
+    assert [row["decision"] for row in before["rows"]] == ["nova", "nova"]
+
+    def commit_batch(batch_url, revision):
+        return client.post(
+            f"{batch_url}/commit", json={"expected_revision": revision}, headers=HEADERS
+        )
+
+    assert commit_batch(f"/api/imports/{first}", 1).status_code == 200
+    response = commit_batch(second_url, before["batch"]["revision"])
+    assert (response.status_code, response.json().get("code")) == (409, "preview_stale")
+    assert client.get(second_url).json() == before
+    assert client.get("/api/money/transactions").json()["total"] == 1
+
+    assert client.delete(f"{second_url}/preview", headers=HEADERS).status_code == 204
+    fresh = preview(client, p["id"], second_content).json()["batch_id"]
+    fresh_url = f"/api/imports/{fresh}"
+    detail = client.get(fresh_url).json()
+    assert [row["decision"] for row in detail["rows"]] == ["nova", "duplicata"]
+    response = commit_batch(fresh_url, detail["batch"]["revision"])
+    assert response.status_code == 200, response.text
+    assert (response.json()["created_count"], response.json()["linked_count"]) == (1, 1)
+    assert client.get("/api/money/transactions").json()["total"] == 2
+
+
 @pytest.mark.parametrize(
     "decimal,amount",
     [(",", "1.234,5.6"), (".", "1,234.5,6"), (",", "1.234,00.000")],

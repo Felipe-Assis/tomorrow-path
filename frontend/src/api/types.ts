@@ -8180,6 +8180,8 @@ export interface components {
             due_on?: string | null;
             /** State */
             state?: ("aberta" | "feita" | "largada") | null;
+            /** Restore Done At */
+            restore_done_at?: string | null;
             /** Estimate Min */
             estimate_min?: number | null;
             /** Actual Min */
@@ -8886,6 +8888,8 @@ export interface components {
             next_goal_missing_count: number;
             /** Next Free Min */
             next_free_min: number | null;
+            /** Next Shortfall Min */
+            next_shortfall_min?: number | null;
             /** Next Window Missing Count */
             next_window_missing_count: number;
             /** Next Coverage Complete */

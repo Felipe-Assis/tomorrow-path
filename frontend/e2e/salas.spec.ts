@@ -301,6 +301,60 @@ test("durante a consulta os links já estão disponíveis, sem inventar estado",
   await expect(page.getByText("Sala aberta", { exact: true })).toBeVisible();
 });
 
+for (const result of ["consulta com falha", "sem consulta anterior"] as const) {
+  test(`Sala aberta permite recuperar o resumo (${result})`, async ({ page }) => {
+    await mockRooms(page);
+    await page.route("**/api/rooms", route => route.fulfill({ json: doors }));
+    const initial = result === "consulta com falha"
+      ? null
+      : { ...empty("reading"), last_attempt_at: doors[0].checked_at };
+    await page.route("**/api/rooms/reading/refresh*", route => {
+      const forced = new URL(route.request().url()).searchParams.get("force") === "true";
+      return route.fulfill({ json: forced ? cached("reading") : initial });
+    });
+    await page.goto("/salas");
+    const reading = page.getByRole("article", { name: "Reading Room" });
+    await expect(reading.getByText("Sala aberta", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resumo das salas indisponível.");
+    if (initial === null) {
+      await expect(reading.getByText("Não foi possível consultar o resumo agora.")).toBeVisible();
+    }
+    await reading.getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(reading.getByText("Grande Sertão: Veredas")).toBeVisible();
+  });
+}
+
+test("Salas distingue erro sem resumo de duas consultas vazias", async ({ page }) => {
+  await mockRooms(page);
+  await page.route("**/api/rooms", route => route.fulfill({ json: [doors[0], { ...doors[1], state: "open" }] }));
+  let failed = true;
+  let gamingTotal = 1;
+  await page.route("**/api/rooms/*/refresh*", route => {
+    const room = new URL(route.request().url()).pathname.split("/")[3] as "reading" | "gaming";
+    const valid = cached(room, "open");
+    return route.fulfill({ json: failed
+      ? { ...empty(room), state: "error", message: "Erro na consulta." }
+      : { ...valid, payload: { ...valid.payload, now: [], now_total: room === "gaming" ? gamingTotal : 0 } } });
+  });
+  await page.goto("/salas");
+  await expect(page.getByText("Erro na consulta.")).toHaveCount(2);
+  const headline = page.getByRole("heading", { level: 1 });
+  await expect(headline).toHaveText("Resumo das salas indisponível.");
+  failed = false;
+  await page.getByRole("article", { name: "Reading Room" }).getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(headline).toHaveText("Resumo de uma sala indisponível.");
+  const gaming = page.getByRole("article", { name: "Gaming Room" });
+  const retryGaming = gaming.getByRole("button", { name: "Tentar de novo" });
+  await retryGaming.click();
+  await expect(gaming.getByText("Jogos zerados em 2026")).toBeVisible();
+  await expect(gaming.getByText("Sala aberta", { exact: true })).toBeVisible();
+  await expect(headline).toHaveText("Resumo de uma sala indisponível.");
+  gamingTotal = 0;
+  await retryGaming.click();
+  await expect(headline).toHaveText("Nada em andamento nas salas.");
+  await expect(retryGaming).toHaveCount(0);
+});
+
 test("sem consulta anterior não mostra zero e permite tentar de novo", async ({ page }) => {
   await mockRooms(page);
   await page.route("**/api/rooms", (route) => route.fulfill({ json: [] }));

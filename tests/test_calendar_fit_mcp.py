@@ -4,16 +4,20 @@ import asyncio
 import json
 import sqlite3
 from contextlib import closing
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 from mcp import Client
 
 from app.db import get_conn
+from app.routers.goals_fit import goal_fit
 from app.routers.rituals_day import get_agenda
+from app.routers.time_habits import get_today
 from app.services.reviews import inbox
-from app.services.rituals.today import today_view
-from core.integrations.google_calendar import GoogleCalendar, normalize_event
+from app.services.rituals.today import agenda_snapshot, cached_agenda, today_view
+from app.services.time import calendar
+from core.integrations import google_calendar
+from core.integrations.google_calendar import GoogleCalendar, GoogleError, normalize_event
 from core.reviews.pending import ReviewPeriod
 from core.time.capacity import FUSO
 from mcp_server.queries import query
@@ -178,6 +182,161 @@ def test_midnight_window_and_overlap_match_today(client):
         expected = screen_snapshot(conn).capacity.capacidade_min
     result = evaluate(client, item, start=str(DAY), end=str(DAY))
     assert result["weeks"][0]["available_minutes"] == expected == 105
+
+
+def test_week_and_long_fit_reuse_calendar_views(client, monkeypatch):
+    item = weekly(client, 60)
+    windows(client, wake="22:00", bed="01:00")
+    client.app.dependency_overrides[get_today] = lambda: DAY
+    days = [DAY + timedelta(days=i) for i in range(30)]
+    with closing(get_conn(client.app.state.settings.app_db_path)) as conn:
+        conn.execute(
+            "UPDATE settings SET day_window=json_set(day_window, '$.0.bed', '00:00') WHERE id=1"
+        )
+        cached(
+            conn,
+            raw=[
+                {
+                    "id": "overnight",
+                    "start": {"dateTime": "2026-11-02T23:30:00-03:00"},
+                    "end": {"dateTime": "2026-11-03T00:30:00-03:00"},
+                    "recurrence": ["RRULE:FREQ=DAILY;COUNT=31"],
+                },
+                {
+                    "id": "two-days",
+                    "start": {"date": "2026-11-12"},
+                    "end": {"date": "2026-11-14"},
+                    "eventType": "outOfOffice",
+                },
+                {
+                    "id": "transparent",
+                    "start": {"dateTime": "2026-11-02T22:30:00-03:00"},
+                    "end": {"dateTime": "2026-11-02T23:30:00-03:00"},
+                    "transparency": "transparent",
+                    "recurrence": ["RRULE:FREQ=DAILY;COUNT=30"],
+                },
+            ],
+        )
+        daily = [
+            agenda_snapshot(conn, day, cached_agenda(conn, day)).capacity.capacidade_min
+            for day in days
+        ]
+
+    series = []
+    parse = google_calendar.rrulestr
+
+    def record(rule, **kwargs):
+        series.append(rule)
+        return parse(rule, **kwargs)
+
+    monkeypatch.setattr(google_calendar, "rrulestr", record)
+    week = client.get(f"/api/rituals/weeks/{DAY}")
+    assert week.status_code == 200, week.text
+    assert week.json()["sheet"]["next_free_min"] == sum(daily[7:14])
+    # Duas séries, uma leitura da fonte e uma dentro da transação.
+    assert len(series) == 4
+    series.clear()
+
+    fit = evaluate(client, item, start=str(DAY), end=str(days[-1]))
+    assert [w["available_minutes"] for w in fit["weeks"]] == [
+        sum(daily[i : i + 7]) for i in range(0, 30, 7)
+    ]
+    assert len(series) == 2 * len(fit["weeks"])
+
+
+def test_week_applies_the_occurrence_limit_per_requested_window(client):
+    client.app.dependency_overrides[get_today] = lambda: DAY
+    windows(client, wake="22:00", bed="01:00")
+    with closing(get_conn(client.app.state.settings.app_db_path)) as conn:
+        cached(
+            conn,
+            raw=[
+                {
+                    "id": "dense",
+                    "start": {"dateTime": "2026-11-02T00:00:00-03:00"},
+                    "end": {"dateTime": "2026-11-02T00:01:00-03:00"},
+                    "recurrence": ["RRULE:FREQ=SECONDLY;INTERVAL=125;COUNT=30000"],
+                }
+            ],
+        )
+        days = [DAY + timedelta(days=i) for i in range(7, 14)]
+        daily = [
+            agenda_snapshot(conn, day, cached_agenda(conn, day)).capacity.capacidade_min
+            for day in days
+        ]
+
+        with pytest.raises(GoogleError, match="invalid_recurrence"):
+            calendar.view(conn, DAY, DAY + timedelta(days=15))
+    week = client.get(f"/api/rituals/weeks/{DAY}")
+    assert week.status_code == 200, week.text
+    assert week.json()["sheet"]["next_free_min"] == sum(daily)
+
+
+def test_fit_still_reports_invalid_recurrence_in_the_original_range(client):
+    item = weekly(client, 60)
+    with closing(get_conn(client.app.state.settings.app_db_path)) as conn:
+        cached(
+            conn,
+            raw=[
+                {
+                    "id": "invalid",
+                    "start": {"dateTime": "2026-11-02T09:00:00-03:00"},
+                    "end": {"dateTime": "2026-11-02T10:00:00-03:00"},
+                    "recurrence": ["RRULE:FREQ=INVALID"],
+                }
+            ],
+        )
+        with pytest.raises(GoogleError, match="invalid_recurrence"):
+            goal_fit(item["id"], conn, DAY, DAY + timedelta(days=6))
+
+
+@pytest.mark.parametrize(
+    "first,last,wake,bed,event,expected",
+    [
+        (
+            date(2018, 11, 5),
+            date(2018, 11, 6),
+            "00:00",
+            "01:00",
+            {
+                "id": "dst-cutoff",
+                "start": {"dateTime": "2018-11-01T10:00:00-03:00"},
+                "end": {"dateTime": "2018-11-03T10:00:00-03:00"},
+                "recurrence": ["RDATE:20181104T023000Z"],
+            },
+            48,
+        ),
+        (
+            date(2011, 12, 26),
+            date(2011, 12, 30),
+            "09:00",
+            "18:00",
+            {
+                "id": "skipped-date",
+                "start": {"dateTime": "2011-12-29T00:00:00-10:00", "timeZone": "Pacific/Apia"},
+                "end": {"dateTime": "2011-12-29T00:15:00-10:00"},
+                "recurrence": ["RRULE:FREQ=HOURLY;COUNT=96"],
+            },
+            432,
+        ),
+    ],
+)
+def test_fit_preserves_daily_cutoffs_across_clock_changes(
+    client, first, last, wake, bed, event, expected
+):
+    item = weekly(client, 60)
+    windows(client, wake=wake, bed=bed)
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    with closing(get_conn(client.app.state.settings.app_db_path)) as conn:
+        conn.execute("UPDATE settings SET margin_pct=20 WHERE id=1")
+        cached(conn, raw=[event])
+        daily = [
+            agenda_snapshot(conn, day, cached_agenda(conn, day)).capacity.capacidade_min
+            for day in days
+        ]
+    assert daily[-1] == expected
+    result = evaluate(client, item, start=str(first), end=str(last))
+    assert result["weeks"][0]["available_minutes"] == sum(daily)
 
 
 @pytest.mark.parametrize(

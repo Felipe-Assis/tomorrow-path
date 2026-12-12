@@ -4,8 +4,8 @@ const { Notification } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { get, PORTS } = require("./backend");
-const { localDay } = require("./capture-core");
-const { showDueReminders } = require("./reminders-core");
+const { localDay, localTime } = require("./capture-core");
+const { markNotification, showDueReminders } = require("./reminders-core");
 
 const POLL_MS = 60_000;
 const EVENT_LEAD_MS = 10 * 60_000;
@@ -14,16 +14,14 @@ function startNotifier({ stateFile, onClick }) {
   // O que já foi avisado fica no disco, para reabrir o app não repetir o aviso do dia.
   let state = { day: "", sent: [] };
   try {
-    state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    const saved = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    if (Array.isArray(saved?.sent) && saved.sent.every((key) => typeof key === "string")) state = saved;
   } catch {
     // Primeira execução.
   }
 
-  function once(key) {
-    const today = localDay();
-    if (state.day !== today) state = { day: today, sent: [] };
-    if (state.sent.includes(key)) return false;
-    state.sent.push(key);
+  function once(key, now) {
+    if (!markNotification(state, key, now)) return false;
     try {
       fs.mkdirSync(path.dirname(stateFile), { recursive: true });
       fs.writeFileSync(stateFile, JSON.stringify(state));
@@ -52,20 +50,21 @@ function startNotifier({ stateFile, onClick }) {
     } catch {
       return;
     }
-    const now = Date.now();
+    // A janela do aviso e a lista de enviados precisam concordar na virada do dia.
+    const now = new Date();
     for (const event of today.events ?? []) {
       if (event.all_day || event.transparent) continue;
-      const delta = Date.parse(event.start) - now;
+      const delta = Date.parse(event.start) - now.getTime();
       if (Number.isNaN(delta) || delta < 0 || delta > EVENT_LEAD_MS) continue;
-      if (once(`event|${event.start}|${event.title}`)) {
-        const hour = new Date(event.start).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      if (once(`event|${event.start}|${event.title}`, now)) {
+        const hour = localTime(new Date(event.start));
         notify(event.title, `Começa às ${hour}.`);
       }
     }
     for (const invoice of today.invoices ?? []) {
       const open = ["em_aberto", "parcial", "desconhecido"].includes(invoice.payment_status);
-      if (invoice.due_on !== localDay() || !open) continue;
-      if (once(`invoice|${invoice.id}`)) {
+      if (invoice.due_on !== localDay(now) || !open) continue;
+      if (once(`invoice|${invoice.id}`, now)) {
         notify("Fatura vence hoje", `${invoice.account_name} vence hoje.`);
       }
     }

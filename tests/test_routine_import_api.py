@@ -235,20 +235,95 @@ def test_row_rules_of_habit_and_goal_are_the_creation_rules(client):
 
 
 def test_undo_removes_the_whole_batch_and_the_file_can_come_back(client):
-    content = workbook(**VALID)
+    content = workbook(
+        **dict(
+            VALID,
+            habitos=[*VALID["habitos"], ("Alongar",)],
+            metas=[*VALID["metas"], ("Ler 20 páginas", "Estudos", "pagina", 20, None, None, 0)],
+        )
+    )
+
+    def ids_by_kind():
+        return [
+            {row["id"] for row in rows}
+            for rows in (
+                client.get("/api/time/tasks").json()["items"],
+                client.get("/api/time/habits").json()["habits"],
+                client.get("/api/goals").json(),
+                client.get("/api/goals/areas").json(),
+            )
+        ]
+
     batch = commit(client, content, preview(client, content)["preview_sha256"]).json()["batch_id"]
+    original_ids = ids_by_kind()
     listed = client.get("/api/routine-import/batches").json()
     assert [(b["id"], b["tarefas"], b["habitos"], b["metas"], b["areas"]) for b in listed] == [
-        (batch, 3, 1, 1, 2)
+        (batch, 3, 2, 2, 2)
     ]
     undone = client.delete(f"/api/routine-import/batches/{batch}")
     assert undone.status_code == 200
-    assert undone.json() == {"removed": 7}
+    assert undone.json() == {"removed": 9}
     assert counts(client) == (0, 0, 0, 0)
     assert client.get("/api/routine-import/batches").json()[0]["undone_at"] is not None
     again = client.delete(f"/api/routine-import/batches/{batch}")
     assert again.json()["code"] == "lote_ja_desfeito"
     assert commit(client, content, preview(client, content)["preview_sha256"]).status_code == 200
+    for old_ids, new_ids in zip(original_ids, ids_by_kind(), strict=True):
+        assert len(new_ids) == len(old_ids)
+        assert new_ids.isdisjoint(old_ids)
+
+
+@pytest.mark.parametrize(
+    ("path", "list_key", "name_field"),
+    [
+        ("/api/time/tasks", "items", "title"),
+        ("/api/goals", None, "title"),
+        ("/api/goals/areas", None, "name"),
+    ],
+    ids=["task", "goal", "area"],
+)
+def test_edit_from_undone_batch_cannot_reach_manual_replacement(client, path, list_key, name_field):
+    content = workbook(**VALID)
+    batch = commit(client, content, preview(client, content)["preview_sha256"]).json()["batch_id"]
+    listing = client.get(path).json()
+    old = min(listing[list_key] if list_key else listing, key=lambda row: row["id"])
+    assert client.delete(f"/api/routine-import/batches/{batch}").status_code == 200
+
+    body = {name_field: "Novo"}
+    if path == "/api/goals":
+        area = client.post("/api/goals/areas", json={"name": "Projetos"})
+        assert area.status_code == 201, area.text
+        body.update(
+            area_id=area.json()["id"],
+            unit="livro",
+            target=2,
+            start_date=TODAY.isoformat(),
+            remaining_minutes=0,
+        )
+    created = client.post(path, json=body)
+    assert created.status_code == 201, created.text
+    stale = client.patch(
+        f"{path}/{old['id']}", json={"expected_revision": old["revision"], name_field: "Atrasado"}
+    )
+    assert stale.status_code == 404, stale.text
+
+
+def test_reserve_creation_does_not_reuse_undone_goal_or_area_ids(client):
+    content = workbook(metas=[("Ler 12 livros", "Dinheiro", "livro", 12, None, None, 0)])
+    batch = commit(client, content, preview(client, content)["preview_sha256"]).json()["batch_id"]
+    [old] = client.get("/api/goals").json()
+    assert client.delete(f"/api/routine-import/batches/{batch}").status_code == 200
+
+    revision = client.get("/api/settings").json()["revision"]
+    saved = client.patch(
+        "/api/settings", json={"expected_revision": revision, "reserve_target_cents": 600_000}
+    )
+    assert saved.status_code == 200, saved.text
+    reserve = client.get(f"/api/goals/{saved.json()['reserve_goal_id']}").json()
+    assert (reserve["unit"], reserve["target"]) == ("BRL", "600000")
+    assert saved.json()["reserve_target_cents"] == 600_000
+    assert reserve["id"] > old["id"]
+    assert reserve["area_id"] > old["area_id"]
 
 
 def test_undo_refuses_everything_when_an_item_changed(client):

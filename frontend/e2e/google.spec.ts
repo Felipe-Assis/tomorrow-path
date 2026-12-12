@@ -1,36 +1,44 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures";
 
-for (const reverse of [false, true]) {
-  test(`Falhas simultâneas mantêm a causa permanente nas quatro telas (${reverse ? "cota primeiro" : "cota por último"})`, async ({ page }, info) => {
-    await page.clock.setFixedTime(new Date("2026-10-29T12:30:00Z"));
-    const last = "2026-10-29T12:00:00Z";
-    const issues = [
-      { calendar_id: "a", name: "Principal", code: "invalid_request", last_success_at: last },
-      { calendar_id: "b", name: "Outra", code: "quota", last_success_at: last },
-    ];
-    if (reverse) issues.reverse();
-    const state = {
-      configured: true, connected: true, status: "atrasada", last_success_at: last,
-      last_error_code: issues[1].code, calendar_errors: issues, list_allowed: true, events: [],
-      calendars: issues.map(issue => ({ ...issue, timezone: "America/Sao_Paulo", selected: true, status: "atrasada" })),
-    };
-    await page.route("**/api/time/calendar?**", route => route.fulfill({ json: state }));
-    await page.route("**/api/time/calendar/status", route => route.fulfill({ json: state }));
-    for (const path of ["today", "weeks/*"]) {
-      await page.route(`**/api/rituals/${path}`, async route => {
-        const response = await route.fetch();
-        const body = await response.json();
-        await route.fulfill({ json: { ...body, calendar_connected: true,
-          calendar_status: state.status, calendar_last_success_at: last,
-          calendar_last_error_code: state.last_error_code, calendar_errors: issues } });
-      });
-    }
-    for (const [name, path] of [
-      ["agenda", "/tempo/agenda?data=2026-10-29"], ["ajustes", "/ajustes/google"],
-      ["hoje", "/hoje"], ["semana", "/semana?inicio=2026-10-26"],
-    ]) {
-      await page.goto(path);
+test("Agenda abre no dia local se o mês da URL é inválido", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-25T01:00:00Z"));
+  const calendar = page.waitForRequest("**/api/time/calendar?**");
+  await page.goto("/tempo/agenda?data=2026-13-01");
+  await expect(page.locator("#agenda-date")).toHaveValue("2026-10-24");
+  expect((await calendar).url()).toContain("from=2026-10-24&to=2026-10-25");
+});
+
+for (const [name, url] of [
+  ["agenda", "/tempo/agenda?data=2026-10-29"], ["ajustes", "/ajustes/google"],
+  ["hoje", "/hoje"], ["semana", "/semana?inicio=2026-10-26"],
+]) {
+  for (const reverse of [false, true]) {
+    test(`Falhas simultâneas mantêm a causa permanente em ${name} (${reverse ? "cota primeiro" : "cota por último"})`, async ({ page }, info) => {
+      await page.clock.setFixedTime(new Date("2026-10-29T12:30:00Z"));
+      const last = "2026-10-29T12:00:00Z";
+      const issues = [
+        { calendar_id: "a", name: "Principal", code: "invalid_request", last_success_at: last },
+        { calendar_id: "b", name: "Outra", code: "quota", last_success_at: last },
+      ];
+      if (reverse) issues.reverse();
+      const state = {
+        configured: true, connected: true, status: "atrasada", last_success_at: last,
+        last_error_code: issues[1].code, calendar_errors: issues, list_allowed: true, events: [],
+        calendars: issues.map(issue => ({ ...issue, timezone: "America/Sao_Paulo", selected: true, status: "atrasada" })),
+      };
+      await page.route("**/api/time/calendar?**", route => route.fulfill({ json: state }));
+      await page.route("**/api/time/calendar/status", route => route.fulfill({ json: state }));
+      for (const path of ["today", "weeks/*"]) {
+        await page.route(`**/api/rituals/${path}`, async route => {
+          const response = await route.fetch();
+          const body = await response.json();
+          await route.fulfill({ json: { ...body, calendar_connected: true,
+            calendar_status: state.status, calendar_last_success_at: last,
+            calendar_last_error_code: state.last_error_code, calendar_errors: issues } });
+        });
+      }
+      await page.goto(url);
       const notice = page.locator(".google__freshness");
       await expect(notice).toContainText("Isso é um defeito do TomorrowPath");
       await expect(notice).not.toContainText("tenta de novo sozinho");
@@ -41,8 +49,8 @@ for (const reverse of [false, true]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         if (!reverse) await notice.screenshot({ path: info.outputPath(`mixed-${name}-${theme}.png`) });
       }
-    }
-  });
+    });
+  }
 }
 
 test("Em dia, a data da leitura fica só em Ajustes; com atraso, ícone e texto ficam na mesma linha (N-2)", async ({ page }, info) => {

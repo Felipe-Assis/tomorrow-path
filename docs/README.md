@@ -1,5 +1,7 @@
 # Documentação do TomorrowPath
 
+A [auditoria de 12/12](reviews/2026-12-12-auditoria.md) registra as correções, as medições e os próximos experimentos nos três projetos. Para preparar uma revisão, consulte os [aprendizados](APRENDIZADOS.md) e o [catálogo compartilhado de personas](PERSONAS.md).
+
 A [revalidação de 19/11](reviews/2026-11-19-revalidacao.md) registra os testes de interface, a classificação de gastos e a integração dos três servidores. A [primeira auditoria](reviews/2026-11-19-integracao.md) contém a linha de base.
 
 O TomorrowPath é um app que já roda no PC do dono (uso local). Este diretório guarda a documentação:

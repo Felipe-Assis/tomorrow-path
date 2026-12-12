@@ -1,6 +1,7 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from app.db import get_conn, init_db
 from app.main import create_app
 from app.settings import Settings
+from core import clock
 
 
 @pytest.fixture
@@ -95,6 +97,52 @@ def test_states_revision_and_clear_optional_fields(task_client):
     assert (
         task_client.patch("/api/time/tasks/999", json={"expected_revision": 1}).status_code == 404
     )
+
+
+@pytest.mark.parametrize("state", ["aberta", "largada"])
+def test_undo_preserves_original_completion(task_client, monkeypatch, state):
+    now = datetime(2026, 11, 23, 2, 50, 0, 456789, tzinfo=UTC)
+    monkeypatch.setattr(clock, "now", lambda tz: now.astimezone(tz))
+    task = create(task_client)
+    route = f"/api/time/tasks/{task['id']}"
+    done = task_client.patch(route, json={"expected_revision": 1, "state": "feita"}).json()
+    assert done["done_at"] == "2026-11-23T02:50:00.456789Z"
+
+    now = datetime(2026, 11, 26, 14, tzinfo=UTC)
+    changed = task_client.patch(route, json={"expected_revision": 2, "state": state}).json()
+    assert changed["done_at"] is None
+    undo = {"state": "feita", "restore_done_at": "2026-11-22T23:50:00.456789-03:00"}
+    conflict = task_client.patch(route, json={"expected_revision": 2, **undo})
+    assert conflict.status_code == 409
+    restored = task_client.patch(route, json={"expected_revision": changed["revision"], **undo})
+    assert restored.status_code == 200
+    assert restored.json()["done_at"] == done["done_at"]
+    assert restored.json()["revision"] == changed["revision"] + 1
+
+
+def test_restore_requires_an_in_range_timestamp_and_a_transition_to_done(task_client, monkeypatch):
+    now = datetime(2026, 11, 23, 9, tzinfo=UTC)
+    monkeypatch.setattr(clock, "now", lambda tz: now.astimezone(tz))
+    task = create(task_client)
+    route = f"/api/time/tasks/{task['id']}"
+    now = datetime(2026, 11, 24, 9, tzinfo=UTC)
+    for state, timestamp in [
+        ("feita", "2026-11-22T09:00:00Z"),
+        ("feita", "2026-11-24T08:00:00Z"),
+        ("feita", "2026-11-23T09:00:00"),
+        ("largada", task["created_at"]),
+    ]:
+        response = task_client.patch(
+            route, json={"expected_revision": 1, "state": state, "restore_done_at": timestamp}
+        )
+        assert response.status_code == 422
+    done = task_client.patch(route, json={"expected_revision": 1, "state": "feita"}).json()
+    assert done["done_at"] == "2026-11-24T09:00:00Z"
+    rewrite = task_client.patch(
+        route,
+        json={"expected_revision": 2, "state": "feita", "restore_done_at": task["created_at"]},
+    )
+    assert rewrite.status_code == 422
 
 
 def test_list_filters_pagination_and_get_never_writes(task_client):

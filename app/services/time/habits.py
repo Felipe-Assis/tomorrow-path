@@ -11,6 +11,7 @@ from typing import Any
 
 from app.db import write_tx
 from app.errors import api_error
+from app.services.routine_ids import RoutineIdAllocator, routine_id_allocator
 from core import clock as wall_clock
 from core.time.habits import Pause, Segment, habit_strength
 
@@ -132,19 +133,27 @@ def _blank(value: Any) -> Any:
     return None if isinstance(value, str) and value == "" else value
 
 
-def insert_habit(con: sqlite3.Connection, data: dict[str, Any], today: date) -> int:
-    """Única inserção de hábito; quem chama abre a transação."""
+def insert_habit(
+    con: sqlite3.Connection,
+    data: dict[str, Any],
+    today: date,
+    *,
+    allocate_id: RoutineIdAllocator | None = None,
+) -> int:
+    """Insere na transação de escrita usando o próximo ID, calculado uma vez por lote."""
     start = data.get("start_date") or today
     if start < today:
         raise api_error(422, "before_today", "O hábito começa hoje ou numa data futura.")
     n, d = data["frequency_n"], data["frequency_days"]
     segments = [{"start": start.isoformat(), "n": n, "d": d}]
     stamp = now_utc()
-    cursor = con.execute(
-        "INSERT INTO habit(name, trigger, minimum, frequency_n, frequency_days, period_anchor,"
+    habit_id = (allocate_id or routine_id_allocator(con))("habit")
+    con.execute(
+        "INSERT INTO habit(id, name, trigger, minimum, frequency_n, frequency_days, period_anchor,"
         " frequency_segments, target, unit, start_date, auto_rule, created_at, updated_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
+            habit_id,
             data["name"],
             _blank(data.get("trigger")),
             _blank(data.get("minimum")),
@@ -160,8 +169,7 @@ def insert_habit(con: sqlite3.Connection, data: dict[str, Any], today: date) -> 
             stamp,
         ),
     )
-    assert cursor.lastrowid is not None
-    return cursor.lastrowid
+    return habit_id
 
 
 def create_habit(con: sqlite3.Connection, data: dict[str, Any], today: date) -> dict[str, Any]:

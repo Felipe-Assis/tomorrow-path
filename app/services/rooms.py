@@ -142,31 +142,38 @@ async def refresh_summary(
         ):
             return cached
         key = (room, str(reader_id) if reader_id is not None else "", year)
+        # Mantém as reservas distintas mesmo se o relógio repetir ou recuar.
+        if cached.last_attempt_at is not None and attempted_at <= cached.last_attempt_at:
+            attempted_at = cached.last_attempt_at + timedelta(microseconds=1)
+        reservation = attempted_at.isoformat()
         con.execute(
             "INSERT INTO room_summary_cache(room,reader_key,year,last_attempt_at) VALUES (?,?,?,?) "
             "ON CONFLICT(room,reader_key,year) DO UPDATE "
             "SET last_attempt_at=excluded.last_attempt_at",
-            (*key, attempted_at.isoformat()),
+            (*key, reservation),
         )
     result = await fetch_summary(client, room, year=year, reader_id=reader_id or 1, now=now)
     with write_tx(con):
         if result.payload is not None:
-            con.execute(
+            updated = con.execute(
                 "UPDATE room_summary_cache SET schema_version=?,generated_at=?,fetched_at=?,"
-                "payload=?,last_error_code=NULL WHERE room=? AND reader_key=? AND year=?",
+                "payload=?,last_error_code=NULL "
+                "WHERE room=? AND reader_key=? AND year=? AND last_attempt_at=?",
                 (
                     result.payload.schema_version,
                     result.payload.generated_at,
                     now().isoformat(),
                     result.payload.model_dump_json(exclude_unset=True),
                     *key,
+                    reservation,
                 ),
             )
-            room_progress.observe_summary(con, *key, result.payload)
+            if updated.rowcount == 1:
+                room_progress.observe_summary(con, *key, result.payload)
         else:
             con.execute(
                 "UPDATE room_summary_cache SET last_error_code=? "
-                "WHERE room=? AND reader_key=? AND year=?",
-                (result.error_code, *key),
+                "WHERE room=? AND reader_key=? AND year=? AND last_attempt_at=?",
+                (result.error_code, *key, reservation),
             )
     return cached_summary(con, room, year, now=now(), reader_id=reader_id)

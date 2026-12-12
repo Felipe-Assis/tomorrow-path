@@ -132,7 +132,9 @@ function GoalDetailView({ id }: { id: number }) {
     .filter((item) => item.source === data.progress_source && item.value !== null)
     .map((item) => ({ at: civilToday(new Date(item.observed_at)), value: Number(item.value) }));
   const reserve = settings.data?.reserve_goal_id === data.id;
-  const now = summary.data?.payload?.now[0];
+  const roomLink = data.links.find(link => link.kind === "resumo_sala" && link.role === "progresso");
+  const now = room !== "reading-room" || roomLink?.room_reader === String(summary.data?.reader_id)
+    ? summary.data?.payload?.now[0] : undefined;
   const habitLinks = data.links.filter((link) => link.kind === "habito");
   const startYear = Number(data.start_date.slice(0, 4));
   const countable = roomSource(data.unit);

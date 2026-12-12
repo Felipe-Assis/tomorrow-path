@@ -10,7 +10,8 @@ export interface RoomView {
   name: string;
   /** Aberta pela sondagem; null quando ainda não houve consulta. */
   open: boolean | null;
-  now: string | null;
+  /** null indica um resumo vazio confirmado. Sem confirmação, a atividade é desconhecida. */
+  now: string | null | undefined;
 }
 
 export function roomsHeadline(rooms: RoomView[]): string {
@@ -19,6 +20,8 @@ export function roomsHeadline(rooms: RoomView[]): string {
   if (reading && gaming) return `Você está lendo ${reading} e jogando ${gaming}.`;
   if (reading) return `Você está lendo ${reading}.`;
   if (gaming) return `Você está jogando ${gaming}.`;
+  if (reading === undefined && gaming === undefined) return "Resumo das salas indisponível.";
+  if (reading === undefined || gaming === undefined) return "Resumo de uma sala indisponível.";
   return "Nada em andamento nas salas.";
 }
 
