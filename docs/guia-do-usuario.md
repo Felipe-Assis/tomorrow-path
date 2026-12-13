@@ -274,7 +274,7 @@ transferência sem a sua confirmação.
 
 ## Dinheiro
 
-O dinheiro fica na barra lateral, em Dinheiro, com sete telas: as seis abaixo e Investimentos, que tem seção
+O dinheiro fica na barra lateral, em Dinheiro, com oito telas: as sete abaixo e Investimentos, que tem seção
 própria neste guia. A tela Importar, dos investimentos, abre por outros caminhos.
 
 - **Contas.** Conta corrente, cartão e carteira, com o saldo e a data dele. O cartão mostra "fecha dia 24 ·
@@ -291,6 +291,9 @@ própria neste guia. A tela Importar, dos investimentos, abre por outros caminho
   deixa de valer e a próxima importação pergunta de novo. O app não anula um lançamento de mês fechado, de fatura
   conciliada ou ligado a parcela, transferência, estorno, IOF ou conta fixa, nem quando o banco deu um identificador
   para cada um, e diz o motivo. Contas diferentes não são comparadas, nem arquivos seguidos sem dias em comum.
+- **O que se repete.** Quanto volta todo mês, pelos últimos 12 meses completos: valor fixo (a última cobrança),
+  hábito e gasto espalhado por categoria (a média por mês). Abra uma linha para ver os meses e ir aos lançamentos de cada um.
+  O que parou aparece marcado e fora da soma. Só entram lançamentos revisados, sem parcelas.
 - **Categorias.** Saídas e Entradas, com dois níveis (filha sob a mãe).
 - **Regras.** Uma regra põe a categoria nos lançamentos que se repetem ("Sempre que a descrição tiver "UBER",
   usar Transporte."). Vale a primeira regra que combina, na ordem de prioridade, e nunca muda uma categoria

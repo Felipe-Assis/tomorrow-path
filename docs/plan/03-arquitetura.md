@@ -381,6 +381,7 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /money/invoices/{id}` | Itens, parcelas, estornos e pagamentos — F-14. |
 | `POST /money/invoices` | Cadastro manual excepcional ou preparação do primeiro arquivo — F-14. |
 | `PATCH /money/invoices/{id}` | Corrige datas/total e confirma conciliação — F-14, F-17. A tela é `/dinheiro/faturas/:id` (F-1). |
+| `GET /money/recurring-spend` | O que se repete: valor por mês, média, total e valores mensais por estabelecimento ou categoria, só leitura. A tela é `/dinheiro/recorrentes`. |
 | `GET /money/installments?from=&to=` | Compromissos com fonte/qualidade por mês — F-18. |
 | `PATCH /money/installment-purchases/{id}` | Confirma identidade, total ou cancelamento; revalida previsões — F-14. |
 | `GET /money/transfer-suggestions` | Candidatos próprios/fatura sem casamento automático, com as duas pontas — F-15. |
@@ -508,7 +509,7 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 | `/ano/:year` | Almanaque do Ano (F-43, V-3): Meses, Dias, Dinheiro e Prateleira. `/ano` abre o ano atual. |
 | `/diario` | Diário do mês, dia a dia (rodada de 09/11). Fora do `/m` (decisão 77). |
 | `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
-| `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/transferencias`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites` | Operações que alimentam Mês. `/dinheiro` abre `/dinheiro/contas` (decisão 74). |
+| `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/transferencias`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites`, `/dinheiro/recorrentes` | Operações que alimentam Mês. `/dinheiro` abre `/dinheiro/contas` (decisão 74). |
 | `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. `/tempo/agenda` mostra a agenda do Google guardada (2.1); `/tempo` abre `/tempo/agenda` (decisão 74). |
 | `/metas`, `/metas/:id`, `/metas/areas`, `/listas/:id` | Metas, custos, listas finitas e marcos. |
 | `/salas` | Links desde a fase 1; resumo na fase 3; listas nativas também acessíveis aqui. |
