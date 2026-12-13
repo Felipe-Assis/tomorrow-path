@@ -3,10 +3,11 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { currentMonth } from "../../../app/month";
 import { Icon, type IconName } from "../../../app/Icons";
+import { categoryIcon } from "../../../app/categoryIcons";
 import ActionLink from "../../../components/ActionLink";
 import EmptyState from "../../../components/EmptyState";
 import PageHeader from "../../../components/PageHeader";
-import { categoryIcon, categorySlug } from "../../Mes/model";
+import { categorySlug } from "../../Mes/model";
 import { billName } from "../../Mes/Calendario/recurring";
 import { useRecurringSpend } from "../api";
 import { ledgerSearch, money, plural } from "../model";
@@ -55,7 +56,7 @@ function Line({ line, months }: { line: SpendLine; months: string[] }) {
   return <li>
     <details className="repeat" data-cat={slug}>
       <summary>
-        <span className="repeat__icon"><Icon name={categoryIcon(slug)} /></span>
+        <span className="repeat__icon"><Icon name={categoryIcon(line.category_name)} /></span>
         <span className="repeat__main">
           <span className="money-list__name">{lineName(line)}</span>
           <span className="money-note tabular-nums">{[line.name !== null && category, line.group !== "fixo" && `total ${money(line.total_cents)}`].filter(Boolean).join(" · ")}</span>

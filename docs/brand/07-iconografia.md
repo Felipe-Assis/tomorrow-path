@@ -1,6 +1,6 @@
 # 07 — Iconografia do TomorrowPath
 
-103 arquivos desenhados à mão: 100 conceitos e 3 variantes compactas, com grade de 24 × 24 e traço de 2 px (25 entraram na K4, §11; `clima-noite` na P3, §12).
+115 arquivos desenhados à mão: 112 conceitos e 3 variantes compactas, com grade de 24 × 24 e traço de 2 px (25 entraram na K4, §11; `clima-noite` na P3, §12; 12 categorias em 13/12, §13).
 O conjunto usa horizonte, folha, percurso e porta em arco, seguindo a identidade existente.
 Todos têm contorno monocromático, sem preenchimento nem cor fixa no SVG; categorias usam chips coloridos.
 O [catálogo](../../assets/icons/catalogo.html) compara 16, 20, 24 e 32 px no Dia e na Noite; a seção I2b inclui 12 e 14 px.
@@ -527,3 +527,13 @@ Noite, logo depois de Neblina.
 
 No ui-kit, o selo do céu vivo troca `i-clima-limpo` por `i-clima-noite` quando o sol está abaixo do
 horizonte e o clima é limpo; nublado, chuva e neblina mantêm o próprio ícone de dia e de noite.
+
+## 13. Categorias que faltavam
+
+**13/12/2026.** O Ano e o Diário mostram ícone ao lado de cada categoria. Entraram 12 desenhos da mesma
+família: `categoria-viagens`, `-roupas`, `-compras`, `-software`, `-internet`, `-eletronicos`, `-impostos`,
+`-taxas`, `-animais`, `-cuidados`, `-esportes` e `-identificar` (gasto sem categoria).
+
+A escolha do ícone pelo nome da categoria fica em `frontend/src/app/categoryIcons.ts`. Categoria criada pela
+pessoa é reconhecida por palavras do nome ("Farmácia" usa o de Saúde); sem palavra conhecida, vale a etiqueta.
+O nome sempre aparece escrito ao lado. Estes 12 ainda não estão no catálogo HTML.
