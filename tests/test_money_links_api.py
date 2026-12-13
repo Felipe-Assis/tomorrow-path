@@ -114,6 +114,7 @@ def test_card_payment_first_suggests_current_account(client, db_path, monkeypatc
             "reason": "pagamento_fatura",
             "out_leg": None,
             "in_leg": {k: incoming[k] for k in TransferLeg.model_fields},
+            "between_own_accounts": False,
             "ambiguous": False,
             "invoice_candidates": [],
         }

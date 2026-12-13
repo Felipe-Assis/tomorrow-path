@@ -43,10 +43,10 @@ from app.services.money import (
 )
 from app.services.money import rules as category_rules
 from app.services.money.invoices import open_months
+from core.imports.account_statement import NAMESPACES, detect
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
-from core.imports.inter_account import NAMESPACE as INTER_ACCOUNT
-from core.imports.inter_account import Choice, is_inter_account
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
+from core.imports.statement_groups import Choice
 from core.imports.tabular import fold
 from core.money.cents import card_competence_month, competence_month
 from core.money.types import ReviewState, Source, TransactionKind
@@ -158,8 +158,9 @@ def create_preview(
     tabular = fmt in (Source.csv, Source.xlsx)
     profile = None
     if tabular:
-        if profile_id is None and fmt == Source.csv and is_inter_account(content):
-            profile_id = account_statement.prepare(con, account_id, content)
+        layout = detect(content) if profile_id is None and fmt == Source.csv else None
+        if layout is not None:
+            profile_id = account_statement.prepare(con, account_id, content, layout)
         if profile_id is None:
             raise api_error(400, "perfil_obrigatorio", "Escolha um perfil de importação.")
         profile = profiles.get_profile(con, profile_id)
@@ -338,7 +339,7 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
     consumed: set[int] = set()
     # O extrato da conta traz o dia completo: reimportar conta a quantidade de linhas iguais, e o
     # parecido de outro dia é outro lançamento.
-    counted = document.namespace == INTER_ACCOUNT
+    counted = document.namespace in NAMESPACES
     seen_fitids: dict[str, str] = {}
     for number, row in enumerate(document.rows, start=1):
         key = content_key(account_id=account_id, row=row)

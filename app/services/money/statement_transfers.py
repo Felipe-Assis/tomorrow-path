@@ -29,41 +29,50 @@ from app.services.imports.profiles import statement_profile
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import create_invoice, month_date, open_months
 from app.services.money.transfers import _PAIRS, confirm, unlink
-from core.imports.inter_account import (
-    NAMESPACE,
-    UNDETAILED_INVOICE,
-    Group,
-    StatementConfig,
-    classify,
-    party_of,
-)
+from core.imports.account_statement import LAYOUTS, NAMESPACES_SQL, classify
+from core.imports.statement_groups import UNDETAILED_INVOICE, Group, StatementConfig, party_of
 from core.imports.tabular import fold
 
 TARGETS = {
     Group.propria: ["corrente", "carteira"],
     Group.investimento: ["investimento"],
+    Group.automatica: ["investimento"],
     Group.pix_credito: ["cartao"],
     Group.escolha: ["corrente", "carteira", "investimento"],
 }
 _FREE = (
-    "SELECT t.* FROM [transaction] t WHERE t.external_namespace = ? AND t.voided_at IS NULL"
+    f"SELECT t.* FROM [transaction] t WHERE t.external_namespace IN ({NAMESPACES_SQL})"
+    " AND t.voided_at IS NULL"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id"
     " OR in_transaction_id = t.id)"
 )
 
 
-def config_of(con: sqlite3.Connection) -> StatementConfig:
-    found = statement_profile(con)
-    return StatementConfig() if found is None else found[1]
+Configs = dict[str, StatementConfig]
+
+
+def configs_of(con: sqlite3.Connection) -> Configs:
+    """Por namespace, o que a pessoa confirmou para cada banco."""
+    result = {}
+    for layout in LAYOUTS.values():
+        found = statement_profile(con, layout)
+        result[layout.namespace] = found[1] if found else StatementConfig(layout=layout.key)
+    return result
+
+
+def _group(row: sqlite3.Row, configs: Configs) -> Group:
+    return classify(
+        row["description_original"], row["amount_cents"], configs[row["external_namespace"]]
+    )
 
 
 # Grupos
 
 
-def _reason(row: sqlite3.Row, config: StatementConfig, credits: set[tuple[str, int]]) -> Group:
+def _reason(row: sqlite3.Row, configs: Configs, credits: set[tuple[str, int]]) -> Group:
     """O motivo de uma ponta já gravada como transferência; a escolha pode ter mudado depois."""
-    group = classify(row["description_original"], row["amount_cents"], config)
-    if group in (Group.propria, Group.investimento, Group.pix_credito):
+    group = _group(row, configs)
+    if group in (Group.propria, Group.investimento, Group.automatica, Group.pix_credito):
         return group
     if (row["posted_on"], -row["amount_cents"]) in credits and row[
         "description_normalized"
@@ -73,24 +82,25 @@ def _reason(row: sqlite3.Row, config: StatementConfig, credits: set[tuple[str, i
 
 
 def _pending_legs(con: sqlite3.Connection) -> list[tuple[Group, sqlite3.Row]]:
-    config = config_of(con)
+    configs = configs_of(con)
+    # Transferência já revisada sem vínculo é Pix devolvido: não há outra conta a informar.
     rows = con.execute(
-        f"{_FREE} AND t.kind = 'transferencia' ORDER BY t.posted_on DESC, t.id", (NAMESPACE,)
+        f"{_FREE} AND t.kind = 'transferencia' AND t.review_state = 'pendente'"
+        " ORDER BY t.posted_on DESC, t.id"
     ).fetchall()
     credits = {
         (row["posted_on"], row["amount_cents"])
         for row in con.execute(
-            "SELECT posted_on, amount_cents, description_original FROM [transaction]"
-            " WHERE external_namespace = ? AND voided_at IS NULL AND kind = 'transferencia'"
-            " AND amount_cents > 0",
-            (NAMESPACE,),
+            "SELECT posted_on, amount_cents, description_original, external_namespace"
+            f" FROM [transaction] WHERE external_namespace IN ({NAMESPACES_SQL})"
+            " AND voided_at IS NULL AND kind = 'transferencia' AND amount_cents > 0"
         )
-        if classify(row["description_original"], row["amount_cents"], config) is Group.pix_credito
+        if _group(row, configs) is Group.pix_credito
     }
     return [
-        (_reason(row, config, credits), row)
+        (_reason(row, configs, credits), row)
         for row in rows
-        if classify(row["description_original"], row["amount_cents"], config) is not Group.fatura
+        if _group(row, configs) is not Group.fatura
     ]
 
 
@@ -99,8 +109,8 @@ def _pair_accounts(con: sqlite3.Connection) -> dict[int, list[int]]:
     for row in con.execute(
         f"SELECT o.id AS out_id, o.account_id AS out_account, i.id AS in_id,"
         f" i.account_id AS in_account {_PAIRS}"
-        " AND ? IN (o.external_namespace, i.external_namespace)",
-        (NAMESPACE,),
+        f" AND (o.external_namespace IN ({NAMESPACES_SQL})"
+        f" OR i.external_namespace IN ({NAMESPACES_SQL}))"
     ):
         found[row["out_id"]].append(row["in_account"])
         found[row["in_id"]].append(row["out_account"])
@@ -299,15 +309,14 @@ def _key(month: _Month) -> _MonthKey:
 
 
 def unlinked_payments(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    config = config_of(con)
+    configs = configs_of(con)
     return [
         row
         for row in con.execute(
             f"{_FREE} AND t.amount_cents < 0 AND t.kind IN ('despesa', 'transferencia')"
-            " ORDER BY t.posted_on DESC, t.id",
-            (NAMESPACE,),
+            " ORDER BY t.posted_on DESC, t.id"
         )
-        if classify(row["description_original"], row["amount_cents"], config) is Group.fatura
+        if _group(row, configs) is Group.fatura
     ]
 
 
@@ -419,8 +428,9 @@ def payments_left_without_detail(
         result += con.execute(
             "SELECT f.id, f.revision, f.in_transaction_id, t.competence_month FROM transfer f"
             " JOIN [transaction] t ON t.id = f.out_transaction_id"
-            " WHERE f.invoice_id = ? AND t.external_namespace = ? ORDER BY f.id",
-            (invoice_id, NAMESPACE),
+            f" WHERE f.invoice_id = ? AND t.external_namespace IN ({NAMESPACES_SQL})"
+            " ORDER BY f.id",
+            (invoice_id,),
         ).fetchall()
     return result
 

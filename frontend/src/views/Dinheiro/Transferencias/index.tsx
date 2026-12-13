@@ -118,7 +118,7 @@ export default function Transferencias() {
           <p className="money-note">Transferência entre contas suas não entra nas entradas nem nas saídas do mês.</p>
           {/* O lote é a ação principal da tela quando aparece; cada linha fica com a secundária. */}
           {sure.length > 1 && <div className="transfer-batch">
-            <p>{sure.length} pares com o mesmo valor, entre contas suas e com até 1 dia de diferença, somando {money(batchTotal(sure))}.</p>
+            <p>{sure.length} pares com o mesmo valor, entre contas suas e com até {sure.some((item) => item.between_own_accounts) ? "3 dias" : "1 dia"} de diferença, somando {money(batchTotal(sure))}.</p>
             <Button variant="primary" aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null) setBatch(sure); }}>{`Confirmar os ${sure.length} pares de uma vez`}</Button>
           </div>}
           {items.length ? <ul className="money-list transfer-list">{items.map((item) => {

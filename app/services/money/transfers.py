@@ -17,7 +17,7 @@ from app.models.money_links import (
 )
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
-from core.imports.inter_account import NAMESPACE as STATEMENT
+from core.imports.account_statement import NAMESPACES, NAMESPACES_SQL
 
 
 def recognized_reason(description: str) -> str | None:
@@ -35,6 +35,14 @@ def recognized_reason(description: str) -> str | None:
     return None
 
 
+# Aplicação automática do saldo e Pix devolvido não têm par em outra conta.
+_STATEMENT_LEG = (
+    " AND NOT ({leg}.external_namespace IS NOT NULL"
+    f" AND {{leg}}.external_namespace IN ({NAMESPACES_SQL})"
+    " AND ({leg}.description_normalized LIKE 'BB RENDE F%'"
+    " OR ({leg}.kind = 'transferencia' AND {leg}.review_state = 'revisado')))"
+)
+
 # Saída numa conta e entrada de mesmo valor em outra, com até 3 dias, nenhuma já numa transferência.
 _PAIRS = (
     " FROM [transaction] o JOIN [transaction] i ON i.amount_cents = -o.amount_cents"
@@ -45,8 +53,16 @@ _PAIRS = (
     " AND o.iof_of_id IS NULL AND i.iof_of_id IS NULL"
     " AND i.kind <> 'estorno'"
     # O crédito do Pix no crédito tem o valor da compra do cartão, mas a compra segue como gasto.
-    f" AND NOT (i.external_namespace IS '{STATEMENT}'"
+    f" AND NOT (i.external_namespace IN ({NAMESPACES_SQL})"
     " AND i.description_normalized LIKE 'CR%DITO LIBERADO:%')"
+    f"{_STATEMENT_LEG.format(leg='o')}{_STATEMENT_LEG.format(leg='i')}"
+    # Os dois extratos dizem com quem foi o Pix: se um lado tem outro nome, ou não é Pix, o valor
+    # igual é coincidência. Só o nome em branco deixa a dúvida para a pessoa.
+    f" AND (o.external_namespace IS NULL OR o.external_namespace NOT IN ({NAMESPACES_SQL})"
+    f" OR i.external_namespace IS NULL OR i.external_namespace NOT IN ({NAMESPACES_SQL})"
+    " OR (o.description_normalized LIKE 'PIX%' AND i.description_normalized LIKE 'PIX%'"
+    " AND (o.kind = 'transferencia' OR instr(o.description_original, ': ') = 0)"
+    " AND (i.kind = 'transferencia' OR instr(i.description_original, ': ') = 0)))"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id IN(o.id, i.id)"
     " OR in_transaction_id IN(o.id, i.id))"
 )
@@ -56,7 +72,7 @@ _RECOGNIZED = (
     " JOIN account a ON a.id = t.account_id WHERE t.kind = 'transferencia'"
     " AND t.review_state = 'pendente' AND t.voided_at IS NULL"
     # As do extrato da conta são centenas e se confirmam por grupo (statement_transfers).
-    f" AND t.external_namespace IS NOT '{STATEMENT}'"
+    f" AND (t.external_namespace IS NULL OR t.external_namespace NOT IN ({NAMESPACES_SQL}))"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id OR"
     " in_transaction_id = t.id)"
 )
@@ -104,7 +120,10 @@ def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[Transf
     for row in con.execute(
         "SELECT o.account_id AS from_account_id, i.account_id AS to_account_id,"
         " -o.amount_cents AS amount_cents, o.id AS out_transaction_id,"
-        f" i.id AS in_transaction_id {_PAIRS} ORDER BY o.id, i.id LIMIT ?",
+        " i.id AS in_transaction_id,"
+        f" (o.external_namespace IN ({NAMESPACES_SQL}) AND o.kind = 'transferencia'"
+        f" AND i.external_namespace IN ({NAMESPACES_SQL}) AND i.kind = 'transferencia')"
+        f" IS TRUE AS between_own_accounts {_PAIRS} ORDER BY o.id, i.id LIMIT ?",
         (stop,),
     ):
         # Dinheiro que sai da corrente e entra no cartão paga uma fatura: a tela pede a fatura.
@@ -341,7 +360,7 @@ def unlink(con: sqlite3.Connection, transfer_id: int, expected_revision: int) ->
     open_months(con, {t["competence_month"] for t in legs})
     con.execute("DELETE FROM transfer WHERE id = ?", (transfer_id,))
     for leg in legs:
-        if leg["external_namespace"] == STATEMENT and _as_imported(con, leg):
+        if leg["external_namespace"] in NAMESPACES and _as_imported(con, leg):
             continue
         con.execute(
             "UPDATE [transaction] SET kind = ?, review_state = 'pendente', revision = revision + 1,"

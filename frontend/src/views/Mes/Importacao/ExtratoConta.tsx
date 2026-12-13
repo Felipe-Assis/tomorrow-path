@@ -1,4 +1,4 @@
-// Prévia do extrato da conta do Inter: milhares de linhas viram grupos com quantidade e soma. O nome do
+// Prévia do extrato da conta (Inter e Banco do Brasil): milhares de linhas viram grupos com quantidade e soma. O nome do
 // titular e a escolha por contraparte refazem os grupos no backend e valem para os próximos arquivos.
 import { useState, type FormEvent } from "react";
 import { Icon } from "../../../app/Icons";

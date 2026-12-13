@@ -1,4 +1,4 @@
-# Extrato da conta do Inter (CSV)
+# Extrato da conta do Inter e do Banco do Brasil (CSV)
 
 Objetivo: importar o extrato da conta corrente sem mapear colunas e sem contar dinheiro duas vezes.
 A leitura e a classificação são determinísticas. O que as regras não reconhecem fica pendente, e a
@@ -55,6 +55,33 @@ nenhum nome de seguradora ou banco fica no código.
 
 Rendimentos e operações da B3 podem existir também no módulo de investimentos. Verificar se alguma tela
 soma os dois; se somar, a conta não pode contar de novo.
+
+## Banco do Brasil
+Um arquivo por mês, em cp1252, com vírgula e todos os campos entre aspas:
+`"Data","Lançamento","Detalhes","N° documento","Valor","Tipo Lançamento"`. Do mais antigo para o mais
+novo. `Saldo Anterior`, `Saldo do dia` e `S A L D O` conferem o arquivo e não são lançamentos: saldo
+anterior mais movimentos tem de dar o saldo final. Se não der, o app recusa e usa os saldos do dia para
+dizer entre quais linhas. "Detalhes" perde data, hora e CNPJ; a descrição fica `Pix - Enviado: Nome`.
+
+| Lançamento | Vira |
+|---|---|
+| Pix enviado, agendado ou recebido com o nome do titular | transferência entre contas próprias |
+| BB Rende Fácil | transferência, aplicação automática; um grupo só, confirmado de uma vez |
+| Pix rejeitado, envio devolvido, recebimento devolvido | anula o Pix de mesmo valor até 3 dias antes; os dois lados saem do mês já resolvidos |
+| Devolução sem par único | fica para revisar; a que entra diminui o gasto, nunca vira renda |
+| Pagamento de fatura ou cartão | mesma regra do Inter |
+| Tarifa, juros, imposto, IOF | despesa; taxa ou IOF |
+| Outro Pix, pagamento, boleto, débito automático, compra | despesa ou receita |
+| Lançamento desconhecido | pelo sinal, pendente |
+
+O banco corta o nome em 25 caracteres. O nome do titular é comparado pelo começo só quando o campo
+chegou a esse tamanho; abaixo disso, tem de ser igual. Dois nomes com os mesmos 25 caracteres iniciais
+não se distinguem. O nome já confirmado no extrato do outro banco é reaproveitado.
+
+## Pix entre os dois bancos
+Saída em um extrato e entrada no outro, com o mesmo valor e até 3 dias, é uma transferência só. O par
+exige que os dois lados sejam Pix com o nome do titular; nome em branco fica como sugestão avulsa.
+Transferências confirma de uma vez os pares únicos. Valor com mais de um par possível fica para revisão.
 
 ## Limites
 - Só lançamento revisado entra nos totais. Transferência só é confirmada com a conta da outra ponta;

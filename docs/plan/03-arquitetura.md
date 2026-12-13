@@ -288,10 +288,10 @@ lançamento. A exceção é a fatura em PDF: a parcela se junta sozinha à compr
 fatura PDF quando conta, data da compra, descrição e total de parcelas são iguais e o valor só
 difere no arredondamento.
 
-Extrato da conta do Inter (13/12/2026): `core/imports/inter_account.py` lê, confere o saldo e
-classifica; o lote, a prévia e o desfazer são os de sempre. O nome do titular e as escolhas por
-contraparte ficam no `mapping_json` de um `import_profile` com `layout: inter_conta`, sem coluna
-nova. O grupo não é gravado: sai do texto da descrição, na prévia e em Transferências. Pagamento de
+Extrato da conta do Inter e do Banco do Brasil (13/12/2026): `core/imports/inter_account.py` e
+`bb_account.py` leem e conferem o saldo; `core/imports/account_statement.py` classifica; o lote, a prévia e o desfazer são os de sempre. O nome do titular e as escolhas por
+contraparte ficam no `mapping_json` de um `import_profile` com `layout: inter_conta` ou
+`bb_conta`, sem coluna nova. O grupo não é gravado: sai do texto da descrição, na prévia e em Transferências. Pagamento de
 fatura sem as compras do cartão no app é despesa "Fatura sem detalhe"; com elas, transferência
 (`app/services/money/statement_transfers.py`). Contrato em
 `docs/superpowers/specs/2026-12-12-extrato-conta-inter.md`.

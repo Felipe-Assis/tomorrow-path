@@ -6,20 +6,22 @@ import type { InvoicePayment, TransferGroup } from "./statementTransfers";
 import type { Suggestion, Transfer } from "./model";
 
 const PAGE = 100;
+// Dois anos de Pix entre bancos passam de 100 pares: o lote precisa ver todos de uma vez.
+const SUGGESTIONS = 500;
 
-function usePages<T>(key: string, path: string) {
+function usePages<T>(key: string, path: string, size = PAGE) {
   return useInfiniteQuery({
     queryKey: ["money", key],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => request<T[]>(`${path}?limit=${PAGE}&offset=${pageParam}`),
+    queryFn: ({ pageParam }) => request<T[]>(`${path}?limit=${size}&offset=${pageParam}`),
     // As rotas devolvem lista sem total: página cheia indica que pode haver mais.
-    getNextPageParam: (last, all) => (last.length === PAGE ? all.length * PAGE : undefined),
+    getNextPageParam: (last, all) => (last.length === size ? all.length * size : undefined),
     select: (data) => data.pages.flat(),
     retry: false,
   });
 }
 
-export const useSuggestions = () => usePages<Suggestion>("transfer-suggestions", "/api/money/transfer-suggestions");
+export const useSuggestions = () => usePages<Suggestion>("transfer-suggestions", "/api/money/transfer-suggestions", SUGGESTIONS);
 export const useTransfers = () => usePages<Transfer>("transfers", "/api/money/transfers");
 
 /** Lançamentos lê só a primeira página das sugestões para avisar quais podem ser transferência. */

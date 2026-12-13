@@ -1,4 +1,4 @@
-"""Política do extrato da conta do Inter no lote: perfil, grupos da prévia e fatura sem detalhe."""
+"""Política dos extratos de conta no lote: perfil, grupos da prévia e fatura sem detalhe."""
 
 import sqlite3
 from collections import defaultdict
@@ -12,20 +12,24 @@ from app.services.imports.readers import ReaderError, read_tabular
 from app.services.money import fetch_one, now_iso, statement_transfers
 from app.services.money.categories import create_category
 from app.services.money.statement_transfers import as_payment, match_payments
-from core.imports.inter_account import (
-    FINGERPRINT,
-    NAMESPACE,
+from core.imports.account_statement import (
+    LAYOUTS,
+    NAMESPACES,
+    Layout,
+    classify_rows,
+    statement_config,
+)
+from core.imports.normalized import NormalizedRow
+from core.imports.statement_groups import (
     TRANSFERS,
     UNDETAILED_INVOICE,
     Choice,
     Group,
     StatementConfig,
-    classify_rows,
     key_of,
     party_of,
     split_text,
 )
-from core.imports.normalized import NormalizedRow
 from core.money.types import CategoryType
 
 REFUSED = {
@@ -37,20 +41,20 @@ REFUSED = {
 
 
 def is_statement(batch: sqlite3.Row) -> bool:
-    return bool(batch["namespace"] == NAMESPACE)
+    return bool(batch["namespace"] in NAMESPACES)
 
 
-def check(content: bytes) -> None:
+def check(content: bytes, layout: Layout) -> None:
     """Recusa dizendo a linha: o código de um lote que falhou não teria onde guardá-la."""
     try:
-        read_tabular(content, StatementConfig().model_dump(mode="json"))
+        read_tabular(content, StatementConfig(layout=layout.key).model_dump(mode="json"))
     except ReaderError as error:
         message = REFUSED.get(error.code, "Não foi possível ler este extrato.")
         text = message.format(*error.line_numbers, "?", "?")
         raise api_error(422, error.code, f"{text} Nada foi gravado.") from None
 
 
-def prepare(con: sqlite3.Connection, account_id: int, content: bytes) -> int:
+def prepare(con: sqlite3.Connection, account_id: int, content: bytes, layout: Layout) -> int:
     """Confere conta e arquivo antes do lote e devolve o perfil, criado no primeiro uso."""
     if not fetch_one(
         con,
@@ -61,15 +65,19 @@ def prepare(con: sqlite3.Connection, account_id: int, content: bytes) -> int:
         raise api_error(
             422, "statement_account", "Escolha uma conta corrente em reais para este extrato."
         )
-    check(content)
-    found = profiles.statement_profile(con)
+    check(content, layout)
+    found = profiles.statement_profile(con, layout)
     if found is not None:
         return found[0].id
+    # O titular é a mesma pessoa em todos os bancos: o nome já confirmado em outro extrato serve.
+    others = [profiles.statement_profile(con, other) for other in LAYOUTS.values()]
+    holder = next((item[1].holder_name for item in others if item and item[1].holder_name), None)
+    config = StatementConfig(layout=layout.key, holder_name=holder)
     now = now_iso()
     cursor = con.execute(
         "INSERT INTO import_profile(name, header_fingerprint, mapping_json, origin, created_at,"
-        " updated_at) VALUES ('Extrato da conta Inter', ?, ?, 'manual', ?, ?)",
-        (FINGERPRINT, StatementConfig().model_dump_json(), now, now),
+        " updated_at) VALUES (?, ?, ?, 'manual', ?, ?)",
+        (layout.profile_name, layout.fingerprint, config.model_dump_json(), now, now),
     )
     assert cursor.lastrowid is not None
     return cursor.lastrowid
@@ -83,17 +91,15 @@ def configure(
     choices: dict[str, Choice | None],
 ) -> None:
     """Grava no perfil o que a pessoa confirmou e leva este lote à revisão nova dele."""
-    found = profiles.statement_profile(con)
-    if found is None or found[0].id != batch["profile_id"]:
-        raise api_error(409, "preview_stale", "O perfil mudou; gere a prévia de novo.")
-    profile, config = found
+    profile = profiles.get_profile(con, batch["profile_id"])
+    config = _config(con, batch)
     merged = dict(config.choices)
     for party, choice in choices.items():
         if choice is None:
             merged.pop(key_of(party), None)
         else:
             merged[key_of(party)] = choice
-    updated = StatementConfig(holder_name=holder_name, choices=merged)
+    updated = config.model_copy(update={"holder_name": holder_name, "choices": merged})
     revision = profile.revision
     if updated != config:
         revision += 1
@@ -145,15 +151,19 @@ def before_commit(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
 
 
 def after_commit(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
-    """No modo histórico, o que a tabela não reconhece fica para revisar mesmo com categoria."""
-    if not batch["historical"]:
-        return
+    """Pix devolvido já está resolvido. O que a tabela não reconhece fica para revisar, mesmo com
+    categoria no modo histórico."""
+    states = {
+        Group.devolvido: "revisado",
+        Group.desconhecido: "pendente",
+        Group.devolucao: "pendente",
+    }
     con.executemany(
-        "UPDATE [transaction] SET review_state='pendente' WHERE id=?",
+        "UPDATE [transaction] SET review_state=? WHERE id=?",
         [
-            (row["transaction_id"],)
+            (states[group], row["transaction_id"])
             for row, _, group in _classified(con, batch)
-            if group is Group.desconhecido and row["effect"] == "criar"
+            if group in states and row["effect"] == "criar"
         ],
     )
 
@@ -206,8 +216,9 @@ def describe(con: sqlite3.Connection, batch: sqlite3.Row) -> AccountStatementOut
 
 
 def _config(con: sqlite3.Connection, batch: sqlite3.Row) -> StatementConfig:
-    found = profiles.statement_profile(con)
-    return found[1] if found and found[0].id == batch["profile_id"] else StatementConfig()
+    config = statement_config(profiles.get_profile(con, batch["profile_id"]).mapping)
+    assert config is not None
+    return config
 
 
 def _classified(

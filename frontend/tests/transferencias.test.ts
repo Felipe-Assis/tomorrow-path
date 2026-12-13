@@ -14,7 +14,7 @@ function suggestion(extra: Partial<Suggestion> = {}): Suggestion {
   return {
     from_account_id: 2, to_account_id: 3, amount_cents: 50000, out_transaction_id: 21, in_transaction_id: 22, reason: "par",
     out_leg: leg(21, { account_id: 2, amount_cents: -50000, revision: 2 }), in_leg: leg(22, { account_id: 3, amount_cents: 50000, revision: 5 }),
-    ambiguous: false, invoice_candidates: [],
+    ambiguous: false, between_own_accounts: false, invoice_candidates: [],
     ...extra,
   };
 }
@@ -22,6 +22,13 @@ function suggestion(extra: Partial<Suggestion> = {}): Suggestion {
 function invoice(id: number, extra: Partial<Invoice> = {}): Invoice {
   return { id, competence_month: "2026-10", due_on: "2026-11-01", informed_total_cents: 431280, ...extra };
 }
+
+it("aceita três dias no lote só quando os dois extratos trazem o titular", () => {
+  const late = { out_leg: leg(21, { account_id: 2, posted_on: "2026-10-20" }), in_leg: leg(22, { account_id: 3, amount_cents: 50000, posted_on: "2026-10-23" }) };
+  expect(highConfidence([suggestion(late)], accounts)).toHaveLength(0);
+  expect(highConfidence([suggestion({ ...late, between_own_accounts: true })], accounts)).toHaveLength(1);
+  expect(highConfidence([suggestion({ ...late, between_own_accounts: true, ambiguous: true })], accounts)).toHaveLength(0);
+});
 
 describe("transferências", () => {
   it("o pedido leva as revisões lidas das duas pontas e confirma como própria", () => {

@@ -674,3 +674,71 @@ test("Extrato da conta Inter: grupos na prévia, escolha, lote de transferência
     await expect(item).toContainText("Desfeita", { timeout: 30_000 });
   });
 });
+
+test("Extrato do Banco do Brasil: Rende Fácil num grupo e Pix para o Inter confirmado em lote", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await exclusive(async () => {
+    const { month } = monthOf(info);
+    const [year, mm] = month.split("-");
+    const tag = tagOf(info);
+    // Mais de 25 caracteres: o banco corta o nome, e a tela recebe o nome inteiro.
+    const holder = `Fulano ${tag} de Teste Sobrenome Ficticio`;
+    const cents = (value: number) => `${value < 0 ? "-" : ""}${Math.floor(Math.abs(value) / 100).toLocaleString("pt-BR")},${String(Math.abs(value) % 100).padStart(2, "0")}`;
+    const days = ["05", "09", "13"];
+    const value = (index: number) => (info.project.name === "celular" ? 71100 : 82200) + index;
+    let balance = 900000;
+    const bb = ["\"Data\",\"Lançamento\",\"Detalhes\",\"N° documento\",\"Valor\",\"Tipo Lançamento\"", `"01/${mm}/${year}","Saldo Anterior","","","${cents(balance)}",""`];
+    days.forEach((day, index) => {
+      bb.push(`"${day}/${mm}/${year}","BB Rende Fácil","Rende Facil","1","${cents(value(index))}","Entrada"`);
+      bb.push(`"${day}/${mm}/${year}","Pix - Enviado","${day}/${mm} 07:51 ${holder.slice(0, 25)}","2","${cents(-value(index))}","Saída"`);
+    });
+    bb.push(`"28/${mm}/${year}","S A L D O","","","${cents(balance)}",""`);
+    const inter: string[] = [];
+    balance = 900000;
+    [...days].reverse().forEach((day, position) => {
+      const amount = value(days.length - 1 - position);
+      // Cai na outra conta três dias depois: o lote ainda cobre.
+      inter.push(`${String(Number(day) + 3).padStart(2, "0")}/${mm}/${year};Pix recebido;${holder};${cents(amount)};${cents(balance)}`);
+      balance -= amount;
+    });
+    await created(page, "/api/money/accounts", { name: `Inter ${tag}`, kind: "corrente", opening_date: "2024-01-01" });
+    await created(page, "/api/money/accounts", { name: `Banco do Brasil ${tag}`, kind: "corrente", opening_date: "2024-01-01" });
+    const summary = page.getByRole("region", { name: "O que há no extrato" });
+    const send = async (account: string, name: string, buffer: Buffer) => {
+      await page.goto(`/mes/${month}/importacao`);
+      const form = page.locator("form.bank-import");
+      await form.getByLabel("Conta", { exact: true }).selectOption({ label: account });
+      await form.getByLabel("Arquivo do banco").setInputFiles({ name, mimeType: "text/csv", buffer });
+      await form.getByRole("button", { name: "Ver a prévia" }).click();
+      await expect(summary).toBeVisible({ timeout: 30_000 });
+      await summary.getByLabel("Seu nome completo, como no extrato").fill(holder);
+      await summary.getByRole("button", { name: "Salvar nome" }).click();
+      await expect(summary.locator("#statement-status")).toBeFocused({ timeout: 30_000 });
+      await expect(summary.locator("details", { hasText: "Pix entre suas contas" })).toContainText("3 lançamentos");
+    };
+    const head = [" Extrato Conta Corrente ", "Conta ;000000000", `Período ;01/${mm}/${year} a 28/${mm}/${year}`, `Saldo ;${cents(900000)}`, "", "Data Lançamento;Histórico;Descrição;Valor;Saldo"];
+    await send(`Inter ${tag}`, `inter-bb-${tag}.csv`, Buffer.from([...head, ...inter].join("\r\n"), "utf8"));
+    await page.getByRole("button", { name: "Importar 3 lançamentos" }).click();
+    await expect(page.locator("h1")).toContainText("3 lançamentos importados");
+    await send(`Banco do Brasil ${tag}`, `bb-${tag}.csv`, Buffer.from(bb.join("\r\n"), "latin1"));
+    await expect(summary.locator("details", { hasText: "BB Rende Fácil" })).toContainText("3 lançamentos");
+    await expect(summary.getByRole("heading", { name: "Entram no mês" })).toHaveCount(0);
+    await noHorizontalScroll(page);
+    await page.getByRole("button", { name: "Importar 6 lançamentos" }).click();
+    // O banco guarda o que outros casos deixaram: a tela recebe só o que é destas duas contas.
+    const accounts = await (await page.request.get("/api/money/accounts")).json() as { id: number; name: string }[];
+    const mine = accounts.filter((item) => item.name.endsWith(` ${tag}`)).map((item) => item.id);
+    for (const path of ["transfer-suggestions?*", "transfer-groups"]) await page.route(`**/api/money/${path}`, async (route) => {
+      const response = await route.fetch();
+      const items = await response.json() as { account_id?: number; from_account_id?: number }[];
+      await route.fulfill({ response, json: items.filter((item) => mine.includes(item.account_id ?? item.from_account_id ?? 0)) });
+    });
+    await page.getByRole("link", { name: "Conferir transferências" }).click();
+    await expect(page.locator(".transfer-batch")).toContainText("com até 3 dias de diferença");
+    await page.getByRole("button", { name: "Confirmar os 3 pares de uma vez" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Confirmar os 3" }).click();
+    await expect(page.getByRole("button", { name: "Confirmar os 3 pares de uma vez" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Conferir Pix entre suas contas" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Conferir BB Rende Fácil" })).toHaveCount(1);
+  });
+});

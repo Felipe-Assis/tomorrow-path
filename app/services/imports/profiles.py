@@ -6,7 +6,8 @@ import sqlite3
 from app.errors import api_error
 from app.models.import_profiles import ProfileIn, ProfileOut, ProfilePatch
 from app.services.money import now_iso
-from core.imports.inter_account import FINGERPRINT, StatementConfig, statement_config
+from core.imports.account_statement import Layout, statement_config
+from core.imports.statement_groups import StatementConfig
 from core.imports.tabular import TabularInspection, fingerprints_at
 
 
@@ -37,11 +38,13 @@ def list_profiles(con: sqlite3.Connection, fingerprint: str | None = None) -> li
     ]
 
 
-def statement_profile(con: sqlite3.Connection) -> tuple[ProfileOut, StatementConfig] | None:
-    """O perfil do extrato da conta do Inter: o nome do titular e as escolhas por contraparte."""
+def statement_profile(
+    con: sqlite3.Connection, layout: Layout
+) -> tuple[ProfileOut, StatementConfig] | None:
+    """O perfil do extrato de um banco: o nome do titular e as escolhas por contraparte."""
     row = con.execute(
         "SELECT * FROM import_profile WHERE header_fingerprint = ? ORDER BY id LIMIT 1",
-        (FINGERPRINT,),
+        (layout.fingerprint,),
     ).fetchone()
     if row is None:
         return None

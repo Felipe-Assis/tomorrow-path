@@ -1,122 +1,25 @@
-"""Extrato da conta corrente do Inter em CSV: leitura, conferência do saldo e classificação.
+"""Extrato da conta corrente do Inter em CSV: leitura, conferência do saldo e tabela.
 
-Contrato: docs/superpowers/specs/2026-12-12-extrato-conta-inter.md. Tudo aqui é determinístico e sem
-I/O. A classificação parte do texto gravado ("Histórico: Descrição"), para a prévia, a importação e
-as transferências chegarem ao mesmo grupo. O que a tabela não reconhece fica à vista, nunca some.
+Contrato: docs/superpowers/specs/2026-12-12-extrato-conta-inter.md.
 """
 
 import csv
-import hashlib
 import io
 import re
-from collections.abc import Sequence
-from dataclasses import replace
 from datetime import date
 from decimal import InvalidOperation
-from enum import StrEnum
-from typing import Annotated, Literal
-
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from core.imports.normalized import NormalizedRow, normalize_description
-from core.imports.tabular import (
-    MAX_ROWS,
-    ParsedDocument,
-    TabularError,
-    decode,
-    file_kind,
-    fold,
-    money,
-    parse_date,
-)
-from core.money.types import TransactionKind
+from core.imports.statement_groups import Group, key_of
+from core.imports.tabular import MAX_ROWS, TabularError, decode, file_kind, fold, money, parse_date
 
 NAMESPACE = "csv:inter:conta"
 PARSER_VERSION = "inter-conta-1"
 HEADER = ["data lancamento", "historico", "descricao", "valor", "saldo"]
 TITLE = "extrato conta corrente"
-# O perfil do extrato não descreve colunas: a marca própria impede que outra planilha o reconheça.
-FINGERPRINT = hashlib.sha256(NAMESPACE.encode()).hexdigest()
-UNDETAILED_INVOICE = "Fatura sem detalhe"
 
 
-class Choice(StrEnum):
-    transferencia = "transferencia"
-    despesa = "despesa"
-    fatura = "fatura"
-
-
-class StatementConfig(BaseModel):
-    """O que a pessoa disse uma vez e vale para os próximos arquivos; mora no perfil."""
-
-    model_config = ConfigDict(extra="forbid")
-    layout: Literal["inter_conta"] = "inter_conta"
-    holder_name: (
-        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-        | None
-    ) = None
-    # Contraparte sem acento e caixa -> o que ela é.
-    choices: dict[str, Choice] = Field(default_factory=dict)
-
-
-def statement_config(mapping: object) -> StatementConfig | None:
-    if not isinstance(mapping, dict) or mapping.get("layout") != "inter_conta":
-        return None
-    try:
-        return StatementConfig.model_validate(mapping)
-    except ValidationError:
-        raise TabularError("mapeamento_invalido") from None
-
-
-class Group(StrEnum):
-    propria = "propria"
-    investimento = "investimento"
-    pix_credito = "pix_credito"
-    escolha = "escolha"
-    fatura = "fatura"
-    rendimento = "rendimento"
-    taxa = "taxa"
-    estorno = "estorno"
-    gasto = "gasto"
-    entrada = "entrada"
-    desconhecido = "desconhecido"
-
-
-TRANSFERS = frozenset({Group.propria, Group.investimento, Group.pix_credito, Group.escolha})
-# Grupos que a escolha da pessoa por contraparte pode trocar. Taxa, rendimento, estorno e Pix no
-# crédito ficam fora: a mesma loja pode receber um Pix e devolver um estorno.
-CHOOSABLE = frozenset(
-    {
-        Group.propria,
-        Group.investimento,
-        Group.escolha,
-        Group.fatura,
-        Group.gasto,
-        Group.entrada,
-        Group.desconhecido,
-    }
-)
-
-
-def clean(text: str) -> str:
-    return " ".join(text.split())
-
-
-def key_of(text: str) -> str:
-    return fold(clean(text))
-
-
-def split_text(text: str) -> tuple[str, str]:
-    history, _, party = text.partition(": ")
-    return history, party
-
-
-def party_of(text: str) -> str:
-    history, party = split_text(text)
-    return party or history
-
-
-def _table(history: str, party: str, amount: int, holder: str | None) -> Group:
+def inter_table(history: str, party: str, amount: int, holder: str | None) -> Group:
     out = amount < 0
     if history.startswith("pix"):
         if (history, out) not in (("pix enviado", True), ("pix recebido", False)):
@@ -152,54 +55,6 @@ def _table(history: str, party: str, amount: int, holder: str | None) -> Group:
     return Group.desconhecido
 
 
-def classify(text: str, amount_cents: int, config: StatementConfig) -> Group:
-    history, party = (key_of(part) for part in split_text(text))
-    group = _table(history, party, amount_cents, config.holder_name)
-    choice = config.choices.get(party or history)
-    if choice is None or group not in CHOOSABLE:
-        return group
-    if choice is Choice.transferencia:
-        return Group.escolha
-    if choice is Choice.fatura:
-        return Group.fatura if amount_cents < 0 else group
-    return Group.gasto if amount_cents < 0 else Group.entrada
-
-
-def classify_rows(rows: Sequence[NormalizedRow], config: StatementConfig) -> list[Group]:
-    groups = [classify(row.description_original, row.amount_cents, config) for row in rows]
-    # O Pix pago com o crédito liberado já é gasto na fatura do cartão. Contar também a saída da
-    # conta dobraria a compra: cada crédito leva junto um Pix do mesmo dia e valor, o mais próximo.
-    waiting: dict[tuple[date, int], list[int]] = {}
-    for index, (row, group) in enumerate(zip(rows, groups, strict=True)):
-        if group is not Group.propria and key_of(split_text(row.description_original)[0]) == (
-            "pix enviado"
-        ):
-            waiting.setdefault((row.posted_on, -row.amount_cents), []).append(index)
-    for index, (row, group) in enumerate(zip(rows, groups, strict=True)):
-        options = waiting.get((row.posted_on, row.amount_cents))
-        if group is Group.pix_credito and row.amount_cents > 0 and options:
-            chosen = min(options, key=lambda item: abs(item - index))
-            options.remove(chosen)
-            groups[chosen] = Group.pix_credito
-    return groups
-
-
-def kind_of(group: Group, amount_cents: int) -> TransactionKind:
-    if group in TRANSFERS:
-        return TransactionKind.transferencia
-    if group is Group.estorno:
-        return TransactionKind.estorno
-    return TransactionKind.despesa if amount_cents < 0 else TransactionKind.receita
-
-
-def _hint(group: Group, text: str) -> str | None:
-    if group is Group.fatura:
-        return UNDETAILED_INVOICE
-    if group is Group.taxa:
-        return "IOF" if key_of(text).startswith("iof") else "Taxas"
-    return None
-
-
 def _lines(content: bytes) -> list[tuple[int, list[str]]]:
     text, _ = decode(content, None)
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=";")
@@ -223,7 +78,7 @@ def is_inter_account(content: bytes) -> bool:
         return False
 
 
-def read_inter_account(content: bytes, config: StatementConfig) -> ParsedDocument:
+def read_inter_account(content: bytes) -> list[NormalizedRow]:
     try:
         lines = _lines(content)
     except csv.Error:
@@ -276,7 +131,7 @@ def read_inter_account(content: bytes, config: StatementConfig) -> ParsedDocumen
         if balance != expected:
             raise TabularError("saldo_quebrado", [previous, number])
         expected, previous = balance - amount, number
-    rows = [
+    return [
         NormalizedRow(
             posted_on=posted_on,
             amount_cents=amount,
@@ -287,15 +142,3 @@ def read_inter_account(content: bytes, config: StatementConfig) -> ParsedDocumen
         # Linha de valor zero não move o saldo e nem cabe num lançamento.
         if amount != 0
     ]
-    return ParsedDocument(
-        [
-            replace(
-                row,
-                kind=kind_of(group, row.amount_cents),
-                category_hint=_hint(group, row.description_original),
-            )
-            for row, group in zip(rows, classify_rows(rows, config), strict=True)
-        ],
-        NAMESPACE,
-        PARSER_VERSION,
-    )

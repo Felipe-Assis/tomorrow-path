@@ -4,15 +4,10 @@ from datetime import date
 
 import pytest
 
-from core.imports.inter_account import (
-    Choice,
-    Group,
-    StatementConfig,
-    classify,
-    classify_rows,
-    is_inter_account,
-    read_inter_account,
-)
+from core.imports.account_statement import classify, classify_rows
+from core.imports.account_statement import read_statement as read_inter_account
+from core.imports.inter_account import is_inter_account
+from core.imports.statement_groups import Choice, Group, StatementConfig
 from core.imports.tabular import TabularError
 
 HOLDER = "Fulano de Tal Exemplo"

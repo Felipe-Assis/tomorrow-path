@@ -112,6 +112,8 @@ class TransferSuggestion(BaseModel):
     # Data, descrição e revisão das pontas: o POST exige leg_revisions.
     out_leg: TransferLeg | None = None
     in_leg: TransferLeg | None = None
+    # Os extratos dos dois bancos trazem o nome do titular: o par pode ter até 3 dias no lote.
+    between_own_accounts: bool = False
     # Alguma ponta está em outra sugestão, contada em todas, antes da paginação.
     ambiguous: bool = False
     # Só em pagamento de fatura: faturas do cartão com a competência da ponta ou vencimento a até
@@ -128,7 +130,7 @@ class TransferGroup(BaseModel):
     """Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta."""
 
     account_id: int
-    reason: Literal["propria", "investimento", "pix_credito", "escolha"]
+    reason: Literal["propria", "investimento", "automatica", "pix_credito", "escolha"]
     # Só nas que a pessoa marcou: cada contraparte pode ter um destino.
     party: str | None
     target_kinds: list[str]

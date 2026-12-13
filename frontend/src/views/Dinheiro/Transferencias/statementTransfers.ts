@@ -14,6 +14,7 @@ export type TransferRef = S["TransferRef"];
 const reasons: Record<TransferGroup["reason"], { name: string; question: string }> = {
   propria: { name: "Pix entre suas contas", question: "Qual é a sua outra conta?" },
   investimento: { name: "Investimentos", question: "Em qual conta de investimento?" },
+  automatica: { name: "BB Rende Fácil", question: "Em qual conta de investimento?" },
   pix_credito: { name: "Pix no crédito", question: "De qual cartão?" },
   escolha: { name: "Transferência", question: "Qual é a outra conta?" },
 };

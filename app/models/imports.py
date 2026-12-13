@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from app.models.money import Cents, Month
 from app.models.money_links import TransferRef
 from core.imports.dedup import Decision, MatchKind
-from core.imports.inter_account import Choice
+from core.imports.statement_groups import Choice
 from core.money.types import CategorySource, Source, TransactionKind
 
 
@@ -129,8 +129,11 @@ class StatementGroupOut(BaseModel):
         "fatura_sem_detalhe",
         "propria",
         "investimento",
+        "automatica",
         "pix_credito",
         "escolha",
+        "devolvido",
+        "devolucao",
         "rendimento",
         "taxa",
         "estorno",

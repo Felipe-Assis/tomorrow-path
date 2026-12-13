@@ -171,9 +171,9 @@ O pagamento do ciclo anterior aparece separado, só para conferência. Ele não 
 
 No celular, escolha **Fatura Inter em PDF** em **Enviar para o PC**. A prévia continua no PC; o arquivo não fica na fila offline. O desfazer respeita edições, pagamentos posteriores e meses fechados, como as demais importações.
 
-## Importar o extrato da conta Inter em CSV
+## Importar o extrato da conta Inter ou do Banco do Brasil em CSV
 
-1. Baixe o extrato da conta corrente em CSV no Inter. Em **Mês › Importação**, escolha a conta corrente e o
+1. Baixe o extrato da conta corrente em CSV no site ou app do banco. Em **Mês › Importação**, escolha a conta corrente e o
    arquivo. Não há colunas para mapear. Se o saldo não fechar entre duas linhas, o app diz quais e não grava nada.
 2. Em **O que há no extrato**, informe seu nome completo, igual ao do extrato, e salve. Só um Pix com o nome
    inteiro igual conta como Pix entre suas contas. Parente com o mesmo sobrenome não conta.
@@ -182,6 +182,16 @@ No celular, escolha **Fatura Inter em PDF** em **Enviar para o PC**. A prévia c
    débito automático que é **Transferência**. O app lembra nas próximas importações.
 4. Importe. Reimportar um período que se cruza não duplica. Duas linhas iguais no mesmo dia são mantidas.
 5. Em **Conferir transferências**, abra cada grupo, escolha a outra conta e confirme todos de uma vez.
+
+**Banco do Brasil.** O CSV mensal da conta corrente segue os mesmos passos. Importe um mês por vez: **Importar outro
+arquivo** mantém a conta escolhida, e seu nome fica salvo. "BB Rende Fácil" aparece como um grupo só, e você confirma
+tudo de uma vez com a conta de investimento que criar para ele. Pix rejeitado ou devolvido anula o original. Quando o
+app não encontra um original único, a devolução fica para revisar.
+
+Use sempre o mesmo formato para a mesma conta: o app não reconhece como repetido um período que já entrou por OFX.
+
+**Pix entre seus bancos.** Depois de importar os dois extratos, **Transferências › Para confirmar** junta a saída de um
+com a entrada do outro. **Confirmar os N pares de uma vez** cobre os que não têm dúvida.
 
 **Pagamento de fatura.** Se as compras do cartão não estão no app, o pagamento conta como um gasto só, na categoria
 "Fatura sem detalhe". Se estão, ele é transferência. Quando a fatura chega depois, **Dinheiro › Transferências ›
@@ -285,7 +295,7 @@ transferência sem a sua confirmação.
 - **Pagamento de fatura.** Se a entrada é num cartão, o app procura a fatura certa (a do cartão de destino, com
   vencimento perto da data). Com uma fatura que bate, o botão confirma o pagamento dela. Com mais de uma, você escolhe
   antes. Sem nenhuma, a tela pede para importar a fatura.
-- **Lote.** Com 2 ou mais transferências do mesmo valor, entre contas suas e com até 1 dia entre a saída e a entrada, aparece
+- **Lote.** Com 2 ou mais transferências do mesmo valor, entre contas suas e com até 1 dia entre a saída e a entrada (até 3 no Pix entre Inter e Banco do Brasil), aparece
   "Confirmar os N pares de uma vez", com a lista e a soma antes de confirmar. Pagamento de fatura fica fora do lote. O app confirma uma por uma e para no
   primeiro erro, dizendo quantas entraram.
 - **Confirmadas.** A lista mostra cada transferência com **Desfazer**. Transferência e pagamento de fatura não

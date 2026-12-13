@@ -33741,7 +33741,10 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "inter_conta"
+                "enum": [
+                  "inter_conta",
+                  "bb_conta"
+                ]
               },
               {
                 "type": "null"
@@ -42761,8 +42764,11 @@
               "fatura_sem_detalhe",
               "propria",
               "investimento",
+              "automatica",
               "pix_credito",
               "escolha",
+              "devolvido",
+              "devolucao",
               "rendimento",
               "taxa",
               "estorno",
@@ -44930,6 +44936,7 @@
             "enum": [
               "propria",
               "investimento",
+              "automatica",
               "pix_credito",
               "escolha"
             ],
@@ -45360,6 +45367,11 @@
                 "type": "null"
               }
             ]
+          },
+          "between_own_accounts": {
+            "type": "boolean",
+            "title": "Between Own Accounts",
+            "default": false
           },
           "ambiguous": {
             "type": "boolean",

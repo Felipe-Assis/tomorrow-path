@@ -1,4 +1,4 @@
-// Textos e contas da prévia do extrato da conta do Inter. Sem I/O: tests/accountStatement.test.ts.
+// Textos e contas da prévia do extrato da conta. Sem I/O: tests/accountStatement.test.ts.
 import type { components } from "../../../api/types";
 import { money, plural } from "../../Dinheiro/model";
 
@@ -12,6 +12,9 @@ export type PartyChoice = NonNullable<Party["choice"]>;
 export const groupText: Record<Group["key"], { name: string; note?: string }> = {
   propria: { name: "Pix entre suas contas" },
   investimento: { name: "Investimentos", note: "Aplicações, resgates, B3 e Tesouro." },
+  automatica: { name: "BB Rende Fácil", note: "Aplicação automática do saldo da própria conta." },
+  devolvido: { name: "Pix devolvidos", note: "A saída e a volta se anulam. Não há nada para revisar." },
+  devolucao: { name: "Devoluções de Pix sem par", note: "Não há um Pix único de mesmo valor até 3 dias antes. Ficam para revisar." },
   pix_credito: { name: "Pix no crédito", note: "O gasto já está na fatura do cartão. O crédito e o Pix pago com ele não contam de novo." },
   escolha: { name: "Marcados por você como transferência" },
   fatura_detalhada: { name: "Pagamento de fatura que já está aqui", note: "As compras do cartão já contam como gasto." },

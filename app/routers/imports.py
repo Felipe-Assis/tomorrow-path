@@ -32,7 +32,7 @@ from app.models.imports import (
 from app.routers.money_core import Db
 from app.services.imports import account_statement, batches, profiles
 from app.services.money import fetch_one
-from core.imports.inter_account import is_inter_account
+from core.imports.account_statement import detect
 from core.imports.tabular import TabularError, guess_mapping, inspect
 from core.money.types import Source
 
@@ -83,9 +83,9 @@ async def inspect_file(
     safe_display_name(filename)
     settings = request.app.state.settings
     content = await read_body(request, settings.import_max_bytes)
-    statement = is_inter_account(content)
-    if statement:
-        account_statement.check(content)
+    layout = detect(content)
+    if layout:
+        account_statement.check(content, layout)
     try:
         inspection = inspect(content, sheet=sheet, header_row=header_row)
     except TabularError as error:
@@ -96,7 +96,7 @@ async def inspect_file(
         inspection=inspection,
         profiles=matches,
         guess_mapping=guess_mapping(inspection),
-        statement="inter_conta" if statement else None,
+        statement=layout.key if layout else None,
     )
 
 

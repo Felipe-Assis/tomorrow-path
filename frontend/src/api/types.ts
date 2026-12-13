@@ -5418,7 +5418,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /** Statement */
-            statement?: "inter_conta" | null;
+            statement?: ("inter_conta" | "bb_conta") | null;
         };
         /** InstallmentLink */
         InstallmentLink: {
@@ -8178,7 +8178,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "fatura_detalhada" | "fatura_sem_detalhe" | "propria" | "investimento" | "pix_credito" | "escolha" | "rendimento" | "taxa" | "estorno" | "gasto" | "entrada" | "desconhecido";
+            key: "fatura_detalhada" | "fatura_sem_detalhe" | "propria" | "investimento" | "automatica" | "pix_credito" | "escolha" | "devolvido" | "devolucao" | "rendimento" | "taxa" | "estorno" | "gasto" | "entrada" | "desconhecido";
             /** Transfer */
             transfer: boolean;
             /** Count */
@@ -8795,7 +8795,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "propria" | "investimento" | "pix_credito" | "escolha";
+            reason: "propria" | "investimento" | "automatica" | "pix_credito" | "escolha";
             /** Party */
             party: string | null;
             /** Target Kinds */
@@ -8926,6 +8926,11 @@ export interface components {
             reason: "par" | "investimento" | "pagamento_fatura";
             out_leg?: components["schemas"]["TransferLeg"] | null;
             in_leg?: components["schemas"]["TransferLeg"] | null;
+            /**
+             * Between Own Accounts
+             * @default false
+             */
+            between_own_accounts: boolean;
             /**
              * Ambiguous
              * @default false

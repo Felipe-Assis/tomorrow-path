@@ -99,7 +99,8 @@ export function linkError(code: string, action: "confirmar" | "desfazer"): strin
 const DAY = 86_400_000;
 
 /** Sugestões que o lote confirma (pedido do orquestrador, 02/11/2026): par ou investimento com as duas
- *  pontas, mesmo valor nos dois lados, contas ativas da pessoa e até 1 dia entre as datas. Pagamento de
+ *  pontas, mesmo valor nos dois lados, contas ativas da pessoa e até 1 dia entre as datas; até 3 quando
+ *  os extratos dos dois bancos dizem que o Pix foi entre contas do titular. Pagamento de
  *  fatura fica fora (pede a fatura). Ponta que aparece em mais de uma sugestão é ambígua: o backend conta
  *  em todas as sugestões, antes da paginação, e as dela ficam para a confirmação uma a uma. */
 export function highConfidence(items: Suggestion[], accounts: Account[]): Suggestion[] {
@@ -109,7 +110,7 @@ export function highConfidence(items: Suggestion[], accounts: Account[]): Sugges
     if (item.reason === "pagamento_fatura" || item.ambiguous || !out || !incoming) return false;
     if (!active.has(item.from_account_id) || !active.has(item.to_account_id)) return false;
     if (BigInt(out.amount_cents) !== -BigInt(incoming.amount_cents) || BigInt(incoming.amount_cents) !== BigInt(item.amount_cents)) return false;
-    return Math.abs(Date.parse(incoming.posted_on) - Date.parse(out.posted_on)) <= DAY;
+    return Math.abs(Date.parse(incoming.posted_on) - Date.parse(out.posted_on)) <= (item.between_own_accounts ? 3 : 1) * DAY;
   });
 }
 
