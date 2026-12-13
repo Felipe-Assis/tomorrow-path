@@ -5,7 +5,7 @@
 .repeat-list { border-top: var(--line-width) solid var(--border); }
 .money-list.repeat-list > li { display: block; padding: 0; }
 .repeat > summary {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) 7rem 10rem auto; align-items: center; gap: var(--space-2) var(--space-4);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 7rem 12rem auto; align-items: center; gap: var(--space-2) var(--space-4);
   min-height: var(--target-min); padding: var(--space-3) var(--space-2); border-radius: var(--radius); cursor: pointer; list-style: none;
 }
 .repeat > summary::-webkit-details-marker { display: none; }
@@ -26,6 +26,11 @@
 .repeat__months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--space-5); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
 .repeat__months li { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: var(--line-width) solid var(--border); }
 .repeat__months li > :first-child { color: var(--fg-muted); }
+.repeat__detail p { margin: 0; }
+/* O fim da lista já traz o filete; só o resumo do "Ver mais" fica entre as duas. */
+.repeat-more { margin-top: calc(-1 * var(--space-3)); }
+.repeat-more > summary { padding-inline: var(--space-2); }
+.repeat-more__value { margin-left: auto; }
 .repeat-how { max-width: var(--measure); margin: 0; }
 
 @media (max-width: 719px) {

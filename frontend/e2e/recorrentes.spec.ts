@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import type { components } from "../src/api/types";
 import { test, expect } from "./fixtures";
 import { investmentSettings } from "./investimentos-data";
+import { money } from "../src/views/Dinheiro/model";
 
 type S = components["schemas"];
 type Line = S["RecurringSpendLine"];
@@ -14,19 +15,21 @@ const line = (group: Line["group"], name: string | null, category_name: string |
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / 3;
   return {
     group, name, category_id: category_name ? category_name.length : null, category_name, total_cents, month_cents, stopped: false, ledger_month: "2026-11",
-    monthly_cents: Math.round(total_cents / month_cents.length),
-    change_cents: month_cents.length < 6 ? null : Math.round(mean(month_cents.slice(-3)) - mean(month_cents.slice(-6, -3))), ...extra,
+    monthly_cents: group === "fixo" ? month_cents.filter((value) => value > 0).at(-1)! : Math.round(total_cents / month_cents.length),
+    average_cents: Math.round(total_cents / month_cents.length), change_month: null,
+    change_cents: group === "fixo" || month_cents.length < 6 ? null : Math.round(mean(month_cents.slice(-3)) - mean(month_cents.slice(-6, -3))), ...extra,
   };
 };
 const year = (cents: number) => months.map(() => cents);
 const lines = [
   line("fixo", "ACADEMIA CORPO LEVE", "Saúde", year(12990)),
-  line("fixo", "FIBRAVELOZ", "Moradia", [...year(9990).slice(3), 10990, 10990, 10990]),
+  line("fixo", "FIBRAVELOZ", "Moradia", [...year(9990).slice(3), 10990, 10990, 10990], { change_cents: 1000, change_month: "2026-09" }),
   line("fixo", "ACMEFLIX", "Assinaturas", [...Array(7).fill(0), ...Array(5).fill(3990)]),
   line("fixo", "REVISTA LUAR", "Assinaturas", [...Array(8).fill(2490), 0, 0, 0, 0], { stopped: true, ledger_month: "2026-07" }),
   line("habito", "SUPERMERCADO BOM VIZINHO", "Mercado", [61240, 58810, 70200, 64480, 59930, 72110, 66050, 63500, 71020, 68840, 74910, 79230]),
   line("habito", "PADARIA DO PORTO", "Restaurantes", [8200, 9100, 0, 7600, 8800, 12100, 9400, 10200, 9900, 7100, 6400, 5200]),
   line("habito", "TAXI JA", null, [0, 2300, 4100, 0, 1800, 2600, 0, 3900, 2100, 0, 2400, 3100]),
+  ...["FARMACIA SERENA", "LIVRARIA FAROL", "FLORICULTURA IPE", "CINE AURORA"].map((name, index) => line("habito", name, "Lazer", year(1900 - index * 300).map((value, month) => value + (month % 3) * 200))),
   line("espalhado", null, "Software e nuvem", [4900, 0, 12900, 3500, 0, 8900, 2900, 0, 14900, 5900, 9900, 7900]),
 ];
 const full: S["RecurringSpendOut"] = {
@@ -49,7 +52,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.route("**/api/settings", (route) => route.fulfill({ json: { ...investmentSettings, theme } }));
     await open(page, full);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(heading(page)).toHaveText("R$ 1.081 se repetem por mês.");
+    await expect(heading(page)).toHaveText(`${money(Math.round(full.monthly_cents / 100) * 100).replace(",00", "")} se repetem por mês.`);
     await expect(page.getByRole("link", { name: "O que se repete" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("link", { name: "7 lançamentos para revisar" })).toHaveAttribute("href", "/dinheiro/lancamentos?mes=2026-11&estado=revisar");
     const fixed = page.getByRole("region", { name: "Valor fixo" });
@@ -57,6 +60,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(fixed.locator("details").last()).toContainText("Parou");
     const market = page.getByRole("region", { name: "Hábito" }).locator("details").first();
     await expect(market).toContainText("subiu");
+    await expect(fixed.locator("details").nth(1)).toContainText("subiu R$\u00a010,00 em set/26");
+    await expect(fixed.locator("details").nth(2)).not.toContainText("subiu");
     await page.screenshot({ path: info.outputPath("lista.png"), fullPage: true });
 
     await market.locator("summary").focus();
@@ -74,6 +79,22 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/\/dinheiro\/lancamentos\?mes=2026-11&estado=revisados&categoria=\d+$/);
   });
 }
+
+test("grupo longo mostra 5 linhas e abre as outras pelo teclado, sem perder o foco", async ({ page }) => {
+  await open(page, full);
+  const habit = page.getByRole("region", { name: "Hábito" });
+  const more = habit.locator("summary", { hasText: "Ver mais" });
+  const hidden = lines.filter((item) => item.group === "habito").slice(5);
+  await expect(more).toHaveText(`Ver mais 2${money(hidden.reduce((sum, item) => sum + item.monthly_cents, 0))} por mês`);
+  await expect(habit.locator(".repeat:visible")).toHaveCount(5);
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(habit.locator(".repeat:visible")).toHaveCount(7);
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(habit.locator(".repeat > summary").nth(5)).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
 
 test("poucos meses: linhas sem comparação e, antes de 3 meses, o que falta", async ({ page }, info) => {
   const few = [line("fixo", "ACMEFLIX", "Assinaturas", [3990, 3990, 3990, 3990])];

@@ -39650,6 +39650,10 @@
             "type": "integer",
             "title": "Monthly Cents"
           },
+          "average_cents": {
+            "type": "integer",
+            "title": "Average Cents"
+          },
           "total_cents": {
             "type": "integer",
             "title": "Total Cents"
@@ -39672,6 +39676,17 @@
             ],
             "title": "Change Cents"
           },
+          "change_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Month"
+          },
           "stopped": {
             "type": "boolean",
             "title": "Stopped"
@@ -39688,9 +39703,11 @@
           "category_id",
           "category_name",
           "monthly_cents",
+          "average_cents",
           "total_cents",
           "month_cents",
           "change_cents",
+          "change_month",
           "stopped",
           "ledger_month"
         ],

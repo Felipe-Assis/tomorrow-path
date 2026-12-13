@@ -84,9 +84,22 @@ def test_same_name_in_two_categories_is_two_lines():
     ]
 
 
+@pytest.mark.parametrize(
+    "description", ["PIX CRED MARIA LUA", "PIX ENVIADO MARIA LUA", "Pix - Maria Lua 0042"]
+)
+def test_pix_groups_by_the_whole_name(description):
+    assert merchant_key(description) == merchant_key("PIX MARIA LUA")
+    assert merchant_key(description) != merchant_key("PIX CRED MARIA SOL")
+    assert merchant_key(description) != merchant_key("MARIA LUA BOLOS")
+
+
+def test_super_is_a_generic_word():
+    assert merchant_key("SUPER ALFA") == merchant_key("SUPERMERCADO ALFA") == "ALFA"
+
+
 def test_empty_month_in_the_middle_counts_as_zero():
     [line] = lines(monthly([8, 9, 11], 40))
-    assert line.group == SpendGroup.fixed
+    assert line.group == SpendGroup.habit
     assert line.month_cents == [0] * 6 + [4000, 4000, 0, 4000]
     assert line.monthly_cents == 1200  # R$ 120 em 10 meses
 
@@ -101,6 +114,18 @@ def test_empty_month_in_the_middle_counts_as_zero():
 def test_fixed_value_may_vary_up_to_15_percent(values, group):
     entries = [spend(f"2026-{8 + i:02d}-10", value) for i, value in enumerate(values)]
     assert [line.group for line in lines(entries)] == [group]
+
+
+@pytest.mark.parametrize(
+    ("charged", "group"),
+    [
+        ([3, 4, 5, 7, 8, 9], SpendGroup.fixed),  # um mês pulado na série: troca de ciclo
+        ([2, 4, 6, 7, 8], SpendGroup.habit),  # dois meses pulados
+        ([5, 6, 7, 9, 10], SpendGroup.habit),  # o pulo está entre as 3 últimas
+    ],
+)
+def test_fixed_value_needs_consecutive_months(charged, group):
+    assert [line.group for line in lines(monthly(charged, 40))] == [group]
 
 
 def test_two_charges_in_a_month_are_a_habit():
@@ -129,18 +154,61 @@ def test_fixed_value_missing_in_the_last_two_months_has_stopped():
         ("BETAFLIX", False),
         ("ACMEFLIX", True),
     ]
-    assert result.monthly_cents == 1800
+    assert result.monthly_cents == 2000
 
 
-def test_change_compares_the_last_three_months_with_the_previous_three():
-    entries = [*monthly([6, 7, 8], 30), *monthly([9, 10], 30), spend("2026-11-10", 33)]
-    assert lines(entries)[0].change_cents == 100
+def test_fixed_value_is_the_last_charge_and_changes_against_the_previous_value():
+    result = recurring_spend(
+        [*edges(), *monthly([5, 6], 90), *monthly([7, 8], 99.9), *monthly([9, 10, 11], 109.9)],
+        TODAY,
+    )
+    [line] = result.lines
+    assert (line.monthly_cents, result.monthly_cents) == (10990, 10990)
+    assert (line.total_cents, line.average_cents) == (70950, 7095)
+    assert (line.change_cents, line.change_month) == (1000, "2026-09")
 
 
-def test_change_is_null_with_less_than_six_months():
+def test_new_fixed_service_did_not_go_up():
+    [line] = lines(monthly([9, 10, 11], 40))
+    assert (line.monthly_cents, line.change_cents, line.change_month) == (4000, None, None)
+
+
+def test_habit_compares_the_last_three_months_with_the_previous_three():
+    entries = [*monthly(range(6, 12), 30), *monthly(range(6, 12), 20, day="20")]
+    [line] = lines([*entries, spend("2026-11-25", 3)])
+    assert (line.monthly_cents, line.average_cents) == (3030, 3030)
+    assert (line.change_cents, line.change_month) == (100, None)
+
+
+def test_habit_change_is_null_with_less_than_six_months():
+    entries = [*monthly(range(6, 12), 30), *monthly(range(6, 12), 20, day="20")]
     for first, change in (("2026-06-01", None), ("2026-05-01", 0)):
-        result = recurring_spend([*edges(first=first), *monthly(range(6, 12), 30)], TODAY)
+        result = recurring_spend([*edges(first=first), *entries], TODAY)
         assert result.lines[0].change_cents == change
+
+
+def test_habit_concentrated_in_one_month_is_not_a_repetition():
+    values = (80, 440, 100, 350)
+    regular = [spend(f"2026-{i + 4:02d}-10", value) for i, value in enumerate(values)]
+    assert [line.group for line in lines(regular)] == [SpendGroup.habit]
+    result = recurring_spend([*edges(), *regular, spend("2026-09-10", 6000)], TODAY)
+    assert (result.lines, result.monthly_cents) == ([], 0)
+    # Exatamente metade ainda é repetição.
+    half = [spend("2026-09-10", 100), spend("2026-10-10", 50), spend("2026-11-10", 50)]
+    assert len(lines(half)) == 1
+
+
+def test_concentrated_habit_goes_back_to_the_category():
+    habit = [spend("2026-03-10", 30), spend("2026-04-10", 10), spend("2026-05-10", 10)]
+    others = [spend(f"2026-{i + 6:02d}-10", 40, f"LOJA N{i}") for i in range(3)]
+    [line] = lines([*habit, *others])
+    assert (line.group, line.total_cents) == (SpendGroup.spread, 17000)
+
+
+def test_category_concentrated_in_one_month_has_no_line():
+    entries = [spend(f"2026-{i + 2:02d}-10", 40, f"LOJA N{i}") for i in range(6)]
+    assert [line.group for line in lines(entries)] == [SpendGroup.spread]
+    assert lines([*entries, spend("2026-09-10", 300, "OUTRA")]) == []
 
 
 def test_spread_is_what_is_left_of_a_frequent_category():

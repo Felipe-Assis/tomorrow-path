@@ -7,10 +7,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from itertools import pairwise
 from os.path import commonprefix
 
 MAX_MONTHS = 12
 MIN_MONTHS = 3  # com menos, nada pode ser chamado de repetido
+MAX_SKIPPED_MONTHS = 1  # a troca do ciclo do cartão pode pular um mês da cobrança fixa
 CHANGE_MONTHS = 3  # compara os 3 últimos com os 3 anteriores
 STOPPED_MONTHS = 2
 MAX_SPREAD_PERCENT = 15  # maior cobrança até 15% acima da menor
@@ -20,11 +22,13 @@ INTERMEDIARIES = (
     "DL", "EBN", "EC", "HTM", "IFD", "MERCADOPAGO", "MP", "PAG", "PAGSEGURO", "PAYPAL", "PG",
     "PICPAY", "SUMUP", "ZIG",
 )  # fmt: skip
+PAYMENT_WORDS = frozenset(
+    "PIX CRED CREDITO DEBITO COMPRA PAGAMENTO PAGTO PGTO ENVIADO CARTAO ESTORNO".split()
+)
 # Palavras que muitos estabelecimentos dividem; a primeira fora desta lista identifica a loja.
-GENERIC_WORDS = frozenset(
+GENERIC_WORDS = PAYMENT_WORDS | frozenset(
     "A E O DE DA DO DAS DOS SAO SANTA NOVA CASA"
-    " PIX CRED CREDITO DEBITO COMPRA PAGAMENTO PAGTO PGTO ENVIADO CARTAO ESTORNO"
-    " SUPERMERCADO MERCADO MERCEARIA ACOUGUE PADARIA RESTAURANTE LANCHONETE PIZZARIA BAR CAFE"
+    " SUPER SUPERMERCADO MERCADO MERCEARIA ACOUGUE PADARIA RESTAURANTE LANCHONETE PIZZARIA BAR CAFE"
     " DROGARIA FARMACIA CLINICA ACADEMIA AUTO POSTO ESTACIONAMENTO LOJA LOJAS COMERCIO COMERCIAL"
     "".split()
 )
@@ -51,10 +55,12 @@ class SpendLine:
     group: SpendGroup
     name: str | None  # nulo no espalhado, em que a linha é a categoria
     category_id: int | None
-    monthly_cents: int
+    monthly_cents: int  # o que a tela soma: última cobrança no fixo, média nos demais
+    average_cents: int
     total_cents: int
     month_cents: list[int]
     change_cents: int | None
+    change_month: str | None  # só no fixo: mês em que o valor mudou
     stopped: bool
     ledger_month: str
 
@@ -71,10 +77,15 @@ def _clean(description: str) -> str:
 
 
 def merchant_key(description: str) -> str:
-    """Primeira palavra distintiva; só com palavras genéricas, a descrição inteira."""
+    """Primeira palavra distintiva; só com palavras genéricas, a descrição inteira.
+
+    No Pix a primeira palavra costuma ser o nome de alguém: vale o nome inteiro.
+    """
     clean = _clean(description)
     plain = "".join(c for c in unicodedata.normalize("NFD", clean) if not unicodedata.combining(c))
-    words = (match.group() for match in re.finditer(r"[A-Z0-9&]+", plain))
+    words = [match.group() for match in re.finditer(r"[A-Z0-9&]+", plain)]
+    if words and words[0] == "PIX":
+        return " ".join(["PIX", *(w for w in words if w not in PAYMENT_WORDS and not w.isdigit())])
     return next((w for w in words if w not in GENERIC_WORDS and not w.isdigit()), plain)
 
 
@@ -89,34 +100,22 @@ def _serial(day: date) -> int:
     return day.year * 12 + day.month - 1
 
 
+def _month(serial: int) -> str:
+    return f"{serial // 12:04d}-{serial % 12 + 1:02d}"
+
+
 def _average(total: int, count: int) -> int:
     return (2 * total + count) // (2 * count)
 
 
-def _line(
-    group: SpendGroup, key: str | None, entries: list[SpendEntry], window: range
-) -> SpendLine:
+def _month_values(entries: list[SpendEntry], window: range) -> list[int]:
     values = [0] * len(window)
     for entry in entries:
         values[_serial(entry.purchased_on) - window.start] += entry.cents
-    purchases = [entry for entry in entries if entry.cents > 0]
-    recent, earlier = values[-CHANGE_MONTHS:], values[-2 * CHANGE_MONTHS : -CHANGE_MONTHS]
-    return SpendLine(
-        group=group,
-        name=None if key is None else _name(key, purchases),
-        category_id=entries[0].category_id,
-        monthly_cents=_average(sum(values), len(window)),
-        total_cents=sum(values),
-        month_cents=values,
-        change_cents=_average(sum(recent) - sum(earlier), CHANGE_MONTHS)
-        if len(window) >= 2 * CHANGE_MONTHS
-        else None,
-        stopped=group is SpendGroup.fixed and not any(v > 0 for v in values[-STOPPED_MONTHS:]),
-        ledger_month=max(purchases, key=lambda entry: entry.purchased_on).ledger_month,
-    )
+    return values
 
 
-def _presence(entries: list[SpendEntry]) -> dict[int, list[int]]:
+def _charges(entries: list[SpendEntry]) -> dict[int, list[int]]:
     """Cobranças de cada mês em que sobrou gasto depois dos estornos, em ordem."""
     months: dict[int, list[int]] = defaultdict(list)
     for entry in entries:
@@ -128,16 +127,70 @@ def _presence(entries: list[SpendEntry]) -> dict[int, list[int]]:
     }
 
 
-def _merchant_group(entries: list[SpendEntry]) -> SpendGroup | None:
-    present = _presence(entries)
-    if len(present) < MIN_MONTHS or sum(entry.cents for entry in entries) <= 0:
+def _repeats(values: list[int]) -> bool:
+    """Um mês com mais da metade do total é um gasto pontual, não repetição."""
+    return 0 < sum(values) >= 2 * max(values)
+
+
+def _fixed_change(charges: dict[int, list[int]]) -> tuple[int | None, str | None]:
+    """Última cobrança contra a anterior de valor diferente, e o mês em que o valor mudou."""
+    series = [(month, cents[0]) for month, cents in charges.items()]
+    for (_, before), (month, after) in reversed(list(pairwise(series))):
+        if before != after:
+            return after - before, _month(month)
+    return None, None
+
+
+def _line(
+    group: SpendGroup, key: str | None, entries: list[SpendEntry], window: range
+) -> SpendLine:
+    values = _month_values(entries, window)
+    purchases = [entry for entry in entries if entry.cents > 0]
+    average = monthly = _average(sum(values), len(window))
+    change, change_month, stopped = None, None, False
+    if group is SpendGroup.fixed:
+        charges = _charges(entries)
+        # A média dilui serviço novo e reajuste; a última cobrança é o custo de hoje.
+        monthly = list(charges.values())[-1][0]
+        change, change_month = _fixed_change(charges)
+        stopped = not any(value > 0 for value in values[-STOPPED_MONTHS:])
+    elif len(window) >= 2 * CHANGE_MONTHS:
+        recent, earlier = values[-CHANGE_MONTHS:], values[-2 * CHANGE_MONTHS : -CHANGE_MONTHS]
+        change = _average(sum(recent) - sum(earlier), CHANGE_MONTHS)
+    return SpendLine(
+        group=group,
+        name=None if key is None else _name(key, purchases),
+        category_id=entries[0].category_id,
+        monthly_cents=monthly,
+        average_cents=average,
+        total_cents=sum(values),
+        month_cents=values,
+        change_cents=change,
+        change_month=change_month,
+        stopped=stopped,
+        ledger_month=max(purchases, key=lambda entry: entry.purchased_on).ledger_month,
+    )
+
+
+def _is_fixed(charges: dict[int, list[int]]) -> bool:
+    months = list(charges)
+    last = [cents[0] for cents in charges.values()][-3:]
+    return (
+        all(len(cents) == 1 for cents in charges.values())
+        and months[-1] - months[-3] == 2
+        and months[-1] - months[0] + 1 - len(months) <= MAX_SKIPPED_MONTHS
+        and max(last) * 100 <= min(last) * (100 + MAX_SPREAD_PERCENT)
+    )
+
+
+def _merchant_group(entries: list[SpendEntry], window: range) -> SpendGroup | None:
+    charges = _charges(entries)
+    values = _month_values(entries, window)
+    if len(charges) < MIN_MONTHS or sum(values) <= 0:
         return None
-    charges = list(present.values())
-    last = [month[0] for month in charges[-3:]]
-    steady = max(last) * 100 <= min(last) * (100 + MAX_SPREAD_PERCENT)
-    if steady and all(len(month) == 1 for month in charges):
+    if _is_fixed(charges):
         return SpendGroup.fixed
-    return SpendGroup.habit
+    return SpendGroup.habit if _repeats(values) else None
 
 
 def recurring_spend(entries: Iterable[SpendEntry], today: date) -> RecurringSpend:
@@ -148,7 +201,7 @@ def recurring_spend(entries: Iterable[SpendEntry], today: date) -> RecurringSpen
     # Primeiro mês com dados, mês da última compra e mês atual estão incompletos.
     end = min(max(purchases), _serial(today))
     window = range(max(min(purchases) + 1, end - MAX_MONTHS), end)
-    months = [f"{serial // 12:04d}-{serial % 12 + 1:02d}" for serial in window]
+    months = [_month(serial) for serial in window]
     if len(window) < MIN_MONTHS:
         return RecurringSpend(months, 0, [])
 
@@ -160,14 +213,14 @@ def recurring_spend(entries: Iterable[SpendEntry], today: date) -> RecurringSpen
     lines = []
     leftovers: dict[int, list[SpendEntry]] = defaultdict(list)
     for (category_id, key), items in merchants.items():
-        group = _merchant_group(items)
+        group = _merchant_group(items, window)
         if group is not None:
             lines.append(_line(group, key, items, window))
         elif category_id is not None:
             leftovers[category_id] += items
     for items in leftovers.values():
-        frequent = len(_presence(items)) * 2 >= len(window)
-        if frequent and sum(entry.cents for entry in items) > 0:
+        frequent = len(_charges(items)) * 2 >= len(window)
+        if frequent and _repeats(_month_values(items, window)):
             lines.append(_line(SpendGroup.spread, None, items, window))
 
     order = list(SpendGroup)
@@ -180,7 +233,7 @@ def recurring_spend(entries: Iterable[SpendEntry], today: date) -> RecurringSpen
             line.category_id or 0,
         )
     )
-    # Soma as médias já arredondadas, para o total bater com as linhas da tela.
+    # Soma os valores já arredondados, para o total bater com as linhas da tela.
     return RecurringSpend(
         months, sum(line.monthly_cents for line in lines if not line.stopped), lines
     )

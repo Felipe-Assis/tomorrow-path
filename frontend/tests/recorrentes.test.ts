@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { changeText, headline, ledgerLink, lineName, shortMonth, type RecurringSpend, type SpendLine } from "../src/views/Dinheiro/Recorrentes/model";
+import { changeText, headline, ledgerLink, lineName, monthlySum, shortMonth, type RecurringSpend, type SpendLine } from "../src/views/Dinheiro/Recorrentes/model";
 
 const line = (extra: Partial<SpendLine> = {}): SpendLine => ({
-  group: "fixo", name: "ACMEFLIX", category_id: 3, category_name: "Assinaturas", monthly_cents: 5990, total_cents: 59900,
-  month_cents: [5990], change_cents: 0, stopped: false, ledger_month: "2026-11", ...extra,
+  group: "fixo", name: "ACMEFLIX", category_id: 3, category_name: "Assinaturas", monthly_cents: 5990, average_cents: 5990, total_cents: 59900,
+  month_cents: [5990], change_cents: 0, change_month: null, stopped: false, ledger_month: "2026-11", ...extra,
 });
 const data = (lines: SpendLine[], monthly_cents = 0, months = 10): RecurringSpend => ({
   months: Array.from({ length: months }, (_, index) => `2026-${String(index + 1).padStart(2, "0")}`), monthly_cents, lines, pending_count: 0, pending_month: null,
@@ -18,8 +18,13 @@ test("a manchete responde quanto se repete por mês, em reais inteiros", () => {
 
 test("subiu e caiu aparecem em texto; parado ou sem comparação não", () => {
   expect(changeText(line({ change_cents: 1200 }))).toBe("subiu R$\u00a012,00");
+  expect(changeText(line({ change_cents: 1000, change_month: "2026-07" }))).toBe("subiu R$\u00a010,00 em jul/26");
   expect(changeText(line({ change_cents: -350 }))).toBe("caiu R$\u00a03,50");
   for (const extra of [{ change_cents: 0 }, { change_cents: null }, { change_cents: -5990, stopped: true }]) expect(changeText(line(extra))).toBeNull();
+});
+
+test("a soma do grupo deixa de fora o que parou", () => {
+  expect(monthlySum([line(), line({ monthly_cents: 1000 }), line({ stopped: true })])).toBe(6990);
 });
 
 test("a linha é a loja ou a categoria, e leva ao mês da fatura", () => {

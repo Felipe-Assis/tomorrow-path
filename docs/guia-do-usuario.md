@@ -283,8 +283,8 @@ própria neste guia. A tela Importar, dos investimentos, abre por outros caminho
 - **Lançamentos.** Todos os lançamentos do mês, com a fila de revisão e a categoria. Um lançamento novo
   nasce "para revisar" e só entra nos totais definitivos depois de revisado. Lançar à mão é exceção, no bloco
   "Lançar à mão" de Mês › Importação.
-- **O que se repete.** Quanto volta todo mês, em média, nos últimos 12 meses completos: valor fixo, hábito e
-  gasto espalhado por categoria. Abra uma linha para ver os meses. Só entram lançamentos revisados, sem parcelas.
+- **O que se repete.** Quanto volta todo mês, pelos últimos 12 meses completos: valor fixo (a última cobrança),
+  hábito e gasto espalhado por categoria (a média por mês). Abra uma linha para ver os meses. Só entram lançamentos revisados, sem parcelas.
 - **Categorias.** Saídas e Entradas, com dois níveis (filha sob a mãe).
 - **Regras.** Uma regra põe a categoria nos lançamentos que se repetem ("Sempre que a descrição tiver "UBER",
   usar Transporte."). Vale a primeira regra que combina, na ordem de prioridade, e nunca muda uma categoria

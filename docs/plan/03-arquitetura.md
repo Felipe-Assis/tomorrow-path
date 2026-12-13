@@ -360,7 +360,7 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /money/invoices/{id}` | Itens, parcelas, estornos e pagamentos — F-14. |
 | `POST /money/invoices` | Cadastro manual excepcional ou preparação do primeiro arquivo — F-14. |
 | `PATCH /money/invoices/{id}` | Corrige datas/total e confirma conciliação — F-14, F-17. A tela é `/dinheiro/faturas/:id` (F-1). |
-| `GET /money/recurring-spend` | O que se repete: média por mês, total e valores mensais por estabelecimento ou categoria, só leitura. A tela é `/dinheiro/recorrentes`. |
+| `GET /money/recurring-spend` | O que se repete: valor por mês, média, total e valores mensais por estabelecimento ou categoria, só leitura. A tela é `/dinheiro/recorrentes`. |
 | `GET /money/installments?from=&to=` | Compromissos com fonte/qualidade por mês — F-18. |
 | `PATCH /money/installment-purchases/{id}` | Confirma identidade, total ou cancelamento; revalida previsões — F-14. |
 | `GET /money/transfer-suggestions` | Candidatos próprios/fatura sem casamento automático, com as duas pontas — F-15. |

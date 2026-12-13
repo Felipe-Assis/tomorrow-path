@@ -7260,12 +7260,16 @@ export interface components {
             category_name: string | null;
             /** Monthly Cents */
             monthly_cents: number;
+            /** Average Cents */
+            average_cents: number;
             /** Total Cents */
             total_cents: number;
             /** Month Cents */
             month_cents: number[];
             /** Change Cents */
             change_cents: number | null;
+            /** Change Month */
+            change_month: string | null;
             /** Stopped */
             stopped: boolean;
             /** Ledger Month */

@@ -22,10 +22,16 @@ export function headline(data: RecurringSpend): string {
 
 export const lineName = (line: SpendLine) => (line.name === null ? line.category_name ?? "Sem categoria" : billName(line.name));
 
-/** "subiu R$ 12,00"; sem seis meses, sem mudança ou com o gasto parado, não há o que dizer. */
+/** Linhas à vista em cada grupo; as outras ficam em "Ver mais". */
+export const MAX_SHOWN = 5;
+
+/** O que parou não custa mais nada por mês. */
+export const monthlySum = (lines: SpendLine[]) => lines.reduce((sum, line) => sum + (line.stopped ? 0 : line.monthly_cents), 0);
+
+/** "subiu R$ 12,00", com o mês no valor fixo; sem mudança ou com o gasto parado, não há o que dizer. */
 export function changeText(line: SpendLine): string | null {
   if (line.stopped || !line.change_cents) return null;
-  return `${line.change_cents > 0 ? "subiu" : "caiu"} ${money(Math.abs(line.change_cents))}`;
+  return `${line.change_cents > 0 ? "subiu" : "caiu"} ${money(Math.abs(line.change_cents))}${line.change_month ? ` em ${shortMonth(line.change_month)}` : ""}`;
 }
 
 /** O filtro de Lançamentos é por mês e categoria; a loja não tem filtro. */

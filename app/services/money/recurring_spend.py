@@ -16,6 +16,9 @@ _ELIGIBLE = (
     " WHERE a.currency = 'BRL' AND t.kind IN ('despesa', 'estorno') AND t.voided_at IS NULL"
     " AND t.installment_id IS NULL AND t.iof_of_id IS NULL AND p.voided_at IS NULL"
     " AND p.installment_id IS NULL AND p.iof_of_id IS NULL"
+    # IOF sem compra ligada; o espaço no fim deixa passar loja com nome parecido.
+    " AND COALESCE(p.description_normalized, t.description_normalized) || ' '"
+    " NOT GLOB 'IOF[^A-Z0-9]*'"
 )
 
 
@@ -25,9 +28,11 @@ class RecurringSpendLine(BaseModel):
     category_id: int | None
     category_name: str | None
     monthly_cents: int
+    average_cents: int
     total_cents: int
     month_cents: list[int]
     change_cents: int | None
+    change_month: str | None
     stopped: bool
     ledger_month: str
 

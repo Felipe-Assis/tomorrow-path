@@ -9,7 +9,7 @@ import { categoryIcon, categorySlug } from "../../Mes/model";
 import { useRecurringSpend } from "../api";
 import { ledgerSearch, money, plural } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
-import { changeText, headline, ledgerLink, lineName, MIN_MONTHS, shortMonth, type RecurringSpend, type SpendLine } from "./model";
+import { changeText, headline, ledgerLink, lineName, MAX_SHOWN, MIN_MONTHS, monthlySum, shortMonth, type RecurringSpend, type SpendLine } from "./model";
 import "./Recorrentes.css";
 
 const groups: { key: SpendLine["group"]; title: string; note: string; icon: IconName }[] = [
@@ -39,7 +39,7 @@ function Line({ line, months }: { line: SpendLine; months: string[] }) {
         <span className="repeat__icon"><Icon name={categoryIcon(slug)} /></span>
         <span className="repeat__main">
           <span className="money-list__name">{lineName(line)}</span>
-          <span className="money-note tabular-nums">{line.name !== null && `${category} · `}total {money(line.total_cents)}</span>
+          <span className="money-note tabular-nums">{[line.name !== null && category, line.group !== "fixo" && `total ${money(line.total_cents)}`].filter(Boolean).join(" · ")}</span>
         </span>
         <Trace values={line.month_cents} />
         <span className="repeat__value">
@@ -50,6 +50,7 @@ function Line({ line, months }: { line: SpendLine; months: string[] }) {
         <span className="repeat__open"><Icon name="i-chevron" /></span>
       </summary>
       <div className="repeat__detail">
+        {line.group === "fixo" && <p className="money-note tabular-nums">{`Média ${money(line.average_cents)} por mês · total ${money(line.total_cents)}`}</p>}
         <ol className="repeat__months" aria-label={`${lineName(line)} por mês`}>
           {months.map((month, index) => <li key={month}><span>{shortMonth(month)}</span><span className="tabular-nums">{money(line.month_cents[index])}</span></li>)}
         </ol>
@@ -59,24 +60,33 @@ function Line({ line, months }: { line: SpendLine; months: string[] }) {
   </li>;
 }
 
+function Lines({ lines, months }: { lines: SpendLine[]; months: string[] }) {
+  return <ul className="money-list repeat-list">{lines.map((line) => <Line key={`${line.category_id}-${line.name}`} line={line} months={months} />)}</ul>;
+}
+
 function Groups({ data }: { data: RecurringSpend }) {
   return <>
     {groups.map(({ key, title, note, icon }) => {
       const lines = data.lines.filter((line) => line.group === key);
       if (!lines.length) return null;
-      const monthly = lines.reduce((sum, line) => sum + (line.stopped ? 0 : line.monthly_cents), 0);
+      const rest = lines.slice(MAX_SHOWN);
       return <section key={key} aria-labelledby={`repeat-${key}`}>
         <div className="repeat-head">
           <h2 id={`repeat-${key}`}><Icon name={icon} />{title}</h2>
           <span className="money-note repeat-head__note">{note}</span>
-          <span className="repeat-head__value tabular-nums">{money(monthly)} por mês</span>
+          <span className="repeat-head__value tabular-nums">{money(monthlySum(lines))} por mês</span>
         </div>
-        <ul className="money-list repeat-list">{lines.map((line) => <Line key={`${line.category_id}-${line.name}`} line={line} months={data.months} />)}</ul>
+        <Lines lines={lines.slice(0, MAX_SHOWN)} months={data.months} />
+        {/* O resumo fica no lugar ao abrir: o foco não se perde e o Tab segue para as linhas novas. */}
+        {rest.length > 0 && <details className="money-fold repeat-more">
+          <summary><Icon name="i-chevron" />Ver mais {rest.length}<span className="repeat-more__value tabular-nums">{money(monthlySum(rest))} por mês</span></summary>
+          <Lines lines={rest} months={data.months} />
+        </details>}
       </section>;
     })}
     <details className="money-fold">
       <summary><Icon name="i-chevron" />Como calculamos</summary>
-      <p className="money-note repeat-how">Média mensal pela data da compra, sem parcelas nem transferências. O primeiro mês, o da última compra e o atual ficam de fora por estarem incompletos. “Subiu” e “caiu” comparam os 3 últimos meses com os 3 anteriores{data.months.length < 6 && ", a partir de 6 meses completos"}.</p>
+      <p className="money-note repeat-how">Valor fixo é a última cobrança, comparada com a anterior de valor diferente. Hábito e espalhado são a média por mês, e comparam os 3 últimos meses com os 3 anteriores. Vale a data da compra, sem parcelas, transferências nem IOF. Ficam de fora os meses incompletos e o gasto concentrado num mês só.</p>
     </details>
   </>;
 }
@@ -97,7 +107,7 @@ export default function Recorrentes() {
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   return <>
     <PageHeader kicker="Dinheiro · O que se repete" title={title} long={Boolean(data)}
-      sub={data?.lines.length ? `Média de ${data.months.length} meses, ${shortMonth(data.months[0])} a ${shortMonth(data.months.at(-1)!)}` : undefined} />
+      sub={data?.lines.length ? `${data.months.length} meses, de ${shortMonth(data.months[0])} a ${shortMonth(data.months.at(-1)!)}` : undefined} />
     <div className="money">
       <MoneyNav />
       <LoadState queries={[query]} what="o que se repete" staleTitle="Dados desatualizados" />
