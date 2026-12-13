@@ -620,6 +620,76 @@ def test_typed_payment_is_still_compared_after_the_link(client, accounts):
     assert duplicates(client)["total"] == 1
 
 
+def link_typed(client, typed):
+    [bill] = client.get("/api/money/invoices").json()
+    return post(
+        client,
+        "/api/money/transfers",
+        {
+            "from_account_id": 1,
+            "to_account_id": 2,
+            "amount_cents": 30_000,
+            "out_transaction_id": typed["id"],
+            "invoice_id": bill["id"],
+            "kind": "pagamento_fatura",
+            "leg_revisions": {str(typed["id"]): typed["revision"]},
+        },
+    )
+
+
+def month_messages(client, month="2026-11"):
+    alerts = client.get(f"/api/rituals/months/{month}").json()["alerts"]
+    return [a["message"] for a in alerts if a["kind"] == "fatura_em_dobro"]
+
+
+@pytest.mark.parametrize("statement_first", [False, True])
+def test_typed_payment_already_linked_is_warned_and_has_a_way_out(
+    client, accounts, statement_first
+):
+    card_file(client, DETAIL)
+    invoice(client)
+    typed = typed_payment(client)
+    if statement_first:
+        commit(client, preview(client, [PAYMENT]))
+        done = link_typed(client, typed)
+    else:
+        done = link_typed(client, typed)
+        commit(client, preview(client, [PAYMENT]))
+    bank = next(t for t in active(client) if t["id"] != typed["id"])
+    assert bank["kind"] == "despesa"
+    [message] = month_messages(client)
+    assert "digitado" in message and "Possíveis repetidos" in message
+
+    # A saída do aviso: desligar o digitado, decidir o par e ligar o do extrato.
+    unlink(client, [done])
+    [pair] = duplicates(client)["items"]
+    decide(client, pair, bank["id"])
+    [item] = payments(client)
+    confirm_payment(client, item, item["candidates"][0])
+    assert month_messages(client) == []
+    assert flow(client, "2026-11") == (0, 0)
+
+
+def test_linked_payment_of_another_day_or_already_answered_is_not_warned(client, accounts):
+    card_file(client, DETAIL)
+    invoice(client)
+    typed = typed_payment(client)
+    commit(client, preview(client, [PAYMENT, ("05/11/2026", *PAYMENT[1:])]))
+    near = next(t for t in active(client) if t["posted_on"] == "2026-11-01")
+    link_typed(client, typed)
+    [message] = month_messages(client)
+    assert message.startswith("Um pagamento")
+    unlink(client, client.get("/api/money/transfers").json())
+    pair = next(
+        p
+        for p in duplicates(client)["items"]
+        if near["id"] in (p["first"]["transaction"]["id"], p["second"]["transaction"]["id"])
+    )
+    decide(client, pair, None)
+    link_typed(client, next(t for t in active(client) if t["id"] == typed["id"]))
+    assert month_messages(client) == []
+
+
 def test_typed_payment_is_compared_with_the_undetailed_expense(client, accounts):
     typed = typed_payment(client)
     commit(client, preview(client, [PAYMENT]))
