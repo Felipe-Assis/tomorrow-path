@@ -866,6 +866,8 @@ def commit_batch(
 
         before_commit(con, batch)
     if account_statement.is_statement(batch):
+        for number in account_statement.resolve_again(con, batch):
+            categorize_hints(con, batch_id, row_number=number)
         account_statement.before_commit(con, batch)
     if batch["period_key"] is not None:
         previous = fetch_one(
@@ -1131,6 +1133,7 @@ class UndoPlan:
     closed_months: list[str] = field(default_factory=list)
     released: list[sqlite3.Row] = field(default_factory=list)
     transfers: list[TransferRef] = field(default_factory=list)
+    detached: dict[int, int] = field(default_factory=dict)  # lançamento -> transferência
 
     @property
     def can_undo(self) -> bool:
@@ -1153,15 +1156,6 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
             continue
         effect = Effect(row["effect"])
         before = json.loads(row["before_json"] or "{}")
-        if effect is Effect.alterar or "invoice_id" in before:
-            if target["revision"] == row["after_revision"]:
-                plan.restore_rows.append(
-                    (int(row["row_number"]), int(target["id"]), int(row["after_revision"]))
-                )
-                months.add(str(target["competence_month"]))
-            else:
-                plan.edited += 1
-            continue
         creator = fetch_one(
             con,
             "SELECT after_revision FROM import_row WHERE transaction_id = ? AND effect = 'criar'",
@@ -1174,6 +1168,24 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
             target["id"],
             batch_id,
         )
+        if effect is Effect.alterar or "invoice_id" in before or "kind" in before:
+            if (
+                "kind" in before
+                and creator is not None
+                and other_batch is None
+                and target["revision"] == row["after_revision"]
+            ):
+                # O arquivo que trouxe o Pix já foi desfeito: ele sai junto com a devolução.
+                plan.void_ids.append(int(target["id"]))
+                months.add(str(target["competence_month"]))
+            elif target["revision"] == row["after_revision"]:
+                plan.restore_rows.append(
+                    (int(row["row_number"]), int(target["id"]), int(row["after_revision"]))
+                )
+                months.add(str(target["competence_month"]))
+            else:
+                plan.edited += 1
+            continue
         if creator is None or other_batch is not None:
             # Lançamento manual ou observado por outro lote ativo: permanece (ADR-05).
             plan.keep_shared += 1
@@ -1182,7 +1194,8 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
         restored = con.execute(
             "SELECT r.after_revision FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
             " WHERE r.transaction_id = ? AND b.state = 'undone' AND (r.effect = 'alterar'"
-            " OR (r.effect='vincular' AND json_type(r.before_json,'$.invoice_id') IS NOT NULL))"
+            " OR (r.effect='vincular' AND (json_type(r.before_json,'$.invoice_id') IS NOT NULL"
+            " OR json_type(r.before_json,'$.kind') IS NOT NULL)))"
             " ORDER BY r.after_revision",
             (target["id"],),
         )
@@ -1201,7 +1214,7 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
     plan.edited += len(edits)
     if plan.void_ids:
         marks = ",".join("?" * len(plan.void_ids))
-        released = {row["id"] for row in plan.released}
+        released = {row["id"] for row in plan.released} | set(plan.detached.values())
         dependents = sum(
             row["id"] not in released
             for row in con.execute(
@@ -1250,16 +1263,27 @@ def plan_payments(
 ) -> None:
     """Sem as compras da fatura no app, o pagamento do extrato volta a ser o gasto único."""
     if account_statement.is_statement(batch):
-        plan.transfers = [
-            TransferRef(id=row["id"], expected_revision=row["revision"])
-            for row in con.execute(
-                "SELECT t.id, t.revision FROM transfer t WHERE EXISTS(SELECT 1 FROM import_row r"
-                " WHERE r.batch_id = ? AND r.effect = 'criar'"
-                " AND r.transaction_id IN (t.out_transaction_id, t.in_transaction_id))"
-                " ORDER BY t.id",
-                (batch["id"],),
-            )
-        ]
+        for row in con.execute(
+            "SELECT t.id, t.revision,"
+            " r.transaction_id, json_extract(r.before_json, '$.transfer_id') AS completed,"
+            " l.competence_month FROM transfer t"
+            " JOIN import_row r ON r.batch_id = ? AND r.effect = 'criar'"
+            " AND r.transaction_id IN (t.out_transaction_id, t.in_transaction_id)"
+            " JOIN [transaction] l ON l.id = r.transaction_id ORDER BY t.id",
+            (batch["id"],),
+        ):
+            leg = int(row["transaction_id"])
+            # Lançamento que continua no app não prende a importação.
+            if leg not in edits and leg not in plan.void_ids:
+                continue
+            if row["completed"] == row["id"] and edits.get(leg) == 1:
+                # A importação só completou a transferência: ela volta a ter uma ponta.
+                plan.detached[leg] = int(row["id"])
+                plan.void_ids.append(leg)
+                months.add(str(row["competence_month"]))
+                del edits[leg]
+            else:
+                plan.transfers.append(TransferRef(id=row["id"], expected_revision=row["revision"]))
         return
     invoice_ids = {
         int(row["invoice_id"])
@@ -1347,6 +1371,10 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
     now = now_iso()
     for released in plan.released:
         transfers.unlink(con, released["id"], released["revision"])
+    for leg_id, transfer_id in plan.detached.items():
+        leg = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", leg_id)
+        assert leg is not None
+        transfers.detach_leg(con, transfer_id, leg)
     for transaction_id in plan.void_ids:
         con.execute(
             "UPDATE [transaction] SET voided_at = ?, updated_at = ?, revision = revision + 1"
@@ -1365,7 +1393,12 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
         before = json.loads(row["before_json"])
         changes = {
             key: before[key]
-            for key in ("fitid", "external_namespace", "invoice_id")
+            for key in (
+                "fitid",
+                "external_namespace",
+                "invoice_id",
+                *account_statement.SETTLED_FIELDS,
+            )
             if key in before
         }
         con.execute(

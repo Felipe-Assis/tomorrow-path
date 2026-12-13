@@ -105,6 +105,9 @@ def test_holder_name_cut_by_the_bank(holder, party, own):
         ("Compra com Cartão: LOJA", -1, Group.gasto),
         ("Tarifa Pacote de Serviços", -1, Group.taxa),
         ("Lançamento novo", 1, Group.desconhecido),
+        ("Recebimentos Diversos: ORGAO EXEMPLO", 1, Group.entrada),
+        ("Ordem Bancária: ORGAO EXEMPLO", 1, Group.entrada),
+        ("Ordem Bancária: ORGAO EXEMPLO", -1, Group.desconhecido),
     ],
 )
 def test_classification_table(text, amount, group):
@@ -129,9 +132,31 @@ def test_returned_pix_cancels_the_original():
     )
 
 
+def test_equivalent_originals_are_cancelled_by_quantity():
+    own = ("05/01/2026", "Pix - Enviado", f"05/01 10:00 {CUT}", -4_500)
+    # O banco mostra a rejeição antes dos envios, com o motivo no lugar do nome.
+    rejected = ("05/01/2026", "Pix - Rejeitado", "TEMPO EXCEDIDO NA INSTITUI", 4_500)
+    found = groups_of([rejected] * 4 + [own] * 5)
+    assert found == [Group.devolvido] * 8 + [Group.propria]
+    # Mais devoluções do que envios: não dá para saber qual sobra.
+    assert Group.devolvido not in groups_of([rejected] * 2 + [own])
+
+
 def test_returned_pix_without_single_match_goes_to_review():
     sent = ("05/01/2026", "Pix - Enviado", "05/01 10:00 PESSOA A", -1_000)
+    other = ("05/01/2026", "Pix - Enviado", "05/01 11:00 PESSOA B", -1_000)
     returned = ("06/01/2026", "Pix-Envio devolvido", "", 1_000)
-    assert groups_of([sent, sent, returned]) == [Group.gasto, Group.gasto, Group.devolucao]
+    assert groups_of([sent, other, returned]) == [Group.gasto, Group.gasto, Group.devolucao]
     late = ("09/01/2026", *returned[1:])
     assert groups_of([sent, late]) == [Group.gasto, Group.devolucao]
+
+
+def test_returned_pix_with_a_name_only_cancels_that_person():
+    first = ("05/01/2026", "Pix - Enviado", "05/01 10:00 PESSOA A", -1_000)
+    second = ("05/01/2026", "Pix - Enviado", "05/01 11:00 PESSOA B", -1_000)
+    named = ("06/01/2026", "Pix-Envio devolvido", "06/01 10:00 PESSOA B", 1_000)
+    assert groups_of([first, named]) == [Group.gasto, Group.devolucao]
+    assert groups_of([first, second, named]) == [Group.gasto, Group.devolvido, Group.devolvido]
+    # A devolução com nome leva o Pix dela, e a outra fica com o único que sobrou.
+    unnamed = ("06/01/2026", "Pix-Envio devolvido", "", 1_000)
+    assert groups_of([first, second, unnamed, named]) == [Group.devolvido] * 4

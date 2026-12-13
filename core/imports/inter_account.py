@@ -21,6 +21,8 @@ TITLE = "extrato conta corrente"
 
 def inter_table(history: str, party: str, amount: int, holder: str | None) -> Group:
     out = amount < 0
+    if (history, out) in (("pix enviado devolvido", False), ("pix recebido devolvido", True)):
+        return Group.devolucao
     if history.startswith("pix"):
         if (history, out) not in (("pix enviado", True), ("pix recebido", False)):
             return Group.desconhecido
@@ -38,18 +40,23 @@ def inter_table(history: str, party: str, amount: int, holder: str | None) -> Gr
         )
     if history in ("credito evento b3", "credito b3 btb"):
         return Group.desconhecido if out else Group.rendimento
-    if re.match(r"(debito b3 btb|juros|impostos?|iof)\b", history):
+    if history == "debito evento b3":
+        return Group.investimento if out else Group.desconhecido
+    if re.match(r"(debito b3 btb|juros|impostos?|(debito )?iof)\b", history):
         return Group.taxa if out else Group.desconhecido
     # "Débito B3" e "Crédito B3" valem inteiros: uma variação nova pode ser taxa ou provento.
     if history in ("debito b3", "credito b3") or re.search(
-        r"^(aplicacao|resgate|vencimento)\b|\b(online td|tesouro direto|renda fixa"
-        r"|conta global de investimentos?)\b",
+        r"^(aplicacao|resgate|vencimento)\b|\b(online td|tesouro direto|renda fixa)\b"
+        # O banco corta este histórico em tamanhos diferentes.
+        r"|\bconta global de inv",
         history,
     ):
         return Group.investimento
     if out and re.match(r"(pagamento|boleto|debito automatico|compra)\b", history):
         words = set(re.findall(r"\w+", f"{history} {party}"))
-        if "fatura" in words and words & {"cartao", "inter"}:
+        if party.startswith("pagamento fatura") or (
+            "fatura" in words and words & {"cartao", "inter"}
+        ):
             return Group.fatura
         return Group.gasto
     return Group.desconhecido

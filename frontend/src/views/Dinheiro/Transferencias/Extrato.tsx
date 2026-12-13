@@ -9,7 +9,7 @@ import { flowText } from "../../Mes/Importacao/accountStatement";
 import { money, plural, shortDate, type Account } from "../model";
 import { Sheet, SheetActions } from "../shared";
 import {
-  doubleWarning, groupKey, groupName, legsTotal, matchKey, matchLabel, paired, paymentBody, targetQuestion, targets,
+  doubleWarning, groupKey, groupName, legsTotal, matchKey, matchLabel, missingText, paired, paymentBody, targetQuestion, targets,
   type InvoicePayment, type TransferGroup, type TransferRef,
 } from "./statementTransfers";
 import { accountName, linkError } from "./model";
@@ -110,6 +110,8 @@ function Payments({ items, accounts, finish }: { items: InvoicePayment[]; accoun
             </select></div>
           {/* O seletor corta o texto no celular; mês e valores da fatura ficam inteiros aqui. */}
           {match && <span className="money-note tabular-nums">{matchLabel(match, accounts)}</span>}
+          {[...new Set((match ? [match] : item.candidates).map(missingText).filter(Boolean))].map((text) =>
+            <p key={text} className="notice notice--attention"><Icon name="i-atencao" />{text}</p>)}
         </div>
         <div className="money-list__side"><b className="money-list__value">{money(-item.leg.amount_cents)}</b></div>
       </li>;
@@ -158,7 +160,7 @@ function GroupSheet({ group, accounts, onClose, finish, refresh }: {
           {options.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
         </select></div>
         : <><p>Cadastre a outra conta para confirmar este grupo.</p><ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></>}
-      {withPair > 0 && <p className="money-note">{plural(withPair, "lançamento tem", "lançamentos têm")} o outro lado nessa conta e {withPair === 1 ? "fica" : "ficam"} em Para confirmar, como par.</p>}
+      {withPair > 0 && <p className="money-note">{plural(withPair, "lançamento tem", "lançamentos têm")} o outro lado nessa conta. Confirme em Para confirmar, como par. Se já houver uma transferência confirmada com o mesmo valor, desfaça-a antes.</p>}
       <p className="tabular-nums"><b>{plural(legs.length, "lançamento", "lançamentos")}</b>{legs.length > 0 && ` · ${flowText(legsTotal(legs))}`}</p>
       {/* A lista rola sozinha num grupo grande: tabIndex deixa rolar pelo teclado. */}
       <ul className="transfer-batch__list statement-legs" aria-label="Lançamentos do grupo" tabIndex={0}>{open.map((leg) => <li key={leg.id}>

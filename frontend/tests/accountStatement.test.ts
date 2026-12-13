@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { choiceOptions, flowText, holderWarning, splitGroups, type Group, type Party } from "../src/views/Mes/Importacao/accountStatement";
-import { doubleWarning, matchLabel, paired, targets, type InvoicePayment, type TransferGroup } from "../src/views/Dinheiro/Transferencias/statementTransfers";
+import { choiceOptions, flowText, holderWarning, splitGroups, unknownWarning, type Group, type Party } from "../src/views/Mes/Importacao/accountStatement";
+import { doubleWarning, matchLabel, missingText, paired, targets, type InvoicePayment, type TransferGroup } from "../src/views/Dinheiro/Transferencias/statementTransfers";
 import { transfersHeadline } from "../src/views/Dinheiro/Transferencias/model";
 import type { Account } from "../src/views/Dinheiro/model";
 
@@ -17,6 +17,14 @@ describe("prévia do extrato da conta", () => {
     expect(plain(flowText({ in_cents: 100, out_cents: 500 }))).toBe("saiu R$ 5,00 · entrou R$ 1,00");
     const { outside, inside } = splitGroups([group("propria", true), group("gasto", false)]);
     expect([outside.map((item) => item.key), inside.map((item) => item.key)]).toEqual([["propria"], ["gasto"]]);
+  });
+
+  it("tira o não reconhecido dos gastos e diz quais são", () => {
+    const { inside, unknown } = splitGroups([group("gasto", false), group("desconhecido", false)]);
+    expect([inside.map((item) => item.key), unknown.map((item) => item.key)]).toEqual([["gasto"], ["desconhecido"]]);
+    expect(unknownWarning([{ ...group("desconhecido", false), parties: [party({ histories: ["Histórico novo"] })] }])).toBe(
+      "2 lançamentos têm um tipo que o TomorrowPath não conhece: Histórico novo. Confira antes de importar.");
+    expect(unknownWarning([group("gasto", false)])).toBe("");
   });
 
   it("avisa sem nome e quando o nome não aparece em nenhum Pix", () => {
@@ -45,8 +53,11 @@ describe("transferências do extrato", () => {
   });
 
   it("mostra mês, total e o que falta da fatura, e avisa só do que conta como gasto", () => {
-    const match = { account_id: 2, competence_month: "2026-10", invoice_id: null, due_on: null, total_cents: 30000, remaining_cents: 10000 };
+    const match = { account_id: 2, competence_month: "2026-10", invoice_id: null, due_on: null, total_cents: 30000, remaining_cents: 10000, missing_cents: 0 };
     expect(plain(matchLabel(match, [account(2, "cartao")]))).toBe("Conta 2, fatura de outubro · total R$ 300,00 · falta R$ 100,00");
+    expect(missingText(match)).toBe("");
+    expect(plain(missingText({ ...match, missing_cents: 27000 }))).toContain("Faltam R$ 270,00 em compras nesta fatura.");
+    expect(plain(missingText({ ...match, missing_cents: -500 }))).toContain("passam do total em R$ 5,00");
     const payment = (counts: boolean) => ({ counts_as_expense: counts, candidates: [match], certain: true }) as unknown as InvoicePayment;
     expect(doubleWarning([payment(false)])).toBe("");
     expect(doubleWarning([payment(true), payment(true), payment(false)])).toContain("2 pagamentos de fatura podem");

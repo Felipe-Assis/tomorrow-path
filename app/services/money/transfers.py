@@ -240,8 +240,12 @@ def confirm(con: sqlite3.Connection, body: TransferIn) -> TransferOut:
                     409, "transfer_changed", "Uma ponta confirmada não pode ser substituída."
                 )
     for account_id in (body.from_account_id, body.to_account_id):
+        # Fatura antiga de cartão já arquivado ainda pode ter o pagamento ligado.
         if not fetch_one(
-            con, "SELECT 1 FROM account WHERE id = ? AND archived_at IS NULL", account_id
+            con,
+            "SELECT 1 FROM account WHERE id = ? AND (archived_at IS NULL OR ?)",
+            account_id,
+            body.invoice_id is not None and account_id == body.to_account_id,
         ):
             raise api_error(422, "account_unknown", "Conta não encontrada ou arquivada.")
     months: set[str] = set()
@@ -360,7 +364,7 @@ def unlink(con: sqlite3.Connection, transfer_id: int, expected_revision: int) ->
     open_months(con, {t["competence_month"] for t in legs})
     con.execute("DELETE FROM transfer WHERE id = ?", (transfer_id,))
     for leg in legs:
-        if leg["external_namespace"] in NAMESPACES and _as_imported(con, leg):
+        if _as_imported(con, leg):
             continue
         con.execute(
             "UPDATE [transaction] SET kind = ?, review_state = 'pendente', revision = revision + 1,"
@@ -370,23 +374,33 @@ def unlink(con: sqlite3.Connection, transfer_id: int, expected_revision: int) ->
 
 
 def _as_imported(con: sqlite3.Connection, leg: sqlite3.Row) -> bool:
-    """Devolve a ponta ao que o extrato da conta dizia: investimento não volta como gasto."""
+    """Devolve a ponta ao que a importação gravou: nem investimento volta como gasto, nem o
+    recebimento no cartão volta como renda."""
     origin = fetch_one(
         con,
         "SELECT r.batch_id, r.row_number, r.kind, r.after_revision, r.category_source, c.id AS"
-        " category_id FROM import_row r LEFT JOIN category c ON c.id = r.category_id"
+        " category_id, b.namespace, b.card_statement_json FROM import_row r"
+        " JOIN import_batch b ON b.id = r.batch_id LEFT JOIN category c ON c.id = r.category_id"
         " AND c.archived_at IS NULL WHERE r.transaction_id = ? AND r.effect = 'criar'",
         leg["id"],
     )
-    if origin is None or origin["kind"] is None:
+    if origin is None:
         return False
+    kind = origin["kind"] or ("despesa" if leg["amount_cents"] < 0 else "receita")
+    if (
+        not origin["card_statement_json"]
+        and origin["namespace"] not in NAMESPACES
+        and recognized_reason(leg["description_normalized"]) is not None
+    ):
+        kind = "transferencia"
+    category_id = None if kind == "transferencia" else origin["category_id"]
     con.execute(
         "UPDATE [transaction] SET kind = ?, category_id = ?, category_source = ?,"
         " review_state = 'pendente', revision = revision + 1, updated_at = ? WHERE id = ?",
         (
-            origin["kind"],
-            origin["category_id"],
-            origin["category_source"] if origin["category_id"] else None,
+            kind,
+            category_id,
+            origin["category_source"] if category_id else None,
             now_iso(),
             leg["id"],
         ),
@@ -399,3 +413,29 @@ def _as_imported(con: sqlite3.Connection, leg: sqlite3.Row) -> bool:
             (leg["revision"] + 1, origin["batch_id"], origin["row_number"]),
         )
     return True
+
+
+def attach_leg(con: sqlite3.Connection, transfer_id: int, leg: sqlite3.Row) -> None:
+    """Completa a transferência já confirmada com o lançamento que chegou no outro extrato."""
+    con.execute(
+        f"UPDATE transfer SET {_side(leg)} = ?, revision = revision + 1, updated_at = ?"
+        " WHERE id = ?",
+        (leg["id"], now_iso(), transfer_id),
+    )
+    con.execute(
+        "UPDATE [transaction] SET review_state = 'revisado', revision = revision + 1,"
+        " updated_at = ? WHERE id = ?",
+        (now_iso(), leg["id"]),
+    )
+
+
+def detach_leg(con: sqlite3.Connection, transfer_id: int, leg: sqlite3.Row) -> None:
+    con.execute(
+        f"UPDATE transfer SET {_side(leg)} = NULL, revision = revision + 1, updated_at = ?"
+        " WHERE id = ?",
+        (now_iso(), transfer_id),
+    )
+
+
+def _side(leg: sqlite3.Row) -> str:
+    return "out_transaction_id" if leg["amount_cents"] < 0 else "in_transaction_id"

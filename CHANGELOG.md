@@ -3,8 +3,10 @@
 ## 13/12/2026
 
 - **Extrato da conta Inter em CSV:** Mês › Importação reconhece o arquivo sem mapear colunas, confere o saldo linha a linha e mostra grupos com quantidade e soma antes de gravar. Você informa seu nome uma vez, para separar o Pix entre suas contas, e pode dizer o que cada contraparte é. As escolhas valem para os próximos arquivos.
-- **Extrato do Banco do Brasil em CSV:** o arquivo mensal também é reconhecido sem mapear colunas. BB Rende Fácil vira um grupo só, fora da renda e dos gastos; Pix rejeitado ou devolvido anula o Pix original; e o nome cortado pelo banco é reconhecido.
-- **Pix entre Inter e Banco do Brasil:** os dois lados formam uma transferência só, e os pares sem dúvida se confirmam de uma vez, com até 3 dias entre as datas.
+- **Extrato do Banco do Brasil em CSV:** o arquivo mensal também é reconhecido sem mapear colunas. BB Rende Fácil vira um grupo só, fora da renda e dos gastos; Pix rejeitado ou devolvido anula o Pix original, mesmo que ele já estivesse no app; e o nome cortado pelo banco é reconhecido.
+- **Pix entre Inter e Banco do Brasil:** os dois lados formam uma transferência só, e os pares sem dúvida se confirmam de uma vez, com até 3 dias entre as datas. Quem já confirmou por um extrato não precisa repetir ao importar o outro.
+- **Tipos novos no extrato:** o que o app não reconhece aparece no alto da prévia, fora dos gastos.
+- **Fatura incompleta:** Transferências diz quanto falta em compras antes de você ligar o pagamento.
 - **Transferências em lote:** investimentos, Pix entre suas contas e Pix no crédito se confirmam por grupo, com a conta de destino, e podem ser desfeitos juntos.
 - **Pagamento de fatura:** sem as compras do cartão no app, conta como um gasto só, "Fatura sem detalhe". Quando a fatura chega, Transferências mostra o par para confirmar e avisa enquanto houver risco de contar em dobro. Desfazer a importação da fatura devolve o gasto único.
 

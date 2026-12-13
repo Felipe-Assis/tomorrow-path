@@ -34393,6 +34393,12 @@
             "maximum": 9007199254740991.0,
             "minimum": -9007199254740991.0,
             "title": "Remaining Cents"
+          },
+          "missing_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Missing Cents"
           }
         },
         "type": "object",
@@ -34402,7 +34408,8 @@
           "invoice_id",
           "due_on",
           "total_cents",
-          "remaining_cents"
+          "remaining_cents",
+          "missing_cents"
         ],
         "title": "InvoiceMatch",
         "description": "Mês de cartão com as compras no app. Sem `invoice_id`, a fatura nasce ao confirmar."

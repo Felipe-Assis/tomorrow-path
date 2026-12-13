@@ -138,6 +138,8 @@ def bb_table(history: str, party: str, amount: int, holder: str | None) -> Group
         if same_holder(party, holder):
             return Group.propria
         return Group.gasto if out else Group.entrada
+    if re.match(r"(recebimentos diversos|ordem bancaria)\b", history):
+        return Group.desconhecido if out else Group.entrada
     if history.startswith("estorno"):
         return Group.desconhecido if out else Group.estorno
     if re.match(r"(tarifa|juros|impostos?|iof)\b", history):

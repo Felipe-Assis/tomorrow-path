@@ -185,8 +185,11 @@ No celular, escolha **Fatura Inter em PDF** em **Enviar para o PC**. A prévia c
 
 **Banco do Brasil.** O CSV mensal da conta corrente segue os mesmos passos. Importe um mês por vez: **Importar outro
 arquivo** mantém a conta escolhida, e seu nome fica salvo. "BB Rende Fácil" aparece como um grupo só, e você confirma
-tudo de uma vez com a conta de investimento que criar para ele. Pix rejeitado ou devolvido anula o original. Quando o
-app não encontra um original único, a devolução fica para revisar.
+tudo de uma vez com a conta de investimento que criar para ele. Pix rejeitado ou devolvido anula o original, mesmo que ele
+já estivesse no app, se os dois aparecem no arquivo novo. Quando não dá para saber qual Pix foi devolvido, a devolução fica para revisar.
+
+**Para conferir.** Se o banco usar um tipo de lançamento que o app não conhece, ele aparece no alto da prévia, fora dos
+gastos. Diga ali o que ele é.
 
 Use sempre o mesmo formato para a mesma conta: o app não reconhece como repetido um período que já entrou por OFX.
 

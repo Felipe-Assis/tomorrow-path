@@ -6,6 +6,7 @@ vale como um gasto único enquanto as compras do cartão não estão no app e vi
 quando a pessoa confirma a fatura que ele quitou. Nenhuma leitura aqui grava vínculo.
 """
 
+import json
 import sqlite3
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.errors import api_error
+from app.models.money import CategoryIn
 from app.models.money_links import (
     ApprovedLeg,
     ApprovedPayment,
@@ -27,11 +29,13 @@ from app.models.money_links import (
 )
 from app.services.imports.profiles import statement_profile
 from app.services.money import fetch_one, now_iso, require_revision
+from app.services.money.categories import create_category
 from app.services.money.invoices import create_invoice, month_date, open_months
-from app.services.money.transfers import _PAIRS, confirm, unlink
-from core.imports.account_statement import LAYOUTS, NAMESPACES_SQL, classify
+from app.services.money.transfers import _PAIRS, attach_leg, confirm, unlink
+from core.imports.account_statement import LAYOUTS, NAMESPACES_SQL, classify, forced_pairs
 from core.imports.statement_groups import UNDETAILED_INVOICE, Group, StatementConfig, party_of
 from core.imports.tabular import fold
+from core.money.types import CategoryType
 
 TARGETS = {
     Group.propria: ["corrente", "carteira"],
@@ -97,11 +101,14 @@ def _pending_legs(con: sqlite3.Connection) -> list[tuple[Group, sqlite3.Row]]:
         )
         if _group(row, configs) is Group.pix_credito
     }
-    return [
-        (_reason(row, configs, credits), row)
-        for row in rows
-        if _group(row, configs) is not Group.fatura
-    ]
+    # Pagamento com fatura candidata é conferido na lista de pagamentos. Sem candidata, por exemplo
+    # depois de a escolha da contraparte mudar, ele fica aqui: nenhuma ponta some das duas listas.
+    paying = (
+        {item.leg.id for item in list_payments(con)}
+        if any(_group(row, configs) is Group.fatura for row in rows)
+        else set()
+    )
+    return [(_reason(row, configs, credits), row) for row in rows if row["id"] not in paying]
 
 
 def _pair_accounts(con: sqlite3.Connection) -> dict[int, list[int]]:
@@ -114,7 +121,63 @@ def _pair_accounts(con: sqlite3.Connection) -> dict[int, list[int]]:
     ):
         found[row["out_id"]].append(row["in_account"])
         found[row["in_id"]].append(row["out_account"])
+    # A transferência já confirmada pelo outro lado também é um par: confirmar de novo dobraria.
+    for row in con.execute(_HALF):
+        found[row["leg_id"]].append(row["other_account"])
     return found
+
+
+# Lançamento livre do extrato e transferência confirmada só com a ponta da outra conta.
+_HALF = (
+    "SELECT t.id AS leg_id, f.id AS transfer_id, p.posted_on, p.account_id AS other_account,"
+    " p.description_normalized FROM transfer f"
+    " JOIN [transaction] p ON p.id = COALESCE(f.out_transaction_id, f.in_transaction_id)"
+    " JOIN [transaction] t ON t.amount_cents = -p.amount_cents AND t.account_id ="
+    " CASE WHEN f.out_transaction_id IS NULL THEN f.from_account_id ELSE f.to_account_id END"
+    " AND ABS(julianday(t.posted_on) - julianday(p.posted_on)) <= 3"
+    " WHERE f.kind = 'propria' AND (f.out_transaction_id IS NULL OR f.in_transaction_id IS NULL)"
+    f" AND t.voided_at IS NULL AND t.external_namespace IN ({NAMESPACES_SQL})"
+    " AND t.kind = 'transferencia' AND t.review_state = 'pendente'"
+    " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id"
+    " OR in_transaction_id = t.id)"
+)
+
+
+def complete_transfers(con: sqlite3.Connection, batch_id: int) -> None:
+    """Liga o Pix que chegou agora à transferência que o outro extrato já confirmou."""
+    configs = configs_of(con)
+    legs = {row["id"]: row for row in con.execute(_FREE)}
+    halves = {row["transfer_id"]: row for row in con.execute(_HALF)}
+    options: dict[int, list[int]] = defaultdict(list)
+    for row in con.execute(_HALF):
+        if _group(legs[row["leg_id"]], configs) is Group.propria:
+            options[row["leg_id"]].append(row["transfer_id"])
+    if not options:
+        return
+    # Com outro lançamento livre de mesmo valor, o par deixa de ser único.
+    for row in con.execute(f"SELECT o.id AS out_id, i.id AS in_id {_PAIRS}"):
+        options.pop(row["out_id"], None)
+        options.pop(row["in_id"], None)
+
+    def same(item: int) -> tuple[str, int, str]:
+        half = halves[item]
+        return half["posted_on"], half["other_account"], half["description_normalized"]
+
+    for leg_id, transfer_id in forced_pairs(options, same).items():
+        row = fetch_one(
+            con,
+            "SELECT row_number FROM import_row WHERE batch_id = ? AND transaction_id = ?"
+            " AND effect = 'criar'",
+            batch_id,
+            leg_id,
+        )
+        if row is None:
+            continue
+        attach_leg(con, transfer_id, legs[leg_id])
+        con.execute(
+            "UPDATE import_row SET before_json = ? WHERE batch_id = ? AND row_number = ?",
+            (json.dumps({"transfer_id": transfer_id}), batch_id, row["row_number"]),
+        )
 
 
 def list_groups(con: sqlite3.Connection) -> list[TransferGroup]:
@@ -207,6 +270,7 @@ def _link(
 def undo_transfers(con: sqlite3.Connection, items: Iterable[TransferRef]) -> None:
     for item in items:
         unlink(con, item.id, item.expected_revision)
+    restore_undetailed(con)
 
 
 # Pagamentos de fatura
@@ -227,17 +291,23 @@ class _Month:
 
 
 def _detailed_months(con: sqlite3.Connection) -> list[_Month]:
-    """Meses de cartão com compras no app e saldo a pagar. Fatura só com o total não é detalhe."""
+    """Meses de cartão com compras no app e saldo a pagar. Fatura só com o total não é detalhe.
+
+    Cartão arquivado conta: as compras dele continuam nos gastos.
+    """
     result = []
     for row in con.execute(
         "SELECT t.account_id, t.competence_month, a.closing_day, a.due_day, i.id AS invoice_id,"
         " i.due_on, COALESCE(i.informed_total_cents, -SUM(t.amount_cents)) AS total_cents,"
+        " COALESCE(i.informed_total_cents + SUM(t.amount_cents)"
+        " - COALESCE(i.previous_balance_cents, 0) - COALESCE(i.informed_adjustments_cents, 0), 0)"
+        " AS missing_cents,"
         " (SELECT COALESCE(SUM(f.amount_cents), 0) FROM transfer f WHERE f.invoice_id = i.id"
         " AND f.state = 'confirmada') AS paid_cents"
         " FROM [transaction] t JOIN account a ON a.id = t.account_id"
         " LEFT JOIN invoice i ON i.account_id = t.account_id"
         " AND i.competence_month = t.competence_month"
-        " WHERE a.kind = 'cartao' AND a.currency = 'BRL' AND a.archived_at IS NULL"
+        " WHERE a.kind = 'cartao' AND a.currency = 'BRL'"
         " AND t.voided_at IS NULL AND t.kind <> 'transferencia'"
         " GROUP BY t.account_id, t.competence_month ORDER BY t.competence_month, t.account_id"
     ):
@@ -259,6 +329,7 @@ def _detailed_months(con: sqlite3.Connection) -> list[_Month]:
                     due_on=row["due_on"],
                     total_cents=row["total_cents"],
                     remaining_cents=remaining,
+                    missing_cents=row["missing_cents"],
                 ),
                 # Pode ser antecipado, desde o mês da fatura, ou sair no mês seguinte ao vencimento.
                 first=month_date(month, 1),
@@ -271,14 +342,19 @@ def _detailed_months(con: sqlite3.Connection) -> list[_Month]:
 def match_payments(
     con: sqlite3.Connection, payments: Sequence[Payment]
 ) -> dict[int, tuple[list[InvoiceMatch], bool]]:
-    """Candidatas de cada pagamento. `certain` só quando o valor aponta uma fatura, e só ela."""
+    """Candidatas de cada pagamento. `certain` só quando o valor aponta uma fatura, e só ela, e as
+    compras explicam o total: com compras faltando, ligar esconderia a diferença."""
     months = _detailed_months(con)
     nearby = {
         item.key: [month for month in months if month.first <= item.posted_on <= month.last]
         for item in payments
     }
     exact = {
-        item.key: [m for m in nearby[item.key] if m.match.remaining_cents == item.amount_cents]
+        item.key: [
+            m
+            for m in nearby[item.key]
+            if m.match.remaining_cents == item.amount_cents and m.match.missing_cents == 0
+        ]
         for item in payments
     }
     claims: dict[_MonthKey, int] = defaultdict(int)
@@ -343,6 +419,8 @@ def confirm_payments(
     con: sqlite3.Connection, approved: Sequence[ApprovedPayment]
 ) -> list[TransferRef]:
     known = {item.leg.id: item for item in list_payments(con)}
+    # Dois pagamentos do mesmo pedido disputam o que falta da fatura.
+    paid: dict[_MonthKey, int] = defaultdict(int)
     result = []
     for item in approved:
         row = require_revision(con, "transaction", item.transaction_id, item.expected_revision)
@@ -358,6 +436,14 @@ def confirm_payments(
         )
         if target is None:
             raise api_error(409, "preview_stale", "A fatura ou o pagamento mudou. Confira de novo.")
+        key = (item.account_id, item.competence_month)
+        paid[key] -= row["amount_cents"]
+        if paid[key] > target.remaining_cents:
+            raise api_error(
+                409,
+                "invoice_excess",
+                "O pagamento passa do que falta nesta fatura. Confira a escolha ou o total dela.",
+            )
         card_leg = con.execute(
             "SELECT * FROM [transaction] t WHERE account_id = ? AND amount_cents = ?"
             " AND kind = 'transferencia' AND voided_at IS NULL"
@@ -436,13 +522,19 @@ def payments_left_without_detail(
 
 
 def restore_undetailed(con: sqlite3.Connection) -> None:
-    """Pagamento cuja fatura saiu do app, ou já foi quitada por outro, volta a ser gasto único."""
+    """Pagamento ainda sem vínculo e sem fatura completa que o explique volta a ser gasto único.
+
+    Vale depois de tudo que tira uma fatura da frente dele: desfazer a importação, quitar por outro
+    caminho ou mudar o total. Se outra fatura ainda puder ser a dele, a tela avisa.
+    """
     rows = [row for row in unlinked_payments(con) if row["kind"] == "transferencia"]
     if not rows:
         return
     matches = match_payments(con, [as_payment(row, row["id"]) for row in unlinked_payments(con)])
+    rows = [row for row in rows if all(match.missing_cents for match in matches[row["id"]][0])]
+    if not rows:
+        return
     category_id = undetailed_category(con)
-    rows = [row for row in rows if not matches[row["id"]][0]]
     open_months(con, {row["competence_month"] for row in rows})
     for row in rows:
         con.execute(
@@ -458,11 +550,16 @@ def restore_undetailed(con: sqlite3.Connection) -> None:
 
 
 def undetailed_category(con: sqlite3.Connection) -> int | None:
+    """A categoria "Fatura sem detalhe", criada no primeiro uso. Arquivada, repetida ou de outro
+    tipo, a pessoa já decidiu sobre ela: nada de criar outra."""
     found = [
-        row["id"]
-        for row in con.execute(
-            "SELECT id, name FROM category WHERE type = 'despesa' AND archived_at IS NULL"
-        )
+        row
+        for row in con.execute("SELECT id, name, type, archived_at FROM category")
         if fold(row["name"]) == fold(UNDETAILED_INVOICE)
     ]
-    return found[0] if len(found) == 1 else None
+    if not found:
+        return create_category(
+            con, CategoryIn(name=UNDETAILED_INVOICE, type=CategoryType.despesa)
+        ).id
+    usable = [r["id"] for r in found if r["type"] == "despesa" and r["archived_at"] is None]
+    return usable[0] if len(usable) == 1 else None

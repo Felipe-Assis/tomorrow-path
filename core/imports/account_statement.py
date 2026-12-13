@@ -6,8 +6,9 @@ e as transferências chegarem ao mesmo grupo. O que a tabela do banco não recon
 """
 
 import hashlib
+import re
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
@@ -103,10 +104,49 @@ def classify(text: str, amount_cents: int, config: StatementConfig) -> Group:
 
 
 def classify_rows(rows: Sequence[NormalizedRow], config: StatementConfig) -> list[Group]:
+    return classify_returns(rows, config)[0]
+
+
+def classify_returns(
+    rows: Sequence[NormalizedRow], config: StatementConfig
+) -> tuple[list[Group], dict[int, int]]:
+    """Os grupos e, por devolução resolvida, a posição do Pix que ela anula."""
     groups = [classify(row.description_original, row.amount_cents, config) for row in rows]
     _credited_pix(rows, groups)
-    _returned_pix(rows, groups)
-    return groups
+    pairs = _returned_pix(rows, groups)
+    for index in (*pairs, *pairs.values()):
+        groups[index] = Group.devolvido
+    return groups, pairs
+
+
+def forced_pairs(
+    options: Mapping[int, Sequence[int]], same: Callable[[int], Hashable]
+) -> dict[int, int]:
+    """Liga cada chave a uma opção quando não há dúvida.
+
+    Opções com o mesmo `same` são equivalentes: qualquer uma serve, desde que bastem para todos
+    que só têm aquelas. O que elas consomem sai das opções dos demais.
+    """
+    left = {key: list(found) for key, found in options.items()}
+    result: dict[int, int] = {}
+    while True:
+        sure: dict[Hashable, list[int]] = defaultdict(list)
+        for key, found in left.items():
+            kinds = {same(item) for item in found}
+            if len(kinds) == 1:
+                sure[kinds.pop()].append(key)
+        used: set[int] = set()
+        for keys in sure.values():
+            found = left[keys[0]]
+            if len(keys) > len(found):
+                continue
+            for key, item in zip(keys, found, strict=False):
+                result[key] = item
+                used.add(item)
+                del left[key]
+        if not used:
+            return result
+        left = {key: [i for i in found if i not in used] for key, found in left.items()}
 
 
 def _credited_pix(rows: Sequence[NormalizedRow], groups: list[Group]) -> None:
@@ -126,28 +166,37 @@ def _credited_pix(rows: Sequence[NormalizedRow], groups: list[Group]) -> None:
             groups[chosen] = Group.pix_credito
 
 
-def _returned_pix(rows: Sequence[NormalizedRow], groups: list[Group]) -> None:
-    """Pix devolvido anula o original de mesmo valor, até 3 dias antes, se o par for único."""
+def _returned_pix(rows: Sequence[NormalizedRow], groups: Sequence[Group]) -> dict[int, int]:
+    """Pix devolvido anula o original de mesmo valor e contraparte, até 3 dias antes."""
+    texts = [[key_of(part) for part in split_text(row.description_original)] for row in rows]
     originals: dict[int, list[int]] = defaultdict(list)
     for index, (row, group) in enumerate(zip(rows, groups, strict=True)):
-        if group is not Group.devolucao and key_of(row.description_original).startswith("pix"):
+        if group not in (Group.devolucao, Group.desconhecido) and texts[index][0].startswith("pix"):
             originals[-row.amount_cents].append(index)
+
+    def fits(index: int, item: int) -> bool:
+        history, party = texts[index]
+        # No rejeitado, o banco escreve o motivo no lugar do nome.
+        name = "" if history.startswith("pix - rejeitado") else party
+        days = rows[index].posted_on - rows[item].posted_on
+        return timedelta(0) <= days <= RETURN_WINDOW and (
+            not name or not texts[item][1] or name == texts[item][1]
+        )
+
     options = {
-        index: [
-            item
-            for item in originals[row.amount_cents]
-            if timedelta(0) <= row.posted_on - rows[item].posted_on <= RETURN_WINDOW
-        ]
+        index: [item for item in originals[row.amount_cents] if fits(index, item)]
         for index, (row, group) in enumerate(zip(rows, groups, strict=True))
         if group is Group.devolucao
     }
-    claims: dict[int, int] = defaultdict(int)
-    for found in options.values():
-        for item in found:
-            claims[item] += 1
-    for index, found in options.items():
-        if len(found) == 1 and claims[found[0]] == 1:
-            groups[index] = groups[found[0]] = Group.devolvido
+    return forced_pairs(
+        options,
+        lambda item: (
+            rows[item].posted_on,
+            rows[item].amount_cents,
+            texts[item][1],
+            groups[item],
+        ),
+    )
 
 
 def kind_of(group: Group, amount_cents: int) -> TransactionKind:
@@ -163,7 +212,7 @@ def _hint(group: Group, text: str) -> str | None:
     if group is Group.fatura:
         return UNDETAILED_INVOICE
     if group is Group.taxa:
-        return "IOF" if key_of(text).startswith("iof") else "Taxas"
+        return "IOF" if re.match(r"(debito )?iof\b", key_of(text)) else "Taxas"
     return None
 
 

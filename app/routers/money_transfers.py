@@ -44,13 +44,17 @@ def listed(
 @router.post("/transfers", status_code=201)
 def confirm(body: TransferIn, con: Db) -> TransferOut:
     with write_tx(con):
-        return transfers.confirm(con, body)
+        result = transfers.confirm(con, body)
+        # A fatura pode ter sido quitada por aqui: outro pagamento à espera dela volta a ser gasto.
+        statement_transfers.restore_undetailed(con)
+        return result
 
 
 @router.delete("/transfers/{transfer_id}", status_code=204)
 def unlink(transfer_id: int, con: Db, expected_revision: Annotated[int, Query(ge=1)]) -> Response:
     with write_tx(con):
         transfers.unlink(con, transfer_id, expected_revision)
+        statement_transfers.restore_undetailed(con)
     return Response(status_code=204)
 
 

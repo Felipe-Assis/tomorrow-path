@@ -582,6 +582,8 @@ function interStatement(month: string, lines: number, holder: string, tag: strin
     return line;
   });
   body.push(`01/${mm}/${year};Pagamento efetuado;Fatura cartão Inter;${cents(-invoice)};${cents(balance)}`);
+  balance += invoice;
+  body.push(`01/${mm}/${year};Tipo novo do banco;ALGO FICTICIO;${cents(-790)};${cents(balance)}`);
   return Buffer.from([" Extrato Conta Corrente ", "Conta ;000000000", `Período ;01/${mm}/${year} a 28/${mm}/${year}`, "Saldo ;5.000,00", "", "Data Lançamento;Histórico;Descrição;Valor;Saldo", ...body].join("\r\n"), "utf8");
 }
 
@@ -622,6 +624,9 @@ test("Extrato da conta Inter: grupos na prévia, escolha, lote de transferência
     await summary.getByLabel("Seu nome completo, como no extrato").fill(holder);
     await summary.getByRole("button", { name: "Salvar nome" }).click();
     await expect(summary.locator("#statement-status")).toBeFocused({ timeout: 30_000 });
+    // Tipo que o app não conhece: fica aberto no alto, fora dos gastos.
+    await expect(summary).toContainText("1 lançamento tem um tipo que o TomorrowPath não conhece: Tipo novo do banco.");
+    await expect(summary.getByLabel("Tipo de ALGO FICTICIO")).toBeVisible();
     const own = summary.locator("details", { hasText: "Pix entre suas contas" });
     await expect(own).toContainText(`${lines / 5} lançamentos`);
     const spent = summary.locator("details").filter({ has: page.locator("summary", { hasText: "Gastos" }) });
@@ -635,8 +640,8 @@ test("Extrato da conta Inter: grupos na prévia, escolha, lote de transferência
     await axe("prévia do extrato");
     await shot("previa-extrato", width);
 
-    await page.getByRole("button", { name: `Importar ${lines + 1} lançamentos` }).click();
-    await expect(h1).toHaveText(`${lines + 1} lançamentos importados em ${name}.`, { timeout: 30_000 });
+    await page.getByRole("button", { name: `Importar ${lines + 2} lançamentos` }).click();
+    await expect(h1).toHaveText(`${lines + 2} lançamentos importados em ${name}.`, { timeout: 30_000 });
     const bought = { account_id: card.id, posted_on: `${month}-01`, competence_month: month, amount_cents: -invoice, kind: "despesa", description: `Compra ${tag}` };
     await created(page, "/api/money/transactions", bought);
 

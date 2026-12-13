@@ -1,5 +1,6 @@
 """Política dos extratos de conta no lote: perfil, grupos da prévia e fatura sem detalhe."""
 
+import json
 import sqlite3
 from collections import defaultdict
 from datetime import date
@@ -16,7 +17,9 @@ from core.imports.account_statement import (
     LAYOUTS,
     NAMESPACES,
     Layout,
-    classify_rows,
+    classify,
+    classify_returns,
+    kind_of,
     statement_config,
 )
 from core.imports.normalized import NormalizedRow
@@ -123,10 +126,29 @@ def resolve_invoices(con: sqlite3.Connection, batch_id: int) -> None:
     new = [as_payment(row, -row["row_number"]) for row in rows]
     matches = match_payments(con, existing + new)
     con.executemany(
-        "UPDATE import_row SET kind='transferencia', category_hint=NULL"
+        "UPDATE import_row SET kind='transferencia', category_hint=NULL, category_id=NULL,"
+        " category_source=NULL"
         " WHERE batch_id=? AND row_number=?",
         [(batch_id, -item.key) for item in new if matches[item.key][1]],
     )
+
+
+def resolve_again(con: sqlite3.Connection, batch: sqlite3.Row) -> list[int]:
+    """Entre a prévia e a confirmação, a fatura pode ter entrado, saído ou sido quitada.
+
+    Devolve as linhas que voltaram a ser gasto único, ainda sem a categoria dele.
+    """
+    moved = [
+        int(row["row_number"])
+        for row, _, group in _classified(con, batch)
+        if group is Group.fatura and row["effect"] == "criar" and row["kind"] == "transferencia"
+    ]
+    con.executemany(
+        "UPDATE import_row SET kind='despesa', category_hint=? WHERE batch_id=? AND row_number=?",
+        [(UNDETAILED_INVOICE, batch["id"], number) for number in moved],
+    )
+    resolve_invoices(con, batch["id"])
+    return moved
 
 
 def before_commit(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
@@ -151,20 +173,99 @@ def before_commit(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
 
 
 def after_commit(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
-    """Pix devolvido já está resolvido. O que a tabela não reconhece fica para revisar, mesmo com
-    categoria no modo histórico."""
-    states = {
-        Group.devolvido: "revisado",
-        Group.desconhecido: "pendente",
-        Group.devolucao: "pendente",
-    }
+    """Resolve as devoluções e completa transferências. O que a tabela não reconhece fica para
+    revisar, mesmo com categoria no modo histórico."""
     con.executemany(
-        "UPDATE [transaction] SET review_state=? WHERE id=?",
+        "UPDATE [transaction] SET review_state='pendente' WHERE id=?",
         [
-            (states[group], row["transaction_id"])
+            (row["transaction_id"],)
             for row, _, group in _classified(con, batch)
-            if group in states and row["effect"] == "criar"
+            if group in (Group.desconhecido, Group.devolucao) and row["effect"] == "criar"
         ],
+    )
+    _settle_returns(con, batch)
+    statement_transfers.complete_transfers(con, batch["id"])
+
+
+def _settle_returns(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
+    """Os dois lados de um Pix devolvido saem do mês, mesmo que um deles já estivesse no app."""
+    rows, items = _rows(con, batch)
+    config = _config(con, batch)
+    for pair in classify_returns(items, config)[1].items():
+        sides = [(rows[index], items[index]) for index in pair]
+        new = [(row, item) for row, item in sides if row["effect"] == "criar"]
+        old = [
+            fetch_one(con, "SELECT * FROM [transaction] WHERE id=?", row["transaction_id"])
+            for row, _ in sides
+            if row["effect"] != "criar"
+        ]
+        if any(target is None or not _can_settle(con, target) for target in old):
+            # O lado antigo fica como está, e o novo espera a pessoa. Se o antigo já é
+            # transferência confirmada, o novo também é; senão, a devolução diminui o gasto.
+            moved = any(target is not None and target["kind"] == "transferencia" for target in old)
+            for row, item in new:
+                group = classify(item.description_original, item.amount_cents, config)
+                kind = "transferencia" if moved else kind_of(group, item.amount_cents)
+                con.execute(
+                    "UPDATE [transaction] SET kind=? WHERE id=?", (kind, row["transaction_id"])
+                )
+                con.execute(
+                    "UPDATE import_row SET kind=? WHERE batch_id=? AND row_number=?",
+                    (kind, batch["id"], row["row_number"]),
+                )
+            continue
+        for row, _ in new:
+            con.execute(
+                "UPDATE [transaction] SET review_state='revisado' WHERE id=?",
+                (row["transaction_id"],),
+            )
+        for row, _ in sides:
+            if row["effect"] != "criar":
+                _settle_existing(con, row)
+
+
+def _settled(target: sqlite3.Row) -> bool:
+    return target["kind"] == "transferencia" and target["review_state"] == "revisado"
+
+
+def _can_settle(con: sqlite3.Connection, target: sqlite3.Row) -> bool:
+    """Sem outro vínculo e em mês aberto."""
+    linked = fetch_one(
+        con,
+        "SELECT 1 FROM transfer WHERE ? IN (out_transaction_id, in_transaction_id) UNION ALL"
+        " SELECT 1 FROM [transaction] WHERE voided_at IS NULL AND ? IN (reversal_of_id, iof_of_id)"
+        " UNION ALL SELECT 1 FROM month_close WHERE state='fechado' AND month=?",
+        target["id"],
+        target["id"],
+        target["competence_month"],
+    )
+    own = (target["reversal_of_id"], target["iof_of_id"], target["installment_id"])
+    return linked is None and target["voided_at"] is None and not any(own)
+
+
+SETTLED_FIELDS = ("kind", "category_id", "category_source", "category_automatic", "review_state")
+
+
+def _settle_existing(con: sqlite3.Connection, row: sqlite3.Row) -> None:
+    """Anula o lançamento que já estava no app; desfazer este lote devolve o que havia nele."""
+    target = fetch_one(con, "SELECT * FROM [transaction] WHERE id=?", row["transaction_id"])
+    assert target is not None
+    if _settled(target):
+        return
+    con.execute(
+        "UPDATE import_row SET before_json=?, after_revision=? WHERE batch_id=? AND row_number=?",
+        (
+            json.dumps({key: target[key] for key in SETTLED_FIELDS}),
+            target["revision"] + 1,
+            row["batch_id"],
+            row["row_number"],
+        ),
+    )
+    con.execute(
+        "UPDATE [transaction] SET kind='transferencia', category_id=NULL, category_source=NULL,"
+        " category_automatic=0, review_state='revisado', revision=revision+1, updated_at=?"
+        " WHERE id=?",
+        (now_iso(), target["id"]),
     )
 
 
@@ -221,13 +322,13 @@ def _config(con: sqlite3.Connection, batch: sqlite3.Row) -> StatementConfig:
     return config
 
 
-def _classified(
+def _rows(
     con: sqlite3.Connection, batch: sqlite3.Row
-) -> list[tuple[sqlite3.Row, NormalizedRow, Group]]:
+) -> tuple[list[sqlite3.Row], list[NormalizedRow]]:
     rows = con.execute(
         "SELECT * FROM import_row WHERE batch_id=? ORDER BY row_number", (batch["id"],)
     ).fetchall()
-    items = [
+    return rows, [
         NormalizedRow(
             posted_on=date.fromisoformat(row["posted_on"]),
             amount_cents=row["amount_cents"],
@@ -236,4 +337,10 @@ def _classified(
         )
         for row in rows
     ]
-    return list(zip(rows, items, classify_rows(items, _config(con, batch)), strict=True))
+
+
+def _classified(
+    con: sqlite3.Connection, batch: sqlite3.Row
+) -> list[tuple[sqlite3.Row, NormalizedRow, Group]]:
+    rows, items = _rows(con, batch)
+    return list(zip(rows, items, classify_returns(items, _config(con, batch))[0], strict=True))

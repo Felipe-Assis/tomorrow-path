@@ -16,7 +16,7 @@ from app.models.money_links import (
 )
 from app.routers.money_core import Db
 from app.routers.time_habits import Today
-from app.services.money import installments, invoices
+from app.services.money import installments, invoices, statement_transfers
 from app.services.money.free import FreeToday, free_today
 
 router = APIRouter(prefix="/api/money", tags=["money"])
@@ -45,7 +45,10 @@ def create_invoice(body: InvoiceIn, con: Db) -> InvoiceOut:
 @router.patch("/invoices/{invoice_id}")
 def update_invoice(invoice_id: int, body: InvoicePatch, con: Db) -> InvoiceOut:
     with write_tx(con):
-        return invoices.update_invoice(con, invoice_id, body)
+        result = invoices.update_invoice(con, invoice_id, body)
+        # Com outro total, as compras podem deixar de explicar a fatura.
+        statement_transfers.restore_undetailed(con)
+        return result
 
 
 @router.get("/installments")

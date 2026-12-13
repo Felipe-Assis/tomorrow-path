@@ -42,6 +42,14 @@ export function matchLabel(match: InvoiceMatch, accounts: Account[]): string {
   return `${accountName(accounts, match.account_id)}, fatura de ${monthName(match.competence_month)}${due} · total ${money(match.total_cents)}${rest}`;
 }
 
+/** Sem as compras que explicam o total, ligar o pagamento tira dos gastos um valor que não está em lugar nenhum. */
+export function missingText(match: InvoiceMatch): string {
+  if (!match.missing_cents) return "";
+  return match.missing_cents > 0
+    ? `Faltam ${money(match.missing_cents)} em compras nesta fatura. Se você ligar o pagamento, esse valor sai dos gastos.`
+    : `As compras desta fatura passam do total em ${money(-match.missing_cents)}. Confira a fatura antes de ligar.`;
+}
+
 export const paymentBody = (item: InvoicePayment, match: InvoiceMatch) => ({
   transaction_id: item.leg.id, expected_revision: item.leg.revision,
   account_id: match.account_id, competence_month: match.competence_month,

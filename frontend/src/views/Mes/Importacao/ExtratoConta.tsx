@@ -5,7 +5,7 @@ import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
 import { shortDate } from "../../Dinheiro/model";
 import {
-  choiceOptions, choiceStatus, choosable, countText, flowText, groupText, holderWarning, splitGroups,
+  choiceOptions, choiceStatus, choosable, countText, flowText, groupText, holderWarning, splitGroups, unknownWarning,
   type Group, type Party, type PartyChoice, type Statement,
 } from "./accountStatement";
 
@@ -18,7 +18,7 @@ export default function ExtratoConta({ statement, already, busy, status, error, 
 }) {
   const [name, setName] = useState(statement.holder_name ?? "");
   const warning = holderWarning(statement);
-  const { outside, inside } = splitGroups(statement.groups);
+  const { outside, inside, unknown } = splitGroups(statement.groups);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!busy) onSave(name.trim() || null, {}, name.trim() ? "Nome salvo. Os grupos foram refeitos." : "Nome removido. Os grupos foram refeitos.");
@@ -40,6 +40,8 @@ export default function ExtratoConta({ statement, already, busy, status, error, 
     {warning && <p id="statement-holder-warning" className="notice notice--attention"><Icon name="i-atencao" />{warning}</p>}
     <p id="statement-status" className="money-status" role="status" tabIndex={-1}>{status}</p>
     {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
+    {unknown.length > 0 && <div className="account-statement__side"><h3>Para conferir</h3>
+      <p className="notice notice--attention"><Icon name="i-atencao" />{unknownWarning(unknown)}</p>{list(unknown)}</div>}
     {outside.length > 0 && <div className="account-statement__side"><h3>Fora dos gastos e das entradas</h3>{list(outside)}</div>}
     {inside.length > 0 && <div className="account-statement__side"><h3>Entram no mês</h3>{list(inside)}</div>}
     {already > 0 && <p className="money-note">As somas são do arquivo inteiro. O que já estava no TomorrowPath não entra de novo.</p>}
@@ -50,7 +52,7 @@ function GroupFold({ group, busy, choose }: { group: Group; busy: boolean; choos
   const [all, setAll] = useState(false);
   const text = groupText[group.key];
   const shown = all ? group.parties : group.parties.slice(0, FIRST);
-  return <details className="account-group">
+  return <details className="account-group" open={group.key === "desconhecido" || undefined}>
     <summary>
       <Icon name="i-chevron" />
       <span className="account-group__name">{text.name}</span>

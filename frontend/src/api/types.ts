@@ -5637,6 +5637,8 @@ export interface components {
             total_cents: number;
             /** Remaining Cents */
             remaining_cents: number;
+            /** Missing Cents */
+            missing_cents: number;
         };
         /** InvoiceOut */
         InvoiceOut: {

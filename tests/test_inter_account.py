@@ -167,3 +167,35 @@ def test_pix_paid_with_card_credit_is_not_counted_again():
     parsed = read_inter_account(statement(rows), CONFIG).rows
     groups = classify_rows(parsed, CONFIG)
     assert groups == [Group.pix_credito, Group.pix_credito, Group.gasto, Group.gasto]
+
+
+@pytest.mark.parametrize(
+    "text,amount,group",
+    [
+        (f"Pagamento efetuado: Pagamento Fatura - {HOLDER.upper()}", -1, Group.fatura),
+        ("Pagamento efetuado: Empresa Exemplo", -1, Group.gasto),
+        ("Debito Conta Global De Inv: 00001", -1, Group.investimento),
+        ("Debito Conta Global De Inv", -1, Group.investimento),
+        ("Credito Conta Global De Inv: 00002", 1, Group.investimento),
+        ("Debito Iof Conta Global De Inv", -1, Group.taxa),
+        ("Débito Evento B3: * Prov * Subscrição 10   ABCD13", -1, Group.investimento),
+        ("Débito Evento B3: Abcd13", -1, Group.investimento),
+        ("Crédito Evento B3: ABCD11", 1, Group.rendimento),
+        ("Pix enviado devolvido: Loja", 1, Group.devolucao),
+        ("Pix recebido devolvido: Loja", -1, Group.devolucao),
+        ("Pix enviado devolvido: Loja", -1, Group.desconhecido),
+    ],
+)
+def test_texts_seen_in_real_files(text, amount, group):
+    assert classify(text, amount, CONFIG) is group
+
+
+def test_returned_pix_and_iof_of_the_global_account():
+    rows = [
+        ("11/10/2026", "Pix enviado devolvido", "Loja", 500),
+        ("10/10/2026", "Pix enviado", "Loja", -500),
+        ("09/10/2026", "Debito Iof Conta Global De Inv", "", -30),
+    ]
+    document = read_inter_account(statement(rows), CONFIG)
+    assert classify_rows(document.rows, CONFIG)[:2] == [Group.devolvido] * 2
+    assert document.rows[2].category_hint == "IOF"

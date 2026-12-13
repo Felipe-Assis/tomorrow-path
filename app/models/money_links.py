@@ -167,6 +167,8 @@ class InvoiceMatch(BaseModel):
     due_on: date | None
     total_cents: Cents
     remaining_cents: Cents
+    # Parte do total informado que as compras no app não explicam. Só o zero é par certo.
+    missing_cents: Cents
 
 
 class InvoicePayment(BaseModel):
