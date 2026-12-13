@@ -45,6 +45,8 @@ _WORD = re.compile(r"[A-Z0-9&]+")
 _SUFFIX = re.compile(r"(?:[\s.]COM)?[\s.]BR$|\s+PEDIDO(?:\s+\d+)?$")
 _UBER_RIDE = re.compile(r"^UBER(?:RIDES|\s*\*\s*(?:RIDES|TRIP))\b.*")
 _INTERMEDIARY = re.compile(rf"^(?:{'|'.join(INTERMEDIARIES)})\s*\*\s*")
+# O extrato às vezes repete o nome: "LOJA BR *LOJA BR".
+_REPEATED = re.compile(r"^(.+?)\s*\*\s*(?=\1(?:\s|$))")
 
 
 class SpendGroup(StrEnum):
@@ -94,7 +96,7 @@ class RecurringSpend:
 
 def _clean(description: str) -> str:
     text = unicodedata.normalize("NFC", " ".join(description.upper().split()))
-    return _INTERMEDIARY.sub("", text)
+    return _REPEATED.sub("", _INTERMEDIARY.sub("", text))
 
 
 def _plain(text: str) -> str:

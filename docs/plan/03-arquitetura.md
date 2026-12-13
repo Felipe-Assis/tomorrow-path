@@ -509,7 +509,7 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 | `/semana` | Revisão F-24, fase 2; semana, etapa e vista (`?inicio=…&etapa=…&vista=faixas`) na URL. As faixas só aparecem a partir de 1024 px (decisão 42). |
 | `/mes/:month`, `/mes/:month/fechamento`, `/mes/:month/importacao` | Calendário F-55, Fechamento F-17 e Importação de extrato e fatura em OFX (WP 1.9b), ligados por um segmentado de links. |
 | `/ano/:year` | Almanaque do Ano (F-43, V-3): Meses, Dias, Dinheiro e Prateleira. `/ano` abre o ano atual. Meses usa `details` (meses de parcela e lugares por categoria), `installments` (parcelas do mês e a próxima queda) e `spending` (mês com entrada e sem gastos não tem sobra) de `GET /api/rituals/years/{year}`. |
-| `/diario` | Diário do mês, dia a dia (rodada de 09/11). Fora do `/m` (decisão 77). |
+| `/diario` | Semanas do Diário com achados e a folha do dia (13/12). Cálculo em `core/money/journal.py`, leitura em `app/services/rituals/journal.py`; o nome da loja sai de `core/money/recurring_spend.py`. Fora do `/m` (decisão 77). |
 | `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
 | `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/transferencias`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites`, `/dinheiro/recorrentes` | Operações que alimentam Mês. `/dinheiro` abre `/dinheiro/contas` (decisão 74). |
 | `/tempo/agenda`, `/tempo/tarefas`, `/tempo/habitos` | Fonte detalhada para Hoje e Semana. `/tempo/agenda` mostra a agenda do Google guardada (2.1); `/tempo` abre `/tempo/agenda` (decisão 74). |
