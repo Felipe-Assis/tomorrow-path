@@ -1,5 +1,6 @@
 """Previsão é compromisso; identidade explícita substitui a previsão pelo realizado."""
 
+import re
 import sqlite3
 from datetime import date
 
@@ -251,8 +252,88 @@ def revalidate_forecasts(con: sqlite3.Connection, purchase_id: int) -> None:
             )
 
 
-def imported_purchase(con: sqlite3.Connection, row: sqlite3.Row, transaction_id: int) -> None:
-    """Linha importada ganha identidade própria; descrição/valor não provam mesma compra."""
+_INSTALLMENT_LABEL = re.compile(r"\s*\(PARCELA [0-9]+ DE [0-9]+\)", re.IGNORECASE)
+
+
+def statement_purchase(
+    con: sqlite3.Connection, target: sqlite3.Row, number: int, count: int
+) -> int | None:
+    """Compra já conhecida da qual esta parcela de fatura é outro número.
+
+    A fatura repete em toda parcela a data original da compra; com conta, descrição, total de
+    parcelas e valor iguais (a menos do arredondamento), separar multiplicaria as previsões.
+    """
+    label = _INSTALLMENT_LABEL.sub("", target["description_normalized"])
+    matches = {
+        (abs(row["amount_cents"] - target["amount_cents"]), int(row["purchase_id"]))
+        for row in con.execute(
+            "SELECT i.purchase_id, t.amount_cents, t.description_normalized"
+            " FROM installment_purchase p JOIN installment i ON i.purchase_id = p.id"
+            " JOIN [transaction] t ON t.installment_id = i.id AND t.voided_at IS NULL"
+            " WHERE p.account_id = ? AND p.total_count = ? AND p.cancelled_at IS NULL"
+            " AND t.source = 'pdf' AND t.posted_on = ?"
+            " AND NOT EXISTS (SELECT 1 FROM installment n JOIN [transaction] x"
+            " ON x.installment_id = n.id AND x.voided_at IS NULL"
+            " WHERE n.purchase_id = p.id AND n.number = ?)",
+            (target["account_id"], count, target["posted_on"], number),
+        )
+        if _INSTALLMENT_LABEL.sub("", row["description_normalized"]) == label
+        and abs(row["amount_cents"] - target["amount_cents"]) <= count
+    }
+    return min(matches)[1] if matches else None
+
+
+def last_observed(con: sqlite3.Connection, purchase_id: int) -> sqlite3.Row | None:
+    return fetch_one(
+        con,
+        "SELECT i.number, t.competence_month FROM installment i JOIN [transaction] t"
+        " ON t.installment_id = i.id AND t.voided_at IS NULL"
+        " WHERE i.purchase_id = ? ORDER BY i.number DESC LIMIT 1",
+        purchase_id,
+    )
+
+
+def realign_forecasts(con: sqlite3.Connection, purchase_id: int) -> None:
+    """As previsões seguem a última parcela vista: o banco pode pular um mês ao mudar o ciclo."""
+    last = last_observed(con, purchase_id)
+    assert last is not None
+    first = month_date(last["competence_month"], 1, 1 - last["number"]).strftime("%Y-%m")
+    con.execute(
+        "UPDATE installment_purchase SET first_month = ? WHERE id = ?", (first, purchase_id)
+    )
+    revalidate_forecasts(con, purchase_id)
+
+
+def join_purchase(
+    con: sqlite3.Connection, purchase_id: int, number: int, target: sqlite3.Row
+) -> None:
+    values = (target["competence_month"], -target["amount_cents"], purchase_id, number)
+    cursor = con.execute(
+        "UPDATE installment SET expected_month = ?, expected_amount_cents = ?,"
+        " quality = 'informado', state = 'lancada' WHERE purchase_id = ? AND number = ?",
+        values,
+    )
+    if cursor.rowcount == 0:
+        con.execute(
+            "INSERT INTO installment(expected_month, expected_amount_cents, purchase_id, number,"
+            " quality, state) VALUES(?, ?, ?, ?, 'informado', 'lancada')",
+            values,
+        )
+    con.execute(
+        "UPDATE [transaction] SET installment_id = (SELECT id FROM installment"
+        " WHERE purchase_id = ? AND number = ?) WHERE id = ?",
+        (purchase_id, number, target["id"]),
+    )
+    last = last_observed(con, purchase_id)
+    # Fatura antiga importada depois não muda o que a mais recente já projetou.
+    if last is not None and last["number"] == number:
+        realign_forecasts(con, purchase_id)
+
+
+def imported_purchase(
+    con: sqlite3.Connection, row: sqlite3.Row, transaction_id: int, *, statement: bool = False
+) -> None:
+    """Linha importada ganha identidade própria, salvo parcela de fatura de compra já vista."""
     target = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", transaction_id)
     assert target is not None
     if row["installment_number"] is None or target["kind"] != "despesa":
@@ -262,6 +343,10 @@ def imported_purchase(con: sqlite3.Connection, row: sqlite3.Row, transaction_id:
     ):
         return
     number, count = row["installment_number"], row["installment_total"]
+    known = statement_purchase(con, target, number, count) if statement else None
+    if known is not None:
+        join_purchase(con, known, number, target)
+        return
     first_month = month_date(target["competence_month"], 1, 1 - number).strftime("%Y-%m")
     cursor = con.execute(
         "INSERT INTO installment_purchase(account_id, description, total_count,"
@@ -285,7 +370,7 @@ def imported_purchase(con: sqlite3.Connection, row: sqlite3.Row, transaction_id:
 
 
 def undo_dependencies(con: sqlite3.Connection, transaction_ids: list[int]) -> tuple[int, set[str]]:
-    """Impede desfazer a origem quando a identidade recebeu revisão ou outra parcela."""
+    """Impede desfazer a origem quando a pessoa revisou a compra ou ligou parcelas à mão."""
     blocked = 0
     months: set[str] = set()
     for transaction_id in transaction_ids:
@@ -297,47 +382,67 @@ def undo_dependencies(con: sqlite3.Connection, transaction_ids: list[int]) -> tu
         )
         if purchase is None:
             continue
-        linked = {
-            r[0]
-            for r in con.execute(
-                "SELECT t.id FROM [transaction] t JOIN installment i ON i.id = t.installment_id"
-                " WHERE i.purchase_id = ? AND t.voided_at IS NULL",
+        linked = con.execute(
+            "SELECT t.id, t.source, t.competence_month, i.number FROM [transaction] t"
+            " JOIN installment i ON i.id = t.installment_id"
+            " WHERE i.purchase_id = ? AND t.voided_at IS NULL ORDER BY i.number",
+            (purchase["id"],),
+        ).fetchall()
+        kept = [row for row in linked if row["id"] not in transaction_ids]
+        # Só parcelas de outras faturas PDF podem ficar; sem nenhuma, a compra seria cancelada.
+        if any(row["source"] != "pdf" for row in linked) if kept else purchase["revision"] != 1:
+            blocked += 1
+        kept_numbers = {row["number"] for row in kept}
+        months.update(
+            row["expected_month"]
+            for row in con.execute(
+                "SELECT number, expected_month FROM installment"
+                " WHERE purchase_id = ? AND state <> 'cancelada'",
                 (purchase["id"],),
             )
-        }
-        if purchase["revision"] != 1 or not linked.issubset(transaction_ids):
-            blocked += 1
-        months.update(
-            r[0]
-            for r in con.execute(
-                "SELECT expected_month FROM installment WHERE purchase_id = ?", (purchase["id"],)
-            )
+            if row["number"] not in kept_numbers
         )
+        if kept and purchase["cancelled_at"] is None:
+            # Meses para onde realign_forecasts levará as previsões depois do desfazer.
+            last = kept[-1]
+            months.update(
+                month_date(last["competence_month"], 1, offset).strftime("%Y-%m")
+                for offset in range(1, purchase["total_count"] - last["number"] + 1)
+            )
     return blocked, months
 
 
-def cancel_voided_purchase(con: sqlite3.Connection, transaction_id: int) -> None:
-    purchase = fetch_one(
-        con,
-        "SELECT i.purchase_id FROM installment i JOIN [transaction] t ON"
-        " t.installment_id = i.id WHERE t.id = ?",
-        transaction_id,
-    )
-    if purchase is None:
-        return
-    active = fetch_one(
-        con,
-        "SELECT 1 FROM [transaction] t JOIN installment i ON i.id = t.installment_id"
-        " WHERE i.purchase_id = ? AND t.voided_at IS NULL",
-        purchase["purchase_id"],
-    )
-    if active is None:
-        con.execute(
-            "UPDATE installment_purchase SET cancelled_at = ?, revision = revision +"
-            " 1 WHERE id = ?",
-            (now_iso(), purchase["purchase_id"]),
+def release_voided(con: sqlite3.Connection, transaction_ids: list[int]) -> None:
+    """Ajusta as compras depois de anular o lote inteiro: ele pode ter várias parcelas de uma."""
+    purchases = {
+        row[0]
+        for transaction_id in transaction_ids
+        for row in con.execute(
+            "SELECT i.purchase_id FROM installment i JOIN [transaction] t"
+            " ON t.installment_id = i.id WHERE t.id = ?",
+            (transaction_id,),
         )
+    }
+    for purchase_id in sorted(purchases):
+        last = last_observed(con, purchase_id)
+        if last is None:
+            con.execute(
+                "UPDATE installment_purchase SET cancelled_at = ?, revision = revision +"
+                " 1 WHERE id = ?",
+                (now_iso(), purchase_id),
+            )
+            con.execute(
+                "UPDATE installment SET state = 'cancelada' WHERE purchase_id = ?",
+                (purchase_id,),
+            )
+            continue
+        # Depois da última parcela vista, volta a previsão; antes dela, o mês já passou.
         con.execute(
-            "UPDATE installment SET state = 'cancelada' WHERE purchase_id = ?",
-            (purchase["purchase_id"],),
+            "UPDATE installment SET quality = 'estimado', state = CASE WHEN number > ?"
+            " AND (SELECT cancelled_at FROM installment_purchase WHERE id = purchase_id) IS NULL"
+            " THEN 'prevista' ELSE 'cancelada' END WHERE purchase_id = ? AND NOT EXISTS"
+            "(SELECT 1 FROM [transaction] WHERE installment_id = installment.id AND"
+            " voided_at IS NULL)",
+            (last["number"], purchase_id),
         )
+        realign_forecasts(con, purchase_id)

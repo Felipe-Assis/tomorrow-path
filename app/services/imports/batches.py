@@ -1037,7 +1037,9 @@ def attach_money_links(
             " AND competence_month = [transaction].competence_month) WHERE id = ?",
             (batch["account_id"], transaction_id),
         )
-        installments.imported_purchase(con, row, transaction_id)
+        installments.imported_purchase(
+            con, row, transaction_id, statement=bool(batch["card_statement_json"])
+        )
     if (
         not batch["card_statement_json"]
         and transfers.recognized_reason(row["description_normalized"]) is not None
@@ -1224,7 +1226,7 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
             " WHERE id = ?",
             (now, now, transaction_id),
         )
-        installments.cancel_voided_purchase(con, transaction_id)
+    installments.release_voided(con, plan.void_ids)
     for row_number, transaction_id, revision in plan.restore_rows:
         row = fetch_one(
             con,

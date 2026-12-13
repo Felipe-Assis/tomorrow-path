@@ -9,10 +9,10 @@ import pytest
 from fastapi import HTTPException
 
 from app.db import get_conn, write_tx
-from app.models.money_links import InvoiceIn, InvoicePatch
+from app.models.money_links import InvoiceIn, InvoicePatch, PurchasePatch
 from app.services.imports import batches
 from app.services.imports.readers import READERS, ParsedDocument
-from app.services.money import invoices
+from app.services.money import installments, invoices
 from core.imports.normalized import NormalizedRow
 from core.imports.pdf.card_statement import CardStatementMetadata, StatementPayment
 from core.money.types import Source, TransactionKind
@@ -556,3 +556,157 @@ def test_undo_link_only_reconciled_statement_respects_closed_month_and_revision(
         after = invoices.get_invoice(con, before.id)
         assert after.revision == before.revision
         assert after.reconciled_at == before.reconciled_at
+
+
+def parcel(number, *, amount=-1000, total=5):
+    text = f"LOJA FICTICIA (PARCELA {number:02d} DE {total:02d})"
+    return NormalizedRow(
+        date(2026, 6, 2),
+        amount,
+        text,
+        text,
+        kind=TransactionKind.despesa,
+        installment_number=number,
+        installment_total=total,
+    )
+
+
+def import_cycle(path, monkeypatch, month, rows):
+    year, number = map(int, month.split("-"))
+    batch_id = pdf_preview(
+        path, monkeypatch, month.encode(), rows=rows, due_on=date(year, number, 28)
+    )
+    confirm(path, batch_id, month=month, closes=date(year, number, 20))
+    commit(path, batch_id)
+    return batch_id
+
+
+def forecast(path, start, end="2027-12"):
+    with closing(get_conn(path)) as con:
+        return [
+            (item.expected_month, item.number, item.obligation_cents)
+            for item in installments.list_installments(con, start, end)
+            if item.transaction_id is None
+        ]
+
+
+@pytest.mark.parametrize("order", [("2026-07", "2026-08"), ("2026-08", "2026-07")])
+def test_consecutive_statements_project_each_remaining_installment_once(path, monkeypatch, order):
+    rows = {"2026-07": [parcel(1, amount=-1003)], "2026-08": [parcel(2)]}
+    for month in order:
+        import_cycle(path, monkeypatch, month, rows[month])
+    assert forecast(path, "2026-01") == [
+        ("2026-09", 3, 1000),
+        ("2026-10", 4, 1000),
+        ("2026-11", 5, 1000),
+    ]
+
+
+def test_forecast_follows_a_statement_cycle_that_skipped_a_month(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-05", [parcel(1)])
+    import_cycle(path, monkeypatch, "2026-07", [parcel(2)])
+    assert [month for month, _, _ in forecast(path, "2026-01")] == ["2026-08", "2026-09", "2026-10"]
+
+
+def test_identical_and_different_purchases_keep_their_own_forecasts(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1), parcel(1), parcel(1, amount=-5000)])
+    import_cycle(path, monkeypatch, "2026-08", [parcel(2, amount=-5000), parcel(2), parcel(2)])
+    assert sorted(cents for month, _, cents in forecast(path, "2026-09", "2026-09")) == [
+        1000,
+        1000,
+        5000,
+    ]
+
+
+def test_undoing_one_statement_keeps_the_purchase_seen_in_the_others(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    second = import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    undo(path, second)
+    expected = [("2026-08", 2), ("2026-09", 3), ("2026-10", 4), ("2026-11", 5)]
+    assert [item[:2] for item in forecast(path, "2026-01")] == expected
+    import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    assert [item[:2] for item in forecast(path, "2026-01")] == expected[1:]
+
+
+def test_undoing_the_older_statement_does_not_bring_back_a_past_forecast(path, monkeypatch):
+    first = import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    undo(path, first)
+    assert [number for _, number, _ in forecast(path, "2026-01")] == [3, 4, 5]
+
+
+def undo_plan(path, batch_id):
+    with closing(get_conn(path)) as con:
+        return batches.undo_preview(con, batch_id)
+
+
+def execute(path, sql):
+    with closing(get_conn(path)) as con, con:
+        con.execute(sql)
+
+
+def test_undoing_statements_one_by_one_restores_every_later_forecast(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    second = import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    third = import_cycle(path, monkeypatch, "2026-09", [parcel(3)])
+    undo(path, second)
+    assert [number for _, number, _ in forecast(path, "2026-01")] == [4, 5]
+    undo(path, third)
+    assert [item[:2] for item in forecast(path, "2026-01")] == [
+        ("2026-08", 2),
+        ("2026-09", 3),
+        ("2026-10", 4),
+        ("2026-11", 5),
+    ]
+
+
+@pytest.mark.parametrize("numbers", [[2], [2, 3], [3, 2]])
+def test_undo_preview_sees_the_closed_month_that_would_receive_a_forecast(
+    path, monkeypatch, numbers
+):
+    import_cycle(path, monkeypatch, "2026-05", [parcel(1)])
+    second = import_cycle(path, monkeypatch, "2026-07", [parcel(number) for number in numbers])
+    execute(path, "INSERT INTO month_close(month,state) VALUES('2026-06','fechado')")
+    plan = undo_plan(path, second)
+    assert (plan.can_undo, plan.closed_months) == (False, ["2026-06"])
+    fail_code(lambda: undo(path, second), "undo_dependency")
+    execute(path, "DELETE FROM month_close")
+    undo(path, second)
+    assert [item[:2] for item in forecast(path, "2026-01")] == [
+        ("2026-06", 2),
+        ("2026-07", 3),
+        ("2026-08", 4),
+        ("2026-09", 5),
+    ]
+
+
+def test_edited_purchase_only_blocks_the_undo_that_would_cancel_it(path, monkeypatch):
+    first = import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    second = import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    execute(path, "UPDATE installment_purchase SET revision = 2")
+    undo(path, second)
+    assert [number for _, number, _ in forecast(path, "2026-01")] == [2, 3, 4, 5]
+    assert undo_plan(path, first).dependent_count == 1
+    fail_code(lambda: undo(path, first), "undo_dependency")
+
+
+def test_undo_does_not_revive_forecasts_of_a_cancelled_purchase(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    second = import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    with closing(get_conn(path)) as con, write_tx(con):
+        installments.update_purchase(con, 1, PurchasePatch(expected_revision=1, cancelled=True))
+    undo(path, second)
+    with closing(get_conn(path)) as con:
+        states = con.execute("SELECT number, state FROM installment ORDER BY number").fetchall()
+    assert [tuple(row) for row in states] == [
+        (1, "lancada"),
+        *((number, "cancelada") for number in range(2, 6)),
+    ]
+
+
+def test_installment_entered_by_hand_still_blocks_the_undo(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    second = import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    execute(path, "UPDATE [transaction] SET source = 'manual' WHERE competence_month = '2026-07'")
+    assert undo_plan(path, second).dependent_count == 1
+    fail_code(lambda: undo(path, second), "undo_dependency")

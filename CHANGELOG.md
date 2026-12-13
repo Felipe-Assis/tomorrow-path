@@ -1,5 +1,10 @@
 # Mudanças
 
+## 12/12/2026
+
+- **Fatura do Inter em PDF:** a importação aceita faturas com PIX no crédito, que traziam o favorecido em outra coluna e eram recusadas.
+- **Parcelas:** ao importar várias faturas, as parcelas da mesma compra se juntam e cada mês futuro é previsto uma vez só. Desfazer uma fatura mantém as outras e refaz as previsões.
+
 ## 23/11/2026
 
 Plano: `docs/superpowers/plans/2026-11-23-pendencias-sem-o-dono.md`.
