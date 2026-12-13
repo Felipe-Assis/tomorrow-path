@@ -221,41 +221,62 @@ def _settle_returns(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
     """Os dois lados de um Pix devolvido saem do mês, mesmo que um deles já estivesse no app."""
     rows, items = _rows(con, batch)
     config = _config(con, batch)
-    for pair in classify_returns(items, config)[1].items():
-        sides = [(rows[index], items[index]) for index in pair]
-        new = [(row, item) for row, item in sides if row["effect"] == "criar"]
-        old = [
-            fetch_one(con, "SELECT * FROM [transaction] WHERE id=?", row["transaction_id"])
-            for row, _ in sides
-            if row["effect"] != "criar"
-        ]
+    targets = [
+        fetch_one(con, "SELECT * FROM [transaction] WHERE id=?", row["transaction_id"])
+        for row in rows
+    ]
+    # O que outro arquivo já resolveu não anula mais nada.
+    free = [
+        index
+        for index, (row, target) in enumerate(zip(rows, targets, strict=True))
+        if row["effect"] == "criar" or target is None or not _settled(con, target)
+    ]
+    previewed = {index for pair in classify_returns(items, config)[1].items() for index in pair}
+    settled = set()
+    for pair in classify_returns([items[index] for index in free], config)[1].items():
+        sides = [free[index] for index in pair]
+        old = [targets[index] for index in sides if rows[index]["effect"] != "criar"]
         if any(target is None or not _can_settle(con, target) for target in old):
             # O lado antigo fica como está, e o novo espera a pessoa. Se o antigo já é
-            # transferência confirmada, o novo também é; senão, a devolução diminui o gasto.
-            moved = any(target is not None and target["kind"] == "transferencia" for target in old)
-            for row, item in new:
-                group = classify(item.description_original, item.amount_cents, config)
-                kind = "transferencia" if moved else kind_of(group, item.amount_cents)
-                con.execute(
-                    "UPDATE [transaction] SET kind=? WHERE id=?", (kind, row["transaction_id"])
-                )
-                con.execute(
-                    "UPDATE import_row SET kind=? WHERE batch_id=? AND row_number=?",
-                    (kind, batch["id"], row["row_number"]),
-                )
+            # transferência confirmada, o novo também é.
+            if any(target is not None and target["kind"] == "transferencia" for target in old):
+                previewed -= set(sides)
             continue
-        for row, _ in new:
+        settled.update(sides)
+        for index, other in (sides, reversed(sides)):
+            target = targets[index]
+            assert target is not None
+            _settle(con, rows[index], target, rows[other]["transaction_id"])
+    for index in previewed - settled:
+        # A prévia contava com um par que não se fez: a devolução sozinha diminui o gasto.
+        row, amount = rows[index], items[index].amount_cents
+        if row["effect"] == "criar":
+            kind = kind_of(classify(items[index].description_original, amount, config), amount)
             con.execute(
-                "UPDATE [transaction] SET review_state='revisado' WHERE id=?",
-                (row["transaction_id"],),
+                "UPDATE [transaction] SET kind=?, review_state='pendente' WHERE id=?",
+                (kind, row["transaction_id"]),
             )
-        for row, _ in sides:
-            if row["effect"] != "criar":
-                _settle_existing(con, row)
+            _set_row_kind(con, row, kind)
 
 
-def _settled(target: sqlite3.Row) -> bool:
-    return target["kind"] == "transferencia" and target["review_state"] == "revisado"
+def _set_row_kind(con: sqlite3.Connection, row: sqlite3.Row, kind: str) -> None:
+    con.execute(
+        "UPDATE import_row SET kind=? WHERE batch_id=? AND row_number=?",
+        (kind, row["batch_id"], row["row_number"]),
+    )
+
+
+def _settled(con: sqlite3.Connection, target: sqlite3.Row) -> bool:
+    return (
+        target["kind"] == "transferencia"
+        and target["review_state"] == "revisado"
+        and fetch_one(
+            con,
+            "SELECT 1 FROM transfer WHERE ? IN (out_transaction_id, in_transaction_id)",
+            target["id"],
+        )
+        is None
+    )
 
 
 def _can_settle(con: sqlite3.Connection, target: sqlite3.Row) -> bool:
@@ -276,26 +297,79 @@ def _can_settle(con: sqlite3.Connection, target: sqlite3.Row) -> bool:
 SETTLED_FIELDS = ("kind", "category_id", "category_source", "category_automatic", "review_state")
 
 
-def _settle_existing(con: sqlite3.Connection, row: sqlite3.Row) -> None:
-    """Anula o lançamento que já estava no app; desfazer este lote devolve o que havia nele."""
-    target = fetch_one(con, "SELECT * FROM [transaction] WHERE id=?", row["transaction_id"])
-    assert target is not None
-    if _settled(target):
-        return
+def _settle(con: sqlite3.Connection, row: sqlite3.Row, target: sqlite3.Row, other_id: int) -> None:
+    """Anula um lado e anota o par. O que já estava no app volta ao que era ao desfazer o lote."""
+    before: dict[str, object] = {"pair": other_id}
+    revision = target["revision"]
+    if row["effect"] == "criar":
+        _set_row_kind(con, row, "transferencia")
+    else:
+        before |= {key: target[key] for key in SETTLED_FIELDS}
+        revision += 1
     con.execute(
         "UPDATE import_row SET before_json=?, after_revision=? WHERE batch_id=? AND row_number=?",
-        (
-            json.dumps({key: target[key] for key in SETTLED_FIELDS}),
-            target["revision"] + 1,
-            row["batch_id"],
-            row["row_number"],
-        ),
+        (json.dumps(before), revision, row["batch_id"], row["row_number"]),
     )
     con.execute(
         "UPDATE [transaction] SET kind='transferencia', category_id=NULL, category_source=NULL,"
-        " category_automatic=0, review_state='revisado', revision=revision+1, updated_at=?"
-        " WHERE id=?",
-        (now_iso(), target["id"]),
+        " category_automatic=0, review_state='revisado', revision=?, updated_at=? WHERE id=?",
+        (revision, now_iso(), target["id"]),
+    )
+
+
+def undo_first(con: sqlite3.Connection, batch: sqlite3.Row) -> sqlite3.Row | None:
+    """A importação a desfazer antes, se esta deixaria só um lado de um par resolvido no app.
+
+    Só aponta importação mais nova que esta: a mais nova de todas nunca espera por outra.
+    """
+    mine = {
+        row["transaction_id"]: json.loads(row["before_json"] or "{}")
+        for row in con.execute(
+            "SELECT transaction_id, before_json FROM import_row WHERE batch_id=?"
+            " AND transaction_id IS NOT NULL",
+            (batch["id"],),
+        )
+    }
+    pairs = {
+        (min(row), max(row))
+        for row in con.execute(
+            "SELECT transaction_id, json_extract(before_json, '$.pair') FROM import_row"
+            " WHERE json_extract(before_json, '$.pair') IS NOT NULL"
+        )
+        if row[0] in mine and row[1] in mine
+    }
+    found: dict[int, sqlite3.Row] = {}
+    for pair in pairs:
+        listed: dict[int, set[int]] = defaultdict(set)
+        batches = {}
+        for row in con.execute(
+            "SELECT b.*, r.transaction_id FROM import_row r JOIN import_batch b ON b.id=r.batch_id"
+            " WHERE b.state='committed' AND b.id<>? AND r.transaction_id IN (?, ?)"
+            " ORDER BY b.committed_at, b.id",
+            (batch["id"], *pair),
+        ):
+            listed[row["id"]].add(row["transaction_id"])
+            batches[row["id"]] = row
+        age = (batch["committed_at"], batch["id"])
+        newer = [id for id, row in batches.items() if (row["committed_at"], id) > age]
+        # O lado que já existia volta ao que era; só o que esta importação criou pode ficar.
+        created = {side for side in pair if "kind" not in mine[side]}
+        if len(created) == 2 and (
+            any(listed[id] == created for id in batches if id not in newer)
+            or (newer and listed[newer[0]] == created)
+        ):
+            # Outro arquivo com os dois lados segue segurando o par.
+            continue
+        found |= {id: batches[id] for id in newer if listed[id] & created}
+    return max(found.values(), key=lambda row: (row["committed_at"], row["id"]), default=None)
+
+
+def release_pairs(con: sqlite3.Connection, transaction_ids: list[int]) -> None:
+    """O par desfeito deixa de valer para as próximas importações."""
+    con.executemany(
+        "UPDATE import_row SET before_json=json_remove(before_json, '$.pair')"
+        " WHERE transaction_id=? AND json_extract(before_json, '$.pair') IS NOT NULL",
+        [(transaction_id,) for transaction_id in transaction_ids],
     )
 
 

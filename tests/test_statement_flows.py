@@ -173,6 +173,17 @@ def test_invoice_total_raised_later_gives_the_expense_back(client, accounts):
     assert payments(client)[0]["counts_as_expense"] is True
 
 
+def test_invoice_of_another_value_does_not_hold_the_payment(client, accounts):
+    october = card_file(client, DETAIL)
+    bought(client, "2026-11-10", -50_000)
+    commit(client, preview(client, [PAYMENT]))
+    assert active(client)[0]["kind"] == "transferencia"
+    undo(client, october)
+    assert active(client)[0]["kind"] == "despesa"
+    assert flow(client, "2026-11")[1] == 30_000 + 50_000
+    assert payments(client)[0]["counts_as_expense"] is True
+
+
 def test_batch_cannot_pay_the_same_invoice_twice(client, accounts):
     card_file(client, DETAIL)
     commit(client, preview(client, [PAYMENT, ("30/10/2026", *PAYMENT[1:])]))
@@ -281,6 +292,111 @@ def test_return_of_a_linked_pix_waits_for_the_person(client, accounts):
     # O envio já está numa transferência confirmada: nada muda sem a pessoa, e nada some.
     assert (back["kind"], back["review_state"]) == ("transferencia", "pendente")
     assert [leg["id"] for g in reasons(client).values() for leg in g["legs"]] == [back["id"]]
+
+
+FEE = ("07/01/2026", "Tarifa", "", -5)
+
+
+def files(client, *contents):
+    batches = []
+    for rows in contents:
+        data = bb(client, rows)
+        commit(client, data)
+        batches.append(data["batch"]["id"])
+    return batches
+
+
+def spent(client):
+    """O que os Pix somam no mês: gasto menos devolução por revisar."""
+    return -sum(
+        t["amount_cents"]
+        for t in active(client, BB)
+        if t["kind"] != "transferencia" and t["amount_cents"] != -5
+    )
+
+
+def refused_until(client, batch_id, other):
+    plan = undo_plan(client, batch_id)
+    assert (plan["can_undo"], plan["undo_first"]["id"]) == (False, other)
+    response = client.post(
+        f"/api/imports/{batch_id}/undo",
+        json={"expected_revision": read(client, batch_id)["batch"]["revision"]},
+        headers=HEADERS,
+    )
+    assert response.status_code == 409
+    assert plan["undo_first"]["display_name"] in response.json()["message"]
+
+
+@pytest.mark.parametrize("kept", [SENT, BACK])
+def test_undo_waits_for_the_file_that_lists_one_side(client, accounts, kept):
+    first, second = files(client, [SENT, BACK], [kept])
+    refused_until(client, first, second)
+    undo(client, second)
+    undo(client, first)
+    assert active(client, BB) == []
+
+
+def test_undo_of_the_file_that_paired_waits_for_the_next(client, accounts):
+    _, second, third = files(client, [SENT], [SENT, BACK], [SENT, BACK, FEE])
+    refused_until(client, second, third)
+    undo(client, third)
+    undo(client, second)
+    assert spent(client) == 1_000
+
+
+def test_undo_in_the_middle_of_successive_rejections_waits(client, accounts):
+    sent = [SENT] * 5
+    _, second, third = files(client, sent, [*sent, *[BACK] * 3], [*sent, *[BACK] * 4])
+    assert spent(client) == 1_000
+    refused_until(client, second, third)
+    undo(client, third)
+    assert spent(client) == 2_000
+    undo(client, second)
+    assert spent(client) == 5_000
+
+
+def test_return_already_used_does_not_cancel_another_pix(client, accounts):
+    """O arquivo novo não traz o envio já anulado: a devolução dele não vale para outro."""
+    other = ("06/01/2026", *SENT[1:])
+    files(client, [SENT, BACK], [BACK, other])
+    assert spent(client) == 1_000
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_pairs_stay_whole_in_any_order(client, accounts, seed):
+    """Nunca sobra meio par resolvido, e sempre há uma importação que pode ser desfeita."""
+    pick = random.Random(seed)
+    live = []
+
+    def whole():
+        settled = [
+            t
+            for t in active(client, BB)
+            if (t["kind"], t["review_state"]) == ("transferencia", "revisado")
+        ]
+        assert sum(t["amount_cents"] for t in settled) == 0, log
+
+    log = []
+    for _ in range(9):
+        if live and pick.random() < 0.4:
+            batch = pick.choice(live)
+            log.append(("desfazer", batch))
+            if undo_plan(client, batch)["can_undo"]:
+                undo(client, batch)
+                live.remove(batch)
+        else:
+            rows = [SENT] * pick.randint(0, 3) + [BACK] * pick.randint(0, 3)
+            rows.append(("07/01/2026", "Tarifa", str(len(log)), -5))
+            log.append(rows)
+            live += files(client, rows)
+        whole()
+    while live:
+        batch = next((b for b in live if undo_plan(client, b)["can_undo"]), None)
+        assert batch is not None, log
+        undo(client, batch)
+        live.remove(batch)
+        whole()
+    assert active(client, BB) == []
 
 
 # O outro extrato chega depois da confirmação
@@ -436,6 +552,27 @@ def test_restored_purchase_joins_the_invoice_and_its_import_can_be_undone(client
     assert undo_plan(client, card)["can_undo"] is True
     undo(client, card)
     assert [t["source"] for t in active(client, 2)] == ["manual"]
+
+
+def test_typed_payment_is_compared_with_the_statement_transfer(client, accounts):
+    """O pagamento do extrato já é transferência, e o digitado soma às compras do cartão."""
+    card_file(client, DETAIL)
+    body = {"account_id": 1, "posted_on": "2026-10-31", "amount_cents": -30_000}
+    typed = post(
+        client,
+        "/api/money/transactions",
+        {**body, "kind": "despesa", "description": "Cartão de crédito"},
+    )["transaction"]
+    commit(client, preview(client, [PAYMENT]))
+    bank = next(t for t in active(client) if t["id"] != typed["id"])
+    assert bank["kind"] == "transferencia"
+    [pair] = duplicates(client)["items"]
+    assert (pair["level"], pair["suggested_keep_id"]) == ("possivel", bank["id"])
+    assert decide(client, pair, typed["id"], 409)["code"] == "duplicate_blocked"
+    decision = decide(client, pair, bank["id"])
+    assert [t["id"] for t in active(client)] == [bank["id"]]
+    undo_decision(client, decision["id"])
+    assert len(active(client)) == 2
 
 
 def test_late_return_holds_the_decision_it_came_through(client, accounts):

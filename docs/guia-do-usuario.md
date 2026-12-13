@@ -323,7 +323,7 @@ própria neste guia. A tela Importar, dos investimentos, abre por outros caminho
   "Decididos" dá para desfazer as últimas 20 decisões. Se você desfizer a importação do que foi anulado, a resposta
   deixa de valer e a próxima importação pergunta de novo. O app não anula um lançamento de mês fechado, de fatura
   conciliada ou ligado a parcela, transferência, estorno, IOF ou conta fixa, nem quando o banco deu um identificador
-  para cada um, e diz o motivo. Uma renda que você digitou e a que veio do banco
+  para cada um, e diz o motivo. Uma renda, ou um pagamento de fatura, que você digitou e o que veio do banco
   aparecem como par possível mesmo com nomes diferentes. Contas diferentes não são comparadas, nem arquivos seguidos da mesma fonte sem dias em comum.
 - **O que se repete.** Quanto volta todo mês, pelos últimos 12 meses completos: valor fixo (a última cobrança),
   hábito e gasto espalhado por categoria (a média por mês). Abra uma linha para ver os meses e ir aos lançamentos de cada um.

@@ -27,6 +27,7 @@ function UndoSheet({ batch, plan, onDone, onClose }: { batch: Batch; plan: UndoP
     plan.edited_count ? `${plural(plan.edited_count, "lançamento foi revisado ou editado", "lançamentos foram revisados ou editados")} depois da importação` : "",
     plan.dependent_count ? plural(plan.dependent_count, "vínculo depende dela", "vínculos dependem dela") : "",
     plan.closed_months.length ? `${plural(plan.closed_months.length, "mês está fechado", "meses estão fechados")} (${plan.closed_months.join(", ")})` : "",
+    plan.undo_first ? `o arquivo ${plan.undo_first.display_name}, importado em ${new Date(plan.undo_first.committed_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}, também traz um Pix devolvido daqui e precisa ser desfeito antes` : "",
   ].filter(Boolean);
   async function undo(close: () => void) {
     if (busyRef.current) return;

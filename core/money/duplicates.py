@@ -54,6 +54,8 @@ class Entry:
     # Namespace e identificador do banco (FITID), dele e dos repetidos que já representa.
     bank_ids: tuple[tuple[str, str], ...] = ()
     income: bool = False
+    # Pagamento de fatura do extrato que já é transferência: só se compara com gasto digitado.
+    payment: bool = False
 
 
 # Fonte (formato e namespace), primeiro e último dia de cada importação.
@@ -154,12 +156,14 @@ def _periods_cross(a: Entry, b: Entry, periods: Periods) -> bool:
     return False
 
 
-def _typed_income(a: Entry, b: Entry) -> bool:
-    """Receita só digitada e outra só importada. Entre importados, o nome diferente já separa."""
+def _typed_twin(a: Entry, b: Entry) -> bool:
+    """Receita, ou pagamento de fatura, só digitado e outro só importado: dispensa o nome.
+
+    Entre importados, o nome diferente já separa.
+    """
     typed = [entry.origins == ("manual",) for entry in (a, b)]
     return (
-        a.income
-        and b.income
+        ((a.income and b.income) or a.payment or b.payment)
         and typed[0] != typed[1]
         and "manual" not in (b.origins if typed[0] else a.origins)
     )
@@ -170,8 +174,10 @@ def _compare(a: Entry, b: Entry, frequent: set[int], periods: Periods) -> Level 
     parcel_b = b.installment or _name(b.description).installment
     if parcel_a and parcel_b and parcel_a != parcel_b:
         return None
+    if (a.payment or b.payment) and not _typed_twin(a, b):
+        return None
     if not similar(a.description, b.description):
-        return Level.possivel if _typed_income(a, b) else None
+        return Level.possivel if _typed_twin(a, b) else None
     same_origin = not set(a.origins).isdisjoint(b.origins)
     routine = a.id in frequent or b.id in frequent
     bank_split = split_by_bank(a.bank_ids, b.bank_ids)

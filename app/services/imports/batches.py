@@ -27,6 +27,7 @@ from app.models.imports import (
     CategoryHintOut,
     Effect,
     RowOut,
+    UndoFirst,
     UndoPreviewOut,
     UserDecision,
 )
@@ -1159,10 +1160,11 @@ class UndoPlan:
     released: list[sqlite3.Row] = field(default_factory=list)
     transfers: list[TransferRef] = field(default_factory=list)
     detached: dict[int, int] = field(default_factory=dict)  # lançamento -> transferência
+    undo_first: sqlite3.Row | None = None
 
     @property
     def can_undo(self) -> bool:
-        return not (self.edited or self.dependent or self.closed_months)
+        return not (self.edited or self.dependent or self.closed_months or self.undo_first)
 
 
 def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
@@ -1289,6 +1291,7 @@ def plan_payments(
 ) -> None:
     """Sem as compras da fatura no app, o pagamento do extrato volta a ser o gasto único."""
     if account_statement.is_statement(batch):
+        plan.undo_first = account_statement.undo_first(con, batch)
         for row in con.execute(
             "SELECT t.id, t.revision,"
             " r.transaction_id, json_extract(r.before_json, '$.transfer_id') AS completed,"
@@ -1369,6 +1372,7 @@ def to_undo_preview(batch_id: int, plan: UndoPlan) -> UndoPreviewOut:
         closed_months=plan.closed_months,
         released_payment_count=len(plan.released),
         transfers=plan.transfers,
+        undo_first=UndoFirst.model_validate(dict(plan.undo_first)) if plan.undo_first else None,
     )
 
 
@@ -1433,6 +1437,7 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
             + ", updated_at=?, revision=revision+1 WHERE id=? AND revision=?",
             (*changes.values(), now, transaction_id, revision),
         )
+    account_statement.release_pairs(con, [*plan.void_ids, *(row[1] for row in plan.restore_rows)])
     if batch["card_statement_undo_json"]:
         card_statement.after_undo(con, batch)
     con.execute(
@@ -1475,6 +1480,11 @@ def undo_dependency_message(plan: UndoPlan) -> str:
             + " ("
             + ", ".join(plan.closed_months)
             + ")"
+        )
+    if plan.undo_first:
+        reasons.append(
+            f"o arquivo {plan.undo_first['display_name']} também traz um Pix devolvido daqui"
+            " e precisa ser desfeito antes"
         )
     return (
         "Não dá para desfazer este lote: "

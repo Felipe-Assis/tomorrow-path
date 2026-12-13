@@ -46929,6 +46929,29 @@
         "title": "TransferView",
         "description": "Transferência com as pontas, para a tela mostrar e desfazer sem outra leitura."
       },
+      "UndoFirst": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "committed_at": {
+            "type": "string",
+            "title": "Committed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "committed_at"
+        ],
+        "title": "UndoFirst"
+      },
       "UndoIn": {
         "properties": {
           "expected_revision": {
@@ -46984,6 +47007,16 @@
             },
             "type": "array",
             "title": "Transfers"
+          },
+          "undo_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoFirst"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "closed_months": {
             "items": {

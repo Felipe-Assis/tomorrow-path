@@ -53,7 +53,7 @@ nenhum nome de seguradora ou banco fica no código.
   lados e as compras explicam o total da fatura (compras + saldo anterior + ajustes = total informado). O
   resto aparece com os candidatos para a pessoa escolher, e a tela diz quanto falta em compras.
 - A prévia é refeita na confirmação: a fatura pode ter entrado, saído ou sido quitada nesse meio-tempo.
-- Pagamento sem vínculo fica como transferência só enquanto houver uma fatura completa a pagar. Desfazer
+- Pagamento sem vínculo fica como transferência só enquanto houver uma fatura completa do mesmo valor a pagar. Desfazer
   a importação dela, quitá-la por outra conta ou mudar o total devolve o pagamento a gasto único.
 - Cartão arquivado continua valendo como fatura detalhada, porque as compras dele seguem nos gastos.
 - Dois pagamentos não quitam a mesma fatura além do que falta: o excesso é recusado.
@@ -94,7 +94,10 @@ não se distinguem. O nome já confirmado no extrato do outro banco é reaprovei
   Se forem mais devoluções do que envios, ou se os envios possíveis diferirem, fica para revisar.
 - O original e a devolução precisam estar no mesmo arquivo. Se o original já estava no app, inclusive
   digitado à mão, ele também é anulado. Desfazer o arquivo
-  que trouxe a devolução o restaura. Original já ligado a outra coisa, ou em mês fechado, não muda.
+  que trouxe a devolução o restaura. Um lado já anulado por um arquivo não anula outro Pix nos seguintes.
+- O par nunca fica pela metade: se outro arquivo mais novo também traz um dos lados, o app recusa o
+  desfazer e diz qual importação desfazer antes. Do mais novo para o mais antigo, sempre dá.
+- Original já ligado a outra coisa, ou em mês fechado, não muda.
 
 ## Pix entre os dois bancos
 Saída em um extrato e entrada no outro, com o mesmo valor e até 3 dias, é uma transferência só. O par

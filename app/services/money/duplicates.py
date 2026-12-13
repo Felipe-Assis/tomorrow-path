@@ -519,14 +519,18 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
         " JOIN [transaction] t ON t.id = d.voided_id WHERE d.ended_at IS NULL ORDER BY d.id"
     ):
         inherited[row["kept_id"]].append(row)
+    # Pagamento de fatura do extrato já fora dos gastos: o digitado ainda pode contar em dobro.
+    payments = {row["id"] for row in unlinked_payments(con) if row["kind"] == "transferencia"}
     entries = []
     for row in con.execute(
         "SELECT t.id, t.account_id, t.posted_on, t.amount_cents, t.description_normalized,"
         " t.kind, t.source, t.external_namespace, t.fitid, i.number, p.total_count"
         " FROM [transaction] t LEFT JOIN installment i ON i.id = t.installment_id"
         " LEFT JOIN installment_purchase p ON p.id = i.purchase_id"
-        " WHERE t.voided_at IS NULL AND t.kind <> 'transferencia'"
+        " WHERE t.voided_at IS NULL"
     ):
+        if row["kind"] == "transferencia" and row["id"] not in payments:
+            continue
         imported, voided = batches.get(row["id"], []), inherited.get(row["id"], [])
         created_here = [] if imported and row["source"] != "manual" else [row["source"]]
         entries.append(
@@ -537,6 +541,7 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
                 amount_cents=row["amount_cents"],
                 description=row["description_normalized"],
                 income=row["kind"] == "receita",
+                payment=row["id"] in payments,
                 origins=(
                     *created_here,
                     *imported,

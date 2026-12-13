@@ -522,7 +522,7 @@ def payments_left_without_detail(
 
 
 def restore_undetailed(con: sqlite3.Connection) -> None:
-    """Pagamento ainda sem vínculo e sem fatura completa que o explique volta a ser gasto único.
+    """Pagamento ainda sem vínculo e sem fatura completa de mesmo valor volta a ser gasto único.
 
     Vale depois de tudo que tira uma fatura da frente dele: desfazer a importação, quitar por outro
     caminho ou mudar o total. Se outra fatura ainda puder ser a dele, a tela avisa.
@@ -531,7 +531,14 @@ def restore_undetailed(con: sqlite3.Connection) -> None:
     if not rows:
         return
     matches = match_payments(con, [as_payment(row, row["id"]) for row in unlinked_payments(con)])
-    rows = [row for row in rows if all(match.missing_cents for match in matches[row["id"]][0])]
+    rows = [
+        row
+        for row in rows
+        if not any(
+            match.missing_cents == 0 and match.remaining_cents == -row["amount_cents"]
+            for match in matches[row["id"]][0]
+        )
+    ]
     if not rows:
         return
     category_id = undetailed_category(con)

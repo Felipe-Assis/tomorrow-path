@@ -242,6 +242,12 @@ class UndoIn(Strict):
     expected_revision: StrictInt
 
 
+class UndoFirst(BaseModel):
+    id: int
+    display_name: str
+    committed_at: str
+
+
 class UndoPreviewOut(BaseModel):
     """Simulação do undo (03 §4.1 "Desfazer"): só contagens seguras, sem valor nem descrição."""
 
@@ -256,6 +262,8 @@ class UndoPreviewOut(BaseModel):
     released_payment_count: int = 0
     # Transferências confirmadas sobre o extrato da conta, que precisam ser desfeitas antes.
     transfers: list[TransferRef] = Field(default_factory=list)
+    # Importação mais nova que também traz um lado de um Pix devolvido: sai antes desta.
+    undo_first: UndoFirst | None = None
     closed_months: list[Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]]
 
 

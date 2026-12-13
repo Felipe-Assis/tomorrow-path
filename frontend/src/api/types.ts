@@ -9339,6 +9339,15 @@ export interface components {
             out_leg?: components["schemas"]["TransferLeg"] | null;
             in_leg?: components["schemas"]["TransferLeg"] | null;
         };
+        /** UndoFirst */
+        UndoFirst: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /** Committed At */
+            committed_at: string;
+        };
         /** UndoIn */
         UndoIn: {
             /** Expected Revision */
@@ -9370,6 +9379,7 @@ export interface components {
             released_payment_count: number;
             /** Transfers */
             transfers?: components["schemas"]["TransferRef"][];
+            undo_first?: components["schemas"]["UndoFirst"] | null;
             /** Closed Months */
             closed_months: string[];
         };
