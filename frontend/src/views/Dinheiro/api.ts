@@ -1,6 +1,6 @@
 // Consultas de Dinheiro com as chaves do 03 §7 (['money', ...]). Toda escrita invalida a família
 // inteira e o calendário do Mês, que lê os mesmos lançamentos.
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { postJson, putJson, request } from "../../api/client";
 import type { components } from "../../api/types";
 import type { Account, Category, Limits, Rule, Transaction } from "./model";
@@ -8,6 +8,8 @@ import type { Account, Category, Limits, Rule, Transaction } from "./model";
 export type TransactionPage = components["schemas"]["TransactionPage"];
 export type Coverage = components["schemas"]["CategoryCoverage"];
 export type RulePreview = components["schemas"]["RulePreviewOut"];
+export type Duplicates = components["schemas"]["DuplicatesOut"];
+export type DuplicateDecision = components["schemas"]["DuplicateDecisionOut"];
 export type CategorySuggestion = components["schemas"]["CategorySuggestion"];
 export type SuggestionStatus = components["schemas"]["SuggestionStatus"];
 
@@ -34,6 +36,14 @@ export function useTransactions(params: Record<string, string | number | null>) 
     retry: false,
   });
 }
+
+/** Um par por vez: a posição escolhe qual, e o total dá a contagem do aviso. */
+export const useDuplicates = (position: number) => useQuery({
+  queryKey: ["money", "duplicates", position],
+  queryFn: () => request<Duplicates>(`/api/money/duplicates?limit=1&offset=${position}`),
+  placeholderData: keepPreviousData,
+  retry: false,
+});
 
 export function useRefreshMoney() {
   const client = useQueryClient();

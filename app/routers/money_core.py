@@ -23,8 +23,13 @@ from app.models.money import (
     TransactionPage,
     TransactionPatch,
 )
+from app.models.money_duplicates import (
+    DuplicateDecisionIn,
+    DuplicateDecisionOut,
+    DuplicatesOut,
+)
 from app.models.money_quick import QuickResolveIn, QuickResolveOut
-from app.services.money import accounts, categories, quick_resolution, transactions
+from app.services.money import accounts, categories, duplicates, quick_resolution, transactions
 from core.money.types import ReviewState
 
 router = APIRouter(prefix="/api/money", tags=["money"])
@@ -114,3 +119,24 @@ def update_transaction(transaction_id: int, body: TransactionPatch, con: Db) -> 
 def resolve_quick(body: QuickResolveIn, con: Db) -> QuickResolveOut:
     with write_tx(con):
         return quick_resolution.resolve_quick(con, body)
+
+
+@router.get("/duplicates")
+def list_duplicates(
+    con: Db,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> DuplicatesOut:
+    return duplicates.list_duplicates(con, limit, offset)
+
+
+@router.post("/duplicates/decisions", status_code=201)
+def decide_duplicate(body: DuplicateDecisionIn, con: Db) -> DuplicateDecisionOut:
+    with write_tx(con):
+        return duplicates.decide(con, body)
+
+
+@router.delete("/duplicates/decisions/{decision_id}", status_code=204)
+def undo_duplicate(decision_id: int, con: Db) -> None:
+    with write_tx(con):
+        duplicates.undo(con, decision_id)

@@ -283,6 +283,14 @@ própria neste guia. A tela Importar, dos investimentos, abre por outros caminho
 - **Lançamentos.** Todos os lançamentos do mês, com a fila de revisão e a categoria. Um lançamento novo
   nasce "para revisar" e só entra nos totais definitivos depois de revisado. Lançar à mão é exceção, no bloco
   "Lançar à mão" de Mês › Importação.
+- **Possíveis repetidos.** Se a mesma compra parece ter entrado duas vezes (pelo PDF e pelo OFX, por exemplo),
+  Lançamentos mostra o aviso com a contagem, de todos os meses. Cada par aparece lado a lado, com o motivo.
+  Escolha qual fica e use **É o mesmo**: o outro é anulado e sai dos totais. **São diferentes** guarda a resposta
+  e o par não volta, nem no alerta de cobrança repetida do Fechamento. Nada é anulado sem você decidir, e em
+  "Decididos" dá para desfazer as últimas 20 decisões. Se você desfizer a importação do que foi anulado, a resposta
+  deixa de valer e a próxima importação pergunta de novo. O app não anula um lançamento de mês fechado, de fatura
+  conciliada ou ligado a parcela, transferência, estorno, IOF ou conta fixa, nem quando o banco deu um identificador
+  para cada um, e diz o motivo. Contas diferentes não são comparadas, nem arquivos seguidos da mesma fonte sem dias em comum.
 - **O que se repete.** Quanto volta todo mês, pelos últimos 12 meses completos: valor fixo (a última cobrança),
   hábito e gasto espalhado por categoria (a média por mês). Abra uma linha para ver os meses e ir aos lançamentos de cada um.
   O que parou aparece marcado e fora da soma. Só entram lançamentos revisados, sem parcelas.
