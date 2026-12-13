@@ -954,6 +954,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/money/recurring-spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recurring Spend */
+        get: operations["get_recurring_spend_api_money_recurring_spend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -7232,6 +7249,41 @@ export interface components {
             /** Actual Min */
             actual_min?: number | null;
         };
+        /** RecurringSpendLine */
+        RecurringSpendLine: {
+            group: components["schemas"]["SpendGroup"];
+            /** Name */
+            name: string | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Category Name */
+            category_name: string | null;
+            /** Monthly Cents */
+            monthly_cents: number;
+            /** Total Cents */
+            total_cents: number;
+            /** Month Cents */
+            month_cents: number[];
+            /** Change Cents */
+            change_cents: number | null;
+            /** Stopped */
+            stopped: boolean;
+            /** Ledger Month */
+            ledger_month: string;
+        };
+        /** RecurringSpendOut */
+        RecurringSpendOut: {
+            /** Months */
+            months: string[];
+            /** Monthly Cents */
+            monthly_cents: number;
+            /** Lines */
+            lines: components["schemas"]["RecurringSpendLine"][];
+            /** Pending Count */
+            pending_count: number;
+            /** Pending Month */
+            pending_month: string | null;
+        };
         /** RecurringSuggestion */
         RecurringSuggestion: {
             /** Description */
@@ -7921,6 +7973,11 @@ export interface components {
          * @enum {string}
          */
         Source: "ofx" | "csv" | "xlsx" | "pdf" | "api" | "manual";
+        /**
+         * SpendGroup
+         * @enum {string}
+         */
+        SpendGroup: "fixo" | "habito" | "espalhado";
         /** StakingIncome */
         StakingIncome: {
             /** Month Cents */
@@ -15529,6 +15586,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecurringSuggestion"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_recurring_spend_api_money_recurring_spend_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSpendOut"];
                 };
             };
             /** @description Bad Request */

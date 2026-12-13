@@ -4,6 +4,7 @@
 
 - **Fatura do Inter em PDF:** a importação aceita faturas com PIX no crédito, que traziam o favorecido em outra coluna e eram recusadas.
 - **Parcelas:** ao importar várias faturas, as parcelas da mesma compra se juntam e cada mês futuro é previsto uma vez só. Desfazer uma fatura mantém as outras e refaz as previsões.
+- **O que se repete:** Dinheiro ganha uma tela que mostra quanto volta todo mês, separado em valor fixo, hábito e gasto espalhado por categoria, com os valores de cada mês.
 
 ## 23/11/2026
 

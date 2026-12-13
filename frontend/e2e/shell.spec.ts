@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
 const ROTAS = [
   "/hoje", "/hoje/encerrar", "/semana", "/mes/2026-10",
   "/dinheiro/contas", "/dinheiro/lancamentos", "/dinheiro/faturas/7", "/dinheiro/importar",
-  "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites",
+  "/dinheiro/categorias", "/dinheiro/regras", "/dinheiro/limites", "/dinheiro/recorrentes",
   "/tempo/agenda", "/tempo/tarefas", "/tempo/habitos",
   "/metas", "/metas/7", "/metas/areas", "/listas/7", "/salas", "/ajustes",
 ];

@@ -7696,6 +7696,107 @@
         }
       }
     },
+    "/api/money/recurring-spend": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Get Recurring Spend",
+        "operationId": "get_recurring_spend_api_money_recurring_spend_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringSpendOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings": {
       "get": {
         "tags": [
@@ -39507,6 +39608,140 @@
         ],
         "title": "RecordIn"
       },
+      "RecurringSpendLine": {
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/SpendGroup"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name"
+          },
+          "monthly_cents": {
+            "type": "integer",
+            "title": "Monthly Cents"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          },
+          "month_cents": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Month Cents"
+          },
+          "change_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Cents"
+          },
+          "stopped": {
+            "type": "boolean",
+            "title": "Stopped"
+          },
+          "ledger_month": {
+            "type": "string",
+            "title": "Ledger Month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group",
+          "name",
+          "category_id",
+          "category_name",
+          "monthly_cents",
+          "total_cents",
+          "month_cents",
+          "change_cents",
+          "stopped",
+          "ledger_month"
+        ],
+        "title": "RecurringSpendLine"
+      },
+      "RecurringSpendOut": {
+        "properties": {
+          "months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "monthly_cents": {
+            "type": "integer",
+            "title": "Monthly Cents"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringSpendLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "pending_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "months",
+          "monthly_cents",
+          "lines",
+          "pending_count",
+          "pending_month"
+        ],
+        "title": "RecurringSpendOut"
+      },
       "RecurringSuggestion": {
         "properties": {
           "description": {
@@ -41643,6 +41878,15 @@
           "manual"
         ],
         "title": "Source"
+      },
+      "SpendGroup": {
+        "type": "string",
+        "enum": [
+          "fixo",
+          "habito",
+          "espalhado"
+        ],
+        "title": "SpendGroup"
       },
       "StakingIncome": {
         "properties": {
