@@ -19,7 +19,7 @@ Pergunta: com o que foi o ano, e quanto disso se repete?
 - **Marca do mês:** espessura pelo valor; vazio é um ponto; mês futuro é tracejado; parcela é segmentada.
   Selo: "todo mês", "N de M meses" ou "parcelas em N de M meses".
 - **Linha aberta:** valor por mês, maiores estabelecimentos e link para os lançamentos.
-- **Rodapé:** parcelas do mês atual, da alta se vier antes, e de quando a queda acontece, e total de saídas.
+- **Rodapé:** parcelas do mês atual, da maior alta se vier antes (10% ou mais), e de quando a queda acontece, e total de saídas.
 - **Mês a mês:** os blocos dos meses continuam, logo abaixo da folha. A folha diz com o quê; os blocos, quanto
   sobrou. Em destaque, "sobrou" ou "faltou" com o valor; abaixo, quanto entrou e saiu. A faixa da estação repete
   o terreno na mesma escala. O bloco inteiro leva ao Mês. Depois vêm os números do ano, as metas e os hábitos.

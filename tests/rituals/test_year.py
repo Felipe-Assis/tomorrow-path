@@ -709,27 +709,35 @@ def test_installments_of_the_month_and_when_they_drop(client, db_path):
     assert get(client, "/api/rituals/years/2025")["installments"] is None
 
 
-def test_installments_rise_before_they_drop(client, db_path):
+@pytest.mark.parametrize(
+    ("amounts", "rise", "drop"),
+    [
+        ((100000, 200000, 80000), ("2026-11", 200000), ("2026-12", 80000)),
+        # Vale o mês de maior valor, não a primeira alta.
+        ((100000, 101000, 300000, 80000), ("2026-12", 300000), ("2027-01", 80000)),
+        ((100000, 100100, 80000), (None, None), ("2026-12", 80000)),
+        ((100000, 109900, 80000), (None, None), ("2026-12", 80000)),
+        ((100000, 110000, 80000), ("2026-11", 110000), ("2026-12", 80000)),
+    ],
+)
+def test_installments_rise_before_they_drop(client, db_path, amounts, rise, drop):
     post(client, "/api/money/accounts", CORRENTE)
     with closing(get_conn(db_path)) as con, con:
         purchase = con.execute(
             "INSERT INTO installment_purchase(account_id,description,total_count,quality,"
-            "first_month) VALUES(1,'COMPRA',3,'informado','2026-10')"
+            "first_month) VALUES(1,'COMPRA',?,'informado','2026-10')",
+            (len(amounts),),
         ).lastrowid
-        for number, amount in enumerate((100000, 200000, 80000), 1):
+        for number, amount in enumerate(amounts, 1):
+            month = f"{2026 + (number + 8) // 12}-{(number + 8) % 12 + 1:02d}"
             con.execute(
                 "INSERT INTO installment(purchase_id,number,expected_month,"
                 "expected_amount_cents,quality,state) VALUES(?,?,?,?,'informado','prevista')",
-                (purchase, number, f"2026-{number + 9}", amount),
+                (purchase, number, month, amount),
             )
-    assert get(client)["installments"] == {
-        "month": "2026-10",
-        "amount_cents": 100000,
-        "rise_month": "2026-11",
-        "rise_cents": 200000,
-        "drop_month": "2026-12",
-        "drop_cents": 80000,
-    }
+    found = get(client)["installments"]
+    assert (found["rise_month"], found["rise_cents"]) == rise
+    assert (found["drop_month"], found["drop_cents"]) == drop
 
 
 def test_payment_methods_without_a_store_are_separate_places(client, db_path):

@@ -120,8 +120,8 @@ export function sheetSubline(view: YearView): [string, string | null][] {
   const { everyMonth, months, total } = rhythm(view);
   if (!months || total <= 0) return [];
   const repeated = everyMonth.reduce((sum, row) => sum + row.total, 0);
-  // Com devolução grande em outra categoria, a parte passa do total e a comparação perde o sentido.
-  if (!everyMonth.length || repeated > total) return [[moneyRound(total), `saíram em ${plural(months, "mês", "meses")}.`]];
+  // Uma categoria negativa encolhe o total, que deixa de conter a parte: não há o que comparar.
+  if (!everyMonth.length || view.categories.some((item) => item.saidas_cents < 0)) return [[moneyRound(total), `saíram em ${plural(months, "mês", "meses")}.`]];
   return [[moneyRound(repeated), `dos ${moneyRound(total)} foram em categorias de todo mês.`]];
 }
 

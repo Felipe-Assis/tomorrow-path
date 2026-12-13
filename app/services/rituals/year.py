@@ -68,7 +68,7 @@ class YearCategoryDetail(BaseModel):
 class YearInstallments(BaseModel):
     month: str
     amount_cents: int
-    # Primeiro mês acima do atual antes da queda (ou nos 12 meses, se não houver queda).
+    # Mês de maior valor antes da queda (ou nos 12 meses, sem queda), se for ao menos 10% a mais.
     rise_month: str | None
     rise_cents: int | None
     # Primeiro mês com ao menos 10% a menos; nulo se não houver queda em 12 meses.
@@ -331,8 +331,8 @@ def _installments(con: sqlite3.Connection, year: int, today: date) -> YearInstal
         return None
     drop = next((month for month in months[1:] if totals[month] * 10 <= current * 9), None)
     before = months[1 : months.index(drop)] if drop else months[1:]
-    # Menos de R$ 1 a mais não aparece na tela, que mostra reais inteiros.
-    rise = next((month for month in before if totals[month] >= current + 100), None)
+    peak = max(before, key=totals.__getitem__, default=None)
+    rise = peak if peak and totals[peak] * 10 >= current * 11 else None
     return YearInstallments(
         month=months[0],
         amount_cents=current,

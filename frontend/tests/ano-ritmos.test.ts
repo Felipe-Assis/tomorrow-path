@@ -101,6 +101,14 @@ describe("manchete", () => {
   it("compra pequena de um mês só não vira destaque", () => {
     expect(sheetHeadline(year([{ 1: 60_000 }, { 1: 60_000, 2: 5_000 }, { 1: 60_000 }]))).toBe("Mercado aparece todo mês.");
   });
+  it("com categoria que terminou o ano negativa, não compara a parte com o total", () => {
+    // 3.000 de Mercado, 4.000 de Sofá e 3.000 devolvidos em Roupas: o total não contém a parte.
+    const refund = year([{ 1: 100_000, 3: 400_000, 4: -300_000 }, { 1: 100_000 }, { 1: 100_000 }]);
+    expect(sheetSubline(refund)).toEqual([["R$ 4.000", "saíram em 3 meses."]]);
+    // A própria categoria de todo mês pode ficar negativa.
+    const negative = year([{ 1: 10_000, 3: 901_000 }, { 1: 10_000 }, { 1: 10_000 }, { 1: -50_000 }]);
+    expect(sheetSubline(negative)).toEqual([["R$ 8.810", "saíram em 4 meses."]]);
+  });
   it("parte maior que o total, por devolução em outra categoria, não vira comparação", () => {
     const view = year([{ 1: 100_000, 4: -250_000 }, { 1: 100_000 }, { 1: 100_000 }]);
     expect(sheetSubline(view)).toEqual([["R$ 500", "saíram em 3 meses."]]);
