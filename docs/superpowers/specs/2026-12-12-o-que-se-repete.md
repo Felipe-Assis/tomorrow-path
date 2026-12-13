@@ -8,7 +8,8 @@ Parte da ideia M-08 (catálogo de assinaturas), ampliada para hábitos e cobran�
 Na fatura em PDF, a parcela que se junta a uma compra já vista nasce com a categoria da parcela
 ativa mais recente dessa compra, com a mesma origem (`regra` ou `manual`). A herança vence a
 regra de categoria: quem corrigiu a primeira parcela não corrige de novo todo mês. A prévia mostra
-a categoria herdada. Sem categoria na parcela anterior, valem as regras. Categoria arquivada não é
+a categoria herdada como estimativa; ao gravar, vale a categoria atual da compra a que a parcela se
+ligou, sem recusar a importação por essa diferença. Sem categoria na parcela anterior, valem as regras. Categoria arquivada não é
 herdada. OFX, CSV e Pluggy não mudam.
 
 ## Parte B: a tela

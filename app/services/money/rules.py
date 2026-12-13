@@ -20,6 +20,7 @@ from app.models.money_rules import (
 )
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.categories import sync_reversal_categories
+from app.services.money.installments import inherited_categories
 from core.money.rules import Rule, first_match
 
 
@@ -266,9 +267,10 @@ def coverage(con: sqlite3.Connection, month: str) -> CategoryCoverage:
 def categorize_preview(
     con: sqlite3.Connection, batch_id: int, *, row_number: int | None = None
 ) -> None:
-    batch = fetch_one(con, "SELECT account_id FROM import_batch WHERE id = ?", batch_id)
+    batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
     assert batch is not None
     rules = load_rules(con)
+    inherited = inherited_categories(con, batch_id) if batch["card_statement_json"] else {}
     rows = con.execute(
         "SELECT * FROM import_row WHERE batch_id = ? AND (? IS NULL OR row_number = ?)",
         (batch_id, row_number, row_number),
@@ -277,6 +279,10 @@ def categorize_preview(
         winner = match_row(rules, row, int(batch["account_id"]))
         category_id = winner.category_id if winner else None
         source = "regra" if winner else None
+        if row["row_number"] in inherited:
+            category_id = inherited[row["row_number"]]["category_id"]
+            source = inherited[row["row_number"]]["category_source"]
+            winner = None
         if row["effect"] in ("vincular", "alterar"):
             target = fetch_one(
                 con,
@@ -306,7 +312,10 @@ def apply_import_category(
     winner = match_row(load_rules(con), row, int(batch["account_id"]))
     current = (winner.id, winner.revision, winner.category_id) if winner else (None, None, None)
     expected = (row["category_rule_id"], row["category_rule_revision"], row["category_id"])
-    if current != expected:
+    # Na fatura PDF, categoria sem regra é a herdada, que imported_purchase resolve ao ligar a
+    # parcela; a regra fica só para a compra que não tiver mais categoria a herdar.
+    inherited = batch["card_statement_json"] and row["category_id"] and not row["category_rule_id"]
+    if current != expected and not inherited:
         raise api_error(409, "preview_stale", "As regras mudaram; gere a prévia de novo.")
     if winner is not None:
         transaction = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", transaction_id)

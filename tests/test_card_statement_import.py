@@ -572,11 +572,7 @@ def parcel(number, *, amount=-1000, total=5):
 
 
 def import_cycle(path, monkeypatch, month, rows):
-    year, number = map(int, month.split("-"))
-    batch_id = pdf_preview(
-        path, monkeypatch, month.encode(), rows=rows, due_on=date(year, number, 28)
-    )
-    confirm(path, batch_id, month=month, closes=date(year, number, 20))
+    batch_id = confirmed_cycle(path, monkeypatch, month, rows)
     commit(path, batch_id)
     return batch_id
 
@@ -710,3 +706,213 @@ def test_installment_entered_by_hand_still_blocks_the_undo(path, monkeypatch):
     execute(path, "UPDATE [transaction] SET source = 'manual' WHERE competence_month = '2026-07'")
     assert undo_plan(path, second).dependent_count == 1
     fail_code(lambda: undo(path, second), "undo_dependency")
+
+
+def categorize(path, month, category_id, source="manual"):
+    with closing(get_conn(path)) as con, con:
+        con.execute(
+            "UPDATE [transaction] SET category_id = ?, category_source = ?, category_automatic = ?"
+            " WHERE competence_month = ? AND voided_at IS NULL",
+            (category_id, source if category_id else None, int(source == "regra"), month),
+        )
+
+
+def category_rule(path, category_id=1):
+    execute(
+        path,
+        "INSERT INTO category_rule(description, match_mode, category_id, origin)"
+        f" VALUES('LOJA FICTICIA', 'contains', {category_id}, 'manual')",
+    )
+
+
+def confirmed_cycle(path, monkeypatch, month, rows):
+    year, number = map(int, month.split("-"))
+    batch_id = pdf_preview(
+        path, monkeypatch, month.encode(), rows=rows, due_on=date(year, number, 28)
+    )
+    confirm(path, batch_id, month=month, closes=date(year, number, 20))
+    return batch_id
+
+
+def previewed(path, batch_id):
+    with closing(get_conn(path)) as con:
+        rows = batches.list_rows(con, batch_id, limit=50, offset=0).rows
+    return [(row.category_id, row.category_source) for row in rows]
+
+
+def recorded(path, month):
+    with closing(get_conn(path)) as con:
+        return [
+            tuple(row)
+            for row in con.execute(
+                "SELECT category_id, category_source, category_automatic FROM [transaction]"
+                " WHERE competence_month = ? AND voided_at IS NULL ORDER BY id",
+                (month,),
+            )
+        ]
+
+
+def joined(path, batch_id):
+    """Compra, categoria e origem gravadas, na ordem das linhas do arquivo."""
+    with closing(get_conn(path)) as con:
+        return [
+            tuple(row)
+            for row in con.execute(
+                "SELECT i.purchase_id, t.category_id, t.category_source FROM import_row r"
+                " JOIN [transaction] t ON t.id = r.transaction_id"
+                " LEFT JOIN installment i ON i.id = t.installment_id"
+                " WHERE r.batch_id = ? ORDER BY r.row_number",
+                (batch_id,),
+            )
+        ]
+
+
+@pytest.mark.parametrize(("source", "automatic"), [("manual", 0), ("regra", 1)])
+def test_installment_inherits_the_purchase_category_over_the_rule(
+    path, monkeypatch, source, automatic
+):
+    category_rule(path, 1)
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    categorize(path, "2026-07", 2, source)
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    assert previewed(path, second) == [(2, source)]
+    commit(path, second)
+    assert recorded(path, "2026-08") == [(2, source, automatic)]
+
+
+def test_installment_inherits_from_the_latest_active_one(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    categorize(path, "2026-07", 2)
+    undo(path, import_cycle(path, monkeypatch, "2026-08", [parcel(2)]))
+    categorize(path, "2026-07", 3)
+    import_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    assert recorded(path, "2026-08") == [(3, "manual", 0)]
+    categorize(path, "2026-08", 4)
+    import_cycle(path, monkeypatch, "2026-09", [parcel(3)])
+    assert recorded(path, "2026-09") == [(4, "manual", 0)]
+
+
+@pytest.mark.parametrize("previous", ["none", "archived", "other_type"])
+def test_rule_applies_when_the_purchase_category_cannot_be_inherited(path, monkeypatch, previous):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    if previous == "archived":
+        categorize(path, "2026-07", 2)
+        execute(path, "UPDATE category SET archived_at = '2026-08-01' WHERE id = 2")
+    elif previous == "other_type":
+        categorize(path, "2026-07", 12)
+    category_rule(path, 1)
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    assert previewed(path, second) == [(1, "regra")]
+    commit(path, second)
+    assert recorded(path, "2026-08") == [(1, "regra", 1)]
+
+
+def test_identical_purchases_in_one_statement_each_keep_their_category(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1), parcel(1)])
+    execute(path, "UPDATE [transaction] SET category_id = id + 1, category_source = 'manual'")
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2), parcel(2), parcel(2)])
+    assert previewed(path, second) == [(2, "manual"), (3, "manual"), (None, None)]
+    commit(path, second)
+    assert joined(path, second) == [(1, 2, "manual"), (2, 3, "manual"), (3, None, None)]
+
+
+def test_installments_of_one_purchase_in_the_same_statement_share_its_category(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1), parcel(1, amount=-1004)])
+    execute(path, "UPDATE [transaction] SET category_id = id + 1, category_source = 'manual'")
+    # A parcela 2 entra na compra 1 e aproxima o valor dela do da parcela 3.
+    rows = [parcel(2, amount=-1002), parcel(3, amount=-1003)]
+    second = import_cycle(path, monkeypatch, "2026-08", rows)
+    assert joined(path, second) == [(1, 2, "manual"), (1, 2, "manual")]
+
+
+@pytest.mark.parametrize("before", [None, 2])
+@pytest.mark.parametrize("after", [None, 3])
+def test_installment_is_saved_with_the_current_category_of_the_purchase(
+    path, monkeypatch, before, after
+):
+    category_rule(path, 1)
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    categorize(path, "2026-07", before)
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    categorize(path, "2026-07", after)
+    commit(path, second)
+    assert recorded(path, "2026-08") == [(3, "manual", 0) if after else (1, "regra", 1)]
+
+
+def test_change_only_in_the_category_source_does_not_refuse_the_statement(path, monkeypatch):
+    category_rule(path, 1)
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    categorize(path, "2026-07", 1, "manual")
+    commit(path, second)
+    assert joined(path, second) == [(1, 1, "manual")]
+    assert recorded(path, "2026-08") == [(1, "manual", 0)]
+
+
+def test_changed_rule_still_requires_a_new_preview(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    category_rule(path, 1)
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    categorize(path, "2026-07", 2)
+    execute(path, "UPDATE category_rule SET category_id = 3, revision = revision + 1")
+    fail_code(lambda: commit(path, second), "preview_stale")
+
+
+def test_statements_confirmed_together_commit_when_the_category_is_the_same(path, monkeypatch):
+    category_rule(path, 1)
+    first = confirmed_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2)])
+    commit(path, first)
+    commit(path, second)
+    assert recorded(path, "2026-08") == [(1, "regra", 1)]
+
+
+@pytest.mark.parametrize("decision", ["duplicata", "distinta"])
+def test_after_deciding_one_row_the_other_gets_the_category_of_its_own_purchase(
+    path, monkeypatch, decision
+):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1), parcel(1)])
+    execute(path, "UPDATE [transaction] SET category_id = id + 1, category_source = 'manual'")
+    text = parcel(2).description_original
+    commit(path, preview(path, f"2026-06-02;-1000;{text}".encode(), account_id=2))
+    execute(
+        path,
+        "UPDATE [transaction] SET source = 'manual', competence_month = '2026-08',"
+        " category_id = 4, category_source = 'manual' WHERE id = 3",
+    )
+    second = confirmed_cycle(path, monkeypatch, "2026-08", [parcel(2), parcel(2, amount=-1001)])
+    with closing(get_conn(path)) as con, write_tx(con):
+        pending = [
+            row.row_number
+            for row in batches.list_rows(con, second, limit=9, offset=0).rows
+            if row.decision in batches.PENDING
+        ]
+        assert pending == [1]
+        batches.decide_row(
+            con,
+            second,
+            1,
+            decision=decision,
+            transaction_id=3 if decision == "duplicata" else None,
+            expected_revision=batches.get_batch(con, second).revision,
+        )
+    commit(path, second)
+    assert joined(path, second) == (
+        [(None, 4, "manual"), (1, 2, "manual")]
+        if decision == "duplicata"
+        else [(1, 2, "manual"), (2, 3, "manual")]
+    )
+
+
+def test_other_formats_do_not_inherit_the_installment_category(path, monkeypatch):
+    import_cycle(path, monkeypatch, "2026-07", [parcel(1)])
+    categorize(path, "2026-07", 2)
+    monkeypatch.setitem(
+        READERS, Source.ofx, lambda data: ParsedDocument([parcel(2)], "ofx:077", "v1")
+    )
+    other = preview(path, b"synthetic-ofx", account_id=2)
+    assert previewed(path, other) == [(None, None)]
+    commit(path, other)
+    with closing(get_conn(path)) as con:
+        row = con.execute("SELECT category_id FROM [transaction] WHERE source = 'ofx'").fetchone()
+    assert row["category_id"] is None
