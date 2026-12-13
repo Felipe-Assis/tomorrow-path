@@ -1,5 +1,12 @@
 # Mudanças
 
+## 13/12/2026
+
+- **Ano:** a aba Meses abre com uma folha de categorias: as oito maiores, em que meses cada uma apareceu, o total do ano e a média dos meses com gasto. O terreno compara o que saiu com o que entrou em cada mês. As compras quitadas viram uma contagem por mês, no lugar de um nome por compra.
+- **Mês a mês:** cada bloco diz quanto sobrou ou faltou, quanto entrou e saiu, e leva ao Mês. Mês com entrada e sem nenhuma despesa avisa que faltam os gastos e fica fora da sobra do ano.
+- **Ícones de categoria:** Viagens, Roupas e acessórios, Compras diversas, IA e software, Internet e celular e outras ganham desenho próprio, também no Fechamento. Categoria criada por você sem desenho usa a etiqueta.
+- **Metas:** o campo "Avança por semana" diz a unidade da meta, como "(minutos)".
+
 ## 12/12/2026
 
 - **Fatura do Inter em PDF:** a importação aceita faturas com PIX no crédito, que traziam o favorecido em outra coluna e eram recusadas.

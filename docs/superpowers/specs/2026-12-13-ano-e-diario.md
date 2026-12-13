@@ -20,6 +20,11 @@ Pergunta: com o que foi o ano, e quanto disso se repete?
   Selo: "todo mês", "N de M meses" ou "parcelado".
 - **Linha aberta:** valor por mês, maiores estabelecimentos e link para os lançamentos.
 - **Rodapé:** parcelas do mês atual e de quando a queda acontece, e total de saídas.
+- **Mês a mês:** os blocos dos meses continuam, logo abaixo da folha. A folha diz com o quê; os blocos, quanto
+  sobrou. Em destaque, "sobrou" ou "faltou" com o valor; abaixo, quanto entrou e saiu. A faixa da estação repete
+  o terreno na mesma escala. O bloco inteiro leva ao Mês. Depois vêm os números do ano, as metas e os hábitos.
+- **Mês sem os gastos:** com entrada e nenhuma despesa, o bloco diz que faltam os gastos. O mês não conta na sobra
+  do ano, que diz qual ficou de fora, nem nos selos de repetição.
 - A soma das linhas é igual à soma dos meses e ao total. Existe leitura em tabela.
 - Com menos de 3 meses, sem selos de repetição. Sem lançamentos, a ilustração e "Importar".
 - As abas Dias, Dinheiro e Prateleira continuam.

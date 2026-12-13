@@ -127,9 +127,9 @@ def merchant_key(description: str) -> str | None:
     return next((w for w in words if w not in GENERIC_WORDS and not w.isdigit()), plain)
 
 
-def _name(key: str, entries: list[SpendEntry]) -> str:
+def merchant_name(key: str, descriptions: list[str]) -> str:
     """O começo comum das descrições, se ainda identificar a loja."""
-    stores = [_store(entry.description) for entry in entries]
+    stores = [_store(description) for description in descriptions]
     words = commonprefix([store.split() for store, _ in stores])
     name = " ".join(["PIX", *words] if stores[0][1] else words)
     return name if name and merchant_key(name) == key else key
@@ -186,7 +186,10 @@ def _stores(entries: list[SpendEntry]) -> list[SpendStore]:
         key = merchant_key(entry.description)
         stores[_clean(entry.description) if key is None else key].append(entry)
     totals = [
-        SpendStore(_name(key, items), sum(entry.cents for entry in items))
+        SpendStore(
+            merchant_name(key, [entry.description for entry in items]),
+            sum(entry.cents for entry in items),
+        )
         for key, items in stores.items()
     ]
     totals.sort(key=lambda store: (-store.total_cents, store.name))
@@ -216,7 +219,9 @@ def _line(
             change = _average(sum(recent) - sum(earlier), CHANGE_MONTHS)
     return SpendLine(
         group=group,
-        name=None if key is None else _name(key, purchases),
+        name=None
+        if key is None
+        else merchant_name(key, [entry.description for entry in purchases]),
         category_id=entries[0].category_id,
         monthly_cents=monthly,
         average_cents=average,

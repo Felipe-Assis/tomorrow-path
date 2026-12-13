@@ -1,11 +1,13 @@
 // Ano (WP V-3) com os números fictícios de dados-do-dia.md ("Ano, dinheiro e investimentos"), sábado
 // 24/10 às 08:40. A API do Ano, das metas e dos hábitos entra simulada por page.route; o último teste
 // usa o servidor descartável, sem simulação. Desktop e 390 px (projetos do playwright.config).
+import { mkdirSync, readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 import type { components } from "../src/api/types";
 import { ANO } from "./ano-data";
 import { test, expect } from "./fixtures";
+import { runPython } from "./python";
 
 type YearView = components["schemas"]["YearView"];
 
@@ -86,51 +88,121 @@ async function selectorInOneRow(page: Page) {
   expect(new Set(boxes.map((box) => Math.round(box.width))).size).toBe(1);
 }
 
-test("Meses: manchete, capa, próximo passo, números e mês a mês", async ({ page }, info) => {
+test("Meses: folha de categorias, terreno e mês a mês", async ({ page }, info) => {
   await mockYear(page);
   await page.goto("/ano");
   await expect(page).toHaveURL(/\/ano\/2026$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("19 livros lidos e R$ 12.370 guardados em 2026. Faltam 68 dias.");
-  await expect(page.locator(".headline__sub")).toHaveText("Sobra do ano R$ 21.095 · Terminar o curso de japonês atrás do ritmo");
-  await expect(page.locator(".headline__kicker")).toContainText("Ano");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moradia aparece todo mês.");
+  await expect(page.locator(".headline__sub")).toHaveText(/^R\$ [\d.]+ dos R\$ 104\.655 foram em categorias de todo mês\.$/);
   const views = page.getByRole("navigation", { name: "Visão do ano" });
   await expect(views.getByRole("link")).toHaveText(["Meses", "Dias", "Dinheiro", "Prateleira"]);
   await expect(views.getByRole("link", { name: "Meses" })).toHaveAttribute("aria-current", "page");
-  const step = page.locator("section[aria-labelledby=ano-proximo]");
-  await expect(step.getByRole("heading")).toHaveText("Outubro está importado, com 4 lançamentos para revisar.");
-  await expect(step.getByRole("link", { name: "Revisar os 4 lançamentos" })).toHaveAttribute("href", "/mes/2026-10/fechamento");
+  // Um botão primário só.
+  await expect(page.locator("main .button--primary:visible")).toHaveText(["Ver o que se repete"]);
+  await expect(page.locator("main .button--primary:visible")).toHaveAttribute("href", "/dinheiro/recorrentes");
+  const sheet = page.locator("section[aria-labelledby=ano-folha]");
+  await expect(sheet.locator(".ano-row")).toHaveCount(9);
+  await expect(sheet.locator(".ano-row").first()).toContainText("R$ 32.000média R$ 3.200 em 10 meses");
+  await expect(sheet.locator(".ano-row--others > summary")).toContainText("Outras 3");
+  await expect(sheet).toContainText("As parcelas caem de R$ 2.100 em outubro para R$ 1.400 em janeiro de 2027.");
+  await expect(sheet.locator(".ano-sheet__total")).toHaveText("Saídas até 24/10 R$ 104.655");
+  await expect(sheet.getByRole("img")).toHaveAccessibleName(/^Saídas e entradas de cada mês de 2026, até 24\/10\./);
+  // Só a contagem das compras quitadas, sem nome.
+  await expect(sheet.locator(".ano-flag")).toHaveText(["1"]);
+  await expect(sheet).not.toContainText("Sofá");
+  const months = page.locator("section[aria-labelledby=ano-mes-a-mes]");
+  await expect(months.getByRole("link")).toHaveCount(10);
+  await expect(months.getByRole("link", { name: /Julho/ })).toHaveAttribute("href", "/mes/2026-07");
+  await expect(months.getByRole("link", { name: /Julho/ })).toContainText("sobrou R$ 3.390");
+  await expect(months.getByRole("link", { name: /Outubro/ })).toContainText("Importado, 4 para revisar");
+  await expect(months).toContainText("Sobraram R$ 21.095 no ano");
+  await expect(months.locator(".ano-month").last()).toContainText("ainda não chegou");
   const numbers = page.locator("section[aria-labelledby=ano-numeros]");
   await expect(numbers).toContainText("Livros lidos19");
-  await expect(numbers).toContainText("Sobra do anoR$ 21.095de R$ 125.750 que entraram");
-  await expect(page.locator(".ano-month").filter({ hasText: "Julho" })).toContainText("sobra R$ 3.390");
-  await expect(page.locator(".ano-month").filter({ hasText: "Outubro" })).toContainText("Importado, 4 para revisar");
-  await expect(page.locator(".ano-month").filter({ hasText: "Dezembro" })).toContainText("ainda não chegou");
-  await page.getByText("Ver em tabela").click();
-  await expect(page.getByRole("row", { name: /Até agora/ })).toContainText("R$ 21.095,25");
-  await expect(page.getByRole("heading", { name: "Metas" })).toBeVisible();
-  await expect(page.locator("section[aria-labelledby=ano-habitos]")).toContainText("Pausado desde 02/10");
+  await expect(numbers).not.toContainText(/Sobra do ano|Meses fechados/);
   // Revisão I4: o Gaming Room está fechado e o número de jogos vem da última consulta.
   await expect(numbers.locator(".ano-fact", { hasText: "Jogos zerados" })).toContainText("sala fechada, última consulta ontem às 22:10");
-  // Revisão de tela M2: sol redondo, poste com ícone e valores fora da escala distorcida do SVG.
-  const sun = await page.locator(".ano-hill__sun").boundingBox();
-  expect(sun && Math.round(sun.width) === Math.round(sun.height)).toBe(true);
-  await expect(page.locator(".ano-hill__pole .icon")).toHaveCount(3);
-  await expect(page.locator(".ano-hill > svg text")).toHaveCount(0);
-  // O ícone do poste fica ao lado do nome, não por cima dele.
-  const flag = page.locator(".ano-hill__flag").first();
-  const [icon, name] = [await flag.locator(".icon").boundingBox(), await flag.locator(".ano-hill__flag-name").boundingBox()];
-  if (await flag.locator(".ano-hill__flag-name").isVisible()) expect(name!.x).toBeGreaterThanOrEqual(icon!.x + icon!.width);
-  if (info.project.name === "celular") {
-    await expect(page.locator(".ano-hill__value").first()).toBeHidden();
-    await stepBefore(page, ".ano-cover");
-    await selectorInOneRow(page);
-  } else {
-    await expect(page.locator(".ano-hill__now")).toHaveText("hoje, 24/10");
-    await expect(page.locator(".ano-hill__pole", { hasText: "Sofá" })).toBeVisible();
-    const value = await page.locator(".ano-hill__value").first().boundingBox();
-    expect(value!.height).toBeGreaterThanOrEqual(14);
-  }
+  await expect(page.locator("section[aria-labelledby=ano-habitos]")).toContainText("Pausado desde 02/10");
+  if (info.project.name === "celular") await selectorInOneRow(page);
   await audit(page, info, "meses");
+  await page.getByText("Ver em tabela").click();
+  const table = page.getByRole("table", { name: "Categorias e meses de 2026" });
+  await expect(table.getByRole("row", { name: /^Saídas/ })).toContainText("R$ 104.654,75");
+  await expect(table.getByRole("row", { name: /^Sobra/ })).toContainText("R$ 21.095,25");
+});
+
+test("Meses: abrir uma linha pelo teclado mostra valores, lugares e lançamentos", async ({ page }, info) => {
+  await mockYear(page);
+  await page.goto("/ano/2026");
+  const row = page.locator(".ano-row", { has: page.locator("summary", { hasText: "Mercado" }) }).first();
+  await row.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(row.getByRole("list", { name: "Mercado, reais por mês" }).getByRole("listitem")).toHaveCount(10);
+  await expect(row.getByRole("list", { name: "Onde mais se gastou" })).toContainText("Mercado Flor do Vale61 comprasR$ 9.000");
+  await expect(row.getByRole("link", { name: "Ver os lançamentos de outubro" })).toHaveAttribute("href", "/dinheiro/lancamentos?mes=2026-10&categoria=2");
+  await page.keyboard.press("Tab");
+  await expect(row.getByRole("link", { name: /^jan .*ver os lançamentos$/ })).toBeFocused();
+  await audit(page, info, "linha-aberta");
+});
+
+/** Ano gerado pelo serviço de verdade sobre um banco fictício (tests/year_ledger.py). */
+function scenario(name: string, info: TestInfo): YearView {
+  mkdirSync(info.outputDir, { recursive: true });
+  runPython(["-m", "tests.year_ledger", name, info.outputDir]);
+  return JSON.parse(readFileSync(info.outputPath(`${name}.json`), "utf8")) as YearView;
+}
+
+async function noOverlap(page: Page, selector: string) {
+  const boxes = await page.locator(selector).evaluateAll((items) => items.map((item) => {
+    const { left, right, top, bottom } = item.getBoundingClientRect();
+    return { left, right, top, bottom };
+  }));
+  const hits = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
+  expect(hits, `sobreposição em ${selector}`).toEqual([]);
+}
+
+test("Meses com 1.100 lançamentos: compras quitadas viram contagem e as somas fecham", async ({ page }, info) => {
+  const view = scenario("cheio", info);
+  await mockYear(page, view);
+  await page.goto("/ano/2026");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Viagens pesou em julho; Moradia, todo mês.");
+  const flags = page.locator(".ano-flag b");
+  const settled = view.events.filter((event) => event.kind === "ultima_parcela").length;
+  expect(settled).toBeGreaterThan(40);
+  expect((await flags.allTextContents()).reduce((sum, text) => sum + Number(text), 0)).toBe(settled);
+  await noOverlap(page, ".ano-flag b, .ano-terrain__peak");
+  await noOverlap(page, ".ano-row__name strong, .ano-row__total b, .ano-row__total > span, .ano-row__seal, .ano-row > summary .ano-marks");
+  await expect(page.locator(".ano-row--unknown")).toContainText("A identificar");
+  await expect(page.locator("main")).not.toContainText("Parcela 0");
+  // Todo texto visível da folha cabe na própria caixa.
+  const cut = await page.locator(".ano-row__name strong, .ano-row__total b, .ano-month__balance b, .ano-month__flow").evaluateAll((items) =>
+    items.filter((item) => item.scrollWidth > item.clientWidth + 1).map((item) => item.textContent));
+  expect(cut).toEqual([]);
+  await page.locator(".ano-row--others > summary").click();
+  await expect(page.locator(".ano-others li")).toHaveCount(view.categories.length - 9);
+  await audit(page, info, "cheio");
+  await page.getByRole("navigation", { name: "Visão do ano" }).getByRole("link", { name: "Prateleira" }).click();
+  await expect(page.locator(".headline__sub")).toHaveText(`${settled} compras quitadas`);
+  await audit(page, info, "cheio-prateleira");
+});
+
+test("Meses: mês sem os gastos não vira sobra", async ({ page }, info) => {
+  await mockYear(page, scenario("faltando", info));
+  await page.goto("/ano/2026");
+  const march = page.getByRole("link", { name: /^Março/ });
+  await expect(march).toContainText("Faltam os gastos do mês");
+  await expect(march).toContainText("entrou R$ 6.200");
+  await expect(march).not.toContainText(/sobrou|saiu/);
+  await expect(page.locator(".ano-months__total")).toContainText("sem contar março");
+  await audit(page, info, "faltando");
+});
+
+test("Meses com menos de 3 meses: sem selo de repetição", async ({ page }, info) => {
+  await mockYear(page, scenario("poucos", info));
+  await page.goto("/ano/2026");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moradia foi o maior gasto de 2026 até agora.");
+  await expect(page.locator(".ano-row:not(.ano-row--others) .ano-row__seal")).toHaveCount(0);
+  await audit(page, info, "poucos");
 });
 
 test("Humor no Ano: cor sempre com nome e dias, sem média (X-10)", async ({ page }, info) => {
@@ -148,7 +220,7 @@ test("Humor no Ano: cor sempre com nome e dias, sem média (X-10)", async ({ pag
 test("O ano em números: valores de 6 dígitos cabem na coluna (revisão de tela M6)", async ({ page }) => {
   await mockYear(page, { ...ANO, saved_cents: 12_575_000 });
   await page.goto("/ano/2026");
-  const facts = page.locator("section[aria-labelledby=ano-numeros] > .ano-facts__list .ano-fact");
+  const facts = page.locator("section[aria-labelledby=ano-numeros] .ano-fact");
   await expect(facts.first()).toBeVisible();
   const boxes = await facts.evaluateAll((items) => items.map((item) => {
     const value = item.querySelector<HTMLElement>(".ano-fact__value")!;
@@ -337,13 +409,13 @@ test("desatualizado: depois de carregar, a falha mantém os números e diz o hor
   await page.route(/\/api\/rituals\/years\/\d+$/, (route) => route.fulfill(fail ? unavailable : { json: ANO }));
   await page.goto("/ano/2026");
   const title = page.getByRole("heading", { level: 1 });
-  await expect(title).toHaveText("19 livros lidos e R$ 12.370 guardados em 2026. Faltam 68 dias.");
+  await expect(title).toHaveText("Moradia aparece todo mês.");
   fail = true;
   // O React Query escuta a volta da aba no window; o evento no document não sobe até lá.
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await expect(page.locator(".hoje-stale")).toContainText("Não foi possível atualizar. Os números são das 08:40.", { timeout: 10_000 });
-  await expect(title).toHaveText("19 livros lidos e R$ 12.370 guardados em 2026. Faltam 68 dias.");
-  await expect(page.locator(".ano-month").filter({ hasText: "Julho" })).toContainText("sobra R$ 3.390");
+  await expect(title).toHaveText("Moradia aparece todo mês.");
+  await expect(page.locator(".ano-month").filter({ hasText: "Julho" })).toContainText("sobrou R$ 3.390");
   await expect(page.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
 });
 
@@ -352,13 +424,13 @@ test("ano inválido mostra a página inexistente", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Este endereço não leva a nenhuma tela");
 });
 
-test("banco descartável: o ano vazio abre sem número fictício", async ({ page }) => {
-  await page.goto("/ano/2026");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Faltam \d+ dias para o fim de 2026\.|2026 terminou\.)$/);
-  // Fato sem dado não vira tile; meses fechados e revisões da semana têm dado mesmo em 0.
-  const numbers = page.locator("section[aria-labelledby=ano-numeros]");
-  await expect(numbers).not.toContainText("sem dado");
-  await expect(numbers.locator(".ano-fact", { hasText: "Meses fechados" })).toContainText("0");
-  await expect(numbers.locator(".ano-fact", { hasText: "Revisões da semana" })).toContainText("0");
+test("banco descartável: o ano vazio abre sem número fictício", async ({ page }, info) => {
+  // Um ano em que nenhum outro teste grava: o servidor é o mesmo para todos.
+  await page.goto("/ano/2021");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum lançamento em 2021 ainda.");
+  await expect(page.getByRole("link", { name: "Importar extrato ou fatura" })).toHaveAttribute("href", "/dinheiro/importar");
+  await expect(page.locator(".ano-sheet, .ano-months, .ano-facts")).toHaveCount(0);
+  await expect(page.locator("main .button--primary:visible")).toHaveCount(1);
   await expect(page.locator("section[aria-labelledby=ano-metas]").getByRole("link", { name: "Criar uma meta" })).toBeVisible();
+  await audit(page, info, "vazio");
 });

@@ -22,9 +22,15 @@ from app.services.rooms import CachedSummary, cached_summary
 from core import clock as wall_clock
 from core.investments.guardado import MovementEntry, guardado_basis, guardado_cents
 from core.investments.types import GuardadoBasis, MovementKind
+from core.money.places import place_name, without_codes
+from core.money.recurring_spend import merchant_key
 from core.time.capacity import FUSO
 
 MonthState = Literal["fechado", "revisado", "importado", "sem_dado", "futuro"]
+# "faltando": o mês tem lançamentos, mas nenhuma despesa, e outros meses têm.
+MonthSpending = Literal["registrado", "a_revisar", "faltando"]
+MAX_PLACES = 3
+INSTALLMENT_HORIZON = 12
 
 
 class YearCategory(BaseModel):
@@ -38,9 +44,33 @@ class YearMonth(BaseModel):
     state: MonthState
     entradas_cents: int | None
     saidas_cents: int | None
+    # Nulo também quando os gastos do mês não entraram: a renda inteira não é sobra.
     sobra_cents: int | None
+    spending: MonthSpending
     pending_count: int
     categories: list[YearCategory]
+
+
+class YearPlace(BaseModel):
+    name: str
+    count: int
+    saidas_cents: int
+
+
+class YearCategoryDetail(BaseModel):
+    category_id: int | None
+    # Meses em que as parcelas são a maior parte da saída da categoria.
+    installment_months: list[str]
+    mostly_installments: bool
+    places: list[YearPlace]
+
+
+class YearInstallments(BaseModel):
+    month: str
+    amount_cents: int
+    # Primeiro mês com ao menos 10% a menos; nulo se não houver queda em 12 meses.
+    drop_month: str | None
+    drop_cents: int | None
 
 
 class YearDay(BaseModel):
@@ -90,6 +120,8 @@ class YearView(BaseModel):
     days_left: int
     months: list[YearMonth]
     categories: list[YearCategory]
+    details: list[YearCategoryDetail]
+    installments: YearInstallments | None
     previous_categories: list[YearCategory]
     previous_months: int
     saved_cents: int | None
@@ -151,7 +183,31 @@ def _categories(
     return sorted(result, key=lambda item: (-item.saidas_cents, item.category_id or 0))
 
 
-def _month(con: sqlite3.Connection, month: str, future: bool, names: dict[int, str]) -> YearMonth:
+def _expenses(con: sqlite3.Connection) -> dict[str, int]:
+    """Meses com despesa registrada e quantas delas já foram revisadas."""
+    return dict(
+        con.execute(
+            "SELECT competence_month,sum(review_state='revisado') FROM [transaction]"
+            " WHERE kind='despesa' AND voided_at IS NULL GROUP BY competence_month"
+        ).fetchall()
+    )
+
+
+def _spending(month: str, saidas_cents: int, expenses: dict[str, int]) -> MonthSpending:
+    if saidas_cents > 0 or expenses.get(month):
+        return "registrado"
+    if month in expenses:
+        return "a_revisar"
+    return "faltando" if expenses else "registrado"
+
+
+def _month(
+    con: sqlite3.Connection,
+    month: str,
+    future: bool,
+    names: dict[int, str],
+    expenses: dict[str, int],
+) -> YearMonth:
     if future or not _has_data(con, month):
         return YearMonth(
             month=month,
@@ -159,16 +215,19 @@ def _month(con: sqlite3.Connection, month: str, future: bool, names: dict[int, s
             entradas_cents=None,
             saidas_cents=None,
             sobra_cents=None,
+            spending="registrado",
             pending_count=0,
             categories=[],
         )
     view = month_service.get_month(con, month)
+    spending = _spending(month, view.flow.saidas_cents, expenses)
     return YearMonth(
         month=month,
         state=view.state,
         entradas_cents=view.flow.entradas_cents,
         saidas_cents=view.flow.saidas_cents,
-        sobra_cents=view.flow.fluxo_cents,
+        sobra_cents=view.flow.fluxo_cents if spending == "registrado" else None,
+        spending=spending,
         pending_count=len(view.pending),
         categories=_categories(view.categories, names),
     )
@@ -180,6 +239,99 @@ def _sum(months: list[YearMonth]) -> list[YearCategory]:
         found = totals.setdefault(item.category_id, item.model_copy(update={"saidas_cents": 0}))
         found.saidas_cents += item.saidas_cents
     return sorted(totals.values(), key=lambda item: (-item.saidas_cents, item.category_id or 0))
+
+
+def _details(con: sqlite3.Connection, year: int, through: date | None) -> list[YearCategoryDetail]:
+    """Parcelas e maiores estabelecimentos de cada categoria, na mesma base das saídas do mês."""
+    if through is None:
+        return []
+    totals: dict[int | None, dict[str, list[int]]] = defaultdict(
+        lambda: defaultdict(lambda: [0, 0])
+    )
+    places: dict[int | None, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    descriptions: dict[tuple[int | None, str], list[str]] = defaultdict(list)
+    purchases: dict[tuple[int | None, str], set[tuple[str, int]]] = defaultdict(set)
+    # O estorno ligado segue a compra: desconta do mesmo lugar e da mesma parcela.
+    for row in con.execute(
+        "SELECT t.id,t.category_id,t.competence_month,t.kind,t.amount_cents,p.id AS purchase_id,"
+        " coalesce(o.description_original,t.description_original) AS description"
+        " FROM [transaction] t LEFT JOIN [transaction] o ON o.id=t.reversal_of_id"
+        " LEFT JOIN installment i ON i.id=coalesce(t.installment_id,o.installment_id)"
+        " LEFT JOIN installment_purchase p ON p.id=i.purchase_id AND p.total_count>1"
+        " WHERE t.voided_at IS NULL AND t.kind IN ('despesa','estorno')"
+        " AND t.review_state='revisado' AND t.competence_month BETWEEN ? AND ? ORDER BY t.id",
+        (f"{year}-01", through.strftime("%Y-%m")),
+    ):
+        category, cents, purchase = row["category_id"], -row["amount_cents"], row["purchase_id"]
+        month = totals[category][row["competence_month"]]
+        month[0] += cents
+        if purchase is not None:
+            month[1] += cents
+        description = without_codes(row["description"])
+        key = merchant_key(description) or ""
+        places[category][key] += cents
+        descriptions[category, key].append(description)
+        if row["kind"] == "despesa":
+            # As parcelas de uma compra contam como uma compra só.
+            purchases[category, key].add(
+                ("parcelada", purchase) if purchase is not None else ("avulsa", row["id"])
+            )
+    result = []
+    for category, months in totals.items():
+        found = sorted(
+            ((key, cents) for key, cents in places[category].items() if cents > 0),
+            key=lambda item: (-item[1], item[0]),
+        )
+        result.append(
+            YearCategoryDetail(
+                category_id=category,
+                installment_months=sorted(
+                    month for month, (total, part) in months.items() if 0 < total < 2 * part
+                ),
+                mostly_installments=0
+                < sum(total for total, _ in months.values())
+                < 2 * sum(part for _, part in months.values()),
+                places=[
+                    YearPlace(
+                        name=place_name(descriptions[category, key]),
+                        count=len(purchases[category, key]),
+                        saidas_cents=cents,
+                    )
+                    for key, cents in found[:MAX_PLACES]
+                ],
+            )
+        )
+    return sorted(result, key=lambda item: item.category_id or 0)
+
+
+def _installments(con: sqlite3.Connection, year: int, today: date) -> YearInstallments | None:
+    if today.year != year:
+        return None
+    months = [
+        f"{year + (today.month - 1 + offset) // 12:04d}-{(today.month - 1 + offset) % 12 + 1:02d}"
+        for offset in range(INSTALLMENT_HORIZON + 1)
+    ]
+    brl = {
+        row[0]
+        for row in con.execute(
+            "SELECT p.id FROM installment_purchase p JOIN account a ON a.id=p.account_id"
+            " WHERE a.currency='BRL' AND p.total_count>1"
+        )
+    }
+    totals = dict.fromkeys(months, 0)
+    for item in list_installments(con, months[0], months[-1]):
+        if item.purchase_id in brl:
+            totals[item.expected_month] += item.obligation_cents
+    current = totals[months[0]]
+    if current <= 0:
+        return None
+    drop = next((month for month in months[1:] if totals[month] * 10 <= current * 9), None)
+    return YearInstallments(
+        month=months[0],
+        amount_cents=current,
+        drop_month=drop,
+        drop_cents=totals[drop] if drop else None,
+    )
 
 
 def _saved(con: sqlite3.Connection, year: int, through: date | None) -> int | None:
@@ -396,14 +548,17 @@ def year_view(con: sqlite3.Connection, year: int, today: date) -> YearView:
     last = date(year, 12, 31)
     through = None if today < date(year, 1, 1) else min(today, last)
     days_left = (last - through).days if through else (last - date(year, 1, 1)).days + 1
-    names = _names(con)
+    names, expenses = _names(con), _expenses(con)
     months = [
-        _month(con, f"{year}-{number:02d}", through is None or number > through.month, names)
+        _month(
+            con, f"{year}-{number:02d}", through is None or number > through.month, names, expenses
+        )
         for number in range(1, 13)
     ]
     counted = through.month if through else 0
     previous = [
-        _month(con, f"{year - 1}-{number:02d}", False, names) for number in range(1, counted + 1)
+        _month(con, f"{year - 1}-{number:02d}", False, names, expenses)
+        for number in range(1, counted + 1)
     ]
     blocks = [block for provider in list(_providers.values()) if (block := provider(con, year))]
     now = wall_clock.now(UTC)
@@ -414,6 +569,8 @@ def year_view(con: sqlite3.Connection, year: int, today: date) -> YearView:
         days_left=days_left,
         months=months,
         categories=_sum(months),
+        details=_details(con, year, through),
+        installments=_installments(con, year, today),
         previous_categories=_sum(previous),
         previous_months=counted,
         saved_cents=_saved(con, year, through),

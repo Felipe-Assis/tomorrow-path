@@ -3,9 +3,10 @@
 // casca, para o dono avaliar (decisão 18). Pergunta da tela: como está sendo o ano? (narrativa §3.9)
 import { useEffect, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Icon as AppIcon } from "../../app/Icons";
 import { useStagedEntrance } from "../../app/entrance";
-import ActionLink from "../../components/ActionLink";
 import Button, { ButtonLink } from "../../components/Button";
+import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
 import { hm } from "../Hoje/model";
@@ -15,8 +16,10 @@ import { YearBlocks } from "./blocks";
 import { Days, DaysSupport, DaysTable } from "./Dias";
 import { Money, MoneySupport, MoneyTable } from "./Dinheiro";
 import { Icon, type IconName } from "./icons";
-import { Cover, Facts, Joined, MonthGrid } from "./Meses";
-import { headline, kicker, monthsTotals, nextStep, subline, VISOES, type Visao, type YearView } from "./model";
+import { HowWeCount, Sheet, SheetTable } from "./Folha";
+import { Facts, Joined, MonthGrid } from "./Meses";
+import { headline, kicker, monthsTotals, nextStep, seasonOf, subline, VISOES, type Visao, type YearView } from "./model";
+import { sheetHeadline, sheetSubline } from "./ritmos";
 import { Shelf, ShelfCounts, ShelfList, ShelfStep } from "./Prateleira";
 import { Goals, Habits, useYearGoals } from "./Support";
 import "../Metas/Kit.css";
@@ -75,26 +78,33 @@ function Body({ view, visao, goals }: { view: YearView; visao: Visao; goals: Ret
     const step = <ShelfStep view={view} />;
     return <>{narrow && step}<Shelf view={view} />{selector}{!narrow && step}<ShelfCounts view={view} /><ShelfList view={view} />{support}</>;
   }
-  const empty = monthsTotals(view).counted === 0 && view.through !== null;
+  if (view.through === null) return <>{selector}{support}</>;
+  const below = <><Facts view={view} />{support}<YearBlocks blocks={view.blocks} year={view.year} /></>;
+  if (!monthsTotals(view).counted) {
+    return (
+      <>
+        {selector}
+        <EmptyState art="02-dinheiro-sem-importacao" title={`${view.year} começa pelo primeiro extrato`} action={{ label: "Importar extrato ou fatura", to: "/dinheiro/importar" }}>
+          Aqui vai aparecer com o que você gastou em cada mês.
+        </EmptyState>
+        {below}
+      </>
+    );
+  }
+  const repeats = <ButtonLink variant="primary" to="/dinheiro/recorrentes"><AppIcon name="i-habito" />Ver o que se repete</ButtonLink>;
   return (
     <>
-      {narrow && <Step view={view} />}
-      <Cover view={view} />
-      {selector}
-      {!narrow && <Step view={view} />}
-      {empty && (
-        <div className="ano-empty">
-          <p>Nenhum mês de {view.year} tem lançamentos ainda.</p>
-          <ActionLink icon="i-importar" to="/dinheiro/importar">Importar extrato ou fatura</ActionLink>
-        </div>
-      )}
-      <Facts view={view} narrow={narrow} />
+      <div className="ano-bar">{narrow ? <>{repeats}{selector}</> : <>{selector}{repeats}</>}</div>
+      <Sheet view={view} />
+      <SheetTable view={view} />
       <MonthGrid view={view} />
-      {support}
-      <YearBlocks blocks={view.blocks} year={view.year} />
+      {below}
     </>
   );
 }
+
+// Ilustração da estação (assets/brand/ilustracoes/v2).
+const ART = { verao: "06-ano-verao", outono: "07-ano-outono", inverno: "08-ano-inverno", primavera: "09-ano-primavera" };
 
 export default function Ano({ year }: { year: number }) {
   const [params] = useSearchParams();
@@ -104,7 +114,7 @@ export default function Ano({ year }: { year: number }) {
   const goals = useYearGoals();
   const view = query.data;
   useStagedEntrance("ano", !!view);
-  const title = view ? headline(view, visao) : "Ano";
+  const title = !view ? "Ano" : visao === "meses" ? sheetHeadline(view) : headline(view, visao);
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   const period = view ? kicker(view) : { long: String(year), short: String(year) };
   const header = (
@@ -113,7 +123,7 @@ export default function Ano({ year }: { year: number }) {
       kicker={<span><b>Ano</b> · <span className="headline__long">{period.long}</span><span className="headline__short">{period.short}</span></span>}
       // "R$" não fica no fim da linha, longe do número.
       title={title.replace(/R\$ /g, "R$\u00a0")}
-      sub={view ? <Joined items={subline(view, visao, goals.behind)} /> : undefined}
+      sub={view ? <Joined items={visao === "meses" ? sheetSubline(view) : subline(view, visao)} /> : undefined}
     />
   );
   let body: ReactNode;
@@ -139,7 +149,12 @@ export default function Ano({ year }: { year: number }) {
   }
   return (
     <div className="ano">
-      {header}
+      {view && view.through !== null && visao === "meses" && monthsTotals(view).counted > 0 ? (
+        <div className="ano-top">
+          <div>{header}<HowWeCount view={view} /></div>
+          <img className="ano-top__art" alt="" width={768} height={320} src={`/ilustracoes/${ART[seasonOf(view.through)]}-768x320.png`} />
+        </div>
+      ) : header}
       {body}
     </div>
   );
