@@ -4,7 +4,7 @@ import { categoryIcon } from "../src/app/categoryIcons";
 import type { YearCategory, YearMonth, YearView } from "../src/views/Ano/model";
 import { monthsTotals } from "../src/views/Ano/model";
 import {
-  averageText, balance, installmentsText, ledgerLink, markHeight, rhythm, sheetHeadline, sheetSubline, terrain, yearBalance,
+  averageText, balance, hasSpending, installmentsText, ledgerLink, leftOut, markHeight, missingText, rhythm, sheetHeadline, sheetSubline, terrain, yearBalance,
 } from "../src/views/Ano/ritmos";
 import { ANO } from "../e2e/ano-data";
 
@@ -66,7 +66,7 @@ describe("linhas", () => {
     const details = [{ category_id: 3, installment_months: ["2026-02"], mostly_installments: true, places: [] }];
     const item = row(year([{ 1: 1 }, { 3: 900, 1: 1 }, { 1: 1, 3: 100 }], { details }), "Sofá");
     expect(item.marks.slice(0, 3).map((mark) => mark.kind)).toEqual(["vazio", "parcela", "gasto"]);
-    expect(item.seal).toEqual({ kind: "parcelado", text: "parcelado, 2 de 3" });
+    expect(item.seal).toEqual({ kind: "parcelado", text: "parcelas em 2 de 3 meses" });
   });
 
   it("a marca cresce com o valor e nunca some", () => {
@@ -101,6 +101,18 @@ describe("manchete", () => {
   it("compra pequena de um mês só não vira destaque", () => {
     expect(sheetHeadline(year([{ 1: 60_000 }, { 1: 60_000, 2: 5_000 }, { 1: 60_000 }]))).toBe("Mercado aparece todo mês.");
   });
+  it("parte maior que o total, por devolução em outra categoria, não vira comparação", () => {
+    const view = year([{ 1: 100_000, 4: -250_000 }, { 1: 100_000 }, { 1: 100_000 }]);
+    expect(sheetSubline(view)).toEqual([["R$ 500", "saíram em 3 meses."]]);
+  });
+  it("mês que terminou em devolução não tem destaque", () => {
+    expect(sheetHeadline(year([{ 1: 60_000 }, { 1: 60_000, 2: 5_000, 4: -90_000 }, { 1: 60_000 }]))).toBe("Mercado aparece todo mês.");
+  });
+  it("categoria arquivada e nova com o mesmo nome não se repetem", () => {
+    const rename = (item: YearCategory) => ({ ...item, name: item.category_id === 2 ? "Mercado" : item.name });
+    const twin = { ...both, categories: both.categories.map(rename) };
+    expect(sheetHeadline(twin)).toBe("Mercado pesou em fevereiro.");
+  });
   it("sem repetição, poucos meses, sem categoria, só entradas e vazio", () => {
     expect(sheetHeadline(year([{ 1: 60_000 }, { 1: 1, 2: 300_000 }]))).toBe("Viagens foi o maior gasto de 2026 até agora.");
     expect(sheetHeadline(year([{ 0: 100 }]))).toBe("Os gastos de 2026 ainda não têm categoria.");
@@ -122,6 +134,27 @@ describe("sobra", () => {
     expect(yearBalance(year([{ 1: 400_000 }, {}, { 1: 400_000 }], {}, { 1: missing }))).toBe("Sobraram R$ 2.000 no ano, sem contar fevereiro");
     expect(yearBalance(year([{ 1: 700_000 }]))).toBe("Faltaram R$ 2.000 no ano");
     expect(yearBalance(year([{}], {}, { 0: missing }))).toBeNull();
+  });
+});
+
+describe("mês sem os gastos", () => {
+  const missing = { spending: "faltando" as const, sobra_cents: null };
+  it("só com estorno, mostra o valor e continua fora da sobra", () => {
+    const view = year([{ 1: 100_000 }, { 4: -8_000 }], {}, { 1: missing });
+    expect(hasSpending(view.months[1])).toBe(true);
+    expect(terrain(view).y[1]).toBe(230);
+    expect(leftOut(view)).toEqual(["2026-02"]);
+    expect(missingText(view.months[1], view.today)).toBe("Nenhum gasto ainda");
+    expect(rhythm(view).months).toBe(1);
+  });
+  it("diz o que falta só quando houve entrada, e muda no mês em andamento", () => {
+    const view = year([{}, {}, { 1: 1 }], {}, { 0: missing, 1: { ...missing, entradas_cents: 0 } });
+    expect(missingText(view.months[0], view.today)).toBe("Faltam os gastos do mês");
+    expect(missingText(view.months[0], "2026-01-20")).toBe("Nenhum gasto ainda");
+    // Só transferências: nada a cobrar, e a sobra do ano não muda por causa dele.
+    expect(missingText(view.months[1], view.today)).toBeNull();
+    expect(leftOut(view)).toEqual(["2026-01"]);
+    expect(missingText({ ...view.months[1], spending: "a_revisar" }, view.today)).toBe("Gastos por revisar");
   });
 });
 
@@ -150,14 +183,22 @@ describe("terreno", () => {
 
 describe("rodapé e caminhos", () => {
   it("parcelas caem, acabam ou seguem", () => {
-    const item = { month: "2026-11", amount_cents: 210_000, drop_month: "2027-01", drop_cents: 140_000 };
+    const item = { month: "2026-11", amount_cents: 210_000, rise_month: null, rise_cents: null, drop_month: "2027-01", drop_cents: 140_000 };
     expect(installmentsText(item).join("")).toBe("As parcelas caem de R$ 2.100 em novembro para R$ 1.400 em janeiro de 2027.");
     expect(installmentsText({ ...item, drop_month: "2026-12", drop_cents: 0 }).join("")).toBe("As parcelas somam R$ 2.100 em novembro e acabam em dezembro.");
     expect(installmentsText({ ...item, drop_month: null, drop_cents: null }).join("")).toBe("As parcelas somam R$ 2.100 em novembro.");
   });
+  it("parcelas que sobem antes de cair dizem a alta", () => {
+    const item = { month: "2026-11", amount_cents: 100_000, rise_month: "2026-12", rise_cents: 200_000, drop_month: "2027-01", drop_cents: 80_000 };
+    expect(installmentsText(item).join("")).toBe("As parcelas sobem de R$ 1.000 em novembro para R$ 2.000 em dezembro e caem para R$ 800 em janeiro de 2027.");
+    expect(installmentsText({ ...item, drop_cents: 0 }).join("")).toBe("As parcelas sobem de R$ 1.000 em novembro para R$ 2.000 em dezembro e acabam em janeiro de 2027.");
+    expect(installmentsText({ ...item, drop_month: null, drop_cents: null }).join("")).toBe("As parcelas sobem de R$ 1.000 em novembro para R$ 2.000 em dezembro.");
+    // Os valores em destaque ficam nas posições ímpares.
+    expect(installmentsText(item).filter((_, i) => i % 2)).toEqual(["R$ 1.000", "R$ 2.000", "R$ 800"]);
+  });
   it("lançamentos do mês e da categoria", () => {
-    expect(ledgerLink("2026-07", 5)).toBe("/dinheiro/lancamentos?mes=2026-07&categoria=5");
-    expect(ledgerLink("2026-07", null)).toBe("/dinheiro/lancamentos?mes=2026-07");
+    expect(ledgerLink("2026-07", 5)).toBe("/dinheiro/lancamentos?mes=2026-07&estado=revisados&categoria=5");
+    expect(ledgerLink("2026-07", null)).toBe("/dinheiro/lancamentos?mes=2026-07&estado=revisados");
   });
 });
 
@@ -166,6 +207,9 @@ describe("ícone da categoria", () => {
     ["Viagens", "categoria-viagens"], ["Roupas e acessórios", "categoria-roupas"], ["Compras diversas", "categoria-compras"],
     ["IA e software", "categoria-software"], ["Internet e celular", "categoria-internet"], ["Casa e manutenção", "categoria-casa-manutencao"],
     ["Saúde", "categoria-saude"], ["Farmácia", "categoria-saude"], ["IOF", "categoria-taxas"], ["Supermercado", "categoria-mercado"],
+    ["Móveis", "categoria-casa-manutencao"], ["Imóveis", "categoria-moradia"], ["Automóveis", "categoria-transporte"], ["Cursos", "categoria-educacao"],
+    ["Recursos", "i-etiqueta"], ["Renda extra", "i-entrada"], ["Merenda", "i-etiqueta"], ["Mercado Livre", "categoria-compras"],
+    ["Feira de livros", "categoria-educacao"], ["Feira", "categoria-mercado"], ["Corridas de app", "categoria-transporte"], ["Corrida", "categoria-esportes"],
     ["Vaquinha da turma", "i-etiqueta"], ["Diárias", "i-etiqueta"], [null, "categoria-identificar"],
   ])("%s", (name, icon) => expect(categoryIcon(name)).toBe(icon));
 });

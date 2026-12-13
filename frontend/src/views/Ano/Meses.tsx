@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { formatMinutes } from "../Tempo/Tarefas/format";
 import { Icon, type IconName } from "./icons";
 import { monthStateText, moneyRound, roomSource, seasonOf, shelfCounts, type YearEvent, type YearMonth, type YearView } from "./model";
-import { balance, hasSpending, monthTitle, terrainMax, yearBalance } from "./ritmos";
+import { balance, hasSpending, missingText, monthTitle, terrainMax, yearBalance } from "./ritmos";
 
 const EVENT_ICONS: Record<YearEvent["kind"], IconName> = {
   item_lista: "filme", ultima_parcela: "parcela", meta_concluida: "bandeira", habito_pausado: "pausa",
@@ -73,14 +73,14 @@ function stateIcon(month: YearMonth): IconName | null {
   return null;
 }
 
-function Amounts({ month }: { month: YearMonth }) {
+function Amounts({ month, today }: { month: YearMonth; today: string }) {
   if (month.entradas_cents === null) return null;
   const result = balance(month);
+  const missing = missingText(month, today);
   return (
     <>
-      {result
-        ? <span className="ano-month__balance">{result.label} <b className="tabular-nums">{moneyRound(result.cents)}</b></span>
-        : <span className="ano-month__missing">{month.spending === "a_revisar" ? "Gastos por revisar" : "Faltam os gastos do mês"}</span>}
+      {result && <span className="ano-month__balance">{result.label} <b className="tabular-nums">{moneyRound(result.cents)}</b></span>}
+      {missing && <span className="ano-month__missing">{missing}</span>}
       <span className="ano-month__flow tabular-nums">
         <span>entrou {moneyRound(month.entradas_cents)}</span>
         {hasSpending(month) && <span>saiu {moneyRound(month.saidas_cents!)}</span>}
@@ -117,7 +117,7 @@ export function MonthGrid({ view }: { view: YearView }) {
               <Strip month={month} max={max} />
               <span className="ano-month__name">{monthTitle(month.month)}</span>
               <span className="ano-month__state">{icon && <Icon name={icon} />}{monthStateText(month)}</span>
-              <Amounts month={month} />
+              <Amounts month={month} today={view.today} />
             </>
           );
           return (

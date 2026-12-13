@@ -700,11 +700,66 @@ def test_installments_of_the_month_and_when_they_drop(client, db_path):
     assert get(client)["installments"] == {
         "month": "2026-10",
         "amount_cents": 210000,
+        "rise_month": None,
+        "rise_cents": None,
         "drop_month": "2027-01",
         "drop_cents": 140000,
     }
     # Ano passado não tem "mês atual".
     assert get(client, "/api/rituals/years/2025")["installments"] is None
+
+
+def test_installments_rise_before_they_drop(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        purchase = con.execute(
+            "INSERT INTO installment_purchase(account_id,description,total_count,quality,"
+            "first_month) VALUES(1,'COMPRA',3,'informado','2026-10')"
+        ).lastrowid
+        for number, amount in enumerate((100000, 200000, 80000), 1):
+            con.execute(
+                "INSERT INTO installment(purchase_id,number,expected_month,"
+                "expected_amount_cents,quality,state) VALUES(?,?,?,?,'informado','prevista')",
+                (purchase, number, f"2026-{number + 9}", amount),
+            )
+    assert get(client)["installments"] == {
+        "month": "2026-10",
+        "amount_cents": 100000,
+        "rise_month": "2026-11",
+        "rise_cents": 200000,
+        "drop_month": "2026-12",
+        "drop_cents": 80000,
+    }
+
+
+def test_payment_methods_without_a_store_are_separate_places(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        casa = category(con, "Casa nova")
+        spend(con, "2026-02-10", -30000, cat=casa, text="PAGTO BOLETO")
+        spend(con, "2026-03-10", -20000, cat=casa, text="COMPRA NO DEBITO")
+        spend(con, "2026-04-10", -10000, cat=casa, text="Pagto  boleto")
+    assert detail(get(client), casa)["places"] == [
+        {"name": "Pagto Boleto", "count": 2, "saidas_cents": 40000},
+        {"name": "Compra no Debito", "count": 1, "saidas_cents": 20000},
+    ]
+
+
+def test_month_with_only_a_refund_keeps_its_value(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        roupas = category(con, "Roupas")
+        spend(con, "2026-02-10", -30000, cat=roupas)
+        spend(con, "2026-03-05", 500000, kind="receita")
+        spend(con, "2026-03-10", 8000, cat=roupas, kind="estorno")
+    data = get(client)
+    march = data["months"][2]
+    assert (march["spending"], march["saidas_cents"], march["sobra_cents"]) == (
+        "faltando",
+        -8000,
+        None,
+    )
+    assert sum(item["saidas_cents"] for item in data["categories"]) == 22000
 
 
 @pytest.mark.parametrize(
@@ -714,7 +769,9 @@ def test_installments_of_the_month_and_when_they_drop(client, db_path):
         ("MERCADO FLOR DO VALE", "Mercado Flor do Vale"),
         ("IFD*CANTINA SOL", "Cantina Sol"),
         ("BK *102", "BK"),
-        ("UBER *TRIP", "Uber *Trip"),
+        ("UBER *TRIP", "Uber"),
+        ("Jae*-*pedido", "Jae"),
+        ("AMAZON BR", "Amazon"),
         ("Quitanda Ipê", "Quitanda Ipê"),
         ("COMPRA NO DEBITO PADARIA NORTE", "Padaria Norte"),
         ("(Parcela 01 de 02)", "Parcela 01 de 02"),

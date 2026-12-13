@@ -712,7 +712,7 @@ export const ANO: components["schemas"]["YearView"] = {
    {"name": "Mercado Flor do Vale", "count": 61, "saidas_cents": 900000}, {"name": "Quitanda Ipê", "count": 47, "saidas_cents": 215100}]},
   {"category_id": 3, "installment_months": ["2026-01", "2026-02", "2026-03"], "mostly_installments": true, "places": []}
  ],
- "installments": {"month": "2026-10", "amount_cents": 210000, "drop_month": "2027-01", "drop_cents": 140000},
+ "installments": {"month": "2026-10", "amount_cents": 210000, "rise_month": null, "rise_cents": null, "drop_month": "2027-01", "drop_cents": 140000},
  "previous_categories": [
   {
    "category_id": 1,

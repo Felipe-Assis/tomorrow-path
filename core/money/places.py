@@ -2,7 +2,7 @@
 
 import re
 
-from core.money.recurring_spend import merchant_key, merchant_name
+from core.money.recurring_spend import common_name, merchant_key
 
 _INSTALLMENT = re.compile(r"\s*\(?\bPARCELA\s+\d+\s+DE\s+\d+\)?|\s+\d{1,2}/\d{1,2}$", re.IGNORECASE)
 _CARD_CODE = re.compile(r"\s*\*\s*\d+$")
@@ -29,5 +29,5 @@ def place_name(descriptions: list[str]) -> str:
     """Nome do lugar a que todas as descrições, já sem códigos, pertencem."""
     key = merchant_key(descriptions[0])
     # Sem chave, a descrição só diz o meio de pagamento.
-    name = descriptions[0].upper() if key is None else merchant_name(key, descriptions)
+    name = descriptions[0].upper() if key is None else common_name(key, descriptions) or key
     return " ".join(_word(word, index == 0) for index, word in enumerate(name.split()))

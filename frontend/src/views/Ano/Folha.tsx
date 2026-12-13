@@ -6,9 +6,9 @@ import { Icon } from "../../app/Icons";
 import { categoryIcon } from "../../app/categoryIcons";
 import { ButtonLink } from "../../components/Button";
 import { money } from "../Dinheiro/model";
-import { ddmm, monthName, moneyRound, monthsTotals, plural, seasonOf, type YearMonth, type YearView } from "./model";
+import { ddmm, joinAnd, monthName, moneyRound, monthsTotals, plural, seasonOf, type YearMonth, type YearView } from "./model";
 import {
-  averageText, installmentsText, ledgerLink, markHeight, monthTitle, rhythm, settledIn, TERRAIN, terrain, terrainText,
+  averageText, hasSpending, installmentsText, ledgerLink, leftOut, markHeight, monthTitle, rhythm, settledIn, TERRAIN, terrain, terrainText,
   type Mark, type RhythmRow,
 } from "./ritmos";
 
@@ -56,7 +56,7 @@ function Terrain({ view }: { view: YearView }) {
           <li><i className="ano-key ano-key--out" />saiu no mês</li>
           {shape.income && <li><i className="ano-key ano-key--in" />entrou no mês</li>}
           {shape.over.length > 0 && <li><i className="ano-key ano-key--over" />saiu mais do que entrou</li>}
-          {settled.some(Boolean) && <li><i className="ano-key ano-key--flag" />compras quitadas</li>}
+          {settled.some(Boolean) && <li><i className="ano-key ano-key--flag" />quantas compras foram quitadas no mês</li>}
           {shape.today !== null && <li><i className="ano-key ano-key--sun" />hoje, {ddmm(view.through!)}</li>}
         </ul>
       </figcaption>
@@ -75,7 +75,7 @@ function Marks({ marks, max }: { marks: Mark[]; max: number }) {
 function SealText({ row }: { row: RhythmRow }) {
   if (!row.seal) return null;
   return (
-    <span className="ano-row__seal">
+    <span className={`ano-row__seal ano-row__seal--${row.seal.kind}`}>
       {row.seal.kind === "todo_mes" && <Icon name="i-habito" />}
       {row.seal.kind === "parcelado" && <Icon name="i-parcela" />}
       {row.seal.text}
@@ -97,7 +97,7 @@ function MonthValue({ mark, row }: { mark: Mark; row: RhythmRow }) {
   if (mark.cents === 0) return <span><small>{short(mark.month)}</small>{mark.kind === "sem_dado" ? "sem dado" : "0"}</span>;
   return (
     <Link to={ledgerLink(mark.month, row.id)}>
-      <small>{short(mark.month)} </small><span>{moneyRound(mark.cents).replace("R$ ", "")}<span className="visually-hidden">, ver os lançamentos</span></span>
+      <small>{short(mark.month)} </small><span>{moneyRound(mark.cents).replace("R$ ", "")}<span className="visually-hidden">, {row.id === null ? "ver todos os lançamentos do mês" : "ver os lançamentos"}</span></span>
     </Link>
   );
 }
@@ -130,7 +130,7 @@ function Row({ row, max }: { row: RhythmRow; max: number }) {
               ))}
             </ul>
           )}
-          {latest && <ButtonLink variant="ghost" to={ledgerLink(latest, row.id)}>Ver os lançamentos de {monthName(latest)}<Icon name="i-chevron" /></ButtonLink>}
+          {latest && <ButtonLink variant="ghost" to={ledgerLink(latest, row.id)}>{row.id === null ? "Ver todos os lançamentos de" : "Ver os lançamentos de"} {monthName(latest)}<Icon name="i-chevron" /></ButtonLink>}
         </div>
       </div>
     </details>
@@ -152,7 +152,7 @@ function Others({ rows }: { rows: RhythmRow[] }) {
         {rows.map((row) => (
           <li key={row.id}>
             <Icon name={categoryIcon(row.name)} />
-            <span><b>{row.name}</b><small>{averageText(row)}</small></span>
+            <span><b>{row.name}</b><SealText row={row} /><small>{averageText(row)}</small></span>
             <strong className="tabular-nums">{moneyRound(row.total)}</strong>
           </li>
         ))}
@@ -189,6 +189,7 @@ export function SheetTable({ view }: { view: YearView }) {
   const { rows, others, total } = rhythm(view);
   const months = view.months.filter((month) => month.state !== "futuro");
   const totals = monthsTotals(view);
+  const out = leftOut(view).map(monthName);
   const text = (cents: number | null) => (cents === null ? "sem dado" : money(cents));
   const line = (name: string, value: (month: YearMonth) => number | null, sum: number | null) => (
     <tr>
@@ -200,6 +201,7 @@ export function SheetTable({ view }: { view: YearView }) {
   return (
     <details className="table-view">
       <summary>Ver em tabela</summary>
+      {out.length > 0 && totals.balanced > 0 && <p className="ano-muted">A sobra do ano não conta {joinAnd(out)}, sem os gastos completos. Por isso ela não é entradas menos saídas.</p>}
       <div className="table-scroll" tabIndex={0} role="region" aria-label={`Categorias e meses de ${view.year} em tabela`}>
         <table className="ano-table">
           <caption className="visually-hidden">Categorias e meses de {view.year}</caption>
@@ -214,7 +216,7 @@ export function SheetTable({ view }: { view: YearView }) {
             ))}
           </tbody>
           <tfoot>
-            {line("Saídas", (month) => (month.spending === "registrado" ? month.saidas_cents : null), total)}
+            {line("Saídas", (month) => (hasSpending(month) ? month.saidas_cents : null), total)}
             {line("Entradas", (month) => month.entradas_cents, totals.entradas)}
             {line("Sobra", (month) => month.sobra_cents, totals.balanced ? totals.sobra : null)}
             <tr>
@@ -230,16 +232,24 @@ export function SheetTable({ view }: { view: YearView }) {
 }
 
 export function HowWeCount({ view }: { view: YearView }) {
-  const { months, everyMonth } = rhythm(view);
+  const { months, everyMonth, others } = rhythm(view);
   return (
     <details className="table-view ano-how">
       <summary>Como calculamos</summary>
       <p>
         Entram só as saídas revisadas. O estorno desconta, e a parcela conta no mês da fatura. A média usa só os meses em que houve gasto.
         {months >= 3
-          ? ` "Todo mês" é a categoria com gasto em todos os ${months} meses com gastos registrados${everyMonth.length ? `: ${everyMonth.map((row) => row.name).join(", ")}` : ""}. Se falta só o mês em andamento, ela continua valendo.`
+          ? ` "Todo mês" é a categoria com gasto em todos os ${months} meses com gastos registrados. Se falta só o mês em andamento, ela continua valendo. Categoria em que a maior parte é parcela fica fora.`
           : " Com menos de 3 meses, ainda não dá para dizer o que se repete."}
       </p>
+      {everyMonth.length > 0 && (
+        <>
+          <ul className="ano-how__list" aria-label="Categorias de todo mês">
+            {everyMonth.map((row) => <li key={row.id}>{row.name}{others.includes(row) && <small> em Outras</small>} <strong className="tabular-nums">{money(row.total)}</strong></li>)}
+          </ul>
+          <p className="ano-how__total">Somam <strong className="tabular-nums">{money(everyMonth.reduce((sum, row) => sum + row.total, 0))}</strong></p>
+        </>
+      )}
       <p>Nas linhas, a marca fica mais grossa com o valor. Ponto é mês sem gasto; marca dividida, parcela; contorno, dinheiro devolvido; espaço em branco, mês sem dado; tracejado, mês que não chegou. Os valores vão sem centavos; a tabela traz os exatos.</p>
     </details>
   );

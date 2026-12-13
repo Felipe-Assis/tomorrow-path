@@ -27,7 +27,7 @@ from core.money.recurring_spend import merchant_key
 from core.time.capacity import FUSO
 
 MonthState = Literal["fechado", "revisado", "importado", "sem_dado", "futuro"]
-# "faltando": o mês tem lançamentos, mas nenhuma despesa, e outros meses têm.
+# "faltando": o mês tem lançamentos, mas nenhuma despesa, e outros meses têm. Pode ter estorno.
 MonthSpending = Literal["registrado", "a_revisar", "faltando"]
 MAX_PLACES = 3
 INSTALLMENT_HORIZON = 12
@@ -68,6 +68,9 @@ class YearCategoryDetail(BaseModel):
 class YearInstallments(BaseModel):
     month: str
     amount_cents: int
+    # Primeiro mês acima do atual antes da queda (ou nos 12 meses, se não houver queda).
+    rise_month: str | None
+    rise_cents: int | None
     # Primeiro mês com ao menos 10% a menos; nulo se não houver queda em 12 meses.
     drop_month: str | None
     drop_cents: int | None
@@ -268,7 +271,8 @@ def _details(con: sqlite3.Connection, year: int, through: date | None) -> list[Y
         if purchase is not None:
             month[1] += cents
         description = without_codes(row["description"])
-        key = merchant_key(description) or ""
+        # Sem loja, cada meio de pagamento é um lugar, como em O que se repete.
+        key = merchant_key(description) or description.upper()
         places[category][key] += cents
         descriptions[category, key].append(description)
         if row["kind"] == "despesa":
@@ -326,9 +330,14 @@ def _installments(con: sqlite3.Connection, year: int, today: date) -> YearInstal
     if current <= 0:
         return None
     drop = next((month for month in months[1:] if totals[month] * 10 <= current * 9), None)
+    before = months[1 : months.index(drop)] if drop else months[1:]
+    # Menos de R$ 1 a mais não aparece na tela, que mostra reais inteiros.
+    rise = next((month for month in before if totals[month] >= current + 100), None)
     return YearInstallments(
         month=months[0],
         amount_cents=current,
+        rise_month=rise,
+        rise_cents=totals[rise] if rise else None,
         drop_month=drop,
         drop_cents=totals[drop] if drop else None,
     )

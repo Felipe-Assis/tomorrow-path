@@ -41,6 +41,9 @@ GENERIC_WORDS = PAYMENT_WORDS | frozenset(
     "".split()
 )
 _WORD = re.compile(r"[A-Z0-9&]+")
+# O mesmo lugar chega com complementos: "AMAZON BR", "JAE*-*PEDIDO", "UBERRIDES", "UBER *TRIP".
+_SUFFIX = re.compile(r"(?:[\s.]COM)?[\s.]BR$|\s+PEDIDO(?:\s+\d+)?$")
+_UBER_RIDE = re.compile(r"^UBER(?:RIDES|\s*\*\s*(?:RIDES|TRIP))\b.*")
 _INTERMEDIARY = re.compile(rf"^(?:{'|'.join(INTERMEDIARIES)})\s*\*\s*")
 
 
@@ -98,6 +101,14 @@ def _plain(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
 
 
+def _tidy(text: str) -> str:
+    """Tira o complemento do nome, se o que sobra ainda identifica a loja: "POSTO BR" fica."""
+    text = " ".join(re.sub(r"[\s-]*\*[\s*-]*", " ", _UBER_RIDE.sub("UBER", text)).split())
+    short = _SUFFIX.sub("", text)
+    words = _WORD.findall(_plain(short))
+    return short if any(w not in GENERIC_WORDS and not w.isdigit() for w in words) else text
+
+
 def _store(description: str) -> tuple[str, bool]:
     """A descrição sem o meio de pagamento do começo, e se ele é Pix."""
     clean = _clean(description)
@@ -105,10 +116,10 @@ def _store(description: str) -> tuple[str, bool]:
     for match in _WORD.finditer(_plain(clean)):
         word = match.group()
         if word not in PAYMENT_WORDS and not (method and (word in CONNECTORS or word.isdigit())):
-            return _clean(clean[match.start() :]), pix
+            return _tidy(_clean(clean[match.start() :])), pix
         method = method or word in PAYMENT_WORDS
         pix = pix or word == "PIX"
-    return "" if method else clean, pix
+    return "" if method else _tidy(clean), pix
 
 
 def merchant_key(description: str) -> str | None:
@@ -127,12 +138,22 @@ def merchant_key(description: str) -> str | None:
     return next((w for w in words if w not in GENERIC_WORDS and not w.isdigit()), plain)
 
 
-def merchant_name(key: str, descriptions: list[str]) -> str:
+def common_name(key: str, descriptions: Iterable[str]) -> str | None:
     """O começo comum das descrições, se ainda identificar a loja."""
     stores = [_store(description) for description in descriptions]
     words = commonprefix([store.split() for store, _ in stores])
     name = " ".join(["PIX", *words] if stores[0][1] else words)
-    return name if name and merchant_key(name) == key else key
+    return name if name and merchant_key(name) == key else None
+
+
+def merchant_name(description: str) -> str:
+    """Nome para mostrar; a descrição inteira quando ela só diz o meio de pagamento."""
+    key = merchant_key(description)
+    return description if key is None else common_name(key, [description]) or key
+
+
+def _name(key: str, entries: list[SpendEntry]) -> str:
+    return common_name(key, (entry.description for entry in entries)) or key
 
 
 def _serial(day: date) -> int:
@@ -186,10 +207,7 @@ def _stores(entries: list[SpendEntry]) -> list[SpendStore]:
         key = merchant_key(entry.description)
         stores[_clean(entry.description) if key is None else key].append(entry)
     totals = [
-        SpendStore(
-            merchant_name(key, [entry.description for entry in items]),
-            sum(entry.cents for entry in items),
-        )
+        SpendStore(_name(key, items), sum(entry.cents for entry in items))
         for key, items in stores.items()
     ]
     totals.sort(key=lambda store: (-store.total_cents, store.name))
@@ -219,9 +237,7 @@ def _line(
             change = _average(sum(recent) - sum(earlier), CHANGE_MONTHS)
     return SpendLine(
         group=group,
-        name=None
-        if key is None
-        else merchant_name(key, [entry.description for entry in purchases]),
+        name=None if key is None else _name(key, purchases),
         category_id=entries[0].category_id,
         monthly_cents=monthly,
         average_cents=average,

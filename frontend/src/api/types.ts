@@ -9084,6 +9084,10 @@ export interface components {
             month: string;
             /** Amount Cents */
             amount_cents: number;
+            /** Rise Month */
+            rise_month: string | null;
+            /** Rise Cents */
+            rise_cents: number | null;
             /** Drop Month */
             drop_month: string | null;
             /** Drop Cents */

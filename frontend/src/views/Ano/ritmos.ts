@@ -1,5 +1,6 @@
 // Folha de categorias do Ano: marcas por mês, selos, manchete e geometria do terreno. Sem I/O.
-import { capital, ddmm, monthName, moneyRound, monthsTotals, NO_CATEGORY, plural, type YearCategory, type YearMonth, type YearView } from "./model";
+import { ledgerSearch } from "../Dinheiro/model";
+import { capital, ddmm, joinAnd, monthName, moneyRound, monthsTotals, NO_CATEGORY, plural, type YearCategory, type YearMonth, type YearView } from "./model";
 
 const TOP_ROWS = 8;
 /** Com menos meses, nada pode ser chamado de repetido. */
@@ -24,12 +25,22 @@ export interface RhythmRow {
 }
 export interface Rhythm { rows: RhythmRow[]; others: RhythmRow[]; months: number; total: number; everyMonth: RhythmRow[] }
 
-/** Mês sem importação ou sem os gastos não é mês sem gasto: fica fora da contagem. */
-export const hasSpending = (month: YearMonth) => month.saidas_cents !== null && month.spending === "registrado";
+/** Mês sem importação ou sem os gastos não é mês sem gasto: fica fora dos selos e da sobra. */
+const isCounted = (month: YearMonth) => month.saidas_cents !== null && month.spending === "registrado";
 
-function joinAnd(items: string[]): string {
-  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
+/** Tem saída a mostrar. O mês sem os gastos pode ter só um estorno, que entra no total do ano. */
+export const hasSpending = (month: YearMonth) => isCounted(month) || !!month.saidas_cents;
+
+/** O que dizer no lugar da sobra. Sem entrada, não há renda parecendo sobra, e nada a avisar. */
+export function missingText(month: YearMonth, today: string): string | null {
+  if (month.spending === "a_revisar") return "Gastos por revisar";
+  if (month.spending === "registrado" || !month.entradas_cents) return null;
+  return month.month === today.slice(0, 7) ? "Nenhum gasto ainda" : "Faltam os gastos do mês";
 }
+
+/** Meses cujos valores não entram na sobra do ano. */
+export const leftOut = (view: YearView) =>
+  view.months.filter((month) => month.spending !== "registrado" && (month.entradas_cents || month.saidas_cents)).map((month) => month.month);
 
 function rowOf(view: YearView, item: YearCategory, base: YearMonth[]): RhythmRow {
   const detail = view.details.find((each) => each.category_id === item.category_id);
@@ -39,7 +50,7 @@ function rowOf(view: YearView, item: YearCategory, base: YearMonth[]): RhythmRow
     if (month.state === "futuro") kind = "futuro";
     else if (cents < 0) kind = "devolvido";
     else if (cents > 0) kind = detail?.installment_months.includes(month.month) ? "parcela" : "gasto";
-    else if (!hasSpending(month)) kind = "sem_dado";
+    else if (!isCounted(month)) kind = "sem_dado";
     return { month: month.month, kind, cents };
   });
   const spent = marks.filter((mark) => mark.cents > 0);
@@ -49,7 +60,7 @@ function rowOf(view: YearView, item: YearCategory, base: YearMonth[]): RhythmRow
     && base.every((month) => month.month === current || spent.some((mark) => mark.month === month.month));
   let seal: Seal | null = null;
   if (base.length >= MIN_MONTHS && spent.length) {
-    if (detail?.mostly_installments) seal = { kind: "parcelado", text: `parcelado, ${spent.length} de ${base.length}` };
+    if (detail?.mostly_installments) seal = { kind: "parcelado", text: `parcelas em ${spent.length} de ${base.length} meses` };
     else if (every) seal = { kind: "todo_mes", text: "todo mês" };
     else seal = { kind: "alguns", text: `${spent.length} de ${base.length} meses` };
   }
@@ -62,7 +73,7 @@ function rowOf(view: YearView, item: YearCategory, base: YearMonth[]): RhythmRow
 }
 
 export function rhythm(view: YearView): Rhythm {
-  const base = view.months.filter(hasSpending);
+  const base = view.months.filter(isCounted);
   const all = view.categories.map((item) => rowOf(view, item, base));
   const named = all.filter((row) => row.id !== null);
   return {
@@ -93,9 +104,11 @@ export function sheetHeadline(view: YearView): string {
   const peak = months >= MIN_MONTHS ? named.find((row) => {
     if (row.active.length !== 1 || row.seal?.kind === "parcelado") return false;
     const month = view.months.find((item) => item.month === row.active[0])!;
-    return row.total >= month.saidas_cents! * PEAK_SHARE;
+    // Com devoluções, o mês pode terminar sem saída: aí não há de que ser a maior parte.
+    return month.saidas_cents! > 0 && row.total >= month.saidas_cents! * PEAK_SHARE;
   }) : undefined;
-  const [every] = everyMonth;
+  // Uma categoria arquivada pode ter o nome da que a substituiu.
+  const every = everyMonth.find((row) => row.name !== peak?.name);
   if (peak && every) return `${peak.name} pesou em ${monthName(peak.active[0])}; ${every.name}, todo mês.`;
   if (peak) return `${peak.name} pesou em ${monthName(peak.active[0])}.`;
   if (every) return `${every.name} aparece todo mês.`;
@@ -106,8 +119,9 @@ export function sheetHeadline(view: YearView): string {
 export function sheetSubline(view: YearView): [string, string | null][] {
   const { everyMonth, months, total } = rhythm(view);
   if (!months || total <= 0) return [];
-  if (!everyMonth.length) return [[moneyRound(total), `saíram em ${plural(months, "mês", "meses")}.`]];
   const repeated = everyMonth.reduce((sum, row) => sum + row.total, 0);
+  // Com devolução grande em outra categoria, a parte passa do total e a comparação perde o sentido.
+  if (!everyMonth.length || repeated > total) return [[moneyRound(total), `saíram em ${plural(months, "mês", "meses")}.`]];
   return [[moneyRound(repeated), `dos ${moneyRound(total)} foram em categorias de todo mês.`]];
 }
 
@@ -115,11 +129,17 @@ export function sheetSubline(view: YearView): [string, string | null][] {
 export function installmentsText(item: NonNullable<YearView["installments"]>): string[] {
   const now = monthName(item.month);
   const value = moneyRound(item.amount_cents);
-  if (!item.drop_month) return ["As parcelas somam ", value, ` em ${now}.`];
-  const sameYear = item.drop_month.slice(0, 4) === item.month.slice(0, 4);
-  const then = `em ${monthName(item.drop_month)}${sameYear ? "" : ` de ${item.drop_month.slice(0, 4)}`}`;
-  if (!item.drop_cents) return ["As parcelas somam ", value, ` em ${now} e acabam ${then}.`];
-  return ["As parcelas caem de ", value, ` em ${now} para `, moneyRound(item.drop_cents), ` ${then}.`];
+  const inMonth = (month: string) => `em ${monthName(month)}${month.slice(0, 4) === item.month.slice(0, 4) ? "" : ` de ${month.slice(0, 4)}`}`;
+  const { drop_month: drop, drop_cents: less, rise_month: rise } = item;
+  if (rise) {
+    const up = ["As parcelas sobem de ", value, ` em ${now} para `, moneyRound(item.rise_cents!)];
+    if (!drop) return [...up, ` ${inMonth(rise)}.`];
+    if (!less) return [...up, ` ${inMonth(rise)} e acabam ${inMonth(drop)}.`];
+    return [...up, ` ${inMonth(rise)} e caem para `, moneyRound(less), ` ${inMonth(drop)}.`];
+  }
+  if (!drop) return ["As parcelas somam ", value, ` em ${now}.`];
+  if (!less) return ["As parcelas somam ", value, ` em ${now} e acabam ${inMonth(drop)}.`];
+  return ["As parcelas caem de ", value, ` em ${now} para `, moneyRound(less), ` ${inMonth(drop)}.`];
 }
 
 export function balance(month: YearMonth): { label: string; cents: number } | null {
@@ -133,7 +153,7 @@ export function balance(month: YearMonth): { label: string; cents: number } | nu
 export function yearBalance(view: YearView): string | null {
   const { sobra, balanced } = monthsTotals(view);
   if (!balanced) return null;
-  const out = view.months.filter((month) => month.spending !== "registrado").map((month) => monthName(month.month));
+  const out = leftOut(view).map(monthName);
   const what = sobra === 0 ? "Entrou o mesmo que saiu" : `${sobra > 0 ? "Sobraram" : "Faltaram"} ${moneyRound(Math.abs(sobra))}`;
   return `${what} no ano${out.length ? `, sem contar ${joinAnd(out)}` : ""}`;
 }
@@ -216,5 +236,7 @@ export function terrainText(view: YearView, over: string[]): string {
   return `Saídas e entradas de cada mês de ${view.year}${until}.${passed} Os valores estão em Ver em tabela.`;
 }
 
-export const ledgerLink = (month: string, category: number | null) => `/dinheiro/lancamentos?mes=${month}${category === null ? "" : `&categoria=${category}`}`;
+/** Só os revisados, que são os que entram nas somas. Lançamentos não filtra por falta de categoria. */
+export const ledgerLink = (month: string, categoryId: number | null) =>
+  `/dinheiro/lancamentos?${ledgerSearch({ month, state: "revisados", accountId: null, categoryId })}`;
 export const monthTitle = (month: string) => capital(monthName(month));

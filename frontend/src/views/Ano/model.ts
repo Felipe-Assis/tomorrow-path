@@ -127,7 +127,7 @@ export function areaLabels({ top, rest, months }: MoneyStacks): string[] {
   });
 }
 
-function joinAnd(items: string[]): string {
+export function joinAnd(items: string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
 }
 

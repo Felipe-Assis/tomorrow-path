@@ -27,7 +27,9 @@
 .ano-top > div { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
 .ano-top__art { flex: none; width: 300px; height: 94px; object-fit: cover; object-position: center 35%; border-radius: var(--radius-full) var(--radius-full) var(--radius) var(--radius); }
 .ano-how p { max-width: var(--measure); color: var(--fg-muted); font-size: var(--step--1); }
-.ano-how p + p { margin-top: var(--space-2); }
+.ano-how p + p, .ano-how ul + p { margin-top: var(--space-2); }
+.ano-how__list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); max-width: var(--measure); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.ano-how small { color: var(--fg-muted); font-size: inherit; }
 .ano-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .ano-sky--verao { fill: var(--sky-verao); background: var(--sky-verao); }
 .ano-sky--outono { fill: var(--sky-outono); background: var(--sky-outono); }
@@ -54,7 +56,7 @@
 .ano-terrain__legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; padding: var(--space-2) 0 0; border-top: var(--line-width) solid var(--border); list-style: none; color: var(--fg-muted); font-size: var(--step--1); }
 .ano-terrain__legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
 
-.ano-rows { --cols: 220px minmax(0, 1fr) 208px; }
+.ano-rows { --cols: 236px minmax(0, 1fr) 208px; }
 .ano-rows__head { display: grid; grid-template-columns: var(--cols); column-gap: var(--space-3); padding-bottom: var(--space-1); border-bottom: var(--line-width) solid var(--border-strong); color: var(--fg-muted); }
 .ano-rows__head .ano-axis { grid-column: 2; }
 .ano-row { border-bottom: var(--line-width) solid var(--border); }
@@ -68,7 +70,7 @@
 .ano-row__name strong { display: block; font-family: var(--font-display); font-size: var(--step-1); font-weight: var(--weight-medium); line-height: 1.2; overflow-wrap: anywhere; }
 .ano-row__seal { display: flex; align-items: center; gap: var(--space-1); color: var(--fg-muted); font-size: var(--step--1); }
 .ano-row__seal .icon { flex: none; width: 14px; height: 14px; }
-.ano-row--others .ano-row__seal { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ano-row--others > summary .ano-row__seal { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ano-marks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; height: 46px; }
 .ano-mark { display: block; margin: 0 2px; border-radius: 12px; }
 .ano-mark--gasto { background: var(--fg); }
@@ -97,12 +99,14 @@
 .ano-places li { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: var(--space-2); }
 .ano-places b { grid-column: 1 / -1; font-size: var(--step-0); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .ano-places span { color: var(--fg-muted); }
-.ano-others { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: var(--space-2) var(--space-5); margin: 0; padding: var(--space-2) 0 var(--space-3) 44px; list-style: none; }
+.ano-others { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: var(--space-2) var(--space-5); margin: 0; padding: var(--space-2) 0 var(--space-3) 44px; list-style: none; }
 .ano-others li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .ano-others li > span { flex: 1; min-width: 0; }
 .ano-others b { display: block; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .ano-others small { color: var(--fg-muted); font-size: var(--step--1); }
 .ano-others .icon { flex: none; width: 20px; height: 20px; color: var(--fg-muted); }
+.ano-others .ano-row__seal { max-width: none; }
+.ano-others .ano-row__seal .icon { display: none; }
 .ano-others strong { font-weight: var(--weight-semibold); white-space: nowrap; }
 .ano-sheet__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .ano-sheet__foot p { max-width: none; margin: 0; }
@@ -274,7 +278,7 @@ a.ano-month:hover .ano-month__name { text-decoration: underline; }
 
 /* --- larguras ----------------------------------------------------------------------------- */
 @media (max-width: 1399px) {
-  .ano-rows { --cols: 212px minmax(0, 1fr) 212px; }
+  .ano-rows { --cols: 232px minmax(0, 1fr) 212px; }
   .ano-top__art { width: 240px; height: 76px; }
 }
 @media (max-width: 1023px) {
@@ -304,7 +308,10 @@ a.ano-month:hover .ano-month__name { text-decoration: underline; }
   .ano-row__total .icon { position: static; grid-area: 1 / 4; margin: 0; }
   .ano-marks, .ano-row__icons { grid-area: 2 / 1 / auto / -1; }
   .ano-row__seal { grid-area: 3 / 1 / auto / -1; justify-self: start; max-width: 75%; }
+  .ano-row > summary .ano-row__seal--parcelado { grid-column-end: -1; max-width: none; }
+  /* "parcelas em N de M meses" e a média não cabem na mesma linha. */
   .ano-row__total > span { grid-area: 3 / 1 / auto / -1; justify-self: end; color: var(--fg-muted); font-size: var(--step--1); }
+  .ano-row__name:has(.ano-row__seal--parcelado) ~ .ano-row__total > span { grid-row: 4; justify-self: start; }
   .ano-mark:not(.ano-mark--vazio) { margin: 0 1.5px; }
   .ano-mark--parcela { background: repeating-linear-gradient(90deg, var(--fg) 0 calc(33.34% - 2px), transparent calc(33.34% - 2px) 33.34%); }
   .ano-row__icons { gap: 0; justify-content: space-between; padding: var(--space-1) 0; }

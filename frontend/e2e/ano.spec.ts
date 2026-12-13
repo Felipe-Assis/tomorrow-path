@@ -139,7 +139,7 @@ test("Meses: abrir uma linha pelo teclado mostra valores, lugares e lançamentos
   await page.keyboard.press("Enter");
   await expect(row.getByRole("list", { name: "Mercado, reais por mês" }).getByRole("listitem")).toHaveCount(10);
   await expect(row.getByRole("list", { name: "Onde mais se gastou" })).toContainText("Mercado Flor do Vale61 comprasR$ 9.000");
-  await expect(row.getByRole("link", { name: "Ver os lançamentos de outubro" })).toHaveAttribute("href", "/dinheiro/lancamentos?mes=2026-10&categoria=2");
+  await expect(row.getByRole("link", { name: "Ver os lançamentos de outubro" })).toHaveAttribute("href", "/dinheiro/lancamentos?mes=2026-10&estado=revisados&categoria=2");
   await page.keyboard.press("Tab");
   await expect(row.getByRole("link", { name: /^jan .*ver os lançamentos$/ })).toBeFocused();
   await audit(page, info, "linha-aberta");
@@ -172,7 +172,20 @@ test("Meses com 1.100 lançamentos: compras quitadas viram contagem e as somas f
   expect((await flags.allTextContents()).reduce((sum, text) => sum + Number(text), 0)).toBe(settled);
   await noOverlap(page, ".ano-flag b, .ano-terrain__peak");
   await noOverlap(page, ".ano-row__name strong, .ano-row__total b, .ano-row__total > span, .ano-row__seal, .ano-row > summary .ano-marks");
-  await expect(page.locator(".ano-row--unknown")).toContainText("A identificar");
+  const unknown = page.locator(".ano-row--unknown");
+  await expect(unknown).toContainText("A identificar");
+  await unknown.locator("summary").click();
+  // Lançamentos não filtra por falta de categoria: o botão diz que leva a todos.
+  await expect(unknown.getByRole("link", { name: "Ver todos os lançamentos de novembro" })).toHaveAttribute("href", "/dinheiro/lancamentos?mes=2026-11&estado=revisados");
+  // "Como calculamos" traz as categorias somadas no subtítulo, inclusive as que estão em Outras.
+  await page.getByText("Como calculamos").click();
+  const repeated = page.getByRole("list", { name: "Categorias de todo mês" });
+  await expect(repeated.getByRole("listitem").filter({ hasText: "Lazer" })).toContainText("em Outras");
+  const cents = (text: string) => Number(text.replace(/\D/g, ""));
+  const values = await repeated.locator("strong").allTextContents();
+  const sum = await page.locator(".ano-how__total strong").textContent();
+  expect(values.reduce((total, text) => total + cents(text), 0)).toBe(cents(sum!));
+  expect(Math.round(cents(sum!) / 100)).toBe(cents((await page.locator(".headline__sub b").textContent())!));
   await expect(page.locator("main")).not.toContainText("Parcela 0");
   // Todo texto visível da folha cabe na própria caixa.
   const cut = await page.locator(".ano-row__name strong, .ano-row__total b, .ano-month__balance b, .ano-month__flow").evaluateAll((items) =>
@@ -194,6 +207,8 @@ test("Meses: mês sem os gastos não vira sobra", async ({ page }, info) => {
   await expect(march).toContainText("entrou R$ 6.200");
   await expect(march).not.toContainText(/sobrou|saiu/);
   await expect(page.locator(".ano-months__total")).toContainText("sem contar março");
+  await page.getByText("Ver em tabela").click();
+  await expect(page.getByText("A sobra do ano não conta março")).toBeVisible();
   await audit(page, info, "faltando");
 });
 

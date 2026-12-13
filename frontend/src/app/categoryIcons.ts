@@ -3,27 +3,31 @@ import type { IconName } from "./Icons";
 
 // A primeira regra que combinar vale; "casa" e "compras" são genéricas e ficam por último.
 const RULES: [RegExp, IconName][] = [
+  // Nomes compostos que uma palavra genérica abaixo levaria ao ícone errado.
+  [/mercado livre/, "categoria-compras"],
+  [/\blivr(o|os|aria)\b/, "categoria-educacao"],
+  [/\bcorridas? (de|por|no|com) (app|aplicativo)/, "categoria-transporte"],
   [/internet|celular|telefon|telecom|banda larga/, "categoria-internet"],
   [/software|aplicativ|\bapps?\b|\bia\b|inteligencia artificial/, "categoria-software"],
   [/eletronic|informatica|computador|tecnologia/, "categoria-eletronicos"],
   [/viage[mn]|viajar|turismo|hospedage|hote(l|is)\b|passage(m|ns)/, "categoria-viagens"],
-  [/mercado|feira|hortifruti|acougue/, "categoria-mercado"],
+  [/mercado|\bfeiras?\b|hortifruti|acougue/, "categoria-mercado"],
   [/restaurante|lanche|delivery|alimentacao|refeic|padaria|\bbar(es)?\b|\bcafes?\b/, "categoria-restaurantes"],
   [/assinatura|streaming/, "categoria-assinaturas"],
-  [/transporte|combustivel|gasolina|\bcarros?\b|\bmotos?\b|\buber\b|\btaxi\b|onibus|metro\b|estacionamento|pedagio/, "categoria-transporte"],
+  [/transporte|combustivel|gasolina|\bcarros?\b|\bmotos?\b|\buber\b|\btaxi\b|onibus|\bautomove(l|is)\b|\bmetro\b|estacionamento|pedagio/, "categoria-transporte"],
   [/roupa|vestuario|acessorio|calcado|sapato|\bmoda\b/, "categoria-roupas"],
   [/\bpets?\b|anima(l|is)\b|cachorro|\bgatos?\b|veterinari/, "categoria-animais"],
   [/academia|esporte|treino|ginastica|corrida/, "categoria-esportes"],
   [/beleza|cuidado|cabelo|barbe|salao|estetica|cosmetic|higiene/, "categoria-cuidados"],
   [/saude|farmacia|remedio|medic|dentista|psicolog|terapia/, "categoria-saude"],
-  [/educacao|curso|escola|faculdade|estudo|livro|papelaria/, "categoria-educacao"],
+  [/educacao|\bcursos?\b|escola|faculdade|estudo|papelaria/, "categoria-educacao"],
   [/lazer|cinema|\bshows?\b|jogos?\b|passeio|diversao|hobb/, "categoria-lazer"],
   [/presente|doac/, "categoria-presentes"],
   [/imposto|tributo|\bip(tu|va)\b|\birpf\b/, "categoria-impostos"],
   [/\btaxas?\b|tarifa|\biof\b|\bjuros\b|\bmultas?\b|anuidade/, "categoria-taxas"],
-  [/salario|receita|renda/, "i-entrada"],
-  [/moradia|aluguel|condominio/, "categoria-moradia"],
-  [/manutencao|reforma|moveis|\bcasa\b/, "categoria-casa-manutencao"],
+  [/salario|receita|\brendas?\b/, "i-entrada"],
+  [/moradia|aluguel|condominio|\bimove(l|is)\b/, "categoria-moradia"],
+  [/manutencao|reforma|\bmove(l|is)\b|\bcasa\b/, "categoria-casa-manutencao"],
   [/compras?\b|shopping|\blojas?\b/, "categoria-compras"],
 ];
 

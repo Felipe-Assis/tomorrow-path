@@ -45569,6 +45569,28 @@
             "type": "integer",
             "title": "Amount Cents"
           },
+          "rise_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rise Month"
+          },
+          "rise_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rise Cents"
+          },
           "drop_month": {
             "anyOf": [
               {
@@ -45596,6 +45618,8 @@
         "required": [
           "month",
           "amount_cents",
+          "rise_month",
+          "rise_cents",
           "drop_month",
           "drop_cents"
         ],
