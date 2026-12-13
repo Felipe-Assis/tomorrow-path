@@ -16,13 +16,13 @@ from app.models.money_duplicates import (
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
 from app.services.money.transactions import get_transaction
-from core.money.duplicates import Entry, find_duplicates
+from core.money.duplicates import Entry, find_duplicates, split_by_bank
 
 DECIDED_LIMIT = 20
 
 
 def list_duplicates(con: sqlite3.Connection, limit: int, offset: int) -> DuplicatesOut:
-    pairs = find_duplicates(_entries(con), _decided_pairs(con))
+    pairs = find_duplicates(_entries(con), decided_pairs(con), _periods(con))
     items = []
     for pair in pairs[offset : offset + limit]:
         first, second = _row(con, pair.first_id), _row(con, pair.second_id)
@@ -88,10 +88,7 @@ def decide(con: sqlite3.Connection, body: DuplicateDecisionIn) -> DuplicateDecis
         if blocked is not None:
             raise api_error(409, "duplicate_blocked", blocked)
         # A próxima atualização do Pluggy precisa achar o lançamento que ficou.
-        moved = con.execute(
-            "UPDATE pluggy_link SET transaction_id = ? WHERE transaction_id = ?",
-            (kept["id"], voided["id"]),
-        ).rowcount
+        moved = _move_pluggy_link(con, voided["id"], kept["id"])
         now = now_iso()
         # Solta a fatura: um lançamento anulado não pode impedir que ela seja apagada.
         con.execute(
@@ -121,6 +118,10 @@ def undo(con: sqlite3.Connection, decision_id: int) -> None:
     row = fetch_one(con, "SELECT * FROM duplicate_decision WHERE id = ?", decision_id)
     if row is None:
         raise api_error(404, "not_found", "Decisão não encontrada.")
+    if row["ended_at"] is not None:
+        raise api_error(
+            409, "duplicate_blocked", "A importação deste lançamento foi desfeita. Importe de novo."
+        )
     if row["voided_id"] is not None:
         _restore(con, row)
     con.execute("DELETE FROM duplicate_decision WHERE id = ?", (decision_id,))
@@ -129,16 +130,15 @@ def undo(con: sqlite3.Connection, decision_id: int) -> None:
 def _restore(con: sqlite3.Connection, row: sqlite3.Row) -> None:
     voided = require_revision(con, "transaction", row["voided_id"], row["voided_revision"])
     open_months(con, {voided["competence_month"]})
-    if _import_undone(con, voided["id"]):
-        raise api_error(
-            409, "duplicate_blocked", "A importação deste lançamento foi desfeita. Importe de novo."
-        )
+    # A fatura pode ter sido criada ou refeita depois. Fora da que já existia, continua fora.
     invoice = fetch_one(
         con,
-        "SELECT * FROM invoice WHERE id = ? AND account_id = ? AND competence_month = ?",
-        row["voided_invoice_id"],
+        "SELECT * FROM invoice WHERE account_id = ? AND competence_month = ?"
+        " AND (? IS NOT NULL OR created_at > ?)",
         voided["account_id"],
         voided["competence_month"],
+        row["voided_invoice_id"],
+        row["decided_at"],
     )
     if invoice is not None and invoice["reconciled_at"] is not None:
         raise api_error(
@@ -167,33 +167,88 @@ def _restore(con: sqlite3.Connection, row: sqlite3.Row) -> None:
             "Outra importação já ligou este lançamento ao que ficou. Desfaça a importação antes.",
         ) from None
     if row["pluggy_moved"]:
-        con.execute(
-            "UPDATE pluggy_link SET transaction_id = ? WHERE transaction_id = ?",
-            (voided["id"], row["kept_id"]),
-        )
+        _move_pluggy_link(con, row["kept_id"], voided["id"])
+
+
+def _move_pluggy_link(con: sqlite3.Connection, source: int, target: int) -> int:
+    """Passa o vínculo e as cópias que os lotes guardam: eles seguem podendo ser desfeitos."""
+    moved = con.execute(
+        "UPDATE pluggy_link SET transaction_id = ? WHERE transaction_id = ?", (target, source)
+    ).rowcount
+    if not moved:
+        return 0
+
+    def rekey(links: dict[str, dict | None]) -> dict[str, dict | None]:
+        return {
+            str(target) if key == str(source) else key: {**link, "transaction_id": target}
+            if link and key == str(source)
+            else link
+            for key, link in links.items()
+        }
+
+    for row in con.execute(
+        "SELECT p.batch_id, p.before_json, p.after_json FROM pluggy_batch p"
+        " JOIN import_batch b ON b.id = p.batch_id WHERE b.state = 'committed'"
+    ).fetchall():
+        before, after = json.loads(row["before_json"]), json.loads(row["after_json"])
+        if str(source) in after:
+            before["links"] = rekey(before["links"])
+            con.execute(
+                "UPDATE pluggy_batch SET before_json = ?, after_json = ? WHERE batch_id = ?",
+                (json.dumps(before), json.dumps(rekey(after)), row["batch_id"]),
+            )
+    return moved
 
 
 def undo_dependencies(con: sqlite3.Connection, batch_id: int, void_ids: list[int]) -> int:
     """Repetidos de outra origem que sumiriam de vez se o lançamento que ficou fosse anulado."""
     marks = ",".join("?" * len(void_ids))
-    rows = con.execute(
-        f"SELECT voided_id FROM duplicate_decision WHERE kept_id IN ({marks})"
-        " AND NOT EXISTS (SELECT 1 FROM import_row WHERE transaction_id = voided_id"
-        " AND effect = 'criar' AND batch_id = ?)",
-        (*void_ids, batch_id),
-    ).fetchall()
-    return sum(not _import_undone(con, row["voided_id"]) for row in rows)
+    return int(
+        con.execute(
+            f"SELECT COUNT(*) FROM duplicate_decision WHERE kept_id IN ({marks})"
+            " AND ended_at IS NULL AND (NOT EXISTS (SELECT 1 FROM import_row"
+            " WHERE transaction_id = voided_id AND effect = 'criar') OR EXISTS (SELECT 1"
+            " FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+            " WHERE r.transaction_id = voided_id AND b.state = 'committed' AND b.id <> ?))",
+            (*void_ids, batch_id),
+        ).fetchone()[0]
+    )
 
 
-def _import_undone(con: sqlite3.Connection, transaction_id: int) -> bool:
-    row = con.execute(
-        "SELECT COUNT(*) > 0 AND COALESCE(SUM(b.state = 'committed'), 0) = 0"
-        " FROM import_row r JOIN import_batch b ON b.id = r.batch_id WHERE r.transaction_id = ?"
-        " AND EXISTS (SELECT 1 FROM import_row c WHERE c.transaction_id = r.transaction_id"
-        " AND c.effect = 'criar')",
-        (transaction_id,),
-    ).fetchone()
-    return bool(row[0])
+def after_import_undo(con: sqlite3.Connection) -> None:
+    """Encerra a decisão quando nenhuma importação traz mais o anulado: a próxima pergunta."""
+    con.execute(
+        "UPDATE duplicate_decision SET ended_at = ? WHERE voided_id IS NOT NULL"
+        " AND ended_at IS NULL AND EXISTS (SELECT 1 FROM import_row"
+        " WHERE transaction_id = voided_id AND effect = 'criar') AND NOT EXISTS (SELECT 1"
+        " FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+        " WHERE r.transaction_id = voided_id AND b.state = 'committed')",
+        (now_iso(),),
+    )
+
+
+def represents_another(con: sqlite3.Connection, transaction_id: int) -> bool:
+    return (
+        fetch_one(
+            con,
+            "SELECT 1 FROM duplicate_decision WHERE kept_id = ? AND ended_at IS NULL",
+            transaction_id,
+        )
+        is not None
+    )
+
+
+def _bank_ids(con: sqlite3.Connection, transaction_id: int) -> list[tuple[str, str]]:
+    """Identificadores do banco do lançamento e dos repetidos que ele já representa."""
+    return [
+        (row["external_namespace"], row["fitid"])
+        for row in con.execute(
+            "SELECT external_namespace, fitid FROM [transaction] WHERE fitid IS NOT NULL"
+            " AND (id = ? OR id IN (SELECT voided_id FROM duplicate_decision"
+            " WHERE kept_id = ? AND ended_at IS NULL))",
+            (transaction_id, transaction_id),
+        )
+    ]
 
 
 def _void_blocker(con: sqlite3.Connection, row: sqlite3.Row, other: sqlite3.Row) -> str | None:
@@ -234,7 +289,7 @@ def _void_blocker(con: sqlite3.Connection, row: sqlite3.Row, other: sqlite3.Row)
             "SELECT 1 FROM invoice WHERE id = ? AND reconciled_at IS NOT NULL", row["invoice_id"]
         ):
             return "A fatura já confere com o total do banco contando os dois."
-    if exists("SELECT 1 FROM duplicate_decision WHERE kept_id = ?", target):
+    if represents_another(con, target):
         return "Já ficou no lugar de outro repetido."
     if (
         con.execute(
@@ -243,6 +298,10 @@ def _void_blocker(con: sqlite3.Connection, row: sqlite3.Row, other: sqlite3.Row)
         == 2
     ):
         return "Os dois vêm do Meu Pluggy, que traria este de volta."
+    if split_by_bank(_bank_ids(con, target), _bank_ids(con, other["id"])):
+        return (
+            "O banco deu um identificador para cada um, e o próximo arquivo traria este de volta."
+        )
     return None
 
 
@@ -271,6 +330,13 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
         " ORDER BY r.effect = 'criar' DESC, r.batch_id"
     ):
         batches[row["transaction_id"]].append(f"lote:{row['batch_id']}")
+    # Quem ficou responde pelo anulado: herda as importações e o identificador do banco.
+    inherited: dict[int, list[sqlite3.Row]] = defaultdict(list)
+    for row in con.execute(
+        "SELECT d.kept_id, t.id, t.external_namespace, t.fitid FROM duplicate_decision d"
+        " JOIN [transaction] t ON t.id = d.voided_id WHERE d.ended_at IS NULL ORDER BY d.id"
+    ):
+        inherited[row["kept_id"]].append(row)
     entries = []
     for row in con.execute(
         "SELECT t.id, t.account_id, t.posted_on, t.amount_cents, t.description_normalized,"
@@ -279,7 +345,7 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
         " LEFT JOIN installment_purchase p ON p.id = i.purchase_id"
         " WHERE t.voided_at IS NULL AND t.kind <> 'transferencia'"
     ):
-        imported = batches.get(row["id"], [])
+        imported, voided = batches.get(row["id"], []), inherited.get(row["id"], [])
         created_here = [] if imported and row["source"] != "manual" else [row["source"]]
         entries.append(
             Entry(
@@ -288,15 +354,35 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
                 posted_on=date.fromisoformat(row["posted_on"]),
                 amount_cents=row["amount_cents"],
                 description=row["description_normalized"],
-                origins=(*created_here, *imported),
+                origins=(
+                    *created_here,
+                    *imported,
+                    *(origin for item in voided for origin in batches.get(item["id"], [])),
+                ),
                 installment=(row["number"], row["total_count"]) if row["number"] else None,
-                bank_id=(row["external_namespace"], row["fitid"]) if row["fitid"] else None,
+                bank_ids=tuple(
+                    (item["external_namespace"], item["fitid"])
+                    for item in (row, *voided)
+                    if item["fitid"]
+                ),
             )
         )
     return entries
 
 
-def _decided_pairs(con: sqlite3.Connection) -> set[tuple[int, int]]:
+def _periods(con: sqlite3.Connection) -> dict[str, tuple[date, date]]:
+    """Primeiro e último dia de cada importação. A parcela traz a data da compra, meses antes."""
+    return {
+        f"lote:{row['batch_id']}": (date.fromisoformat(row[1]), date.fromisoformat(row[2]))
+        for row in con.execute(
+            "SELECT batch_id, MIN(posted_on), MAX(posted_on) FROM import_row"
+            " WHERE COALESCE(installment_number, 1) = 1 GROUP BY batch_id"
+        )
+    }
+
+
+def decided_pairs(con: sqlite3.Connection) -> set[tuple[int, int]]:
+    """Pares (menor id, maior id) que a pessoa já respondeu."""
     pairs = {
         (row["first_id"], row["second_id"])
         for row in con.execute("SELECT first_id, second_id FROM duplicate_decision")
@@ -313,21 +399,17 @@ def _decided_pairs(con: sqlite3.Connection) -> set[tuple[int, int]]:
 
 
 def _decided(con: sqlite3.Connection) -> list[DuplicateDecisionOut]:
-    rows = con.execute("SELECT * FROM duplicate_decision ORDER BY id DESC").fetchall()
-    result: list[DuplicateDecisionOut] = []
-    for row in rows:
-        if len(result) == DECIDED_LIMIT:
-            break
-        # Com a importação desfeita, não há mais o que trazer de volta.
-        if row["voided_id"] is None or not _import_undone(con, row["voided_id"]):
-            result.append(_decision_out(con, row))
-    return result
+    rows = con.execute(
+        "SELECT * FROM duplicate_decision ORDER BY id DESC LIMIT ?", (DECIDED_LIMIT,)
+    ).fetchall()
+    return [_decision_out(con, row) for row in rows]
 
 
 def _decision_out(con: sqlite3.Connection, row: sqlite3.Row) -> DuplicateDecisionOut:
     return DuplicateDecisionOut(
         id=row["id"],
         same=row["kept_id"] is not None,
+        ended=row["ended_at"] is not None,
         first=get_transaction(con, row["kept_id"] or row["first_id"]),
         second=get_transaction(con, row["voided_id"] or row["second_id"]),
         decided_at=row["decided_at"],

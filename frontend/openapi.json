@@ -30566,6 +30566,10 @@
             "type": "boolean",
             "title": "Same"
           },
+          "ended": {
+            "type": "boolean",
+            "title": "Ended"
+          },
           "first": {
             "$ref": "#/components/schemas/TransactionOut"
           },
@@ -30581,6 +30585,7 @@
         "required": [
           "id",
           "same",
+          "ended",
           "first",
           "second",
           "decided_at"

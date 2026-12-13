@@ -47,6 +47,8 @@ class DuplicateDecisionOut(BaseModel):
     id: int
     # Verdadeiro: `second` foi anulado e `first` ficou.
     same: bool
+    # A importação do anulado foi desfeita: não há mais o que trazer de volta.
+    ended: bool
     first: TransactionOut
     second: TransactionOut
     decided_at: str

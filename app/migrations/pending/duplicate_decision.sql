@@ -10,6 +10,8 @@ CREATE TABLE duplicate_decision (
     -- Sem FK: a fatura pode ser apagada ao desfazer a importação dela.
     voided_invoice_id INTEGER,
     pluggy_moved INTEGER NOT NULL DEFAULT 0 CHECK (pluggy_moved IN (0, 1)),
+    -- A importação do anulado foi desfeita: a decisão fica só como registro e não vale mais.
+    ended_at TEXT,
     decided_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     UNIQUE (first_id, second_id),
     CHECK (first_id < second_id),

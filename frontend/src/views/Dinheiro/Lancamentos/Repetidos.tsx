@@ -111,6 +111,8 @@ function Compare({ data, loading, position, setPosition, categories, accounts, o
             </div>;
           })}</div>
         </fieldset>
+        {voided?.void_blocked === null && <p id="duplicate-effect" className="duplicates__effect"><Icon name="i-info" />{" "}
+          {`Se for o mesmo, ${voided.transaction.description_original}, de ${shortDate(voided.transaction.posted_on)}, será anulado e sairá dos totais.`}</p>}
       </>}
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <div className="duplicates__status"><p className="money-status" role="status">{status}</p>
@@ -120,14 +122,14 @@ function Compare({ data, loading, position, setPosition, categories, accounts, o
         <ul className="money-list">{data.decided.map((decision) => <li key={decision.id}>
           <span className="money-list__main">
             <span className="money-list__name">{decision.second.description_original}</span>
-            <span className="money-note">{`${fullDate(decision.second.posted_on)} · ${decision.same ? "Repetido, anulado" : "São diferentes"}`}</span>
+            <span className="money-note">{`${fullDate(decision.second.posted_on)} · ${decision.ended ? "Importação desfeita; a resposta não vale mais" : decision.same ? "Repetido, anulado" : "São diferentes"}`}</span>
           </span>
-          <Button variant="ghost" aria-disabled={locked || undefined} aria-label={`Desfazer a decisão sobre ${decision.second.description_original}, ${fullDate(decision.second.posted_on)}`} onClick={() => void undo(decision)}><Icon name="i-estorno" />Desfazer</Button>
+          {!decision.ended && <Button variant="ghost" aria-disabled={locked || undefined} aria-label={`Desfazer a decisão sobre ${decision.second.description_original}, ${fullDate(decision.second.posted_on)}`} onClick={() => void undo(decision)}><Icon name="i-estorno" />Desfazer</Button>}
         </li>)}</ul>
       </details>}
       <SheetActions close={close} busy={busy}>
         {pair && <>
-          <Button variant="primary" aria-disabled={locked || voided?.void_blocked != null || undefined} onClick={() => { if (keep !== undefined && voided?.void_blocked === null) void decide(keep); }}>É o mesmo</Button>
+          <Button variant="primary" aria-describedby={voided?.void_blocked === null ? "duplicate-effect" : undefined} aria-disabled={locked || voided?.void_blocked != null || undefined} onClick={() => { if (keep !== undefined && voided?.void_blocked === null) void decide(keep); }}>É o mesmo</Button>
           <Button aria-disabled={locked || undefined} onClick={() => void decide(null)}>São diferentes</Button>
         </>}
       </SheetActions>

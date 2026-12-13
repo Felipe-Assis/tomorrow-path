@@ -4537,6 +4537,8 @@ export interface components {
             id: number;
             /** Same */
             same: boolean;
+            /** Ended */
+            ended: boolean;
             first: components["schemas"]["TransactionOut"];
             second: components["schemas"]["TransactionOut"];
             /** Decided At */

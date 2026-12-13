@@ -357,7 +357,8 @@ def test_pluggy_does_not_expand_mcp_contract_or_expose_vault_and_metadata(api, t
 def test_voided_duplicate_does_not_come_back_on_the_next_sync(api):
     client, _, path = api
     _, account = setup(api)
-    commit(client, sync(client))
+    first = sync(client)
+    commit(client, first)
     (pluggy,) = active(path)
     body = {
         "account_id": account,
@@ -372,5 +373,29 @@ def test_voided_duplicate_does_not_come_back_on_the_next_sync(api):
         "/api/money/duplicates/decisions", json={"items": items, "keep_id": manual["id"]}
     )
     assert decision.status_code == 201, decision.text
-    commit(client, sync(client))
+    second = sync(client)
+    commit(client, second)
     assert [t["id"] for t in active(path)] == [manual["id"]]
+    # Desfeita a decisão, os dois lotes voltam a poder ser desfeitos, do mais novo ao mais antigo.
+    decision_url = f"/api/money/duplicates/decisions/{decision.json()['id']}"
+    assert client.delete(decision_url, headers={"X-TomorrowPath": "1"}).status_code == 204
+    undo(client, second)
+    undo(client, first)
+    assert [t["id"] for t in active(path)] == [manual["id"]]
+
+
+def test_undoing_the_sync_of_a_voided_duplicate_lets_the_next_one_ask_again(api):
+    client, _, path = api
+    _, account = setup(api)
+    batch = sync(client)
+    commit(client, batch)
+    (pluggy,) = active(path)
+    body = {key: pluggy[key] for key in ("posted_on", "amount_cents", "kind")}
+    body |= {"account_id": account, "description": f"{pluggy['description_original']} LTDA"}
+    manual = client.post("/api/money/transactions", json=body).json()["transaction"]
+    items = [{"transaction_id": t["id"], "expected_revision": 1} for t in (pluggy, manual)]
+    client.post("/api/money/duplicates/decisions", json={"items": items, "keep_id": manual["id"]})
+    undo(client, batch)
+    assert client.get("/api/money/duplicates").json()["decided"][0]["ended"] is True
+    commit(client, sync(client))
+    assert len(active(path)) == 2

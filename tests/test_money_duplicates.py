@@ -257,10 +257,51 @@ def test_undo_respects_closed_month_and_reconciled_invoice(client, db_path):
     assert table(db_path, "transaction")[1]["invoice_id"] == 1
 
 
+def test_undo_joins_the_invoice_created_after_the_decision(client, db_path):
+    pair, _ = same_purchase(client, db_path, account_id=2)
+    decision = decide(client, pair, 1)
+    body = {"account_id": 2, "competence_month": pair["second"]["transaction"]["competence_month"]}
+    invoice = post(client, "/api/money/invoices", {**body, "informed_total_cents": 4590})
+    execute(db_path, "UPDATE invoice SET reconciled_at = '2026-11-01'")
+    refused = undo_decision(client, decision["id"], 409)
+    assert refused["code"] == "duplicate_blocked"
+    assert "fatura" in refused["message"]
+    execute(db_path, "UPDATE invoice SET reconciled_at = NULL")
+    undo_decision(client, decision["id"])
+    assert [t["invoice_id"] for t in table(db_path, "transaction")] == [invoice["id"]] * 2
+
+
+def test_undo_keeps_out_of_the_invoice_what_was_already_out(client, db_path):
+    same_purchase(client, db_path, account_id=2)
+    execute(db_path, INVOICE.format("NULL"))
+    execute(db_path, "UPDATE [transaction] SET competence_month = '2026-10'")
+    before = table(db_path, "transaction")[1]
+    decision = decide(client, pairs(client)["items"][0], 1)
+    undo_decision(client, decision["id"])
+    assert {**table(db_path, "transaction")[1], "updated_at": 0} == {**before, "updated_at": 0}
+
+
+def test_month_alert_respects_the_answer(client, db_path):
+    for day in (20, 21):
+        manual(client, day=day)
+    url = "/api/rituals/months/2026-10"
+
+    def alerts():
+        response = client.get(url)
+        assert response.status_code == 200, response.text
+        return [a["kind"] for a in response.json()["alerts"]]
+
+    assert alerts() == ["cobranca_duplicada"]
+    decision = decide(client, pairs(client)["items"][0], None)
+    assert alerts() == []
+    undo_decision(client, decision["id"])
+    assert alerts() == ["cobranca_duplicada"]
+
+
 def test_three_copies_resolve_onto_the_same_one(client, db_path):
     same_purchase(client, db_path)
     other = BAKERY.replace(b";F1", b"").replace(b"PAG*PADARIA EXEMPLO", b"PADARIA EXEMPLO SP")
-    commit(db_path, preview(db_path, other.replace(b"10-21", b"10-22")))
+    commit(db_path, preview(db_path, other.replace(b"10-21", b"10-22") + b"2026-10-20;-1;OUTRA\n"))
     assert pairs(client)["total"] == 3
     decide(
         client, next(p for p in pairs(client)["items"] if p["first"]["transaction"]["id"] == 1), 1
@@ -270,7 +311,7 @@ def test_three_copies_resolve_onto_the_same_one(client, db_path):
     assert pair["suggested_keep_id"] == 1
     decide(client, pair, 1)
     assert pairs(client)["total"] == 0
-    assert client.get("/api/money/transactions").json()["total"] == 1
+    assert client.get("/api/money/transactions").json()["total"] == 2
 
 
 # Importações depois da decisão
@@ -294,12 +335,129 @@ def test_undoing_the_import_of_the_kept_one_waits_for_the_decision(client, db_pa
     assert undo(db_path, batch).state == "undone"
 
 
-def test_voided_one_stays_out_after_its_import_is_undone(client, db_path):
+def test_undoing_the_import_of_the_voided_one_ends_the_decision_in_sight(client, db_path):
     pair, batch = same_purchase(client, db_path)
-    decision = decide(client, pair, 1)
+    assert decide(client, pair, 1)["ended"] is False
     assert undo(db_path, batch).state == "undone"
-    assert pairs(client)["decided"] == []
+    (decision,) = pairs(client)["decided"]
+    assert (decision["same"], decision["ended"]) == (True, True)
     assert undo_decision(client, decision["id"], 409)["code"] == "duplicate_blocked"
+    # Importar de novo volta a perguntar, em vez de ligar sozinho ao que ficou.
+    again = commit(db_path, preview(db_path, BAKERY))
+    assert (again.created_count, again.linked_count) == (1, 0)
+    assert pairs(client)["total"] == 1
+
+
+def test_decision_lasts_while_another_import_lists_the_voided_one(client, db_path):
+    pair, first = same_purchase(client, db_path)
+    second = preview(db_path, BAKERY + b"2026-10-25;-100;OUTRA LOJA;F2\n")
+    commit(db_path, second)
+    decision = decide(client, pairs(client)["items"][0], 1)
+    undo(db_path, first)
+    assert pairs(client)["decided"][0]["ended"] is False
+    undo_decision(client, decision["id"])
+    assert pairs(client)["total"] == 1
+
+
+def test_import_of_both_does_not_take_a_purchase_another_import_still_lists(client, db_path):
+    line = b"2026-10-21;-4590;PADARIA EXEMPLO\n"
+    both = preview(db_path, line + line.replace(b"EXEMPLO", b"EXEMPLO SP"))
+    commit(db_path, both)
+    commit(
+        db_path,
+        preview(db_path, line.replace(b"EXEMPLO", b"EXEMPLO SP") + b"2026-10-25;-1;OUTRA\n"),
+    )
+    (pair,) = pairs(client)["items"]
+    decide(client, pair, 1)
+    assert error(lambda: undo(db_path, both))[:2] == (409, "undo_dependency")
+
+
+def test_replacing_the_month_file_asks_again(client, db_path, monkeypatch):
+    monkeypatch.setitem(
+        READERS, Source.ofx, lambda data: parse_lines(data, "ofx:077", period_key="2026-10")
+    )
+    pair, _ = same_purchase(client, db_path)
+    decide(client, pair, 1)
+    batch = commit(db_path, preview(db_path, BAKERY + b"2026-10-25;-100;OUTRA LOJA;F2\n"))
+    assert (batch.created_count, batch.linked_count) == (2, 0)
+    result = pairs(client)
+    assert (result["total"], result["decided"][0]["ended"]) == (1, True)
+
+
+def test_kept_one_with_the_exact_bank_id_wins_on_the_next_file(client, db_path):
+    commit(db_path, preview(db_path, BAKERY))
+    manual(client, description="PAG*PADARIA EXEMPLO")
+    decide(client, pairs(client)["items"][0], 1)
+    batch = preview(db_path, BAKERY + b"2026-10-25;-100;OUTRA LOJA;F2\n")
+    assert [
+        row["decision"] for row in table(db_path, "import_row") if row["batch_id"] == batch
+    ] == [
+        "duplicata",
+        "nova",
+    ]
+    assert commit(db_path, batch).linked_count == 1
+
+
+def test_two_bank_ids_are_not_suggested_nor_voided(client, db_path):
+    line = b"2026-10-21;-4590;PADARIA EXEMPLO;F1\n"
+    commit(db_path, preview(db_path, line + line.replace(b"F1", b"F2")))
+    assert pairs(client)["total"] == 0
+    both = {"first": {"transaction": {"id": 1, "revision": 1}}}
+    both["second"] = {"transaction": {"id": 2, "revision": 1}}
+    assert decide(client, both, 1, 409)["code"] == "duplicate_blocked"
+    # Nem por intermédio de um terceiro, que já representa o outro identificador.
+    manual(client)
+    decide(client, {**both, "second": {"transaction": {"id": 3, "revision": 1}}}, 3)
+    assert pairs(client)["total"] == 0
+
+
+def test_two_coffees_in_csv_and_ofx_take_two_answers(client, db_path):
+    csv = b"2026-10-21;-900;CAFE EXEMPLO\n" * 2
+    ofx = b"2026-10-21;-900;PAG*CAFE EXEMPLO;F1\n2026-10-21;-900;PAG*CAFE EXEMPLO;F2\n"
+    commit(db_path, preview(db_path, csv))
+    commit(db_path, preview(db_path, ofx))
+    for _ in range(2):
+        pair = pairs(client)["items"][0]
+        assert pair["level"] == "provavel"
+        decide(client, pair, pair["first"]["transaction"]["id"])
+    assert pairs(client)["total"] == 0
+    assert client.get("/api/money/transactions").json()["total"] == 2
+
+
+def test_equal_lines_of_one_file_can_be_answered_again_on_the_next_file(client, db_path):
+    from app.services.imports import batches
+
+    line = b"2026-10-21;-900;CAFE EXEMPLO\n"
+    commit(db_path, preview(db_path, line * 2))
+    (pair,) = pairs(client)["items"]
+    decide(client, pair, 1)
+    batch = preview(db_path, line * 2 + b"2026-10-25;-100;OUTRA LOJA\n")
+    with closing(get_conn(db_path)) as con, con:
+        revision = batches.get_batch(con, batch).revision
+        batches.decide_row(con, batch, 2, decision="duplicata", expected_revision=revision)
+    assert commit(db_path, batch).created_count == 1
+    assert client.get("/api/money/transactions").json()["total"] == 2
+
+
+def test_frequent_charge_across_consecutive_files_is_not_a_pair(client, db_path):
+    commit(db_path, preview(db_path, b"2026-10-05;-1;X\n2026-10-31;-900;CAFE EXEMPLO;F1\n"))
+    commit(db_path, preview(db_path, b"2026-11-01;-900;CAFE EXEMPLO SP;F2\n2026-11-30;-1;Y\n"))
+    assert pairs(client)["total"] == 0
+
+
+def test_old_installments_do_not_stretch_the_period_of_a_statement(client, db_path):
+    commit(db_path, preview(db_path, b"2026-10-05;-1;X\n2026-10-31;-900;CAFE EXEMPLO\n"))
+    commit(
+        db_path,
+        preview(db_path, b"2026-08-10;-5000;LOJA MODELO\n2026-11-01;-900;CAFE EXEMPLO SP\n"),
+    )
+    assert pairs(client)["total"] == 1
+    execute(
+        db_path,
+        "UPDATE import_row SET installment_number = 3, installment_total = 5"
+        " WHERE description_original = 'LOJA MODELO'",
+    )
+    assert pairs(client)["total"] == 0
 
 
 def test_pluggy_link_follows_the_kept_one(client, db_path):

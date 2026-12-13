@@ -20,8 +20,9 @@ def entry(id, desc="PADARIA EXEMPLO", day=10, amount=-4590, origin="lote:1", **e
     )
 
 
-def found(*entries, ignored=frozenset()):
-    return [(p.first_id, p.second_id, p.level) for p in find_duplicates(entries, ignored)]
+def found(*entries, ignored=frozenset(), periods=None):
+    pairs = find_duplicates(entries, ignored, periods or {})
+    return [(p.first_id, p.second_id, p.level) for p in pairs]
 
 
 def test_two_sources_one_day_apart_are_probable_and_explained():
@@ -60,12 +61,33 @@ def test_same_origin_is_only_possible():
     assert reason == "Mesmo valor, mesmo dia, mesmo nome, na mesma importação"
 
 
-def test_different_bank_ids_in_the_same_namespace_are_only_possible():
-    a = entry(1, bank_id=("ofx:077", "F1"))
-    assert found(a, entry(2, origin="lote:2", bank_id=("ofx:077", "F2"))) == [
-        (1, 2, Level.possivel)
+def test_different_bank_ids_are_two_operations():
+    a = entry(1, bank_ids=(("ofx:077", "F1"),))
+    other = dict(origin="lote:2", bank_ids=(("ofx:077", "F2"),))
+    assert found(a, entry(2, **other)) == [(1, 2, Level.possivel)]
+    assert found(a, entry(2, origin="lote:2", bank_ids=(("pluggy", "F2"),))) == [
+        (1, 2, Level.provavel)
     ]
-    assert found(a, entry(2, origin="lote:2", bank_id=("pluggy", "F2"))) == [(1, 2, Level.provavel)]
+    # O mesmo arquivo listou os dois: o banco já disse que são duas compras.
+    assert found(a, entry(2, bank_ids=(("ofx:077", "F2"),))) == []
+    assert (
+        found(
+            entry(1, origin=("lote:1", "lote:2"), bank_ids=(("ofx:077", "F1"),)), entry(2, **other)
+        )
+        == []
+    )
+
+
+def test_files_whose_periods_do_not_cross_never_repeat():
+    october = (date(2026, 10, 1), date(2026, 10, 31))
+    november = (date(2026, 11, 1), date(2026, 11, 30))
+    coffee = entry(1, day=31), entry(2, day=32, origin="lote:2")
+    assert found(*coffee, periods={"lote:1": october, "lote:2": november}) == []
+    overlap = {"lote:1": october, "lote:2": (date(2026, 10, 31), date(2026, 11, 30))}
+    assert found(*coffee, periods=overlap) == [(1, 2, Level.provavel)]
+    # O lançado à mão não tem período.
+    by_hand = entry(1, day=31), entry(2, day=32, origin="manual")
+    assert found(*by_hand, periods={"lote:1": october}) == [(1, 2, Level.provavel)]
 
 
 def test_different_installments_of_one_purchase_are_not_suggested():

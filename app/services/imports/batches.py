@@ -550,13 +550,17 @@ def find_candidates(
         "SELECT COALESCE(k.id, t.id) AS id, t.posted_on, t.amount_cents, t.description_normalized,"
         " t.content_key, COALESCE(t.fitid, k.fitid) AS fitid,"
         " CASE WHEN t.fitid IS NULL THEN COALESCE(k.external_namespace, t.external_namespace)"
-        " ELSE t.external_namespace END AS external_namespace, t.source FROM [transaction] t"
-        " LEFT JOIN duplicate_decision d ON d.voided_id = t.id"
+        " ELSE t.external_namespace END AS external_namespace, t.source, t.id AS own_id"
+        " FROM [transaction] t"
+        " LEFT JOIN duplicate_decision d ON d.voided_id = t.id AND d.ended_at IS NULL"
         " LEFT JOIN [transaction] k ON k.id = d.kept_id AND k.voided_at IS NULL"
         " WHERE t.account_id = ? AND (t.voided_at IS NULL OR k.id IS NOT NULL) AND ("
         " (t.fitid IS NOT NULL AND t.fitid = ? AND t.external_namespace = ?) OR t.content_key = ?"
         " OR (t.amount_cents = ? AND t.description_normalized = ?"
-        " AND t.posted_on BETWEEN ? AND ?)) ORDER BY t.voided_at IS NULL, t.id",
+        " AND t.posted_on BETWEEN ? AND ?)) ORDER BY"
+        # O ativo com o FITID exato responde antes do anulado.
+        " COALESCE(t.voided_at IS NULL AND t.fitid = ? AND t.external_namespace = ?, 0) DESC,"
+        " t.voided_at IS NULL, t.id",
         (
             account_id,
             row.fitid,
@@ -566,6 +570,8 @@ def find_candidates(
             row.description_normalized,
             (row.posted_on - DATE_TOLERANCE).isoformat(),
             (row.posted_on + DATE_TOLERANCE).isoformat(),
+            row.fitid,
+            namespace,
         ),
     )
     return [
@@ -580,7 +586,7 @@ def find_candidates(
             external_namespace=item["external_namespace"],
         )
         for item in rows
-        if int(item["id"]) not in exclude
+        if exclude.isdisjoint((int(item["id"]), int(item["own_id"])))
     ]
 
 
@@ -673,7 +679,9 @@ def decide_row(
             row_number,
             transaction_id,
         )
-        if taken is not None:
+        # Duas linhas do arquivo para o mesmo lançamento só quando ele já ficou por um repetido.
+        absorbed = taken is not None and duplicates.represents_another(con, transaction_id)
+        if taken is not None and not absorbed:
             raise api_error(
                 409, "candidate_taken", "Outra linha deste lote já usa esse lançamento."
             )
@@ -696,6 +704,8 @@ def decide_row(
         ):
             effect = Effect.alterar
         values: tuple[object, ...] = (Decision.duplicata, effect, transaction_id)
+        if absorbed:
+            values = (Decision.duplicata, Effect.ignorar, None)
     else:
         values = (Decision.distinta, Effect.criar, None)
     con.execute(
@@ -1262,6 +1272,7 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
         " revision = revision + 1 WHERE id = ?",
         (now, now, batch_id),
     )
+    duplicates.after_import_undo(con)
     if batch["namespace"] == "pluggy":
         from app.services.imports.pluggy import after_undo
 

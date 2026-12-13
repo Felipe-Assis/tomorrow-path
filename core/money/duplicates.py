@@ -7,11 +7,12 @@ nomes parecidos. O sinal já separa a compra do estorno, e quem chama deixa as t
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, Set
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 from functools import lru_cache
+from types import MappingProxyType
 
 WINDOW_DAYS = 3
 # Três cobranças iguais da mesma origem em 30 dias são rotina (transporte, recarga), não repetição.
@@ -49,8 +50,12 @@ class Entry:
     # Importações que listaram o lançamento; a primeira é a que o criou.
     origins: tuple[str, ...]
     installment: tuple[int, int] | None = None
-    # Namespace e identificador do banco (FITID), quando houver.
-    bank_id: tuple[str, str] | None = None
+    # Namespace e identificador do banco (FITID), dele e dos repetidos que já representa.
+    bank_ids: tuple[tuple[str, str], ...] = ()
+
+
+# Primeiro e último dia de cada importação; a origem sem período cruza com todas.
+Periods = Mapping[str, tuple[date, date]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +132,24 @@ def _frequent(entries: list[Entry]) -> set[int]:
     }
 
 
-def _compare(a: Entry, b: Entry, frequent: set[int]) -> Level | None:
+def split_by_bank(a: Iterable[tuple[str, str]], b: Iterable[tuple[str, str]]) -> bool:
+    """Identificadores diferentes no mesmo banco são duas operações para ele."""
+    return any(x[0] == y[0] and x[1] != y[1] for x in a for y in b)
+
+
+def _periods_cross(a: Entry, b: Entry, periods: Periods) -> bool:
+    """Arquivos seguidos, sem dias em comum, não trazem a mesma compra duas vezes."""
+    for x in a.origins:
+        for y in b.origins:
+            first, second = periods.get(x), periods.get(y)
+            if x == y or first is None or second is None:
+                return True
+            if first[0] <= second[1] and second[0] <= first[1]:
+                return True
+    return False
+
+
+def _compare(a: Entry, b: Entry, frequent: set[int], periods: Periods) -> Level | None:
     parcel_a = a.installment or _name(a.description).installment
     parcel_b = b.installment or _name(b.description).installment
     if parcel_a and parcel_b and parcel_a != parcel_b:
@@ -136,10 +158,11 @@ def _compare(a: Entry, b: Entry, frequent: set[int]) -> Level | None:
         return None
     same_origin = not set(a.origins).isdisjoint(b.origins)
     routine = a.id in frequent or b.id in frequent
-    if same_origin and routine:
+    bank_split = split_by_bank(a.bank_ids, b.bank_ids)
+    if same_origin and (routine or bank_split):
         return None
-    # Identificadores diferentes no mesmo banco são duas operações para ele.
-    bank_split = a.bank_id and b.bank_id and a.bank_id[0] == b.bank_id[0]
+    if not _periods_cross(a, b, periods):
+        return None
     return Level.possivel if same_origin or routine or bank_split else Level.provavel
 
 
@@ -154,7 +177,9 @@ def _reason(a: Entry, b: Entry) -> str:
 
 
 def find_duplicates(
-    entries: Iterable[Entry], ignored: Set[tuple[int, int]] = frozenset()
+    entries: Iterable[Entry],
+    ignored: Set[tuple[int, int]] = frozenset(),
+    periods: Periods = MappingProxyType({}),
 ) -> list[Pair]:
     """Pares sugeridos, prováveis antes e mais recentes primeiro. `ignored`: (menor id, maior id).
 
@@ -178,7 +203,7 @@ def find_duplicates(
                 first, second = (a, b) if a.id < b.id else (b, a)
                 if (first.id, second.id) in ignored:
                     continue
-                level = _compare(first, second, frequent)
+                level = _compare(first, second, frequent, periods)
                 if level is not None:
                     matches.append((days, first.id, second.id, first, second, level))
         # Cada linha repete no máximo uma linha de cada outra origem, a de data mais próxima.
