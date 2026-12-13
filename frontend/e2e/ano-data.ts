@@ -14,6 +14,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 1173040,
    "sobra_cents": 66960,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -79,6 +80,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 1135110,
    "sobra_cents": 104890,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -144,6 +146,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 1039075,
    "sobra_cents": 200925,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -209,6 +212,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 1130200,
    "sobra_cents": 109800,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -269,6 +273,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 948830,
    "sobra_cents": 291170,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -329,6 +334,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 1012560,
    "sobra_cents": 227440,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -389,6 +395,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1415000,
    "saidas_cents": 1076020,
    "sobra_cents": 338980,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -444,6 +451,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 990415,
    "sobra_cents": 249585,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -504,6 +512,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 973190,
    "sobra_cents": 266810,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": [
     {
@@ -564,6 +573,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": 1240000,
    "saidas_cents": 987035,
    "sobra_cents": 252965,
+   "spending": "registrado",
    "pending_count": 4,
    "categories": [
     {
@@ -624,6 +634,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": null,
    "saidas_cents": null,
    "sobra_cents": null,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": []
   },
@@ -633,6 +644,7 @@ export const ANO: components["schemas"]["YearView"] = {
    "entradas_cents": null,
    "saidas_cents": null,
    "sobra_cents": null,
+   "spending": "registrado",
    "pending_count": 0,
    "categories": []
   }
@@ -694,6 +706,13 @@ export const ANO: components["schemas"]["YearView"] = {
    "saidas_cents": 209900
   }
  ],
+ "details": [
+  {"category_id": 1, "installment_months": [], "mostly_installments": false, "places": [{"name": "Aluguel Jardim", "count": 10, "saidas_cents": 3200000}]},
+  {"category_id": 2, "installment_months": [], "mostly_installments": false, "places": [
+   {"name": "Mercado Flor do Vale", "count": 61, "saidas_cents": 900000}, {"name": "Quitanda Ipê", "count": 47, "saidas_cents": 215100}]},
+  {"category_id": 3, "installment_months": ["2026-01", "2026-02", "2026-03"], "mostly_installments": true, "places": []}
+ ],
+ "installments": {"month": "2026-10", "amount_cents": 210000, "rise_month": null, "rise_cents": null, "drop_month": "2027-01", "drop_cents": 140000},
  "previous_categories": [
   {
    "category_id": 1,

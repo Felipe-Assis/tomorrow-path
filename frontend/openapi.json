@@ -45375,6 +45375,47 @@
         ],
         "title": "YearCategory"
       },
+      "YearCategoryDetail": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "installment_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Installment Months"
+          },
+          "mostly_installments": {
+            "type": "boolean",
+            "title": "Mostly Installments"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/YearPlace"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "installment_months",
+          "mostly_installments",
+          "places"
+        ],
+        "title": "YearCategoryDetail"
+      },
       "YearDay": {
         "properties": {
           "date": {
@@ -45518,6 +45559,72 @@
         ],
         "title": "YearFixedDay"
       },
+      "YearInstallments": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "rise_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rise Month"
+          },
+          "rise_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rise Cents"
+          },
+          "drop_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Month"
+          },
+          "drop_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "amount_cents",
+          "rise_month",
+          "rise_cents",
+          "drop_month",
+          "drop_cents"
+        ],
+        "title": "YearInstallments"
+      },
       "YearMonth": {
         "properties": {
           "month": {
@@ -45568,6 +45675,15 @@
             ],
             "title": "Sobra Cents"
           },
+          "spending": {
+            "type": "string",
+            "enum": [
+              "registrado",
+              "a_revisar",
+              "faltando"
+            ],
+            "title": "Spending"
+          },
           "pending_count": {
             "type": "integer",
             "title": "Pending Count"
@@ -45587,6 +45703,7 @@
           "entradas_cents",
           "saidas_cents",
           "sobra_cents",
+          "spending",
           "pending_count",
           "categories"
         ],
@@ -45615,6 +45732,29 @@
           "amount_cents"
         ],
         "title": "YearOutflow"
+      },
+      "YearPlace": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "saidas_cents": {
+            "type": "integer",
+            "title": "Saidas Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "count",
+          "saidas_cents"
+        ],
+        "title": "YearPlace"
       },
       "YearReviews": {
         "properties": {
@@ -45679,6 +45819,23 @@
             },
             "type": "array",
             "title": "Categories"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/YearCategoryDetail"
+            },
+            "type": "array",
+            "title": "Details"
+          },
+          "installments": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearInstallments"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "previous_categories": {
             "items": {
@@ -45762,6 +45919,8 @@
           "days_left",
           "months",
           "categories",
+          "details",
+          "installments",
           "previous_categories",
           "previous_months",
           "saved_cents",

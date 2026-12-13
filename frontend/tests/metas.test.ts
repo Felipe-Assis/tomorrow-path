@@ -11,6 +11,7 @@ import {
   hours,
   listCount,
   money,
+  paceLabel,
   shortDate,
   status,
   summaryHeadline,
@@ -173,4 +174,10 @@ test("ritmo semanal ignora observações substituídas e não acumula semanas", 
   expect(weeklyProgress(item, "2026-10-24", observations)).toBe("Nesta semana, 2 de 4 livros.");
   expect(weeklyProgress(item, "2026-10-26", observations)).toBe("Nada registrado nesta semana (o alvo é 4 livros).");
   expect(weeklyProgress({ ...item, pace: null }, "2026-10-24", observations)).toBe("Sem prazo nem ritmo.");
+});
+
+test("o campo de avanço semanal diz a unidade da meta", () => {
+  expect(paceLabel("minuto")).toBe("Avança por semana (minutos)");
+  expect(paceLabel("BRL")).toBe("Avança por semana (R$)");
+  expect(paceLabel("item")).toBe("Avança por semana");
 });

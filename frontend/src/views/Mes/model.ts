@@ -1,7 +1,6 @@
 // Textos e contas do fechamento e da importação do Mês (F-17; 02-voz-e-tom, vocabulário do fechamento
 // e tabela 6.4). Valores em centavos inteiros; a prévia soma o revisado e o que falta revisar.
 import type { components } from "../../api/types";
-import type { IconName } from "../../app/Icons";
 import { money, plural, shortDate } from "../Dinheiro/model";
 
 type S = components["schemas"];
@@ -87,10 +86,6 @@ export function bankImportHeadline(read: number, toCheck: number): string {
 export function categorySlug(name: string): string {
   return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter((word) => word && word !== "e").join("-");
 }
-
-// Categorias com ícone em assets/icons; as demais, "Sem categoria" e "Outros" usam o de dinheiro.
-const CATEGORY_ICONS = new Set(["assinaturas", "casa-manutencao", "educacao", "lazer", "mercado", "moradia", "presentes", "restaurantes", "saude", "transporte"]);
-export const categoryIcon = (slug: string) => (CATEGORY_ICONS.has(slug) ? `categoria-${slug}` : "i-dinheiro") as IconName;
 
 export function invoiceDates(invoice: { closes_on: string; due_on: string }, today: string): string {
   const closes = invoice.closes_on === today ? "Fecha hoje" : invoice.closes_on < today ? `Fechou ${shortDate(invoice.closes_on)}` : `Fecha ${shortDate(invoice.closes_on)}`;

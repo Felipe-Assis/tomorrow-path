@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { ApiError, postJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
+import { categoryIcon } from "../../../app/categoryIcons";
 import { monthLabel, parseMonth } from "../../../app/month";
 import { Icon, type IconName } from "../../../app/Icons";
 import { useStagedEntrance } from "../../../app/entrance";
@@ -20,7 +21,7 @@ import Rascunho from "../../Semana/Rascunho";
 import { useFreeToday, useMonth, useRefreshMonth } from "../api";
 import MesNav from "../MesNav";
 import {
-  categoryIcon, categorySlug, closingHeadline, closingSub, closingTitle, exceededShare, futureInstallments, invoiceDates, pendingCounts,
+  categorySlug, closingHeadline, closingSub, closingTitle, exceededShare, futureInstallments, invoiceDates, pendingCounts,
   previewFlow, ruleConfirmLabel, stepNote, type MonthView,
 } from "../model";
 import Alerts from "./Alerts";
@@ -33,6 +34,9 @@ const clock = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "Ame
 const localDate = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
 interface Slice { key: string; name: string; cents: number; slug: string; over: number }
+
+// "Sem categoria" e "Outros" não são uma categoria: usam o ícone de dinheiro.
+const nameIcon = (name: string): IconName => (name === "Sem categoria" || name === "Outros" ? "i-dinheiro" : categoryIcon(name));
 
 /** Saídas por categoria (revisadas e para revisar), as cinco maiores e o resto em "Outros". */
 function slices(view: MonthView, names: Map<number, string>): Slice[] {
@@ -190,7 +194,7 @@ export default function Fechamento({ month }: { month: string }) {
                   return <li key={item.id} data-cat={categorySlug(name)}>
                     <span className="closing-top__what">
                       <span className="closing-top__name">{item.description_original}</span>
-                      <span className="closing-top__meta">{shortDate(item.posted_on)} · <Icon name={categoryIcon(categorySlug(name))} />{name}
+                      <span className="closing-top__meta">{shortDate(item.posted_on)} · <Icon name={nameIcon(name)} />{name}
                         {item.installment_count !== null && <span> · <Icon name="i-parcela" />Parcela 1 de {item.installment_count}</span>}</span>
                     </span>
                     <b className="tabular-nums">{money(item.net_cents)}</b>
@@ -205,7 +209,7 @@ export default function Fechamento({ month }: { month: string }) {
               </div>
               <ul className="category-key" aria-label={`Saídas de ${label.name} por categoria`}>
                 {parts.map((item) => <li key={item.key} data-cat={item.slug}>
-                  <span className="category-key__name"><Icon name={categoryIcon(item.slug)} />{item.name}</span>
+                  <span className="category-key__name"><Icon name={nameIcon(item.name)} />{item.name}</span>
                   <span className="tabular-nums">{money(item.cents)}{item.over > 0 && <span className="category-key__over"><Icon name="i-atencao" />passou do limite</span>}</span>
                 </li>)}
               </ul>
@@ -248,7 +252,7 @@ export default function Fechamento({ month }: { month: string }) {
       </div>}
       {(exceeded.length > 0 || future.cents > 0) && <section className="month-support" aria-label="Limites e parcelas">
         {exceeded.map((item) => <p key={item.category_id} data-cat={categorySlug(names.get(item.category_id) ?? "")}>
-          <b className="category-key__name"><Icon name={categoryIcon(categorySlug(names.get(item.category_id) ?? ""))} />{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}
+          <b className="category-key__name"><Icon name={nameIcon(names.get(item.category_id) ?? "")} />{names.get(item.category_id) ?? "Categoria"}</b><br />Passou <span className="tabular-nums">{money(item.exceeded_cents)}</span> do limite.</p>)}
         {future.cents > 0 && <p>Parcelas futuras <b className="tabular-nums">{money(future.cents)}</b><br />
           <span className="muted">Até {future.last!.slice(0, 4) === month.slice(0, 4) ? monthLabel(parseMonth(future.last!)!).name : monthLabel(parseMonth(future.last!)!).full}</span></p>}
       </section>}

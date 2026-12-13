@@ -9026,6 +9026,17 @@ export interface components {
             /** Saidas Cents */
             saidas_cents: number;
         };
+        /** YearCategoryDetail */
+        YearCategoryDetail: {
+            /** Category Id */
+            category_id: number | null;
+            /** Installment Months */
+            installment_months: string[];
+            /** Mostly Installments */
+            mostly_installments: boolean;
+            /** Places */
+            places: components["schemas"]["YearPlace"][];
+        };
         /** YearDay */
         YearDay: {
             /**
@@ -9067,6 +9078,21 @@ export interface components {
             /** Amount Cents */
             amount_cents: number;
         };
+        /** YearInstallments */
+        YearInstallments: {
+            /** Month */
+            month: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Rise Month */
+            rise_month: string | null;
+            /** Rise Cents */
+            rise_cents: number | null;
+            /** Drop Month */
+            drop_month: string | null;
+            /** Drop Cents */
+            drop_cents: number | null;
+        };
         /** YearMonth */
         YearMonth: {
             /** Month */
@@ -9082,6 +9108,11 @@ export interface components {
             saidas_cents: number | null;
             /** Sobra Cents */
             sobra_cents: number | null;
+            /**
+             * Spending
+             * @enum {string}
+             */
+            spending: "registrado" | "a_revisar" | "faltando";
             /** Pending Count */
             pending_count: number;
             /** Categories */
@@ -9098,6 +9129,15 @@ export interface components {
             description: string;
             /** Amount Cents */
             amount_cents: number;
+        };
+        /** YearPlace */
+        YearPlace: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+            /** Saidas Cents */
+            saidas_cents: number;
         };
         /** YearReviews */
         YearReviews: {
@@ -9125,6 +9165,9 @@ export interface components {
             months: components["schemas"]["YearMonth"][];
             /** Categories */
             categories: components["schemas"]["YearCategory"][];
+            /** Details */
+            details: components["schemas"]["YearCategoryDetail"][];
+            installments: components["schemas"]["YearInstallments"] | null;
             /** Previous Categories */
             previous_categories: components["schemas"]["YearCategory"][];
             /** Previous Months */

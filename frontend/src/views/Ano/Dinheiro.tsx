@@ -2,13 +2,14 @@
 // mês a mês, pelas mesmas categorias do Fechamento. Meses fechados vêm do snapshot da 1.9a.
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Icon as AppIcon, type IconName as AppIconName } from "../../app/Icons";
+import { Icon as AppIcon } from "../../app/Icons";
+import { categoryIcon } from "../../app/categoryIcons";
 import ActionLink from "../../components/ActionLink";
 import { money } from "../Dinheiro/model";
 import { useNarrow } from "../Hoje/shared";
 import { Icon } from "./icons";
 import {
-  areaLabels, capital, monthName, monthStateText, moneyRound, moneyStacks, type MoneyStacks, type YearCategory, type YearView,
+  areaLabels, capital, monthName, monthStateText, moneyRound, moneyStacks, NO_CATEGORY, type MoneyStacks, type YearCategory, type YearView,
 } from "./model";
 
 // Área do gráfico: 720 de largura útil, eixo à esquerda e os nomes das áreas à direita (rótulo direto).
@@ -130,15 +131,12 @@ export function Money({ view }: { view: YearView }) {
         <span className="ano-section-head__note">Saídas de {money(total)}</span>
       </div>
       <ul className="ano-chips">
-        {top.map((item, index) => {
-          const key = slug(item);
-          return (
-            <li key={item.category_id ?? "sem"} className="ano-chip" style={tone(item, index)}>
-              {key ? <AppIcon name={`categoria-${key}` as AppIconName} /> : <Icon name="circulo" />}
-              {item.name ?? "Sem categoria"} <b className="tabular-nums">{moneyRound(item.saidas_cents)}</b>
-            </li>
-          );
-        })}
+        {top.map((item, index) => (
+          <li key={item.category_id ?? "sem"} className="ano-chip" style={tone(item, index)}>
+            <AppIcon name={categoryIcon(item.name)} />
+            {item.name ?? NO_CATEGORY} <b className="tabular-nums">{moneyRound(item.saidas_cents)}</b>
+          </li>
+        ))}
         {rest.count > 0 && (
           <li className="ano-chip ano-chip--rest"><Icon name="circulo" />{rest.count === 1 ? "Outra 1" : `Outras ${rest.count}`} <b className="tabular-nums">{moneyRound(rest.saidas_cents)}</b></li>
         )}
@@ -181,7 +179,7 @@ export function MoneySupport({ view }: { view: YearView }) {
           <ul className="ano-changes">
             {changes.map(({ item, before, diff }) => (
               <li key={item.category_id ?? "sem"}>
-                <span className="ano-changes__name">{item.name ?? "Sem categoria"}</span>
+                <span className="ano-changes__name">{item.name ?? NO_CATEGORY}</span>
                 <span className="ano-changes__diff tabular-nums">{diff > 0 ? "+" : ""}{money(diff)}</span>
                 <span className="ano-changes__detail">{view.year} {money(item.saidas_cents)} · {last} {money(before)}</span>
               </li>
@@ -208,7 +206,7 @@ export function MoneyTable({ view }: { view: YearView }) {
               <thead><tr><th scope="col">Categoria</th><th scope="col" className="num">Saídas</th></tr></thead>
               <tbody>
                 {month.categories.map((item) => (
-                  <tr key={item.category_id ?? "sem"}><th scope="row">{item.name ?? "Sem categoria"}</th><td className="num">{money(item.saidas_cents)}</td></tr>
+                  <tr key={item.category_id ?? "sem"}><th scope="row">{item.name ?? NO_CATEGORY}</th><td className="num">{money(item.saidas_cents)}</td></tr>
                 ))}
                 <tr><th scope="row">Total</th><td className="num">{money(month.saidas_cents!)}</td></tr>
               </tbody>

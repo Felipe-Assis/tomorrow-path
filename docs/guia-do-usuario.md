@@ -730,8 +730,14 @@ O Ano (tecla `4`) é um almanaque com quatro visões na URL: **Meses**, **Dias**
 Ele usa só o que o app já tem, sem pedir dado novo.
 Livros e jogos aparecem como totais do ano, e viagem e agenda ainda não entram.
 
-- **Meses.** Cada mês até hoje, com a sobra, o céu da estação e os acontecimentos. Mês fechado vem da foto do
-  fechamento e não muda. Mês aberto é calculado na hora. Mês sem lançamento fica "sem dado", nunca zero.
+- **Meses.** Com o que foi o ano e quanto disso se repete. No alto, o terreno mostra o que saiu em cada mês, e a
+  linha tracejada, o que entrou; a bandeira traz quantas compras parceladas foram quitadas. Abaixo, as oito maiores
+  categorias, com uma marca por mês: mais grossa, gastou mais. "Todo mês", "8 de 11 meses" e "parcelas em 8 de 11 meses" aparecem a
+  partir de 3 meses com gastos. Abra uma linha para ver os valores, os lugares em que mais gastou e os lançamentos.
+  "A identificar" é o que ainda não tem categoria. "Como calculamos" lista as categorias de todo mês e explica as contas.
+- **Mês a mês**, na mesma aba, diz quanto sobrou ou faltou em cada mês e leva ao Mês. Mês fechado vem da foto do
+  fechamento e não muda; mês aberto é calculado na hora; mês sem lançamento fica "sem dado", nunca zero. Se o mês
+  tem entrada e nenhuma despesa, o bloco avisa que faltam os gastos (no mês em andamento, "Nenhum gasto ainda"), e ele não entra na sobra do ano.
 - **Dias.** Uma célula por dia, em camadas: Gastos, Feito, Hábitos e Tudo. Há também a tabela
   equivalente. O Ano ainda não lê os eventos do Google; a camada Agenda fica fora até haver esses dados.
 - **Dinheiro.** Categorias do ano, saídas por mês, o guardado de 2026 e o que mudou desde o ano anterior,

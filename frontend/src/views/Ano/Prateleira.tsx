@@ -34,12 +34,16 @@ export function Shelf({ view }: { view: YearView }) {
         {view.months.map((month) => {
           const events = view.events.filter((event) => event.month === month.month);
           const future = month.state === "futuro";
+          // Muitas compras quitadas no mesmo mês viram um ícone só, com a contagem.
+          const settled = events.filter((event) => event.kind === "ultima_parcela").length;
+          const shown = settled > 2 ? events.filter((event) => event.kind !== "ultima_parcela") : events;
           return (
             <li key={month.month} className={`ano-shelf__month${future ? " is-future" : ""}`}>
               <span className="ano-shelf__name">{monthName(month.month).slice(0, 3)}</span>
               <span className="ano-shelf__board" aria-hidden="true">
-                {events.map((event) => (
-                  <span key={`${event.kind}-${event.title}`} className={`ano-shelf__item ano-shelf__item--${event.kind}`} title={event.title}><Icon name={eventIcon(event)} /></span>
+                {settled > 2 && <span className="ano-shelf__item ano-shelf__item--many"><Icon name="parcela" />{settled}</span>}
+                {shown.map((event, index) => (
+                  <span key={`${event.kind}-${event.title}-${index}`} className={`ano-shelf__item ano-shelf__item--${event.kind}`} title={event.title}><Icon name={eventIcon(event)} /></span>
                 ))}
               </span>
               <span className="ano-shelf__count">{future ? "ainda não chegou" : shelfMonthLine(events)}</span>
@@ -89,6 +93,7 @@ export function ShelfCounts({ view }: { view: YearView }) {
   const counts = shelfCounts(view);
   const goals = view.events.filter((event) => event.kind === "meta_concluida");
   const parcels = view.events.filter((event) => event.kind === "ultima_parcela");
+  const parcelNote = parcels.length > 3 ? "uma a uma em Tudo em lista" : parcels.map((event) => `${event.title}, em ${monthName(event.month)}`).join(", ");
   const none = <span className="ano-fact__none">sem dado</span>;
   const from = (room: "reading" | "gaming", note: string) => [note, roomSource(view, room)].filter(Boolean).join(" · ");
   const items = [
@@ -96,7 +101,7 @@ export function ShelfCounts({ view }: { view: YearView }) {
     { icon: "jogo" as const, label: "Jogos zerados", value: counts.games ?? none, note: counts.games === null ? "o Gaming Room ainda não mandou o ano" : from("gaming", counts.playMinutes !== null ? `${formatMinutes(counts.playMinutes)} de jogo, pela sala` : "pelo Gaming Room") },
     { icon: "filme" as const, label: "Filmes vistos", value: counts.films, note: "pelas listas" },
     { icon: "bandeira" as const, label: "Metas concluídas", value: counts.goals, note: goals.map((event) => event.title).join(", ") || "nenhuma ainda" },
-    { icon: "parcela" as const, label: "Parcelas encerradas", value: counts.installments, note: parcels.map((event) => `${event.title}, em ${monthName(event.month)}`).join(", ") || "nenhuma ainda" },
+    { icon: "parcela" as const, label: "Parcelas encerradas", value: counts.installments, note: parcelNote || "nenhuma ainda" },
   ];
   return (
     <section className="ano-facts" aria-labelledby="ano-contagem">
@@ -127,8 +132,8 @@ export function ShelfList({ view }: { view: YearView }) {
             <caption>O que aconteceu em {view.year}</caption>
             <thead><tr><th scope="col">Mês</th><th scope="col">Tipo</th><th scope="col">O quê</th><th scope="col">Quando e de onde vem</th></tr></thead>
             <tbody>
-              {view.events.map((event) => (
-                <tr key={`${event.kind}-${event.title}-${event.month}`}>
+              {view.events.map((event, index) => (
+                <tr key={`${event.kind}-${event.title}-${event.month}-${index}`}>
                   <td>{monthName(event.month).slice(0, 3)}</td><td>{kindText(event)}</td><th scope="row">{event.title}</th><td>{whenText(event)}</td>
                 </tr>
               ))}
