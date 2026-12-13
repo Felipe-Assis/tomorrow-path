@@ -39691,9 +39691,22 @@
             "type": "boolean",
             "title": "Stopped"
           },
-          "ledger_month": {
-            "type": "string",
-            "title": "Ledger Month"
+          "month_ledgers": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Month Ledgers"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringSpendStore"
+            },
+            "type": "array",
+            "title": "Stores"
           }
         },
         "type": "object",
@@ -39709,7 +39722,8 @@
           "change_cents",
           "change_month",
           "stopped",
-          "ledger_month"
+          "month_ledgers",
+          "stores"
         ],
         "title": "RecurringSpendLine"
       },
@@ -39747,6 +39761,21 @@
               }
             ],
             "title": "Pending Month"
+          },
+          "refund_count": {
+            "type": "integer",
+            "title": "Refund Count"
+          },
+          "refund_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Month"
           }
         },
         "type": "object",
@@ -39755,9 +39784,29 @@
           "monthly_cents",
           "lines",
           "pending_count",
-          "pending_month"
+          "pending_month",
+          "refund_count",
+          "refund_month"
         ],
         "title": "RecurringSpendOut"
+      },
+      "RecurringSpendStore": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "total_cents"
+        ],
+        "title": "RecurringSpendStore"
       },
       "RecurringSuggestion": {
         "properties": {

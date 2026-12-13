@@ -1,15 +1,17 @@
 // Dinheiro › O que se repete: quanto custa por mês o que volta todo mês. Só leitura.
 import { useEffect } from "react";
-import { currentMonth, monthLabel, parseMonth } from "../../../app/month";
+import { Link } from "react-router-dom";
+import { currentMonth } from "../../../app/month";
 import { Icon, type IconName } from "../../../app/Icons";
 import ActionLink from "../../../components/ActionLink";
 import EmptyState from "../../../components/EmptyState";
 import PageHeader from "../../../components/PageHeader";
 import { categoryIcon, categorySlug } from "../../Mes/model";
+import { billName } from "../../Mes/Calendario/recurring";
 import { useRecurringSpend } from "../api";
 import { ledgerSearch, money, plural } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
-import { changeText, headline, ledgerLink, lineName, MAX_SHOWN, MIN_MONTHS, monthlySum, shortMonth, type RecurringSpend, type SpendLine } from "./model";
+import { changeText, headline, lastMonth, ledgerLink, lineName, MAX_SHOWN, MIN_MONTHS, monthlySum, shortMonth, type RecurringSpend, type SpendLine } from "./model";
 import "./Recorrentes.css";
 
 const groups: { key: SpendLine["group"]; title: string; note: string; icon: IconName }[] = [
@@ -29,6 +31,23 @@ function Trace({ values }: { values: number[] }) {
   </svg>;
 }
 
+/** Leva aos lançamentos do mês. No cartão a compra pode estar na fatura de outro mês, ou em duas. */
+function Month({ line, month, index }: { line: SpendLine; month: string; index: number }) {
+  const value = <><span className="repeat__month-name">{shortMonth(month)}</span><span className="tabular-nums">{money(line.month_cents[index])}</span></>;
+  const ledgers = line.month_ledgers[index];
+  if (line.month_cents[index] <= 0) return <li><span className="repeat__month">{value}</span></li>;
+  if (ledgers.length === 1) return <li>
+    <Link className="repeat__month" to={ledgerLink(line, ledgers[0])}>
+      <span className="visually-hidden">Lançamentos de </span>{value}<Icon name="i-chevron" />
+      {ledgers[0] !== month && <span className="repeat__ledger">lançado em {shortMonth(ledgers[0])}</span>}
+    </Link>
+  </li>;
+  return <li>
+    <span className="repeat__month">{value}</span>
+    <span className="repeat__ledgers"><span><span className="repeat__ledgers-word">lançado </span>em</span>{ledgers.map((ledger) => <Link key={ledger} to={ledgerLink(line, ledger)}><span className="visually-hidden">Lançamentos de </span>{shortMonth(ledger)}</Link>)}</span>
+  </li>;
+}
+
 function Line({ line, months }: { line: SpendLine; months: string[] }) {
   const change = changeText(line);
   const category = line.category_name ?? "Sem categoria";
@@ -44,7 +63,7 @@ function Line({ line, months }: { line: SpendLine; months: string[] }) {
         <Trace values={line.month_cents} />
         <span className="repeat__value">
           <span className="money-list__value">{money(line.monthly_cents)}<span className="visually-hidden"> por mês</span></span>
-          {line.stopped && <Pill tone="neutral" icon="i-info">Parou</Pill>}
+          {line.stopped && <><Pill tone="neutral" icon="i-info">Parou em {shortMonth(lastMonth(line, months))}</Pill><span className="money-note">fora da soma</span></>}
           {change && <span className={`repeat__change repeat__change--${line.change_cents! > 0 ? "up" : "down"}`}><Icon name="i-chevron" />{change}</span>}
         </span>
         <span className="repeat__open"><Icon name="i-chevron" /></span>
@@ -52,9 +71,14 @@ function Line({ line, months }: { line: SpendLine; months: string[] }) {
       <div className="repeat__detail">
         {line.group === "fixo" && <p className="money-note tabular-nums">{`Média ${money(line.average_cents)} por mês · total ${money(line.total_cents)}`}</p>}
         <ol className="repeat__months" aria-label={`${lineName(line)} por mês`}>
-          {months.map((month, index) => <li key={month}><span>{shortMonth(month)}</span><span className="tabular-nums">{money(line.month_cents[index])}</span></li>)}
+          {months.map((month, index) => <Month key={month} line={line} month={month} index={index} />)}
         </ol>
-        <ActionLink icon="i-dinheiro" to={ledgerLink(line)}>{`Ver lançamentos de ${monthLabel(parseMonth(line.ledger_month)!).name}`}</ActionLink>
+        {line.stores.length > 0 && <div>
+          <h3 className="repeat__stores-title">Maiores lojas, no total</h3>
+          <ol className="repeat__stores">
+            {line.stores.map((store) => <li key={store.name}><span>{billName(store.name)}</span><span className="tabular-nums">{money(store.total_cents)}</span></li>)}
+          </ol>
+        </div>}
       </div>
     </details>
   </li>;
@@ -70,23 +94,25 @@ function Groups({ data }: { data: RecurringSpend }) {
       const lines = data.lines.filter((line) => line.group === key);
       if (!lines.length) return null;
       const rest = lines.slice(MAX_SHOWN);
+      const restSum = monthlySum(rest);
+      const compared = key !== "fixo" && lines.some((line) => changeText(line));
       return <section key={key} aria-labelledby={`repeat-${key}`}>
         <div className="repeat-head">
           <h2 id={`repeat-${key}`}><Icon name={icon} />{title}</h2>
-          <span className="money-note repeat-head__note">{note}</span>
+          <span className="money-note repeat-head__note">{note}{compared && " · subiu ou caiu: 3 meses contra os 3 anteriores"}</span>
           <span className="repeat-head__value tabular-nums">{money(monthlySum(lines))} por mês</span>
         </div>
         <Lines lines={lines.slice(0, MAX_SHOWN)} months={data.months} />
         {/* O resumo fica no lugar ao abrir: o foco não se perde e o Tab segue para as linhas novas. */}
         {rest.length > 0 && <details className="money-fold repeat-more">
-          <summary><Icon name="i-chevron" />Ver mais {rest.length}<span className="repeat-more__value tabular-nums">{money(monthlySum(rest))} por mês</span></summary>
+          <summary><Icon name="i-chevron" /><span className="repeat-more__label">Ver mais {rest.length}</span><span className="repeat-more__value tabular-nums">{restSum ? `${money(restSum)} já na soma` : "fora da soma"}</span></summary>
           <Lines lines={rest} months={data.months} />
         </details>}
       </section>;
     })}
     <details className="money-fold">
       <summary><Icon name="i-chevron" />Como calculamos</summary>
-      <p className="money-note repeat-how">Valor fixo é a última cobrança, comparada com a anterior de valor diferente. Hábito e espalhado são a média por mês, e comparam os 3 últimos meses com os 3 anteriores. Vale a data da compra, sem parcelas, transferências nem IOF. Ficam de fora os meses incompletos e o gasto concentrado num mês só.</p>
+      <p className="money-note repeat-how">Valor fixo é a última cobrança, comparada com a anterior de valor diferente. Hábito e espalhado são a média por mês, e comparam os 3 últimos meses com os 3 anteriores. Vale a data da compra, sem parcelas, transferências nem IOF. A conta vai até o mês que todas as contas já têm importado. Ficam de fora os meses incompletos e o gasto concentrado num mês só.</p>
     </details>
   </>;
 }
@@ -111,9 +137,14 @@ export default function Recorrentes() {
     <div className="money">
       <MoneyNav />
       <LoadState queries={[query]} what="o que se repete" staleTitle="Dados desatualizados" />
-      {data && data.pending_month && <ActionLink icon="i-revisado" to={`/dinheiro/lancamentos?${ledgerSearch({ month: data.pending_month, state: "revisar", accountId: null, categoryId: null })}`}>
-        {`${plural(data.pending_count, "lançamento", "lançamentos")} para revisar`}
-      </ActionLink>}
+      {data && (data.pending_month || data.refund_month) && <div className="repeat-review">
+        {data.pending_month && <ActionLink icon="i-revisado" to={`/dinheiro/lancamentos?${ledgerSearch({ month: data.pending_month, state: "revisar", accountId: null, categoryId: null })}`}>
+          {`${plural(data.pending_count, "lançamento", "lançamentos")} para revisar`}
+        </ActionLink>}
+        {data.refund_month && <ActionLink icon="i-revisado" to={`/dinheiro/lancamentos?${ledgerSearch({ month: data.refund_month, state: "todos", accountId: null, categoryId: null })}`}>
+          {`${plural(data.refund_count, "estorno", "estornos")} sem categoria para revisar`}
+        </ActionLink>}
+      </div>}
       {data && (data.lines.length ? <Groups data={data} /> : <Nothing data={data} />)}
     </div>
   </>;

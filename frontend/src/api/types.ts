@@ -7272,8 +7272,10 @@ export interface components {
             change_month: string | null;
             /** Stopped */
             stopped: boolean;
-            /** Ledger Month */
-            ledger_month: string;
+            /** Month Ledgers */
+            month_ledgers: string[][];
+            /** Stores */
+            stores: components["schemas"]["RecurringSpendStore"][];
         };
         /** RecurringSpendOut */
         RecurringSpendOut: {
@@ -7287,6 +7289,17 @@ export interface components {
             pending_count: number;
             /** Pending Month */
             pending_month: string | null;
+            /** Refund Count */
+            refund_count: number;
+            /** Refund Month */
+            refund_month: string | null;
+        };
+        /** RecurringSpendStore */
+        RecurringSpendStore: {
+            /** Name */
+            name: string;
+            /** Total Cents */
+            total_cents: number;
         };
         /** RecurringSuggestion */
         RecurringSuggestion: {

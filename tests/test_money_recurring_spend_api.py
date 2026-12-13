@@ -21,6 +21,8 @@ def test_empty_database(client):
         "lines": [],
         "pending_count": 0,
         "pending_month": None,
+        "refund_count": 0,
+        "refund_month": None,
     }
 
 
@@ -77,7 +79,73 @@ def test_only_reviewed_spending_enters_by_purchase_date(client, db_path, monkeyp
             "change_cents": None,
             "change_month": None,
             "stopped": False,
-            "ledger_month": "2026-11",
+            "month_ledgers": [["2026-09"], ["2026-09"], [], ["2026-11"]],
+            "stores": [],
         }
     ]
     assert body["monthly_cents"] == 4745
+
+
+def seeded(db_path, monkeypatch):
+    monkeypatch.setattr("app.services.rituals.calendar.today", lambda: date(2026, 11, 9))
+    con = get_conn(db_path)
+    con.executescript(ACCOUNTS)
+    return con
+
+
+def test_duplicate_charge_given_back_keeps_the_fixed_value(client, db_path, monkeypatch):
+    with closing(seeded(db_path, monkeypatch)) as con:
+        months(con, ["2026-06-10", "2026-07-10", "2026-08-10", "2026-09-10", "2026-10-10"])
+        copy = add(con, "2026-09-11")
+        add(con, "2026-09-15", 3990, desc="Crédito", kind="estorno", reversal_of_id=copy)
+        add(con, "2026-11-02", desc="Ponta")
+        con.commit()
+    [line] = client.get(URL).json()["lines"]
+    assert (line["group"], line["month_cents"]) == ("fixo", [3990] * 4)
+
+
+def test_window_ends_where_the_statements_end(client, db_path, monkeypatch):
+    with closing(seeded(db_path, monkeypatch)) as con:
+        months(con, [f"2026-{month:02d}-10" for month in range(1, 8)], account=2)
+        # Só uma transferência em agosto: o cartão tem movimento, mesmo sem gasto.
+        add(con, "2026-08-04", 100, desc="Pagamento", account=2, kind="transferencia")
+        add(con, "2026-10-01", desc="Anulado", account=2, voided_at="2026-10-20T00:00:00Z")
+        # Conta em dólar não tem gasto nesta tela e não segura a janela.
+        add(con, "2026-07-01", desc="Dólar", account=3)
+        add(con, "2026-11-03", -800, desc="Café")
+        con.commit()
+    body = client.get(URL).json()
+    assert body["months"][-1] == "2026-07"
+    assert [line["stopped"] for line in body["lines"]] == [False]
+
+
+def test_old_pending_counts_until_the_window_is_full(client, db_path, monkeypatch):
+    with closing(seeded(db_path, monkeypatch)) as con:
+        add(con, "2025-12-10", review_state="pendente")
+        add(con, "2026-02-10", desc="Ponta")
+        add(con, "2026-11-02", desc="Ponta")
+        con.commit()
+        # Revisar a pendência antiga ainda pode abrir meses na janela.
+        assert client.get(URL).json()["pending_month"] == "2025-12"
+        add(con, "2025-01-10", desc="Ponta")
+        con.commit()
+        add(con, "2025-10-10", review_state="pendente")
+        con.commit()
+    body = client.get(URL).json()
+    assert len(body["months"]) == 12
+    assert (body["pending_count"], body["pending_month"]) == (1, "2025-12")
+
+
+def test_ambiguous_refund_is_counted_for_review(client, db_path, monkeypatch):
+    with closing(seeded(db_path, monkeypatch)) as con:
+        days = ["2026-07-10", "2026-08-10", "2026-09-10", "2026-10-10"]
+        for name in ("Streaming", "Lazer"):
+            own = category(con, name)
+            for day in days:
+                add(con, day, category_id=own, content_key=name + day)
+        add(con, "2026-09-20", 500, desc="Estorno Netflix", kind="estorno")
+        add(con, "2026-11-02", desc="Ponta")
+        con.commit()
+    body = client.get(URL).json()
+    assert (body["refund_count"], body["refund_month"]) == (1, "2026-09")
+    assert [line["total_cents"] for line in body["lines"]] == [11970, 11970]

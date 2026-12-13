@@ -34,6 +34,9 @@ export function changeText(line: SpendLine): string | null {
   return `${line.change_cents > 0 ? "subiu" : "caiu"} ${money(Math.abs(line.change_cents))}${line.change_month ? ` em ${shortMonth(line.change_month)}` : ""}`;
 }
 
-/** O filtro de Lançamentos é por mês e categoria; a loja não tem filtro. */
-export const ledgerLink = (line: SpendLine) =>
-  `/dinheiro/lancamentos?${ledgerSearch({ month: line.ledger_month, state: "revisados", accountId: null, categoryId: line.category_id })}`;
+/** Último mês com gasto, para quem parou. */
+export const lastMonth = (line: SpendLine, months: string[]) => months.filter((_, index) => line.month_cents[index] > 0).at(-1)!;
+
+/** O filtro de Lançamentos é por mês (no cartão, o da fatura) e categoria; a loja não tem filtro. */
+export const ledgerLink = (line: SpendLine, month: string) =>
+  `/dinheiro/lancamentos?${ledgerSearch({ month, state: "revisados", accountId: null, categoryId: line.category_id })}`;

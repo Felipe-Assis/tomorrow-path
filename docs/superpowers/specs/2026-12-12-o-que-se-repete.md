@@ -21,15 +21,23 @@ Rota `/dinheiro/recorrentes`, nome "O que se repete", dentro de Dinheiro. Só le
 - Entram despesas e estornos revisados, em reais, não anulados. Ficam fora parcelas, transferências
   e IOF, ligado a uma compra ou com a descrição começando por IOF. A tela diz quantos lançamentos ainda faltam revisar.
 - O mês é o da **data da compra** (`posted_on`), porque uma fatura pode cobrir quase dois meses.
-- Janela: até 12 meses completos. O mês da compra mais recente e o mês atual não contam, por
-  estarem incompletos; o primeiro mês com dados também não. Mês sem gasto no meio conta como zero.
+- Janela: até 12 meses completos. Ela termina no menor entre os últimos meses com movimento das
+  contas que têm gasto: mês sem importação não é mês sem gasto. Vale qualquer movimento não anulado,
+  e a conta parada há mais de 3 meses em relação à mais recente não segura o fim. Esse último mês, o
+  atual e o primeiro com dados não contam, por estarem incompletos. Mês sem gasto no meio vale zero.
 - Estabelecimento: descrição sem prefixo de intermediador (`DL *`, `MP *`, `EBN *`, `IFD*`...) e
   agrupada pela primeira palavra distintiva dentro da mesma categoria. Palavras genéricas
-  (super, supermercado, drogaria, padaria, loja...) não agrupam sozinhas. Quando a descrição começa
-  por PIX, a chave é o nome inteiro, para não juntar pessoas com o mesmo primeiro nome.
+  (super, supermercado, drogaria, padaria, loja...) não agrupam sozinhas. No Pix, inclusive
+  "Transferência por Pix", a chave é o nome inteiro, para não juntar pessoas com o mesmo primeiro nome.
+- O meio de pagamento no começo da descrição ("PAGTO BOLETO", "DEB AUTOM", "Débito automático:",
+  "Pagamento efetuado:", "Compra no débito:"...) não identifica a loja e sai do nome. Se só houver o
+  meio de pagamento, o gasto vai para a sobra da categoria.
+- Estorno ligado desconta da própria cobrança antes da contagem: cobrança duplicada e devolvida não
+  existe para o cálculo. Estorno sem ligação e sem categoria desconta da única loja com aquele nome;
+  se houver mais de uma, ou nenhum nome, fica fora e a tela o conta como "para revisar".
 - Três grupos, e um gasto aparece em um só:
-  1. **Valor fixo:** em 3 meses ou mais, uma cobrança por mês, e as 3 últimas variam até 15% e caem
-     em meses seguidos. A série inteira pode pular um mês só (troca de ciclo). Fora disso, é hábito.
+  1. **Valor fixo:** em 3 meses ou mais, uma cobrança por mês, e as 3 últimas variam até 15%. A série
+     inteira pode pular um mês só, em qualquer posição (troca de ciclo). Fora disso, é hábito.
   2. **Hábito:** o estabelecimento aparece em 3 meses ou mais, com valor ou frequência variável.
   3. **Espalhado:** o que sobrou de uma categoria presente em pelo menos metade dos meses da janela
      (ex.: várias cobranças de software). A linha é a categoria.
@@ -41,8 +49,10 @@ Rota `/dinheiro/recorrentes`, nome "O que se repete", dentro de Dinheiro. Só le
 - Cada linha traz média mensal (total da janela dividido pelos meses da janela), total da janela,
   valores por mês e a diferença entre a média dos 3 últimos meses e a dos 3 anteriores. Com menos
   de 6 meses completos, a diferença é nula e a tela não a mostra.
-- Gasto fixo que não aparece nos 2 últimos meses completos vem marcado como parado, sem somar no
-  "por mês" do topo.
+- Valor fixo ausente nos 2 últimos meses completos, ou hábito ausente nos 3 últimos, vem marcado como
+  parado, sem somar no grupo nem no topo.
+- Pendências anteriores à janela só saem da contagem quando ela já tem 12 meses; antes disso,
+  revisá-las pode abrir meses.
 
 ### Tela
 
@@ -50,9 +60,14 @@ Rota `/dinheiro/recorrentes`, nome "O que se repete", dentro de Dinheiro. Só le
 - Topo: quanto se repete por mês. Depois os três grupos, do maior para o menor, com média mensal,
   total, um traço pequeno por mês e "subiu" ou "caiu" em texto, nunca só pela cor. No valor fixo, a
   linha mostra a última cobrança; a média e o total ficam no detalhe.
-- Cada grupo mostra as 5 maiores e "Ver mais N", com a soma das ocultas. Abre por teclado e mantém o
-  foco. A soma do grupo e a manchete contam todas.
-- Abrir uma linha mostra os meses e leva aos lançamentos, se o filtro existente permitir.
+- Cada grupo mostra as 5 maiores e "Ver mais N", com a soma das ocultas, dita "já na soma".
+  Abre por teclado e mantém o foco. A soma do grupo e a manchete contam todas.
+- O que parou diz o último mês com gasto e que está fora da soma ("Parou em jun/26 · fora da soma").
+- O cabeçalho de hábito e de espalhado diz a base de "subiu" e "caiu": 3 meses contra os 3 anteriores.
+- Abrir uma linha mostra os meses. Cada mês com gasto leva aos lançamentos daquele mês e categoria.
+  Lançamentos filtra pelo mês da fatura: quando ele difere do mês da compra, a tela diz qual é, e a
+  compra dividida em duas faturas tem um link para cada.
+- O espalhado aberto mostra as maiores lojas, até 5, com o total de cada uma.
 - Estados: carregando, erro com nova tentativa, vazio e poucos meses de dados.
 - Funciona em 390 px, por teclado, e nos temas claro e escuro.
 

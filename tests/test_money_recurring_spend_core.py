@@ -93,14 +93,38 @@ def test_pix_groups_by_the_whole_name(description):
     assert merchant_key(description) != merchant_key("MARIA LUA BOLOS")
 
 
+@pytest.mark.parametrize(
+    "method",
+    ["PAGTO BOLETO", "PAGAMENTO EFETUADO", "COMPRA NO DEBITO", "DEB AUTOM", "Débito automático:"]
+    + ["Pagamento efetuado:", "Pagamento de Título:", "Compra no débito:", "Pix enviado:"]
+    + ["Transferência por Pix", "PAGTO BOLETO 0042"],
+)
+def test_payment_method_is_not_a_store(method):
+    assert merchant_key(method) is None
+    assert merchant_key(f"{method} Luz Serena") != merchant_key(f"{method} Agua Clara")
+    [line] = lines(monthly(range(2, 12), 30, f"{method} Luz Serena"))
+    assert (line.group, line.name.removeprefix("PIX ")) == (SpendGroup.fixed, "LUZ SERENA")
+
+
+def test_spending_without_a_store_goes_to_the_category():
+    [line] = lines(monthly(range(2, 12), 30, "PAGTO BOLETO"))
+    assert (line.group, line.name) == (SpendGroup.spread, None)
+
+
+def test_store_is_the_same_whatever_the_payment_method():
+    for method in ("Débito automático: ", "Compra no débito: MP *", "PAGTO BOLETO "):
+        assert merchant_key(f"{method}Acmeflix") == "ACMEFLIX"
+    assert merchant_key("Transferência por Pix Maria Lua") == merchant_key("PIX MARIA LUA")
+
+
 def test_super_is_a_generic_word():
     assert merchant_key("SUPER ALFA") == merchant_key("SUPERMERCADO ALFA") == "ALFA"
 
 
 def test_empty_month_in_the_middle_counts_as_zero():
-    [line] = lines(monthly([8, 9, 11], 40))
+    [line] = lines(monthly([7, 9, 11], 40))
     assert line.group == SpendGroup.habit
-    assert line.month_cents == [0] * 6 + [4000, 4000, 0, 4000]
+    assert line.month_cents == [0] * 5 + [4000, 0, 4000, 0, 4000]
     assert line.monthly_cents == 1200  # R$ 120 em 10 meses
 
 
@@ -121,10 +145,12 @@ def test_fixed_value_may_vary_up_to_15_percent(values, group):
     [
         ([3, 4, 5, 7, 8, 9], SpendGroup.fixed),  # um mês pulado na série: troca de ciclo
         ([2, 4, 6, 7, 8], SpendGroup.habit),  # dois meses pulados
-        ([5, 6, 7, 9, 10], SpendGroup.habit),  # o pulo está entre as 3 últimas
+        ([5, 6, 7, 9, 10], SpendGroup.fixed),  # o pulo pode estar entre as 3 últimas
+        ([8, 9, 11], SpendGroup.fixed),
+        ([5, 7, 8, 10, 11], SpendGroup.habit),
     ],
 )
-def test_fixed_value_needs_consecutive_months(charged, group):
+def test_fixed_value_may_skip_one_month(charged, group):
     assert [line.group for line in lines(monthly(charged, 40))] == [group]
 
 
@@ -155,6 +181,39 @@ def test_fixed_value_missing_in_the_last_two_months_has_stopped():
         ("ACMEFLIX", True),
     ]
     assert result.monthly_cents == 2000
+
+
+def test_habit_missing_in_the_last_three_months_has_stopped():
+    entries = [*monthly(range(2, 9), 30), *monthly(range(2, 9), 20, day="20")]
+    result = recurring_spend([*edges(), *entries], TODAY)
+    assert [(line.group, line.stopped) for line in result.lines] == [(SpendGroup.habit, True)]
+    assert result.monthly_cents == 0
+    assert [line.stopped for line in lines([*entries, spend("2026-09-10", 30)])] == [False]
+
+
+def test_month_not_imported_yet_is_not_a_month_without_spending():
+    entries = [spend("2026-01-05", 1, "PONTA", None), *monthly(range(2, 10), 40)]
+    entries.append(spend("2026-12-03", 8, "CAFE", None))
+    cases = (
+        (date(2026, 9, 20), "2026-08", False),  # o cartão foi importado só até setembro
+        (date(2026, 8, 20), "2026-11", True),  # parada há mais de 3 meses, a conta não segura o fim
+    )
+    for card, last, stopped in cases:
+        result = recurring_spend(entries, TODAY, [card, date(2026, 12, 3)])
+        assert (result.months[-1], result.lines[0].stopped) == (last, stopped)
+
+
+def test_refund_without_category_follows_its_only_store():
+    refund = spend("2026-10-12", -15, "ESTORNO ACMEFLIX", None)
+    entries = monthly([8, 9, 10, 11], 40)
+    result = recurring_spend([*edges(), *entries, refund], TODAY)
+    assert result.lines[0].month_cents[-4:] == [4000, 4000, 2500, 4000]
+    assert result.loose_refunds == []
+    # Com a loja em duas categorias, não dá para saber de qual descontar.
+    entries += monthly([8, 9, 10, 11], 70, category=MARKET)
+    result = recurring_spend([*edges(), *entries, refund], TODAY)
+    assert [line.total_cents for line in result.lines] == [28000, 16000]
+    assert result.loose_refunds == ["2026-10"]
 
 
 def test_fixed_value_is_the_last_charge_and_changes_against_the_previous_value():
@@ -232,6 +291,21 @@ def test_less_than_three_complete_months_has_no_line():
     assert recurring_spend([], TODAY).months == []
 
 
-def test_line_points_to_the_statement_month_of_its_last_purchase():
-    last = SpendEntry(date(2026, 11, 28), 4000, "ACMEFLIX", SOFTWARE, "2026-12")
-    assert lines([*monthly([9, 10], 40), last])[0].ledger_month == "2026-12"
+def test_spread_shows_its_five_biggest_stores():
+    names = ["ALFA", "BETA", "GAMA", "DELTA", "OMEGA", "SIGMA"]
+    entries = [spend(f"2026-{i + 2:02d}-10", 50 + i, f"LOJA {n}") for i, n in enumerate(names)]
+    [line] = lines([*entries, spend("2026-11-10", 20, "LOJA ALFA")])
+    assert [(store.name, store.total_cents) for store in line.stores] == [
+        ("LOJA ALFA", 7000),
+        ("LOJA SIGMA", 5500),
+        ("LOJA OMEGA", 5400),
+        ("LOJA DELTA", 5300),
+        ("LOJA GAMA", 5200),
+    ]
+    assert lines(monthly([9, 10, 11], 40))[0].stores == []
+
+
+def test_each_month_points_to_the_statements_of_its_purchases():
+    late = SpendEntry(date(2026, 11, 28), 4000, "ACMEFLIX", SOFTWARE, "2026-12")
+    [line] = lines([*monthly([9, 10, 11], 40), late])
+    assert line.month_ledgers[-4:] == [[], ["2026-09"], ["2026-10"], ["2026-11", "2026-12"]]

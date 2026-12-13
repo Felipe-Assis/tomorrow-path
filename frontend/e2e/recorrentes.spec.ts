@@ -14,7 +14,7 @@ const line = (group: Line["group"], name: string | null, category_name: string |
   const total_cents = month_cents.reduce((sum, value) => sum + value, 0);
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / 3;
   return {
-    group, name, category_id: category_name ? category_name.length : null, category_name, total_cents, month_cents, stopped: false, ledger_month: "2026-11",
+    group, name, category_id: category_name ? category_name.length : null, category_name, total_cents, month_cents, stopped: false, month_ledgers: month_cents.map((value, index) => (value > 0 ? [months.slice(-month_cents.length)[index]] : [])), stores: [],
     monthly_cents: group === "fixo" ? month_cents.filter((value) => value > 0).at(-1)! : Math.round(total_cents / month_cents.length),
     average_cents: Math.round(total_cents / month_cents.length), change_month: null,
     change_cents: group === "fixo" || month_cents.length < 6 ? null : Math.round(mean(month_cents.slice(-3)) - mean(month_cents.slice(-6, -3))), ...extra,
@@ -25,17 +25,22 @@ const lines = [
   line("fixo", "ACADEMIA CORPO LEVE", "Saúde", year(12990)),
   line("fixo", "FIBRAVELOZ", "Moradia", [...year(9990).slice(3), 10990, 10990, 10990], { change_cents: 1000, change_month: "2026-09" }),
   line("fixo", "ACMEFLIX", "Assinaturas", [...Array(7).fill(0), ...Array(5).fill(3990)]),
-  line("fixo", "REVISTA LUAR", "Assinaturas", [...Array(8).fill(2490), 0, 0, 0, 0], { stopped: true, ledger_month: "2026-07" }),
-  line("habito", "SUPERMERCADO BOM VIZINHO", "Mercado", [61240, 58810, 70200, 64480, 59930, 72110, 66050, 63500, 71020, 68840, 74910, 79230]),
+  line("fixo", "REVISTA LUAR", "Assinaturas", [...Array(8).fill(2490), 0, 0, 0, 0], { stopped: true }),
+  line("habito", "SUPERMERCADO BOM VIZINHO", "Mercado", [61240, 58810, 70200, 64480, 59930, 72110, 66050, 63500, 71020, 68840, 74910, 79230], {
+    // Compras do cartão: agosto só na fatura seguinte, outubro em duas faturas.
+    month_ledgers: months.map((month) => (month === "2026-08" ? ["2026-09"] : month === "2026-10" ? ["2026-10", "2026-11"] : [month])),
+  }),
   line("habito", "PADARIA DO PORTO", "Restaurantes", [8200, 9100, 0, 7600, 8800, 12100, 9400, 10200, 9900, 7100, 6400, 5200]),
   line("habito", "TAXI JA", null, [0, 2300, 4100, 0, 1800, 2600, 0, 3900, 2100, 0, 2400, 3100]),
   ...["FARMACIA SERENA", "LIVRARIA FAROL", "FLORICULTURA IPE", "CINE AURORA"].map((name, index) => line("habito", name, "Lazer", year(1900 - index * 300).map((value, month) => value + (month % 3) * 200))),
-  line("espalhado", null, "Software e nuvem", [4900, 0, 12900, 3500, 0, 8900, 2900, 0, 14900, 5900, 9900, 7900]),
+  line("espalhado", null, "Software e nuvem", [4900, 0, 12900, 3500, 0, 8900, 2900, 0, 14900, 5900, 9900, 7900], {
+    stores: [["NUVEM CLARA", 24900], ["EDITOR LUMEN", 17900], ["BACKUP SERENO", 9900], ["FONTES AURORA", 7900], ["PAGTO BOLETO", 5900]].map(([name, total_cents]) => ({ name: String(name), total_cents: Number(total_cents) })),
+  }),
 ];
 const full: S["RecurringSpendOut"] = {
-  months, lines, monthly_cents: lines.reduce((sum, item) => sum + (item.stopped ? 0 : item.monthly_cents), 0), pending_count: 7, pending_month: "2026-11",
+  months, lines, monthly_cents: lines.reduce((sum, item) => sum + (item.stopped ? 0 : item.monthly_cents), 0), pending_count: 7, pending_month: "2026-11", refund_count: 1, refund_month: "2026-09",
 };
-const empty = { months, lines: [], monthly_cents: 0, pending_count: 0, pending_month: null };
+const empty = { months, lines: [], monthly_cents: 0, pending_count: 0, pending_month: null, refund_count: 0, refund_month: null };
 
 async function open(page: Page, body: S["RecurringSpendOut"]) {
   await page.route("**/api/money/recurring-spend", (route) => route.fulfill({ json: body }));
@@ -57,7 +62,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("link", { name: "7 lançamentos para revisar" })).toHaveAttribute("href", "/dinheiro/lancamentos?mes=2026-11&estado=revisar");
     const fixed = page.getByRole("region", { name: "Valor fixo" });
     await expect(fixed.locator("details").last()).toContainText("Revista Luar");
-    await expect(fixed.locator("details").last()).toContainText("Parou");
+    await expect(fixed.locator("details").last()).toContainText("Parou em jul/26fora da soma");
+    await expect(page.getByRole("link", { name: "1 estorno sem categoria para revisar" })).toHaveAttribute("href", "/dinheiro/lancamentos?mes=2026-09");
     const market = page.getByRole("region", { name: "Hábito" }).locator("details").first();
     await expect(market).toContainText("subiu");
     await expect(fixed.locator("details").nth(1)).toContainText("subiu R$\u00a010,00 em set/26");
@@ -67,15 +73,20 @@ for (const theme of ["light", "dark"] as const) {
     await market.locator("summary").focus();
     await page.keyboard.press("Enter");
     await expect(market.getByRole("listitem")).toHaveCount(12);
-    await expect(market.getByRole("listitem").last()).toHaveText("nov/26R$ 792,30");
     await page.keyboard.press("Tab");
-    await expect(market.getByRole("link", { name: "Ver lançamentos de novembro" })).toBeFocused();
+    await expect(market.getByRole("link", { name: "Lançamentos de dez/25" })).toBeFocused();
+    await expect(market.getByRole("link", { name: "lançado em set/26" })).toHaveAttribute("href", /mes=2026-09&/);
+    await expect(market.getByRole("listitem").nth(10).getByRole("link")).toHaveText(["Lançamentos de out/26", "Lançamentos de nov/26"]);
+    const spread = page.getByRole("region", { name: "Espalhado" }).locator("details");
+    await spread.locator("summary").click();
+    await expect(spread.locator(".repeat__stores li")).toHaveCount(5);
+    await expect(spread.getByRole("link")).toHaveCount(9); // mês sem gasto não tem link
     await page.screenshot({ path: info.outputPath("linha-aberta.png"), fullPage: true });
 
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     for (const target of await page.locator("main summary:visible, main a:visible").all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(info.project.name === "celular" ? 44 : 24);
-    await page.keyboard.press("Enter");
+    await market.getByRole("listitem").last().getByRole("link").press("Enter");
     await expect(page).toHaveURL(/\/dinheiro\/lancamentos\?mes=2026-11&estado=revisados&categoria=\d+$/);
   });
 }
@@ -85,7 +96,7 @@ test("grupo longo mostra 5 linhas e abre as outras pelo teclado, sem perder o fo
   const habit = page.getByRole("region", { name: "Hábito" });
   const more = habit.locator("summary", { hasText: "Ver mais" });
   const hidden = lines.filter((item) => item.group === "habito").slice(5);
-  await expect(more).toHaveText(`Ver mais 2${money(hidden.reduce((sum, item) => sum + item.monthly_cents, 0))} por mês`);
+  await expect(more).toHaveText(`Ver mais 2${money(hidden.reduce((sum, item) => sum + item.monthly_cents, 0))} já na soma`);
   await expect(habit.locator(".repeat:visible")).toHaveCount(5);
   await more.focus();
   await page.keyboard.press("Enter");
@@ -98,7 +109,7 @@ test("grupo longo mostra 5 linhas e abre as outras pelo teclado, sem perder o fo
 
 test("poucos meses: linhas sem comparação e, antes de 3 meses, o que falta", async ({ page }, info) => {
   const few = [line("fixo", "ACMEFLIX", "Assinaturas", [3990, 3990, 3990, 3990])];
-  await open(page, { months: months.slice(-4), lines: few, monthly_cents: 3990, pending_count: 0, pending_month: null });
+  await open(page, { months: months.slice(-4), lines: few, monthly_cents: 3990, pending_count: 0, pending_month: null, refund_count: 0, refund_month: null });
   await expect(heading(page)).toHaveText("R$ 40 se repetem por mês.");
   await expect(page.locator("summary").getByText(/subiu|caiu/)).toHaveCount(0);
   await open(page, { ...empty, months: months.slice(-2), pending_count: 1, pending_month: "2026-10" });

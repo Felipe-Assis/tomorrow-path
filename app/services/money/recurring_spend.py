@@ -6,9 +6,9 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from core.money.recurring_spend import SpendEntry, SpendGroup, recurring_spend
+from core.money.recurring_spend import MAX_MONTHS, SpendEntry, SpendGroup, recurring_spend
 
-# O estorno ligado segue a compra: mesma data, descrição e categoria, e sai junto com ela.
+# O estorno ligado segue a compra e sai junto com ela.
 # Sem o filtro de revisão, que separa o que entra no cálculo do que a tela pede para revisar.
 _ELIGIBLE = (
     " FROM [transaction] t JOIN account a ON a.id = t.account_id"
@@ -20,6 +20,11 @@ _ELIGIBLE = (
     " AND COALESCE(p.description_normalized, t.description_normalized) || ' '"
     " NOT GLOB 'IOF[^A-Z0-9]*'"
 )
+
+
+class RecurringSpendStore(BaseModel):
+    name: str
+    total_cents: int
 
 
 class RecurringSpendLine(BaseModel):
@@ -34,7 +39,9 @@ class RecurringSpendLine(BaseModel):
     change_cents: int | None
     change_month: str | None
     stopped: bool
-    ledger_month: str
+    # Meses de Lançamentos com as compras de cada mês: no cartão, o mês é o da fatura.
+    month_ledgers: list[list[str]]
+    stores: list[RecurringSpendStore]
 
 
 class RecurringSpendOut(BaseModel):
@@ -44,47 +51,60 @@ class RecurringSpendOut(BaseModel):
     pending_count: int
     # Mês de Lançamentos com o item mais antigo para revisar.
     pending_month: str | None
+    # Estornos revisados, sem categoria, que podem ser de mais de uma linha.
+    refund_count: int
+    refund_month: str | None
 
 
 def overview(con: sqlite3.Connection, today: date) -> RecurringSpendOut:
     rows = con.execute(
-        "SELECT COALESCE(p.posted_on, t.posted_on) AS purchased_on, t.amount_cents,"
-        " COALESCE(p.description_normalized, t.description_normalized) AS description,"
-        " CASE WHEN p.id IS NULL THEN t.category_id ELSE p.category_id END AS category_id,"
-        f" t.competence_month{_ELIGIBLE}"
-        " AND t.review_state = 'revisado' AND COALESCE(p.review_state, 'revisado') = 'revisado'"
-        " ORDER BY t.posted_on, t.id"
+        "SELECT t.account_id, t.posted_on, t.description_normalized, t.category_id,"
+        # O estorno ligado desconta da própria cobrança, que some quando foi toda devolvida.
+        " t.amount_cents + COALESCE((SELECT SUM(r.amount_cents) FROM [transaction] r"
+        " WHERE r.reversal_of_id = t.id AND r.voided_at IS NULL AND r.review_state = 'revisado'"
+        f" ), 0) AS amount_cents, t.competence_month{_ELIGIBLE}"
+        " AND t.review_state = 'revisado' AND t.reversal_of_id IS NULL ORDER BY t.posted_on, t.id"
+    ).fetchall()
+    last_movements = dict(
+        con.execute(
+            "SELECT account_id, MAX(posted_on) FROM [transaction] WHERE voided_at IS NULL"
+            " GROUP BY account_id"
+        ).fetchall()
     )
+    accounts = {row["account_id"] for row in rows if row["amount_cents"] < 0}
     result = recurring_spend(
         [
             SpendEntry(
-                purchased_on=date.fromisoformat(row["purchased_on"]),
+                purchased_on=date.fromisoformat(row["posted_on"]),
                 cents=-row["amount_cents"],
-                description=row["description"],
+                description=row["description_normalized"],
                 category_id=row["category_id"],
                 ledger_month=row["competence_month"],
             )
             for row in rows
         ],
         today,
+        [date.fromisoformat(last_movements[account]) for account in accounts],
     )
-    # Pendência anterior à janela não muda a conta; sem janela, qualquer uma pode abri-la.
+    # Com a janela cheia, pendência anterior não muda a conta; antes disso, pode abrir meses.
+    full = len(result.months) == MAX_MONTHS
     pending_count, pending_month = con.execute(
         f"SELECT COUNT(*), MIN(t.competence_month){_ELIGIBLE}"
         " AND t.review_state = 'pendente' AND t.posted_on >= ?",
-        (f"{result.months[0]}-01" if result.months else "",),
+        (f"{result.months[0]}-01" if full else "",),
     ).fetchone()
     names = dict(con.execute("SELECT id, name FROM category").fetchall())
     return RecurringSpendOut(
         months=result.months,
         monthly_cents=result.monthly_cents,
         lines=[
-            RecurringSpendLine(
-                **asdict(line),
-                category_name=None if line.category_id is None else names[line.category_id],
+            RecurringSpendLine.model_validate(
+                {**asdict(line), "category_name": names.get(line.category_id)}
             )
             for line in result.lines
         ],
         pending_count=pending_count,
         pending_month=pending_month,
+        refund_count=len(result.loose_refunds),
+        refund_month=min(result.loose_refunds, default=None),
     )
