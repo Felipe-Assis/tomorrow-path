@@ -17,23 +17,36 @@ export const useBatches = () => useQuery({ queryKey: ["imports"], queryFn: () =>
 
 const localDate = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
-function UndoSheet({ batch, plan, onDone, onClose }: { batch: Batch; plan: UndoPreview; onDone: () => Promise<void>; onClose: () => void }) {
+function UndoSheet({ batch, plan, onDone, onClose }: { batch: Batch; plan: UndoPreview; onDone: (text: string) => Promise<void>; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const busyRef = useRef(false);
+  const linked = plan.transfers ?? [];
+  const released = plan.released_payment_count ?? 0;
   const reasons = [
     plan.edited_count ? `${plural(plan.edited_count, "lançamento foi revisado ou editado", "lançamentos foram revisados ou editados")} depois da importação` : "",
     plan.dependent_count ? plural(plan.dependent_count, "vínculo depende dela", "vínculos dependem dela") : "",
     plan.closed_months.length ? `${plural(plan.closed_months.length, "mês está fechado", "meses estão fechados")} (${plan.closed_months.join(", ")})` : "",
+    plan.undo_first ? `o arquivo ${plan.undo_first.display_name}, importado em ${new Date(plan.undo_first.committed_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}, também traz um Pix devolvido daqui e precisa ser desfeito antes` : "",
   ].filter(Boolean);
   async function undo(close: () => void) {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError("");
     try {
       await postJson(`/api/imports/${batch.id}/undo`, { expected_revision: batch.revision });
-      await onDone();
+      await onDone("Importação desfeita.");
       close();
     } catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível desfazer a importação. Tente de novo."); }
+    finally { busyRef.current = false; setBusy(false); }
+  }
+  async function undoTransfers(close: () => void) {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError("");
+    try {
+      await postJson("/api/money/transfers/undo", { transfers: linked });
+      await onDone(`${plural(linked.length, "transferência desfeita", "transferências desfeitas")}. Agora você pode desfazer a importação.`);
+      close();
+    } catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível desfazer as transferências. Tente de novo."); }
     finally { busyRef.current = false; setBusy(false); }
   }
   return <Sheet title="Desfazer importação" onClose={onClose} busy={busy}>
@@ -43,9 +56,11 @@ function UndoSheet({ batch, plan, onDone, onClose }: { batch: Batch; plan: UndoP
         <li>{plural(plan.void_count, "lançamento sai", "lançamentos saem")} do TomorrowPath.</li>
         {plan.keep_shared_count > 0 && <li>{plural(plan.keep_shared_count, "lançamento continua", "lançamentos continuam")}, porque também {plan.keep_shared_count === 1 ? "veio" : "vieram"} de outro arquivo ou foi lançado à mão.</li>}
         {plan.restore_count > 0 && <li>{plural(plan.restore_count, "lançamento volta", "lançamentos voltam")} a ser como era antes.</li>}
+        {released > 0 && <li>{plural(released, "pagamento de fatura volta", "pagamentos de fatura voltam")} a contar como gasto único, porque as compras saem.</li>}
       </ul> : <p>Esta importação não pode ser desfeita: {reasons.join("; ")}. Reabra o mês ou desfaça o que depende dela antes.</p>}
       {error && <p className="notice notice--attention" role="alert">{error}</p>}
       <div className="sheet__actions">
+        {!plan.can_undo && linked.length > 0 && <Button variant="danger" aria-disabled={busy || undefined} onClick={() => void undoTransfers(close)}>{busy ? "Desfazendo…" : `Desfazer ${plural(linked.length, "transferência", "transferências")}`}</Button>}
         {plan.can_undo && <Button variant="danger" aria-disabled={busy || undefined} onClick={() => void undo(close)}>{busy ? "Desfazendo…" : "Desfazer importação"}</Button>}
         <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => { if (!busyRef.current) close(); }}>Manter importação</Button>
       </div>
@@ -101,6 +116,6 @@ export default function Batches({ accounts, openId, onOpen }: { accounts: Accoun
     {error && <p className="notice notice--attention" role="alert">{error}</p>}
     <p className="money-status" role="status">{status}</p>
     {undoing && <UndoSheet batch={undoing.batch} plan={undoing.plan} onClose={() => setUndoing(null)}
-      onDone={async () => { await refresh(); setStatus("Importação desfeita."); }} />}
+      onDone={async (text) => { await refresh(); setStatus(text); }} />}
   </section>;
 }

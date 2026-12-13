@@ -74,6 +74,12 @@ async function capture(page: Page, info: TestInfo, file: string, fullPage = true
   await page.screenshot({ path: info.outputPath(file), fullPage });
 }
 
+/** O banco é o mesmo dos outros casos: sem isto, um extrato importado em outro teste aparece aqui. */
+async function noStatement(page: Page) {
+  await page.route("**/api/money/transfer-groups", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/money/invoice-payments", (route) => route.fulfill({ json: [] }));
+}
+
 const pendingList = (page: Page) => page.locator("section[aria-labelledby=transfers-pending] .transfer-list > li");
 const doneList = (page: Page) => page.locator("section[aria-labelledby=transfers-done] .transfer-list > li");
 
@@ -162,6 +168,7 @@ plain("409: lançamento mudou ao confirmar e transferência mudou ao desfazer, a
 });
 
 test("vazio: sem sugestão e sem transferência confirmada", async ({ page }, info) => {
+  await noStatement(page);
   await page.route("**/api/money/transfer-suggestions?*", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/money/transfers?*", (route) => route.fulfill({ json: [] }));
   await page.goto("/dinheiro/transferencias");
@@ -324,37 +331,38 @@ test("pagamento com as duas pontas, da corrente para o cartão, pede a fatura e 
 });
 
 test("fronteira da paginação: par ambíguo fica fora do lote sem a rival na página, e a prévia grande rola pelo teclado", async ({ page }, info) => {
-  // Regressão das revisões (código, achado 2; tela, M1): 99 pares únicos e um cuja outra candidata só
+  // Regressão das revisões (código, achado 2; tela, M1): 499 pares únicos e um cuja outra candidata só
   // vem na página seguinte. O backend marca o par como ambíguo antes de paginar.
   const data = batchData();
-  const first = [...Array.from({ length: 99 }, (_, n) => data.pair(9000 + n * 2, 10_000 + n, "10", "10")),
-    { ...data.pair(9300, 50_000, "10", "10"), ambiguous: true }];
-  const base = data.pair(9300, 50_000, "10", "11");
-  const rival = { ...base, in_transaction_id: 9399, in_leg: { ...base.in_leg, id: 9399 }, ambiguous: true };
+  await noStatement(page);
+  const first = [...Array.from({ length: 499 }, (_, n) => data.pair(8000 + n * 2, 10_000 + n, "10", "10")),
+    { ...data.pair(9998, 50_000, "10", "10"), ambiguous: true }];
+  const base = data.pair(9998, 50_000, "10", "11");
+  const rival = { ...base, in_transaction_id: 9997, in_leg: { ...base.in_leg, id: 9997 }, ambiguous: true };
   await page.route("**/api/money/accounts", (route) => route.fulfill({ json: data.accounts }));
   await page.route("**/api/money/transfer-suggestions?*", (route) =>
     route.fulfill({ json: new URL(route.request().url()).searchParams.get("offset") === "0" ? first : [rival] }));
   await page.route("**/api/money/transfers?*", (route) => route.fulfill({ json: [] }));
   await page.goto("/dinheiro/transferencias");
   const box = page.locator(".transfer-batch");
-  await expect(page.locator("h1")).toHaveText("100 ou mais transferências para confirmar.");
-  await expect(box).toContainText("99 pares com o mesmo valor");
-  await press(info, box.getByRole("button", { name: "Confirmar os 99 pares de uma vez" }));
+  await expect(page.locator("h1")).toHaveText("500 ou mais transferências para confirmar.");
+  await expect(box).toContainText("499 pares com o mesmo valor");
+  await press(info, box.getByRole("button", { name: "Confirmar os 499 pares de uma vez" }));
   const sheet = page.getByRole("dialog");
-  const listed = sheet.getByRole("list", { name: "99 pares que serão confirmados" });
-  await expect(listed.getByRole("listitem")).toHaveCount(99);
-  await expect(listed).not.toContainText("PIX ENVIADO 9300");
+  const listed = sheet.getByRole("list", { name: "499 pares que serão confirmados" });
+  await expect(listed.getByRole("listitem")).toHaveCount(499);
+  await expect(listed).not.toContainText("PIX ENVIADO 9998");
   expect(await listed.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   await listed.focus();
   await page.keyboard.press("End");
   await expect.poll(() => listed.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await axe(page);
   await layoutChecks(page, info);
-  // A lista tem 100 linhas: a captura fica na folha, sem a página inteira.
+  // A lista tem 500 linhas: a captura fica na folha, sem a página inteira.
   await capture(page, info, "transferencias-lote-grande.png", false);
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await press(info, page.getByRole("button", { name: "Ver mais sugestões" }));
-  await expect(pendingList(page)).toHaveCount(101);
-  await expect(box).toContainText("99 pares com o mesmo valor");
+  await expect(pendingList(page)).toHaveCount(501);
+  await expect(box).toContainText("499 pares com o mesmo valor");
 });

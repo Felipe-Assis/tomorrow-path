@@ -15,7 +15,8 @@ import { useRefreshMonth } from "../../Mes/api";
 import { useAccounts } from "../api";
 import { money, shortDate, type Account } from "../model";
 import { LoadState, MoneyNav, Pill } from "../shared";
-import { useSuggestions, useTransfers } from "./api";
+import { useInvoicePayments, useSuggestions, useTransferGroups, useTransfers } from "./api";
+import Extrato from "./Extrato";
 import Lote from "./Lote";
 import {
   accountName, batchTotal, confirmedCaption, confirmText, highConfidence, invoiceLabel, linkError, reasonText, suggestionKey, transferBody,
@@ -38,7 +39,12 @@ export default function Transferencias() {
   const suggestions = useSuggestions();
   const transfers = useTransfers();
   const accounts = useAccounts();
-  const items = suggestions.data ?? [];
+  const groups = useTransferGroups();
+  const payments = useInvoicePayments();
+  // O pagamento cuja fatura está no app é conferido em "Pagamentos de fatura", não duas vezes.
+  const paying = new Set((payments.data ?? []).map((item) => item.leg.id));
+  const items = (suggestions.data ?? []).filter((item) => !paying.has(item.out_transaction_id ?? -1));
+  const waiting = (groups.data?.length ?? 0) + paying.size;
   const confirmed = transfers.data ?? [];
   const refresh = useRefreshMonth();
   const client = useQueryClient();
@@ -53,8 +59,8 @@ export default function Transferencias() {
   const [batch, setBatch] = useState<Suggestion[] | null>(null);
   const toPending = useRef<(() => HTMLElement | null) | null>(() => pendingTitle.current);
 
-  const ready = suggestions.data && transfers.data && accounts.data;
-  const title = ready ? transfersHeadline(items.length, suggestions.hasNextPage) : "Transferências";
+  const ready = suggestions.data && transfers.data && accounts.data && groups.data && payments.data;
+  const title = ready ? transfersHeadline(items.length, suggestions.hasNextPage, waiting) : "Transferências";
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   // Confirmar ou desfazer tira a linha da lista: depois de a lista nova aparecer, o foco vai para o
   // título da seção, não para o <body>.
@@ -95,23 +101,24 @@ export default function Transferencias() {
 
   const names = accounts.data ?? [];
   const sure = highConfidence(items, names);
-  const empty = ready && !items.length && !confirmed.length;
+  const empty = ready && !items.length && !confirmed.length && !waiting;
   return <>
     <PageHeader kicker="Dinheiro" title={title} long={Boolean(ready)} />
     <div className="money">
       <MoneyNav />
-      <LoadState queries={[suggestions, transfers, accounts]} what="as transferências" staleTitle="Transferências desatualizadas" />
+      <LoadState queries={[suggestions, transfers, accounts, groups, payments]} what="as transferências" staleTitle="Transferências desatualizadas" />
       <p className="money-status" role="status">{status}</p>
       {empty && <EmptyState art="02-dinheiro-sem-importacao" title="Os pares aparecem aqui" action={{ label: "Ver lançamentos", to: "/dinheiro/lancamentos" }}>
         Quando o mesmo valor sai de uma conta sua e entra em outra, você confere e confirma a transferência.
       </EmptyState>}
+      {ready && <Extrato groups={groups.data ?? []} payments={payments.data ?? []} accounts={names} />}
       {ready && !empty && <>
         <section aria-labelledby="transfers-pending">
           <h2 id="transfers-pending" ref={pendingTitle} tabIndex={-1}>Para confirmar</h2>
           <p className="money-note">Transferência entre contas suas não entra nas entradas nem nas saídas do mês.</p>
           {/* O lote é a ação principal da tela quando aparece; cada linha fica com a secundária. */}
           {sure.length > 1 && <div className="transfer-batch">
-            <p>{sure.length} pares com o mesmo valor, entre contas suas e com até 1 dia de diferença, somando {money(batchTotal(sure))}.</p>
+            <p>{sure.length} pares com o mesmo valor, entre contas suas e com até {sure.some((item) => item.between_own_accounts) ? "3 dias" : "1 dia"} de diferença, somando {money(batchTotal(sure))}.</p>
             <Button variant="primary" aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null) setBatch(sure); }}>{`Confirmar os ${sure.length} pares de uma vez`}</Button>
           </div>}
           {items.length ? <ul className="money-list transfer-list">{items.map((item) => {

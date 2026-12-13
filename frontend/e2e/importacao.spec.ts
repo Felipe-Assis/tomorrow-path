@@ -561,3 +561,189 @@ test("celular: planilha e CSV ficam para mapear no PC", async ({ page }, info) =
   expect(await format.locator("option").allTextContents()).not.toContain("Extrato CSV");
   await expect(page.getByText("Planilhas e CSV: mapeie no PC, em Mês › Importação.", { exact: true })).toBeVisible();
 });
+
+/** Extrato da conta do Inter com muitas linhas, todas inventadas. A mais nova vem primeiro, com o saldo. */
+function interStatement(month: string, lines: number, holder: string, tag: string, invoice: number): Buffer {
+  const cents = (value: number) => `${value < 0 ? "-" : ""}${Math.floor(Math.abs(value) / 100).toLocaleString("pt-BR")},${String(Math.abs(value) % 100).padStart(2, "0")}`;
+  const samples: [string, string, number][] = [
+    ["Pix enviado", holder, -150000], ["Aplicação", "CDB FICTICIO", -80000], ["Resgate", "CDB FICTICIO", 60000],
+    ["Pix enviado", `Mercado sintético ${tag}`, -4590], ["Débito automático", `Previdência fictícia ${tag}`, -30000],
+    ["Pix recebido", holder, 200000], ["Débito B3", "COMPRA FICTICIA", -25000], ["Compra no débito", `Padaria sintética ${tag}`, -1890],
+    ["Crédito Evento B3", "PROVENTO FICTICIO", 1234], ["Estorno", `Mercado sintético ${tag}`, 990],
+  ];
+  const [year, mm] = month.split("-");
+  let balance = 500000;
+  const body = Array.from({ length: lines }, (_, index) => {
+    const [history, party, base] = samples[index % samples.length];
+    const value = base + (base < 0 ? -index : index);
+    const day = String(28 - Math.floor((index * 28) / lines)).padStart(2, "0");
+    const line = `${day}/${mm}/${year};${history} ;${party};${cents(value)};${cents(balance)}`;
+    balance -= value;
+    return line;
+  });
+  body.push(`01/${mm}/${year};Pagamento efetuado;Fatura cartão Inter;${cents(-invoice)};${cents(balance)}`);
+  balance += invoice;
+  body.push(`01/${mm}/${year};Tipo novo do banco;ALGO FICTICIO;${cents(-790)};${cents(balance)}`);
+  return Buffer.from([" Extrato Conta Corrente ", "Conta ;000000000", `Período ;01/${mm}/${year} a 28/${mm}/${year}`, "Saldo ;5.000,00", "", "Data Lançamento;Histórico;Descrição;Valor;Saldo", ...body].join("\r\n"), "utf8");
+}
+
+test("Extrato da conta Inter: grupos na prévia, escolha, lote de transferências, fatura e desfazer", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await exclusive(async () => {
+    const { month, name } = monthOf(info);
+    const tag = tagOf(info);
+    const holder = `Fulano de Teste ${tag}`;
+    const h1 = page.locator("h1");
+    const lines = 400;
+    // Um valor por projeto: a compra que a outra execução deixou também poderia casar com o pagamento.
+    const invoice = info.project.name === "celular" ? 30000 : 41000;
+    await created(page, "/api/money/accounts", { name: `Conta Inter ${tag}`, kind: "corrente", opening_date: "2024-01-01" });
+    await created(page, "/api/money/accounts", { name: `Corretora ${tag}`, kind: "investimento", opening_date: "2024-01-01" });
+    const card = await created(page, "/api/money/accounts", { name: `Cartão ${tag}`, kind: "cartao", opening_date: "2024-01-01", closing_day: 24, due_day: 1 });
+    const axe = async (label: string) => expect((await new AxeBuilder({ page }).analyze()).violations, label).toEqual([]);
+    const shot = async (label: string, width: number) => {
+      const folder = process.env.TOMORROW_PATH_E2E_SHOTS;
+      if (!folder) return;
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width, height: size.height });
+      await page.screenshot({ path: path.join(folder, `${label}-${width}.png`), fullPage: true });
+      await page.setViewportSize(size);
+    };
+    const width = info.project.name === "celular" ? 390 : 1280;
+
+    await page.goto(`/mes/${month}/importacao`);
+    const form = page.locator("form.bank-import");
+    await form.getByLabel("Conta", { exact: true }).selectOption({ label: `Conta Inter ${tag}` });
+    await form.getByLabel("Arquivo do banco").setInputFiles({ name: `inter-${tag}.csv`, mimeType: "text/csv", buffer: interStatement(month, lines, holder, tag, invoice) });
+    await form.getByRole("button", { name: "Ver a prévia" }).click();
+    const summary = page.getByRole("region", { name: "O que há no extrato" });
+    await expect(summary).toBeVisible({ timeout: 30_000 });
+    await expect(h1).toBeFocused();
+
+    // O nome vale para todos os extratos; outra execução pode ter deixado outro nome salvo.
+    await summary.getByLabel("Seu nome completo, como no extrato").fill(holder);
+    await summary.getByRole("button", { name: "Salvar nome" }).click();
+    await expect(summary.locator("#statement-status")).toBeFocused({ timeout: 30_000 });
+    // Tipo que o app não conhece: fica aberto no alto, fora dos gastos.
+    await expect(summary).toContainText("1 lançamento tem um tipo que o TomorrowPath não conhece: Tipo novo do banco.");
+    await expect(summary.getByLabel("Tipo de ALGO FICTICIO")).toBeVisible();
+    const own = summary.locator("details", { hasText: "Pix entre suas contas" });
+    await expect(own).toContainText(`${lines / 5} lançamentos`);
+    const spent = summary.locator("details").filter({ has: page.locator("summary", { hasText: "Gastos" }) });
+    await spent.locator("summary").click();
+    await spent.getByLabel(`Tipo de Previdência fictícia ${tag}`).selectOption("transferencia");
+    await expect(summary.locator("#statement-status")).toContainText("agora é transferência", { timeout: 30_000 });
+    await expect(summary.locator("details", { hasText: "Marcados por você como transferência" })).toContainText(`${lines / 10} lançamentos`);
+    await expect(summary.locator("details", { hasText: "Fatura sem detalhe" })).toContainText("1 lançamento");
+    await noHorizontalScroll(page);
+    await targets(page, info);
+    await axe("prévia do extrato");
+    await shot("previa-extrato", width);
+
+    await page.getByRole("button", { name: `Importar ${lines + 2} lançamentos` }).click();
+    await expect(h1).toHaveText(`${lines + 2} lançamentos importados em ${name}.`, { timeout: 30_000 });
+    const bought = { account_id: card.id, posted_on: `${month}-01`, competence_month: month, amount_cents: -invoice, kind: "despesa", description: `Compra ${tag}` };
+    await created(page, "/api/money/transactions", bought);
+
+    await page.getByRole("link", { name: "Conferir transferências" }).click();
+    await expect(h1).toHaveText("Transferências para conferir.");
+    const payments = page.getByRole("region", { name: "Pagamentos de fatura" });
+    await expect(payments).toContainText("contando em dobro");
+    await expect(payments.getByLabel("Fatura que ele quita").first().locator("option:checked")).toContainText(`Cartão ${tag}`);
+    await noHorizontalScroll(page);
+    await targets(page, info);
+    await axe("transferências do extrato");
+    await shot("transferencias-extrato", width);
+    await payments.getByRole("button", { name: "Confirmar 1 pagamento" }).click();
+    const status = page.locator("#statement-transfers-status");
+    await expect(status).toContainText("1 pagamento ligado à fatura");
+    await expect(status).toBeFocused();
+
+    await page.getByRole("button", { name: "Conferir Investimentos" }).click();
+    const dialog = page.getByRole("dialog", { name: "Investimentos" });
+    await dialog.getByLabel("Em qual conta de investimento?").selectOption({ label: `Corretora ${tag}` });
+    await shot("grupo-investimentos", width);
+    await dialog.getByRole("button", { name: `Confirmar ${lines * 0.3} transferências` }).click();
+    await expect(status).toContainText(`${lines * 0.3} transferências confirmadas com Corretora ${tag}.`, { timeout: 30_000 });
+    await status.getByRole("button", { name: "Desfazer esta confirmação" }).click();
+    await expect(status).toContainText("Confirmação desfeita.", { timeout: 30_000 });
+
+    // A importação só se desfaz depois do vínculo com a fatura; a folha oferece os dois passos.
+    await page.goto(`/mes/${month}/importacao`);
+    const item = page.locator(".import-batches li", { hasText: `inter-${tag}` });
+    await item.getByRole("button", { name: "Desfazer importação" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Desfazer 1 transferência" }).click();
+    await expect(page.locator(".import-batches")).toContainText("Agora você pode desfazer a importação.");
+    await item.getByRole("button", { name: "Desfazer importação" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Desfazer importação" }).click();
+    await expect(item).toContainText("Desfeita", { timeout: 30_000 });
+  });
+});
+
+test("Extrato do Banco do Brasil: Rende Fácil num grupo e Pix para o Inter confirmado em lote", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await exclusive(async () => {
+    const { month } = monthOf(info);
+    const [year, mm] = month.split("-");
+    const tag = tagOf(info);
+    // Mais de 25 caracteres: o banco corta o nome, e a tela recebe o nome inteiro.
+    const holder = `Fulano ${tag} de Teste Sobrenome Ficticio`;
+    const cents = (value: number) => `${value < 0 ? "-" : ""}${Math.floor(Math.abs(value) / 100).toLocaleString("pt-BR")},${String(Math.abs(value) % 100).padStart(2, "0")}`;
+    const days = ["05", "09", "13"];
+    const value = (index: number) => (info.project.name === "celular" ? 71100 : 82200) + index;
+    let balance = 900000;
+    const bb = ["\"Data\",\"Lançamento\",\"Detalhes\",\"N° documento\",\"Valor\",\"Tipo Lançamento\"", `"01/${mm}/${year}","Saldo Anterior","","","${cents(balance)}",""`];
+    days.forEach((day, index) => {
+      bb.push(`"${day}/${mm}/${year}","BB Rende Fácil","Rende Facil","1","${cents(value(index))}","Entrada"`);
+      bb.push(`"${day}/${mm}/${year}","Pix - Enviado","${day}/${mm} 07:51 ${holder.slice(0, 25)}","2","${cents(-value(index))}","Saída"`);
+    });
+    bb.push(`"28/${mm}/${year}","S A L D O","","","${cents(balance)}",""`);
+    const inter: string[] = [];
+    balance = 900000;
+    [...days].reverse().forEach((day, position) => {
+      const amount = value(days.length - 1 - position);
+      // Cai na outra conta três dias depois: o lote ainda cobre.
+      inter.push(`${String(Number(day) + 3).padStart(2, "0")}/${mm}/${year};Pix recebido;${holder};${cents(amount)};${cents(balance)}`);
+      balance -= amount;
+    });
+    await created(page, "/api/money/accounts", { name: `Inter ${tag}`, kind: "corrente", opening_date: "2024-01-01" });
+    await created(page, "/api/money/accounts", { name: `Banco do Brasil ${tag}`, kind: "corrente", opening_date: "2024-01-01" });
+    const summary = page.getByRole("region", { name: "O que há no extrato" });
+    const send = async (account: string, name: string, buffer: Buffer) => {
+      await page.goto(`/mes/${month}/importacao`);
+      const form = page.locator("form.bank-import");
+      await form.getByLabel("Conta", { exact: true }).selectOption({ label: account });
+      await form.getByLabel("Arquivo do banco").setInputFiles({ name, mimeType: "text/csv", buffer });
+      await form.getByRole("button", { name: "Ver a prévia" }).click();
+      await expect(summary).toBeVisible({ timeout: 30_000 });
+      await summary.getByLabel("Seu nome completo, como no extrato").fill(holder);
+      await summary.getByRole("button", { name: "Salvar nome" }).click();
+      await expect(summary.locator("#statement-status")).toBeFocused({ timeout: 30_000 });
+      await expect(summary.locator("details", { hasText: "Pix entre suas contas" })).toContainText("3 lançamentos");
+    };
+    const head = [" Extrato Conta Corrente ", "Conta ;000000000", `Período ;01/${mm}/${year} a 28/${mm}/${year}`, `Saldo ;${cents(900000)}`, "", "Data Lançamento;Histórico;Descrição;Valor;Saldo"];
+    await send(`Inter ${tag}`, `inter-bb-${tag}.csv`, Buffer.from([...head, ...inter].join("\r\n"), "utf8"));
+    await page.getByRole("button", { name: "Importar 3 lançamentos" }).click();
+    await expect(page.locator("h1")).toContainText("3 lançamentos importados");
+    await send(`Banco do Brasil ${tag}`, `bb-${tag}.csv`, Buffer.from(bb.join("\r\n"), "latin1"));
+    await expect(summary.locator("details", { hasText: "BB Rende Fácil" })).toContainText("3 lançamentos");
+    await expect(summary.getByRole("heading", { name: "Entram no mês" })).toHaveCount(0);
+    await noHorizontalScroll(page);
+    await page.getByRole("button", { name: "Importar 6 lançamentos" }).click();
+    // O banco guarda o que outros casos deixaram: a tela recebe só o que é destas duas contas.
+    const accounts = await (await page.request.get("/api/money/accounts")).json() as { id: number; name: string }[];
+    const mine = accounts.filter((item) => item.name.endsWith(` ${tag}`)).map((item) => item.id);
+    for (const path of ["transfer-suggestions?*", "transfer-groups"]) await page.route(`**/api/money/${path}`, async (route) => {
+      const response = await route.fetch();
+      const items = await response.json() as { account_id?: number; from_account_id?: number }[];
+      await route.fulfill({ response, json: items.filter((item) => mine.includes(item.account_id ?? item.from_account_id ?? 0)) });
+    });
+    await page.getByRole("link", { name: "Conferir transferências" }).click();
+    await expect(page.locator(".transfer-batch")).toContainText("com até 3 dias de diferença");
+    await page.getByRole("button", { name: "Confirmar os 3 pares de uma vez" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Confirmar os 3" }).click();
+    await expect(page.getByRole("button", { name: "Confirmar os 3 pares de uma vez" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Conferir Pix entre suas contas" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Conferir BB Rende Fácil" })).toHaveCount(1);
+  });
+});

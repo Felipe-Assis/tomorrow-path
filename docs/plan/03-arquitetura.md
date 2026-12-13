@@ -183,6 +183,14 @@ fatura da competência, mesmo criada depois, e recebe de volta as linhas de impo
 dele (`via` em `candidates_json`), inclusive o FITID que uma delas tenha gravado; com a fatura conciliada ou o mês fechado, é recusado. O alerta de cobrança
 repetida do Fechamento não mostra os pares respondidos como diferentes.
 
+Receita digitada e receita importada (13/12/2026) formam par `possivel` com qualquer nome, porque "Salário" e o texto
+do banco são a mesma renda; entre duas importadas, o nome continua valendo. Com o extrato de conta: cada linha igual
+do arquivo novo ocupa uma linha já gravada, e a anulada ainda ocupa a dela, então a segunda linha igual fica para a
+pessoa e a terceira é nova. Anular uma compra ou desfazer a decisão confere de novo os pagamentos de fatura à espera.
+O pagamento lido do extrato entra na busca ligado, pendente ou ainda como gasto, contra gasto digitado com qualquer nome,
+se nenhum dos dois já tiver par pelo nome.
+Ele não é anulado em favor do digitado, porque só ele é conferido com as compras do cartão.
+
 **Desfazer (F-19).** Prévia lista efeitos e dependências. Em uma transação SQL: anular criações exclusivas do lote, remover seus vínculos de origem e restaurar alterações que ainda tenham a revisão esperada. Uma transação também observada por outro lote permanece; sua proveniência continua válida. Transferências/parcelas criadas no lote só são revertidas se não houver uso posterior. Se houver edição posterior, fatura fechada ou vínculo dependente, devolver `409 undo_dependency` com contagens seguras; permitir reabrir o mês/desfazer lotes dependentes antes de repetir. Não desfazer parcialmente, nem apagar correção manual. O lote e sua trilha ficam com estado desfeito; novas consultas excluem valores anulados. O usuário pode reimportar o arquivo depois. Não é event sourcing de todo o banco: o diário de efeitos existe especificamente para F-19.
 
 **Contas fixas no calendário (WP 1.18, decisão do coordenador em 26/10/2026).**
@@ -309,7 +317,18 @@ lançamento. A exceção é a fatura em PDF: a parcela se junta sozinha à compr
 fatura PDF quando conta, data da compra, descrição e total de parcelas são iguais e o valor só
 difere no arredondamento. Essa parcela herda a categoria e a origem da parcela ativa mais recente
 da compra, antes das regras; categoria arquivada ou de outro tipo não é herdada. A prévia mostra uma
-estimativa; na gravação, vale a categoria atual da compra a que a parcela se ligou. Aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
+estimativa; na gravação, vale a categoria atual da compra a que a parcela se ligou.
+
+Extrato da conta do Inter e do Banco do Brasil (13/12/2026): `core/imports/inter_account.py` e
+`bb_account.py` leem e conferem o saldo; `core/imports/account_statement.py` classifica; o lote, a
+prévia e o desfazer são os de sempre. O nome do titular e as escolhas por contraparte ficam no
+`mapping_json` de um `import_profile` com `layout: inter_conta` ou `bb_conta`, sem coluna nova. O
+grupo não é gravado: sai do texto da descrição, na prévia e em Transferências. Pagamento de fatura
+sem as compras do cartão no app é despesa "Fatura sem detalhe"; com elas, transferência
+(`app/services/money/statement_transfers.py`). Contrato em
+`docs/superpowers/specs/2026-12-12-extrato-conta-inter.md`.
+
+Em OFX e planilhas, aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
 sem confirmar conta de destino nem criar contrapartida.
 Confirmar e desfazer pagamento exigem meses abertos apenas para as pontas observadas. Assim, pagar
 em novembro a fatura de outubro não reabre outubro, e desfazer esse vínculo também não. O
@@ -390,6 +409,10 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /money/transfers` | Lista as transferências confirmadas, com as pontas (F-2). |
 | `GET /money/installment-purchases?account_id=` | Compras parceladas do cartão, com a revisão exigida pelo `PATCH` (F-1). |
 | `POST /money/transfers` | Confirma par ou ponta identificada aguardando extrato — F-14, F-15. |
+| `GET /money/transfer-groups`, `POST /money/transfer-groups/confirm` | Transferências do extrato da conta por motivo; confirma o grupo inteiro com uma conta de destino, ou nada. |
+| `GET /money/invoice-payments`, `POST /money/invoice-payments/confirm` | Pagamentos do extrato com as faturas detalhadas que podem quitar; confirma vários pares, ou nenhum. |
+| `POST /money/transfers/undo` | Desfaz várias transferências de uma vez, ou nenhuma. |
+| `PATCH /imports/{id}/account-statement` | Nome do titular e escolhas por contraparte; refaz a prévia do mesmo arquivo. |
 | `DELETE /money/transfers/{id}` | Desfaz vínculo em período aberto e devolve pontas à revisão — F-15. |
 | `POST /imports/inspect` | Lê CSV/XLSX sem gravar: amostra, formatos, palpite de mapeamento e perfis que batem pelo cabeçalho; `sheet` e `header_row` opcionais — F-12. Existe (I-1, I-2). |
 | `GET /imports/profiles` | Perfis salvos (mapeamento validado pelo contrato `import-mapping-v1`). Existe (I-1). Os perfis prontos por banco esperam os arquivos do T-1 (WP 1.4). |

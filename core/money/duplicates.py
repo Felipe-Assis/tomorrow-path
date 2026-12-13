@@ -1,7 +1,8 @@
 """Possíveis repetidos entre lançamentos que já entraram (03 §4.1). Só sugere; não decide.
 
 O par tem mesma conta (logo, mesma moeda), mesmo valor com sinal, até três dias entre as datas e
-nomes parecidos. O sinal já separa a compra do estorno, e quem chama deixa as transferências fora.
+nomes parecidos. A receita digitada e a importada dispensam o nome: "Salário" e o texto do banco são
+a mesma renda. O sinal já separa a compra do estorno, e quem chama deixa as transferências fora.
 """
 
 import re
@@ -52,6 +53,10 @@ class Entry:
     installment: tuple[int, int] | None = None
     # Namespace e identificador do banco (FITID), dele e dos repetidos que já representa.
     bank_ids: tuple[tuple[str, str], ...] = ()
+    income: bool = False
+    # Pagamento de fatura do extrato. Já como transferência, só se compara com gasto digitado.
+    payment: bool = False
+    transfer: bool = False
 
 
 # Fonte (formato e namespace), primeiro e último dia de cada importação.
@@ -152,13 +157,28 @@ def _periods_cross(a: Entry, b: Entry, periods: Periods) -> bool:
     return False
 
 
+def _typed_twin(a: Entry, b: Entry) -> bool:
+    """Receita, ou pagamento de fatura, só digitado e outro só importado: dispensa o nome.
+
+    Entre importados, o nome diferente já separa.
+    """
+    typed = [entry.origins == ("manual",) for entry in (a, b)]
+    return (
+        ((a.income and b.income) or a.payment or b.payment)
+        and typed[0] != typed[1]
+        and "manual" not in (b.origins if typed[0] else a.origins)
+    )
+
+
 def _compare(a: Entry, b: Entry, frequent: set[int], periods: Periods) -> Level | None:
     parcel_a = a.installment or _name(a.description).installment
     parcel_b = b.installment or _name(b.description).installment
     if parcel_a and parcel_b and parcel_a != parcel_b:
         return None
-    if not similar(a.description, b.description):
+    if (a.transfer or b.transfer) and not _typed_twin(a, b):
         return None
+    if not similar(a.description, b.description):
+        return Level.possivel if _typed_twin(a, b) else None
     same_origin = not set(a.origins).isdisjoint(b.origins)
     routine = a.id in frequent or b.id in frequent
     bank_split = split_by_bank(a.bank_ids, b.bank_ids)
@@ -173,6 +193,8 @@ def _reason(a: Entry, b: Entry) -> str:
     days = abs((a.posted_on - b.posted_on).days)
     when = ("mesmo dia", "um dia de diferença", "dois dias de diferença", "três dias de diferença")
     same_name = _name(a.description).text == _name(b.description).text
+    if not similar(a.description, b.description):
+        return f"Mesmo valor, {when[days]}, um digitado e outro importado"
     reason = f"Mesmo valor, {when[days]}, {'mesmo nome' if same_name else 'nomes parecidos'}"
     if not set(a.origins).isdisjoint(b.origins):
         reason += ", na mesma importação"
@@ -208,13 +230,19 @@ def find_duplicates(
                     continue
                 level = _compare(first, second, frequent, periods)
                 if level is not None:
-                    matches.append((days, first.id, second.id, first, second, level))
+                    # O par só de receita, sem nome parecido, não toma o lugar de um parecido.
+                    weak = not similar(first.description, second.description)
+                    matches.append((weak, days, first.id, second.id, first, second, level))
         # Cada linha repete no máximo uma linha de cada outra origem, a de data mais próxima.
         used: set[tuple[int, str]] = set()
-        for _, _, _, a, b, level in sorted(matches, key=lambda m: m[:3]):
+        named: set[int] = set()
+        for weak, *_, a, b, level in sorted(matches, key=lambda m: m[:4]):
             keys = {(a.id, b.origins[0]), (b.id, a.origins[0])}
-            if used.isdisjoint(keys):
+            # Quem já tem par pelo nome, mesmo em outro arquivo, não ganha outro só pelo valor.
+            if used.isdisjoint(keys) and not (weak and {a.id, b.id} & named):
                 used |= keys
+                if not weak:
+                    named |= {a.id, b.id}
                 result.append(
                     (max(a.posted_on, b.posted_on), Pair(a.id, b.id, level, _reason(a, b)))
                 )

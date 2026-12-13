@@ -25,6 +25,7 @@ from app.services.money.duplicates import decided_pairs
 from app.services.money.installments import list_installments
 from app.services.money.invoices import get_invoice
 from app.services.money.limits import month_limits
+from app.services.money.statement_transfers import list_payments
 from core import clock as wall_clock
 from core.money.alerts import month_alerts
 from core.money.cents import card_competence_month
@@ -258,8 +259,19 @@ def _snapshot(
 
 
 def _alerts(con: sqlite3.Connection, month: str) -> list[MonthAlert]:
-    alerts = month_alerts(con, month, decided_pairs(con))
-    return [MonthAlert(kind=a.kind, message=a.message) for a in alerts]
+    found = month_alerts(con, month, decided_pairs(con))
+    alerts = [MonthAlert(kind=a.kind, message=a.message) for a in found]
+    double = sum(item.counts_as_expense for item in list_payments(con, month))
+    if double:
+        payments = "Um pagamento" if double == 1 else f"{double} pagamentos"
+        alerts.append(
+            MonthAlert(
+                kind="fatura_em_dobro",
+                message=f"{payments} de fatura {'pode' if double == 1 else 'podem'} estar contando"
+                " em dobro com as compras do cartão. Confira em Dinheiro › Transferências.",
+            )
+        )
+    return alerts
 
 
 def get_month(conn: sqlite3.Connection, month: str) -> MonthView:

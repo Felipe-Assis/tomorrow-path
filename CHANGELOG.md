@@ -2,6 +2,14 @@
 
 ## 13/12/2026
 
+- **Extrato da conta Inter em CSV:** Mês › Importação reconhece o arquivo sem mapear colunas, confere o saldo linha a linha e mostra grupos com quantidade e soma antes de gravar. Você informa seu nome uma vez, para separar o Pix entre suas contas, e pode dizer o que cada contraparte é. As escolhas valem para os próximos arquivos.
+- **Extrato do Banco do Brasil em CSV:** o arquivo mensal também é reconhecido sem mapear colunas. BB Rende Fácil vira um grupo só, fora da renda e dos gastos; Pix rejeitado ou devolvido anula o Pix original, mesmo que ele já estivesse no app; e o nome cortado pelo banco é reconhecido.
+- **Pix entre Inter e Banco do Brasil:** os dois lados formam uma transferência só, e os pares sem dúvida se confirmam de uma vez, com até 3 dias entre as datas. Quem já confirmou por um extrato não precisa repetir ao importar o outro.
+- **Tipos novos no extrato:** o que o app não reconhece aparece no alto da prévia, fora dos gastos.
+- **Fatura incompleta:** Transferências diz quanto falta em compras antes de você ligar o pagamento.
+- **Transferências em lote:** investimentos, Pix entre suas contas e Pix no crédito se confirmam por grupo, com a conta de destino, e podem ser desfeitos juntos.
+- **Pagamento de fatura:** sem as compras do cartão no app, conta como um gasto só, "Fatura sem detalhe". Quando a fatura chega, Transferências mostra o par para confirmar e avisa enquanto houver risco de contar em dobro. Desfazer a importação da fatura devolve o gasto único.
+- **Renda digitada e importada:** Possíveis repetidos mostra como par possível a receita que você digitou e a que veio do banco na mesma conta, com o mesmo valor e até 3 dias de diferença, mesmo com nomes diferentes.
 - **Diário:** a tela mostra as semanas, mesmo sem nenhum dia encerrado. Cada dia é uma pedra do tamanho do gasto, e tocar nela abre as compras, o sono, os hábitos e a linha escrita. Até três achados dizem o que os dias têm em comum, como uma semana fora do costume ou um lugar que se repete, com a explicação da conta. "Ir para uma data" abre qualquer dia, e os meses anteriores ficam recolhidos.
 - **Ano:** a aba Meses abre com uma folha de categorias: as oito maiores, em que meses cada uma apareceu, o total do ano e a média dos meses com gasto. O terreno compara o que saiu com o que entrou em cada mês. As compras quitadas viram uma contagem por mês, no lugar de um nome por compra.
 - **Mês a mês:** cada bloco diz quanto sobrou ou faltou, quanto entrou e saiu, e leva ao Mês. Mês com entrada e sem nenhuma despesa avisa que faltam os gastos e fica fora da sobra do ano.

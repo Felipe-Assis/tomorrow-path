@@ -1504,6 +1504,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/money/transfer-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Groups */
+        get: operations["groups_api_money_transfer_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money/transfer-groups/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Group */
+        post: operations["confirm_group_api_money_transfer_groups_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money/transfers/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Transfers */
+        post: operations["undo_transfers_api_money_transfers_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money/invoice-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoice Payments */
+        get: operations["invoice_payments_api_money_invoice_payments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money/invoice-payments/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Invoice Payments */
+        post: operations["confirm_invoice_payments_api_money_invoice_payments_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/money/category-rules": {
         parameters: {
             query?: never;
@@ -2938,6 +3023,23 @@ export interface paths {
         patch: operations["confirm_card_statement_api_imports__batch_id__card_statement_patch"];
         trace?: never;
     };
+    "/api/imports/{batch_id}/account-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Configure Account Statement */
+        patch: operations["configure_account_statement_api_imports__batch_id__account_statement_patch"];
+        trace?: never;
+    };
     "/api/imports/{batch_id}/undo-preview": {
         parameters: {
             query?: never;
@@ -3399,6 +3501,27 @@ export interface components {
             /** Archived */
             archived?: boolean | null;
         };
+        /**
+         * AccountStatementIn
+         * @description O nome vem sempre; das contrapartes, só as que mudam (nulo tira a escolha).
+         */
+        AccountStatementIn: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Holder Name */
+            holder_name: string | null;
+            /** Choices */
+            choices?: {
+                [key: string]: components["schemas"]["Choice"] | null;
+            };
+        };
+        /** AccountStatementOut */
+        AccountStatementOut: {
+            /** Holder Name */
+            holder_name: string | null;
+            /** Groups */
+            groups: components["schemas"]["StatementGroupOut"][];
+        };
         /** AccountSummary */
         AccountSummary: {
             /** Guardado Cents */
@@ -3482,6 +3605,24 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** ApprovedLeg */
+        ApprovedLeg: {
+            /** Transaction Id */
+            transaction_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+        };
+        /** ApprovedPayment */
+        ApprovedPayment: {
+            /** Transaction Id */
+            transaction_id: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Account Id */
+            account_id: number;
+            /** Competence Month */
+            competence_month: string;
         };
         /** ApprovedTransaction */
         ApprovedTransaction: {
@@ -3713,6 +3854,7 @@ export interface components {
             batch: components["schemas"]["app__models__imports__BatchOut"];
             /** Rows */
             rows: components["schemas"]["RowOut"][];
+            statement?: components["schemas"]["AccountStatementOut"] | null;
             /** Total */
             total: number;
             /** Limit */
@@ -4267,6 +4409,11 @@ export interface components {
          * @enum {string}
          */
         CategoryType: "receita" | "despesa";
+        /**
+         * Choice
+         * @enum {string}
+         */
+        Choice: "transferencia" | "despesa" | "fatura";
         /** CloseIn */
         CloseIn: {
             /** Expected Revision */
@@ -5171,6 +5318,28 @@ export interface components {
              */
             existing_count: number;
         };
+        /** GroupLeg */
+        GroupLeg: {
+            /** Id */
+            id: number;
+            /** Account Id */
+            account_id: number;
+            /**
+             * Posted On
+             * Format: date
+             */
+            posted_on: string;
+            /** Competence Month */
+            competence_month: string;
+            /** Description Original */
+            description_original: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Revision */
+            revision: number;
+            /** Pair Account Ids */
+            pair_account_ids?: number[];
+        };
         /** HabitCreate */
         HabitCreate: {
             /** Name */
@@ -5419,6 +5588,8 @@ export interface components {
             guess_mapping: {
                 [key: string]: unknown;
             } | null;
+            /** Statement */
+            statement?: ("inter_conta" | "bb_conta") | null;
         };
         /** InstallmentLink */
         InstallmentLink: {
@@ -5603,6 +5774,26 @@ export interface components {
              */
             statement_status: "aberta" | "fechada";
         };
+        /**
+         * InvoiceMatch
+         * @description Mês de cartão com as compras no app. Sem `invoice_id`, a fatura nasce ao confirmar.
+         */
+        InvoiceMatch: {
+            /** Account Id */
+            account_id: number;
+            /** Competence Month */
+            competence_month: string;
+            /** Invoice Id */
+            invoice_id: number | null;
+            /** Due On */
+            due_on: string | null;
+            /** Total Cents */
+            total_cents: number;
+            /** Remaining Cents */
+            remaining_cents: number;
+            /** Missing Cents */
+            missing_cents: number;
+        };
         /** InvoiceOut */
         InvoiceOut: {
             /** Id */
@@ -5679,6 +5870,24 @@ export interface components {
              * @default false
              */
             reconcile: boolean;
+        };
+        /**
+         * InvoicePayment
+         * @description Pagamento de fatura ainda sem vínculo, com as faturas detalhadas que ele pode quitar.
+         */
+        InvoicePayment: {
+            leg: components["schemas"]["TransferLeg"];
+            /** Counts As Expense */
+            counts_as_expense: boolean;
+            /** Candidates */
+            candidates: components["schemas"]["InvoiceMatch"][];
+            /** Certain */
+            certain: boolean;
+        };
+        /** InvoicePaymentsIn */
+        InvoicePaymentsIn: {
+            /** Payments */
+            payments: components["schemas"]["ApprovedPayment"][];
         };
         /**
          * IofMode
@@ -8329,6 +8538,53 @@ export interface components {
              */
             operation_id: string;
         };
+        /** StatementGroupOut */
+        StatementGroupOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "fatura_detalhada" | "fatura_sem_detalhe" | "propria" | "investimento" | "automatica" | "pix_credito" | "escolha" | "devolvido" | "devolucao" | "rendimento" | "taxa" | "estorno" | "gasto" | "entrada" | "desconhecido";
+            /** Transfer */
+            transfer: boolean;
+            /** Count */
+            count: number;
+            /** In Cents */
+            in_cents: number;
+            /** Out Cents */
+            out_cents: number;
+            /** Parties */
+            parties: components["schemas"]["StatementPartyOut"][];
+        };
+        /**
+         * StatementPartyOut
+         * @description Linhas da mesma contraparte num grupo; `choice` é o que a pessoa já disse sobre ela.
+         */
+        StatementPartyOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Histories */
+            histories: string[];
+            /**
+             * First On
+             * Format: date
+             */
+            first_on: string;
+            /**
+             * Last On
+             * Format: date
+             */
+            last_on: string;
+            /** Count */
+            count: number;
+            /** In Cents */
+            in_cents: number;
+            /** Out Cents */
+            out_cents: number;
+            choice: components["schemas"]["Choice"] | null;
+        };
         /** StatementPaymentOut */
         StatementPaymentOut: {
             /**
@@ -8894,6 +9150,36 @@ export interface components {
             /** Iof Of Id */
             iof_of_id?: number | null;
         };
+        /**
+         * TransferGroup
+         * @description Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta.
+         */
+        TransferGroup: {
+            /** Account Id */
+            account_id: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "propria" | "investimento" | "automatica" | "pix_credito" | "escolha";
+            /** Party */
+            party: string | null;
+            /** Target Kinds */
+            target_kinds: string[];
+            /** In Cents */
+            in_cents: number;
+            /** Out Cents */
+            out_cents: number;
+            /** Legs */
+            legs: components["schemas"]["GroupLeg"][];
+        };
+        /** TransferGroupIn */
+        TransferGroupIn: {
+            /** Other Account Id */
+            other_account_id: number;
+            /** Legs */
+            legs: components["schemas"]["ApprovedLeg"][];
+        };
         /** TransferIn */
         TransferIn: {
             /** From Account Id */
@@ -8975,6 +9261,18 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** TransferRef */
+        TransferRef: {
+            /** Id */
+            id: number;
+            /** Expected Revision */
+            expected_revision: number;
+        };
+        /** TransferRefs */
+        TransferRefs: {
+            /** Transfers */
+            transfers: components["schemas"]["TransferRef"][];
+        };
         /** TransferSuggestion */
         TransferSuggestion: {
             /** From Account Id */
@@ -8994,6 +9292,11 @@ export interface components {
             reason: "par" | "investimento" | "pagamento_fatura";
             out_leg?: components["schemas"]["TransferLeg"] | null;
             in_leg?: components["schemas"]["TransferLeg"] | null;
+            /**
+             * Between Own Accounts
+             * @default false
+             */
+            between_own_accounts: boolean;
             /**
              * Ambiguous
              * @default false
@@ -9036,6 +9339,15 @@ export interface components {
             out_leg?: components["schemas"]["TransferLeg"] | null;
             in_leg?: components["schemas"]["TransferLeg"] | null;
         };
+        /** UndoFirst */
+        UndoFirst: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /** Committed At */
+            committed_at: string;
+        };
         /** UndoIn */
         UndoIn: {
             /** Expected Revision */
@@ -9060,6 +9372,14 @@ export interface components {
             edited_count: number;
             /** Dependent Count */
             dependent_count: number;
+            /**
+             * Released Payment Count
+             * @default 0
+             */
+            released_payment_count: number;
+            /** Transfers */
+            transfers?: components["schemas"]["TransferRef"][];
+            undo_first?: components["schemas"]["UndoFirst"] | null;
             /** Closed Months */
             closed_months: string[];
         };
@@ -19591,6 +19911,476 @@ export interface operations {
             };
         };
     };
+    groups_api_money_transfer_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferGroup"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    confirm_group_api_money_transfer_groups_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferGroupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferRef"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    undo_transfers_api_money_transfers_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferRefs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    invoice_payments_api_money_invoice_payments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePayment"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    confirm_invoice_payments_api_money_invoice_payments_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoicePaymentsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferRef"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     list_rules_api_money_category_rules_get: {
         parameters: {
             query?: never;
@@ -29470,6 +30260,104 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CardStatementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__models__imports__BatchOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    configure_account_statement_api_imports__batch_id__account_statement_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountStatementIn"];
             };
         };
         responses: {

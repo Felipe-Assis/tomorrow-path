@@ -1,5 +1,6 @@
 """Critério de possíveis repetidos: função pura, só dados fictícios."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from time import perf_counter
 
@@ -112,6 +113,19 @@ def test_each_line_matches_one_line_of_the_other_source():
     pairs = found(entry(1), entry(2), entry(3, origin="m"), entry(4, origin="m"))
     probable = [p[:2] for p in pairs if p[2] == "provavel"]
     assert probable == [(1, 3), (2, 4)]
+
+
+def test_typed_income_matches_the_imported_one_by_any_name_as_possible():
+    typed = entry(1, "SALARIO", amount=500000, origin="manual", income=True)
+    bank = entry(2, "RECEBIMENTO ORGAO X", day=13, amount=500000, income=True)
+    assert found(typed, bank) == [(1, 2, Level.possivel)]
+    # Só receita, só entre digitado e importado, e o nome parecido tem preferência.
+    assert found(replace(typed, income=False), replace(bank, income=False)) == []
+    assert found(replace(typed, origins=("lote:2",)), bank) == []
+    assert found(typed, replace(bank, origins=("manual",))) == []
+    named = replace(bank, id=3, description="SALARIO MENSAL")
+    near = replace(bank, posted_on=typed.posted_on)
+    assert [pair[:2] for pair in found(typed, near, named)] == [(1, 3)]
 
 
 def test_ignored_pair_does_not_return():

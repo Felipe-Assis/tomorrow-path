@@ -112,11 +112,83 @@ class TransferSuggestion(BaseModel):
     # Data, descrição e revisão das pontas: o POST exige leg_revisions.
     out_leg: TransferLeg | None = None
     in_leg: TransferLeg | None = None
+    # Os extratos dos dois bancos trazem o nome do titular: o par pode ter até 3 dias no lote.
+    between_own_accounts: bool = False
     # Alguma ponta está em outra sugestão, contada em todas, antes da paginação.
     ambiguous: bool = False
     # Só em pagamento de fatura: faturas do cartão com a competência da ponta ou vencimento a até
     # 10 dias da data dela.
     invoice_candidates: list[InvoiceChoice] = Field(default_factory=list)
+
+
+class GroupLeg(TransferLeg):
+    # Contas com um lançamento oposto de mesmo valor até 3 dias: ali o par se confirma inteiro.
+    pair_account_ids: list[int] = Field(default_factory=list)
+
+
+class TransferGroup(BaseModel):
+    """Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta."""
+
+    account_id: int
+    reason: Literal["propria", "investimento", "automatica", "pix_credito", "escolha"]
+    # Só nas que a pessoa marcou: cada contraparte pode ter um destino.
+    party: str | None
+    target_kinds: list[str]
+    in_cents: Cents
+    out_cents: Cents
+    legs: list[GroupLeg]
+
+
+class ApprovedLeg(Strict):
+    transaction_id: PositiveId
+    expected_revision: PositiveId
+
+
+class TransferGroupIn(Strict):
+    other_account_id: PositiveId
+    legs: Annotated[list[ApprovedLeg], Field(min_length=1, max_length=20_000)]
+
+
+class TransferRef(Strict):
+    id: PositiveId
+    expected_revision: PositiveId
+
+
+class TransferRefs(Strict):
+    transfers: Annotated[list[TransferRef], Field(min_length=1, max_length=20_000)]
+
+
+class InvoiceMatch(BaseModel):
+    """Mês de cartão com as compras no app. Sem `invoice_id`, a fatura nasce ao confirmar."""
+
+    account_id: int
+    competence_month: Month
+    invoice_id: int | None
+    due_on: date | None
+    total_cents: Cents
+    remaining_cents: Cents
+    # Parte do total informado que as compras no app não explicam. Só o zero é par certo.
+    missing_cents: Cents
+
+
+class InvoicePayment(BaseModel):
+    """Pagamento de fatura ainda sem vínculo, com as faturas detalhadas que ele pode quitar."""
+
+    leg: TransferLeg
+    # Enquanto conta como gasto, as compras da fatura podem estar contadas duas vezes.
+    counts_as_expense: bool
+    candidates: list[InvoiceMatch]
+    # Valor igual e único dos dois lados; o resto pede escolha.
+    certain: bool
+
+
+class ApprovedPayment(ApprovedLeg):
+    account_id: PositiveId
+    competence_month: Month
+
+
+class InvoicePaymentsIn(Strict):
+    payments: Annotated[list[ApprovedPayment], Field(min_length=1, max_length=500)]
 
 
 class InvoiceOut(BaseModel):

@@ -88,11 +88,13 @@ READERS: dict[Source, Reader] = {Source.ofx: read_ofx, Source.pdf: read_card_pdf
 
 
 def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:
+    from core.imports.account_statement import read_statement, statement_config
     from core.imports.tabular import TabularError
     from core.imports.tabular import read_tabular as parse
 
     try:
-        document = parse(content, mapping)
+        config = statement_config(mapping)
+        document = parse(content, mapping) if config is None else read_statement(content, config)
     except TabularError as error:
         raise ReaderError(error.code, line_numbers=error.line_numbers) from None
     return ParsedDocument(document.rows, document.namespace, document.parser_version)

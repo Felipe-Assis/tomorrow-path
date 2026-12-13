@@ -11962,6 +11962,550 @@
         }
       }
     },
+    "/api/money/transfer-groups": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Groups",
+        "operationId": "groups_api_money_transfer_groups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransferGroup"
+                  },
+                  "type": "array",
+                  "title": "Response Groups Api Money Transfer Groups Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/money/transfer-groups/confirm": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Confirm Group",
+        "operationId": "confirm_group_api_money_transfer_groups_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferGroupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransferRef"
+                  },
+                  "type": "array",
+                  "title": "Response Confirm Group Api Money Transfer Groups Confirm Post"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/money/transfers/undo": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Undo Transfers",
+        "operationId": "undo_transfers_api_money_transfers_undo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferRefs"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/money/invoice-payments": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Invoice Payments",
+        "operationId": "invoice_payments_api_money_invoice_payments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoicePayment"
+                  },
+                  "type": "array",
+                  "title": "Response Invoice Payments Api Money Invoice Payments Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/money/invoice-payments/confirm": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Confirm Invoice Payments",
+        "operationId": "confirm_invoice_payments_api_money_invoice_payments_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoicePaymentsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransferRef"
+                  },
+                  "type": "array",
+                  "title": "Response Confirm Invoice Payments Api Money Invoice Payments Confirm Post"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/money/category-rules": {
       "get": {
         "tags": [
@@ -24445,6 +24989,128 @@
         }
       }
     },
+    "/api/imports/{batch_id}/account-statement": {
+      "patch": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Configure Account Statement",
+        "operationId": "configure_account_statement_api_imports__batch_id__account_statement_patch",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountStatementIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__models__imports__BatchOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/imports/{batch_id}/undo-preview": {
       "post": {
         "tags": [
@@ -27014,6 +27680,81 @@
         ],
         "title": "AccountPatch"
       },
+      "AccountStatementIn": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Revision"
+          },
+          "holder_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Name"
+          },
+          "choices": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Choice"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Choices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revision",
+          "holder_name"
+        ],
+        "title": "AccountStatementIn",
+        "description": "O nome vem sempre; das contrapartes, só as que mudam (nulo tira a escolha)."
+      },
+      "AccountStatementOut": {
+        "properties": {
+          "holder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Name"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/StatementGroupOut"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holder_name",
+          "groups"
+        ],
+        "title": "AccountStatementOut"
+      },
       "AccountSummary": {
         "properties": {
           "guardado_cents": {
@@ -27308,6 +28049,60 @@
           "message"
         ],
         "title": "ApiError"
+      },
+      "ApprovedLeg": {
+        "properties": {
+          "transaction_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Transaction Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transaction_id",
+          "expected_revision"
+        ],
+        "title": "ApprovedLeg"
+      },
+      "ApprovedPayment": {
+        "properties": {
+          "transaction_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Transaction Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Revision"
+          },
+          "account_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Account Id"
+          },
+          "competence_month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Competence Month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transaction_id",
+          "expected_revision",
+          "account_id",
+          "competence_month"
+        ],
+        "title": "ApprovedPayment"
       },
       "ApprovedTransaction": {
         "properties": {
@@ -28223,6 +29018,16 @@
             },
             "type": "array",
             "title": "Rows"
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total": {
             "type": "integer",
@@ -29817,6 +30622,15 @@
           "despesa"
         ],
         "title": "CategoryType"
+      },
+      "Choice": {
+        "type": "string",
+        "enum": [
+          "transferencia",
+          "despesa",
+          "fatura"
+        ],
+        "title": "Choice"
       },
       "CloseIn": {
         "properties": {
@@ -32942,6 +33756,59 @@
         ],
         "title": "GoogleTasksStatus"
       },
+      "GroupLeg": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "posted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Posted On"
+          },
+          "competence_month": {
+            "type": "string",
+            "title": "Competence Month"
+          },
+          "description_original": {
+            "type": "string",
+            "title": "Description Original"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Amount Cents"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "pair_account_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pair Account Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "posted_on",
+          "competence_month",
+          "description_original",
+          "amount_cents",
+          "revision"
+        ],
+        "title": "GroupLeg"
+      },
       "HabitCreate": {
         "properties": {
           "name": {
@@ -33723,6 +34590,21 @@
               }
             ],
             "title": "Guess Mapping"
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "inter_conta",
+                  "bb_conta"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement"
           }
         },
         "type": "object",
@@ -34219,6 +35101,72 @@
         ],
         "title": "InvoiceIn"
       },
+      "InvoiceMatch": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "competence_month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Competence Month"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "total_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Total Cents"
+          },
+          "remaining_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Remaining Cents"
+          },
+          "missing_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Missing Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "competence_month",
+          "invoice_id",
+          "due_on",
+          "total_cents",
+          "remaining_cents",
+          "missing_cents"
+        ],
+        "title": "InvoiceMatch",
+        "description": "Mês de cartão com as compras no app. Sem `invoice_id`, a fatura nasce ao confirmar."
+      },
       "InvoiceOut": {
         "properties": {
           "id": {
@@ -34495,6 +35443,56 @@
           "expected_revision"
         ],
         "title": "InvoicePatch"
+      },
+      "InvoicePayment": {
+        "properties": {
+          "leg": {
+            "$ref": "#/components/schemas/TransferLeg"
+          },
+          "counts_as_expense": {
+            "type": "boolean",
+            "title": "Counts As Expense"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceMatch"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "certain": {
+            "type": "boolean",
+            "title": "Certain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "leg",
+          "counts_as_expense",
+          "candidates",
+          "certain"
+        ],
+        "title": "InvoicePayment",
+        "description": "Pagamento de fatura ainda sem vínculo, com as faturas detalhadas que ele pode quitar."
+      },
+      "InvoicePaymentsIn": {
+        "properties": {
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovedPayment"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Payments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payments"
+        ],
+        "title": "InvoicePaymentsIn"
       },
       "IofMode": {
         "type": "string",
@@ -43179,6 +44177,137 @@
         ],
         "title": "StateEvent"
       },
+      "StatementGroupOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "fatura_detalhada",
+              "fatura_sem_detalhe",
+              "propria",
+              "investimento",
+              "automatica",
+              "pix_credito",
+              "escolha",
+              "devolvido",
+              "devolucao",
+              "rendimento",
+              "taxa",
+              "estorno",
+              "gasto",
+              "entrada",
+              "desconhecido"
+            ],
+            "title": "Key"
+          },
+          "transfer": {
+            "type": "boolean",
+            "title": "Transfer"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "in_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "In Cents"
+          },
+          "out_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Out Cents"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/StatementPartyOut"
+            },
+            "type": "array",
+            "title": "Parties"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "transfer",
+          "count",
+          "in_cents",
+          "out_cents",
+          "parties"
+        ],
+        "title": "StatementGroupOut"
+      },
+      "StatementPartyOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "histories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Histories"
+          },
+          "first_on": {
+            "type": "string",
+            "format": "date",
+            "title": "First On"
+          },
+          "last_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Last On"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "in_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "In Cents"
+          },
+          "out_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Out Cents"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Choice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "histories",
+          "first_on",
+          "last_on",
+          "count",
+          "in_cents",
+          "out_cents",
+          "choice"
+        ],
+        "title": "StatementPartyOut",
+        "description": "Linhas da mesma contraparte num grupo; `choice` é o que a pessoa já disse sobre ela."
+      },
       "StatementPaymentOut": {
         "properties": {
           "posted_on": {
@@ -45218,6 +46347,99 @@
         ],
         "title": "TransactionPatch"
       },
+      "TransferGroup": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "propria",
+              "investimento",
+              "automatica",
+              "pix_credito",
+              "escolha"
+            ],
+            "title": "Reason"
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party"
+          },
+          "target_kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Target Kinds"
+          },
+          "in_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "In Cents"
+          },
+          "out_cents": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Out Cents"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/GroupLeg"
+            },
+            "type": "array",
+            "title": "Legs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "reason",
+          "party",
+          "target_kinds",
+          "in_cents",
+          "out_cents",
+          "legs"
+        ],
+        "title": "TransferGroup",
+        "description": "Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta."
+      },
+      "TransferGroupIn": {
+        "properties": {
+          "other_account_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Other Account Id"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovedLeg"
+            },
+            "type": "array",
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Legs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "other_account_id",
+          "legs"
+        ],
+        "title": "TransferGroupIn"
+      },
       "TransferIn": {
         "properties": {
           "from_account_id": {
@@ -45461,6 +46683,46 @@
         ],
         "title": "TransferOut"
       },
+      "TransferRef": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "title": "TransferRef"
+      },
+      "TransferRefs": {
+        "properties": {
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferRef"
+            },
+            "type": "array",
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Transfers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transfers"
+        ],
+        "title": "TransferRefs"
+      },
       "TransferSuggestion": {
         "properties": {
           "from_account_id": {
@@ -45527,6 +46789,11 @@
                 "type": "null"
               }
             ]
+          },
+          "between_own_accounts": {
+            "type": "boolean",
+            "title": "Between Own Accounts",
+            "default": false
           },
           "ambiguous": {
             "type": "boolean",
@@ -45662,6 +46929,29 @@
         "title": "TransferView",
         "description": "Transferência com as pontas, para a tela mostrar e desfazer sem outra leitura."
       },
+      "UndoFirst": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "committed_at": {
+            "type": "string",
+            "title": "Committed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "committed_at"
+        ],
+        "title": "UndoFirst"
+      },
       "UndoIn": {
         "properties": {
           "expected_revision": {
@@ -45705,6 +46995,28 @@
           "dependent_count": {
             "type": "integer",
             "title": "Dependent Count"
+          },
+          "released_payment_count": {
+            "type": "integer",
+            "title": "Released Payment Count",
+            "default": 0
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferRef"
+            },
+            "type": "array",
+            "title": "Transfers"
+          },
+          "undo_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoFirst"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "closed_months": {
             "items": {

@@ -12,3 +12,10 @@
 .transfer-batch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3); border: var(--line-width) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
 .transfer-batch p { margin: 0; flex: 1 1 16rem; }
 .transfer-batch__list { max-height: 50vh; overflow-y: auto; }
+/* Extrato da conta: grupos, pagamentos de fatura e a folha de conferência. */
+.statement-transfers__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.statement-transfers__status p { margin: 0; }
+.statement-legs { margin: 0; padding: 0; list-style: none; }
+.statement-legs .money-check span { overflow-wrap: anywhere; }
+.transfer-list .field { margin: 0; min-width: 0; }
+.transfer-list .field select { max-width: 100%; }

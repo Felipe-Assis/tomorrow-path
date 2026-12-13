@@ -50,6 +50,8 @@ class Existing:
     external_namespace: str | None = None
     # O repetido anulado que trouxe até aqui; nulo quando é o próprio lançamento.
     via: int | None = None
+    # Namespace em que este conteúdo chegou: o do anulado, quando a resposta vem por ele.
+    origin: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

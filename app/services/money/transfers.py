@@ -17,6 +17,7 @@ from app.models.money_links import (
 )
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
+from core.imports.account_statement import NAMESPACES, NAMESPACES_SQL
 
 
 def recognized_reason(description: str) -> str | None:
@@ -34,6 +35,14 @@ def recognized_reason(description: str) -> str | None:
     return None
 
 
+# Aplicação automática do saldo e Pix devolvido não têm par em outra conta.
+_STATEMENT_LEG = (
+    " AND NOT ({leg}.external_namespace IS NOT NULL"
+    f" AND {{leg}}.external_namespace IN ({NAMESPACES_SQL})"
+    " AND ({leg}.description_normalized LIKE 'BB RENDE F%'"
+    " OR ({leg}.kind = 'transferencia' AND {leg}.review_state = 'revisado')))"
+)
+
 # Saída numa conta e entrada de mesmo valor em outra, com até 3 dias, nenhuma já numa transferência.
 _PAIRS = (
     " FROM [transaction] o JOIN [transaction] i ON i.amount_cents = -o.amount_cents"
@@ -43,6 +52,17 @@ _PAIRS = (
     " AND o.installment_id IS NULL AND i.installment_id IS NULL"
     " AND o.iof_of_id IS NULL AND i.iof_of_id IS NULL"
     " AND i.kind <> 'estorno'"
+    # O crédito do Pix no crédito tem o valor da compra do cartão, mas a compra segue como gasto.
+    f" AND NOT (i.external_namespace IN ({NAMESPACES_SQL})"
+    " AND i.description_normalized LIKE 'CR%DITO LIBERADO:%')"
+    f"{_STATEMENT_LEG.format(leg='o')}{_STATEMENT_LEG.format(leg='i')}"
+    # Os dois extratos dizem com quem foi o Pix: se um lado tem outro nome, ou não é Pix, o valor
+    # igual é coincidência. Só o nome em branco deixa a dúvida para a pessoa.
+    f" AND (o.external_namespace IS NULL OR o.external_namespace NOT IN ({NAMESPACES_SQL})"
+    f" OR i.external_namespace IS NULL OR i.external_namespace NOT IN ({NAMESPACES_SQL})"
+    " OR (o.description_normalized LIKE 'PIX%' AND i.description_normalized LIKE 'PIX%'"
+    " AND (o.kind = 'transferencia' OR instr(o.description_original, ': ') = 0)"
+    " AND (i.kind = 'transferencia' OR instr(i.description_original, ': ') = 0)))"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id IN(o.id, i.id)"
     " OR in_transaction_id IN(o.id, i.id))"
 )
@@ -51,6 +71,8 @@ _RECOGNIZED = (
     "SELECT t.*, a.kind AS account_kind FROM [transaction] t"
     " JOIN account a ON a.id = t.account_id WHERE t.kind = 'transferencia'"
     " AND t.review_state = 'pendente' AND t.voided_at IS NULL"
+    # As do extrato da conta são centenas e se confirmam por grupo (statement_transfers).
+    f" AND (t.external_namespace IS NULL OR t.external_namespace NOT IN ({NAMESPACES_SQL}))"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id OR"
     " in_transaction_id = t.id)"
 )
@@ -98,7 +120,10 @@ def suggestions(con: sqlite3.Connection, limit: int, offset: int) -> list[Transf
     for row in con.execute(
         "SELECT o.account_id AS from_account_id, i.account_id AS to_account_id,"
         " -o.amount_cents AS amount_cents, o.id AS out_transaction_id,"
-        f" i.id AS in_transaction_id {_PAIRS} ORDER BY o.id, i.id LIMIT ?",
+        " i.id AS in_transaction_id,"
+        f" (o.external_namespace IN ({NAMESPACES_SQL}) AND o.kind = 'transferencia'"
+        f" AND i.external_namespace IN ({NAMESPACES_SQL}) AND i.kind = 'transferencia')"
+        f" IS TRUE AS between_own_accounts {_PAIRS} ORDER BY o.id, i.id LIMIT ?",
         (stop,),
     ):
         # Dinheiro que sai da corrente e entra no cartão paga uma fatura: a tela pede a fatura.
@@ -215,8 +240,12 @@ def confirm(con: sqlite3.Connection, body: TransferIn) -> TransferOut:
                     409, "transfer_changed", "Uma ponta confirmada não pode ser substituída."
                 )
     for account_id in (body.from_account_id, body.to_account_id):
+        # Fatura antiga de cartão já arquivado ainda pode ter o pagamento ligado.
         if not fetch_one(
-            con, "SELECT 1 FROM account WHERE id = ? AND archived_at IS NULL", account_id
+            con,
+            "SELECT 1 FROM account WHERE id = ? AND (archived_at IS NULL OR ?)",
+            account_id,
+            body.invoice_id is not None and account_id == body.to_account_id,
         ):
             raise api_error(422, "account_unknown", "Conta não encontrada ou arquivada.")
     months: set[str] = set()
@@ -335,8 +364,78 @@ def unlink(con: sqlite3.Connection, transfer_id: int, expected_revision: int) ->
     open_months(con, {t["competence_month"] for t in legs})
     con.execute("DELETE FROM transfer WHERE id = ?", (transfer_id,))
     for leg in legs:
+        if _as_imported(con, leg):
+            continue
         con.execute(
             "UPDATE [transaction] SET kind = ?, review_state = 'pendente', revision = revision + 1,"
             " updated_at = ? WHERE id = ?",
             ("despesa" if leg["amount_cents"] < 0 else "receita", now_iso(), leg["id"]),
         )
+
+
+def _as_imported(con: sqlite3.Connection, leg: sqlite3.Row) -> bool:
+    """Devolve a ponta ao que a importação gravou: nem investimento volta como gasto, nem o
+    recebimento no cartão volta como renda."""
+    origin = fetch_one(
+        con,
+        "SELECT r.batch_id, r.row_number, r.kind, r.after_revision, r.category_source, c.id AS"
+        " category_id, b.namespace, b.card_statement_json FROM import_row r"
+        " JOIN import_batch b ON b.id = r.batch_id LEFT JOIN category c ON c.id = r.category_id"
+        " AND c.archived_at IS NULL WHERE r.transaction_id = ? AND r.effect = 'criar'",
+        leg["id"],
+    )
+    if origin is None:
+        return False
+    kind = origin["kind"] or ("despesa" if leg["amount_cents"] < 0 else "receita")
+    if (
+        not origin["card_statement_json"]
+        and origin["namespace"] not in NAMESPACES
+        and recognized_reason(leg["description_normalized"]) is not None
+    ):
+        kind = "transferencia"
+    category_id = None if kind == "transferencia" else origin["category_id"]
+    con.execute(
+        "UPDATE [transaction] SET kind = ?, category_id = ?, category_source = ?,"
+        " review_state = 'pendente', revision = revision + 1, updated_at = ? WHERE id = ?",
+        (
+            kind,
+            category_id,
+            origin["category_source"] if category_id else None,
+            now_iso(),
+            leg["id"],
+        ),
+    )
+    # Confirmar e desfazer, sem outra edição no meio, deixa o lançamento como a importação criou:
+    # a importação continua podendo ser desfeita.
+    if leg["revision"] == origin["after_revision"] + 1:
+        con.execute(
+            "UPDATE import_row SET after_revision = ? WHERE batch_id = ? AND row_number = ?",
+            (leg["revision"] + 1, origin["batch_id"], origin["row_number"]),
+        )
+    return True
+
+
+def attach_leg(con: sqlite3.Connection, transfer_id: int, leg: sqlite3.Row) -> None:
+    """Completa a transferência já confirmada com o lançamento que chegou no outro extrato."""
+    con.execute(
+        f"UPDATE transfer SET {_side(leg)} = ?, revision = revision + 1, updated_at = ?"
+        " WHERE id = ?",
+        (leg["id"], now_iso(), transfer_id),
+    )
+    con.execute(
+        "UPDATE [transaction] SET review_state = 'revisado', revision = revision + 1,"
+        " updated_at = ? WHERE id = ?",
+        (now_iso(), leg["id"]),
+    )
+
+
+def detach_leg(con: sqlite3.Connection, transfer_id: int, leg: sqlite3.Row) -> None:
+    con.execute(
+        f"UPDATE transfer SET {_side(leg)} = NULL, revision = revision + 1, updated_at = ?"
+        " WHERE id = ?",
+        (now_iso(), transfer_id),
+    )
+
+
+def _side(leg: sqlite3.Row) -> str:
+    return "out_transaction_id" if leg["amount_cents"] < 0 else "in_transaction_id"
