@@ -101,7 +101,11 @@ def test_export_complete_manifest_formulas_relations_and_no_secrets(
     else:
         workbook = openpyxl.load_workbook(io.BytesIO(response.content), data_only=False)
         assert set(workbook.sheetnames) == tables | {"manifest"}
-        manifest = json.loads(workbook["manifest"].cell(2, 2).value)
+        described = dict(workbook["manifest"].iter_rows(min_row=2, values_only=True))
+        manifest = json.loads(described.pop("manifest"))
+        manifest["tables"] = {
+            key.removeprefix("table:"): json.loads(value) for key, value in described.items()
+        }
         rows = list(workbook["account"].values)
         account = dict(zip(rows[0], rows[1], strict=True))
         assert account["name"] == "'=1+1"

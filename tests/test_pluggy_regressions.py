@@ -352,3 +352,25 @@ def test_pluggy_does_not_expand_mcp_contract_or_expose_vault_and_metadata(api, t
         assert marker not in audit
     for marker in (SECRET, "fake-memory-key"):
         assert marker not in caplog.text
+
+
+def test_voided_duplicate_does_not_come_back_on_the_next_sync(api):
+    client, _, path = api
+    _, account = setup(api)
+    commit(client, sync(client))
+    (pluggy,) = active(path)
+    body = {
+        "account_id": account,
+        "posted_on": pluggy["posted_on"],
+        "amount_cents": pluggy["amount_cents"],
+        "kind": pluggy["kind"],
+        "description": f"{pluggy['description_original']} LTDA",
+    }
+    manual = client.post("/api/money/transactions", json=body).json()["transaction"]
+    items = [{"transaction_id": t["id"], "expected_revision": 1} for t in (pluggy, manual)]
+    decision = client.post(
+        "/api/money/duplicates/decisions", json={"items": items, "keep_id": manual["id"]}
+    )
+    assert decision.status_code == 201, decision.text
+    commit(client, sync(client))
+    assert [t["id"] for t in active(path)] == [manual["id"]]

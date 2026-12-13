@@ -4,6 +4,7 @@
 
 - **Fatura do Inter em PDF:** a importação aceita faturas com PIX no crédito, que traziam o favorecido em outra coluna e eram recusadas.
 - **Parcelas:** ao importar várias faturas, as parcelas da mesma compra se juntam e cada mês futuro é previsto uma vez só. Desfazer uma fatura mantém as outras e refaz as previsões.
+- **Possíveis repetidos:** Dinheiro › Lançamentos avisa quando a mesma compra parece ter entrado duas vezes e mostra as duas lado a lado. "É o mesmo" anula a que não fica, "São diferentes" guarda a resposta, e as duas decisões podem ser desfeitas. Na exportação em XLSX, a aba manifest passa a ter uma linha por tabela. O banco vai para a versão 52.
 
 ## 23/11/2026
 

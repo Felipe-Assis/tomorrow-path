@@ -697,7 +697,12 @@ def test_exportacao_completa_contem_agenda_e_blocos_salvos(client, remote, db_pa
     else:
         book = load_workbook(io.BytesIO(content), read_only=True)
         try:
-            manifest = json.loads(book["manifest"].cell(2, 2).value)
+            manifest = {
+                "tables": {
+                    key.removeprefix("table:"): json.loads(value)
+                    for key, value in book["manifest"].iter_rows(min_row=3, values_only=True)
+                }
+            }
             blocks_sheet = iter(book["time_block"].values)
             columns = next(blocks_sheet)
             blocks = [dict(zip(columns, row, strict=True)) for row in blocks_sheet]

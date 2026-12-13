@@ -33,6 +33,7 @@ const SYMBOLS = [
   "<symbol id=\"i-arquivo\" viewBox=\"0 0 24 24\"><path d=\"M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3.5V8h4.5\"/></symbol>",
   "<symbol id=\"i-banco\" viewBox=\"0 0 24 24\"><path d=\"M3 9.5 12 4l9 5.5M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7M3 20.5h18\"/></symbol>",
   "<symbol id=\"i-chevron\" viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/></symbol>",
+  "<symbol id=\"i-copia\" viewBox=\"0 0 24 24\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3\"/></symbol>",
   "<symbol id=\"categoria-assinaturas\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"15\" height=\"14\" rx=\"2\"/><path d=\"M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4\"/></symbol>",
   "<symbol id=\"categoria-casa-manutencao\" viewBox=\"0 0 24 24\"><path d=\"M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z\"/></symbol>",
   "<symbol id=\"categoria-educacao\" viewBox=\"0 0 24 24\"><path d=\"m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8\"/></symbol>",
@@ -90,6 +91,7 @@ export type IconName =
   | "i-arquivo"
   | "i-banco"
   | "i-chevron"
+  | "i-copia"
   | "categoria-assinaturas"
   | "categoria-casa-manutencao"
   | "categoria-educacao"

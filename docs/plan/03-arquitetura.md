@@ -162,6 +162,18 @@ Fontes locais: A1 §2–4 e ADRs do Gaming Room, consultados em 24/10/2026. O en
 
 Na prévia, chave de conteúdo igual em documento distinto vem ligada por padrão, e o usuário pode separar; lançamento manual exige confirmação do casamento (R01 §4.2).
 
+**Repetidos que já entraram (migração 52, 12/12/2026).** `core/money/duplicates.py` sugere pares de mesma conta,
+mesmo valor com sinal, até três dias de diferença e nomes parecidos, sem o prefixo do intermediador, o rótulo da
+parcela e os números. É `provavel` quando as origens são diferentes; `possivel` quando a mesma importação listou os
+dois, quando o banco deu FITIDs diferentes no mesmo namespace ou quando a cobrança é frequente (três iguais da mesma
+origem em 30 dias; dentro de uma só origem ela nem é sugerida). Ficam de fora transferências, números diferentes de
+parcela, contas diferentes e o que já foi marcado como distinto na prévia. Só se comparam lançamentos de mesma conta
+e valor dentro da janela. `duplicate_decision(first_id, second_id, kept_id?, voided_id?, …)` guarda a resposta da
+pessoa: sem `kept_id`, são diferentes. "É o mesmo" usa `voided_at`, é recusado (`409 duplicate_blocked`) quando
+quebraria um vínculo e guarda o necessário para desfazer. O anulado continua respondendo pelo que ficou: o FITID e a
+chave de conteúdo dele levam a próxima importação ao lançamento mantido, e o vínculo do Pluggy muda de dono.
+Desfazer a importação do mantido exige desfazer antes a decisão.
+
 **Desfazer (F-19).** Prévia lista efeitos e dependências. Em uma transação SQL: anular criações exclusivas do lote, remover seus vínculos de origem e restaurar alterações que ainda tenham a revisão esperada. Uma transação também observada por outro lote permanece; sua proveniência continua válida. Transferências/parcelas criadas no lote só são revertidas se não houver uso posterior. Se houver edição posterior, fatura fechada ou vínculo dependente, devolver `409 undo_dependency` com contagens seguras; permitir reabrir o mês/desfazer lotes dependentes antes de repetir. Não desfazer parcialmente, nem apagar correção manual. O lote e sua trilha ficam com estado desfeito; novas consultas excluem valores anulados. O usuário pode reimportar o arquivo depois. Não é event sourcing de todo o banco: o diário de efeitos existe especificamente para F-19.
 
 **Contas fixas no calendário (WP 1.18, decisão do coordenador em 26/10/2026).**

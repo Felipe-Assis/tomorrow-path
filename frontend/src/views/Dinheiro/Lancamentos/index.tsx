@@ -18,6 +18,7 @@ import { useSuggestedIds } from "../Transferencias/api";
 import { suggestedIds } from "../Transferencias/model";
 import { Amount, categoryOptions, Details, MaybeTransfer, RuleOffer, saveReview, State, SuggestCategory, TransactionSheet, type Offer } from "./parts";
 
+import Repetidos from "./Repetidos";
 import ResolverRapido from "./ResolverRapido";
 
 export default function Lancamentos() {
@@ -128,6 +129,7 @@ export default function Lancamentos() {
         <Button aria-label="Próximo mês" disabled={month === "9998-12"} onClick={() => setFilters({ month: shiftMonth(month, 1) })}>›</Button>
       </div>
       <LoadState queries={[pending, everything, ledger, categories, accounts]} what="os lançamentos" staleTitle="Lançamentos desatualizados" />
+      {ready && <Repetidos categories={categories.data} accounts={accounts.data} />}
       {ready && everything.data.total === 0 && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar o OFX do mês", to: `/mes/${currentMonth(new Date())}/importacao` }} />}
       {ready && everything.data.total > 0 && <>
         <StartTrail />

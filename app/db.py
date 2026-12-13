@@ -59,6 +59,7 @@ _MIGRATIONS = [
     (49, _PENDING / "mobile_habit_corrections.sql"),
     (50, _PENDING / "fixed_bill_schedule.sql"),
     (51, _PENDING / "movement_airdrop.sql"),
+    (52, _PENDING / "duplicate_decision.sql"),
 ]
 
 

@@ -33,7 +33,7 @@ from app.models.imports import (
 from app.models.money import sign_matches
 from app.services.imports import card_statement, profiles
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError, read_tabular
-from app.services.money import fetch_one, installments, now_iso, transfers
+from app.services.money import duplicates, fetch_one, installments, now_iso, transfers
 from app.services.money import rules as category_rules
 from app.services.money.invoices import open_months
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
@@ -361,8 +361,10 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             consumed.add(verdict.linked_id)
             target = next(item for item in existing if item.id == verdict.linked_id)
             effect = link_effect(row, target.fitid)
-        candidate_data = []
+        candidate_data: list[dict] = []
         for candidate in verdict.candidates:
+            if any(item["transaction_id"] == candidate.transaction_id for item in candidate_data):
+                continue
             item = {"transaction_id": candidate.transaction_id, "match": candidate.match}
             if batch["format"] == Source.pdf:
                 target_row = fetch_one(
@@ -543,13 +545,18 @@ def find_candidates(
     exclude: frozenset[int],
 ) -> list[Existing]:
     key = content_key(account_id=account_id, row=row)
+    # O repetido que a pessoa anulou responde pelo que ficou: o próximo arquivo não o recria.
     rows = con.execute(
-        "SELECT id, posted_on, amount_cents, description_normalized, content_key, fitid,"
-        " external_namespace, source FROM [transaction]"
-        " WHERE account_id = ? AND voided_at IS NULL AND ("
-        " (fitid IS NOT NULL AND fitid = ? AND external_namespace = ?) OR content_key = ?"
-        " OR (amount_cents = ? AND description_normalized = ? AND posted_on BETWEEN ? AND ?))"
-        " ORDER BY id",
+        "SELECT COALESCE(k.id, t.id) AS id, t.posted_on, t.amount_cents, t.description_normalized,"
+        " t.content_key, COALESCE(t.fitid, k.fitid) AS fitid,"
+        " CASE WHEN t.fitid IS NULL THEN COALESCE(k.external_namespace, t.external_namespace)"
+        " ELSE t.external_namespace END AS external_namespace, t.source FROM [transaction] t"
+        " LEFT JOIN duplicate_decision d ON d.voided_id = t.id"
+        " LEFT JOIN [transaction] k ON k.id = d.kept_id AND k.voided_at IS NULL"
+        " WHERE t.account_id = ? AND (t.voided_at IS NULL OR k.id IS NOT NULL) AND ("
+        " (t.fitid IS NOT NULL AND t.fitid = ? AND t.external_namespace = ?) OR t.content_key = ?"
+        " OR (t.amount_cents = ? AND t.description_normalized = ?"
+        " AND t.posted_on BETWEEN ? AND ?)) ORDER BY t.voided_at IS NULL, t.id",
         (
             account_id,
             row.fitid,
@@ -1144,6 +1151,7 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
             con, plan.void_ids
         )
         plan.dependent = int(dependents) + installment_dependents
+        plan.dependent += duplicates.undo_dependencies(con, batch_id, plan.void_ids)
         months.update(installment_months)
     plan.closed_months = closed_months(con, months)
     changed_ids = set(plan.void_ids) | {
