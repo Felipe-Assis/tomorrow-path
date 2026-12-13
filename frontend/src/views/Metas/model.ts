@@ -55,6 +55,12 @@ export function unitWord(unit: Unit, value: number): string {
   return Math.abs(value) === 1 ? one : many;
 }
 
+/** O campo diz a unidade: em minutos, "3x por semana" digitado como 3 viraria 3 minutos. */
+export function paceLabel(unit: Unit): string {
+  const word = unit === "BRL" ? "R$" : unitWord(unit, 2);
+  return word ? `Avança por semana (${word})` : "Avança por semana";
+}
+
 /** "19 de 24 livros", "R$ 38.400 de R$ 60.000"; sem o atual, só o alvo. */
 export function count(current: string | null, target: string, unit: Unit): string {
   const word = unitWord(unit, Number(target));
