@@ -169,6 +169,25 @@ def test_second_equal_line_goes_back_to_the_restored_one(path):
     assert purchases(path) == [1, 2]
 
 
+@pytest.mark.parametrize("keep", [1, 2])
+def test_file_that_repeats_both_still_holds_both_after_the_undo(path, keep):
+    lines = CSV_LINE + CSV_LINE.replace(b"-21;", b"-22;")
+    first = preview(path, lines, fmt=CSV)
+    commit(path, first)
+    decision = same(path, keep, 3 - keep)
+    second = preview(path, lines + other(1), fmt=CSV)
+    commit_with_answer(path, second, "duplicata")
+    undo(path, first)
+    undo_decision(path, decision)
+    assert [linked(path, second, number) for number in (1, 2)] == [1, 2]
+    third = preview(path, lines + other(2), fmt=CSV)
+    commit(path, third)
+    undo(path, third)
+    assert purchases(path) == [1, 2]
+    undo(path, second)
+    assert purchases(path) == []
+
+
 def test_decision_stays_while_a_file_still_brings_the_voided_one(path):
     manual(path)
     first = preview(path, OFX_LINE)

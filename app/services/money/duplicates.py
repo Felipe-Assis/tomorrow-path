@@ -23,7 +23,7 @@ from app.services.money.statement_transfers import (
 )
 from app.services.money.transactions import get_transaction
 from core.imports.dedup import Existing
-from core.money.duplicates import Entry, find_duplicates, split_by_bank
+from core.money.duplicates import WINDOW_DAYS, Entry, find_duplicates, split_by_bank
 
 DECIDED_LIMIT = 20
 
@@ -246,6 +246,7 @@ def _give_rows_back(con: sqlite3.Connection, kept_id: int, voided_id: int) -> bo
         )
     }
     pluggy = False
+    left: set[int] = set()  # lotes em que a linha do que ficou passou para o restaurado
 
     def relink(row: sqlite3.Row, **changes: object) -> None:
         nonlocal pluggy
@@ -253,6 +254,8 @@ def _give_rows_back(con: sqlite3.Connection, kept_id: int, voided_id: int) -> bo
         if row["batch_id"] in batches:
             return
         batches.add(row["batch_id"])
+        if row["transaction_id"] == kept_id:
+            left.add(row["batch_id"])
         pluggy = pluggy or row["namespace"] == "pluggy"
         values = {"transaction_id": voided_id, "effect": row["effect"], **changes}
         con.execute(
@@ -289,7 +292,27 @@ def _give_rows_back(con: sqlite3.Connection, kept_id: int, voided_id: int) -> bo
                 relink(later)
         else:
             relink(row)
+    for batch_id in left:
+        _hold_kept(con, batch_id, kept_id, voided_id)
     return pluggy
+
+
+def _hold_kept(con: sqlite3.Connection, batch_id: int, kept_id: int, voided_id: int) -> None:
+    """A outra linha do lote, absorvida pelo que ficou, passa a apontar para ele."""
+    for row in con.execute(
+        "SELECT row_number, candidates_json FROM import_row WHERE batch_id = ?"
+        " AND effect = 'ignorar' AND transaction_id IS NULL ORDER BY row_number",
+        (batch_id,),
+    ).fetchall():
+        for item in json.loads(row["candidates_json"]):
+            direct = item.get("direct", True) or item["via"] != [voided_id]
+            if item["transaction_id"] == kept_id and direct:
+                con.execute(
+                    "UPDATE import_row SET transaction_id = ?, effect = 'vincular'"
+                    " WHERE batch_id = ? AND row_number = ?",
+                    (kept_id, batch_id, row["row_number"]),
+                )
+                return
 
 
 def _give_bank_id_back(
@@ -576,6 +599,33 @@ def _periods(con: sqlite3.Connection) -> dict[str, tuple[str, date, date]]:
             " MAX(r.posted_on) AS last FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
             " WHERE COALESCE(r.installment_number, 1) = 1 GROUP BY r.batch_id"
         )
+    }
+
+
+def payments_already_typed(con: sqlite3.Connection, month: str) -> set[int]:
+    """Pagamentos do extrato que contam como gasto e têm um digitado igual já ligado à fatura.
+
+    A fatura quitada não aparece como candidata, e o digitado, como transferência, não forma par.
+    """
+    typed = con.execute(
+        "SELECT t.id, t.account_id, t.amount_cents, t.posted_on FROM transfer f"
+        " JOIN [transaction] t ON t.id = f.out_transaction_id"
+        " WHERE f.kind = 'pagamento_fatura' AND t.source = 'manual' AND NOT EXISTS (SELECT 1"
+        " FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+        " WHERE r.transaction_id = t.id AND b.state = 'committed')"
+    ).fetchall()
+    if not typed:
+        return set()
+    decided = decided_pairs(con)
+    return {
+        row["id"]
+        for row in unlinked_payments(con)
+        if row["kind"] == "despesa" and row["competence_month"] == month
+        for item in typed
+        if (item["account_id"], item["amount_cents"]) == (row["account_id"], row["amount_cents"])
+        and abs(date.fromisoformat(item["posted_on"]) - date.fromisoformat(row["posted_on"])).days
+        <= WINDOW_DAYS
+        and (min(item["id"], row["id"]), max(item["id"], row["id"])) not in decided
     }
 
 
