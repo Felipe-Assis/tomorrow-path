@@ -18768,34 +18768,117 @@
         ],
         "summary": "Get Journal",
         "operationId": "get_journal_api_rituals_journal_get",
-        "parameters": [
-          {
-            "name": "before",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalView"
                 }
-              ],
-              "title": "Before"
+              }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rituals/journal/weeks": {
+      "get": {
+        "tags": [
+          "diario"
+        ],
+        "summary": "Get Journal Weeks",
+        "description": "Semanas de um mês recolhido.",
+        "operationId": "get_journal_weeks_api_rituals_journal_weeks_get",
+        "parameters": [
           {
-            "name": "limit",
+            "name": "month",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "type": "integer",
-              "maximum": 92,
-              "minimum": 1,
-              "default": 30,
-              "title": "Limit"
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month"
             }
           }
         ],
@@ -18805,7 +18888,124 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JournalView"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JournalWeek"
+                  },
+                  "title": "Response Get Journal Weeks Api Rituals Journal Weeks Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/rituals/journal/days/{day}": {
+      "get": {
+        "tags": [
+          "diario"
+        ],
+        "summary": "Get Journal Day",
+        "operationId": "get_journal_day_api_rituals_journal_days__day__get",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalDayView"
                 }
               }
             }
@@ -31840,6 +32040,20 @@
         ],
         "title": "ExpenseForecast"
       },
+      "FactKind": {
+        "type": "string",
+        "enum": [
+          "acima",
+          "abaixo",
+          "lugar",
+          "pequenas",
+          "habito",
+          "parcial",
+          "sem_compras",
+          "maior"
+        ],
+        "title": "FactKind"
+      },
       "FallbackIn": {
         "properties": {
           "enabled": {
@@ -31853,6 +32067,18 @@
           "enabled"
         ],
         "title": "FallbackIn"
+      },
+      "FindingKind": {
+        "type": "string",
+        "enum": [
+          "semana",
+          "dia_da_semana",
+          "mes_concentrado",
+          "lugar",
+          "pequenas",
+          "categoria"
+        ],
+        "title": "FindingKind"
       },
       "FiniteList": {
         "properties": {
@@ -35379,6 +35605,63 @@
             "format": "date",
             "title": "Date"
           },
+          "state": {
+            "type": "string",
+            "enum": [
+              "compra",
+              "revisar",
+              "sem_compra",
+              "sem_dados",
+              "futuro"
+            ],
+            "title": "State"
+          },
+          "cents": {
+            "type": "integer",
+            "title": "Cents"
+          },
+          "purchases": {
+            "type": "integer",
+            "title": "Purchases"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "state",
+          "cents",
+          "purchases",
+          "size",
+          "closed"
+        ],
+        "title": "JournalDay"
+      },
+      "JournalDayView": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "compra",
+              "revisar",
+              "sem_compra",
+              "sem_dados",
+              "futuro"
+            ],
+            "title": "State"
+          },
           "closed": {
             "type": "boolean",
             "title": "Closed"
@@ -35410,23 +35693,42 @@
             ],
             "title": "Mood"
           },
-          "tasks_done": {
-            "type": "integer",
-            "title": "Tasks Done"
+          "purchases": {
+            "items": {
+              "$ref": "#/components/schemas/JournalPurchase"
+            },
+            "type": "array",
+            "title": "Purchases"
           },
-          "habits_done": {
+          "total_cents": {
             "type": "integer",
-            "title": "Habits Done"
+            "title": "Total Cents"
           },
-          "largest_spend": {
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "sleep_minutes": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/JournalSpend"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Sleep Minutes"
+          },
+          "habits": {
+            "items": {
+              "$ref": "#/components/schemas/JournalHabit"
+            },
+            "type": "array",
+            "title": "Habits"
+          },
+          "tasks_done": {
+            "type": "integer",
+            "title": "Tasks Done"
           },
           "goals_done": {
             "items": {
@@ -35434,28 +35736,165 @@
             },
             "type": "array",
             "title": "Goals Done"
-          },
-          "months_closed": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Months Closed"
           }
         },
         "type": "object",
         "required": [
           "date",
+          "state",
           "closed",
           "line",
           "mood",
+          "purchases",
+          "total_cents",
+          "pending_count",
+          "sleep_minutes",
+          "habits",
           "tasks_done",
-          "habits_done",
-          "largest_spend",
-          "goals_done",
-          "months_closed"
+          "goals_done"
         ],
-        "title": "JournalDay"
+        "title": "JournalDayView"
+      },
+      "JournalFact": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FactKind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "cents": {
+            "type": "integer",
+            "title": "Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "count",
+          "cents"
+        ],
+        "title": "JournalFact"
+      },
+      "JournalFinding": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FindingKind"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/JournalFindingDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "cents": {
+            "type": "integer",
+            "title": "Cents"
+          },
+          "base_cents": {
+            "type": "integer",
+            "title": "Base Cents"
+          },
+          "percent": {
+            "type": "integer",
+            "title": "Percent"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "of": {
+            "type": "integer",
+            "title": "Of"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "start",
+          "end",
+          "days",
+          "cents",
+          "base_cents",
+          "percent",
+          "count",
+          "of",
+          "name"
+        ],
+        "title": "JournalFinding",
+        "description": "Números do achado; o sentido de cada um muda com o tipo (core/money/journal.py)."
+      },
+      "JournalFindingDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "cents": {
+            "type": "integer",
+            "title": "Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "cents"
+        ],
+        "title": "JournalFindingDay"
+      },
+      "JournalHabit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "minimum": {
+            "type": "boolean",
+            "title": "Minimum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "minimum"
+        ],
+        "title": "JournalHabit"
       },
       "JournalMonth": {
         "properties": {
@@ -35463,13 +35902,13 @@
             "type": "string",
             "title": "Month"
           },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
           "closed": {
             "type": "boolean",
             "title": "Closed"
+          },
+          "weeks": {
+            "type": "integer",
+            "title": "Weeks"
           },
           "stones": {
             "type": "integer",
@@ -35479,21 +35918,21 @@
         "type": "object",
         "required": [
           "month",
-          "name",
           "closed",
+          "weeks",
           "stones"
         ],
         "title": "JournalMonth"
       },
-      "JournalSpend": {
+      "JournalPurchase": {
         "properties": {
-          "description": {
+          "name": {
             "type": "string",
-            "title": "Description"
+            "title": "Name"
           },
-          "amount_cents": {
+          "cents": {
             "type": "integer",
-            "title": "Amount Cents"
+            "title": "Cents"
           },
           "category": {
             "anyOf": [
@@ -35505,15 +35944,37 @@
               }
             ],
             "title": "Category"
+          },
+          "refund": {
+            "type": "boolean",
+            "title": "Refund"
+          },
+          "installments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installments"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated"
           }
         },
         "type": "object",
         "required": [
-          "description",
-          "amount_cents",
-          "category"
+          "name",
+          "cents",
+          "category",
+          "refund",
+          "installments",
+          "estimated"
         ],
-        "title": "JournalSpend"
+        "title": "JournalPurchase"
       },
       "JournalView": {
         "properties": {
@@ -35522,21 +35983,11 @@
             "format": "date",
             "title": "Today"
           },
-          "days": {
-            "items": {
-              "$ref": "#/components/schemas/JournalDay"
-            },
-            "type": "array",
-            "title": "Days"
+          "today_closed": {
+            "type": "boolean",
+            "title": "Today Closed"
           },
-          "months": {
-            "items": {
-              "$ref": "#/components/schemas/JournalMonth"
-            },
-            "type": "array",
-            "title": "Months"
-          },
-          "next_before": {
+          "covered_until": {
             "anyOf": [
               {
                 "type": "string",
@@ -35546,22 +35997,141 @@
                 "type": "null"
               }
             ],
-            "title": "Next Before"
+            "title": "Covered Until"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/JournalFinding"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/JournalMonth"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/JournalWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
           },
           "total_stones": {
             "type": "integer",
             "title": "Total Stones"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "pending_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Month"
           }
         },
         "type": "object",
         "required": [
           "today",
-          "days",
+          "today_closed",
+          "covered_until",
+          "findings",
           "months",
-          "next_before",
-          "total_stones"
+          "weeks",
+          "total_stones",
+          "pending_count",
+          "pending_month"
         ],
         "title": "JournalView"
+      },
+      "JournalWeek": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/JournalDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "fact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JournalFact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "goals_done": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Goals Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "month",
+          "total_cents",
+          "complete",
+          "days",
+          "pending_count",
+          "fact",
+          "line",
+          "goals_done"
+        ],
+        "title": "JournalWeek"
       },
       "JsonValue": {},
       "KeyImported": {
