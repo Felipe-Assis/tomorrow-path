@@ -254,7 +254,11 @@ class Coverage:
         # Depois do último dado não há como saber se a conta parou ou se falta importar.
         active = [span for span in self._spans if newest - _serial(span.last) <= IDLE_MONTHS]
         self.until: date | None = min((span.last for span in active), default=None)
-        self.compared_from: date | None = max((span.first for span in active), default=None)
+        # A conta parada conta como gasto até o último dado: antes e depois não se comparam.
+        starts = [
+            span.first if span in active else span.last + timedelta(days=1) for span in self._spans
+        ]
+        self.compared_from: date | None = max(starts, default=None)
 
     def complete(self, day: date) -> bool:
         if self._start is None or self.until is None or not self._start <= day <= self.until:

@@ -600,12 +600,13 @@ def test_card_detailed_after_a_year_of_undetailed_invoices():
     assert (found.base_cents, found.of) == (42000, 5)
 
 
-def test_comparison_ignores_when_stopped_and_seldom_used_cards_came():
+def test_comparison_starts_after_a_stopped_card_and_ignores_seldom_used_ones():
     today = date(2026, 11, 20)
     account = bank_days(date(2026, 1, 1), today)
     stopped = card(1, 10, days(date(2026, 4, 1), date(2026, 6, 30)))
     seldom = card(2, 10, [date(2026, 11, 3)])
-    assert Coverage(account + stopped + seldom).compared_from == date(2026, 1, 1)
+    assert Coverage(account + seldom).compared_from == date(2026, 1, 1)
+    assert Coverage(account + stopped + seldom).compared_from == date(2026, 7, 1)
 
 
 def test_late_purchase_in_the_first_invoice_does_not_bring_the_start_forward():
