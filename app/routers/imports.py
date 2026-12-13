@@ -17,6 +17,7 @@ from app.errors import ApiError, api_error
 from app.jobs.queue import JobRun
 from app.models.import_profiles import InspectionOut
 from app.models.imports import (
+    AccountStatementIn,
     BatchOut,
     BatchPreview,
     CardStatementIn,
@@ -29,8 +30,9 @@ from app.models.imports import (
     UndoPreviewOut,
 )
 from app.routers.money_core import Db
-from app.services.imports import batches, profiles
+from app.services.imports import account_statement, batches, profiles
 from app.services.money import fetch_one
+from core.imports.inter_account import is_inter_account
 from core.imports.tabular import TabularError, guess_mapping, inspect
 from core.money.types import Source
 
@@ -81,6 +83,9 @@ async def inspect_file(
     safe_display_name(filename)
     settings = request.app.state.settings
     content = await read_body(request, settings.import_max_bytes)
+    statement = is_inter_account(content)
+    if statement:
+        account_statement.check(content)
     try:
         inspection = inspect(content, sheet=sheet, header_row=header_row)
     except TabularError as error:
@@ -88,7 +93,10 @@ async def inspect_file(
     with closing(get_conn(settings.app_db_path)) as con:
         matches = profiles.recognize(con, content, inspection)
     return InspectionOut(
-        inspection=inspection, profiles=matches, guess_mapping=guess_mapping(inspection)
+        inspection=inspection,
+        profiles=matches,
+        guess_mapping=guess_mapping(inspection),
+        statement="inter_conta" if statement else None,
     )
 
 
@@ -188,6 +196,18 @@ def confirm_card_statement(batch_id: int, body: CardStatementIn, con: Db) -> Bat
             expected_revision=body.expected_revision,
             competence_month=body.competence_month,
             closes_on=body.closes_on,
+        )
+
+
+@router.patch("/{batch_id}/account-statement")
+def configure_account_statement(batch_id: int, body: AccountStatementIn, con: Db) -> BatchOut:
+    with write_tx(con):
+        return batches.configure_statement(
+            con,
+            batch_id,
+            expected_revision=body.expected_revision,
+            holder_name=body.holder_name,
+            choices=body.choices,
         )
 
 

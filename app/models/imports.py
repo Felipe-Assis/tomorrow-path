@@ -11,7 +11,9 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from app.models.money import Cents, Month
+from app.models.money_links import TransferRef
 from core.imports.dedup import Decision, MatchKind
+from core.imports.inter_account import Choice
 from core.money.types import CategorySource, Source, TransactionKind
 
 
@@ -107,6 +109,57 @@ class CardStatementOut(Strict):
     invoice_revision: int | None = None
 
 
+class StatementPartyOut(BaseModel):
+    """Linhas da mesma contraparte num grupo; `choice` é o que a pessoa já disse sobre ela."""
+
+    key: str
+    name: str
+    histories: list[str]
+    first_on: date
+    last_on: date
+    count: int
+    in_cents: Cents
+    out_cents: Cents
+    choice: Choice | None
+
+
+class StatementGroupOut(BaseModel):
+    key: Literal[
+        "fatura_detalhada",
+        "fatura_sem_detalhe",
+        "propria",
+        "investimento",
+        "pix_credito",
+        "escolha",
+        "rendimento",
+        "taxa",
+        "estorno",
+        "gasto",
+        "entrada",
+        "desconhecido",
+    ]
+    transfer: bool
+    count: int
+    in_cents: Cents
+    out_cents: Cents
+    parties: list[StatementPartyOut]
+
+
+class AccountStatementOut(BaseModel):
+    holder_name: str | None
+    groups: list[StatementGroupOut]
+
+
+class AccountStatementIn(Strict):
+    """O nome vem sempre; das contrapartes, só as que mudam (nulo tira a escolha)."""
+
+    expected_revision: Annotated[StrictInt, Field(gt=0)]
+    holder_name: Annotated[str, Field(max_length=200)] | None
+    choices: dict[Annotated[str, Field(min_length=1, max_length=500)], Choice | None] = Field(
+        default_factory=dict
+    )
+
+
 class CardStatementIn(Strict):
     expected_revision: Annotated[StrictInt, Field(gt=0)]
     competence_month: Month
@@ -156,6 +209,8 @@ class BatchOut(BaseModel):
 class BatchPreview(BaseModel):
     batch: BatchOut
     rows: list[RowOut]
+    # Só no extrato da conta e na primeira página: os grupos valem para o lote inteiro.
+    statement: AccountStatementOut | None = None
     total: int
     limit: int
     offset: int
@@ -194,6 +249,10 @@ class UndoPreviewOut(BaseModel):
     restore_count: int
     edited_count: int
     dependent_count: int
+    # Pagamentos que voltam a ser gasto único, porque a fatura detalhada sai do app.
+    released_payment_count: int = 0
+    # Transferências confirmadas sobre o extrato da conta, que precisam ser desfeitas antes.
+    transfers: list[TransferRef] = Field(default_factory=list)
     closed_months: list[Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]]
 
 

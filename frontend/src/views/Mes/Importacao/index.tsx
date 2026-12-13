@@ -13,6 +13,8 @@ import Button, { ButtonLink } from "../../../components/Button";
 import PageHeader from "../../../components/PageHeader";
 import { StartTrail } from "../../Comecar/StartLink";
 import { useAccounts, useCategories, useRules } from "../../Dinheiro/api";
+import { useInvoicePayments, useTransferGroups } from "../../Dinheiro/Transferencias/api";
+import { doubleWarning } from "../../Dinheiro/Transferencias/statementTransfers";
 import { money, plural, shortDate, signedMoney, type Account } from "../../Dinheiro/model";
 import { FieldError, LoadState, Pill } from "../../Dinheiro/shared";
 import { useRefreshMonth } from "../api";
@@ -25,6 +27,8 @@ import Mapeamento, { type Profile } from "./Mapeamento";
 import { fullDate, importKind, type Inspection, type Mapping } from "./Mapeamento/model";
 import MoverAbertura from "./MoverAbertura";
 import NovaConta from "./NovaConta";
+import ExtratoConta from "./ExtratoConta";
+import type { PartyChoice } from "./accountStatement";
 import FaturaResumo from "./FaturaResumo";
 import { pdfFailure, statementReady, type StatementDates } from "./cardStatement";
 import "../../Metas/Kit.css";
@@ -126,6 +130,14 @@ export default function Importacao({ month }: { month: string }) {
   const toCheck = batch?.pending_count ?? 0;
   const toCreate = preview?.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").length ?? 0;
   const already = preview?.rows.filter((row) => row.decision === "duplicata").length ?? 0;
+  const bankAccount = preview?.statement;
+  // Transferência não tem categoria: no extrato da conta, ela não é pendência.
+  const noCategory = bankAccount ? preview.rows.filter((row) => row.category_id === null && row.kind !== "transferencia").length : batch?.uncategorized_count ?? 0;
+  // Depois de importar: o que o extrato e as faturas deixaram para conferir em Transferências.
+  const groups = useTransferGroups(done !== null);
+  const payments = useInvoicePayments(done !== null);
+  const waiting = done ? (groups.data ?? []).reduce((sum, group) => sum + group.legs.length, 0) : 0;
+  const double = done ? doubleWarning(payments.data ?? []) : "";
   const matches = sheet?.data.profiles ?? [];
   const recognized = !preview && !done && !mapping && sheet && matches.length > 0 ? matches.find((item) => item.id === profileId) ?? matches[0] : null;
   const doneMonth = done?.card_statement?.competence_month ?? month;
@@ -243,6 +255,14 @@ export default function Importacao({ month }: { month: string }) {
         if (failure instanceof ApiError && INSPECT_FAILURE[failure.code]) throw new ApiError(failure.status, failure.code, INSPECT_FAILURE[failure.code]);
         throw failure;
       }
+      if (data.statement) {
+        const params = new URLSearchParams({ account_id: String(account!.id), format: "csv", filename: fileName(file!) });
+        const accepted = await postFile<Accepted>(`/api/imports/preview?${params}`, file!);
+        if (accepted.job_id !== null) await waitJob(accepted.job_id);
+        setHistorical(false); setStatus("");
+        try { await load(accepted.batch_id); } finally { void client.invalidateQueries({ queryKey: ["imports"] }); }
+        return;
+      }
       focusOn("h1");
       setSheet({ file: file!, data }); setProfileId(data.profiles[0]?.id ?? null); setHistorical(false); setStatus("");
       setMapping(data.profiles.length ? null : { start: data.guess_mapping as unknown as Mapping | null });
@@ -285,6 +305,11 @@ export default function Importacao({ month }: { month: string }) {
       await refreshAll();
     }, true);
   };
+  const saveStatement = (holder_name: string | null, choices: Record<string, PartyChoice | null>, text: string) => run(async () => {
+    await patchJson<Batch>(`/api/imports/${batch!.id}/account-statement`, { expected_revision: batch!.revision, holder_name, choices });
+    await load(batch!.id, "statement-status");
+    setStatus(text);
+  });
   const discard = () => run(async () => {
     await del(`/api/imports/${batch!.id}/preview`);
     focusOn("h1");
@@ -349,10 +374,12 @@ export default function Importacao({ month }: { month: string }) {
             <div className="review__actions"><Button aria-disabled={busy || undefined} onClick={() => { if (!busy) setMoving(true); }}>{`Mover a abertura para ${fullDate(done.first_row_on)}`}</Button></div>
           </>}
           {doneStatus && <p id="import-done-status" className="next-step__meta" role="status" tabIndex={-1}>{doneStatus}</p>}
+          {waiting > 0 && <p className="next-step__meta">{plural(waiting, "transferência espera", "transferências esperam")} a outra conta.</p>}
+          {double && <p className="notice notice--attention"><Icon name="i-atencao" />{double}</p>}
           {notice}</div>
         <div className="next-step__actions">{done.card_statement?.invoice_id != null
           ? <ButtonLink variant="primary" to={`/dinheiro/faturas/${done.card_statement.invoice_id}`}>Revisar fatura</ButtonLink>
-          : <ButtonLink variant="primary" to={`/mes/${doneMonth}/fechamento`}>Ir para o fechamento</ButtonLink>}<ButtonLink to={`/dinheiro/lancamentos?mes=${doneMonth}&conta=${done.account_id}&resolver=rapido`}>Resolver rápido os lançamentos</ButtonLink><Button onClick={reset}>Importar outro arquivo</Button></div>
+          : <ButtonLink variant="primary" to={`/mes/${doneMonth}/fechamento`}>Ir para o fechamento</ButtonLink>}<ButtonLink to={`/dinheiro/lancamentos?mes=${doneMonth}&conta=${done.account_id}&resolver=rapido`}>Resolver rápido os lançamentos</ButtonLink>{(waiting > 0 || double) && <ButtonLink to="/dinheiro/transferencias">Conferir transferências</ButtonLink>}<Button onClick={reset}>Importar outro arquivo</Button></div>
       </section>}
       {accounts.data && !done && !preview && !sheet && <section className="stage" aria-label="Arquivo"><div className="stage__frame">
         {!usable.length ? <div className="import-form">
@@ -406,13 +433,15 @@ export default function Importacao({ month }: { month: string }) {
           error={statementError} onRefresh={() => void run(() => load(batch.id))}
           newAmount={preview.rows.filter((row) => row.decision === "nova" || row.decision === "distinta").reduce((sum, row) => sum - row.amount_cents, 0)}
           onChange={setStatementDates} onConfirm={() => void confirmStatement()} />}
+        {bankAccount && <ExtratoConta key={batch.id} statement={bankAccount} already={already} busy={busy} status={status} error={error}
+          onSave={(holder, choices, text) => void saveStatement(holder, choices, text)} />}
         {tabular && <section className="stage" aria-label="Tipo de importação"><div className="stage__frame import-kind">
           <fieldset className="import-kinds" disabled={busy}>
-            <legend>O que é esta planilha</legend>
+            <legend>{bankAccount ? "Como importar" : "O que é esta planilha"}</legend>
             <label className="money-check"><input type="radio" name="import-mode" checked={!historical} onChange={() => setHistorical(false)} /><span>Extrato do mês <span className="money-note">· os lançamentos entram para revisar</span></span></label>
-            <label className="money-check"><input type="radio" name="import-mode" checked={historical} onChange={() => setHistorical(true)} /><span>Histórico (planilha antiga) <span className="money-note">· o que já tem categoria entra revisado</span></span></label>
+            <label className="money-check"><input type="radio" name="import-mode" checked={historical} onChange={() => setHistorical(true)} /><span>{bankAccount ? "Histórico" : "Histórico (planilha antiga)"} <span className="money-note">· o que já tem categoria entra revisado</span></span></label>
           </fieldset>
-          {status && <p id="import-status" className="money-note" role="status" tabIndex={-1}>{status}</p>}
+          {status && !bankAccount && <p id="import-status" className="money-note" role="status" tabIndex={-1}>{status}</p>}
           <Historico key={batch.id} batch={batch} historical={historical} account={(accounts.data ?? []).find((item) => item.id === batch.account_id)} canRedo={Boolean(sheet && profile)} busy={busy}
             onCutoff={(cutoff) => void run(() => redoCutoff(cutoff))}
             onCategories={(choices, create, created) => void run(() => saveCategories(choices, create, created))} />
@@ -438,14 +467,14 @@ export default function Importacao({ month }: { month: string }) {
               <Button aria-disabled={busy || undefined} onClick={() => void decide(row, "distinta")}>São lançamentos diferentes</Button>
             </div>
           </li>)}</ul>}
-          {read.length > 0 && <details className="fold import-read" open={checking.length === 0 || undefined}>
+          {read.length > 0 && <details className="fold import-read" open={(checking.length === 0 && !bankAccount) || undefined}>
             <summary><Icon name="i-chevron" />{plural(read.length, "lançamento lido", "lançamentos lidos")}</summary>
             <ul className="import-rows">{read.map((row) => <li key={row.row_number} className={`import-row${batch.format === "pdf" ? " import-row--pdf" : ""}`}>
               <RowLine row={row} pdf={batch.format === "pdf"} category={categories.data?.find(category => category.id === row.category_id)?.name} />
               <span className="import-row__state">{row.decision === "duplicata" ? "Já estava" : "Lido"}</span>
             </li>)}</ul>
           </details>}
-          {(batch.format === "pdf" || tabular && batch.uncategorized_count > 0) && <p className="money-note">{`${plural(batch.uncategorized_count, "lançamento fica", "lançamentos ficam")} sem categoria por enquanto.`}</p>}
+          {(batch.format === "pdf" || tabular && noCategory > 0) && <p className="money-note">{`${plural(noCategory, "lançamento fica", "lançamentos ficam")} sem categoria por enquanto.`}</p>}
         </div></section>
         <section className="next-step" aria-labelledby="import-next">
           <div className="next-step__body">

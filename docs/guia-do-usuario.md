@@ -171,6 +171,26 @@ O pagamento do ciclo anterior aparece separado, só para conferência. Ele não 
 
 No celular, escolha **Fatura Inter em PDF** em **Enviar para o PC**. A prévia continua no PC; o arquivo não fica na fila offline. O desfazer respeita edições, pagamentos posteriores e meses fechados, como as demais importações.
 
+## Importar o extrato da conta Inter em CSV
+
+1. Baixe o extrato da conta corrente em CSV no Inter. Em **Mês › Importação**, escolha a conta corrente e o
+   arquivo. Não há colunas para mapear. Se o saldo não fechar entre duas linhas, o app diz quais e não grava nada.
+2. Em **O que há no extrato**, informe seu nome completo, igual ao do extrato, e salve. Só um Pix com o nome
+   inteiro igual conta como Pix entre suas contas. Parente com o mesmo sobrenome não conta.
+3. Confira os grupos. **Fora dos gastos e das entradas** traz transferências e investimentos. **Entram no mês** traz
+   o resto. Abra um grupo para ver as contrapartes e mudar o tipo de uma delas, por exemplo uma previdência em
+   débito automático que é **Transferência**. O app lembra nas próximas importações.
+4. Importe. Reimportar um período que se cruza não duplica. Duas linhas iguais no mesmo dia são mantidas.
+5. Em **Conferir transferências**, abra cada grupo, escolha a outra conta e confirme todos de uma vez.
+
+**Pagamento de fatura.** Se as compras do cartão não estão no app, o pagamento conta como um gasto só, na categoria
+"Fatura sem detalhe". Se estão, ele é transferência. Quando a fatura chega depois, **Dinheiro › Transferências ›
+Pagamentos de fatura** mostra o par, com mês e valores. Até você confirmar, o app avisa que o gasto pode estar em
+dobro. Se desfizer a importação da fatura, o pagamento volta a ser um gasto só.
+
+Para desfazer um extrato com transferências confirmadas, **Desfazer importação** oferece antes desfazer essas
+transferências.
+
 ## Importar planilha ou extrato em CSV ou XLSX
 
 Mês › Importação aceita `.ofx`, `.csv`, `.xlsx` e `.xls` (o app olha o conteúdo, não a extensão: um arquivo XLSX com extensão `.xls` é aceito). O OFX segue o fluxo de sempre. CSV e XLSX passam por um

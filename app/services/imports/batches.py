@@ -31,12 +31,21 @@ from app.models.imports import (
     UserDecision,
 )
 from app.models.money import sign_matches
-from app.services.imports import card_statement, profiles
+from app.models.money_links import TransferRef
+from app.services.imports import account_statement, card_statement, profiles
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError, read_tabular
-from app.services.money import fetch_one, installments, now_iso, transfers
+from app.services.money import (
+    fetch_one,
+    installments,
+    now_iso,
+    statement_transfers,
+    transfers,
+)
 from app.services.money import rules as category_rules
 from app.services.money.invoices import open_months
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
+from core.imports.inter_account import NAMESPACE as INTER_ACCOUNT
+from core.imports.inter_account import Choice, is_inter_account
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
 from core.imports.tabular import fold
 from core.money.cents import card_competence_month, competence_month
@@ -71,6 +80,8 @@ def list_batches(con: sqlite3.Connection) -> list[BatchOut]:
 
 def list_rows(con: sqlite3.Connection, batch_id: int, *, limit: int, offset: int) -> BatchPreview:
     batch = get_batch(con, batch_id)
+    source = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
+    assert source is not None
     rows = con.execute(
         ROW_SQL + " WHERE r.batch_id = ? ORDER BY r.row_number LIMIT ? OFFSET ?",
         (batch_id, limit, offset),
@@ -78,6 +89,9 @@ def list_rows(con: sqlite3.Connection, batch_id: int, *, limit: int, offset: int
     return BatchPreview(
         batch=batch,
         rows=[to_row_out(con, row) for row in rows],
+        statement=account_statement.describe(con, source)
+        if offset == 0 and account_statement.is_statement(source)
+        else None,
         total=batch.row_count,
         limit=limit,
         offset=offset,
@@ -144,6 +158,8 @@ def create_preview(
     tabular = fmt in (Source.csv, Source.xlsx)
     profile = None
     if tabular:
+        if profile_id is None and fmt == Source.csv and is_inter_account(content):
+            profile_id = account_statement.prepare(con, account_id, content)
         if profile_id is None:
             raise api_error(400, "perfil_obrigatorio", "Escolha um perfil de importação.")
         profile = profiles.get_profile(con, profile_id)
@@ -320,10 +336,19 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
         and item.external_namespace == document.namespace
     }
     consumed: set[int] = set()
+    # O extrato da conta traz o dia completo: reimportar conta a quantidade de linhas iguais, e o
+    # parecido de outro dia é outro lançamento.
+    counted = document.namespace == INTER_ACCOUNT
     seen_fitids: dict[str, str] = {}
     for number, row in enumerate(document.rows, start=1):
         key = content_key(account_id=account_id, row=row)
-        existing = candidates_by_row[number - 1]
+        existing = [
+            item
+            for item in candidates_by_row[number - 1]
+            if not counted
+            or item.external_namespace != document.namespace
+            or (item.content_key == key and item.id not in consumed)
+        ]
         own_fitid = {
             item.id
             for item in existing
@@ -403,6 +428,8 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             ),
         )
 
+    if counted:
+        account_statement.resolve_invoices(con, batch_id)
     category_rules.categorize_preview(con, batch_id)
     categorize_hints(con, batch_id)
 
@@ -630,6 +657,35 @@ def confirm_card_statement(
     return get_batch(con, batch_id)
 
 
+def configure_statement(
+    con: sqlite3.Connection,
+    batch_id: int,
+    *,
+    expected_revision: int,
+    holder_name: str | None,
+    choices: dict[str, Choice | None],
+) -> BatchOut:
+    """O nome do titular e as escolhas por contraparte refazem a prévia do mesmo arquivo."""
+    batch = require_batch(con, batch_id, expected_revision)
+    upload = fetch_one(con, "SELECT content FROM import_upload WHERE batch_id = ?", batch_id)
+    if (
+        batch["state"] != BatchState.preview
+        or upload is None
+        or not account_statement.is_statement(batch)
+    ):
+        raise api_error(409, "batch_state", "Só a prévia do extrato da conta aceita esta mudança.")
+    account_statement.configure(
+        con, batch, holder_name=(holder_name or "").strip() or None, choices=choices
+    )
+    profile = profiles.get_profile(con, batch["profile_id"])
+    write_preview(con, batch, read_tabular(bytes(upload["content"]), profile.mapping))
+    con.execute(
+        "UPDATE import_batch SET revision=revision+1, updated_at=? WHERE id=?",
+        (now_iso(), batch_id),
+    )
+    return get_batch(con, batch_id)
+
+
 def decide_row(
     con: sqlite3.Connection,
     batch_id: int,
@@ -778,7 +834,10 @@ def commit_batch(
         and con.execute(
             "SELECT 1 FROM import_row r JOIN [transaction] t ON t.content_key = r.content_key"
             " WHERE r.batch_id = ? AND r.fitid IS NULL AND r.decision = 'nova'"
-            " AND t.account_id = ? AND t.voided_at IS NULL LIMIT 1",
+            " AND t.account_id = ? AND t.voided_at IS NULL"
+            # Igual a outra linha deste lote que já se ligou ao lançamento: é mais uma ocorrência.
+            " AND NOT EXISTS(SELECT 1 FROM import_row l WHERE l.batch_id = r.batch_id"
+            " AND l.transaction_id = t.id) LIMIT 1",
             (batch_id, batch["account_id"]),
         ).fetchone()
     ):
@@ -805,6 +864,8 @@ def commit_batch(
         from app.services.imports.pluggy import before_commit
 
         before_commit(con, batch)
+    if account_statement.is_statement(batch):
+        account_statement.before_commit(con, batch)
     if batch["period_key"] is not None:
         previous = fetch_one(
             con,
@@ -831,6 +892,8 @@ def commit_batch(
         from app.services.imports.pluggy import after_commit
 
         after_commit(con, batch_id)
+    if account_statement.is_statement(batch):
+        account_statement.after_commit(con, batch)
     con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
     review_counts = con.execute(
         "SELECT COALESCE(SUM(t.review_state='revisado'),0),"
@@ -1042,6 +1105,8 @@ def attach_money_links(
         )
     if (
         not batch["card_statement_json"]
+        # No extrato da conta, o tipo é o que a prévia mostrou.
+        and not account_statement.is_statement(batch)
         and transfers.recognized_reason(row["description_normalized"]) is not None
     ):
         con.execute(
@@ -1063,6 +1128,8 @@ class UndoPlan:
     edited: int = 0
     dependent: int = 0
     closed_months: list[str] = field(default_factory=list)
+    released: list[sqlite3.Row] = field(default_factory=list)
+    transfers: list[TransferRef] = field(default_factory=list)
 
     @property
     def can_undo(self) -> bool:
@@ -1078,6 +1145,7 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
         (batch_id,),
     ).fetchall()
     months: set[str] = set()
+    edits: dict[int, int] = {}
     for row in rows:
         target = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", row["transaction_id"])
         if target is None or target["voided_at"] is not None:
@@ -1124,17 +1192,23 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
                 break
             expected_revision += 2
         if target["revision"] != expected_revision:
-            plan.edited += 1
+            edits[int(target["id"])] = int(target["revision"]) - expected_revision
             continue
         plan.void_ids.append(int(target["id"]))
         months.add(str(target["competence_month"]))
+    plan_payments(con, batch, plan, edits, months)
+    plan.edited += len(edits)
     if plan.void_ids:
         marks = ",".join("?" * len(plan.void_ids))
-        dependents = con.execute(
-            f"SELECT COUNT(*) FROM transfer WHERE out_transaction_id IN ({marks})"
-            f" OR in_transaction_id IN ({marks})",
-            (*plan.void_ids, *plan.void_ids),
-        ).fetchone()[0]
+        released = {row["id"] for row in plan.released}
+        dependents = sum(
+            row["id"] not in released
+            for row in con.execute(
+                f"SELECT id FROM transfer WHERE out_transaction_id IN ({marks})"
+                f" OR in_transaction_id IN ({marks})",
+                (*plan.void_ids, *plan.void_ids),
+            )
+        )
         dependents += con.execute(
             f"SELECT COUNT(*) FROM [transaction] WHERE voided_at IS NULL"
             f" AND id NOT IN ({marks}) AND (reversal_of_id IN ({marks}) OR iof_of_id IN ({marks}))",
@@ -1166,6 +1240,54 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
     return plan
 
 
+def plan_payments(
+    con: sqlite3.Connection,
+    batch: sqlite3.Row,
+    plan: UndoPlan,
+    edits: dict[int, int],
+    months: set[str],
+) -> None:
+    """Sem as compras da fatura no app, o pagamento do extrato volta a ser o gasto único."""
+    if account_statement.is_statement(batch):
+        plan.transfers = [
+            TransferRef(id=row["id"], expected_revision=row["revision"])
+            for row in con.execute(
+                "SELECT t.id, t.revision FROM transfer t WHERE EXISTS(SELECT 1 FROM import_row r"
+                " WHERE r.batch_id = ? AND r.effect = 'criar'"
+                " AND r.transaction_id IN (t.out_transaction_id, t.in_transaction_id))"
+                " ORDER BY t.id",
+                (batch["id"],),
+            )
+        ]
+        return
+    invoice_ids = {
+        int(row["invoice_id"])
+        for row in con.execute(
+            "SELECT DISTINCT t.invoice_id FROM import_row r JOIN [transaction] t"
+            " ON t.id = r.transaction_id WHERE r.batch_id = ? AND t.invoice_id IS NOT NULL",
+            (batch["id"],),
+        )
+    }
+    # Pagamento ligado antes desta importação não dependia do detalhe que ela trouxe.
+    before = {
+        item["id"]
+        for item in json.loads(batch["card_statement_undo_json"] or "{}").get("payments", [])
+    }
+    plan.released = [
+        row
+        for row in statement_transfers.payments_left_without_detail(
+            con, {*plan.void_ids, *edits}, invoice_ids
+        )
+        if row["id"] not in before
+    ]
+    for row in plan.released:
+        months.add(str(row["competence_month"]))
+        # O recebimento no cartão mudou uma vez, ao entrar neste par; desfazer o par o solta.
+        if edits.get(row["in_transaction_id"]) == 1:
+            del edits[row["in_transaction_id"]]
+            plan.void_ids.append(int(row["in_transaction_id"]))
+
+
 def closed_months(con: sqlite3.Connection, months: set[str]) -> list[str]:
     """`month_close` nasce no WP do fechamento (F-17); até lá nenhum mês está fechado."""
     if not months:
@@ -1194,6 +1316,8 @@ def to_undo_preview(batch_id: int, plan: UndoPlan) -> UndoPreviewOut:
         edited_count=plan.edited,
         dependent_count=plan.dependent,
         closed_months=plan.closed_months,
+        released_payment_count=len(plan.released),
+        transfers=plan.transfers,
     )
 
 
@@ -1220,6 +1344,8 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
     if not plan.can_undo:
         raise api_error(409, "undo_dependency", undo_dependency_message(plan))
     now = now_iso()
+    for released in plan.released:
+        transfers.unlink(con, released["id"], released["revision"])
     for transaction_id in plan.void_ids:
         con.execute(
             "UPDATE [transaction] SET voided_at = ?, updated_at = ?, revision = revision + 1"
@@ -1258,6 +1384,7 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
         from app.services.imports.pluggy import after_undo
 
         after_undo(con, batch_id)
+    statement_transfers.restore_undetailed(con)
     logger.info(
         "Lote desfeito.",
         extra={

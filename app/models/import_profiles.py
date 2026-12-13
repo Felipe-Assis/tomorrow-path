@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, StrictInt, StringConstraints, field_valid
 
 from app.errors import api_error
 from app.models.imports import Strict
+from core.imports.inter_account import statement_config
 from core.imports.tabular import TabularError, TabularInspection, fold, validate_mapping
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -27,7 +28,9 @@ def normalized_category_map(value: CategoryMap) -> CategoryMap:
 
 def checked_mapping(value: object) -> object:
     try:
-        validate_mapping(value)
+        # O perfil do extrato do Inter não mapeia colunas; guarda o que a pessoa confirmou.
+        if statement_config(value) is None:
+            validate_mapping(value)
     except TabularError:
         raise api_error(422, "mapeamento_invalido", "Confira o mapeamento das colunas.") from None
     return value
@@ -76,3 +79,5 @@ class InspectionOut(BaseModel):
     inspection: TabularInspection
     profiles: list[ProfileOut]
     guess_mapping: dict[str, object] | None
+    # Extrato de layout conhecido: a prévia dispensa o mapeamento.
+    statement: Literal["inter_conta"] | None = None

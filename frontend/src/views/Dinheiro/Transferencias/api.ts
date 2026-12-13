@@ -2,6 +2,7 @@
 // invalida a família inteira, o Mês e o calendário (useRefreshMonth), que leem os mesmos lançamentos.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { request } from "../../../api/client";
+import type { InvoicePayment, TransferGroup } from "./statementTransfers";
 import type { Suggestion, Transfer } from "./model";
 
 const PAGE = 100;
@@ -26,4 +27,12 @@ export const useSuggestedIds = () => useQuery({
   queryKey: ["money", "transfer-suggestions", "aviso"],
   queryFn: () => request<Suggestion[]>("/api/money/transfer-suggestions?limit=500"),
   retry: false,
+});
+
+// Sem página: o extrato da conta é agrupado no backend, e o grupo se confirma inteiro.
+export const useTransferGroups = (enabled = true) => useQuery({
+  queryKey: ["money", "transfer-groups"], queryFn: () => request<TransferGroup[]>("/api/money/transfer-groups"), retry: false, enabled,
+});
+export const useInvoicePayments = (enabled = true) => useQuery({
+  queryKey: ["money", "invoice-payments"], queryFn: () => request<InvoicePayment[]>("/api/money/invoice-payments"), retry: false, enabled,
 });

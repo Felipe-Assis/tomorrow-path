@@ -74,6 +74,12 @@ async function capture(page: Page, info: TestInfo, file: string, fullPage = true
   await page.screenshot({ path: info.outputPath(file), fullPage });
 }
 
+/** O banco é o mesmo dos outros casos: sem isto, um extrato importado em outro teste aparece aqui. */
+async function noStatement(page: Page) {
+  await page.route("**/api/money/transfer-groups", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/money/invoice-payments", (route) => route.fulfill({ json: [] }));
+}
+
 const pendingList = (page: Page) => page.locator("section[aria-labelledby=transfers-pending] .transfer-list > li");
 const doneList = (page: Page) => page.locator("section[aria-labelledby=transfers-done] .transfer-list > li");
 
@@ -162,6 +168,7 @@ plain("409: lançamento mudou ao confirmar e transferência mudou ao desfazer, a
 });
 
 test("vazio: sem sugestão e sem transferência confirmada", async ({ page }, info) => {
+  await noStatement(page);
   await page.route("**/api/money/transfer-suggestions?*", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/money/transfers?*", (route) => route.fulfill({ json: [] }));
   await page.goto("/dinheiro/transferencias");
@@ -327,6 +334,7 @@ test("fronteira da paginação: par ambíguo fica fora do lote sem a rival na p�
   // Regressão das revisões (código, achado 2; tela, M1): 99 pares únicos e um cuja outra candidata só
   // vem na página seguinte. O backend marca o par como ambíguo antes de paginar.
   const data = batchData();
+  await noStatement(page);
   const first = [...Array.from({ length: 99 }, (_, n) => data.pair(9000 + n * 2, 10_000 + n, "10", "10")),
     { ...data.pair(9300, 50_000, "10", "10"), ambiguous: true }];
   const base = data.pair(9300, 50_000, "10", "11");

@@ -5,9 +5,20 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from app.db import write_tx
-from app.models.money_links import TransferIn, TransferOut, TransferSuggestion, TransferView
+from app.models.money_links import (
+    InvoicePayment,
+    InvoicePaymentsIn,
+    TransferGroup,
+    TransferGroupIn,
+    TransferIn,
+    TransferOut,
+    TransferRef,
+    TransferRefs,
+    TransferSuggestion,
+    TransferView,
+)
 from app.routers.money_core import Db
-from app.services.money import transfers
+from app.services.money import statement_transfers, transfers
 
 router = APIRouter(prefix="/api/money", tags=["money"])
 
@@ -41,3 +52,32 @@ def unlink(transfer_id: int, con: Db, expected_revision: Annotated[int, Query(ge
     with write_tx(con):
         transfers.unlink(con, transfer_id, expected_revision)
     return Response(status_code=204)
+
+
+@router.get("/transfer-groups")
+def groups(con: Db) -> list[TransferGroup]:
+    return statement_transfers.list_groups(con)
+
+
+@router.post("/transfer-groups/confirm", status_code=201)
+def confirm_group(body: TransferGroupIn, con: Db) -> list[TransferRef]:
+    with write_tx(con):
+        return statement_transfers.confirm_group(con, body.other_account_id, body.legs)
+
+
+@router.post("/transfers/undo", status_code=204)
+def undo_transfers(body: TransferRefs, con: Db) -> Response:
+    with write_tx(con):
+        statement_transfers.undo_transfers(con, body.transfers)
+    return Response(status_code=204)
+
+
+@router.get("/invoice-payments")
+def invoice_payments(con: Db) -> list[InvoicePayment]:
+    return statement_transfers.list_payments(con)
+
+
+@router.post("/invoice-payments/confirm", status_code=201)
+def confirm_invoice_payments(body: InvoicePaymentsIn, con: Db) -> list[TransferRef]:
+    with write_tx(con):
+        return statement_transfers.confirm_payments(con, body.payments)

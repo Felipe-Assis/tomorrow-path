@@ -40,6 +40,7 @@ async function setup(page: Page, failure: string | null = null) {
     const method = request.method();
     calls.push({ method, path: `${path}${url.search}`, body: method === "PATCH" || path.endsWith("/commit") ? request.postDataJSON() : null });
     if (path === "/api/money/categories") return route.fulfill({ json: categories });
+    if (path === "/api/money/transfer-groups" || path === "/api/money/invoice-payments") return route.fulfill({ json: [] });
     if (path === "/api/money/category-rules") return route.fulfill({ json: [] });
     if (path === "/api/money/accounts") return route.fulfill({ json: accounts });
     if (path === "/api/rituals/today") return route.fulfill({ json: { date: "2026-11-03", read_at: "2026-11-03T12:00:00Z", events: [], tasks: [], habits: [], upload_destinations: accounts.filter(account => !account.archived_at) } });

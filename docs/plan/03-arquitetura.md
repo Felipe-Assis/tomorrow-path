@@ -286,7 +286,17 @@ distribuir o resto nas primeiras, preservando valores já informados. Cada linha
 com identidade própria; unir com uma previsão existente exige confirmar os IDs da parcela e do
 lançamento. A exceção é a fatura em PDF: a parcela se junta sozinha à compra já vista em outra
 fatura PDF quando conta, data da compra, descrição e total de parcelas são iguais e o valor só
-difere no arredondamento. Aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
+difere no arredondamento.
+
+Extrato da conta do Inter (13/12/2026): `core/imports/inter_account.py` lê, confere o saldo e
+classifica; o lote, a prévia e o desfazer são os de sempre. O nome do titular e as escolhas por
+contraparte ficam no `mapping_json` de um `import_profile` com `layout: inter_conta`, sem coluna
+nova. O grupo não é gravado: sai do texto da descrição, na prévia e em Transferências. Pagamento de
+fatura sem as compras do cartão no app é despesa "Fatura sem detalhe"; com elas, transferência
+(`app/services/money/statement_transfers.py`). Contrato em
+`docs/superpowers/specs/2026-12-12-extrato-conta-inter.md`.
+
+Em OFX e planilhas, aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
 sem confirmar conta de destino nem criar contrapartida.
 Confirmar e desfazer pagamento exigem meses abertos apenas para as pontas observadas. Assim, pagar
 em novembro a fatura de outubro não reabre outubro, e desfazer esse vínculo também não. O
@@ -366,6 +376,10 @@ após unir IDs já conhecidos. A tela de envio pertence à 1.10.
 | `GET /money/transfers` | Lista as transferências confirmadas, com as pontas (F-2). |
 | `GET /money/installment-purchases?account_id=` | Compras parceladas do cartão, com a revisão exigida pelo `PATCH` (F-1). |
 | `POST /money/transfers` | Confirma par ou ponta identificada aguardando extrato — F-14, F-15. |
+| `GET /money/transfer-groups`, `POST /money/transfer-groups/confirm` | Transferências do extrato da conta por motivo; confirma o grupo inteiro com uma conta de destino, ou nada. |
+| `GET /money/invoice-payments`, `POST /money/invoice-payments/confirm` | Pagamentos do extrato com as faturas detalhadas que podem quitar; confirma vários pares, ou nenhum. |
+| `POST /money/transfers/undo` | Desfaz várias transferências de uma vez, ou nenhuma. |
+| `PATCH /imports/{id}/account-statement` | Nome do titular e escolhas por contraparte; refaz a prévia do mesmo arquivo. |
 | `DELETE /money/transfers/{id}` | Desfaz vínculo em período aberto e devolve pontas à revisão — F-15. |
 | `POST /imports/inspect` | Lê CSV/XLSX sem gravar: amostra, formatos, palpite de mapeamento e perfis que batem pelo cabeçalho; `sheet` e `header_row` opcionais — F-12. Existe (I-1, I-2). |
 | `GET /imports/profiles` | Perfis salvos (mapeamento validado pelo contrato `import-mapping-v1`). Existe (I-1). Os perfis prontos por banco esperam os arquivos do T-1 (WP 1.4). |

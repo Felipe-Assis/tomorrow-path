@@ -17,6 +17,7 @@ from app.models.money_links import (
 )
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
+from core.imports.inter_account import NAMESPACE as STATEMENT
 
 
 def recognized_reason(description: str) -> str | None:
@@ -43,6 +44,9 @@ _PAIRS = (
     " AND o.installment_id IS NULL AND i.installment_id IS NULL"
     " AND o.iof_of_id IS NULL AND i.iof_of_id IS NULL"
     " AND i.kind <> 'estorno'"
+    # O crédito do Pix no crédito tem o valor da compra do cartão, mas a compra segue como gasto.
+    f" AND NOT (i.external_namespace IS '{STATEMENT}'"
+    " AND i.description_normalized LIKE 'CR%DITO LIBERADO:%')"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id IN(o.id, i.id)"
     " OR in_transaction_id IN(o.id, i.id))"
 )
@@ -51,6 +55,8 @@ _RECOGNIZED = (
     "SELECT t.*, a.kind AS account_kind FROM [transaction] t"
     " JOIN account a ON a.id = t.account_id WHERE t.kind = 'transferencia'"
     " AND t.review_state = 'pendente' AND t.voided_at IS NULL"
+    # As do extrato da conta são centenas e se confirmam por grupo (statement_transfers).
+    f" AND t.external_namespace IS NOT '{STATEMENT}'"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id OR"
     " in_transaction_id = t.id)"
 )
@@ -335,8 +341,42 @@ def unlink(con: sqlite3.Connection, transfer_id: int, expected_revision: int) ->
     open_months(con, {t["competence_month"] for t in legs})
     con.execute("DELETE FROM transfer WHERE id = ?", (transfer_id,))
     for leg in legs:
+        if leg["external_namespace"] == STATEMENT and _as_imported(con, leg):
+            continue
         con.execute(
             "UPDATE [transaction] SET kind = ?, review_state = 'pendente', revision = revision + 1,"
             " updated_at = ? WHERE id = ?",
             ("despesa" if leg["amount_cents"] < 0 else "receita", now_iso(), leg["id"]),
         )
+
+
+def _as_imported(con: sqlite3.Connection, leg: sqlite3.Row) -> bool:
+    """Devolve a ponta ao que o extrato da conta dizia: investimento não volta como gasto."""
+    origin = fetch_one(
+        con,
+        "SELECT r.batch_id, r.row_number, r.kind, r.after_revision, r.category_source, c.id AS"
+        " category_id FROM import_row r LEFT JOIN category c ON c.id = r.category_id"
+        " AND c.archived_at IS NULL WHERE r.transaction_id = ? AND r.effect = 'criar'",
+        leg["id"],
+    )
+    if origin is None or origin["kind"] is None:
+        return False
+    con.execute(
+        "UPDATE [transaction] SET kind = ?, category_id = ?, category_source = ?,"
+        " review_state = 'pendente', revision = revision + 1, updated_at = ? WHERE id = ?",
+        (
+            origin["kind"],
+            origin["category_id"],
+            origin["category_source"] if origin["category_id"] else None,
+            now_iso(),
+            leg["id"],
+        ),
+    )
+    # Confirmar e desfazer, sem outra edição no meio, deixa o lançamento como a importação criou:
+    # a importação continua podendo ser desfeita.
+    if leg["revision"] == origin["after_revision"] + 1:
+        con.execute(
+            "UPDATE import_row SET after_revision = ? WHERE batch_id = ? AND row_number = ?",
+            (leg["revision"] + 1, origin["batch_id"], origin["row_number"]),
+        )
+    return True

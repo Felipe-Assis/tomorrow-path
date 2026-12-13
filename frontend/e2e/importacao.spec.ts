@@ -561,3 +561,116 @@ test("celular: planilha e CSV ficam para mapear no PC", async ({ page }, info) =
   expect(await format.locator("option").allTextContents()).not.toContain("Extrato CSV");
   await expect(page.getByText("Planilhas e CSV: mapeie no PC, em Mês › Importação.", { exact: true })).toBeVisible();
 });
+
+/** Extrato da conta do Inter com muitas linhas, todas inventadas. A mais nova vem primeiro, com o saldo. */
+function interStatement(month: string, lines: number, holder: string, tag: string, invoice: number): Buffer {
+  const cents = (value: number) => `${value < 0 ? "-" : ""}${Math.floor(Math.abs(value) / 100).toLocaleString("pt-BR")},${String(Math.abs(value) % 100).padStart(2, "0")}`;
+  const samples: [string, string, number][] = [
+    ["Pix enviado", holder, -150000], ["Aplicação", "CDB FICTICIO", -80000], ["Resgate", "CDB FICTICIO", 60000],
+    ["Pix enviado", `Mercado sintético ${tag}`, -4590], ["Débito automático", `Previdência fictícia ${tag}`, -30000],
+    ["Pix recebido", holder, 200000], ["Débito B3", "COMPRA FICTICIA", -25000], ["Compra no débito", `Padaria sintética ${tag}`, -1890],
+    ["Crédito Evento B3", "PROVENTO FICTICIO", 1234], ["Estorno", `Mercado sintético ${tag}`, 990],
+  ];
+  const [year, mm] = month.split("-");
+  let balance = 500000;
+  const body = Array.from({ length: lines }, (_, index) => {
+    const [history, party, base] = samples[index % samples.length];
+    const value = base + (base < 0 ? -index : index);
+    const day = String(28 - Math.floor((index * 28) / lines)).padStart(2, "0");
+    const line = `${day}/${mm}/${year};${history} ;${party};${cents(value)};${cents(balance)}`;
+    balance -= value;
+    return line;
+  });
+  body.push(`01/${mm}/${year};Pagamento efetuado;Fatura cartão Inter;${cents(-invoice)};${cents(balance)}`);
+  return Buffer.from([" Extrato Conta Corrente ", "Conta ;000000000", `Período ;01/${mm}/${year} a 28/${mm}/${year}`, "Saldo ;5.000,00", "", "Data Lançamento;Histórico;Descrição;Valor;Saldo", ...body].join("\r\n"), "utf8");
+}
+
+test("Extrato da conta Inter: grupos na prévia, escolha, lote de transferências, fatura e desfazer", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await exclusive(async () => {
+    const { month, name } = monthOf(info);
+    const tag = tagOf(info);
+    const holder = `Fulano de Teste ${tag}`;
+    const h1 = page.locator("h1");
+    const lines = 400;
+    // Um valor por projeto: a compra que a outra execução deixou também poderia casar com o pagamento.
+    const invoice = info.project.name === "celular" ? 30000 : 41000;
+    await created(page, "/api/money/accounts", { name: `Conta Inter ${tag}`, kind: "corrente", opening_date: "2024-01-01" });
+    await created(page, "/api/money/accounts", { name: `Corretora ${tag}`, kind: "investimento", opening_date: "2024-01-01" });
+    const card = await created(page, "/api/money/accounts", { name: `Cartão ${tag}`, kind: "cartao", opening_date: "2024-01-01", closing_day: 24, due_day: 1 });
+    const axe = async (label: string) => expect((await new AxeBuilder({ page }).analyze()).violations, label).toEqual([]);
+    const shot = async (label: string, width: number) => {
+      const folder = process.env.TOMORROW_PATH_E2E_SHOTS;
+      if (!folder) return;
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width, height: size.height });
+      await page.screenshot({ path: path.join(folder, `${label}-${width}.png`), fullPage: true });
+      await page.setViewportSize(size);
+    };
+    const width = info.project.name === "celular" ? 390 : 1280;
+
+    await page.goto(`/mes/${month}/importacao`);
+    const form = page.locator("form.bank-import");
+    await form.getByLabel("Conta", { exact: true }).selectOption({ label: `Conta Inter ${tag}` });
+    await form.getByLabel("Arquivo do banco").setInputFiles({ name: `inter-${tag}.csv`, mimeType: "text/csv", buffer: interStatement(month, lines, holder, tag, invoice) });
+    await form.getByRole("button", { name: "Ver a prévia" }).click();
+    const summary = page.getByRole("region", { name: "O que há no extrato" });
+    await expect(summary).toBeVisible({ timeout: 30_000 });
+    await expect(h1).toBeFocused();
+
+    // O nome vale para todos os extratos; outra execução pode ter deixado outro nome salvo.
+    await summary.getByLabel("Seu nome completo, como no extrato").fill(holder);
+    await summary.getByRole("button", { name: "Salvar nome" }).click();
+    await expect(summary.locator("#statement-status")).toBeFocused({ timeout: 30_000 });
+    const own = summary.locator("details", { hasText: "Pix entre suas contas" });
+    await expect(own).toContainText(`${lines / 5} lançamentos`);
+    const spent = summary.locator("details").filter({ has: page.locator("summary", { hasText: "Gastos" }) });
+    await spent.locator("summary").click();
+    await spent.getByLabel(`Tipo de Previdência fictícia ${tag}`).selectOption("transferencia");
+    await expect(summary.locator("#statement-status")).toContainText("agora é transferência", { timeout: 30_000 });
+    await expect(summary.locator("details", { hasText: "Marcados por você como transferência" })).toContainText(`${lines / 10} lançamentos`);
+    await expect(summary.locator("details", { hasText: "Fatura sem detalhe" })).toContainText("1 lançamento");
+    await noHorizontalScroll(page);
+    await targets(page, info);
+    await axe("prévia do extrato");
+    await shot("previa-extrato", width);
+
+    await page.getByRole("button", { name: `Importar ${lines + 1} lançamentos` }).click();
+    await expect(h1).toHaveText(`${lines + 1} lançamentos importados em ${name}.`, { timeout: 30_000 });
+    const bought = { account_id: card.id, posted_on: `${month}-01`, competence_month: month, amount_cents: -invoice, kind: "despesa", description: `Compra ${tag}` };
+    await created(page, "/api/money/transactions", bought);
+
+    await page.getByRole("link", { name: "Conferir transferências" }).click();
+    await expect(h1).toHaveText("Transferências para conferir.");
+    const payments = page.getByRole("region", { name: "Pagamentos de fatura" });
+    await expect(payments).toContainText("contando em dobro");
+    await expect(payments.getByLabel("Fatura que ele quita").first().locator("option:checked")).toContainText(`Cartão ${tag}`);
+    await noHorizontalScroll(page);
+    await targets(page, info);
+    await axe("transferências do extrato");
+    await shot("transferencias-extrato", width);
+    await payments.getByRole("button", { name: "Confirmar 1 pagamento" }).click();
+    const status = page.locator("#statement-transfers-status");
+    await expect(status).toContainText("1 pagamento ligado à fatura");
+    await expect(status).toBeFocused();
+
+    await page.getByRole("button", { name: "Conferir Investimentos" }).click();
+    const dialog = page.getByRole("dialog", { name: "Investimentos" });
+    await dialog.getByLabel("Em qual conta de investimento?").selectOption({ label: `Corretora ${tag}` });
+    await shot("grupo-investimentos", width);
+    await dialog.getByRole("button", { name: `Confirmar ${lines * 0.3} transferências` }).click();
+    await expect(status).toContainText(`${lines * 0.3} transferências confirmadas com Corretora ${tag}.`, { timeout: 30_000 });
+    await status.getByRole("button", { name: "Desfazer esta confirmação" }).click();
+    await expect(status).toContainText("Confirmação desfeita.", { timeout: 30_000 });
+
+    // A importação só se desfaz depois do vínculo com a fatura; a folha oferece os dois passos.
+    await page.goto(`/mes/${month}/importacao`);
+    const item = page.locator(".import-batches li", { hasText: `inter-${tag}` });
+    await item.getByRole("button", { name: "Desfazer importação" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Desfazer 1 transferência" }).click();
+    await expect(page.locator(".import-batches")).toContainText("Agora você pode desfazer a importação.");
+    await item.getByRole("button", { name: "Desfazer importação" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Desfazer importação" }).click();
+    await expect(item).toContainText("Desfeita", { timeout: 30_000 });
+  });
+});

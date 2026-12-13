@@ -63,7 +63,9 @@ export function accountName(accounts: Account[], id: number): string {
   return accounts.find((account) => account.id === id)?.name ?? "Conta";
 }
 
-export function transfersHeadline(pending: number, more: boolean): string {
+export function transfersHeadline(pending: number, more: boolean, waiting = 0): string {
+  // Grupos e pagamentos do extrato têm contagem própria em cada seção.
+  if (waiting > 0) return "Transferências para conferir.";
   if (pending === 0) return "Nenhuma transferência para confirmar.";
   const count = `${pending}${more ? " ou mais" : ""}`;
   return pending === 1 && !more ? "1 transferência para confirmar." : `${count} transferências para confirmar.`;

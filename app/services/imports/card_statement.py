@@ -327,13 +327,15 @@ def undo_dependencies(con: sqlite3.Connection, batch: sqlite3.Row, plan: UndoPla
             set(plan.closed_months) | set(closed_months(con, {statement.competence_month}))
         )
     invoice_id = snapshot["invoice_id"]
+    released = {row["id"] for row in plan.released}
     target = fetch_one(con, "SELECT * FROM invoice WHERE id=?", invoice_id)
     if target is None or target["revision"] != snapshot["after_revision"]:
         plan.edited += 1
     if (
         target is not None
         and target["statement_status"] != "aberta"
-        or payment_snapshot(con, invoice_id) != snapshot["payments"]
+        or [item for item in payment_snapshot(con, invoice_id) if item["id"] not in released]
+        != snapshot["payments"]
     ):
         plan.dependent += 1
     restoring = {transaction_id for _, transaction_id, _ in plan.restore_rows}
