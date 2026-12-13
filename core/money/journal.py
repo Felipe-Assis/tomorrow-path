@@ -195,7 +195,6 @@ class _Span:
     first: date
     last: date
     gaps: list[tuple[date, date]]  # faturas, ou meses da conta, que não foram importados
-    card: bool
     regular: bool  # a pouco usada não diz se falta extrato
 
     @classmethod
@@ -203,8 +202,7 @@ class _Span:
         dated = [item for item in items if not item.installment]
         if not dated:
             return None
-        card = dated[0].invoice is not None
-        if card:
+        if dated[0].invoice is not None:
             months = {_invoice_serial(item) for item in items}
             early, late = _cycle_ends(dated)
             bought = Counter(_invoice_serial(item) for item in dated if item.purchase)
@@ -222,12 +220,12 @@ class _Span:
             if month not in months
         ]
         days = [item.day for item in dated]
-        return cls(min(days), max(days), gaps, card, regular)
+        # Compra lançada com atraso na primeira fatura não adianta o começo da conta.
+        opened = _closing(min(months) - 1 + early[0], early[1]) + timedelta(days=1)
+        return cls(max(min(days), opened), max(days), gaps, regular)
 
     def covers(self, day: date) -> bool:
-        # Antes da primeira fatura o cartão não existia para o app.
-        started = self.card or self.first <= day
-        return started and not any(start <= day <= end for start, end in self.gaps)
+        return not any(start <= day <= end for start, end in self.gaps)
 
 
 class Coverage:
@@ -235,6 +233,9 @@ class Coverage:
 
     `movements` só traz contas com gasto. No cartão vale o ciclo da fatura: sem a de novembro,
     quem fecha no dia 10 ainda tem compras de novembro, na de dezembro.
+
+    Antes da primeira importação de uma conta valem as outras: ela não apaga o passado. Só que
+    esse passado não serve de comparação, porque pode faltar o gasto dela: `compared_from`.
     """
 
     def __init__(self, movements: Iterable[Movement]) -> None:
@@ -251,8 +252,9 @@ class Coverage:
         self._start = min((span.first for span in self._spans), default=None)
         newest = max((_serial(span.last) for span in self._spans), default=0)
         # Depois do último dado não há como saber se a conta parou ou se falta importar.
-        active = [s.last for s in self._spans if newest - _serial(s.last) <= IDLE_MONTHS]
-        self.until: date | None = min(active, default=None)
+        active = [span for span in self._spans if newest - _serial(span.last) <= IDLE_MONTHS]
+        self.until: date | None = min((span.last for span in active), default=None)
+        self.compared_from: date | None = max((span.first for span in active), default=None)
 
     def complete(self, day: date) -> bool:
         if self._start is None or self.until is None or not self._start <= day <= self.until:
@@ -291,8 +293,12 @@ class Book:
     def total(self, days: Iterable[date]) -> int:
         return sum(self.totals.get(day, 0) for day in days)
 
-    def certain(self, days: Iterable[date]) -> bool:
-        return all(self.coverage.complete(day) and day not in self._doubt for day in days)
+    def certain(self, days: list[date]) -> bool:
+        return self.comparable(days) and self._doubt.isdisjoint(days)
+
+    def comparable(self, days: list[date]) -> bool:
+        start = self.coverage.compared_from
+        return start is not None and start <= min(days) and self.covered(days)
 
     def covered(self, days: Iterable[date]) -> bool:
         return all(map(self.coverage.complete, days))
@@ -517,7 +523,7 @@ def _rising_category(book: Book) -> Finding | None:
     months = [month]
     while len(months) < 2 * TREND_MONTHS:
         months.append(_previous(months[-1]))
-    if not all(book.covered(month_days(item)) for item in months):
+    if not all(book.comparable(month_days(item)) for item in months):
         return None
     index = {month: position for position, month in enumerate(months)}  # 0 é o mais novo
 

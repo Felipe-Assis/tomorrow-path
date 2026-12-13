@@ -502,7 +502,8 @@ linha e o humor do dia.
   Cada um pede um mínimo de histórico; sem ele, não aparece. **Como calculamos** explica a conta.
 - **O que entra.** Só gasto revisado, no dia da compra. A parcelada conta uma vez, pelo total; quando a fatura não traz
   o total, ele é estimado pelas parcelas já vistas, e a folha avisa. Se faltar uma fatura no
-  meio, os dias dela ficam sem pedra e fora das comparações.
+  meio, os dias dela ficam sem pedra e fora das comparações. Quando uma conta ou um cartão de uso regular entra,
+  as comparações recomeçam na primeira importação dele.
 
 Os meses anteriores ficam recolhidos em **Ver as semanas**, a partir do início da importação. As páginas do celular (`/m`) não têm o Diário.
 

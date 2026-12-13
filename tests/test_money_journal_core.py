@@ -20,6 +20,7 @@ from core.money.journal import (
     stone_sizes,
     week_days,
     week_fact,
+    week_start,
 )
 from core.money.recurring_spend import merchant_key, merchant_name
 
@@ -406,7 +407,8 @@ def test_coverage_needs_every_regular_account_and_skips_the_empty_month():
     assert value.until == date(2026, 10, 10)
     assert value.complete(date(2026, 7, 15))
     assert not value.complete(date(2026, 8, 15))  # agosto do cartão não foi importado
-    assert not value.complete(date(2026, 6, 9))
+    assert value.complete(date(2026, 6, 9))  # conta nova não apaga o que veio antes dela
+    assert not value.complete(date(2026, 5, 24))
     assert not value.complete(date(2026, 10, 11))
 
 
@@ -533,6 +535,84 @@ def test_new_card_keeps_the_days_before_it():
     assert value.until == today
     assert all(map(value.complete, days(date(2026, 4, 1), today)))
     assert not value.complete(date(2026, 3, 31))
+
+
+def entering(account, start, today):
+    """Conta que entra com R$ 100 por dia, ao lado de outra com R$ 50 por dia desde março."""
+    if account == "cartão":
+        new = card(1, 10, days(start, today))
+    else:
+        new = [Movement(1, day, True) for day in days(start, today)]
+    old = bank_days(date(2026, 3, 1), today)
+    purchases = [buy(item.day, 5000, f"L{n}X", 7) for n, item in enumerate(old)]
+    purchases += [buy(item.day, 10000, f"N{n}X", 7) for n, item in enumerate(new)]
+    coverage = Coverage(old + new)
+    return book(purchases, start=old[0].day, coverage=coverage, today=today + timedelta(days=1))
+
+
+@pytest.mark.parametrize("account", ["cartão", "corrente"])
+def test_nothing_is_compared_with_the_time_before_an_account(account):
+    start = date(2026, 6, 1)  # segunda-feira
+    for today in days(start, date(2026, 12, 31)):
+        value = entering(account, start, today)
+        assert value.coverage.until == today
+        assert all(map(value.coverage.complete, days(date(2026, 3, 1), today)))
+        assert findings(value) == []
+        facts = {week_fact(value, week, {}).kind for week in (start, week_start(today))}
+        assert facts.isdisjoint({FactKind.above, FactKind.below})
+
+
+def test_comparison_returns_with_enough_weeks_after_the_account():
+    start = date(2026, 6, 1)
+    for weeks, expected in ((5, None), (6, 100)):
+        value = entering("cartão", start, start + timedelta(weeks=weeks, days=-1))
+        last = start + timedelta(weeks=weeks - 1)
+        value.totals.update({day: 2 * value.totals[day] for day in week_days(last)})
+        found = only(FindingKind.week, value)
+        assert (found and found.percent) == expected
+
+
+def test_card_detailed_after_a_year_of_undetailed_invoices():
+    """Antes de novembro, a fatura é um gasto só na conta; depois, as compras do cartão."""
+
+    def imported(today, extra=0):
+        account = bank_days(date(2024, 12, 1), today)
+        detailed = card(1, 28, days(date(2025, 10, 29), today))
+        purchases = [buy(item.day, 1000, f"C{n}X", 7) for n, item in enumerate(account)]
+        purchases += [
+            buy(day, 150000, "FATURA SEM DETALHE", 8)
+            for day in days(date(2024, 12, 1), date(2025, 10, 28))
+            if day.day == 5
+        ]
+        purchases += [
+            buy(item.day, 5000 + extra * (today - item.day < timedelta(days=7)), f"L{n}X", 7)
+            for n, item in enumerate(detailed)
+        ]
+        coverage = Coverage(account + detailed)
+        assert coverage.until == today
+        assert all(map(coverage.complete, days(date(2024, 12, 1), today)))
+        return book(purchases, start=today, coverage=coverage, today=today + timedelta(days=1))
+
+    for today in days(date(2025, 11, 2), date(2026, 7, 31)):
+        assert {item.kind for item in findings(imported(today))} <= {FindingKind.small}
+    assert only(FindingKind.week, imported(date(2025, 12, 7), extra=5000)) is None
+    found = only(FindingKind.week, imported(date(2025, 12, 14), extra=5000))
+    assert (found.base_cents, found.of) == (42000, 5)
+
+
+def test_comparison_ignores_when_stopped_and_seldom_used_cards_came():
+    today = date(2026, 11, 20)
+    account = bank_days(date(2026, 1, 1), today)
+    stopped = card(1, 10, days(date(2026, 4, 1), date(2026, 6, 30)))
+    seldom = card(2, 10, [date(2026, 11, 3)])
+    assert Coverage(account + stopped + seldom).compared_from == date(2026, 1, 1)
+
+
+def test_late_purchase_in_the_first_invoice_does_not_bring_the_start_forward():
+    late = [Movement(1, date(2026, 7, 2), True, "2026-10", closing_day=10)]
+    moves = card(1, 10, days(date(2026, 9, 11), date(2026, 11, 20))) + late
+    value = Coverage(moves + bank_days(date(2026, 1, 1), date(2026, 11, 20)))
+    assert value.compared_from == date(2026, 9, 11)
 
 
 def test_card_with_one_purchase_a_month_does_not_hold_the_end():
