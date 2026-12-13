@@ -20,7 +20,7 @@ import Rascunho from "../../Semana/Rascunho";
 import { useFreeToday, useMonth, useRefreshMonth } from "../api";
 import MesNav from "../MesNav";
 import {
-  categorySlug, closingHeadline, closingSub, closingTitle, exceededShare, futureInstallments, invoiceDates, pendingCounts,
+  categoryIcon, categorySlug, closingHeadline, closingSub, closingTitle, exceededShare, futureInstallments, invoiceDates, pendingCounts,
   previewFlow, ruleConfirmLabel, stepNote, type MonthView,
 } from "../model";
 import Alerts from "./Alerts";
@@ -33,10 +33,6 @@ const clock = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "Ame
 const localDate = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
 interface Slice { key: string; name: string; cents: number; slug: string; over: number }
-
-// Categorias com ícone em assets/icons; as demais, "Sem categoria" e "Outros" usam o de dinheiro.
-const CATEGORY_ICONS = new Set(["assinaturas", "casa-manutencao", "educacao", "lazer", "mercado", "moradia", "presentes", "restaurantes", "saude", "transporte"]);
-const categoryIcon = (slug: string) => (CATEGORY_ICONS.has(slug) ? `categoria-${slug}` : "i-dinheiro") as IconName;
 
 /** Saídas por categoria (revisadas e para revisar), as cinco maiores e o resto em "Outros". */
 function slices(view: MonthView, names: Map<number, string>): Slice[] {

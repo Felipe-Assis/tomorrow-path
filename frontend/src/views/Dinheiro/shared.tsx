@@ -8,7 +8,7 @@ import ErrorState from "../../components/ErrorState";
 import "./Dinheiro.css";
 
 const pages = [
-  ["contas", "Contas"], ["lancamentos", "Lançamentos"], ["categorias", "Categorias"], ["regras", "Regras"],
+  ["contas", "Contas"], ["lancamentos", "Lançamentos"], ["recorrentes", "O que se repete"], ["categorias", "Categorias"], ["regras", "Regras"],
   ["limites", "Limites"], ["transferencias", "Transferências"], ["investimentos", "Investimentos"],
 ] as const;
 

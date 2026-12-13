@@ -17,6 +17,8 @@ export const useRules = () => useQuery({ queryKey: ["money", "rules"], queryFn: 
 export const useLimits = (month: string) => useQuery({ queryKey: ["money", "limits", month], queryFn: () => request<Limits>(`/api/money/limits?month=${month}`), retry: false });
 export const useCoverage = (month: string) => useQuery({ queryKey: ["money", "coverage", month], queryFn: () => request<Coverage>(`/api/money/category-rules/coverage?month=${month}`), retry: false });
 
+export const useRecurringSpend = () => useQuery({ queryKey: ["money", "recurring-spend"], queryFn: () => request<components["schemas"]["RecurringSpendOut"]>("/api/money/recurring-spend"), retry: false });
+
 export const useSuggestionStatus = () => useQuery({
   queryKey: ["money", "suggestion-status"],
   queryFn: () => request<SuggestionStatus>("/api/money/category-suggestions/status"),

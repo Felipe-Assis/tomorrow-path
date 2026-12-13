@@ -30,6 +30,7 @@ import Contas from "../views/Dinheiro/Contas";
 import Lancamentos from "../views/Dinheiro/Lancamentos";
 import Categorias from "../views/Dinheiro/Categorias";
 import Regras from "../views/Dinheiro/Regras";
+import Recorrentes from "../views/Dinheiro/Recorrentes";
 import Limites from "../views/Dinheiro/Limites";
 import Importar from "../views/Dinheiro/Importar";
 import Fatura from "../views/Dinheiro/Fatura";
@@ -43,7 +44,7 @@ import "./routes.css";
 const areaScreens: [string, ReactNode][] = [
   ["/dinheiro/contas", <Contas />], ["/dinheiro/lancamentos", <Lancamentos />], ["/dinheiro/faturas/:id", <Fatura />],
   ["/dinheiro/importar", <Importar />], ["/dinheiro/categorias", <Categorias />], ["/dinheiro/regras", <Regras />],
-  ["/dinheiro/limites", <Limites />],
+  ["/dinheiro/limites", <Limites />], ["/dinheiro/recorrentes", <Recorrentes />],
   ["/tempo/agenda", <Agenda />], ["/tempo/tarefas", <TasksView />], ["/tempo/habitos", <Habitos />],
   ["/metas", <Metas />], ["/metas/:id", <MetaDetalhe />], ["/metas/areas", <Areas />], ["/listas/:id", <Lista />],
   ["/salas", <Salas />], ["/ajustes", <Ajustes />],
