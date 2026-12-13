@@ -3,6 +3,7 @@
 import json
 import sqlite3
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import date
 
 from app.errors import api_error
@@ -16,6 +17,7 @@ from app.models.money_duplicates import (
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
 from app.services.money.transactions import get_transaction
+from core.imports.dedup import Existing
 from core.money.duplicates import Entry, find_duplicates, split_by_bank
 
 DECIDED_LIMIT = 20
@@ -166,8 +168,171 @@ def _restore(con: sqlite3.Connection, row: sqlite3.Row) -> None:
             "duplicate_blocked",
             "Outra importação já ligou este lançamento ao que ficou. Desfaça a importação antes.",
         ) from None
-    if row["pluggy_moved"]:
+    pluggy = _give_rows_back(con, row["kept_id"], voided["id"])
+    if row["pluggy_moved"] or pluggy:
         _move_pluggy_link(con, row["kept_id"], voided["id"])
+        # As leituras seguintes chegaram ao que ficou pelo vínculo, não pelo conteúdo.
+        con.execute(
+            "UPDATE import_row SET transaction_id = ? WHERE transaction_id = ? AND batch_id IN"
+            " (SELECT p.batch_id FROM pluggy_batch p JOIN import_batch b ON b.id = p.batch_id,"
+            " json_each(p.after_json) link WHERE b.state = 'committed' AND link.key = ?)",
+            (voided["id"], row["kept_id"], str(voided["id"])),
+        )
+
+
+def path_to(
+    transaction_id: int,
+    existing: Sequence[Existing],
+    bank_id: tuple[str, str | None],
+    key: str,
+) -> dict[str, object]:
+    """Por quais repetidos anulados a linha chega ao lançamento, e se ele próprio também bate."""
+
+    def rank(item: Existing) -> int:
+        if item.fitid is not None and (item.external_namespace, item.fitid) == bank_id:
+            return 0
+        return 1 if item.content_key == key else 2
+
+    same = [item for item in existing if item.id == transaction_id]
+    best = min(map(rank, same))
+    via = [item.via for item in same if item.via is not None and rank(item) == best]
+    direct = any(item.via is None and rank(item) == best for item in same)
+    return {"via": via, "direct": direct} if via else {}
+
+
+def _came_through(row: sqlite3.Row, kept_id: int, voided_id: int) -> bool:
+    """A linha está no que ficou só por causa do anulado, ou foi absorvida como repetida dele."""
+    if row["transaction_id"] is None and row["effect"] != "ignorar":
+        return False
+    if row["transaction_id"] not in (None, kept_id):
+        return False
+    return any(
+        item["transaction_id"] == kept_id
+        and voided_id in item.get("via", ())
+        and (row["transaction_id"] is None or not item["direct"])
+        for item in json.loads(row["candidates_json"])
+    )
+
+
+def _rows_through(con: sqlite3.Connection, kept_id: int, voided_id: int) -> list[sqlite3.Row]:
+    return [
+        row
+        for row in con.execute(
+            "SELECT r.*, b.namespace FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+            " WHERE b.state = 'committed' AND (r.transaction_id = ? OR (r.transaction_id IS NULL"
+            " AND r.effect = 'ignorar')) ORDER BY r.batch_id, r.transaction_id IS NULL,"
+            " r.row_number",
+            (kept_id,),
+        )
+        if _came_through(row, kept_id, voided_id)
+    ]
+
+
+def _give_rows_back(con: sqlite3.Connection, kept_id: int, voided_id: int) -> bool:
+    """Religa ao restaurado as linhas que vieram por ele. Devolve se alguma é do Pluggy."""
+    batches = {
+        row[0]
+        for row in con.execute(
+            "SELECT batch_id FROM import_row WHERE transaction_id = ?", (voided_id,)
+        )
+    }
+    pluggy = False
+
+    def relink(row: sqlite3.Row, **changes: object) -> None:
+        nonlocal pluggy
+        # Um lançamento recebe no máximo uma linha por lote.
+        if row["batch_id"] in batches:
+            return
+        batches.add(row["batch_id"])
+        pluggy = pluggy or row["namespace"] == "pluggy"
+        values = {"transaction_id": voided_id, "effect": row["effect"], **changes}
+        con.execute(
+            f"UPDATE import_row SET {', '.join(f'{key} = ?' for key in values)}"
+            " WHERE batch_id = ? AND row_number = ?",
+            (*values.values(), row["batch_id"], row["row_number"]),
+        )
+
+    for row in _rows_through(con, kept_id, voided_id):
+        before = json.loads(row["before_json"] or "{}")
+        if "invoice_id" in before:
+            raise api_error(
+                409,
+                "duplicate_blocked",
+                "Uma fatura importada depois usa o que ficou. Desfaça essa importação antes.",
+            )
+        if row["effect"] == "ignorar":
+            relink(row, effect="vincular")
+        elif row["effect"] == "alterar":
+            _give_bank_id_back(con, row, kept_id, voided_id)
+            relink(row, after_revision=_row(con, voided_id)["revision"])
+            for later in con.execute(
+                "SELECT r.*, b.namespace FROM import_row r JOIN import_batch b"
+                " ON b.id = r.batch_id WHERE b.state = 'committed' AND r.transaction_id = ?"
+                " AND r.fitid = ? AND b.namespace = ?",
+                (kept_id, row["fitid"], row["namespace"]),
+            ).fetchall():
+                relink(later)
+        else:
+            relink(row)
+    return pluggy
+
+
+def _give_bank_id_back(
+    con: sqlite3.Connection, row: sqlite3.Row, kept_id: int, voided_id: int
+) -> None:
+    """A importação gravou no que ficou o FITID que era do anulado."""
+    kept = _row(con, kept_id)
+    open_months(con, {kept["competence_month"]})
+    before = json.loads(row["before_json"])
+    # Sem edição depois, volta à revisão de antes: a importação de origem continua desfazível.
+    untouched = kept["revision"] == row["after_revision"]
+    update = (
+        "UPDATE [transaction] SET fitid = ?, external_namespace = ?, revision = ?,"
+        " updated_at = ? WHERE id = ?"
+    )
+    revision = kept["revision"] + (-1 if untouched else 1)
+    con.execute(
+        update, (before["fitid"], before["external_namespace"], revision, now_iso(), kept_id)
+    )
+    voided = _row(con, voided_id)
+    con.execute(
+        update, (row["fitid"], row["namespace"], voided["revision"] + 1, now_iso(), voided_id)
+    )
+    con.execute(
+        "UPDATE import_row SET before_json = ? WHERE batch_id = ? AND row_number = ?",
+        (
+            json.dumps(
+                {"fitid": voided["fitid"], "external_namespace": voided["external_namespace"]}
+            ),
+            row["batch_id"],
+            row["row_number"],
+        ),
+    )
+
+
+def stale_preview(con: sqlite3.Connection, batch: sqlite3.Row) -> bool:
+    """A prévia ligou uma linha pelo repetido anulado, e a decisão não vale mais."""
+    for row in con.execute(
+        "SELECT transaction_id, effect, fitid, candidates_json FROM import_row"
+        " WHERE batch_id = ? AND decision = 'duplicata'",
+        (batch["id"],),
+    ):
+        for item in json.loads(row["candidates_json"]):
+            if row["transaction_id"] not in (None, item["transaction_id"]):
+                continue
+            if item.get("via") and (row["effect"] == "ignorar" or not item["direct"]):
+                marks = ",".join("?" * len(item["via"]))
+                valid = con.execute(
+                    f"SELECT COUNT(*) FROM duplicate_decision WHERE voided_id IN ({marks})"
+                    " AND kept_id = ? AND ended_at IS NULL",
+                    (*item["via"], item["transaction_id"]),
+                ).fetchone()[0]
+                if valid != len(item["via"]):
+                    return True
+            elif item["match"] == "fitid" and batch["namespace"] != "pluggy":
+                if _row(con, item["transaction_id"])["fitid"] != row["fitid"]:
+                    return True
+    return False
 
 
 def _move_pluggy_link(con: sqlite3.Connection, source: int, target: int) -> int:
@@ -217,14 +382,17 @@ def undo_dependencies(con: sqlite3.Connection, batch_id: int, void_ids: list[int
 
 def after_import_undo(con: sqlite3.Connection) -> None:
     """Encerra a decisão quando nenhuma importação traz mais o anulado: a próxima pergunta."""
-    con.execute(
-        "UPDATE duplicate_decision SET ended_at = ? WHERE voided_id IS NOT NULL"
+    for row in con.execute(
+        "SELECT id, kept_id, voided_id FROM duplicate_decision WHERE voided_id IS NOT NULL"
         " AND ended_at IS NULL AND EXISTS (SELECT 1 FROM import_row"
         " WHERE transaction_id = voided_id AND effect = 'criar') AND NOT EXISTS (SELECT 1"
         " FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
-        " WHERE r.transaction_id = voided_id AND b.state = 'committed')",
-        (now_iso(),),
-    )
+        " WHERE r.transaction_id = voided_id AND b.state = 'committed')"
+    ).fetchall():
+        if not _rows_through(con, row["kept_id"], row["voided_id"]):
+            con.execute(
+                "UPDATE duplicate_decision SET ended_at = ? WHERE id = ?", (now_iso(), row["id"])
+            )
 
 
 def represents_another(con: sqlite3.Connection, transaction_id: int) -> bool:
@@ -370,13 +538,18 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
     return entries
 
 
-def _periods(con: sqlite3.Connection) -> dict[str, tuple[date, date]]:
-    """Primeiro e último dia de cada importação. A parcela traz a data da compra, meses antes."""
+def _periods(con: sqlite3.Connection) -> dict[str, tuple[str, date, date]]:
+    """Fonte e período de cada importação. A parcela traz a data da compra, meses antes."""
     return {
-        f"lote:{row['batch_id']}": (date.fromisoformat(row[1]), date.fromisoformat(row[2]))
+        f"lote:{row['batch_id']}": (
+            f"{row['format']}:{row['namespace']}",
+            date.fromisoformat(row["first"]),
+            date.fromisoformat(row["last"]),
+        )
         for row in con.execute(
-            "SELECT batch_id, MIN(posted_on), MAX(posted_on) FROM import_row"
-            " WHERE COALESCE(installment_number, 1) = 1 GROUP BY batch_id"
+            "SELECT r.batch_id, b.format, b.namespace, MIN(r.posted_on) AS first,"
+            " MAX(r.posted_on) AS last FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+            " WHERE COALESCE(r.installment_number, 1) = 1 GROUP BY r.batch_id"
         )
     }
 

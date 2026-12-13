@@ -366,6 +366,9 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             if any(item["transaction_id"] == candidate.transaction_id for item in candidate_data):
                 continue
             item = {"transaction_id": candidate.transaction_id, "match": candidate.match}
+            item |= duplicates.path_to(
+                candidate.transaction_id, existing, (document.namespace, row.fitid), key
+            )
             if batch["format"] == Source.pdf:
                 target_row = fetch_one(
                     con, "SELECT revision FROM [transaction] WHERE id=?", candidate.transaction_id
@@ -584,6 +587,7 @@ def find_candidates(
             source=Source(item["source"]),
             fitid=item["fitid"],
             external_namespace=item["external_namespace"],
+            via=None if item["own_id"] == item["id"] else int(item["own_id"]),
         )
         for item in rows
         if exclude.isdisjoint((int(item["id"]), int(item["own_id"])))
@@ -767,6 +771,8 @@ def commit_batch(
         profile = profiles.get_profile(con, batch["profile_id"])
         if profile.revision != batch["profile_revision"]:
             raise api_error(409, "preview_stale", "O perfil mudou; gere a prévia de novo.")
+    if duplicates.stale_preview(con, batch):
+        raise api_error(409, "preview_stale", "Um lançamento mudou; gere a prévia de novo.")
     # Outra prévia com corte diferente pode ter sido lida antes do primeiro commit.
     if (
         batch["format"] in (Source.csv, Source.xlsx)

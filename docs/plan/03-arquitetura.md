@@ -167,7 +167,8 @@ mesmo valor com sinal, até três dias de diferença e nomes parecidos, sem o pr
 parcela e os números. É `provavel` quando as origens são diferentes; `possivel` quando a mesma importação listou os
 dois, quando o banco deu FITIDs diferentes no mesmo namespace ou quando a cobrança é frequente (três iguais da mesma
 origem em 30 dias). Dentro da mesma importação, cobrança frequente ou com FITIDs diferentes nem é sugerida. Também não
-se sugere par de duas importações cujos períodos não se cruzam; o período vai da primeira à última data das linhas, sem
+se sugere par de duas importações da mesma fonte (formato e namespace) cujos períodos não se cruzam; entre fontes
+diferentes o filtro não vale, porque cada uma pode datar a compra em um dia. O período vai da primeira à última data das linhas, sem
 as parcelas de número maior que 1, que na fatura em PDF trazem a data da compra, meses antes. Ficam de fora
 transferências, números diferentes de parcela, contas diferentes e o que já foi marcado como distinto na prévia. Só se comparam lançamentos de mesma conta
 e valor dentro da janela. `duplicate_decision(first_id, second_id, kept_id?, voided_id?, …)` guarda a resposta da
@@ -178,7 +179,8 @@ O ativo com o FITID exato tem precedência sobre o anulado. Dois FITIDs do mesmo
 meio de um terceiro lançamento: o próximo arquivo traria o anulado de volta. Desfazer a importação do mantido exige
 desfazer antes a decisão. Desfazer a última importação que trazia o anulado encerra a decisão (`ended_at`): ela continua
 em "Decididos", sem desfazer, e a próxima importação volta a perguntar. Ao desfazer a decisão, o lançamento entra na
-fatura da competência, mesmo criada depois; com a fatura conciliada ou o mês fechado, é recusado. O alerta de cobrança
+fatura da competência, mesmo criada depois, e recebe de volta as linhas de importação que chegaram ao mantido por meio
+dele (`via` em `candidates_json`), inclusive o FITID que uma delas tenha gravado; com a fatura conciliada ou o mês fechado, é recusado. O alerta de cobrança
 repetida do Fechamento não mostra os pares respondidos como diferentes.
 
 **Desfazer (F-19).** Prévia lista efeitos e dependências. Em uma transação SQL: anular criações exclusivas do lote, remover seus vínculos de origem e restaurar alterações que ainda tenham a revisão esperada. Uma transação também observada por outro lote permanece; sua proveniência continua válida. Transferências/parcelas criadas no lote só são revertidas se não houver uso posterior. Se houver edição posterior, fatura fechada ou vínculo dependente, devolver `409 undo_dependency` com contagens seguras; permitir reabrir o mês/desfazer lotes dependentes antes de repetir. Não desfazer parcialmente, nem apagar correção manual. O lote e sua trilha ficam com estado desfeito; novas consultas excluem valores anulados. O usuário pode reimportar o arquivo depois. Não é event sourcing de todo o banco: o diário de efeitos existe especificamente para F-19.

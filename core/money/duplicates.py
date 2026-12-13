@@ -54,8 +54,8 @@ class Entry:
     bank_ids: tuple[tuple[str, str], ...] = ()
 
 
-# Primeiro e último dia de cada importação; a origem sem período cruza com todas.
-Periods = Mapping[str, tuple[date, date]]
+# Fonte (formato e namespace), primeiro e último dia de cada importação.
+Periods = Mapping[str, tuple[str, date, date]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,13 +138,16 @@ def split_by_bank(a: Iterable[tuple[str, str]], b: Iterable[tuple[str, str]]) ->
 
 
 def _periods_cross(a: Entry, b: Entry, periods: Periods) -> bool:
-    """Arquivos seguidos, sem dias em comum, não trazem a mesma compra duas vezes."""
+    """Arquivos seguidos da mesma fonte, sem dias em comum, não trazem a mesma compra duas vezes.
+
+    Entre fontes diferentes não vale: cada uma pode datar a mesma compra em um dia.
+    """
     for x in a.origins:
         for y in b.origins:
             first, second = periods.get(x), periods.get(y)
-            if x == y or first is None or second is None:
+            if x == y or first is None or second is None or first[0] != second[0]:
                 return True
-            if first[0] <= second[1] and second[0] <= first[1]:
+            if first[1] <= second[2] and second[1] <= first[2]:
                 return True
     return False
 

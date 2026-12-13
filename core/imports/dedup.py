@@ -48,6 +48,8 @@ class Existing:
     source: Source
     fitid: str | None = None
     external_namespace: str | None = None
+    # O repetido anulado que trouxe até aqui; nulo quando é o próprio lançamento.
+    via: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

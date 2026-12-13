@@ -379,6 +379,9 @@ def test_voided_duplicate_does_not_come_back_on_the_next_sync(api):
     # Desfeita a decisão, os dois lotes voltam a poder ser desfeitos, do mais novo ao mais antigo.
     decision_url = f"/api/money/duplicates/decisions/{decision.json()['id']}"
     assert client.delete(decision_url, headers={"X-TomorrowPath": "1"}).status_code == 204
+    with closing(get_conn(path)) as con:
+        rows = con.execute("SELECT batch_id, transaction_id FROM import_row ORDER BY batch_id")
+        assert [tuple(row) for row in rows] == [(first, pluggy["id"]), (second, pluggy["id"])]
     undo(client, second)
     undo(client, first)
     assert [t["id"] for t in active(path)] == [manual["id"]]

@@ -78,14 +78,16 @@ def test_different_bank_ids_are_two_operations():
     )
 
 
-def test_files_whose_periods_do_not_cross_never_repeat():
-    october = (date(2026, 10, 1), date(2026, 10, 31))
-    november = (date(2026, 11, 1), date(2026, 11, 30))
+def test_files_of_one_source_whose_periods_do_not_cross_never_repeat():
+    october = ("ofx:077", date(2026, 10, 1), date(2026, 10, 31))
+    november = ("ofx:077", date(2026, 11, 1), date(2026, 11, 30))
     coffee = entry(1, day=31), entry(2, day=32, origin="lote:2")
     assert found(*coffee, periods={"lote:1": october, "lote:2": november}) == []
-    overlap = {"lote:1": october, "lote:2": (date(2026, 10, 31), date(2026, 11, 30))}
+    overlap = {"lote:1": october, "lote:2": ("ofx:077", date(2026, 10, 31), date(2026, 11, 30))}
     assert found(*coffee, periods=overlap) == [(1, 2, Level.provavel)]
-    # O lançado à mão não tem período.
+    # Fontes diferentes podem datar a mesma compra em dias diferentes; o manual não tem período.
+    sources = {"lote:1": october, "lote:2": ("pdf:inter", *november[1:])}
+    assert found(*coffee, periods=sources) == [(1, 2, Level.provavel)]
     by_hand = entry(1, day=31), entry(2, day=32, origin="manual")
     assert found(*by_hand, periods={"lote:1": october}) == [(1, 2, Level.provavel)]
 
