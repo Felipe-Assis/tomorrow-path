@@ -142,6 +142,28 @@ def test_description_can_continue_after_page_break(tmp_path):
     assert read_pdf(gerar_pdf(lines, tmp_path / "wrapped.pdf")) == parse()
 
 
+def _with_line(line, total="168,80"):
+    lines = [value.replace("168,80", total) for value in linhas_inter()]
+    lines.insert(lines.index("03 de out. 2026 MERCADO EXEMPLO 02 - R$ 2,00"), line)
+    return lines
+
+
+def test_pix_on_credit_keeps_the_payee_printed_in_the_beneficiary_column():
+    rows = parse(
+        _with_line("03 de out. 2026 PIX CRED A VISTA LOJA FICTICIA R$ 1,00", "169,80")
+    ).rows
+    pix = [row for row in rows if row.description_original.startswith("PIX")]
+    assert [(r.description_original, r.amount_cents, r.kind) for r in pix] == [
+        ("PIX CRED A VISTA LOJA FICTICIA", -100, "despesa")
+    ]
+    assert len(rows) == 117
+
+
+def test_only_pix_on_credit_may_omit_the_empty_beneficiary_mark():
+    with pytest.raises(PdfReadError, match="pdf_layout_unknown"):
+        parse(_with_line("03 de out. 2026 COMPRA SEM MARCA R$ 1,00", "169,80"))
+
+
 def test_unknown_zero_value_in_current_section_is_not_ignored():
     lines = linhas_inter()
     lines.insert(lines.index("(Parcela 03 de 12) - R$ 1,00") + 1, "Ajuste desconhecido R$ 0,00")

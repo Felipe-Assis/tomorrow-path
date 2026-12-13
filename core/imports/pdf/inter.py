@@ -12,6 +12,8 @@ from core.money.types import TransactionKind
 _MONEY = r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+),[0-9]{2}"
 _DATE = r"([0-9]{2}) de ([a-zç]{3})\. ([0-9]{4})"
 _ROW = re.compile(rf"{_DATE} (.+?) - (\+ )?R\$ ({_MONEY})")
+# O Pix no crédito imprime o favorecido; nas demais linhas a coluna Beneficiário traz "-".
+_PIX_ROW = re.compile(rf"{_DATE} (PIX CRED .+?) (\+ )?R\$ ({_MONEY})")
 _MONTHS = dict(
     zip("jan fev mar abr mai jun jul ago set out nov dez".split(), range(1, 13), strict=True)
 )
@@ -77,7 +79,7 @@ def _metadata(lines: list[str]) -> tuple[int, date, str | None, date | None]:
 
 
 def _row(line: str) -> NormalizedRow | StatementPayment:
-    match = _ROW.fullmatch(line)
+    match = _ROW.fullmatch(line) or _PIX_ROW.fullmatch(line)
     if match is None:
         raise ValueError("row")
     day, month, year, description, credit, value = match.groups()
