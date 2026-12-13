@@ -4,7 +4,7 @@
 
 - **Fatura do Inter em PDF:** a importação aceita faturas com PIX no crédito, que traziam o favorecido em outra coluna e eram recusadas.
 - **Parcelas:** ao importar várias faturas, as parcelas da mesma compra se juntam e cada mês futuro é previsto uma vez só. Desfazer uma fatura mantém as outras e refaz as previsões.
-- **Categoria das parcelas:** na fatura em PDF, a nova parcela de uma compra já importada recebe a categoria da parcela mais recente, inclusive a que você corrigiu à mão, e a prévia já mostra essa categoria.
+- **Categoria das parcelas:** na fatura em PDF, a nova parcela de uma compra já importada recebe a categoria da parcela mais recente, inclusive a que você corrigiu à mão, e a prévia já mostra essa categoria. Se a categoria da compra mudar antes de você confirmar, vale a atual.
 
 ## 23/11/2026
 

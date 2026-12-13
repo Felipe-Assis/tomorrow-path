@@ -280,7 +280,8 @@ def categorize_preview(
         category_id = winner.category_id if winner else None
         source = "regra" if winner else None
         if row["row_number"] in inherited:
-            category_id, source = inherited[row["row_number"]]
+            category_id = inherited[row["row_number"]]["category_id"]
+            source = inherited[row["row_number"]]["category_source"]
             winner = None
         if row["effect"] in ("vincular", "alterar"):
             target = fetch_one(
@@ -305,49 +306,16 @@ def categorize_preview(
         )
 
 
-def is_inherited(batch: sqlite3.Row, row: sqlite3.Row) -> bool:
-    """Na fatura PDF, categoria sem regra na prévia só pode ter vindo da compra parcelada."""
-    return (
-        bool(batch["card_statement_json"])
-        and row["category_id"] is not None
-        and row["category_rule_id"] is None
-    )
-
-
-def check_inherited_categories(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
-    """Antes de gravar o lote: a herança precisa dar a categoria que a prévia mostrou."""
-    inherited = inherited_categories(con, int(batch["id"]))
-    for row in con.execute(
-        "SELECT * FROM import_row WHERE batch_id = ? AND effect = 'criar'", (batch["id"],)
-    ):
-        shown = (row["category_id"], row["category_source"])
-        expected = inherited.get(row["row_number"])
-        changed = is_inherited(batch, row) if expected is None else expected != shown
-        if changed:
-            raise api_error(
-                409, "preview_stale", "A categoria da compra mudou; confirme a prévia de novo."
-            )
-
-
 def apply_import_category(
     con: sqlite3.Connection, batch: sqlite3.Row, row: sqlite3.Row, transaction_id: int
 ) -> None:
-    if is_inherited(batch, row):
-        con.execute(
-            "UPDATE [transaction] SET category_id = ?, category_source = ?,"
-            " category_automatic = ? WHERE id = ?",
-            (
-                row["category_id"],
-                row["category_source"],
-                int(row["category_source"] == "regra"),
-                transaction_id,
-            ),
-        )
-        return
     winner = match_row(load_rules(con), row, int(batch["account_id"]))
     current = (winner.id, winner.revision, winner.category_id) if winner else (None, None, None)
     expected = (row["category_rule_id"], row["category_rule_revision"], row["category_id"])
-    if current != expected:
+    # Na fatura PDF, categoria sem regra é a herdada, que imported_purchase resolve ao ligar a
+    # parcela; a regra fica só para a compra que não tiver mais categoria a herdar.
+    inherited = batch["card_statement_json"] and row["category_id"] and not row["category_rule_id"]
+    if current != expected and not inherited:
         raise api_error(409, "preview_stale", "As regras mudaram; gere a prévia de novo.")
     if winner is not None:
         transaction = fetch_one(con, "SELECT * FROM [transaction] WHERE id = ?", transaction_id)

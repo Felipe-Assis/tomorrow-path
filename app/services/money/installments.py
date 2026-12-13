@@ -290,20 +290,31 @@ def statement_purchase(
     return min(matches)[1] if matches else None
 
 
-def inherited_categories(
-    con: sqlite3.Connection, batch_id: int
-) -> dict[int, tuple[int, str | None]]:
-    """Categoria (e origem) que cada linha da fatura recebe da última parcela ativa da compra.
+def purchase_category(
+    con: sqlite3.Connection, purchase_id: int, *, except_id: int | None = None
+) -> sqlite3.Row | None:
+    """Categoria da última parcela ativa da compra, se ainda puder ser herdada."""
+    latest = fetch_one(
+        con,
+        "SELECT c.id AS category_id, t.category_source, t.category_automatic FROM installment i"
+        " JOIN [transaction] t ON t.installment_id = i.id AND t.voided_at IS NULL"
+        " LEFT JOIN category c"
+        " ON c.id = t.category_id AND c.archived_at IS NULL AND c.type = 'despesa'"
+        " WHERE i.purchase_id = ? AND t.id IS NOT ? ORDER BY i.number DESC LIMIT 1",
+        purchase_id,
+        except_id,
+    )
+    return latest if latest is not None and latest["category_id"] is not None else None
 
-    Prévia e confirmação usam este mesmo cálculo, feito antes de gravar o lote.
-    """
+
+def inherited_categories(con: sqlite3.Connection, batch_id: int) -> dict[int, sqlite3.Row]:
+    """Estimativa da prévia, por linha; na gravação vale a compra a que a parcela se ligou."""
     inherited = {}
     taken: set[tuple[int, int]] = set()
-    # Linha decidida pela pessoa segue reservando a compra: a decisão não muda as outras linhas.
     for row in con.execute(
         "SELECT r.*, b.account_id FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
         " WHERE r.batch_id = ? AND r.installment_number IS NOT NULL AND r.kind = 'despesa'"
-        " AND (r.transaction_id IS NULL OR r.decided_by = 'usuario') ORDER BY r.row_number",
+        " AND r.transaction_id IS NULL ORDER BY r.row_number",
         (batch_id,),
     ).fetchall():
         number = int(row["installment_number"])
@@ -311,16 +322,9 @@ def inherited_categories(
         if purchase_id is None:
             continue
         taken.add((purchase_id, number))
-        latest = fetch_one(
-            con,
-            "SELECT c.id, t.category_source FROM installment i JOIN [transaction] t"
-            " ON t.installment_id = i.id AND t.voided_at IS NULL LEFT JOIN category c"
-            " ON c.id = t.category_id AND c.archived_at IS NULL AND c.type = 'despesa'"
-            " WHERE i.purchase_id = ? ORDER BY i.number DESC LIMIT 1",
-            purchase_id,
-        )
-        if latest is not None and latest["id"] is not None:
-            inherited[int(row["row_number"])] = (int(latest["id"]), latest["category_source"])
+        category = purchase_category(con, purchase_id)
+        if category is not None:
+            inherited[int(row["row_number"])] = category
     return inherited
 
 
@@ -387,6 +391,13 @@ def imported_purchase(
     known = statement_purchase(con, target, number, count) if statement else None
     if known is not None:
         join_purchase(con, known, number, target)
+        category = purchase_category(con, known, except_id=transaction_id)
+        if category is not None:
+            con.execute(
+                "UPDATE [transaction] SET category_id = ?, category_source = ?,"
+                " category_automatic = ? WHERE id = ?",
+                (*category, transaction_id),
+            )
         return
     first_month = month_date(target["competence_month"], 1, 1 - number).strftime("%Y-%m")
     cursor = con.execute(

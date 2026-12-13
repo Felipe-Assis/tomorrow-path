@@ -801,7 +801,6 @@ def commit_batch(
             ) from None
     if batch["card_statement_json"]:
         card_statement.before_commit(con, batch)
-        category_rules.check_inherited_categories(con, batch)
     if batch["namespace"] == "pluggy":
         from app.services.imports.pluggy import before_commit
 
