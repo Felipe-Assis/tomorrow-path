@@ -47,10 +47,12 @@ interface StoneProps {
   closed?: boolean;
   /** Contorno: tracejado para "sem compra", cheio para "para revisar". */
   outline?: "dashed" | "solid";
+  /** Dia do achado escolhido. */
+  marked?: boolean;
 }
 
-export function Stone({ size, shape = 0, closed = false, outline }: StoneProps) {
-  const className = ["diario-stone", closed && "diario-stone--closed", outline && `diario-stone--${outline}`].filter(Boolean).join(" ");
+export function Stone({ size, shape = 0, closed = false, outline, marked = false }: StoneProps) {
+  const className = ["diario-stone", closed && "diario-stone--closed", outline && `diario-stone--${outline}`, marked && "diario-stone--marked"].filter(Boolean).join(" ");
   return (
     <svg className={className} viewBox={closed ? "0 -7 24 23" : "0 0 24 16"} style={{ "--stone-w": WIDTHS[size] } as React.CSSProperties} aria-hidden="true" focusable="false">
       <path d={STONES[shape % 3]} />

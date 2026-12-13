@@ -489,21 +489,22 @@ costuma encerrar, e só grava se você tocar em **Salvar lembretes**. O clique n
 
 ## Diário
 
-O Diário fica na barra lateral (tecla `5`) e funciona só com a fatura importada; encerrar o dia acrescenta a linha
-escrita e o humor.
+O Diário fica na barra lateral (tecla `5`) e funciona só com a fatura importada. **Escrever sobre hoje** acrescenta a
+linha e o humor do dia.
 
 - **Semanas.** Cada dia é uma pedra: quanto maior, maior o gasto. Pedra dupla é dia encerrado, contorno tracejado é dia
   sem compra e contorno cheio é dia com compras para revisar. Sem pedra, a importação não cobre o dia. A semana traz o
-  total, uma frase, a sua linha e a meta concluída.
+  total, uma frase, quantos lançamentos faltam revisar, a sua linha e a meta concluída.
 - **Folha do dia.** Escolha uma pedra para ver compras, sono, hábitos, tarefas, humor e a linha. As setas passam de dia
   e Esc volta à semana. **Ir para uma data** abre um dia específico.
-- **Achados.** Até três, e o escolhido destaca os dias que o sustentam: semana fora do costume, dia da semana mais
+- **Achados.** Até três, e o escolhido pinta as pedras dos dias que o sustentam: semana fora do costume, dia da semana mais
   caro, cinco dias que levaram boa parte do mês, lugar que se repete, compras abaixo de R$ 30 e categoria que subiu.
   Cada um pede um mínimo de histórico; sem ele, não aparece. **Como calculamos** explica a conta.
 - **O que entra.** Só gasto revisado, no dia da compra. A parcelada conta uma vez, pelo total; quando a fatura não traz
-  o total, ele é estimado pelas parcelas já vistas, e a folha avisa.
+  o total, ele é estimado pelas parcelas já vistas, e a folha avisa. Se faltar uma fatura no
+  meio, os dias dela ficam sem pedra e fora das comparações.
 
-Os meses anteriores ficam recolhidos em **Ver as semanas**. As páginas do celular (`/m`) não têm o Diário.
+Os meses anteriores ficam recolhidos em **Ver as semanas**, a partir do início da importação. As páginas do celular (`/m`) não têm o Diário.
 
 ## Tarefas e captura rápida
 

@@ -71,6 +71,8 @@ class JournalWeek(BaseModel):
     # A importação cobre todos os dias até hoje.
     complete: bool
     days: list[JournalDay]
+    # Lançamentos para revisar; com algum, o total ainda pode mudar.
+    pending_count: int
     fact: JournalFact | None
     line: str | None
     goals_done: list[str]
@@ -176,6 +178,7 @@ def _local(value: str) -> date:
 
 def _installment_entry(rows: list[sqlite3.Row]) -> _Entry | None:
     """A compra inteira, no dia em que foi feita; sem saber o dia, fica de fora."""
+    cancelled = any(row["cancelled_at"] is not None for row in rows)
     rows = sorted(rows, key=lambda row: int(row["number"]))
     last = rows[-1]
     # A fatura em PDF repete a data da compra; nos outros arquivos só a 1ª parcela cai nela.
@@ -185,8 +188,8 @@ def _installment_entry(rows: list[sqlite3.Row]) -> _Entry | None:
         return None
     seen = -sum(row["amount_cents"] for row in rows)
     count = int(last["total_count"])
-    estimated = last["total_cents"] is None and last["cancelled_at"] is None and len(rows) < count
-    if last["cancelled_at"] is not None:
+    estimated = last["total_cents"] is None and not cancelled and len(rows) < count
+    if cancelled:
         cents = seen
     elif last["total_cents"] is not None:
         cents = abs(last["total_cents"])
@@ -203,9 +206,34 @@ def _installment_entry(rows: list[sqlite3.Row]) -> _Entry | None:
     )
 
 
+def _still_billed(purchases: list[list[sqlite3.Row]]) -> list[list[sqlite3.Row]]:
+    """Junta à compra cancelada a parcela que a fatura seguinte ainda trouxe.
+
+    A importação não liga parcela a compra cancelada e abre outra; sem juntar, as duas contariam.
+    """
+
+    def label(row: sqlite3.Row) -> tuple[object, ...]:
+        text = _INSTALLMENT_LABEL.sub("", row["description_original"]).upper()
+        return row["account_id"], row["posted_on"], text, row["total_count"]
+
+    kept = [rows for rows in purchases if rows[0]["cancelled_at"] is None]
+    for cancelled in (rows for rows in purchases if rows[0]["cancelled_at"] is not None):
+        merged = list(cancelled)
+        for other in list(kept):
+            later = min(row["number"] for row in other) > max(row["number"] for row in cancelled)
+            gap = abs(other[0]["amount_cents"] - cancelled[0]["amount_cents"])
+            same = label(other[0]) == label(cancelled[0]) and gap <= other[0]["total_count"]
+            if later and same and other[0]["source"] == "pdf":
+                merged += other
+                kept.remove(other)
+        kept.append(merged)
+    return kept
+
+
 def _spending(con: sqlite3.Connection, today: date) -> _Spending:
     rows = con.execute(
-        "SELECT t.id,t.account_id,t.posted_on,t.amount_cents,t.kind,t.description_original,"
+        "SELECT t.id,t.account_id,a.kind AS account_kind,t.posted_on,t.competence_month,"
+        "t.amount_cents,t.kind,t.description_original,"
         "t.category_id,t.review_state,t.source,t.reversal_of_id,t.iof_of_id,"
         "i.number,i.purchase_id,p.total_count,p.total_cents,p.purchased_on,p.cancelled_at"
         " FROM [transaction] t JOIN account a ON a.id=t.account_id"
@@ -232,7 +260,7 @@ def _spending(con: sqlite3.Connection, today: date) -> _Spending:
             )
     entries = list(by_id.values())
     undated: set[int] = set()
-    for group in parcels.values():
+    for group in _still_billed(list(parcels.values())):
         entry = _installment_entry(group)
         if entry is None:
             undated.update(row["id"] for row in group)
@@ -286,11 +314,15 @@ def _spending(con: sqlite3.Connection, today: date) -> _Spending:
     entries = [entry for entry in entries if entry.reviewed and entry.cents > 0]
     spending_accounts = {row["account_id"] for row in rows if row["kind"] == "despesa"}
     movements = [
-        Movement(row["account_id"], date.fromisoformat(row["posted_on"]), row["source"] != "manual")
+        Movement(
+            row["account_id"],
+            date.fromisoformat(row["posted_on"]),
+            row["source"] != "manual",
+            invoice=row["competence_month"] if row["account_kind"] == "cartao" else None,
+            installment=row["purchase_id"] is not None,
+        )
         for row in rows
-        if row["account_id"] in spending_accounts
-        and row["purchase_id"] is None
-        and row["posted_on"] <= today.isoformat()
+        if row["account_id"] in spending_accounts and row["posted_on"] <= today.isoformat()
     ]
     book = Book(
         purchases=[
@@ -307,6 +339,7 @@ def _spending(con: sqlite3.Connection, today: date) -> _Spending:
         refunds=[refund for refund, _ in refunds],
         pending=pending,
         coverage=Coverage(movements),
+        today=today,
     )
     return _Spending(entries, refunds, book)
 
@@ -367,7 +400,10 @@ class _Weeks:
             for day, cents in self.book.totals.items()
             if cents > 0 and (newest - day).days < SIZE_DAYS
         )
-        found = {*self.book.totals, *self.book.pending_days, *self.closes, *self.habits}
+        # Uma parcela antiga traz a data da compra, às vezes meses antes da primeira fatura.
+        since = self.book.coverage.since or FIRST_DATE
+        money = {*self.book.totals, *self.book.pending_days}
+        found = {day for day in money if day >= since} | {*self.closes, *self.habits}
         found |= {*self.goals, *_done_tasks(con)}
         starts = {week_start(day) for day in found if FIRST_DATE <= day <= today}
         if starts:
@@ -409,6 +445,7 @@ class _Weeks:
             total_cents=self.book.total(days),
             complete=self.book.covered(day for day in days if day <= self.today),
             days=[self._day(day) for day in days],
+            pending_count=sum(self.book.pending_days[day] for day in days),
             fact=JournalFact(**asdict(fact)) if fact else None,
             line=next((line.strip() for line in lines if line and line.strip()), None),
             goals_done=[title for day in days for title in self.goals.get(day, ())],

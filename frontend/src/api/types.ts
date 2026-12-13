@@ -4595,7 +4595,7 @@ export interface components {
          * FactKind
          * @enum {string}
          */
-        FactKind: "revisar" | "acima" | "abaixo" | "lugar" | "pequenas" | "habito" | "parcial" | "sem_compras" | "maior";
+        FactKind: "acima" | "abaixo" | "lugar" | "pequenas" | "habito" | "parcial" | "sem_compras" | "maior";
         /** FallbackIn */
         FallbackIn: {
             /** Enabled */
@@ -5787,6 +5787,8 @@ export interface components {
             complete: boolean;
             /** Days */
             days: components["schemas"]["JournalDay"][];
+            /** Pending Count */
+            pending_count: number;
             fact: components["schemas"]["JournalFact"] | null;
             /** Line */
             line: string | null;

@@ -27,6 +27,8 @@ test("o achado escolhido muda a manchete, a explicação e os dias em destaque",
   await expect(page.locator(".diario-day--marked")).toHaveCount(view.findings[0].days.length);
   const findings = page.getByRole("group", { name: "Achados" }).getByRole("radio");
   await expect(findings).toHaveCount(3);
+  await expect(page.getByText("dia do achado escolhido")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Escrever sobre hoje" })).toHaveAttribute("href", "/hoje/encerrar");
   await findings.nth(0).focus();
   await page.keyboard.press("ArrowDown");
   await expect(title).toHaveText("Sábado foi o dia mais caro, 8 de 8.");
@@ -51,7 +53,7 @@ test("um dia abre a folha com compras, parcelas, sono, hábito e a linha; Esc de
   await expect(page.locator("#diario-dia")).toBeFocused();
   await expect(day(page, SATURDAY)).toHaveAttribute("aria-pressed", "true");
   await expect(sheet.getByText("Casa Tijolo")).toBeVisible();
-  await expect(sheet.getByText("em 3 vezes, total estimado")).toBeVisible();
+  await expect(sheet.getByText("em 3 vezes, total estimado; faltam parcelas para confirmar")).toBeVisible();
   await expect(sheet.getByText("Sono")).toBeVisible();
   await expect(sheet.getByText("Caminhada")).toBeVisible();
   await expect(sheet.getByText("Almoço comprido; voltamos a pé pela orla.")).toHaveCSS("font-family", /Shantell Sans/);
@@ -72,6 +74,23 @@ test("ir para uma data abre o mês recolhido e a folha do dia", async ({ page })
   await expect(sheetOf(page, /quarta-feira, 7 de outubro/)).toBeVisible();
   await expect(day(page, "2026-10-07")).toBeVisible();
   await expect(page.locator("#diario-dia")).toBeFocused();
+});
+
+test("escolher de novo o mesmo dia devolve o foco à folha", async ({ page }) => {
+  await open(page, "semanas");
+  for (let turn = 0; turn < 2; turn += 1) {
+    await page.getByRole("button", { name: "Ir para uma data" }).click();
+    await page.getByLabel("Data", { exact: true }).fill(SATURDAY);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#diario-dia")).toBeFocused();
+  }
+});
+
+test("dia só com estorno mostra o valor devolvido", async ({ page }) => {
+  await open(page, "pouco");
+  await expect(day(page, "2026-11-18")).toHaveAccessibleName(/só estorno de R\$\s20/);
+  await day(page, "2026-11-18").click();
+  await expect(sheetOf(page, /18 de novembro/).getByText("Desconta do gasto")).toBeVisible();
 });
 
 test("meses anteriores ficam recolhidos e abrem no lugar", async ({ page }) => {
@@ -100,7 +119,10 @@ test("com quase tudo para revisar, a tela não inventa total nem achado", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Faltam ${view.pending_count} lançamentos para revisar.`);
   await expect(page.getByRole("group", { name: "Achados" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /para revisar/ })).toHaveAttribute("href", new RegExp(`mes=${view.pending_month}`));
-  await expect(page.getByText("parcial").first()).toBeVisible();
+  await expect(page.getByText("parcial", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("14 para revisar").first()).toBeVisible();
+  await expect(page.getByText(/Maior compra revisada: Cantina do Porto, R\$\s42/).first()).toBeVisible();
+  await expect(page.locator(".diario-week__head").getByText(/R\$\s0/)).toHaveCount(0);
 });
 
 test("sem nada, o estado vazio leva a importar a fatura", async ({ page }) => {

@@ -23,7 +23,7 @@ function Purchase({ item }: { item: JournalDayView["purchases"][number] }) {
       <span className="diario-sheet__name">
         {storeName(item.name)}
         {item.refund ? <small>estorno</small> : !item.category && <small>A identificar</small>}
-        {item.installments && <small>{item.estimated ? `em ${item.installments} vezes, total estimado` : `em ${item.installments} vezes`}</small>}
+        {item.installments && <small>{item.estimated ? `em ${item.installments} vezes, total estimado; faltam parcelas para confirmar` : `em ${item.installments} vezes`}</small>}
       </span>
       <b>{item.refund && "+"}{money(item.cents)}</b>
     </li>
@@ -46,7 +46,7 @@ function Purchases({ day }: { day: JournalDayView }) {
           <ul className="diario-sheet__list tabular-nums">{rest.map((item, index) => <Purchase key={index} item={item} />)}</ul>
         </details>
       )}
-      {count > 0 && <p className="diario-sheet__total tabular-nums"><span>{plural(count, "compra", "compras")}</span><b>{money(day.total_cents)}</b></p>}
+      {day.purchases.length > 0 && <p className="diario-sheet__total tabular-nums"><span>{count ? plural(count, "compra", "compras") : "Desconta do gasto"}</span><b>{money(day.total_cents)}</b></p>}
       {day.state === "sem_compra" && !day.purchases.length && <p className="diario-sheet__note">Nenhuma compra neste dia.</p>}
       {day.state === "sem_dados" && <p className="diario-sheet__note">A importação não cobre este dia.</p>}
       {day.pending_count > 0 && <p className="diario-sheet__note">{pendingText(day.pending_count)}</p>}
@@ -72,16 +72,16 @@ interface DaySheetProps {
   date: string;
   today: string;
   side: boolean;
-  /** Só depois de uma escolha da pessoa; na abertura da tela o foco fica onde estava. */
-  takeFocus: boolean;
+  /** A escolha da pessoa, nova a cada vez, mesmo no mesmo dia; nula na abertura, que não muda o foco. */
+  choice: object | null;
   onSelect: (date: string) => void;
   onLeave: () => void;
 }
 
-export default function DaySheet({ date, today, side, takeFocus, onSelect, onLeave }: DaySheetProps) {
+export default function DaySheet({ date, today, side, choice, onSelect, onLeave }: DaySheetProps) {
   const query = useJournalDay(date);
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (takeFocus) focusHeading(title.current); }, [date, takeFocus]);
+  useEffect(() => { if (choice) focusHeading(title.current); }, [date, choice]);
   const day = query.data;
   const before = addDays(date, -1);
   const after = addDays(date, 1);

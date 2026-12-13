@@ -4,6 +4,7 @@ Regra da tela: na dúvida, nada. Semana ou mês que a importação não cobre, o
 compra para revisar, não entra em comparação, porque a diferença pode ser só falta de dado.
 """
 
+import re
 from calendar import monthrange
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
@@ -11,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
 
-from core.money.recurring_spend import CONNECTORS, common_name, merchant_key, merchant_name
+from core.money.recurring_spend import merchant_key, merchant_name
 
 MAX_FINDINGS = 3
 BASE_WEEKS = 8  # a semana é comparada com a mediana destas
@@ -31,6 +32,7 @@ MIN_RISE_CENTS = 10000  # por mês, em média
 IDLE_MONTHS = 3  # conta parada há mais que isso não segura o fim da importação
 WEEK_SMALL = 5
 WEEK_HABIT_DAYS = 4
+_FINAL_NUMBER = re.compile(r"(?:\s+[0-9]+)+$")
 
 
 class FindingKind(StrEnum):
@@ -43,7 +45,6 @@ class FindingKind(StrEnum):
 
 
 class FactKind(StrEnum):
-    review = "revisar"
     above = "acima"
     below = "abaixo"
     place = "lugar"
@@ -88,6 +89,8 @@ class Movement:
     account_id: int
     day: date
     imported: bool
+    invoice: str | None = None  # só no cartão: mês da fatura
+    installment: bool = False  # a fatura repete a data original; só prova que ela entrou
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +148,11 @@ def _previous(month: date) -> date:
     return _month(month - timedelta(days=1))
 
 
+def _months_later(day: date, count: int) -> date:
+    year, month = divmod(day.year * 12 + day.month - 1 + count, 12)
+    return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
+
+
 def _double_median(values: Iterable[int]) -> int:
     """Duas vezes a mediana, para continuar em inteiros com quantidade par."""
     ordered = sorted(values)
@@ -156,42 +164,86 @@ def _percent(part: int, whole: int) -> int:
     return (200 * part + whole) // (2 * whole)
 
 
+@dataclass(frozen=True, slots=True)
+class _Span:
+    """O que a importação de uma conta cobre."""
+
+    first: date
+    last: date
+    months: set[int]  # meses com algum movimento
+    gaps: list[tuple[date, date]] | None  # no cartão: do fim de uma fatura ao início da outra
+
+    @classmethod
+    def of(cls, items: list[Movement]) -> "_Span | None":
+        days = [item.day for item in items if not item.installment]
+        if not days:
+            return None
+        invoices: dict[int, list[date]] = defaultdict(list)
+        for item in items:
+            if item.invoice is not None:
+                found = invoices[_serial(date.fromisoformat(f"{item.invoice}-01"))]
+                if not item.installment:
+                    found.append(item.day)
+        gaps = cls._missing_invoices(invoices) if invoices else None
+        return cls(min(days), max(days), {_serial(day) for day in days}, gaps)
+
+    @staticmethod
+    def _missing_invoices(invoices: Mapping[int, list[date]]) -> list[tuple[date, date]]:
+        gaps = []
+        previous, last, missing = min(invoices), None, 0
+        for month in sorted(invoices):
+            missing += max(month - previous - 1, 0)
+            previous = month
+            days = invoices[month]
+            if not days:
+                continue
+            if missing and last is not None:
+                # Compra lançada com atraso cai antes do ciclo dela; o intervalo tem ao menos
+                # um mês por fatura que falta.
+                gaps.append((last, max(min(days), _months_later(last, missing))))
+            last, missing = max(days if last is None else [last, *days]), 0
+        return gaps
+
+    def covers(self, day: date) -> bool:
+        if day > self.last:
+            return True  # o fim da importação já é o `until`; conta parada não o segura
+        if self.gaps is None:
+            return self.first <= day and _serial(day) in self.months
+        return self.first <= day and not any(start < day < end for start, end in self.gaps)
+
+
 class Coverage:
     """Dias em que faltar compra quer dizer dia sem compra, e não falta de extrato.
 
-    `movements` só traz contas com gasto e sem parcelas: a fatura repete nelas a data original,
-    às vezes meses antes do período importado.
+    `movements` só traz contas com gasto. No cartão vale o mês da fatura: sem a de novembro,
+    quem fecha no dia 10 ainda tem compras de novembro, na de dezembro.
     """
 
     def __init__(self, movements: Iterable[Movement]) -> None:
         movements = list(movements)
+        days = [item.day for item in movements if not item.installment]
+        self.since: date | None = min(days, default=None)
         # Lançar um café à mão não prova que o extrato daquele dia entrou.
         imported = [item for item in movements if item.imported]
-        accounts: dict[int, list[date]] = defaultdict(list)
+        accounts: dict[int, list[Movement]] = defaultdict(list)
         for item in imported or movements:
-            accounts[item.account_id].append(item.day)
-        spans = {
-            account: (min(days), max(days), {_serial(day) for day in days})
-            for account, days in accounts.items()
-        }
+            accounts[item.account_id].append(item)
+        spans = [span for items in accounts.values() if (span := _Span.of(items)) is not None]
         # Conta que passa mais da metade dos meses parada não diz se falta extrato.
         regular = [
             span
-            for span in spans.values()
-            if 2 * len(span[2]) >= _serial(span[1]) - _serial(span[0]) + 1
+            for span in spans
+            if 2 * len(span.months) >= _serial(span.last) - _serial(span.first) + 1
         ]
-        self._spans = regular or list(spans.values())
-        newest = max((_serial(last) for _, last, _ in self._spans), default=0)
-        self._active = [s for s in self._spans if newest - _serial(s[1]) <= IDLE_MONTHS]
-        self.until: date | None = min((last for _, last, _ in self._active), default=None)
+        self._spans = regular or spans
+        newest = max((_serial(span.last) for span in self._spans), default=0)
+        active = [s.last for s in self._spans if newest - _serial(s.last) <= IDLE_MONTHS]
+        self.until: date | None = min(active, default=None)
 
     def complete(self, day: date) -> bool:
         if self.until is None or day > self.until:
             return False
-        return all(
-            day > last or (first <= day and _serial(day) in months)
-            for first, last, months in self._spans
-        )
+        return all(span.covers(day) for span in self._spans)
 
 
 @dataclass
@@ -202,6 +254,7 @@ class Book:
     refunds: list[Refund]
     pending: list[Pending]
     coverage: Coverage
+    today: date
     by_day: dict[date, list[Purchase]] = field(init=False)
     totals: dict[date, int] = field(init=False)
     pending_days: Counter[date] = field(init=False)
@@ -234,17 +287,22 @@ class Book:
         """Total da semana, se ela puder ser comparada."""
         if start not in self._sound:
             days = week_days(start)
-            self._sound[start] = self.total(days) if self.certain(days) else None
+            sound = days[-1] < self.today and self.certain(days)
+            self._sound[start] = self.total(days) if sound else None
         return self._sound[start]
 
     def last_week(self) -> date | None:
-        """Última semana de segunda a domingo dentro da importação."""
+        """Última semana já terminada dentro da importação."""
         until = self.coverage.until
-        return None if until is None else week_start(until + timedelta(days=1)) - timedelta(days=7)
+        if until is None:
+            return None
+        return week_start(min(until + timedelta(days=1), self.today)) - timedelta(days=7)
 
     def usual(self, start: date) -> tuple[int, int] | None:
         """Duas vezes a mediana das semanas anteriores, e quantas entraram."""
-        weeks = [self.sound_week(start - timedelta(weeks=back)) for back in range(1, 9)]
+        weeks = [
+            self.sound_week(start - timedelta(weeks=back)) for back in range(1, BASE_WEEKS + 1)
+        ]
         values = [value for value in weeks if value is not None]
         return (_double_median(values), len(values)) if len(values) >= MIN_BASE_WEEKS else None
 
@@ -354,42 +412,32 @@ def _concentrated_month(book: Book) -> Finding | None:
     )
 
 
-def _store_key(item: Purchase | Pending) -> str | None:
-    """Pix costuma ir para uma pessoa, e IOF não é lugar."""
+def _place_name(item: Purchase | Pending) -> str | None:
+    """Nome que separa um lugar do outro. Pix costuma ir para uma pessoa, e IOF não é lugar."""
     key = None if isinstance(item, Purchase) and item.fee else merchant_key(item.description)
-    return None if key is None or key.startswith("PIX") else key
+    if key is None or key.startswith("PIX"):
+        return None
+    name = merchant_name(item.description)
+    # O número no fim é o da filial ou do caixa; em "POSTO 7" ele é o próprio nome.
+    short = _FINAL_NUMBER.sub("", name)
+    return short if merchant_key(short) == key else name
 
 
 def _places(book: Book, days: Iterable[date]) -> list[tuple[str, dict[date, int]]]:
     """Lojas em 3 dias ou mais, da mais frequente para a menos: nome e gasto por dia."""
     days = set(days)
-    groups: dict[str, dict[int | None, list[Purchase]]] = defaultdict(lambda: defaultdict(list))
+    groups: dict[str, dict[date, int]] = defaultdict(lambda: defaultdict(int))
     for day in days:
         for item in book.by_day.get(day, ()):
-            key = _store_key(item)
-            if key is not None and item.cents > 0:
-                groups[key][item.category_id].append(item)
-    unsure = {_store_key(item) for item in book.pending if item.day in days}
-    found = []
-    for key, categories in groups.items():
-        if key in unsure:
-            continue
-        # A mesma palavra em categorias diferentes costuma ser outra loja; sem categoria, junta.
-        if len([category for category in categories if category is not None]) <= 1:
-            stores = [[item for items in categories.values() for item in items]]
-        else:
-            stores = [items for category, items in categories.items() if category is not None]
-        for items in stores:
-            spent: dict[date, int] = defaultdict(int)
-            for item in items:
-                spent[item.day] += item.cents
-            descriptions = sorted({item.description for item in items})
-            name = common_name(key, descriptions)
-            # Sem começo em comum, ou com ele parando em "DO", podem ser duas lojas.
-            if name is None or (len(descriptions) > 1 and name.split()[-1] in CONNECTORS):
-                continue
-            if len(spent) >= MIN_PLACE_DAYS:
-                found.append((name, dict(spent)))
+            name = _place_name(item)
+            if name is not None and item.cents > 0:
+                groups[name][day] += item.cents
+    unsure = {_place_name(item) for item in book.pending if item.day in days}
+    found = [
+        (name, dict(spent))
+        for name, spent in groups.items()
+        if len(spent) >= MIN_PLACE_DAYS and name not in unsure
+    ]
     return sorted(found, key=lambda item: (-len(item[1]), -sum(item[1].values()), item[0]))
 
 
@@ -459,10 +507,13 @@ def _rising_category(book: Book) -> Finding | None:
         return None
     index = {month: position for position, month in enumerate(months)}  # 0 é o mais novo
 
+    # Pendência ou estorno solto pode mudar a conta nos dois sentidos.
+    waiting: list[Refund | Pending] = [*book.refunds, *book.pending]
+    doubtful = {item.category_id for item in waiting if _month(item.day) in index}
+    if None in doubtful:
+        return None
     values: dict[int, list[int]] = defaultdict(lambda: [0] * len(months))
-    # O que ainda não tem categoria, ou falta revisar, poderia mudar a conta nos dois sentidos.
-    loose_earlier = loose_refunds = 0
-    pending_earlier: dict[int, int] = defaultdict(int)
+    unlabeled = 0  # compras sem categoria dos três meses de base, que poderiam ser desta
     for item in book.purchases:
         position = index.get(_month(item.day))
         if position is None:
@@ -470,21 +521,7 @@ def _rising_category(book: Book) -> Finding | None:
         if item.category_id is not None:
             values[item.category_id][position] += item.cents
         elif position >= TREND_MONTHS:
-            loose_earlier += item.cents
-    for refund in book.refunds:
-        position = index.get(_month(refund.day))
-        if position is None:
-            continue
-        if refund.category_id is not None:
-            values[refund.category_id][position] -= refund.cents
-        elif position < TREND_MONTHS:
-            loose_refunds += refund.cents
-    for waiting in book.pending:
-        if index.get(_month(waiting.day), -1) >= TREND_MONTHS:
-            if waiting.category_id is None:
-                loose_earlier += waiting.cents
-            else:
-                pending_earlier[waiting.category_id] += waiting.cents
+            unlabeled += item.cents
 
     def rose(recent: int, earlier: int) -> bool:
         return (
@@ -496,10 +533,10 @@ def _rising_category(book: Book) -> Finding | None:
     found: list[tuple[int, int, int, int]] = []
     for category_id, cents in values.items():
         recent, earlier = sum(cents[:TREND_MONTHS]), sum(cents[TREND_MONTHS:])
-        worst = earlier + loose_earlier + pending_earlier[category_id]
         # Um mês com mais da metade do trimestre é uma compra pontual, não uma subida.
         steady = 2 * max(cents[:TREND_MONTHS]) <= recent
-        if steady and rose(recent, earlier) and rose(recent - loose_refunds, worst):
+        sure = category_id not in doubtful and rose(recent, earlier + unlabeled)
+        if steady and sure and rose(recent, earlier):
             found.append((recent - earlier, -category_id, recent, earlier))
     if not found:
         return None
@@ -537,9 +574,8 @@ def findings(book: Book) -> list[Finding]:
 def week_fact(book: Book, start: date, habits: Mapping[str, int]) -> Fact | None:
     """Uma frase por semana; `habits` diz em quantos dias cada hábito foi feito nela."""
     days = week_days(start)
-    waiting = sum(book.pending_days[day] for day in days)
-    if waiting:
-        return Fact(FactKind.review, count=waiting)
+    # O que falta revisar não vira frase, mas cala a que ele poderia desmentir.
+    waiting = [item.cents for item in book.pending if item.day in days]
     unusual = book.unusual(start)
     if unusual is not None:
         total, double, _ = unusual
@@ -550,7 +586,7 @@ def week_fact(book: Book, start: date, habits: Mapping[str, int]) -> Fact | None
         name, spent = places[0]
         return Fact(FactKind.place, name=name, count=len(spent), cents=sum(spent.values()))
     small = _small(book, days)
-    if len(small) >= WEEK_SMALL:
+    if len(small) >= WEEK_SMALL and all(cents >= SMALL_CENTS for cents in waiting):
         return Fact(FactKind.small, count=len(small), cents=sum(item.cents for item in small))
     habit = max(habits, key=lambda name: (habits[name], name), default=None)
     if habit is not None and habits[habit] >= WEEK_HABIT_DAYS:
@@ -561,7 +597,7 @@ def week_fact(book: Book, start: date, habits: Mapping[str, int]) -> Fact | None
     if not book.covered(days):
         return Fact(FactKind.partial) if bought else None
     if not bought:
-        return Fact(FactKind.nothing)
+        return None if waiting else Fact(FactKind.nothing)
     largest = max(bought, key=lambda item: (item.cents, item.description))
     return Fact(FactKind.largest, name=merchant_name(largest.description), cents=largest.cents)
 

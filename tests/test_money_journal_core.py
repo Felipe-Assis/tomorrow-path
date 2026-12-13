@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from core.money.journal import (
+    BASE_WEEKS,
     Book,
     Coverage,
     FactKind,
@@ -32,9 +33,19 @@ def buy(day, cents, text="LOJA FAROL", category=None, **extra):
     return Purchase(day, cents, text, category, **extra)
 
 
-def book(purchases, *, start, until=date(2026, 11, 22), refunds=(), pending=(), coverage=None):
+def book(
+    purchases,
+    *,
+    start,
+    until=date(2026, 11, 22),
+    refunds=(),
+    pending=(),
+    coverage=None,
+    today=date(2027, 1, 31),
+):
     moves = [Movement(1, day, True) for day in days(start, until)]
-    return Book(list(purchases), list(refunds), list(pending), coverage or Coverage(moves))
+    coverage = coverage or Coverage(moves)
+    return Book(list(purchases), list(refunds), list(pending), coverage, today)
 
 
 def only(kind, value):
@@ -74,7 +85,9 @@ def test_week_needs_five_weeks_before_it():
 
 
 def test_week_compares_with_the_eight_before_and_not_older():
-    value = book(weekly([50000] + [10000] * 8 + [90000] * 9), start=LAST_WEEK - timedelta(weeks=17))
+    value = book(
+        weekly([50000] + [10000] * BASE_WEEKS + [90000] * 9), start=LAST_WEEK - timedelta(weeks=17)
+    )
     found = only(FindingKind.week, value)
     assert (found.base_cents, found.of) == (10000, 8)
 
@@ -113,6 +126,18 @@ def test_week_across_month_and_year():
     assert (found.start, found.end, found.cents) == (last, date(2027, 1, 3), 50000)
 
 
+def test_the_running_sunday_is_not_a_finished_week():
+    sunday = date(2026, 11, 22)
+    purchases = weekly([50000] + [10000] * 6)
+    start = LAST_WEEK - timedelta(weeks=6)
+    running = book(purchases, start=start, today=sunday)
+    assert only(FindingKind.week, running) is None
+    assert running.last_week() == LAST_WEEK - timedelta(weeks=1)
+    assert week_fact(running, LAST_WEEK, {}).kind is FactKind.largest
+    finished = book(purchases, start=start, today=sunday + timedelta(days=1))
+    assert only(FindingKind.week, finished).start == LAST_WEEK
+
+
 # Dia da semana mais caro
 
 
@@ -148,7 +173,7 @@ def test_weekday_with_the_highest_median_must_lead_half_of_the_weeks():
     for n in range(5):  # a terça supera o sábado em 5 das 8 semanas, e nas outras some
         day = LAST_WEEK - timedelta(weeks=n, days=-(n % 5))
         value.purchases.append(buy(day, 9000, "AVULSA X"))
-    value = Book(value.purchases, [], [], value.coverage)
+    value = Book(value.purchases, [], [], value.coverage, value.today)
     assert only(FindingKind.weekday, value) is None
 
 
@@ -241,8 +266,8 @@ def test_place_counts_days_and_not_purchases():
 @pytest.mark.parametrize(
     "texts",
     [
-        [("MERCADO FLOR", 1), ("MERCADO FLOR", 1), ("BAR FLOR", 2)],  # outra categoria
-        [("MERCADO FLOR", 1), ("PADARIA FLOR", 1), ("BAR FLOR", 1)],  # só a palavra em comum
+        [("JOAO LANCHES", 1), ("JOAO BARBEARIA", 1), ("JOAO PNEUS", 1)],  # só a palavra em comum
+        [("MERCADO FLOR", 1), ("PADARIA FLOR", 1), ("BAR FLOR", 1)],
         [("LOJA FLOR DO VALE", 1), ("LOJA FLOR DO CAMPO", 1), ("LOJA FLOR DO VALE", 1)],
         [("PIX ENVIADO MARIA LUA", 1)] * 3,
         [("PAGTO BOLETO", 1)] * 3,
@@ -250,6 +275,12 @@ def test_place_counts_days_and_not_purchases():
 )
 def test_place_stays_quiet_when_it_may_be_another(texts):
     assert only(FindingKind.place, place_book(texts)) is None
+
+
+def test_place_ignores_the_repeated_prefix_and_the_store_number():
+    texts = [("AMAZON BR *AMAZON BR", 1), ("AMAZON BR", 2), ("AMAZON BR 123 45", None)]
+    found = only(FindingKind.place, place_book(texts))
+    assert (found.name, found.count) == ("AMAZON BR", 3)
 
 
 def test_place_with_a_pending_visit_is_silent_but_another_store_is_not():
@@ -282,7 +313,9 @@ def test_small_ignores_partly_refunded_and_tax_and_waits_for_small_pending():
     value = small_book(9)
     value.purchases.append(buy(OCTOBER[20], 500, refunded=True))
     value.purchases.append(buy(OCTOBER[21], 500, "IOF INTERNACIONAL", fee=True))
-    assert only(FindingKind.small, Book(value.purchases, [], [], value.coverage)) is None
+    assert (
+        only(FindingKind.small, Book(value.purchases, [], [], value.coverage, value.today)) is None
+    )
     waiting = Pending(OCTOBER[25], 2999, "X", None)
     assert only(FindingKind.small, small_book(pending=[waiting])) is None
     large = Pending(OCTOBER[25], 3000, "X", None)
@@ -323,20 +356,25 @@ def test_category_just_below_the_minimum(change):
     assert only(FindingKind.category, category_book(**change)) is None
 
 
+@pytest.mark.parametrize("day", [date(2026, 6, 3), date(2026, 9, 3)])
+def test_category_is_silent_with_pending_or_loose_refund_in_the_six_months(day):
+    wide = {"recent": (90000,) * 3}
+    for category in (7, None):
+        waiting = [Pending(day, 100, "X", category)]
+        assert only(FindingKind.category, category_book(**wide, pending=waiting)) is None
+        refund = [Refund(day, 100, category)]
+        assert only(FindingKind.category, category_book(**wide, refunds=refund)) is None
+    other = {"pending": [Pending(day, 100, "X", 8)], "refunds": [Refund(day, 100, 8)]}
+    assert only(FindingKind.category, category_book(**wide, **other)).percent == 125
+    before = [Pending(date(2026, 4, 30), 100, "X", 7)]
+    assert only(FindingKind.category, category_book(**wide, pending=before)).percent == 125
+
+
 def test_category_holds_only_if_unlabeled_spending_could_not_undo_it():
     earlier = date(2026, 6, 3)
     assert only(FindingKind.category, category_book(more=[buy(earlier, 100)])) is None
-    waiting = [Pending(earlier, 100, "X", 7)]
-    assert only(FindingKind.category, category_book(pending=waiting)) is None
-    refund = [Refund(date(2026, 9, 3), 100, None)]
-    assert only(FindingKind.category, category_book(refunds=refund)) is None
     wide = {"recent": (90000,) * 3, "more": [buy(earlier, 100)]}
     assert only(FindingKind.category, category_book(**wide)).percent == 125
-
-
-def test_category_refund_counts_in_its_category():
-    refund = [Refund(date(2026, 9, 3), 3000, 7)]
-    assert only(FindingKind.category, category_book(refunds=refund)) is None
 
 
 # Ordem e cobertura
@@ -354,7 +392,7 @@ def test_at_most_three_in_the_fixed_order():
 
 
 def test_nothing_imported_gives_nothing():
-    value = Book([], [], [], Coverage([]))
+    value = Book([], [], [], Coverage([]), LAST_WEEK)
     assert findings(value) == []
     assert value.coverage.until is None
     assert week_fact(value, LAST_WEEK, {}) is None
@@ -369,6 +407,61 @@ def test_coverage_needs_every_regular_account_and_skips_the_empty_month():
     assert not value.complete(date(2026, 8, 15))  # agosto do cartão não foi importado
     assert not value.complete(date(2026, 6, 9))
     assert not value.complete(date(2026, 10, 11))
+
+
+def card_days(*spans):
+    """Cartão com R$ 50 por dia: (início, fim, mês da fatura)."""
+    return [
+        Movement(1, day, True, invoice=invoice)
+        for start, end, invoice in spans
+        for day in days(start, end)
+    ]
+
+
+def test_missing_invoice_closing_on_28_is_not_a_cheap_month():
+    moves = card_days(
+        (date(2026, 8, 29), date(2026, 9, 28), "2026-09"),
+        (date(2026, 9, 29), date(2026, 10, 28), "2026-10"),
+        (date(2026, 11, 29), date(2026, 12, 20), "2026-12"),
+    )
+    value = Coverage(moves)
+    assert value.complete(date(2026, 10, 28))
+    assert not any(map(value.complete, days(date(2026, 10, 29), date(2026, 11, 28))))
+    assert value.complete(date(2026, 11, 29))
+    purchases = [buy(item.day, 5000, f"L{item.day.toordinal()}X") for item in moves]
+    assert findings(book(purchases, start=date(2026, 8, 29), coverage=value)) == []
+
+
+def test_missing_invoice_closing_on_10_leaves_both_civil_months_open():
+    value = Coverage(
+        card_days(
+            (date(2026, 9, 11), date(2026, 10, 10), "2026-10"),
+            (date(2026, 11, 11), date(2026, 12, 10), "2026-12"),
+        )
+    )
+    assert value.complete(date(2026, 10, 10))
+    assert not any(map(value.complete, days(date(2026, 10, 11), date(2026, 11, 10))))
+    assert value.complete(date(2026, 11, 11))
+
+
+def test_late_purchase_in_the_next_invoice_does_not_close_the_gap():
+    moves = card_days(
+        (date(2026, 9, 11), date(2026, 10, 10), "2026-10"),
+        (date(2026, 11, 11), date(2026, 12, 10), "2026-12"),
+    )
+    value = Coverage([*moves, Movement(1, date(2026, 10, 15), True, invoice="2026-12")])
+    assert not value.complete(date(2026, 11, 2))
+
+
+def test_invoice_with_only_installments_was_imported():
+    moves = card_days(
+        (date(2026, 9, 11), date(2026, 10, 10), "2026-10"),
+        (date(2026, 11, 11), date(2026, 12, 10), "2026-12"),
+    )
+    parcel = Movement(1, date(2026, 3, 2), True, invoice="2026-11", installment=True)
+    value = Coverage([*moves, parcel])
+    assert value.complete(date(2026, 10, 20))
+    assert value.since == date(2026, 9, 11)
 
 
 def test_coverage_ignores_manual_idle_and_rare_accounts():
@@ -401,7 +494,20 @@ def test_week_fact_order():
     assert week_fact(book(above, start=start), LAST_WEEK, habits).kind is FactKind.above
     waiting = [Pending(LAST_WEEK, 100, "X", None)]
     fact = week_fact(book(above, start=start, pending=waiting), LAST_WEEK, habits)
-    assert (fact.kind, fact.count) == (FactKind.review, 1)
+    assert fact.kind is FactKind.place
+
+
+def test_week_fact_never_says_what_the_pending_could_change():
+    def fact(purchases, *cents):
+        waiting = [Pending(LAST_WEEK, value, "X", None) for value in cents]
+        return week_fact(book(purchases, start=LAST_WEEK, pending=waiting), LAST_WEEK, {})
+
+    assert fact([], 100) is None
+    # Com pendência, a tela diz "maior compra revisada".
+    assert fact([buy(LAST_WEEK, 5000)], 5001).kind is FactKind.largest
+    small = [buy(LAST_WEEK, 10, f"P{n}X") for n in range(5)]
+    assert fact(small, 3000).kind is FactKind.small
+    assert fact(small, 2999).kind is FactKind.largest
 
 
 def test_week_without_purchases_is_only_said_when_imported():
@@ -425,6 +531,9 @@ def test_stone_sizes_by_quarter():
         ("COMPRA NO DEBITO MERCADO LUA", "LUA", "MERCADO LUA"),
         ("PIX ENVIADO MARIA LUA", "PIX MARIA LUA", "PIX MARIA LUA"),
         ("PAGTO BOLETO", None, "PAGTO BOLETO"),
+        ("AMAZON BR *AMAZON BR", "AMAZON", "AMAZON BR"),
+        ("AMAZON BR*AMAZON BR PRIME", "AMAZON", "AMAZON BR PRIME"),
+        ("LUA *LUANA BEBIDAS", "LUA", "LUA *LUANA BEBIDAS"),
     ],
 )
 def test_merchant_names(text, key, name):

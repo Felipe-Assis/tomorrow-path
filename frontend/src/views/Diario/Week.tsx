@@ -26,7 +26,7 @@ function Day({ day, selected, onSelect, marks }: { day: JournalDay } & DayChoice
         aria-pressed={selected === day.date} onClick={() => onSelect(day.date)}>
         <span className="visually-hidden">{label}</span>
         <span className="diario-day__value tabular-nums" aria-hidden="true">{mark !== undefined && <><i>R$ </i>{reais(mark).replace(/^R\$\s/, "")}</>}</span>
-        <span className="diario-day__ground">{stone && <Stone size={day.size} shape={dayNumber(day.date)} closed={day.closed} outline={day.closed && !day.size ? undefined : outline} />}</span>
+        <span className="diario-day__ground">{stone && <Stone size={day.size} shape={dayNumber(day.date)} closed={day.closed} marked={mark !== undefined} outline={day.closed && !day.size ? undefined : outline} />}</span>
         {name}
       </button>
     </li>
@@ -51,12 +51,13 @@ export default function Week({ week, road, tip, end, night, children, ...choice 
       <div className="diario-week__body">
         <div className="diario-week__head">
           <h3>{weekTitle(week.start, week.end)}</h3>
-          {week.fact && <p>{factText(week.fact)}</p>}
+          {week.fact && <p>{factText(week.fact, week.pending_count)}</p>}
           {total && <b className="tabular-nums">{total}{weekPartial(week) && <small> parcial</small>}</b>}
         </div>
         <ol className="diario-days" aria-label={`Dias de ${weekTitle(week.start, week.end)}`}>
           {week.days.map((day) => <Day key={day.date} day={day} {...choice} />)}
         </ol>
+        {week.pending_count > 0 && <p className="diario-review"><Icon name="i-revisado" />{week.pending_count} para revisar</p>}
         {week.line && <p className="diario-line">{week.line}</p>}
         {week.goals_done.map((title) => <p key={title} className="diario-goal"><Icon name="i-metas" /><span>Meta concluída: <b>{title}</b></span></p>)}
       </div>

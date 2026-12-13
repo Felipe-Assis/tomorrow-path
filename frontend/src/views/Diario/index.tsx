@@ -60,11 +60,12 @@ function Findings({ findings, today, chosen, onChoose }: { findings: Finding[]; 
   );
 }
 
-function Legend({ view }: { view: JournalView }) {
+function Legend({ view, marked }: { view: JournalView; marked: boolean }) {
   const days = view.weeks.flatMap((week) => week.days);
   return (
     <ul className="diario-legend" aria-label="Legenda das pedras">
       {days.some((day) => day.size) && <><li><Stone size={1} />menos gasto</li><li><Stone size={4} shape={1} />mais gasto</li></>}
+      {marked && <li><Stone size={2} marked />dia do achado escolhido</li>}
       {days.some((day) => day.closed) && <li><Stone size={2} shape={2} closed />dia encerrado</li>}
       {days.some((day) => day.state === "sem_compra") && <li><Stone size={0} outline="dashed" />sem compra</li>}
       {days.some((day) => day.state === "revisar") && <li><Stone size={0} outline="solid" />para revisar</li>}
@@ -185,7 +186,7 @@ function Weeks({ view }: { view: JournalView }) {
     if (!wide) setChoice(null);
     (button ?? document.querySelector<HTMLElement>(".diario-actions button"))?.focus();
   }
-  const sheet = (date: string) => <DaySheet date={date} today={view.today} side={wide} takeFocus={choice !== null} onSelect={(next) => select(next, true)} onLeave={leave} />;
+  const sheet = (date: string) => <DaySheet date={date} today={view.today} side={wide} choice={choice} onSelect={(next) => select(next, true)} onLeave={leave} />;
 
   const collapsed = view.months.filter((month) => !isOpen(month.month));
   const hidden = all ? [] : collapsed.slice(COLLAPSED_SHOWN);
@@ -200,13 +201,13 @@ function Weeks({ view }: { view: JournalView }) {
         <PageHeader long kicker={<span><b>Diário</b>{range && ` · ${range}`}{until && ` · ${until}`}</span>} title={title} />
         <div className="diario-actions">
           <Button aria-expanded={jumping} aria-controls="diario-data" onClick={() => setJumping(!jumping)}><Icon name="i-mes" />Ir para uma data</Button>
-          {!view.today_closed && <ButtonLink variant="primary" to="/hoje/encerrar"><Icon name="i-diario" />Encerrar hoje</ButtonLink>}
+          {!view.today_closed && <ButtonLink to="/hoje/encerrar"><Icon name="i-diario" />Escrever sobre hoje</ButtonLink>}
         </div>
       </div>
       {jumping && <JumpForm today={view.today} onJump={(date) => { setJumping(false); select(date, true); }} />}
       {view.findings.length > 0 && <Findings findings={view.findings} today={view.today} chosen={view.findings.indexOf(finding)} onChoose={setChosen} />}
       <div className="diario-aux">
-        <Legend view={view} />
+        <Legend view={view} marked={marks.size > 0} />
         <details className="diario-how">
           <summary><Icon name="i-info" />Como calculamos</summary>
           {finding && <p>{findingText(finding, view.today).how}</p>}
@@ -258,7 +259,7 @@ export default function Diario() {
       <div className="diario">
         {header}
         <EmptyState art="10-diario-vazio" title="Nenhum dia para mostrar ainda" action={{ label: "Importar fatura ou extrato", to: `/mes/${currentMonth(new Date())}/importacao` }}
-          more={<ActionLink icon="i-diario" to="/hoje/encerrar">Encerrar hoje</ActionLink>}>
+          more={<ActionLink icon="i-diario" to="/hoje/encerrar">Escrever sobre hoje</ActionLink>}>
           Com uma fatura, o Diário já mostra as compras de cada dia.
         </EmptyState>
       </div>

@@ -155,10 +155,16 @@ def revisar(year: Year) -> None:
 
 
 def pouco(year: Year) -> None:
-    """Duas semanas de fatura: nada chega ao mínimo, e a manchete é um fato."""
+    """Duas semanas: nada chega ao mínimo, e a manchete é um fato. Um dia só tem estorno."""
     for n, day in enumerate(year.days(date(2026, 11, 16))):
         if n % 4 != 2:
             year.buy(day, 2800 + 700 * n, f"LOJA {'ABCDEFGHIJKLMN'[n]}X SINTETICA", "Lazer")
+    year.con.execute(
+        "INSERT INTO [transaction](account_id,posted_on,competence_month,amount_cents,kind,"
+        "description_original,description_normalized,review_state,source,content_key)"
+        " VALUES(1,'2026-11-18','2026-11',2000,'estorno','CINE AURORA','CINE AURORA','revisado',"
+        "'pdf','sintetico')"
+    )
 
 
 def vazio(year: Year) -> None:

@@ -30702,7 +30702,6 @@
       "FactKind": {
         "type": "string",
         "enum": [
-          "revisar",
           "acima",
           "abaixo",
           "lugar",
@@ -34561,6 +34560,10 @@
             "type": "array",
             "title": "Days"
           },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
           "fact": {
             "anyOf": [
               {
@@ -34598,6 +34601,7 @@
           "total_cents",
           "complete",
           "days",
+          "pending_count",
           "fact",
           "line",
           "goals_done"

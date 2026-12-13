@@ -9,7 +9,7 @@ const plain = (text: string | null) => text?.replace(/\u00a0/g, " ");
 const day = (date: string, extra: Partial<JournalDay> = {}): JournalDay => ({ date, state: "compra", cents: 5000, purchases: 1, size: 2, closed: false, ...extra });
 const week = (extra: Partial<JournalWeek> = {}): JournalWeek => ({
   start: "2026-11-23", end: "2026-11-29", month: "2026-11", total_cents: 101100, complete: true, days: [day("2026-11-23"), day("2026-11-24", { purchases: 0, state: "sem_compra" })],
-  fact: null, line: null, goals_done: [], ...extra,
+  pending_count: 0, fact: null, line: null, goals_done: [], ...extra,
 });
 const view = (extra: Partial<JournalView> = {}): JournalView => ({
   today: TODAY, today_closed: false, covered_until: "2026-11-29", findings: [], months: [{ month: "2026-11", closed: false, weeks: 1, stones: 0 }], weeks: [week()],
@@ -44,8 +44,7 @@ test("a explicação diz o período e não chama de mês inteiro o mês em curso
 
 test("sem achado, a manchete é um fato: compras, pendências, dias encerrados", () => {
   expect(plain(headline(view(), undefined))).toBe("As compras de 23 a 29 somaram R$ 1.011.");
-  const review = { kind: "revisar" as const, name: null, count: 3, cents: 0 };
-  expect(headline(view({ weeks: [week({ fact: review })], pending_count: 3 }), undefined)).toBe("Faltam 3 lançamentos para revisar.");
+  expect(headline(view({ weeks: [week({ pending_count: 3 })], pending_count: 3 }), undefined)).toBe("Faltam 3 lançamentos para revisar.");
   expect(headline(view({ weeks: [], months: [{ month: "2026-11", closed: false, weeks: 1, stones: 2 }] }), undefined)).toBe("Novembro tem 2 dias encerrados.");
 });
 
@@ -53,18 +52,21 @@ test("semana sem importação completa não vira R$ 0", () => {
   const empty = [day("2026-11-23", { purchases: 0, state: "sem_dados" })];
   expect(weekTotal(week({ days: empty, complete: false, total_cents: 0 }))).toBeNull();
   expect(plain(weekTotal(week({ days: empty, total_cents: 0 })))).toBe("R$ 0");
+  const waiting = week({ days: [day("2026-11-23", { purchases: 0, state: "revisar" })], pending_count: 2, total_cents: 0 });
+  expect(weekTotal(waiting)).toBeNull();
+  expect(weekPartial(waiting)).toBe(false);
   expect(weekPartial(week({ complete: false }))).toBe(true);
   expect(weekPartial(week())).toBe(false);
-  expect(weekPartial(week({ fact: { kind: "revisar", name: null, count: 3, cents: 0 } }))).toBe(true);
+  expect(weekPartial(week({ pending_count: 3 }))).toBe(true);
 });
 
 test("frases da semana", () => {
-  const fact = (kind: NonNullable<JournalWeek["fact"]>["kind"], name: string | null = null, count = 0, cents = 0) => plain(factText({ kind, name, count, cents }));
+  const fact = (kind: NonNullable<JournalWeek["fact"]>["kind"], name: string | null = null, count = 0, cents = 0, pending = 0) => plain(factText({ kind, name, count, cents }, pending));
   expect(fact("acima", null, 0, 64000)).toBe("Acima do costume, que é R$ 640.");
   expect(fact("pequenas", null, 5, 9400)).toBe("Cinco compras abaixo de R$ 30 somaram R$ 94.");
   expect(fact("habito", "Caminhada", 4)).toBe("Caminhada em quatro dias.");
+  expect(fact("maior", "LOJA SOL", 0, 21400, 2)).toBe("Maior compra revisada: Loja Sol, R$ 214.");
   expect(fact("maior", "CASA TIJOLO DO VALE", 0, 21400)).toBe("Maior compra: Casa Tijolo do Vale, R$ 214.");
-  expect(fact("revisar", null, 1)).toBe("Falta 1 lançamento para revisar.");
 });
 
 test("datas: semana que cruza o mês e o ano, e o mês da quinta-feira", () => {
@@ -88,7 +90,8 @@ test("período da tela, dia que abre sozinho e importação antiga", () => {
 
 test("o nome do dia separa sem compra, sem dado e para revisar", () => {
   expect(plain(dayState(day("2026-11-23", { closed: true, purchases: 2 })))).toBe("R$ 50 em 2 compras, dia encerrado");
-  expect(dayState(day("2026-11-23", { state: "sem_compra" }))).toBe("sem compra");
+  expect(dayState(day("2026-11-23", { state: "sem_compra", purchases: 0, cents: 0 }))).toBe("sem compra");
+  expect(plain(dayState(day("2026-11-23", { state: "sem_compra", purchases: 0, cents: -2000 })))).toBe("só estorno de R$ 20");
   expect(dayState(day("2026-11-23", { state: "sem_dados" }))).toBe("sem dado de compra");
   expect(storeName("MERCADO FLOR DO VALE")).toBe("Mercado Flor do Vale");
 });

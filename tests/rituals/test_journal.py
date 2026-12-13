@@ -116,7 +116,9 @@ def test_states_tell_no_purchase_from_no_import(client, con):
         "sem_dados", "compra", "sem_compra", "revisar", "sem_compra", "sem_compra", "sem_compra",
     ]  # fmt: skip
     assert (weeks[1]["total_cents"], weeks[1]["complete"]) == (5000, False)
-    assert weeks[1]["fact"] == {"kind": "revisar", "name": None, "count": 1, "cents": 0}
+    assert weeks[1]["pending_count"] == 1
+    assert weeks[1]["fact"]["kind"] == "parcial"
+    assert weeks[0]["pending_count"] == 0
     view = get(client)
     assert (view["pending_count"], view["pending_month"]) == (1, "2026-11")
     assert view["covered_until"] == "2026-11-23"
@@ -247,6 +249,25 @@ def test_cancelled_purchase_counts_only_what_was_charged(client, con):
     assert (bought["cents"], bought["estimated"]) == (10000, False)
 
 
+def test_cancelled_purchase_still_billed_is_one_purchase(client, con):
+    with con:
+        first = purchase(con, cancelled="2026-11-01T00:00:00Z")
+        for number, month in ((1, "2026-09"), (2, "2026-10")):
+            parcel(con, first, number, "2026-09-10", -10000, month=month)
+        # A fatura seguinte ainda trouxe a 3ª, e a importação abriu outra compra para ela.
+        parcel(con, purchase(con), 3, "2026-09-10", -10000)
+    [bought] = get(client, "/days/2026-09-10")["purchases"]
+    assert (bought["cents"], bought["estimated"]) == (30000, False)
+
+
+def test_equal_purchase_made_again_after_a_cancellation_stays_apart(client, con):
+    with con:
+        parcel(con, purchase(con, cancelled="2026-11-01T00:00:00Z"), 1, "2026-09-10", -10000)
+        parcel(con, purchase(con), 1, "2026-09-10", -10000)
+    cents = [item["cents"] for item in get(client, "/days/2026-09-10")["purchases"]]
+    assert cents == [100000, 10000]
+
+
 def test_spreadsheet_installment_only_counts_when_the_day_is_known(client, con):
     with con:
         parcel(con, purchase(con, count=3), 1, "2026-09-10", -1000, source="csv")
@@ -258,14 +279,30 @@ def test_spreadsheet_installment_only_counts_when_the_day_is_known(client, con):
     assert spent == {"2026-09-10": 3000, "2026-09-12": 1500}
 
 
-def test_old_installment_does_not_pretend_its_month_was_imported(client, con):
+def test_old_installment_does_not_open_months_before_the_import(client, con):
     with con:
         parcel(con, purchase(con), 9, "2026-03-10", -1000)
+        close_day(con, "2026-02-10")
         spend(con, "2026-11-19", -100)
-    days = all_days(client)
-    assert (days["2026-03-10"]["state"], days["2026-03-11"]["state"]) == ("compra", "sem_dados")
-    [week] = get(client, "/weeks?month=2026-03")
-    assert (week["complete"], week["fact"]["kind"]) == (False, "parcial")
+    # O dia encerrado continua na lista; a compra antiga só aparece indo até a data.
+    assert [item["month"] for item in get(client)["months"]] == ["2026-11", "2026-02"]
+    day = get(client, "/days/2026-03-10")
+    assert (day["state"], day["total_cents"]) == ("compra", 10000)
+    assert get(client, "/days/2026-03-11")["state"] == "sem_dados"
+
+
+def test_missing_card_invoice_is_not_a_week_without_spending(client, con):
+    with con:
+        for start, end, month in (
+            (date(2026, 8, 11), date(2026, 9, 10), "2026-09"),
+            (date(2026, 10, 11), date(2026, 11, 10), "2026-11"),
+        ):
+            for n in range((end - start).days + 1):
+                on = start + timedelta(days=n)
+                spend(con, on, -5000, f"L{n}X", account_id=2, competence_month=month)
+    states = [get(client, f"/days/2026-{on}")["state"] for on in ("09-10", "09-11", "10-10")]
+    assert states == ["compra", "sem_dados", "sem_dados"]
+    assert "2026-09-14" not in all_days(client)
 
 
 # Semanas, meses e parâmetros

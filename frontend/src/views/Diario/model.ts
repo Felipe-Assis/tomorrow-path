@@ -118,11 +118,10 @@ export const HOW_WE_COUNT = "Vale o dia da compra. A parcelada conta uma vez, pe
 
 export const pendingText = (count: number) => `${count === 1 ? "Falta" : "Faltam"} ${plural(count, "lançamento", "lançamentos")} para revisar.`;
 
-export function factText(fact: NonNullable<JournalWeek["fact"]>): string {
+export function factText(fact: NonNullable<JournalWeek["fact"]>, pending: number): string {
   const cents = reais(fact.cents);
   const name = fact.name ?? "";
   switch (fact.kind) {
-    case "revisar": return pendingText(fact.count);
     case "acima": return `Acima do costume, que é ${cents}.`;
     case "abaixo": return `Abaixo do costume, que é ${cents}.`;
     case "lugar": return `${storeName(name)} apareceu em ${days(fact.count)}.`;
@@ -130,15 +129,18 @@ export function factText(fact: NonNullable<JournalWeek["fact"]>): string {
     case "habito": return `${name} em ${days(fact.count)}.`;
     case "parcial": return "A importação não cobre a semana toda.";
     case "sem_compras": return "Nenhuma compra.";
-    case "maior": return `Maior compra: ${storeName(name)}, ${cents}.`;
+    case "maior": return `${pending ? "Maior compra revisada" : "Maior compra"}: ${storeName(name)}, ${cents}.`;
   }
 }
 
 const bought = (week: JournalWeek) => week.days.some((day) => day.purchases > 0);
 
-/** Sem compra revisada e sem importação completa, "R$ 0" afirmaria o que não se sabe. */
-export const weekTotal = (week: JournalWeek): string | null => (bought(week) || (week.complete && week.fact?.kind !== "revisar") ? reais(week.total_cents) : null);
-export const weekPartial = (week: JournalWeek): boolean => bought(week) && (!week.complete || week.fact?.kind === "revisar");
+/** Importação inteira e nada para revisar: o total não muda mais. */
+const settled = (week: JournalWeek) => week.complete && !week.pending_count;
+
+/** Sem nada revisado e sem essa certeza, "R$ 0" afirmaria o que não se sabe. */
+export const weekTotal = (week: JournalWeek): string | null => (bought(week) || week.total_cents || settled(week) ? reais(week.total_cents) : null);
+export const weekPartial = (week: JournalWeek): boolean => weekTotal(week) !== null && !settled(week);
 
 /** O achado escolhido; sem ele, um fato da semana mais nova, sem inventar padrão. */
 export function headline(view: JournalView, finding: Finding | undefined): string {
@@ -167,7 +169,8 @@ export function importedUntil(view: JournalView): string | null {
 }
 
 export function dayState(day: JournalDay): string {
-  const spent = day.state === "compra" ? `${reais(day.cents)} em ${plural(day.purchases, "compra", "compras")}`
+  const spent = !day.purchases && day.cents < 0 ? `só estorno de ${reais(-day.cents)}`
+    : day.state === "compra" ? `${reais(day.cents)} em ${plural(day.purchases, "compra", "compras")}`
     : { revisar: "compras para revisar", sem_compra: "sem compra", sem_dados: "sem dado de compra", futuro: "" }[day.state];
   return day.closed ? `${spent}, dia encerrado` : spent;
 }
