@@ -2,6 +2,7 @@
 
 import re
 import sqlite3
+from collections.abc import Collection
 from datetime import date
 
 from app.errors import api_error
@@ -256,7 +257,12 @@ _INSTALLMENT_LABEL = re.compile(r"\s*\(PARCELA [0-9]+ DE [0-9]+\)", re.IGNORECAS
 
 
 def statement_purchase(
-    con: sqlite3.Connection, target: sqlite3.Row, number: int, count: int
+    con: sqlite3.Connection,
+    target: sqlite3.Row,
+    number: int,
+    count: int,
+    *,
+    taken: Collection[tuple[int, int]] = (),
 ) -> int | None:
     """Compra já conhecida da qual esta parcela de fatura é outro número.
 
@@ -279,8 +285,43 @@ def statement_purchase(
         )
         if _INSTALLMENT_LABEL.sub("", row["description_normalized"]) == label
         and abs(row["amount_cents"] - target["amount_cents"]) <= count
+        and (row["purchase_id"], number) not in taken
     }
     return min(matches)[1] if matches else None
+
+
+def inherited_categories(
+    con: sqlite3.Connection, batch_id: int
+) -> dict[int, tuple[int, str | None]]:
+    """Categoria (e origem) que cada linha da fatura recebe da última parcela ativa da compra.
+
+    Prévia e confirmação usam este mesmo cálculo, feito antes de gravar o lote.
+    """
+    inherited = {}
+    taken: set[tuple[int, int]] = set()
+    # Linha decidida pela pessoa segue reservando a compra: a decisão não muda as outras linhas.
+    for row in con.execute(
+        "SELECT r.*, b.account_id FROM import_row r JOIN import_batch b ON b.id = r.batch_id"
+        " WHERE r.batch_id = ? AND r.installment_number IS NOT NULL AND r.kind = 'despesa'"
+        " AND (r.transaction_id IS NULL OR r.decided_by = 'usuario') ORDER BY r.row_number",
+        (batch_id,),
+    ).fetchall():
+        number = int(row["installment_number"])
+        purchase_id = statement_purchase(con, row, number, row["installment_total"], taken=taken)
+        if purchase_id is None:
+            continue
+        taken.add((purchase_id, number))
+        latest = fetch_one(
+            con,
+            "SELECT c.id, t.category_source FROM installment i JOIN [transaction] t"
+            " ON t.installment_id = i.id AND t.voided_at IS NULL LEFT JOIN category c"
+            " ON c.id = t.category_id AND c.archived_at IS NULL AND c.type = 'despesa'"
+            " WHERE i.purchase_id = ? ORDER BY i.number DESC LIMIT 1",
+            purchase_id,
+        )
+        if latest is not None and latest["id"] is not None:
+            inherited[int(row["row_number"])] = (int(latest["id"]), latest["category_source"])
+    return inherited
 
 
 def last_observed(con: sqlite3.Connection, purchase_id: int) -> sqlite3.Row | None:

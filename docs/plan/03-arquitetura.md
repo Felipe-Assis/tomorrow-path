@@ -286,7 +286,9 @@ distribuir o resto nas primeiras, preservando valores já informados. Cada linha
 com identidade própria; unir com uma previsão existente exige confirmar os IDs da parcela e do
 lançamento. A exceção é a fatura em PDF: a parcela se junta sozinha à compra já vista em outra
 fatura PDF quando conta, data da compra, descrição e total de parcelas são iguais e o valor só
-difere no arredondamento. Aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
+difere no arredondamento. Essa parcela herda a categoria e a origem da parcela ativa mais recente
+da compra, antes das regras; categoria arquivada ou de outro tipo não é herdada, e mudança entre a
+prévia e a confirmação pede nova prévia. Aplicação, resgate e remessa reconhecidos no extrato ficam como transferência pendente,
 sem confirmar conta de destino nem criar contrapartida.
 Confirmar e desfazer pagamento exigem meses abertos apenas para as pontas observadas. Assim, pagar
 em novembro a fatura de outubro não reabre outubro, e desfazer esse vínculo também não. O
