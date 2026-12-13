@@ -1,200 +1,273 @@
-// Diário: a estrada olhada de trás (spec 09/11, W-1). Uma coluna à esquerda: a entrada mais recente
-// no arco, depois os dias sobre a estrada. O SVG é decorativo; a lista real de dias é o <ol>.
-import { useEffect } from "react";
+// Diário: semanas com achados (spec 13/12). Cada semana mostra o gasto dos sete dias; os achados dizem
+// o que os dias têm em comum e a folha conta um dia só. Funciona sem nenhum dia encerrado.
+import { useEffect, useState, type FormEvent } from "react";
 import { useStagedEntrance } from "../../app/entrance";
 import { Icon } from "../../app/Icons";
+import { currentMonth } from "../../app/month";
 import ActionLink from "../../components/ActionLink";
-import Button from "../../components/Button";
+import Button, { ButtonLink } from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
-import { moneyRound, monthName, capital } from "../Ano/model";
+import { ledgerSearch } from "../Dinheiro/model";
 import { useNow } from "../Hoje/api";
-import { MOODS } from "../Hoje/model";
-import { focusHeading, Loading, StaleNote } from "../Hoje/shared";
-import { money } from "../Dinheiro/model";
-import { useJournal } from "./api";
-import { CairnMark, Portal, Road, StoneMark, TIP_Y, Ticks, Walker } from "./road";
+import { Loading, StaleNote } from "../Hoje/shared";
+import { useJournal, useMonthWeeks } from "./api";
+import DaySheet from "./DaySheet";
 import {
-  chapters, dayLabel, dayNumber, headline, headlineMonth, isNight, mergeJournal, roadGap, roadX, seasonArt, stoneX, weekdayShort,
-  type Chapter, type JournalDay,
+  findingText, firstDay, headline, HOW_WE_COUNT, importedUntil, isNight, monthTitle, openRange, roadX, seasonArt, weekOf,
+  type Finding, type JournalMonth, type JournalView,
 } from "./model";
+import { Road, Stone } from "./road";
+import Week, { type DayChoice } from "./Week";
 import "./Diario.css";
 
-const MOOD_LABEL = Object.fromEntries(MOODS.map(([value, label]) => [value, label.toLowerCase()])) as Record<string, string>;
+/** Meses recolhidos à vista; os outros esperam o "Ver mais meses". */
+const COLLAPSED_SHOWN = 3;
 
-function Quiet({ day }: { day: JournalDay }) {
-  const spend = day.largest_spend;
-  const name = spend ? (spend.category ?? spend.description) : "";
+function useWide(): boolean {
+  const query = "(min-width: 1200px)";
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = () => setWide(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, []);
+  return wide;
+}
+
+const dayButton = (date: string) => document.querySelector<HTMLElement>(`[data-dia="${date}"]`);
+
+/** Lanterna dos achados; desenho desta tela, fora do sprite comum. */
+const Lantern = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5a3 3 0 0 1 6 0M7 8h10l-1 11H8ZM6 21h12M12 11v4" /></svg>;
+
+function Findings({ findings, today, chosen, onChoose }: { findings: Finding[]; today: string; chosen: number; onChoose: (index: number) => void }) {
   return (
-    <ul className="diario-quiet tabular-nums">
-      {day.tasks_done > 0 && (
-        <li><Icon name="i-tarefa" /><span aria-hidden="true">{day.tasks_done}</span>
-          <span className="visually-hidden">{day.tasks_done === 1 ? "1 tarefa feita" : `${day.tasks_done} tarefas feitas`}</span></li>
-      )}
-      {day.habits_done > 0 && (
-        <li><Ticks count={day.habits_done} /><span aria-hidden="true">{day.habits_done}</span>
-          <span className="visually-hidden">{day.habits_done === 1 ? "1 hábito marcado" : `${day.habits_done} hábitos marcados`}</span></li>
-      )}
-      {day.mood && (
-        <li><span className="diario-sky" aria-hidden="true" /><span className="visually-hidden">Humor </span>{MOOD_LABEL[day.mood]}</li>
-      )}
-      {spend && (
-        <li title={spend.description}>
-          <Icon name="i-saida" />
-          <span aria-hidden="true">{moneyRound(spend.amount_cents)} {name}</span>
-          <span className="visually-hidden">Maior compra de {money(spend.amount_cents)}, {name}, {spend.description}</span>
-        </li>
-      )}
-      {day.goals_done.map((title) => <li key={title}><Icon name="i-metas" />Meta concluída: {title}</li>)}
-      {day.months_closed.map((month) => <li key={month}><Icon name="i-mes" />{capital(monthName(month))} fechado</li>)}
+    <fieldset className="diario-findings" data-enter="2">
+      <legend className="visually-hidden">Achados</legend>
+      {findings.map((finding, index) => {
+        const { title, detail } = findingText(finding, today);
+        return (
+          <label key={finding.kind}>
+            <input type="radio" name="achado" checked={chosen === index} onChange={() => onChoose(index)} />
+            <Lantern />
+            <span><strong>{title}</strong><small className="tabular-nums">{detail}</small></span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+function Legend({ view }: { view: JournalView }) {
+  const days = view.weeks.flatMap((week) => week.days);
+  return (
+    <ul className="diario-legend" aria-label="Legenda das pedras">
+      {days.some((day) => day.size) && <><li><Stone size={1} />menos gasto</li><li><Stone size={4} shape={1} />mais gasto</li></>}
+      {days.some((day) => day.closed) && <li><Stone size={2} shape={2} closed />dia encerrado</li>}
+      {days.some((day) => day.state === "sem_compra") && <li><Stone size={0} outline="dashed" />sem compra</li>}
+      {days.some((day) => day.state === "revisar") && <li><Stone size={0} outline="solid" />para revisar</li>}
     </ul>
   );
 }
 
-interface EntryProps {
-  day: JournalDay;
-  hero?: boolean;
-  road: number;
-  gap?: number;
-  night?: boolean;
-  today?: string;
-  end?: boolean;
-}
-
-function Entry({ day, hero = false, road, gap = 0, night = false, end = false, today }: EntryProps) {
-  const from = roadX(road);
-  const to = roadX(road + 1);
-  const className = ["diario-entry", hero ? "diario-entry--hero" : "", day.mood ? `diario-entry--${day.mood}` : ""].filter(Boolean).join(" ");
+function JumpForm({ today, onJump }: { today: string; onJump: (date: string) => void }) {
+  const [date, setDate] = useState("");
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (date) onJump(date);
+  }
   return (
-    <li className={className} style={gap ? { "--road-gap": `${gap}px` } as React.CSSProperties : undefined} data-enter={hero ? "2" : "3"}>
-      <div className="diario-road" aria-hidden="true">
-        <Road from={from} to={to} tip={hero} end={end} />
-        {hero && <Walker x={from} night={night} />}
-        <div className="diario-marks" style={{ "--mark-x": stoneX(from), "--mark-top": hero ? `calc(${TIP_Y}% + 6px)` : "6px" } as React.CSSProperties}>
-          {day.goals_done.length > 0 && <CairnMark />}
-          {day.closed && <StoneMark date={day.date} />}
-          {day.habits_done > 0 && <Ticks count={day.habits_done} />}
-        </div>
-      </div>
-      <div className="diario-entry__body">
-        <time className="diario-numeral" dateTime={day.date}>
-          <span aria-hidden="true">
-            <span className="diario-numeral__day">{dayNumber(day.date)}</span>
-            <span className="diario-numeral__weekday">{weekdayShort(day.date)}</span>
-          </span>
-          <span className="visually-hidden">{dayLabel(day.date)}{day.closed ? ", dia encerrado" : ""}</span>
-        </time>
-        <div className="diario-entry__text">
-          {day.line && <p className="diario-line">{day.line}</p>}
-          <Quiet day={day} />
-          {hero && !day.closed && today === day.date && <ActionLink icon="i-diario" to="/hoje/encerrar">Encerrar o dia</ActionLink>}
-        </div>
-      </div>
-    </li>
+    <form className="diario-jump" id="diario-data" onSubmit={submit}>
+      <label htmlFor="diario-data-campo">Data</label>
+      <input className="field__control tabular-nums" id="diario-data-campo" type="date" required autoFocus min="2000-01-01" max={today} value={date} onChange={(event) => setDate(event.target.value)} />
+      <Button type="submit">Abrir o dia</Button>
+    </form>
   );
 }
 
-function ChapterBand({ chapter, road, headingId }: { chapter: Chapter; road: number; headingId: string }) {
-  const to = roadX(road + 1);
-  const art = seasonArt(chapter.month.month);
-  const stones = chapter.month.stones;
+interface MonthProps extends DayChoice {
+  month: JournalMonth;
+  view: JournalView;
+  first: boolean;
+  /** Último mês à vista: a estrada termina nele. */
+  last: boolean;
+  open: boolean;
+  onToggle: () => void;
+  road: number;
+  night: boolean;
+  /** Dia escolhido fora das pedras (data, dia anterior ou seguinte): traz a semana para a tela. */
+  reveal: string | null;
+  sheet: (date: string) => React.ReactNode;
+}
+
+function Month({ month, view, first, last, open, onToggle, road, night, reveal, sheet, ...choice }: MonthProps) {
+  const ready = view.weeks.filter((week) => week.month === month.month);
+  const query = useMonthWeeks(month.month, open && !ready.length);
+  const weeks = ready.length ? ready : query.data;
+  useEffect(() => {
+    const button = weeks && reveal ? dayButton(reveal) : null;
+    if (!button) return;
+    const { top, bottom } = button.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) button.scrollIntoView({ block: "center" });
+  }, [weeks, reveal]);
+  const id = `diario-mes-${month.month}`;
+  const title = monthTitle(month.month, view.today);
+  const art = seasonArt(month.month);
+  const marked = [...choice.marks.keys()].filter((date) => weekOf(date).month === month.month).length;
+  const picked = choice.selected && weekOf(choice.selected);
+  const orphan = open && weeks && picked && picked.month === month.month && !weeks.some((week) => week.start === picked.start);
   return (
-    <header className="diario-chapter" data-enter="3">
-      <div className="diario-road" aria-hidden="true">
-        <Road from={roadX(road)} to={to} />
-        {chapter.month.closed && <Portal x={to} />}
-      </div>
-      <div className="diario-chapter__band">
-        <div>
-          <h2 id={headingId}>{chapter.label}</h2>
-          <p className="muted tabular-nums">
-            {stones > 0 && `${stones} ${stones === 1 ? "pedra" : "pedras"}.`}{chapter.month.closed && " Mês fechado."}
-          </p>
+    <section aria-labelledby={id}>
+      {first ? <h2 className="visually-hidden" id={id}>{title}</h2> : (
+        <header className="diario-month">
+          <Road from={roadX(road)} to={roadX(road + 1)} end={last && !open} />
+          <div>
+            <h2 id={id}>{title}</h2>
+            <p className="muted">{[
+              month.weeks === 1 ? "1 semana" : `${month.weeks} semanas`,
+              month.stones > 0 && (month.stones === 1 ? "1 dia encerrado" : `${month.stones} dias encerrados`),
+              month.closed && "mês fechado",
+              !open && marked > 0 && (marked === 1 ? "1 dia do achado" : `${marked} dias do achado`),
+            ].filter(Boolean).join(" · ")}</p>
+            <Button variant="ghost" className="diario-month__toggle" aria-expanded={open} onClick={onToggle}>
+              <span>{open ? "Recolher" : "Ver as semanas"}<span className="visually-hidden"> de {title.toLowerCase()}</span></span><Icon name="i-chevron" />
+            </Button>
+          </div>
+          <img alt="" width={768} height={320} loading="lazy" src={`${art}-768x320.png`} />
+        </header>
+      )}
+      {orphan && sheet(choice.selected!)}
+      {open && (weeks ? (
+        <ol className="diario-weeks">
+          {weeks.map((week, index) => (
+            <Week key={week.start} week={week} road={road + (first ? 0 : 1) + index} tip={first && index === 0} end={last && index === weeks.length - 1} night={night} {...choice}>
+              {picked && picked.start === week.start && sheet(choice.selected!)}
+            </Week>
+          ))}
+        </ol>
+      ) : query.isError ? (
+        <ErrorState title="Não foi possível abrir as semanas" onRetry={() => void query.refetch()}>O servidor local não respondeu.</ErrorState>
+      ) : <Loading label={`Carregando ${title}`} />)}
+    </section>
+  );
+}
+
+function Weeks({ view }: { view: JournalView }) {
+  const wide = useWide();
+  const night = isNight(useNow());
+  const [chosen, setChosen] = useState(0);
+  const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map());
+  const [all, setAll] = useState(false);
+  const [jumping, setJumping] = useState(false);
+  // `acted`: a pessoa escolheu o dia; antes disso, a tela larga mostra o mais novo com algo.
+  const [choice, setChoice] = useState<{ date: string; reveal: boolean } | null>(null);
+  const finding = view.findings[chosen] ?? view.findings[0];
+  const selected = choice?.date ?? (wide ? firstDay(view) : null);
+  const marks = new Map(finding?.days.map((day) => [day.date, day.cents]));
+  const isOpen = (month: string) => toggled.get(month) ?? view.weeks.some((week) => week.month === month);
+  const toggle = (month: string, open: boolean) => setToggled((current) => new Map(current).set(month, open));
+  const title = headline(view, finding);
+  useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
+
+  function select(date: string, reveal: boolean) {
+    const { month } = weekOf(date);
+    if (reveal && view.months.some((item) => item.month === month)) {
+      toggle(month, true);
+      setAll(true);
+    }
+    setChoice({ date, reveal });
+  }
+  const pick = (date: string) => (!wide && date === selected ? setChoice(null) : select(date, false));
+  function leave() {
+    const button = selected ? dayButton(selected) : null;
+    if (!wide) setChoice(null);
+    (button ?? document.querySelector<HTMLElement>(".diario-actions button"))?.focus();
+  }
+  const sheet = (date: string) => <DaySheet date={date} today={view.today} side={wide} takeFocus={choice !== null} onSelect={(next) => select(next, true)} onLeave={leave} />;
+
+  const collapsed = view.months.filter((month) => !isOpen(month.month));
+  const hidden = all ? [] : collapsed.slice(COLLAPSED_SHOWN);
+  const months = view.months.filter((month) => !hidden.includes(month));
+  const lost = selected && !months.some((month) => month.month === weekOf(selected).month && isOpen(month.month));
+  const range = openRange(view);
+  const until = importedUntil(view);
+  let road = 0;
+  return (
+    <div className="diario">
+      <div className="diario-top">
+        <PageHeader long kicker={<span><b>Diário</b>{range && ` · ${range}`}{until && ` · ${until}`}</span>} title={title} />
+        <div className="diario-actions">
+          <Button aria-expanded={jumping} aria-controls="diario-data" onClick={() => setJumping(!jumping)}><Icon name="i-mes" />Ir para uma data</Button>
+          {!view.today_closed && <ButtonLink variant="primary" to="/hoje/encerrar"><Icon name="i-diario" />Encerrar hoje</ButtonLink>}
         </div>
-        <img className="diario-chapter__art" alt="" width={768} height={320} loading="lazy" src={`${art}-768x320.png`}
-          srcSet={`${art}-390x260.png 390w, ${art}-768x320.png 768w`} sizes="(max-width: 719px) 180px, 300px" />
       </div>
-    </header>
+      {jumping && <JumpForm today={view.today} onJump={(date) => { setJumping(false); select(date, true); }} />}
+      {view.findings.length > 0 && <Findings findings={view.findings} today={view.today} chosen={view.findings.indexOf(finding)} onChoose={setChosen} />}
+      <div className="diario-aux">
+        <Legend view={view} />
+        <details className="diario-how">
+          <summary><Icon name="i-info" />Como calculamos</summary>
+          {finding && <p>{findingText(finding, view.today).how}</p>}
+          <p>{HOW_WE_COUNT}</p>
+        </details>
+      </div>
+      {view.pending_month && (
+        <ActionLink icon="i-revisado" to={`/dinheiro/lancamentos?${ledgerSearch({ month: view.pending_month, state: "revisar", accountId: null, categoryId: null })}`}>
+          {view.pending_count === 1 ? "1 lançamento" : `${view.pending_count} lançamentos`} para revisar
+        </ActionLink>
+      )}
+      <div className="diario-cols">
+        <div className="diario-main">
+          {!wide && lost && sheet(selected)}
+          {months.map((month, index) => {
+            const open = isOpen(month.month);
+            const start = road;
+            road += (index ? 1 : 0) + (open ? month.weeks : 0);
+            return <Month key={month.month} month={month} view={view} first={index === 0} last={index === months.length - 1} open={index === 0 || open} onToggle={() => toggle(month.month, !open)}
+              road={start} night={night} reveal={wide && choice?.reveal ? choice.date : null} selected={selected} onSelect={pick} marks={marks} sheet={wide ? () => null : sheet} />;
+          })}
+          {hidden.length > 0 && <Button variant="ghost" className="diario-older" onClick={() => setAll(true)}>{hidden.length === 1 ? "Ver mais 1 mês" : `Ver mais ${hidden.length} meses`}</Button>}
+        </div>
+        {wide && selected && sheet(selected)}
+      </div>
+    </div>
   );
 }
 
 export default function Diario() {
   const query = useJournal();
-  const journal = query.data ? mergeJournal(query.data.pages) : null;
-  const now = useNow();
-  useStagedEntrance("diario", !!journal);
-  const title = journal ? headline(journal) : "Diário";
-  useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
-  const closed = journal && headlineMonth(journal)?.closed;
-  const header = <PageHeader long={!!journal?.days.length} kicker={<b>Diário</b>} title={title} sub={closed ? "Mês fechado" : undefined} />;
+  const view = query.data;
+  const empty = !view?.months.length;
+  useStagedEntrance("diario", !!view);
+  useEffect(() => { if (empty) document.title = "Diário · TomorrowPath"; }, [empty]);
+  const header = <PageHeader title="Diário" />;
 
   if (query.isPending) return <div className="diario">{header}<Loading label="Carregando o diário" /></div>;
-  if (!journal) {
+  if (!view) {
     return (
       <div className="diario">
         {header}
-        <ErrorState title="Não foi possível abrir o diário" action={<Button onClick={() => void query.refetch()}>Tentar de novo</Button>}>
-          O servidor local não respondeu. Os dias continuam guardados.
-        </ErrorState>
+        <ErrorState title="Não foi possível abrir o diário" onRetry={() => void query.refetch()}>O servidor local não respondeu. Os dias continuam guardados.</ErrorState>
       </div>
     );
   }
-  if (!journal.days.length) {
+  if (empty) {
     return (
       <div className="diario">
         {header}
-        <EmptyState art="10-diario-vazio" title="Nenhum dia encerrado ainda" action={{ label: "Encerrar o dia", to: "/hoje/encerrar" }}>
-          Cada dia que você encerra aparece aqui, com a linha que escreveu sobre ele.
+        <EmptyState art="10-diario-vazio" title="Nenhum dia para mostrar ainda" action={{ label: "Importar fatura ou extrato", to: `/mes/${currentMonth(new Date())}/importacao` }}
+          more={<ActionLink icon="i-diario" to="/hoje/encerrar">Encerrar hoje</ActionLink>}>
+          Com uma fatura, o Diário já mostra as compras de cada dia.
         </EmptyState>
       </div>
     );
   }
-
-  // Os dias novos entram acima do botão (que some na última página): o foco vai para o primeiro deles,
-  // para a leitura seguir de onde parou.
-  async function more() {
-    const before = journal?.days.length ?? 0;
-    const result = await query.fetchNextPage();
-    if (result.isError) return;
-    requestAnimationFrame(() => focusHeading(document.querySelectorAll<HTMLElement>(".diario-days > li")[before] ?? null));
-  }
-
-  let road = 0;
-  const groups = chapters(journal);
-  const night = isNight(now);
   return (
-    <div className="diario">
-      {header}
+    <>
       {query.isError && <StaleNote when={new Date(query.dataUpdatedAt)} onRetry={() => void query.refetch()} />}
-      {groups.map((chapter, g) => {
-        const headingId = `diario-mes-${chapter.month.month}`;
-        const band = g > 0 && <ChapterBand chapter={chapter} road={road} headingId={headingId} />;
-        if (band) road += 1;
-        return (
-          <section key={chapter.month.month} aria-labelledby={headingId}>
-            {band || <h2 className="visually-hidden" id={headingId}>{chapter.label}</h2>}
-            <ol className="diario-days">
-              {chapter.days.map((day, i) => {
-                const previous = i > 0 ? chapter.days[i - 1] : undefined;
-                const oldest = !query.hasNextPage && g === groups.length - 1 && i === chapter.days.length - 1;
-                const entry = <Entry key={day.date} day={day} hero={g === 0 && i === 0} road={road} night={night} today={journal.today} end={oldest}
-                  gap={previous ? roadGap(previous.date, day.date) : 0} />;
-                road += 1;
-                return entry;
-              })}
-            </ol>
-          </section>
-        );
-      })}
-      {query.hasNextPage && (
-        <div className="diario-more">
-          <Button variant="ghost" disabled={query.isFetchingNextPage} onClick={() => void more()}>
-            {query.isFetchingNextPage ? "Buscando mais dias…" : "Ver mais dias"}
-          </Button>
-        </div>
-      )}
-      <p className="visually-hidden" role="status">{`${journal.days.length} ${journal.days.length === 1 ? "dia" : "dias"} na lista.`}</p>
-    </div>
+      <Weeks view={view} />
+    </>
   );
 }

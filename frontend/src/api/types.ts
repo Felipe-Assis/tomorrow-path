@@ -2194,6 +2194,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rituals/journal/weeks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Journal Weeks
+         * @description Semanas de um mês recolhido.
+         */
+        get: operations["get_journal_weeks_api_rituals_journal_weeks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/journal/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Journal Day */
+        get: operations["get_journal_day_api_rituals_journal_days__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals/months/{month}": {
         parameters: {
             query?: never;
@@ -4554,11 +4591,21 @@ export interface components {
             /** Amount Cents */
             amount_cents: number;
         };
+        /**
+         * FactKind
+         * @enum {string}
+         */
+        FactKind: "revisar" | "acima" | "abaixo" | "lugar" | "pequenas" | "habito" | "parcial" | "sem_compras" | "maior";
         /** FallbackIn */
         FallbackIn: {
             /** Enabled */
             enabled: boolean;
         };
+        /**
+         * FindingKind
+         * @enum {string}
+         */
+        FindingKind: "semana" | "dia_da_semana" | "mes_concentrado" | "lugar" | "pequenas" | "categoria";
         /** FiniteList */
         FiniteList: {
             /** Title */
@@ -5565,41 +5612,136 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "compra" | "revisar" | "sem_compra" | "sem_dados" | "futuro";
+            /** Cents */
+            cents: number;
+            /** Purchases */
+            purchases: number;
+            /** Size */
+            size: number;
+            /** Closed */
+            closed: boolean;
+        };
+        /** JournalDayView */
+        JournalDayView: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "compra" | "revisar" | "sem_compra" | "sem_dados" | "futuro";
             /** Closed */
             closed: boolean;
             /** Line */
             line: string | null;
             /** Mood */
             mood: ("leve" | "normal" | "pesado") | null;
+            /** Purchases */
+            purchases: components["schemas"]["JournalPurchase"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Sleep Minutes */
+            sleep_minutes: number | null;
+            /** Habits */
+            habits: components["schemas"]["JournalHabit"][];
             /** Tasks Done */
             tasks_done: number;
-            /** Habits Done */
-            habits_done: number;
-            largest_spend: components["schemas"]["JournalSpend"] | null;
             /** Goals Done */
             goals_done: string[];
-            /** Months Closed */
-            months_closed: string[];
+        };
+        /** JournalFact */
+        JournalFact: {
+            kind: components["schemas"]["FactKind"];
+            /** Name */
+            name: string | null;
+            /** Count */
+            count: number;
+            /** Cents */
+            cents: number;
+        };
+        /**
+         * JournalFinding
+         * @description Números do achado; o sentido de cada um muda com o tipo (core/money/journal.py).
+         */
+        JournalFinding: {
+            kind: components["schemas"]["FindingKind"];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Days */
+            days: components["schemas"]["JournalFindingDay"][];
+            /** Cents */
+            cents: number;
+            /** Base Cents */
+            base_cents: number;
+            /** Percent */
+            percent: number;
+            /** Count */
+            count: number;
+            /** Of */
+            of: number;
+            /** Name */
+            name: string | null;
+        };
+        /** JournalFindingDay */
+        JournalFindingDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Cents */
+            cents: number;
+        };
+        /** JournalHabit */
+        JournalHabit: {
+            /** Name */
+            name: string;
+            /** Minimum */
+            minimum: boolean;
         };
         /** JournalMonth */
         JournalMonth: {
             /** Month */
             month: string;
-            /** Name */
-            name: string;
             /** Closed */
             closed: boolean;
+            /** Weeks */
+            weeks: number;
             /** Stones */
             stones: number;
         };
-        /** JournalSpend */
-        JournalSpend: {
-            /** Description */
-            description: string;
-            /** Amount Cents */
-            amount_cents: number;
+        /** JournalPurchase */
+        JournalPurchase: {
+            /** Name */
+            name: string;
+            /** Cents */
+            cents: number;
             /** Category */
             category: string | null;
+            /** Refund */
+            refund: boolean;
+            /** Installments */
+            installments: number | null;
+            /** Estimated */
+            estimated: boolean;
         };
         /** JournalView */
         JournalView: {
@@ -5608,14 +5750,48 @@ export interface components {
              * Format: date
              */
             today: string;
-            /** Days */
-            days: components["schemas"]["JournalDay"][];
+            /** Today Closed */
+            today_closed: boolean;
+            /** Covered Until */
+            covered_until: string | null;
+            /** Findings */
+            findings: components["schemas"]["JournalFinding"][];
             /** Months */
             months: components["schemas"]["JournalMonth"][];
-            /** Next Before */
-            next_before: string | null;
+            /** Weeks */
+            weeks: components["schemas"]["JournalWeek"][];
             /** Total Stones */
             total_stones: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Pending Month */
+            pending_month: string | null;
+        };
+        /** JournalWeek */
+        JournalWeek: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Month */
+            month: string;
+            /** Total Cents */
+            total_cents: number;
+            /** Complete */
+            complete: boolean;
+            /** Days */
+            days: components["schemas"]["JournalDay"][];
+            fact: components["schemas"]["JournalFact"] | null;
+            /** Line */
+            line: string | null;
+            /** Goals Done */
+            goals_done: string[];
         };
         JsonValue: unknown;
         /** KeyImported */
@@ -24014,10 +24190,7 @@ export interface operations {
     };
     get_journal_api_rituals_journal_get: {
         parameters: {
-            query?: {
-                before?: string | null;
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -24031,6 +24204,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JournalView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_journal_weeks_api_rituals_journal_weeks_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalWeek"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_journal_day_api_rituals_journal_days__day__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalDayView"];
                 };
             };
             /** @description Bad Request */

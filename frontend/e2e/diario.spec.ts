@@ -1,85 +1,127 @@
-// Diário: manchete com número real, dias em lista real e paginação. A API entra simulada.
+// Diário: semanas com achados sobre um ano fictício de cerca de 1.100 lançamentos (e2e/journal.ts).
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import type { components } from "../src/api/types";
 import { test, expect } from "./fixtures";
+import { serveJournal, type Scenario } from "./journal";
 
-type Journal = components["schemas"]["JournalView"];
+const SATURDAY = "2026-11-21";
+const day = (page: Page, date: string) => page.locator(`[data-dia="${date}"]`);
+const sheetOf = (page: Page, name: RegExp) => page.getByRole("region", { name });
 
-const FIRST: Journal = {
-  today: "2026-11-09",
-  total_stones: 12,
-  next_before: "2026-10-05",
-  months: [{ month: "2026-11", name: "novembro", closed: false, stones: 2 }, { month: "2026-10", name: "outubro", closed: true, stones: 10 }],
-  days: [
-    { date: "2026-11-09", closed: true, line: "Choveu o dia inteiro, li no sofá.", mood: "leve", tasks_done: 3, habits_done: 2, largest_spend: { description: "PAG*MERCADO", amount_cents: 8450, category: "Mercado" }, goals_done: [], months_closed: [] },
-    { date: "2026-11-08", closed: true, line: "Almoço com a Ana, voltei a pé.", mood: null, tasks_done: 1, habits_done: 0, largest_spend: null, goals_done: [], months_closed: [] },
-    { date: "2026-10-20", closed: true, line: null, mood: "pesado", tasks_done: 0, habits_done: 1, largest_spend: null, goals_done: ["Ler 24 livros"], months_closed: [] },
-  ],
-};
-const SECOND: Journal = {
-  today: "2026-11-09", total_stones: 12, next_before: null,
-  months: [{ month: "2026-10", name: "outubro", closed: true, stones: 10 }],
-  days: [{ date: "2026-10-03", closed: true, line: "Dia antigo.", mood: null, tasks_done: 0, habits_done: 0, largest_spend: null, goals_done: [], months_closed: [] }],
-};
-
-async function mock(page: Page, first: Journal = FIRST) {
-  await page.route(/\/api\/rituals\/journal/, (route) => route.fulfill({ json: new URL(route.request().url()).searchParams.get("before") ? SECOND : first }));
+async function open(page: Page, scenario: Scenario) {
+  const data = await serveJournal(page, scenario);
+  await page.goto("/diario");
+  return data;
 }
 
-test("mostra pedras, a linha à mão, a lista real e pagina sem rolagem horizontal", async ({ page }) => {
-  await mock(page);
-  await page.goto("/diario");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Novembro já tem 2 pedras.");
-  const days = page.locator("main ol > li");
-  await expect(days).toHaveCount(3);
-  const line = page.getByText("Choveu o dia inteiro, li no sofá.");
-  await expect(line).toHaveCSS("font-family", /Shantell Sans/);
-  await expect(page.getByRole("heading", { level: 2, name: "Outubro" })).toBeVisible();
-  await expect(page.getByText("Mês fechado.")).toBeVisible();
-  const more = page.getByRole("button", { name: "Ver mais dias" });
-  await more.focus();
-  await page.keyboard.press("Enter");
-  await expect(days).toHaveCount(4);
-  await expect(more).toHaveCount(0);
-  // O botão some com a última página: o foco vai para o primeiro dia que chegou, com o anel visível.
-  await expect(days.nth(3)).toBeFocused();
-  await expect(days.nth(3)).not.toHaveCSS("outline-style", "none");
+async function noSideScroll(page: Page) {
   const [content, viewport] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(content).toBeLessThanOrEqual(viewport);
+}
+
+test("o achado escolhido muda a manchete, a explicação e os dias em destaque", async ({ page }) => {
+  const { entries, view } = await open(page, "semanas");
+  expect(entries).toBeGreaterThan(1000);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText(/^Semana de 23 a 29: \d+% acima do costume\.$/);
+  await expect(page.locator(".diario-day--marked")).toHaveCount(view.findings[0].days.length);
+  const findings = page.getByRole("group", { name: "Achados" }).getByRole("radio");
+  await expect(findings).toHaveCount(3);
+  await findings.nth(0).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(title).toHaveText("Sábado foi o dia mais caro, 8 de 8.");
+  await expect(day(page, SATURDAY)).toHaveClass(/diario-day--marked/);
+  await expect(day(page, "2026-11-20")).not.toHaveClass(/diario-day--marked/);
+  await expect(day(page, SATURDAY)).toHaveAccessibleName(/^sábado, 21 de novembro, R\$.* dia encerrado, destaque do achado/);
+  await page.getByText("Como calculamos").click();
+  await expect(page.getByText(/^Olhamos 8 semanas completas/)).toBeVisible();
+  // Os sábados de outubro estão recolhidos: o mês diz quantos dias do achado guarda.
+  await expect(page.getByText(/dias do achado/).first()).toBeVisible();
+  await noSideScroll(page);
 });
 
-test("numa página do meio, o foco vai para o primeiro dia novo, sem anel no clique e sem salto (N-2)", async ({ page }) => {
-  const MIDDLE: Journal = { ...SECOND, next_before: "2026-10-03" };
-  const LAST: Journal = { ...SECOND, days: [{ ...SECOND.days[0], date: "2026-10-01", line: "Dia mais antigo." }] };
-  await page.route(/\/api\/rituals\/journal/, (route) => {
-    const before = new URL(route.request().url()).searchParams.get("before");
-    return route.fulfill({ json: before === "2026-10-03" ? LAST : before ? MIDDLE : FIRST });
-  });
-  await page.goto("/diario");
-  const days = page.locator("main ol > li");
-  await expect(days).toHaveCount(3);
-  const more = page.getByRole("button", { name: "Ver mais dias" });
-  await more.scrollIntoViewIfNeeded();
-  const before = await page.evaluate(() => scrollY);
-  await more.click();
-  await expect(days).toHaveCount(4);
-  await expect(more).toBeVisible();
-  await expect(days.nth(3)).toBeFocused();
-  expect(await days.nth(3).evaluate((el) => el.matches(":focus-visible")), "anel de foco depois de clique").toBe(false);
-  await expect(days.nth(3)).toBeInViewport();
-  expect(Math.abs(await page.evaluate(() => scrollY) - before), "salto de rolagem").toBeLessThan(200);
-  // Pelo teclado, o anel aparece; a última página leva o foco do mesmo jeito.
-  await more.focus();
+test("um dia abre a folha com compras, parcelas, sono, hábito e a linha; Esc devolve o foco", async ({ page }, info) => {
+  await open(page, "semanas");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  if (info.project.name === "celular") await expect(page.locator(".diario-sheet")).toHaveCount(0);
+  else await expect(sheetOf(page, /29 de novembro/)).toBeVisible();
+  await day(page, SATURDAY).focus();
   await page.keyboard.press("Enter");
-  await expect(days).toHaveCount(5);
-  await expect(more).toHaveCount(0);
-  await expect(days.nth(4)).toBeFocused();
-  await expect(days.nth(4)).not.toHaveCSS("outline-style", "none");
+  const sheet = sheetOf(page, /sábado, 21 de novembro/);
+  await expect(page.locator("#diario-dia")).toBeFocused();
+  await expect(day(page, SATURDAY)).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByText("Casa Tijolo")).toBeVisible();
+  await expect(sheet.getByText("em 3 vezes, total estimado")).toBeVisible();
+  await expect(sheet.getByText("Sono")).toBeVisible();
+  await expect(sheet.getByText("Caminhada")).toBeVisible();
+  await expect(sheet.getByText("Almoço comprido; voltamos a pé pela orla.")).toHaveCSS("font-family", /Shantell Sans/);
+  await sheet.getByRole("button", { name: /^Dia anterior/ }).click();
+  await expect(sheetOf(page, /sexta-feira, 20 de novembro/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(day(page, "2026-11-20")).toBeFocused();
+  await noSideScroll(page);
 });
 
-test("sem nenhum dia, o estado vazio leva a encerrar o dia", async ({ page }) => {
-  await mock(page, { today: "2026-11-09", total_stones: 0, next_before: null, months: [], days: [] });
-  await page.goto("/diario");
-  await expect(page.getByRole("heading", { name: "Nenhum dia encerrado ainda" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Encerrar o dia" })).toHaveAttribute("href", "/hoje/encerrar");
+test("ir para uma data abre o mês recolhido e a folha do dia", async ({ page }) => {
+  await open(page, "semanas");
+  await expect(day(page, "2026-10-07")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ir para uma data" }).click();
+  await expect(page.getByLabel("Data", { exact: true })).toBeFocused();
+  await page.getByLabel("Data", { exact: true }).fill("2026-10-07");
+  await page.keyboard.press("Enter");
+  await expect(sheetOf(page, /quarta-feira, 7 de outubro/)).toBeVisible();
+  await expect(day(page, "2026-10-07")).toBeVisible();
+  await expect(page.locator("#diario-dia")).toBeFocused();
 });
+
+test("meses anteriores ficam recolhidos e abrem no lugar", async ({ page }) => {
+  await open(page, "semanas");
+  const toggle = page.getByRole("button", { name: "Ver as semanas de outubro" });
+  await expect(page.getByText(/mês fechado/)).toBeVisible();
+  await toggle.click();
+  await expect(day(page, "2026-10-14")).toBeVisible();
+  await page.getByRole("button", { name: "Recolher de outubro" }).click();
+  await expect(day(page, "2026-10-14")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Ver mais \d+ meses$/ }).click();
+  await expect(page.getByRole("button", { name: "Ver as semanas de janeiro" })).toBeVisible();
+});
+
+test("só com a fatura, sem nenhum dia encerrado, a tela já tem achados", async ({ page }) => {
+  const { view } = await open(page, "fatura");
+  expect(view.total_stones).toBe(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Padaria Girassol apareceu em \d+ dias\.$/);
+  await expect(page.getByRole("group", { name: "Achados" }).getByRole("radio")).toHaveCount(3);
+  await expect(day(page, "2026-11-18")).toHaveAccessibleName(/sem compra$/);
+  await expect(page.locator(".diario-stone--closed")).toHaveCount(0);
+});
+
+test("com quase tudo para revisar, a tela não inventa total nem achado", async ({ page }) => {
+  const { view } = await open(page, "revisar");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Faltam ${view.pending_count} lançamentos para revisar.`);
+  await expect(page.getByRole("group", { name: "Achados" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /para revisar/ })).toHaveAttribute("href", new RegExp(`mes=${view.pending_month}`));
+  await expect(page.getByText("parcial").first()).toBeVisible();
+});
+
+test("sem nada, o estado vazio leva a importar a fatura", async ({ page }) => {
+  await open(page, "vazio");
+  await expect(page.getByRole("heading", { name: "Nenhum dia para mostrar ainda" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Importar fatura ou extrato" })).toHaveAttribute("href", "/mes/2026-12/importacao");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`acessível no tema ${theme}, com alvos de toque grandes`, async ({ page }, info) => {
+    await open(page, "semanas");
+    await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
+    await day(page, SATURDAY).click();
+    await expect(sheetOf(page, /21 de novembro/).getByText("Casa Tijolo")).toBeVisible();
+    await page.getByText("Como calculamos").click();
+    const { violations } = await new AxeBuilder({ page }).include("main").analyze();
+    expect(violations.map((item) => `${item.id}: ${item.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
+    if (info.project.name !== "celular") return;
+    const small = await page.locator("main").getByRole("button").evaluateAll((items) =>
+      items.filter((item) => item.getBoundingClientRect().height < 44).map((item) => item.textContent));
+    expect(small).toEqual([]);
+    await noSideScroll(page);
+  });
+}

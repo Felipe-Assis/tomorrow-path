@@ -1,46 +1,316 @@
-/* Diário e Caminho (spec 09/11). A estrada é o que aparece; o resto fica quieto.
-   Tudo por tokens: a estrada é a tinta da página e o céu de cada dia sai das tintas das estações. */
+/* Diário (spec 13/12): semanas de sete pedras ao longo da estrada, achados em cima e a folha do dia.
+   Tudo por tokens: a estrada é a tinta da página e o céu da folha sai das tintas das estações. */
 .diario {
   --road: color-mix(in srgb, var(--fg) 92%, var(--bg));
   --road-stroke: 10px;
   --road-w: 88px;
-  --numeral-w: 4.5rem;
-  max-width: 46rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
 
+/* Manchete e ações */
+.diario-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+.diario-top .headline {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+.diario-top .headline__title {
+  overflow-wrap: anywhere;
+}
+.diario-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.diario-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.diario-jump input {
+  width: auto;
+}
+
+/* Achados: um por vez; o escolhido muda a manchete e as pedras em destaque. */
+.diario-findings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.diario-findings label {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.diario-findings input {
+  position: absolute;
+  opacity: 0;
+}
+.diario-findings label > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.diario-findings strong {
+  display: block;
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+}
+.diario-findings small {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.diario-findings .icon {
+  width: 24px;
+  height: 24px;
+  color: var(--fg-muted);
+}
+.diario-findings label:has(:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--accent);
+}
+.diario-findings label:has(:checked) .icon {
+  color: var(--aurora);
+}
+.diario-findings label:has(:checked) small {
+  color: var(--fg);
+}
+.diario-findings label:has(:focus-visible) {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+/* Legenda e explicação */
+.diario-aux {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
+.diario-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.diario-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.diario-legend .diario-stone {
+  width: calc(var(--stone-w) * 0.7px);
+}
+.diario-how {
+  max-width: 62ch;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.diario-how[open] {
+  flex-basis: 100%;
+}
+.diario-how summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+.diario-how summary::-webkit-details-marker {
+  display: none;
+}
+.diario-how p {
+  margin: 0 0 var(--space-2);
+}
+
+/* Semanas e folha do dia */
+.diario-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.diario-weeks,
 .diario-days {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
-/* Humor: a cor do céu daquele trecho. */
-.diario-entry--leve {
-  --day-sky: var(--sky-verao);
-}
-.diario-entry--normal {
-  --day-sky: var(--sky-primavera);
-}
-.diario-entry--pesado {
-  --day-sky: var(--sky-inverno);
-}
-
-.diario-entry {
+.diario-week {
   position: relative;
-  padding-left: var(--road-w);
-  padding-bottom: calc(var(--space-5) + var(--road-gap, 0px));
+  padding: var(--space-3) 0 var(--space-4) var(--road-w);
 }
-.diario-entry__body {
-  display: grid;
-  grid-template-columns: var(--numeral-w) minmax(0, 1fr);
+.diario-week__body {
+  padding-bottom: var(--space-3);
+  border-bottom: var(--line-width) solid var(--border);
+}
+.diario-week__head {
+  display: flex;
+  align-items: baseline;
   gap: var(--space-3);
 }
-.diario-entry__text {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-  padding-top: var(--space-1);
+.diario-week__head h3 {
+  flex: 0 0 auto;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: var(--weight-medium);
+  line-height: 1.1;
+}
+.diario-week__head p {
+  flex: 1 1 0;
   min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.diario-week__head b {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-weight: var(--weight-semibold);
+}
+.diario-week__head small {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+  font-weight: var(--weight-regular);
+}
+
+.diario-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: var(--space-1) 0 var(--space-2);
+}
+.diario-day {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 4px 0 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+button.diario-day {
+  cursor: pointer;
+}
+button.diario-day:hover {
+  background: var(--surface-3);
+}
+.diario-day[aria-pressed="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 var(--line-strong) var(--accent);
+}
+.diario-day__value {
+  height: 20px;
+  font-size: var(--step--1);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.diario-day__value i {
+  font-style: normal;
+}
+.diario-day__ground {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  border-bottom: var(--line-strong) solid var(--road);
+}
+.diario-day__name {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.diario-day__name small {
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.diario-day[aria-pressed="true"] .diario-day__name small {
+  color: var(--fg);
+}
+.diario-day--future .diario-day__name {
+  color: var(--fg-muted);
+}
+.diario-day--marked .diario-day__name {
+  font-weight: var(--weight-semibold);
+}
+
+.diario-stone {
+  display: block;
+  width: calc(var(--stone-w) * 1px);
+  height: auto;
+  overflow: visible;
+}
+.diario-stone path {
+  fill: var(--border-strong);
+}
+.diario-stone--closed path {
+  fill: var(--fg);
+}
+.diario-stone--dashed path:first-child,
+.diario-stone--solid path:first-child {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.6;
+}
+.diario-stone--dashed path:first-child {
+  stroke-dasharray: 3 2.4;
+}
+.diario-day--marked .diario-stone path {
+  fill: var(--aurora);
+}
+
+/* As palavras da pessoa: manuscrito (MASTER, invariante 8). */
+.diario-line {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: var(--step-1);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.diario-goal {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+.diario-goal .icon {
+  margin-top: 0.1em;
+}
+.diario-goal b {
+  font-weight: var(--weight-semibold);
 }
 
 /* A estrada: trechos emendados na coluna da esquerda. */
@@ -65,127 +335,6 @@
 .diario-road__path--tip {
   stroke-linecap: round;
 }
-
-.diario-marks {
-  position: absolute;
-  top: var(--mark-top);
-  left: calc(var(--mark-x) * 1%);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-}
-.diario-stone {
-  display: block;
-  width: 26px;
-  height: 17px;
-}
-.diario-stone path,
-.diario-cairn path {
-  fill: var(--fg-muted);
-}
-.diario-cairn {
-  display: block;
-  width: 16px;
-  height: 18px;
-}
-/* A pedra mais nova, da entrada no arco, leva a Aurora: é onde a pessoa está. */
-.diario-entry--hero .diario-stone path {
-  fill: var(--aurora);
-}
-.diario-ticks {
-  display: inline-flex;
-  gap: 2px;
-}
-.diario-ticks i {
-  display: block;
-  width: 2px;
-  height: 9px;
-  border-radius: var(--radius-full);
-  background: currentColor;
-}
-.diario-marks .diario-ticks {
-  color: var(--fg-muted);
-}
-
-/* O numeral do dia. */
-.diario-numeral {
-  display: block;
-  font-family: var(--font-display);
-  line-height: 1;
-}
-.diario-numeral__day {
-  display: block;
-  font-size: var(--step-5);
-  font-variant-numeric: lining-nums;
-  line-height: var(--leading-display);
-}
-.diario-numeral__weekday {
-  display: block;
-  margin-top: var(--space-1);
-  font-family: var(--font-sans);
-  font-size: var(--step--1);
-  color: var(--fg-muted);
-}
-
-/* As palavras da pessoa: manuscrito (MASTER, invariante 8). */
-.diario-line {
-  margin: 0;
-  font-family: var(--font-hand);
-  font-size: var(--step-1);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-/* Fileira quieta: números e ícones, sem parágrafo. */
-.diario-quiet {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--fg-muted);
-  font-size: var(--step--1);
-}
-.diario-quiet li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.diario-sky {
-  width: 26px;
-  height: 10px;
-  border: var(--line-width) solid var(--border-strong);
-  border-radius: var(--radius-full);
-  background: var(--day-sky);
-}
-
-/* A entrada mais recente fica dentro do arco; a estrada sai por baixo. */
-.diario-entry--hero {
-  margin-top: var(--space-4);
-  padding-top: var(--space-6);
-  padding-right: var(--space-4);
-  padding-bottom: var(--space-5);
-  border: var(--line-strong) solid var(--road);
-  border-radius: var(--radius-door);
-  background: color-mix(in srgb, var(--day-sky, var(--surface)) 72%, var(--surface));
-}
-.diario-entry--hero .diario-marks {
-  background: none;
-}
-.diario-entry--hero .diario-numeral__day {
-  font-size: var(--step-6);
-}
-.diario-entry--hero .diario-line {
-  font-size: var(--step-2);
-}
-.diario-entry--hero + .diario-entry {
-  padding-top: var(--space-5);
-}
-
 .diario-walker {
   position: absolute;
   width: 16px;
@@ -202,62 +351,240 @@
   stroke: none;
 }
 
-/* Capítulo de mês: faixa da estação, portal se fechou. */
-.diario-chapter {
+/* Mês recolhido ou aberto, com a faixa da estação. */
+.diario-month {
   position: relative;
-  padding-left: var(--road-w);
-}
-.diario-chapter__band {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-3);
   min-height: 112px;
-  padding: var(--space-4) 0;
+  padding: var(--space-3) 0 var(--space-3) var(--road-w);
 }
-.diario-chapter h2 {
+.diario-month h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: var(--weight-medium);
   font-size: var(--step-3);
+  font-weight: var(--weight-medium);
 }
-.diario-chapter .muted {
+.diario-month p {
   margin: var(--space-1) 0 0;
   font-size: var(--step--1);
 }
-.diario-chapter__art {
+.diario-month img {
   display: block;
-  width: 300px;
-  max-width: 100%;
+  flex: 0 0 auto;
+  width: 220px;
   height: auto;
 }
-.diario-portal {
-  position: absolute;
-  bottom: 0;
-  width: 60px;
-  height: 84px;
-  transform: translateX(-50%);
-  fill: none;
-  stroke: var(--road);
-  stroke-width: 6;
+.diario-month__toggle {
+  margin-left: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+.diario-month__toggle .icon {
+  width: 1em;
+  height: 1em;
+  transform: rotate(90deg);
+}
+.diario-month__toggle[aria-expanded="true"] .icon {
+  transform: rotate(-90deg);
+}
+.diario-older {
+  margin-left: calc(var(--road-w) - var(--space-3));
 }
 
-.diario-more {
-  padding-left: var(--road-w);
-  padding-top: var(--space-2);
+/* A folha do dia, no arco baixo da porta. O humor pinta o céu. */
+.diario-sheet {
+  --day-sky: var(--surface);
+  max-width: 420px;
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line-strong) solid var(--road);
+  border-radius: var(--radius-door);
+  background: color-mix(in srgb, var(--day-sky) 72%, var(--surface));
+}
+.diario-sheet--leve {
+  --day-sky: var(--sky-verao);
+}
+.diario-sheet--normal {
+  --day-sky: var(--sky-primavera);
+}
+.diario-sheet--pesado {
+  --day-sky: var(--sky-inverno);
+}
+.diario-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.diario-sheet__head button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  color: var(--fg);
+}
+.diario-sheet__head button:first-child .icon {
+  transform: rotate(180deg);
+}
+.diario-sheet__head h2 {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+.diario-sheet__number {
+  font-size: var(--step-6);
+  font-variant-numeric: lining-nums;
+  font-weight: var(--weight-regular);
+  line-height: 1;
+}
+.diario-sheet__head small {
+  color: var(--fg-muted);
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  font-weight: var(--weight-regular);
+}
+.diario-sheet .diario-line {
+  margin: var(--space-3) 0;
+  text-align: center;
+}
+.diario-sheet__list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.diario-sheet__list li,
+.diario-sheet__total {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  margin: 0;
+  padding-block: var(--space-1);
+  border-top: var(--line-width) solid color-mix(in srgb, var(--fg) 22%, transparent);
+}
+.diario-sheet__list li > span:not(.diario-sky) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.diario-sheet__list small {
+  display: block;
+  color: var(--fg-muted);
+  font-size: var(--step--1);
+}
+.diario-sheet__list b,
+.diario-sheet__total b {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-weight: var(--weight-semibold);
+}
+.diario-sheet__facts b {
+  font-weight: var(--weight-regular);
+}
+.diario-sheet__total span,
+.diario-sheet__note {
+  color: var(--fg-muted);
+}
+.diario-sheet__note {
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}
+.diario-sheet__more summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  border-top: var(--line-width) solid color-mix(in srgb, var(--fg) 22%, transparent);
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.diario-sheet__more .diario-sheet__list {
+  margin: 0;
+}
+.diario-sky {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 10px;
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--day-sky);
+}
+
+@media (min-width: 1200px) {
+  .diario-cols {
+    grid-template-columns: minmax(0, 1fr) 336px;
+  }
+  .diario-sheet--side {
+    position: sticky;
+    top: var(--space-4);
+    max-height: calc(100vh - 2 * var(--space-4));
+    overflow-y: auto;
+  }
 }
 
 @media (max-width: 719px) {
   .diario {
-    --road-stroke: 8px;
-    --road-w: 56px;
-    --numeral-w: 3.25rem;
+    --road-stroke: 7px;
+    --road-w: 36px;
+    gap: var(--space-3);
   }
-  .diario-entry--hero {
-    padding-right: var(--space-3);
+  .diario-top,
+  .diario-top .headline {
+    flex-basis: 100%;
   }
-  .diario-chapter__art {
-    width: 180px;
+  .diario-actions {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    width: 100%;
+  }
+  .diario-actions .button {
+    padding-inline: var(--space-2);
+  }
+  .diario-jump {
+    justify-content: flex-start;
+  }
+  .diario-findings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .diario-findings label {
+    padding: var(--space-2) var(--space-3);
+  }
+  .diario-legend {
+    gap: var(--space-1) var(--space-3);
+  }
+  .diario-week {
+    padding-top: var(--space-2);
+  }
+  .diario-week__head {
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+  }
+  .diario-week__head p {
+    flex: 1 0 100%;
+    order: 3;
+  }
+  .diario-day__value i {
+    display: none;
+  }
+  .diario-day__ground {
+    height: 42px;
+  }
+  .diario-day__name {
+    display: grid;
+    justify-items: center;
+    gap: 0;
+  }
+  .diario-days .diario-stone {
+    width: calc(var(--stone-w) * 0.76px);
+  }
+  .diario-month img {
+    width: 120px;
+  }
+  .diario-sheet {
+    max-width: none;
   }
 }
