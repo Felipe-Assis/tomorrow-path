@@ -127,12 +127,22 @@ def merchant_key(description: str) -> str | None:
     return next((w for w in words if w not in GENERIC_WORDS and not w.isdigit()), plain)
 
 
-def _name(key: str, entries: list[SpendEntry]) -> str:
+def common_name(key: str, descriptions: Iterable[str]) -> str | None:
     """O começo comum das descrições, se ainda identificar a loja."""
-    stores = [_store(entry.description) for entry in entries]
+    stores = [_store(description) for description in descriptions]
     words = commonprefix([store.split() for store, _ in stores])
     name = " ".join(["PIX", *words] if stores[0][1] else words)
-    return name if name and merchant_key(name) == key else key
+    return name if name and merchant_key(name) == key else None
+
+
+def merchant_name(description: str) -> str:
+    """Nome para mostrar; a descrição inteira quando ela só diz o meio de pagamento."""
+    key = merchant_key(description)
+    return description if key is None else common_name(key, [description]) or key
+
+
+def _name(key: str, entries: list[SpendEntry]) -> str:
+    return common_name(key, (entry.description for entry in entries)) or key
 
 
 def _serial(day: date) -> int:
