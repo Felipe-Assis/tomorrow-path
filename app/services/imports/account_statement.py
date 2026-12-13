@@ -22,6 +22,7 @@ from core.imports.account_statement import (
     kind_of,
     statement_config,
 )
+from core.imports.dedup import Existing, Verdict
 from core.imports.normalized import NormalizedRow
 from core.imports.statement_groups import (
     TRANSFERS,
@@ -131,6 +132,35 @@ def resolve_invoices(con: sqlite3.Connection, batch_id: int) -> None:
         " WHERE batch_id=? AND row_number=?",
         [(batch_id, -item.key) for item in new if matches[item.key][1]],
     )
+
+
+def countable(existing: list[Existing], namespace: str, key: str, used: set[int]) -> list[Existing]:
+    """Cada linha do extrato responde por uma só linha igual do arquivo novo.
+
+    O repetido anulado ainda vale pela linha dele, para o arquivo não o trazer de volta. Anulado que
+    veio de outra origem não é uma segunda linha do banco.
+    """
+    direct = {item.id for item in existing if item.via is None and item.origin == namespace}
+    return [
+        item
+        for item in existing
+        if (
+            item.content_key == key and (item.via or item.id) not in used
+            if item.origin == namespace
+            else item.via is None or item.id not in direct
+        )
+    ]
+
+
+def line_used(existing: list[Existing], namespace: str, verdict: Verdict) -> set[int]:
+    """A linha já gravada que a do arquivo ocupou: a que ficou antes da anulada."""
+    lines = [
+        item
+        for item in existing
+        if item.origin == namespace and verdict.linked_id in (None, item.id)
+    ]
+    lines.sort(key=lambda item: item.via is not None)
+    return {item.via or item.id for item in lines[:1]}
 
 
 def resolve_again(con: sqlite3.Connection, batch: sqlite3.Row) -> list[int]:

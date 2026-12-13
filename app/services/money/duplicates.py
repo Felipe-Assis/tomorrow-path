@@ -16,6 +16,7 @@ from app.models.money_duplicates import (
 )
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
+from app.services.money.statement_transfers import restore_undetailed, unlinked_payments
 from app.services.money.transactions import get_transaction
 from core.imports.dedup import Existing
 from core.money.duplicates import Entry, find_duplicates, split_by_bank
@@ -111,6 +112,8 @@ def decide(con: sqlite3.Connection, body: DuplicateDecisionIn) -> DuplicateDecis
                 moved,
             ),
         )
+        # A compra anulada pode ser a que detalhava a fatura de um pagamento.
+        restore_undetailed(con)
     row = fetch_one(con, "SELECT * FROM duplicate_decision WHERE id = ?", cursor.lastrowid)
     assert row is not None
     return _decision_out(con, row)
@@ -127,6 +130,7 @@ def undo(con: sqlite3.Connection, decision_id: int) -> None:
     if row["voided_id"] is not None:
         _restore(con, row)
     con.execute("DELETE FROM duplicate_decision WHERE id = ?", (decision_id,))
+    restore_undetailed(con)
 
 
 def _restore(con: sqlite3.Connection, row: sqlite3.Row) -> None:
@@ -150,7 +154,8 @@ def _restore(con: sqlite3.Connection, row: sqlite3.Row) -> None:
         )
     invoice_id = invoice["id"] if invoice is not None else None
     # Igual ao que era, volta à revisão de antes: a importação de origem continua desfazível.
-    unchanged = invoice_id == row["voided_invoice_id"]
+    # Entrar na fatura que nasceu depois, ao ligar o pagamento, também não é edição.
+    unchanged = row["voided_invoice_id"] in (None, invoice_id)
     try:
         con.execute(
             "UPDATE [transaction] SET voided_at = NULL, invoice_id = ?, updated_at = ?,"
@@ -259,6 +264,12 @@ def _give_rows_back(con: sqlite3.Connection, kept_id: int, voided_id: int) -> bo
                 409,
                 "duplicate_blocked",
                 "Uma fatura importada depois usa o que ficou. Desfaça essa importação antes.",
+            )
+        if "kind" in before:
+            raise api_error(
+                409,
+                "duplicate_blocked",
+                "Uma devolução importada depois anulou o que ficou. Desfaça essa importação antes.",
             )
         if row["effect"] == "ignorar":
             relink(row, effect="vincular")
@@ -457,6 +468,9 @@ def _void_blocker(con: sqlite3.Connection, row: sqlite3.Row, other: sqlite3.Row)
             "SELECT 1 FROM invoice WHERE id = ? AND reconciled_at IS NOT NULL", row["invoice_id"]
         ):
             return "A fatura já confere com o total do banco contando os dois."
+    payments = {item["id"] for item in unlinked_payments(con)}
+    if target in payments and other["id"] not in payments:
+        return "É o pagamento de fatura do extrato, que o app confere com as compras do cartão."
     if represents_another(con, target):
         return "Já ficou no lugar de outro repetido."
     if (
@@ -508,7 +522,7 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
     entries = []
     for row in con.execute(
         "SELECT t.id, t.account_id, t.posted_on, t.amount_cents, t.description_normalized,"
-        " t.source, t.external_namespace, t.fitid, i.number, p.total_count"
+        " t.kind, t.source, t.external_namespace, t.fitid, i.number, p.total_count"
         " FROM [transaction] t LEFT JOIN installment i ON i.id = t.installment_id"
         " LEFT JOIN installment_purchase p ON p.id = i.purchase_id"
         " WHERE t.voided_at IS NULL AND t.kind <> 'transferencia'"
@@ -522,6 +536,7 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
                 posted_on=date.fromisoformat(row["posted_on"]),
                 amount_cents=row["amount_cents"],
                 description=row["description_normalized"],
+                income=row["kind"] == "receita",
                 origins=(
                     *created_here,
                     *imported,

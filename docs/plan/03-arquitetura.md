@@ -183,6 +183,12 @@ fatura da competência, mesmo criada depois, e recebe de volta as linhas de impo
 dele (`via` em `candidates_json`), inclusive o FITID que uma delas tenha gravado; com a fatura conciliada ou o mês fechado, é recusado. O alerta de cobrança
 repetida do Fechamento não mostra os pares respondidos como diferentes.
 
+Receita digitada e receita importada (13/12/2026) formam par `possivel` com qualquer nome, porque "Salário" e o texto
+do banco são a mesma renda; entre duas importadas, o nome continua valendo. Com o extrato de conta: cada linha igual
+do arquivo novo ocupa uma linha já gravada, e a anulada ainda ocupa a dela, então a segunda linha igual fica para a
+pessoa e a terceira é nova. Anular uma compra ou desfazer a decisão confere de novo os pagamentos de fatura à espera.
+O pagamento lido do extrato não é anulado em favor do digitado, porque só ele é conferido com as compras do cartão.
+
 **Desfazer (F-19).** Prévia lista efeitos e dependências. Em uma transação SQL: anular criações exclusivas do lote, remover seus vínculos de origem e restaurar alterações que ainda tenham a revisão esperada. Uma transação também observada por outro lote permanece; sua proveniência continua válida. Transferências/parcelas criadas no lote só são revertidas se não houver uso posterior. Se houver edição posterior, fatura fechada ou vínculo dependente, devolver `409 undo_dependency` com contagens seguras; permitir reabrir o mês/desfazer lotes dependentes antes de repetir. Não desfazer parcialmente, nem apagar correção manual. O lote e sua trilha ficam com estado desfeito; novas consultas excluem valores anulados. O usuário pode reimportar o arquivo depois. Não é event sourcing de todo o banco: o diário de efeitos existe especificamente para F-19.
 
 **Contas fixas no calendário (WP 1.18, decisão do coordenador em 26/10/2026).**

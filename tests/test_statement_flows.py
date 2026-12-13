@@ -9,6 +9,7 @@ from contextlib import closing
 import pytest
 
 from app.db import get_conn
+from app.services.money.duplicates import decided_pairs
 from tests.test_account_statement_import import (
     PAYMENT,
     accounts,
@@ -34,6 +35,8 @@ from tests.test_bb_account import CUT
 from tests.test_bb_account import HOLDER as BB_HOLDER
 from tests.test_bb_account_import import BB, bb, reasons, suggestions
 from tests.test_money_api import HEADERS
+from tests.test_money_duplicates import decide, undo_decision
+from tests.test_money_duplicates import pairs as duplicates
 
 __all__ = ["accounts", "client", "db_path"]
 DETAIL = [("20261010", "-100.00", "LOJA A"), ("20261011", "-200.00", "LOJA B")]
@@ -325,12 +328,168 @@ def test_undo_lists_only_transfers_of_entries_that_leave(client, accounts):
     assert (plan["can_undo"], plan["transfers"]) == (True, [])
 
 
+# Com os possíveis repetidos
+
+
+def bought(client, day, cents, description="LOJA A"):
+    body = {"account_id": 2, "posted_on": day, "amount_cents": cents, "kind": "despesa"}
+    return post(client, "/api/money/transactions", {**body, "description": description})[
+        "transaction"
+    ]
+
+
+MARKET = ("05/01/2026", "Compra com Cartão", "05/01 10:00 MERCADO EXEMPLO", -4_590)
+
+
+def open_rows(client, data):
+    return [r for r in read(client, data["batch"]["id"])["rows"] if r["decision"] == "revisar"]
+
+
+def answer(client, data, decision):
+    for row in open_rows(client, data):
+        batch = read(client, data["batch"]["id"])["batch"]
+        patch(
+            client,
+            f"/api/imports/{batch['id']}/rows/{row['row_number']}",
+            {"expected_revision": batch["revision"], "decision": decision},
+        )
+    return read(client, data["batch"]["id"])
+
+
+def test_statement_does_not_bring_a_voided_copy_back(client, accounts):
+    first = bb(client, [MARKET, MARKET])
+    commit(client, first)
+    [pair] = duplicates(client)["items"]
+    decision = decide(client, pair, pair["first"]["transaction"]["id"])
+
+    again = bb(client, [MARKET, MARKET, MARKET])
+    # A primeira é a que ficou, a segunda é a anulada e a terceira é uma compra nova.
+    assert [row["decision"] for row in again["rows"]] == ["duplicata", "revisar", "nova"]
+    commit(client, answer(client, again, "duplicata"))
+    assert len(active(client, BB)) == 2
+
+    undo_decision(client, decision["id"])
+    assert len(active(client, BB)) == 3
+    undo(client, again["batch"]["id"])
+    undo(client, first["batch"]["id"])
+    assert active(client, BB) == []
+
+
+def test_two_legitimate_lines_stay_two_after_a_decision(client, accounts):
+    """A digitada foi anulada: ela não vale por uma segunda linha do banco."""
+    body = {"account_id": BB, "posted_on": "2026-01-05", "amount_cents": -4_590}
+    post(
+        client,
+        "/api/money/transactions",
+        {**body, "kind": "despesa", "description": "Mercado Exemplo"},
+    )
+    commit(client, bb(client, [MARKET]))
+    [pair] = duplicates(client)["items"]
+    bank = next(t for t in active(client, BB) if t["source"] != "manual")
+    decide(client, pair, bank["id"])
+    again = bb(client, [MARKET, MARKET])
+    assert [row["decision"] for row in again["rows"]] == ["duplicata", "nova"]
+
+
+def test_voiding_the_only_purchase_of_an_invoice_gives_the_expense_back(client, accounts):
+    """A compra que ficou é da fatura seguinte: a deste mês deixa de existir."""
+    old, new = (bought(client, day, -30_000) for day in ("2026-10-24", "2026-10-25"))
+    assert (old["competence_month"], new["competence_month"]) == ("2026-10", "2026-11")
+    commit(client, preview(client, [("02/10/2026", *PAYMENT[1:])]))
+    assert active(client)[0]["kind"] == "transferencia"
+    [pair] = duplicates(client)["items"]
+    decision = decide(client, pair, new["id"])
+    [payment] = active(client)
+    assert (payment["kind"], payments(client)) == ("despesa", [])
+    undo_decision(client, decision["id"])
+    # De volta, a fatura pode ser a deste gasto: a tela avisa.
+    assert payments(client)[0]["counts_as_expense"] is True
+
+
+def test_statement_payment_is_kept_over_the_typed_one(client, accounts):
+    """Só o pagamento do extrato é conferido com a fatura; o digitado contaria em dobro, calado."""
+    commit(client, preview(client, [PAYMENT]))
+    [bank] = active(client)
+    body = {"account_id": 1, "posted_on": bank["posted_on"], "amount_cents": -30_000}
+    typed = post(
+        client,
+        "/api/money/transactions",
+        {**body, "kind": "despesa", "description": bank["description_original"]},
+    )["transaction"]
+    [pair] = duplicates(client)["items"]
+    assert pair["suggested_keep_id"] == bank["id"]
+    assert decide(client, pair, typed["id"], 409)["code"] == "duplicate_blocked"
+    decide(client, pair, bank["id"])
+
+
+def test_restored_purchase_joins_the_invoice_and_its_import_can_be_undone(client, accounts):
+    """A fatura nasce ao ligar o pagamento, depois da decisão: entrar nela não é edição."""
+    bought(client, "2026-10-10", -10_000, "Compra Loja A")
+    card = card_file(client, [*DETAIL, RECEIPT])
+    commit(client, preview(client, [PAYMENT]))
+    [pair] = duplicates(client)["items"]
+    decision = decide(client, pair, pair["first"]["transaction"]["id"])
+    [item] = payments(client)
+    done = confirm_payment(client, item, item["candidates"][0])
+    undo_decision(client, decision["id"])
+    unlink(client, done)
+    assert undo_plan(client, card)["can_undo"] is True
+    undo(client, card)
+    assert [t["source"] for t in active(client, 2)] == ["manual"]
+
+
+def test_late_return_holds_the_decision_it_came_through(client, accounts):
+    """O Pix anulado trouxe a devolução até o que ficou: desfazer a decisão espera o arquivo."""
+    body = {"account_id": BB, "posted_on": "2026-01-05", "amount_cents": -1_000}
+    typed = post(
+        client,
+        "/api/money/transactions",
+        {**body, "kind": "despesa", "description": "Pessoa Exemplo"},
+    )["transaction"]
+    first = bb(client, [SENT])
+    commit(client, first)
+    [pair] = duplicates(client)["items"]
+    decision = decide(client, pair, typed["id"])
+    second = bb(client, [SENT, BACK])
+    commit(client, second)
+    assert flow(client, "2026-01") == (0, 0)
+    assert undo_decision(client, decision["id"], 409)["code"] == "duplicate_blocked"
+    undo(client, second["batch"]["id"])
+    undo_decision(client, decision["id"])
+    assert {t["kind"] for t in active(client, BB)} == {"despesa"}
+    undo(client, first["batch"]["id"])
+    assert [t["id"] for t in active(client, BB)] == [typed["id"]]
+
+
+def test_typed_income_and_the_imported_one_are_a_possible_pair(client, accounts):
+    body = {"account_id": BB, "posted_on": "2026-01-05", "amount_cents": 500_000}
+    post(
+        client,
+        "/api/money/transactions",
+        {**body, "kind": "receita", "description": "Salário de janeiro"},
+    )
+    commit(client, bb(client, [("07/01/2026", "Recebimentos Diversos", "ORGAO X", 500_000)]))
+    [pair] = duplicates(client)["items"]
+    assert (pair["level"], pair["reason"]) == (
+        "possivel",
+        "Mesmo valor, dois dias de diferença, um digitado e outro importado",
+    )
+
+
 # Qualquer ordem
 
 
 @pytest.mark.parametrize("seed", range(12))
 def test_any_order_counts_each_expense_once_or_warns(client, accounts, db_path, seed):
     pick = random.Random(seed)
+    # A mesma compra e o mesmo pagamento, digitados à mão: os arquivos trazem repetidos.
+    bought(client, "2026-10-10", -10_000, "Compra Loja A")
+    body = {"account_id": 1, "posted_on": "2026-11-01", "amount_cents": -30_000}
+    post(
+        client,
+        "/api/money/transactions",
+        {**body, "kind": "despesa", "description": "Fatura cartão Inter"},
+    )
     state = {"card": None, "statement": None, "preview": None}
     log = []
 
@@ -343,12 +502,14 @@ def test_any_order_counts_each_expense_once_or_warns(client, accounts, db_path, 
             undo(client, state[key])
             state[key] = None
         else:
-            # Só um vínculo feito pela pessoa segura a importação, e ela pode desfazê-lo.
-            assert client.get("/api/money/transfers").json(), (log, plan)
+            # Só um vínculo ou uma decisão da pessoa segura a importação, e ela pode desfazê-los.
+            open_decisions = [d for d in duplicates(client)["decided"] if not d["ended"]]
+            assert client.get("/api/money/transfers").json() or open_decisions, (log, plan)
 
     def step():
         choice = pick.choice(
             ["card", "card", "open", "commit", "commit", "undo", "pay", "pay", "unlink", "settle"]
+            + ["same", "same", "split"]
         )
         if choice == "card":
             if state["card"] is None:
@@ -365,12 +526,31 @@ def test_any_order_counts_each_expense_once_or_warns(client, accounts, db_path, 
             drop("statement")
         elif choice == "pay":
             for item in payments(client)[:1]:
-                if item["candidates"]:
+                # Pagar mais do que falta é recusado; quitar a parte que cabe, não.
+                if any(m["remaining_cents"] >= 30_000 for m in item["candidates"][:1]):
                     confirm_payment(client, item, item["candidates"][0])
         elif choice == "unlink":
             unlink(client, client.get("/api/money/transfers").json()[:1]) if client.get(
                 "/api/money/transfers"
             ).json() else None
+        elif choice == "same" and (found := duplicates(client)["items"]):
+            pair = pick.choice(found)
+            free = [
+                side["transaction"]["id"]
+                for side, other in (("first", "second"), ("second", "first"))
+                if pair[other]["void_blocked"] is None
+                for side in [pair[side]]
+            ]
+            if free:
+                decide(client, pair, pick.choice(free))
+        elif choice == "split" and (made := duplicates(client)["decided"]):
+            made = [item for item in made if not item["ended"]]
+            if made:
+                taken = pick.choice(made)
+                response = client.delete(
+                    f"/api/money/duplicates/decisions/{taken['id']}", headers=HEADERS
+                )
+                assert response.status_code in (204, 409), (log, response.text)
         elif choice == "settle" and state["card"] and client.get("/api/money/invoices").json():
             taken = {t["in_transaction_id"] for t in client.get("/api/money/transfers").json()}
             paid = client.get("/api/money/invoices").json()[0]["paid_cents"]
@@ -384,6 +564,22 @@ def test_any_order_counts_each_expense_once_or_warns(client, accounts, db_path, 
     for _ in range(25):
         step()
         check(client, db_path, log)
+
+    # Desfeito tudo, em qualquer ordem, sobra o que foi digitado, como era.
+    for _ in range(4):
+        for item in duplicates(client)["decided"]:
+            if not item["ended"]:
+                client.delete(f"/api/money/duplicates/decisions/{item['id']}", headers=HEADERS)
+        if transfers := client.get("/api/money/transfers").json():
+            unlink(client, transfers)
+        for key in ("card", "statement"):
+            if state[key] is not None and undo_plan(client, state[key])["can_undo"]:
+                drop(key)
+    left = [t for account in (1, 2) for t in active(client, account)]
+    assert [(t["source"], t["kind"], t["amount_cents"]) for t in left] == [
+        ("manual", "despesa", -30_000),
+        ("manual", "despesa", -10_000),
+    ], log
 
 
 def check(client, db_path, log):
@@ -400,10 +596,23 @@ def check(client, db_path, log):
     card = any(row["account_id"] == 2 and row["kind"] == "despesa" for row in rows)
     listed = {item["leg"]["id"]: item for item in payments(client)}
     for row in rows:
-        if row["account_id"] != 1:
+        if row["account_id"] != 1 or row["source"] == "manual":
             continue
         if row["kind"] == "transferencia":
             # Fora dos gastos só se as compras estão no app, e à vista enquanto não for ligada.
             assert card and (row["linked"] or row["id"] in listed), log
         elif card:
             assert row["id"] in listed or settled, log
+    # Nenhuma compra ou pagamento some, e duas cópias ativas aparecem como par ou já têm resposta.
+    with closing(get_conn(db_path)) as con:
+        known = decided_pairs(con)
+    known |= {
+        (pair["first"]["transaction"]["id"], pair["second"]["transaction"]["id"])
+        for pair in duplicates(client)["items"]
+    }
+    for account, cents in ((1, -30_000), (2, -10_000)):
+        copies = [r for r in rows if (r["account_id"], r["amount_cents"]) == (account, cents)]
+        assert copies, log
+        spent = [row["id"] for row in copies if row["kind"] == "despesa"]
+        if len(spent) > 1:
+            assert all(any(item in pair for pair in known) for item in spent), log

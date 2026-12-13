@@ -338,19 +338,16 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
         and item.external_namespace == document.namespace
     }
     consumed: set[int] = set()
+    used_lines: set[int] = set()
     # O extrato da conta traz o dia completo: reimportar conta a quantidade de linhas iguais, e o
     # parecido de outro dia é outro lançamento.
     counted = document.namespace in NAMESPACES
     seen_fitids: dict[str, str] = {}
     for number, row in enumerate(document.rows, start=1):
         key = content_key(account_id=account_id, row=row)
-        existing = [
-            item
-            for item in candidates_by_row[number - 1]
-            if not counted
-            or item.external_namespace != document.namespace
-            or (item.content_key == key and item.id not in consumed)
-        ]
+        existing = candidates_by_row[number - 1]
+        if counted:
+            existing = account_statement.countable(existing, document.namespace, key, used_lines)
         own_fitid = {
             item.id
             for item in existing
@@ -365,6 +362,8 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             existing=existing,
             consumed=consumed | (reserved - own_fitid),
         )
+        if counted:
+            used_lines |= account_statement.line_used(existing, document.namespace, verdict)
         error_code = None
         if invalid_month:
             error_code = "competence_invalid"
@@ -582,7 +581,8 @@ def find_candidates(
         "SELECT COALESCE(k.id, t.id) AS id, t.posted_on, t.amount_cents, t.description_normalized,"
         " t.content_key, COALESCE(t.fitid, k.fitid) AS fitid,"
         " CASE WHEN t.fitid IS NULL THEN COALESCE(k.external_namespace, t.external_namespace)"
-        " ELSE t.external_namespace END AS external_namespace, t.source, t.id AS own_id"
+        " ELSE t.external_namespace END AS external_namespace, t.source, t.id AS own_id,"
+        " t.external_namespace AS origin"
         " FROM [transaction] t"
         " LEFT JOIN duplicate_decision d ON d.voided_id = t.id AND d.ended_at IS NULL"
         " LEFT JOIN [transaction] k ON k.id = d.kept_id AND k.voided_at IS NULL"
@@ -617,6 +617,7 @@ def find_candidates(
             fitid=item["fitid"],
             external_namespace=item["external_namespace"],
             via=None if item["own_id"] == item["id"] else int(item["own_id"]),
+            origin=item["origin"],
         )
         for item in rows
         if exclude.isdisjoint((int(item["id"]), int(item["own_id"])))
