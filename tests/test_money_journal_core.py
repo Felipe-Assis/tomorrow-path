@@ -282,7 +282,7 @@ def test_place_stays_quiet_when_it_may_be_another(texts):
 def test_place_ignores_the_repeated_prefix_and_the_store_number():
     texts = [("AMAZON BR *AMAZON BR", 1), ("AMAZON BR", 2), ("AMAZON BR 123 45", None)]
     found = only(FindingKind.place, place_book(texts))
-    assert (found.name, found.count) == ("AMAZON BR", 3)
+    assert (found.name, found.count) == ("AMAZON", 3)
 
 
 def test_place_with_a_pending_visit_is_silent_but_another_store_is_not():
@@ -708,9 +708,9 @@ def test_stone_sizes_by_quarter():
         ("COMPRA NO DEBITO MERCADO LUA", "LUA", "MERCADO LUA"),
         ("PIX ENVIADO MARIA LUA", "PIX MARIA LUA", "PIX MARIA LUA"),
         ("PAGTO BOLETO", None, "PAGTO BOLETO"),
-        ("AMAZON BR *AMAZON BR", "AMAZON", "AMAZON BR"),
+        ("AMAZON BR *AMAZON BR", "AMAZON", "AMAZON"),
         ("AMAZON BR*AMAZON BR PRIME", "AMAZON", "AMAZON BR PRIME"),
-        ("LUA *LUANA BEBIDAS", "LUA", "LUA *LUANA BEBIDAS"),
+        ("LUA *LUANA BEBIDAS", "LUA", "LUA LUANA BEBIDAS"),
     ],
 )
 def test_merchant_names(text, key, name):

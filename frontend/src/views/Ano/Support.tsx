@@ -8,15 +8,14 @@ import { goalRoom } from "../Metas/pills";
 import { useHabits } from "../Tempo/Habitos/api";
 import { Icon } from "./icons";
 
-/** Metas ativas e o ritmo de cada uma; o título das atrasadas vai para o subtítulo dos Meses. */
+/** Metas ativas e o ritmo de cada uma. */
 export function useYearGoals() {
   const today = civilToday();
   const goals = useGoals();
   const active = (goals.data ?? []).filter((goal) => goal.state === "ativa");
   const paces = usePaces(active, today);
   const paceById = new Map(active.map((goal, index) => [goal.id, paces[index]?.data?.pace]));
-  const behind = active.filter((goal) => paceById.get(goal.id)?.status === "atras_do_ritmo").map((goal) => goal.title);
-  return { today, goals, active, paceById, behind };
+  return { today, goals, active, paceById };
 }
 
 export function Goals({ data }: { data: ReturnType<typeof useYearGoals> }) {

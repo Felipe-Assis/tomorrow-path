@@ -18,6 +18,9 @@ export const VISOES: { key: Visao; label: string }[] = [
   { key: "dinheiro", label: "Dinheiro" }, { key: "prateleira", label: "Prateleira" },
 ];
 
+/** Nome do gasto sem categoria. */
+export const NO_CATEGORY = "A identificar";
+
 /** R$ sem centavos: nos números grandes do Ano os centavos podem cair (voz 6.3). */
 export function moneyRound(cents: number): string {
   const reais = Math.round(Math.abs(cents) / 100);
@@ -36,8 +39,6 @@ export function seasonOf(month: string): Season {
   if (number <= 5) return "outono";
   return number <= 8 ? "inverno" : "primavera";
 }
-
-export const SEASON_NAMES: Record<Season, string> = { verao: "verão", outono: "outono", inverno: "inverno", primavera: "primavera" };
 
 function measure(view: YearView, room: "reading" | "gaming", key: string): number | null {
   const found = view.rooms.find((item) => item.room === room)?.payload?.year.measures.find((item) => item.key === key);
@@ -71,14 +72,15 @@ export function shelfCounts(view: YearView) {
 }
 
 export function monthsTotals(view: YearView) {
-  const counted = view.months.filter((month) => month.sobra_cents !== null);
+  const counted = view.months.filter((month) => month.entradas_cents !== null);
   const sum = (key: "entradas_cents" | "saidas_cents" | "sobra_cents") => counted.reduce((total, month) => total + (month[key] ?? 0), 0);
   const sobra = sum("sobra_cents");
   return {
     entradas: sum("entradas_cents"), saidas: sum("saidas_cents"), sobra,
     closed: view.months.filter((month) => month.state === "fechado").length,
     counted: counted.length,
-    average: counted.length ? Math.round(sobra / counted.length) : 0,
+    // Mês sem os gastos registrados não tem sobra.
+    balanced: counted.filter((month) => month.sobra_cents !== null).length,
   };
 }
 
@@ -116,7 +118,7 @@ const abbr = (month: string) => monthName(month).slice(0, 3);
 
 /** Nome de cada área no fim do gráfico; quem não aparece todo mês leva o período ("Impostos, jan a mar"). */
 export function areaLabels({ top, rest, months }: MoneyStacks): string[] {
-  const names = [...top.map((item) => item.name ?? "Sem categoria"), rest.count === 1 ? "Outra 1" : `Outras ${rest.count}`];
+  const names = [...top.map((item) => item.name ?? NO_CATEGORY), rest.count === 1 ? "Outra 1" : `Outras ${rest.count}`];
   return names.map((name, layer) => {
     const active = months.filter((month) => month.values[layer] > 0);
     if (!active.length || active.length === months.length) return name;
@@ -125,7 +127,7 @@ export function areaLabels({ top, rest, months }: MoneyStacks): string[] {
   });
 }
 
-function joinAnd(items: string[]): string {
+export function joinAnd(items: string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
 }
 
@@ -141,9 +143,8 @@ export function dayCounts(view: YearView) {
   };
 }
 
-export function headline(view: YearView, visao: Visao): string {
+export function headline(view: YearView, visao: Exclude<Visao, "meses">): string {
   if (view.through === null) return `${view.year} ainda não começou.`;
-  const left = view.days_left > 0 ? plural(view.days_left, "dia", "dias") : null;
   if (visao === "dias") {
     if (view.fixed_day) return `Todo dia ${view.fixed_day.day} saem ${moneyRound(view.fixed_day.amount_cents)} de contas fixas.`;
     return `${plural(dayCounts(view).with, "dia", "dias")} com saída em ${view.year}.`;
@@ -152,28 +153,20 @@ export function headline(view: YearView, visao: Visao): string {
     const [top] = view.categories;
     const { saidas } = monthsTotals(view);
     if (!top) return `Nenhuma saída revisada em ${view.year} ainda.`;
-    return `${top.name ?? "Sem categoria"} levou ${moneyRound(top.saidas_cents)} dos ${thousands(saidas)} que saíram.`;
+    return `${top.name ?? "O que falta identificar"} levou ${moneyRound(top.saidas_cents)} dos ${thousands(saidas)} que saíram.`;
   }
-  if (visao === "prateleira") {
-    const counts = shelfCounts(view);
-    const parts = [
-      counts.books ? plural(counts.books, "livro", "livros") : null,
-      counts.films ? plural(counts.films, "filme", "filmes") : null,
-      counts.games ? plural(counts.games, "jogo", "jogos") : null,
-    ].filter((part): part is string => part !== null);
-    return parts.length ? `Já são ${joinAnd(parts)}.` : `A prateleira de ${view.year} ainda está vazia.`;
-  }
-  const books = shelfCounts(view).books;
+  const counts = shelfCounts(view);
   const parts = [
-    books !== null ? `${plural(books, "livro lido", "livros lidos")}` : null,
-    view.saved_cents !== null && view.saved_cents > 0 ? `${moneyRound(view.saved_cents)} guardados` : null,
+    counts.books ? plural(counts.books, "livro", "livros") : null,
+    counts.films ? plural(counts.films, "filme", "filmes") : null,
+    counts.games ? plural(counts.games, "jogo", "jogos") : null,
   ].filter((part): part is string => part !== null);
-  if (!parts.length) return left ? `Faltam ${left} para o fim de ${view.year}.` : `${view.year} terminou.`;
-  return `${parts.join(" e ")} em ${view.year}.${left ? ` Faltam ${left}.` : ""}`;
+  if (parts.length) return `Já são ${joinAnd(parts)}.`;
+  return view.events.length ? `Nenhum livro, filme ou jogo em ${view.year} ainda.` : `A prateleira de ${view.year} ainda está vazia.`;
 }
 
 /** Pares [texto, número em destaque] do subtítulo, separados por " · " na tela. */
-export function subline(view: YearView, visao: Visao, behind: string[] = []): [string, string | null][] {
+export function subline(view: YearView, visao: Exclude<Visao, "meses">): [string, string | null][] {
   if (view.through === null) return [];
   if (visao === "dias") {
     const counts = dayCounts(view);
@@ -188,17 +181,21 @@ export function subline(view: YearView, visao: Visao, behind: string[] = []): [s
     if (taxes) result.push([taxes.name!, moneyRound(taxes.saidas_cents)]);
     return result;
   }
-  if (visao === "prateleira") {
-    return view.events.flatMap((event): [string, null][] => {
-      if (event.kind === "ultima_parcela") return [[`${event.title}, última parcela`, null]];
+  return [
+    ...settledText(view.events).map((text): [string, null] => [text, null]),
+    ...view.events.flatMap((event): [string, null][] => {
       if (event.kind === "meta_concluida") return [[`${event.title}, meta concluída`, null]];
       if (event.kind === "habito_pausado") return [[`${event.title} em pausa`, null]];
       return [];
-    });
-  }
-  const { counted, sobra } = monthsTotals(view);
-  const result: [string, string | null][] = counted ? [["Sobra do ano", moneyRound(sobra)]] : [];
-  return [...result, ...behind.map((title): [string, null] => [`${title} atrás do ritmo`, null])];
+    }),
+  ];
+}
+
+/** Até três compras quitadas vão pelo nome; com mais, a lista vira a contagem. */
+export function settledText(events: YearEvent[]): string[] {
+  const settled = events.filter((event) => event.kind === "ultima_parcela");
+  if (settled.length > 3) return [plural(settled.length, "compra quitada", "compras quitadas")];
+  return settled.map((event) => `${event.title}, última parcela`);
 }
 
 const SHELF_NAMES: [(event: YearEvent) => boolean, string, string][] = [

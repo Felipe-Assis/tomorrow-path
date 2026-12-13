@@ -3,6 +3,11 @@
 ## 13/12/2026
 
 - **Diário:** a tela mostra as semanas, mesmo sem nenhum dia encerrado. Cada dia é uma pedra do tamanho do gasto, e tocar nela abre as compras, o sono, os hábitos e a linha escrita. Até três achados dizem o que os dias têm em comum, como uma semana fora do costume ou um lugar que se repete, com a explicação da conta. "Ir para uma data" abre qualquer dia, e os meses anteriores ficam recolhidos.
+- **Ano:** a aba Meses abre com uma folha de categorias: as oito maiores, em que meses cada uma apareceu, o total do ano e a média dos meses com gasto. O terreno compara o que saiu com o que entrou em cada mês. As compras quitadas viram uma contagem por mês, no lugar de um nome por compra.
+- **Mês a mês:** cada bloco diz quanto sobrou ou faltou, quanto entrou e saiu, e leva ao Mês. Mês com entrada e sem nenhuma despesa avisa que faltam os gastos e fica fora da sobra do ano.
+- **Ícones de categoria:** Viagens, Roupas e acessórios, Compras diversas, IA e software, Internet e celular e outras ganham desenho próprio, também no Fechamento. Categoria criada por você sem desenho usa a etiqueta.
+- **Nomes de loja:** o mesmo lugar aparece com um nome só no Ano e em O que se repete: "Amazon BR" vira "Amazon" e "Uberrides" vira "Uber".
+- **Metas:** o campo "Avança por semana" diz a unidade da meta, como "(minutos)".
 
 ## 12/12/2026
 

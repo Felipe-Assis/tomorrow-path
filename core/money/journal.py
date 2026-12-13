@@ -439,7 +439,7 @@ def _place_name(item: Purchase | Pending) -> str | None:
         return None
     name = merchant_name(item.description)
     # O número no fim é o da filial ou do caixa; em "POSTO 7" ele é o próprio nome.
-    short = _FINAL_NUMBER.sub("", name)
+    short = merchant_name(_FINAL_NUMBER.sub("", name))
     return short if merchant_key(short) == key else name
 
 

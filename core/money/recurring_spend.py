@@ -41,6 +41,9 @@ GENERIC_WORDS = PAYMENT_WORDS | frozenset(
     "".split()
 )
 _WORD = re.compile(r"[A-Z0-9&]+")
+# O mesmo lugar chega com complementos: "AMAZON BR", "JAE*-*PEDIDO", "UBERRIDES", "UBER *TRIP".
+_SUFFIX = re.compile(r"(?:[\s.]COM)?[\s.]BR$|\s+PEDIDO(?:\s+\d+)?$")
+_UBER_RIDE = re.compile(r"^UBER(?:RIDES|\s*\*\s*(?:RIDES|TRIP))\b.*")
 _INTERMEDIARY = re.compile(rf"^(?:{'|'.join(INTERMEDIARIES)})\s*\*\s*")
 # O extrato às vezes repete o nome: "LOJA BR *LOJA BR".
 _REPEATED = re.compile(r"^(.+?)\s*\*\s*(?=\1(?:\s|$))")
@@ -100,6 +103,14 @@ def _plain(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
 
 
+def _tidy(text: str) -> str:
+    """Tira o complemento do nome, se o que sobra ainda identifica a loja: "POSTO BR" fica."""
+    text = " ".join(re.sub(r"[\s-]*\*[\s*-]*", " ", _UBER_RIDE.sub("UBER", text)).split())
+    short = _SUFFIX.sub("", text)
+    words = _WORD.findall(_plain(short))
+    return short if any(w not in GENERIC_WORDS and not w.isdigit() for w in words) else text
+
+
 def _store(description: str) -> tuple[str, bool]:
     """A descrição sem o meio de pagamento do começo, e se ele é Pix."""
     clean = _clean(description)
@@ -107,10 +118,10 @@ def _store(description: str) -> tuple[str, bool]:
     for match in _WORD.finditer(_plain(clean)):
         word = match.group()
         if word not in PAYMENT_WORDS and not (method and (word in CONNECTORS or word.isdigit())):
-            return _clean(clean[match.start() :]), pix
+            return _tidy(_clean(clean[match.start() :])), pix
         method = method or word in PAYMENT_WORDS
         pix = pix or word == "PIX"
-    return "" if method else clean, pix
+    return "" if method else _tidy(clean), pix
 
 
 def merchant_key(description: str) -> str | None:

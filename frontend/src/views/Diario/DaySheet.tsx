@@ -1,13 +1,13 @@
 // A folha do dia: o que foi comprado, dormido, feito e escrito. Fica ao lado das semanas na tela larga
 // e embaixo da semana na estreita.
 import { useEffect, useRef } from "react";
+import { categoryIcon } from "../../app/categoryIcons";
 import { Icon } from "../../app/Icons";
 import Button from "../../components/Button";
 import ErrorState from "../../components/ErrorState";
 import { money, plural } from "../Dinheiro/model";
 import { MOODS } from "../Hoje/model";
 import { focusHeading, Loading } from "../Hoje/shared";
-import { categoryIcon, categorySlug } from "../Mes/model";
 import { addDays } from "../Semana/model";
 import { formatMinutes } from "../Tempo/Tarefas/format";
 import { useJournalDay } from "./api";
@@ -19,7 +19,7 @@ const MOOD_LABEL = new Map<string, string>(MOODS.map(([value, label]) => [value,
 function Purchase({ item }: { item: JournalDayView["purchases"][number] }) {
   return (
     <li>
-      <Icon name={item.refund ? "i-estorno" : categoryIcon(categorySlug(item.category ?? ""))} />
+      <Icon name={item.refund ? "i-estorno" : categoryIcon(item.category)} />
       <span className="diario-sheet__name">
         {storeName(item.name)}
         {item.refund ? <small>estorno</small> : !item.category && <small>A identificar</small>}
