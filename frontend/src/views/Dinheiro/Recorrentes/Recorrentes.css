@@ -1,0 +1,57 @@
+/* O que se repete: cabeçalho do grupo e linha que abre nos meses. */
+.repeat-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.repeat-head h2 { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; }
+.repeat-head__value { margin-left: auto; font-weight: var(--weight-semibold); }
+.repeat-list { border-top: var(--line-width) solid var(--border); }
+.money-list.repeat-list > li { display: block; padding: 0; }
+.repeat > summary {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 7rem 12rem auto; align-items: center; gap: var(--space-2) var(--space-4);
+  min-height: var(--target-min); padding: var(--space-3) var(--space-2); border-radius: var(--radius); cursor: pointer; list-style: none;
+}
+.repeat > summary::-webkit-details-marker { display: none; }
+.repeat > summary:hover { background: var(--surface-2); }
+.repeat__icon { display: inline-flex; padding: var(--space-2); border-radius: var(--radius); background: var(--cat-wash); color: var(--fg); }
+.repeat__main { display: grid; min-width: 0; }
+/* Marca pequena: cor cheia da categoria (MASTER inv. 22). */
+.repeat__trace { width: 100%; height: var(--space-5); fill: var(--cat); }
+.repeat__zero { fill: var(--border-strong); }
+.repeat__value { display: grid; justify-items: end; gap: var(--space-1); text-align: right; }
+.repeat__change { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--step--1); color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.repeat__change .icon { width: 1em; height: 1em; }
+.repeat__change--up .icon { transform: rotate(-90deg); }
+.repeat__change--down .icon { transform: rotate(90deg); }
+.repeat__open { display: inline-flex; color: var(--fg-muted); }
+.repeat[open] .repeat__open .icon { transform: rotate(90deg); }
+.repeat__detail { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-4); }
+.repeat__months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--space-5); margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.repeat__months li { border-bottom: var(--line-width) solid var(--border); }
+.repeat__month { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); min-height: var(--target-min); color: inherit; text-decoration: none; }
+a.repeat__month { border-radius: var(--radius-sm); }
+a.repeat__month:hover { background: var(--surface-2); }
+.repeat__month .icon { width: 1em; height: 1em; color: var(--fg-muted); }
+/* Sem seta, o valor fica na mesma coluna dos meses que têm link. */
+span.repeat__month { padding-right: calc(1em + var(--space-2)); }
+.repeat__month-name { margin-right: auto; color: var(--fg-muted); }
+.repeat__ledger { flex-basis: 100%; padding-bottom: var(--space-1); color: var(--fg-muted); }
+.repeat__ledgers { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); color: var(--fg-muted); }
+.repeat__ledgers a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min); min-height: var(--target-min); }
+.repeat__stores-title { margin: 0; font-size: var(--step--1); font-weight: var(--weight-semibold); }
+.repeat__stores { max-width: 28rem; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.repeat__stores li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; }
+.repeat__detail p { margin: 0; }
+/* O fim da lista já traz o filete; só o resumo do "Ver mais" fica entre as duas. */
+.repeat-more { margin-top: calc(-1 * var(--space-3)); }
+.repeat-more > summary { padding-inline: var(--space-2); }
+.repeat-more__label { white-space: nowrap; }
+.repeat-more__value { margin-left: auto; }
+.repeat-review { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+.repeat-how { max-width: var(--measure); margin: 0; }
+
+@media (max-width: 719px) {
+  .repeat > summary { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--space-2); padding-inline: 0; }
+  .repeat-head__note { order: 1; flex-basis: 100%; }
+  .repeat__trace { grid-row: 2; grid-column: 2 / -1; max-width: 8rem; }
+  .repeat__detail { padding-inline: 0; }
+  .repeat__months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .repeat__ledgers-word { display: none; }
+}
