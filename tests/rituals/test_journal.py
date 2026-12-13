@@ -293,6 +293,7 @@ def test_old_installment_does_not_open_months_before_the_import(client, con):
 
 def test_missing_card_invoice_is_not_a_week_without_spending(client, con):
     with con:
+        con.execute("UPDATE account SET closing_day=10 WHERE id=2")
         for start, end, month in (
             (date(2026, 8, 11), date(2026, 9, 10), "2026-09"),
             (date(2026, 10, 11), date(2026, 11, 10), "2026-11"),

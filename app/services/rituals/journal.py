@@ -232,8 +232,8 @@ def _still_billed(purchases: list[list[sqlite3.Row]]) -> list[list[sqlite3.Row]]
 
 def _spending(con: sqlite3.Connection, today: date) -> _Spending:
     rows = con.execute(
-        "SELECT t.id,t.account_id,a.kind AS account_kind,t.posted_on,t.competence_month,"
-        "t.amount_cents,t.kind,t.description_original,"
+        "SELECT t.id,t.account_id,a.kind AS account_kind,a.closing_day,t.posted_on,"
+        "t.competence_month,t.amount_cents,t.kind,t.description_original,"
         "t.category_id,t.review_state,t.source,t.reversal_of_id,t.iof_of_id,"
         "i.number,i.purchase_id,p.total_count,p.total_cents,p.purchased_on,p.cancelled_at"
         " FROM [transaction] t JOIN account a ON a.id=t.account_id"
@@ -319,7 +319,9 @@ def _spending(con: sqlite3.Connection, today: date) -> _Spending:
             date.fromisoformat(row["posted_on"]),
             row["source"] != "manual",
             invoice=row["competence_month"] if row["account_kind"] == "cartao" else None,
+            closing_day=row["closing_day"],
             installment=row["purchase_id"] is not None,
+            purchase=row["kind"] == "despesa" and row["iof_of_id"] is None,
         )
         for row in rows
         if row["account_id"] in spending_accounts and row["posted_on"] <= today.isoformat()

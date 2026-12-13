@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from core.money.cents import card_competence_month
 from core.money.journal import (
     BASE_WEEKS,
     Book,
@@ -409,39 +410,75 @@ def test_coverage_needs_every_regular_account_and_skips_the_empty_month():
     assert not value.complete(date(2026, 10, 11))
 
 
-def card_days(*spans):
+def card_days(*spans, account=1, closing=None):
     """Cartão com R$ 50 por dia: (início, fim, mês da fatura)."""
     return [
-        Movement(1, day, True, invoice=invoice)
+        Movement(account, day, True, invoice=invoice, closing_day=closing)
         for start, end, invoice in spans
         for day in days(start, end)
     ]
 
 
-def test_missing_invoice_closing_on_28_is_not_a_cheap_month():
+def card(account, closing, on, *, skip=(), **extra):
+    """Compras de um cartão nas datas dadas, menos as das faturas que não foram importadas."""
+    moves = [
+        Movement(
+            account, day, True, card_competence_month(day, closing), closing_day=closing, **extra
+        )
+        for day in on
+    ]
+    return [item for item in moves if item.invoice not in skip]
+
+
+def bank_days(start, end):
+    return [Movement(9, day, True) for day in days(start, end)]
+
+
+def spent(moves):
+    return [buy(item.day, 5000, f"L{n}X") for n, item in enumerate(moves)]
+
+
+@pytest.mark.parametrize("closing", [28, None])
+def test_missing_invoice_closing_on_28_is_not_a_cheap_month(closing):
     moves = card_days(
         (date(2026, 8, 29), date(2026, 9, 28), "2026-09"),
         (date(2026, 9, 29), date(2026, 10, 28), "2026-10"),
         (date(2026, 11, 29), date(2026, 12, 20), "2026-12"),
+        closing=closing,
     )
     value = Coverage(moves)
     assert value.complete(date(2026, 10, 28))
     assert not any(map(value.complete, days(date(2026, 10, 29), date(2026, 11, 28))))
     assert value.complete(date(2026, 11, 29))
-    purchases = [buy(item.day, 5000, f"L{item.day.toordinal()}X") for item in moves]
-    assert findings(book(purchases, start=date(2026, 8, 29), coverage=value)) == []
+    assert findings(book(spent(moves), start=date(2026, 8, 29), coverage=value)) == []
 
 
-def test_missing_invoice_closing_on_10_leaves_both_civil_months_open():
+@pytest.mark.parametrize("closing", [10, None])
+def test_missing_invoice_closing_on_10_leaves_both_civil_months_open(closing):
     value = Coverage(
         card_days(
             (date(2026, 9, 11), date(2026, 10, 10), "2026-10"),
             (date(2026, 11, 11), date(2026, 12, 10), "2026-12"),
+            closing=closing,
         )
     )
     assert value.complete(date(2026, 10, 10))
     assert not any(map(value.complete, days(date(2026, 10, 11), date(2026, 11, 10))))
     assert value.complete(date(2026, 11, 11))
+
+
+def test_invoice_named_after_the_due_month_keeps_its_cycle():
+    value = Coverage(
+        card_days(
+            (date(2026, 8, 29), date(2026, 9, 28), "2026-10"),
+            (date(2026, 10, 29), date(2026, 11, 28), "2026-12"),
+            closing=28,
+        )
+    )
+    uncovered = [
+        day for day in days(date(2026, 8, 29), date(2026, 11, 28)) if not value.complete(day)
+    ]
+    assert uncovered == days(date(2026, 9, 29), date(2026, 10, 28))
 
 
 def test_late_purchase_in_the_next_invoice_does_not_close_the_gap():
@@ -462,6 +499,66 @@ def test_invoice_with_only_installments_was_imported():
     value = Coverage([*moves, parcel])
     assert value.complete(date(2026, 10, 20))
     assert value.since == date(2026, 9, 11)
+
+
+def test_most_invoices_missing_is_not_a_card_seldom_used():
+    today = date(2026, 11, 17)
+    every = days(date(2026, 3, 11), today)
+    missing = [f"2026-{month:02}" for month in range(5, 11)]
+    moves = card(1, 10, every, skip=missing) + bank_days(date(2026, 3, 11), today)
+    value = Coverage(moves)
+    assert value.until == today
+    uncovered = [day for day in every if not value.complete(day)]
+    assert uncovered == days(date(2026, 4, 11), date(2026, 10, 10))
+    assert only(FindingKind.week, book(spent(moves), start=every[0], coverage=value)) is None
+
+
+def test_card_seldom_used_does_not_open_gaps():
+    every = days(date(2026, 1, 1), date(2026, 11, 21))
+    main = card(1, 10, [day for day in every if day.weekday() in (1, 5)])
+    other = card(2, 20, [date(2026, month, 14) for month in range(1, 12, 2)])
+    # Pagar a fatura e o IOF não fazem dele um cartão usado.
+    other += card(
+        2, 20, [date(2026, month, n) for month in range(1, 12, 2) for n in (5, 6)], purchase=False
+    )
+    value = Coverage(main + other)
+    assert value.until == date(2026, 11, 21)
+    assert all(map(value.complete, every[2:]))
+
+
+def test_new_card_keeps_the_days_before_it():
+    today = date(2026, 11, 20)
+    bank = bank_days(date(2026, 4, 1), today)
+    value = Coverage(bank + card(1, 10, days(date(2026, 11, 12), today)))
+    assert value.until == today
+    assert all(map(value.complete, days(date(2026, 4, 1), today)))
+    assert not value.complete(date(2026, 3, 31))
+
+
+def test_card_with_one_purchase_a_month_does_not_hold_the_end():
+    today = date(2026, 11, 20)
+    monthly = card(1, 10, [date(2026, month, 3) for month in range(4, 12)])
+    assert Coverage(bank_days(date(2026, 4, 1), today) + monthly).until == today
+
+
+def test_stopped_card_holds_the_end_only_until_the_deadline():
+    stopped = card(1, 10, days(date(2026, 4, 1), date(2026, 9, 9)))
+    recent = Coverage(stopped + bank_days(date(2026, 4, 1), date(2026, 11, 20)))
+    assert recent.until == date(2026, 9, 9)  # parou ou faltou importar: não há como saber
+    later = Coverage(stopped + bank_days(date(2026, 4, 1), date(2027, 1, 5)))
+    assert later.until == date(2027, 1, 5)
+    assert later.complete(date(2026, 12, 1))
+
+
+def test_two_cards_with_different_closing_days():
+    every = days(date(2026, 6, 1), date(2026, 11, 20))
+    first = card(1, 10, every, skip=["2026-08"])
+    second = card(2, 28, every, skip=["2026-10"])
+    value = Coverage(first + second)
+    assert [day for day in every if not value.complete(day)] == [
+        *days(date(2026, 7, 11), date(2026, 8, 10)),
+        *days(date(2026, 9, 29), date(2026, 10, 28)),
+    ]
 
 
 def test_coverage_ignores_manual_idle_and_rare_accounts():

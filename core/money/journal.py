@@ -30,6 +30,7 @@ TREND_MONTHS = 3
 RISE_PERCENT = 25
 MIN_RISE_CENTS = 10000  # por mês, em média
 IDLE_MONTHS = 3  # conta parada há mais que isso não segura o fim da importação
+RARE_PURCHASES = 2  # mediana por fatura; até aqui o cartão é pouco usado
 WEEK_SMALL = 5
 WEEK_HABIT_DAYS = 4
 _FINAL_NUMBER = re.compile(r"(?:\s+[0-9]+)+$")
@@ -90,7 +91,9 @@ class Movement:
     day: date
     imported: bool
     invoice: str | None = None  # só no cartão: mês da fatura
+    closing_day: int | None = None
     installment: bool = False  # a fatura repete a data original; só prova que ela entrou
+    purchase: bool = True  # pagamento, estorno e IOF não contam como uso do cartão
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,11 +151,6 @@ def _previous(month: date) -> date:
     return _month(month - timedelta(days=1))
 
 
-def _months_later(day: date, count: int) -> date:
-    year, month = divmod(day.year * 12 + day.month - 1 + count, 12)
-    return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
-
-
 def _double_median(values: Iterable[int]) -> int:
     """Duas vezes a mediana, para continuar em inteiros com quantidade par."""
     ordered = sorted(values)
@@ -164,58 +162,78 @@ def _percent(part: int, whole: int) -> int:
     return (200 * part + whole) // (2 * whole)
 
 
+def _closing(serial: int, day: int) -> date:
+    year, month = divmod(serial - 1, 12)
+    return date(year, month + 1, min(day, monthrange(year, month + 1)[1]))
+
+
+def _cycle_ends(items: Iterable[Movement]) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Fechamento da fatura: (meses depois do mês que dá nome a ela, dia).
+
+    O nome pode ser o mês do vencimento, e o dia pode não estar no cadastro: vale o que encaixa
+    mais compras nas faturas delas. Havendo empate, devolve o mais cedo e o mais tarde.
+    """
+    found = {(item.day, _invoice_serial(item), item.closing_day) for item in items}
+    fits: Counter[tuple[int, int]] = Counter()
+    for day, invoice, closing_day in found:
+        for closing in (closing_day,) if closing_day else range(1, 32):
+            closes = _serial(day) + (day > _closing(_serial(day), closing))
+            fits[closes - invoice, closing] += 1
+    best = [end for end, count in fits.items() if count == max(fits.values())]
+    return min(best), max(best)
+
+
+def _invoice_serial(item: Movement) -> int:
+    assert item.invoice is not None
+    return _serial(date.fromisoformat(f"{item.invoice}-01"))
+
+
 @dataclass(frozen=True, slots=True)
 class _Span:
     """O que a importação de uma conta cobre."""
 
     first: date
     last: date
-    months: set[int]  # meses com algum movimento
-    gaps: list[tuple[date, date]] | None  # no cartão: do fim de uma fatura ao início da outra
+    gaps: list[tuple[date, date]]  # faturas, ou meses da conta, que não foram importados
+    card: bool
+    regular: bool  # a pouco usada não diz se falta extrato
 
     @classmethod
     def of(cls, items: list[Movement]) -> "_Span | None":
-        days = [item.day for item in items if not item.installment]
-        if not days:
+        dated = [item for item in items if not item.installment]
+        if not dated:
             return None
-        invoices: dict[int, list[date]] = defaultdict(list)
-        for item in items:
-            if item.invoice is not None:
-                found = invoices[_serial(date.fromisoformat(f"{item.invoice}-01"))]
-                if not item.installment:
-                    found.append(item.day)
-        gaps = cls._missing_invoices(invoices) if invoices else None
-        return cls(min(days), max(days), {_serial(day) for day in days}, gaps)
-
-    @staticmethod
-    def _missing_invoices(invoices: Mapping[int, list[date]]) -> list[tuple[date, date]]:
-        gaps = []
-        previous, last, missing = min(invoices), None, 0
-        for month in sorted(invoices):
-            missing += max(month - previous - 1, 0)
-            previous = month
-            days = invoices[month]
-            if not days:
-                continue
-            if missing and last is not None:
-                # Compra lançada com atraso cai antes do ciclo dela; o intervalo tem ao menos
-                # um mês por fatura que falta.
-                gaps.append((last, max(min(days), _months_later(last, missing))))
-            last, missing = max(days if last is None else [last, *days]), 0
-        return gaps
+        card = dated[0].invoice is not None
+        if card:
+            months = {_invoice_serial(item) for item in items}
+            early, late = _cycle_ends(dated)
+            bought = Counter(_invoice_serial(item) for item in dated if item.purchase)
+            regular = _double_median(bought[month] for month in months) > 2 * RARE_PURCHASES
+        else:
+            months = {_serial(item.day) for item in dated}
+            early = late = (0, 31)
+            regular = 2 * len(months) >= max(months) - min(months) + 1
+        gaps = [
+            (
+                _closing(month - 1 + early[0], early[1]) + timedelta(days=1),
+                _closing(month + late[0], late[1]),
+            )
+            for month in range(min(months), max(months))
+            if month not in months
+        ]
+        days = [item.day for item in dated]
+        return cls(min(days), max(days), gaps, card, regular)
 
     def covers(self, day: date) -> bool:
-        if day > self.last:
-            return True  # o fim da importação já é o `until`; conta parada não o segura
-        if self.gaps is None:
-            return self.first <= day and _serial(day) in self.months
-        return self.first <= day and not any(start < day < end for start, end in self.gaps)
+        # Antes da primeira fatura o cartão não existia para o app.
+        started = self.card or self.first <= day
+        return started and not any(start <= day <= end for start, end in self.gaps)
 
 
 class Coverage:
     """Dias em que faltar compra quer dizer dia sem compra, e não falta de extrato.
 
-    `movements` só traz contas com gasto. No cartão vale o mês da fatura: sem a de novembro,
+    `movements` só traz contas com gasto. No cartão vale o ciclo da fatura: sem a de novembro,
     quem fecha no dia 10 ainda tem compras de novembro, na de dezembro.
     """
 
@@ -229,19 +247,15 @@ class Coverage:
         for item in imported or movements:
             accounts[item.account_id].append(item)
         spans = [span for items in accounts.values() if (span := _Span.of(items)) is not None]
-        # Conta que passa mais da metade dos meses parada não diz se falta extrato.
-        regular = [
-            span
-            for span in spans
-            if 2 * len(span.months) >= _serial(span.last) - _serial(span.first) + 1
-        ]
-        self._spans = regular or spans
+        self._spans = [span for span in spans if span.regular] or spans
+        self._start = min((span.first for span in self._spans), default=None)
         newest = max((_serial(span.last) for span in self._spans), default=0)
+        # Depois do último dado não há como saber se a conta parou ou se falta importar.
         active = [s.last for s in self._spans if newest - _serial(s.last) <= IDLE_MONTHS]
         self.until: date | None = min(active, default=None)
 
     def complete(self, day: date) -> bool:
-        if self.until is None or day > self.until:
+        if self._start is None or self.until is None or not self._start <= day <= self.until:
             return False
         return all(span.covers(day) for span in self._spans)
 
