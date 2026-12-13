@@ -1,6 +1,7 @@
 """F-45: alertas pontuais do fechamento do mês. Uma linha por alerta, sem painel."""
 
 import sqlite3
+from collections.abc import Set
 from dataclasses import dataclass
 from datetime import date
 
@@ -27,7 +28,7 @@ def _name(description: str) -> str:
 def _charges(con: sqlite3.Connection, month: str) -> list[sqlite3.Row]:
     # Parcela não é cobrança repetida nem assinatura: o valor e a data seguem o parcelamento.
     return con.execute(
-        "SELECT account_id,posted_on,-amount_cents AS cents,description_normalized AS name"
+        "SELECT id,account_id,posted_on,-amount_cents AS cents,description_normalized AS name"
         " FROM [transaction] WHERE competence_month=? AND kind='despesa' AND voided_at IS NULL"
         " AND installment_id IS NULL ORDER BY description_normalized,account_id,posted_on,id",
         (month,),
@@ -44,7 +45,7 @@ def _day(iso: str) -> str:
     return f"{iso[8:10]}/{iso[5:7]}"
 
 
-def _duplicates(charges: list[sqlite3.Row]) -> list[MonthAlert]:
+def _duplicates(charges: list[sqlite3.Row], distinct: Set[tuple[int, int]]) -> list[MonthAlert]:
     alerts: list[MonthAlert] = []
     last: dict[tuple[str, int, int], sqlite3.Row] = {}
     for row in charges:
@@ -52,6 +53,8 @@ def _duplicates(charges: list[sqlite3.Row]) -> list[MonthAlert]:
         before = last.get(key)
         last[key] = row
         if before is None:
+            continue
+        if (min(before["id"], row["id"]), max(before["id"], row["id"])) in distinct:
             continue
         gap = (date.fromisoformat(row["posted_on"]) - date.fromisoformat(before["posted_on"])).days
         if gap <= DUPLICATE_WINDOW_DAYS:
@@ -93,6 +96,9 @@ def _raised(con: sqlite3.Connection, month: str, charges: list[sqlite3.Row]) -> 
     return alerts
 
 
-def month_alerts(conn: sqlite3.Connection, month: str) -> list[MonthAlert]:
+def month_alerts(
+    conn: sqlite3.Connection, month: str, distinct: Set[tuple[int, int]] = frozenset()
+) -> list[MonthAlert]:
+    """`distinct`: pares (menor id, maior id) que a pessoa já disse serem duas compras."""
     charges = _charges(conn, month)
-    return _duplicates(charges) + _raised(conn, month, charges)
+    return _duplicates(charges, distinct) + _raised(conn, month, charges)

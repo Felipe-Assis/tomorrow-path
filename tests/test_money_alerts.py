@@ -48,6 +48,13 @@ def test_cobranca_duplicada_dentro_de_tres_dias(con):
     assert alert.message == "Netflix cobrou duas vezes R$ 44,90, em 05/10 e 07/10."
 
 
+def test_par_respondido_como_diferente_nao_vira_alerta(con):
+    for day in (5, 6, 7):
+        add(con, "2026-10", day, 4490)
+    [alert] = month_alerts(con, "2026-10", frozenset({(1, 2)}))
+    assert alert.message.endswith("em 06/10 e 07/10.")
+
+
 @pytest.mark.parametrize(
     "second",
     [

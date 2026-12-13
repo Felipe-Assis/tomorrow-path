@@ -4,7 +4,13 @@ from datetime import date
 
 import pytest
 
-from core.money.recurring_spend import SpendEntry, SpendGroup, merchant_key, recurring_spend
+from core.money.recurring_spend import (
+    SpendEntry,
+    SpendGroup,
+    common_name,
+    merchant_key,
+    recurring_spend,
+)
 
 TODAY = date(2026, 12, 12)
 SOFTWARE, MARKET = 1, 2
@@ -117,6 +123,42 @@ def test_store_is_the_same_whatever_the_payment_method():
         assert merchant_key(f"{method}Acmeflix") == "ACMEFLIX"
     for method in ("Transferência por Pix ", "TRANSFERENCIA ENVIADA PELO PIX - "):
         assert merchant_key(f"{method}Maria Lua") == merchant_key("PIX MARIA LUA")
+
+
+@pytest.mark.parametrize(
+    ("variants", "key", "name"),
+    [
+        (
+            ["AMAZON", "AMAZON BR", "Amazon.com.br", "COMPRA NO DEBITO AMAZON BR"],
+            "AMAZON",
+            "AMAZON",
+        ),
+        (["UBER", "UBERRIDES", "UBER *TRIP", "UBER* TRIP HELP.UBER.COM"], "UBER", "UBER"),
+        (["Jae*-*pedido", "JAE", "JAE*-*PEDIDO 0042"], "JAE", "JAE"),
+    ],
+)
+def test_same_place_has_one_name(variants, key, name):
+    assert {merchant_key(text) for text in variants} == {key}
+    assert {common_name(key, [text]) for text in variants} == {name}
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("POSTO BR", "POSTO"),
+        ("UBERLANDIA LANCHES", "UBER"),
+        ("LOJA PEDIDO", "LOJA"),
+        ("AUTO POSTO BR", "AUTO POSTO"),
+    ],
+)
+def test_cleaning_the_name_does_not_join_stores(one, other):
+    assert merchant_key(one) != merchant_key(other)
+
+
+def test_cleaning_keeps_what_tells_stores_apart():
+    assert common_name("BR", ["POSTO BR"]) == "POSTO BR"
+    assert common_name("GOOGLE", ["GOOGLE *VIDEOS"]) == "GOOGLE VIDEOS"
+    assert common_name("UBER", ["UBER EATS"]) == "UBER EATS"
 
 
 def test_super_is_a_generic_word():

@@ -39,6 +39,7 @@ EXPORT_TABLES = (
     "day_close",
     "day_override",
     "day_visit",
+    "duplicate_decision",
     "finite_list",
     "fixed_bill",
     "fixed_bill_link",
@@ -164,7 +165,11 @@ def export_data(con: sqlite3.Connection, fmt: str) -> bytes:
         try:
             sheet = workbook.create_sheet("manifest")
             sheet.append(["key", "value"])
-            sheet.append(["manifest", xlsx_value(manifest_json)])
+            # Uma linha por tabela: o manifesto inteiro não cabe numa célula (32.767 caracteres).
+            general = {key: value for key, value in manifest.items() if key != "tables"}
+            sheet.append(["manifest", json.dumps(general, ensure_ascii=False)])
+            for table, described in tables.items():
+                sheet.append([f"table:{table}", json.dumps(described, ensure_ascii=False)])
             for table, (names, rows) in rows_by_table.items():
                 values = [[xlsx_value(value) for value in row] for row in rows]
                 sheet = workbook.create_sheet(table)

@@ -316,6 +316,14 @@ própria neste guia. A tela Importar, dos investimentos, abre por outros caminho
 - **Lançamentos.** Todos os lançamentos do mês, com a fila de revisão e a categoria. Um lançamento novo
   nasce "para revisar" e só entra nos totais definitivos depois de revisado. Lançar à mão é exceção, no bloco
   "Lançar à mão" de Mês › Importação.
+- **Possíveis repetidos.** Se a mesma compra parece ter entrado duas vezes (pelo PDF e pelo OFX, por exemplo),
+  Lançamentos mostra o aviso com a contagem, de todos os meses. Cada par aparece lado a lado, com o motivo.
+  Escolha qual fica e use **É o mesmo**: o outro é anulado e sai dos totais. **São diferentes** guarda a resposta
+  e o par não volta, nem no alerta de cobrança repetida do Fechamento. Nada é anulado sem você decidir, e em
+  "Decididos" dá para desfazer as últimas 20 decisões. Se você desfizer a importação do que foi anulado, a resposta
+  deixa de valer e a próxima importação pergunta de novo. O app não anula um lançamento de mês fechado, de fatura
+  conciliada ou ligado a parcela, transferência, estorno, IOF ou conta fixa, nem quando o banco deu um identificador
+  para cada um, e diz o motivo. Contas diferentes não são comparadas, nem arquivos seguidos da mesma fonte sem dias em comum.
 - **O que se repete.** Quanto volta todo mês, pelos últimos 12 meses completos: valor fixo (a última cobrança),
   hábito e gasto espalhado por categoria (a média por mês). Abra uma linha para ver os meses e ir aos lançamentos de cada um.
   O que parou aparece marcado e fora da soma. Só entram lançamentos revisados, sem parcelas.
@@ -763,8 +771,14 @@ O Ano (tecla `4`) é um almanaque com quatro visões na URL: **Meses**, **Dias**
 Ele usa só o que o app já tem, sem pedir dado novo.
 Livros e jogos aparecem como totais do ano, e viagem e agenda ainda não entram.
 
-- **Meses.** Cada mês até hoje, com a sobra, o céu da estação e os acontecimentos. Mês fechado vem da foto do
-  fechamento e não muda. Mês aberto é calculado na hora. Mês sem lançamento fica "sem dado", nunca zero.
+- **Meses.** Com o que foi o ano e quanto disso se repete. No alto, o terreno mostra o que saiu em cada mês, e a
+  linha tracejada, o que entrou; a bandeira traz quantas compras parceladas foram quitadas. Abaixo, as oito maiores
+  categorias, com uma marca por mês: mais grossa, gastou mais. "Todo mês", "8 de 11 meses" e "parcelas em 8 de 11 meses" aparecem a
+  partir de 3 meses com gastos. Abra uma linha para ver os valores, os lugares em que mais gastou e os lançamentos.
+  "A identificar" é o que ainda não tem categoria. "Como calculamos" lista as categorias de todo mês e explica as contas.
+- **Mês a mês**, na mesma aba, diz quanto sobrou ou faltou em cada mês e leva ao Mês. Mês fechado vem da foto do
+  fechamento e não muda; mês aberto é calculado na hora; mês sem lançamento fica "sem dado", nunca zero. Se o mês
+  tem entrada e nenhuma despesa, o bloco avisa que faltam os gastos (no mês em andamento, "Nenhum gasto ainda"), e ele não entra na sobra do ano.
 - **Dias.** Uma célula por dia, em camadas: Gastos, Feito, Hábitos e Tudo. Há também a tabela
   equivalente. O Ano ainda não lê os eventos do Google; a camada Agenda fica fora até haver esses dados.
 - **Dinheiro.** Categorias do ano, saídas por mês, o guardado de 2026 e o que mudou desde o ano anterior,

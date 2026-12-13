@@ -352,3 +352,53 @@ def test_pluggy_does_not_expand_mcp_contract_or_expose_vault_and_metadata(api, t
         assert marker not in audit
     for marker in (SECRET, "fake-memory-key"):
         assert marker not in caplog.text
+
+
+def test_voided_duplicate_does_not_come_back_on_the_next_sync(api):
+    client, _, path = api
+    _, account = setup(api)
+    first = sync(client)
+    commit(client, first)
+    (pluggy,) = active(path)
+    body = {
+        "account_id": account,
+        "posted_on": pluggy["posted_on"],
+        "amount_cents": pluggy["amount_cents"],
+        "kind": pluggy["kind"],
+        "description": f"{pluggy['description_original']} LTDA",
+    }
+    manual = client.post("/api/money/transactions", json=body).json()["transaction"]
+    items = [{"transaction_id": t["id"], "expected_revision": 1} for t in (pluggy, manual)]
+    decision = client.post(
+        "/api/money/duplicates/decisions", json={"items": items, "keep_id": manual["id"]}
+    )
+    assert decision.status_code == 201, decision.text
+    second = sync(client)
+    commit(client, second)
+    assert [t["id"] for t in active(path)] == [manual["id"]]
+    # Desfeita a decisão, os dois lotes voltam a poder ser desfeitos, do mais novo ao mais antigo.
+    decision_url = f"/api/money/duplicates/decisions/{decision.json()['id']}"
+    assert client.delete(decision_url, headers={"X-TomorrowPath": "1"}).status_code == 204
+    with closing(get_conn(path)) as con:
+        rows = con.execute("SELECT batch_id, transaction_id FROM import_row ORDER BY batch_id")
+        assert [tuple(row) for row in rows] == [(first, pluggy["id"]), (second, pluggy["id"])]
+    undo(client, second)
+    undo(client, first)
+    assert [t["id"] for t in active(path)] == [manual["id"]]
+
+
+def test_undoing_the_sync_of_a_voided_duplicate_lets_the_next_one_ask_again(api):
+    client, _, path = api
+    _, account = setup(api)
+    batch = sync(client)
+    commit(client, batch)
+    (pluggy,) = active(path)
+    body = {key: pluggy[key] for key in ("posted_on", "amount_cents", "kind")}
+    body |= {"account_id": account, "description": f"{pluggy['description_original']} LTDA"}
+    manual = client.post("/api/money/transactions", json=body).json()["transaction"]
+    items = [{"transaction_id": t["id"], "expected_revision": 1} for t in (pluggy, manual)]
+    client.post("/api/money/duplicates/decisions", json={"items": items, "keep_id": manual["id"]})
+    undo(client, batch)
+    assert client.get("/api/money/duplicates").json()["decided"][0]["ended"] is True
+    commit(client, sync(client))
+    assert len(active(path)) == 2

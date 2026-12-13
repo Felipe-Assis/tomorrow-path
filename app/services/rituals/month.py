@@ -21,6 +21,7 @@ from app.models.money_limits import FlowOut, LimitOut
 from app.models.money_links import InstallmentOut, InvoiceOut
 from app.services.investments import numeric_errors, valuation
 from app.services.money import fetch_one, now_iso
+from app.services.money.duplicates import decided_pairs
 from app.services.money.installments import list_installments
 from app.services.money.invoices import get_invoice
 from app.services.money.limits import month_limits
@@ -258,7 +259,8 @@ def _snapshot(
 
 
 def _alerts(con: sqlite3.Connection, month: str) -> list[MonthAlert]:
-    alerts = [MonthAlert(kind=a.kind, message=a.message) for a in month_alerts(con, month)]
+    found = month_alerts(con, month, decided_pairs(con))
+    alerts = [MonthAlert(kind=a.kind, message=a.message) for a in found]
     double = sum(item.counts_as_expense for item in list_payments(con, month))
     if double:
         payments = "Um pagamento" if double == 1 else f"{double} pagamentos"

@@ -9,7 +9,7 @@ import FormInput from "../../components/FormInput";
 import { inputError, parseDateInput } from "../../components/FormInput/parse";
 import { goalKeys } from "./api";
 import Sheet, { closeSheet } from "./Sheet";
-import { civilToday, type Area, type Goal, type Unit } from "./model";
+import { civilToday, paceLabel, type Area, type Goal, type Unit } from "./model";
 
 const UNIT_OPTIONS: [Unit, string][] = [
   ["item", "Itens (aulas, músicas…)"], ["livro", "Livros"], ["jogo", "Jogos"], ["filme", "Filmes"],
@@ -261,7 +261,7 @@ export default function GoalForm({ open, areas, goal, onClose, onSaved }: GoalFo
         </div>
         {errors.cost && <p className="field__error" id={`${id}-cost-erro`} role="alert"><Icon name="i-erro" />{errors.cost}</p>}
       </fieldset>
-      {field("pace", money ? "Avança por semana (R$)" : "Avança por semana", "Opcional com prazo: o prazo já dá o ritmo. Sem prazo e sem ritmo, a meta nunca fica atrás.", { inputMode: "decimal" })}
+      {field("pace", paceLabel(draft.unit), "Opcional com prazo: o prazo já dá o ritmo. Sem prazo e sem ritmo, a meta nunca fica atrás.", { inputMode: "decimal" })}
       {field("tolerance", "Ainda conta como no ritmo até", "Quanto pode ficar para cada lado.", { inputMode: "decimal" })}
       {serverError && <p className="notice notice--attention" role="alert">{serverError}</p>}
       <div className="sheet__actions" id={`${id}-form-end`}>

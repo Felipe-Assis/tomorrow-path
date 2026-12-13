@@ -9,11 +9,17 @@
 - **Fatura incompleta:** Transferências diz quanto falta em compras antes de você ligar o pagamento.
 - **Transferências em lote:** investimentos, Pix entre suas contas e Pix no crédito se confirmam por grupo, com a conta de destino, e podem ser desfeitos juntos.
 - **Pagamento de fatura:** sem as compras do cartão no app, conta como um gasto só, "Fatura sem detalhe". Quando a fatura chega, Transferências mostra o par para confirmar e avisa enquanto houver risco de contar em dobro. Desfazer a importação da fatura devolve o gasto único.
+- **Ano:** a aba Meses abre com uma folha de categorias: as oito maiores, em que meses cada uma apareceu, o total do ano e a média dos meses com gasto. O terreno compara o que saiu com o que entrou em cada mês. As compras quitadas viram uma contagem por mês, no lugar de um nome por compra.
+- **Mês a mês:** cada bloco diz quanto sobrou ou faltou, quanto entrou e saiu, e leva ao Mês. Mês com entrada e sem nenhuma despesa avisa que faltam os gastos e fica fora da sobra do ano.
+- **Ícones de categoria:** Viagens, Roupas e acessórios, Compras diversas, IA e software, Internet e celular e outras ganham desenho próprio, também no Fechamento. Categoria criada por você sem desenho usa a etiqueta.
+- **Nomes de loja:** o mesmo lugar aparece com um nome só no Ano e em O que se repete: "Amazon BR" vira "Amazon" e "Uberrides" vira "Uber".
+- **Metas:** o campo "Avança por semana" diz a unidade da meta, como "(minutos)".
 
 ## 12/12/2026
 
 - **Fatura do Inter em PDF:** a importação aceita faturas com PIX no crédito, que traziam o favorecido em outra coluna e eram recusadas.
 - **Parcelas:** ao importar várias faturas, as parcelas da mesma compra se juntam e cada mês futuro é previsto uma vez só. Desfazer uma fatura mantém as outras e refaz as previsões.
+- **Possíveis repetidos:** Dinheiro › Lançamentos avisa quando a mesma compra parece ter entrado duas vezes e mostra as duas lado a lado. "É o mesmo" anula a que não fica, "São diferentes" guarda a resposta, e as duas decisões podem ser desfeitas. Na exportação em XLSX, a aba manifest passa a ter uma linha por tabela. O banco vai para a versão 52.
 - **O que se repete:** Dinheiro ganha uma tela que mostra quanto volta todo mês, separado em valor fixo, hábito e gasto espalhado por categoria, com os valores de cada mês.
 - **Categoria das parcelas:** na fatura em PDF, a nova parcela de uma compra já importada recebe a categoria da parcela mais recente, inclusive a que você corrigiu à mão, e a prévia já mostra essa categoria. Se a categoria da compra mudar antes de você confirmar, vale a atual.
 

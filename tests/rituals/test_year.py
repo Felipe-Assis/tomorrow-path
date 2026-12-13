@@ -9,9 +9,11 @@ import pytest
 from app.db import get_conn
 from app.routers.time_habits import get_today
 from app.services.rituals import year as service
+from core.money.places import place_name, without_codes
 from tests.test_money_api import CORRENTE, HEADERS, post
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
+from tests.year_ledger import close_months, seed
 
 client = money_client
 db_path = money_db_path
@@ -145,6 +147,7 @@ def test_closed_month_comes_from_snapshot_and_open_month_is_live(client, db_path
         "entradas_cents": 1240000,
         "saidas_cents": 320000,
         "sobra_cents": 920000,
+        "spending": "registrado",
         "pending_count": 0,
         "categories": [{"category_id": moradia, "name": "Moradia", "saidas_cents": 320000}],
     }
@@ -558,3 +561,230 @@ def test_account_archived_before_the_year_is_left_out(client, db_path):
     with closing(get_conn(db_path)) as con, con:
         investment(con, [("2025-06-10", 100000)], archived_at="2025-12-01T12:00:00+00:00")
     assert get(client)["saved_cents"] is None
+
+
+def detail(data, category_id):
+    return next(item for item in data["details"] if item["category_id"] == category_id)
+
+
+def test_rows_months_and_total_agree_with_1100_entries(client, db_path, monkeypatch):
+    from app.services.rituals import month
+
+    today = date(2026, 11, 29)
+    monkeypatch.setattr(month, "_today", lambda: today)
+    client.app.dependency_overrides[get_today] = lambda: today
+    with closing(get_conn(db_path)) as con:
+        with con:
+            seed(con)
+        close_months(con, ["2026-06", "2026-07"])
+        count = con.execute("SELECT count(*) FROM [transaction]").fetchone()[0]
+        # O total conferido direto nos lançamentos, sem passar pelo serviço.
+        expected = con.execute(
+            "SELECT -sum(amount_cents) FROM [transaction] WHERE voided_at IS NULL"
+            " AND kind IN ('despesa','estorno') AND review_state='revisado'"
+        ).fetchone()[0]
+    assert count >= 1100
+    data = get(client)
+    known = [item for item in data["months"] if item["saidas_cents"] is not None]
+    assert len(known) == 11
+    for item in known:
+        assert sum(row["saidas_cents"] for row in item["categories"]) == item["saidas_cents"]
+        assert item["sobra_cents"] == item["entradas_cents"] - item["saidas_cents"]
+    assert sum(item["saidas_cents"] for item in known) == expected
+    assert sum(row["saidas_cents"] for row in data["categories"]) == expected
+    assert len({item["entradas_cents"] for item in known}) > 1
+    assert {row["category_id"] for row in data["categories"]} == {
+        item["category_id"] for item in data["details"]
+    }
+
+
+def test_refund_follows_the_purchase_and_pending_or_transfer_stay_out(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        roupas = category(con, "Roupas")
+        bought = spend(con, "2026-03-10", -30000, cat=roupas, text="MODA LAGUNA")
+        back = spend(con, "2026-04-02", 10000, cat=roupas, kind="estorno", text="CREDITO AVULSO")
+        con.execute("UPDATE [transaction] SET reversal_of_id=? WHERE id=?", (bought, back))
+        spend(con, "2026-04-05", -2000, cat=roupas, text="MODA LAGUNA *4137")
+        spend(con, "2026-04-06", -99900, cat=roupas, state="pendente", text="MODA LAGUNA")
+        spend(con, "2026-04-07", -88800, kind="transferencia", text="MODA LAGUNA")
+    data = get(client)
+    # O estorno passa da compra do próprio mês: abril devolve dinheiro.
+    assert [data["months"][n]["saidas_cents"] for n in (2, 3)] == [30000, -8000]
+    assert data["categories"] == [{"category_id": roupas, "name": "Roupas", "saidas_cents": 22000}]
+    assert detail(data, roupas)["places"] == [
+        {"name": "Moda Laguna", "count": 2, "saidas_cents": 22000}
+    ]
+
+
+def test_installments_mark_their_months_and_count_as_one_purchase(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        casa = category(con, "Casa nova")
+        con.execute(
+            "INSERT INTO installment_purchase(account_id,description,total_count,quality,"
+            "first_month) VALUES(1,'SOFA',3,'informado','2026-02')"
+        )
+        for number in (1, 2, 3):
+            month = f"2026-{number + 1:02d}"
+            item = con.execute(
+                "INSERT INTO installment(purchase_id,number,expected_month,expected_amount_cents,"
+                "quality,state) VALUES(1,?,?,50000,'informado','lancada')",
+                (number, month),
+            ).lastrowid
+            paid = spend(
+                con,
+                f"{month}-10",
+                -50000,
+                cat=casa,
+                text=f"MOVEIS JACARE (Parcela 0{number} de 03)",
+            )
+            con.execute("UPDATE [transaction] SET installment_id=? WHERE id=?", (item, paid))
+        spend(con, "2026-04-20", -60000, cat=casa, text="CASA TIJOLO")
+        spend(con, "2026-05-20", -10000, cat=None, text="SEM CATEGORIA")
+    data = get(client)
+    found = detail(data, casa)
+    # Em abril a compra à vista pesa mais que a parcela.
+    assert found["installment_months"] == ["2026-02", "2026-03"]
+    assert found["mostly_installments"] is True
+    assert found["places"] == [
+        {"name": "Moveis Jacare", "count": 1, "saidas_cents": 150000},
+        {"name": "Casa Tijolo", "count": 1, "saidas_cents": 60000},
+    ]
+    assert detail(data, None)["installment_months"] == []
+    assert data["categories"][-1] == {"category_id": None, "name": None, "saidas_cents": 10000}
+
+
+def test_month_without_expenses_is_not_a_surplus(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        for month in ("02", "03", "04"):
+            spend(con, f"2026-{month}-05", 500000, kind="receita")
+        spend(con, "2026-02-10", -120000)
+        spend(con, "2026-03-11", -70000, kind="transferencia")
+        spend(con, "2026-04-10", -120000, state="pendente")
+    months = get(client)["months"]
+    assert [(m["spending"], m["entradas_cents"], m["sobra_cents"]) for m in months[1:4]] == [
+        ("registrado", 500000, 380000),
+        ("faltando", 500000, None),
+        ("a_revisar", 500000, None),
+    ]
+
+
+def test_ledger_with_income_only_does_not_ask_for_expenses(client, db_path):
+    # Quem só registra entradas não tem fatura esquecida.
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        spend(con, "2026-02-05", 500000, kind="receita")
+    february = get(client)["months"][1]
+    assert (february["spending"], february["sobra_cents"]) == ("registrado", 500000)
+
+
+def test_installments_of_the_month_and_when_they_drop(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    assert get(client)["installments"] is None
+    with closing(get_conn(db_path)) as con, con:
+        for total, amount in ((3, 70000), (14, 140000), (1, 99900)):
+            purchase = con.execute(
+                "INSERT INTO installment_purchase(account_id,description,total_count,quality,"
+                "first_month) VALUES(1,'COMPRA',?,'informado','2026-10')",
+                (total,),
+            ).lastrowid
+            for number in range(1, total + 1):
+                month = f"{2026 + (number + 8) // 12}-{(number + 8) % 12 + 1:02d}"
+                con.execute(
+                    "INSERT INTO installment(purchase_id,number,expected_month,"
+                    "expected_amount_cents,quality,state) VALUES(?,?,?,?,'informado','prevista')",
+                    (purchase, number, month, amount),
+                )
+    assert get(client)["installments"] == {
+        "month": "2026-10",
+        "amount_cents": 210000,
+        "rise_month": None,
+        "rise_cents": None,
+        "drop_month": "2027-01",
+        "drop_cents": 140000,
+    }
+    # Ano passado não tem "mês atual".
+    assert get(client, "/api/rituals/years/2025")["installments"] is None
+
+
+@pytest.mark.parametrize(
+    ("amounts", "rise", "drop"),
+    [
+        ((100000, 200000, 80000), ("2026-11", 200000), ("2026-12", 80000)),
+        # Vale o mês de maior valor, não a primeira alta.
+        ((100000, 101000, 300000, 80000), ("2026-12", 300000), ("2027-01", 80000)),
+        ((100000, 100100, 80000), (None, None), ("2026-12", 80000)),
+        ((100000, 109900, 80000), (None, None), ("2026-12", 80000)),
+        ((100000, 110000, 80000), ("2026-11", 110000), ("2026-12", 80000)),
+    ],
+)
+def test_installments_rise_before_they_drop(client, db_path, amounts, rise, drop):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        purchase = con.execute(
+            "INSERT INTO installment_purchase(account_id,description,total_count,quality,"
+            "first_month) VALUES(1,'COMPRA',?,'informado','2026-10')",
+            (len(amounts),),
+        ).lastrowid
+        for number, amount in enumerate(amounts, 1):
+            month = f"{2026 + (number + 8) // 12}-{(number + 8) % 12 + 1:02d}"
+            con.execute(
+                "INSERT INTO installment(purchase_id,number,expected_month,"
+                "expected_amount_cents,quality,state) VALUES(?,?,?,?,'informado','prevista')",
+                (purchase, number, month, amount),
+            )
+    found = get(client)["installments"]
+    assert (found["rise_month"], found["rise_cents"]) == rise
+    assert (found["drop_month"], found["drop_cents"]) == drop
+
+
+def test_payment_methods_without_a_store_are_separate_places(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        casa = category(con, "Casa nova")
+        spend(con, "2026-02-10", -30000, cat=casa, text="PAGTO BOLETO")
+        spend(con, "2026-03-10", -20000, cat=casa, text="COMPRA NO DEBITO")
+        spend(con, "2026-04-10", -10000, cat=casa, text="Pagto  boleto")
+    assert detail(get(client), casa)["places"] == [
+        {"name": "Pagto Boleto", "count": 2, "saidas_cents": 40000},
+        {"name": "Compra no Debito", "count": 1, "saidas_cents": 20000},
+    ]
+
+
+def test_month_with_only_a_refund_keeps_its_value(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con, con:
+        roupas = category(con, "Roupas")
+        spend(con, "2026-02-10", -30000, cat=roupas)
+        spend(con, "2026-03-05", 500000, kind="receita")
+        spend(con, "2026-03-10", 8000, cat=roupas, kind="estorno")
+    data = get(client)
+    march = data["months"][2]
+    assert (march["spending"], march["saidas_cents"], march["sobra_cents"]) == (
+        "faltando",
+        -8000,
+        None,
+    )
+    assert sum(item["saidas_cents"] for item in data["categories"]) == 22000
+
+
+@pytest.mark.parametrize(
+    ("description", "name"),
+    [
+        ("LOJA TREVO *4100 (Parcela 10 de 10)", "Loja Trevo"),
+        ("MERCADO FLOR DO VALE", "Mercado Flor do Vale"),
+        ("IFD*CANTINA SOL", "Cantina Sol"),
+        ("BK *102", "BK"),
+        ("UBER *TRIP", "Uber"),
+        ("Jae*-*pedido", "Jae"),
+        ("AMAZON BR", "Amazon"),
+        ("Quitanda Ipê", "Quitanda Ipê"),
+        ("COMPRA NO DEBITO PADARIA NORTE", "Padaria Norte"),
+        ("(Parcela 01 de 02)", "Parcela 01 de 02"),
+        ("MP *", "MP *"),
+    ],
+)
+def test_place_name(description, name):
+    assert place_name([without_codes(description)]) == name

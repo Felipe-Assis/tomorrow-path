@@ -33,6 +33,7 @@ const SYMBOLS = [
   "<symbol id=\"i-arquivo\" viewBox=\"0 0 24 24\"><path d=\"M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3.5V8h4.5\"/></symbol>",
   "<symbol id=\"i-banco\" viewBox=\"0 0 24 24\"><path d=\"M3 9.5 12 4l9 5.5M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7M3 20.5h18\"/></symbol>",
   "<symbol id=\"i-chevron\" viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/></symbol>",
+  "<symbol id=\"i-copia\" viewBox=\"0 0 24 24\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3\"/></symbol>",
   "<symbol id=\"categoria-assinaturas\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"15\" height=\"14\" rx=\"2\"/><path d=\"M7 3h12a2 2 0 0 1 2 2v11M7 12h7M7 16h4\"/></symbol>",
   "<symbol id=\"categoria-casa-manutencao\" viewBox=\"0 0 24 24\"><path d=\"M21 3a6 6 0 0 1-8 8L5 20a2 2 0 0 1-3-3l9-8a6 6 0 0 1 8-8l-4 4 4 2Z\"/></symbol>",
   "<symbol id=\"categoria-educacao\" viewBox=\"0 0 24 24\"><path d=\"m2 8 10-5 10 5-10 5ZM6 10v7c4 3 8 3 12 0v-7M22 8v8\"/></symbol>",
@@ -43,6 +44,18 @@ const SYMBOLS = [
   "<symbol id=\"categoria-restaurantes\" viewBox=\"0 0 24 24\"><path d=\"M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 6-5 10h5M20 3v18\"/></symbol>",
   "<symbol id=\"categoria-saude\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M8 7V3h8v4M12 11v6M9 14h6\"/></symbol>",
   "<symbol id=\"categoria-transporte\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"16\" rx=\"3\"/><path d=\"M5 11h14M8 15h.01M16 15h.01M8 19v2M16 19v2\"/></symbol>",
+  "<symbol id=\"categoria-viagens\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"6\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"M9 6V2h6v4M9 10v6M15 10v6M8 20v2M16 20v2\"/></symbol>",
+  "<symbol id=\"categoria-roupas\" viewBox=\"0 0 24 24\"><path d=\"M8 4 3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3a4 4 0 0 1-8 0Z\"/></symbol>",
+  "<symbol id=\"categoria-compras\" viewBox=\"0 0 24 24\"><path d=\"M5 8h14l1 13H4ZM8.5 11V7a3.5 3.5 0 0 1 7 0v4\"/></symbol>",
+  "<symbol id=\"categoria-software\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"m8 9 3 3-3 3M13 15h3\"/></symbol>",
+  "<symbol id=\"categoria-internet\" viewBox=\"0 0 24 24\"><path d=\"M3 10a13 13 0 0 1 18 0M6.5 14a8 8 0 0 1 11 0M12 19v.01\"/></symbol>",
+  "<symbol id=\"categoria-eletronicos\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M12 16v4M8 20h8\"/></symbol>",
+  "<symbol id=\"categoria-impostos\" viewBox=\"0 0 24 24\"><path d=\"M3 9.5 12 4l9 5.5M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7M3 20.5h18\"/></symbol>",
+  "<symbol id=\"categoria-taxas\" viewBox=\"0 0 24 24\"><path d=\"M6 3v18l2-1.5 2 1.5 2-1.5 2 1.5 2-1.5 2 1.5V3ZM9.5 8h5M9.5 12h5\"/></symbol>",
+  "<symbol id=\"categoria-animais\" viewBox=\"0 0 24 24\"><path d=\"M8 16c0-2 2-5 4-5s4 3 4 5-1 4-4 4-4-2-4-4ZM5 10v1M19 10v1M9 5v2M15 5v2\"/></symbol>",
+  "<symbol id=\"categoria-cuidados\" viewBox=\"0 0 24 24\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M20 4 8.5 15.5M14.5 14.5 20 20M8.5 8.5 12 12\"/></symbol>",
+  "<symbol id=\"categoria-esportes\" viewBox=\"0 0 24 24\"><path d=\"M7 6v12M17 6v12M7 12h10M3 9.5v5M21 9.5v5\"/></symbol>",
+  "<symbol id=\"categoria-identificar\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6v.1\"/></symbol>",
   "<symbol id=\"i-circulo\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/></symbol>",
   // Cartões do índice de Ajustes (U-3), no mesmo traço 24 px dos ícones acima.
   "<symbol id=\"i-conexao\" viewBox=\"0 0 24 24\"><path d=\"M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4\"/></symbol>",
@@ -90,6 +103,7 @@ export type IconName =
   | "i-arquivo"
   | "i-banco"
   | "i-chevron"
+  | "i-copia"
   | "categoria-assinaturas"
   | "categoria-casa-manutencao"
   | "categoria-educacao"
@@ -100,6 +114,18 @@ export type IconName =
   | "categoria-restaurantes"
   | "categoria-saude"
   | "categoria-transporte"
+  | "categoria-viagens"
+  | "categoria-roupas"
+  | "categoria-compras"
+  | "categoria-software"
+  | "categoria-internet"
+  | "categoria-eletronicos"
+  | "categoria-impostos"
+  | "categoria-taxas"
+  | "categoria-animais"
+  | "categoria-cuidados"
+  | "categoria-esportes"
+  | "categoria-identificar"
   | "i-circulo"
   | "i-conexao"
   | "i-grafico"

@@ -35,6 +35,7 @@ from app.models.money_links import TransferRef
 from app.services.imports import account_statement, card_statement, profiles
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError, read_tabular
 from app.services.money import (
+    duplicates,
     fetch_one,
     installments,
     now_iso,
@@ -387,9 +388,14 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
             consumed.add(verdict.linked_id)
             target = next(item for item in existing if item.id == verdict.linked_id)
             effect = link_effect(row, target.fitid)
-        candidate_data = []
+        candidate_data: list[dict] = []
         for candidate in verdict.candidates:
+            if any(item["transaction_id"] == candidate.transaction_id for item in candidate_data):
+                continue
             item = {"transaction_id": candidate.transaction_id, "match": candidate.match}
+            item |= duplicates.path_to(
+                candidate.transaction_id, existing, (document.namespace, row.fitid), key
+            )
             if batch["format"] == Source.pdf:
                 target_row = fetch_one(
                     con, "SELECT revision FROM [transaction] WHERE id=?", candidate.transaction_id
@@ -571,13 +577,22 @@ def find_candidates(
     exclude: frozenset[int],
 ) -> list[Existing]:
     key = content_key(account_id=account_id, row=row)
+    # O repetido que a pessoa anulou responde pelo que ficou: o próximo arquivo não o recria.
     rows = con.execute(
-        "SELECT id, posted_on, amount_cents, description_normalized, content_key, fitid,"
-        " external_namespace, source FROM [transaction]"
-        " WHERE account_id = ? AND voided_at IS NULL AND ("
-        " (fitid IS NOT NULL AND fitid = ? AND external_namespace = ?) OR content_key = ?"
-        " OR (amount_cents = ? AND description_normalized = ? AND posted_on BETWEEN ? AND ?))"
-        " ORDER BY id",
+        "SELECT COALESCE(k.id, t.id) AS id, t.posted_on, t.amount_cents, t.description_normalized,"
+        " t.content_key, COALESCE(t.fitid, k.fitid) AS fitid,"
+        " CASE WHEN t.fitid IS NULL THEN COALESCE(k.external_namespace, t.external_namespace)"
+        " ELSE t.external_namespace END AS external_namespace, t.source, t.id AS own_id"
+        " FROM [transaction] t"
+        " LEFT JOIN duplicate_decision d ON d.voided_id = t.id AND d.ended_at IS NULL"
+        " LEFT JOIN [transaction] k ON k.id = d.kept_id AND k.voided_at IS NULL"
+        " WHERE t.account_id = ? AND (t.voided_at IS NULL OR k.id IS NOT NULL) AND ("
+        " (t.fitid IS NOT NULL AND t.fitid = ? AND t.external_namespace = ?) OR t.content_key = ?"
+        " OR (t.amount_cents = ? AND t.description_normalized = ?"
+        " AND t.posted_on BETWEEN ? AND ?)) ORDER BY"
+        # O ativo com o FITID exato responde antes do anulado.
+        " COALESCE(t.voided_at IS NULL AND t.fitid = ? AND t.external_namespace = ?, 0) DESC,"
+        " t.voided_at IS NULL, t.id",
         (
             account_id,
             row.fitid,
@@ -587,6 +602,8 @@ def find_candidates(
             row.description_normalized,
             (row.posted_on - DATE_TOLERANCE).isoformat(),
             (row.posted_on + DATE_TOLERANCE).isoformat(),
+            row.fitid,
+            namespace,
         ),
     )
     return [
@@ -599,9 +616,10 @@ def find_candidates(
             source=Source(item["source"]),
             fitid=item["fitid"],
             external_namespace=item["external_namespace"],
+            via=None if item["own_id"] == item["id"] else int(item["own_id"]),
         )
         for item in rows
-        if int(item["id"]) not in exclude
+        if exclude.isdisjoint((int(item["id"]), int(item["own_id"])))
     ]
 
 
@@ -723,7 +741,9 @@ def decide_row(
             row_number,
             transaction_id,
         )
-        if taken is not None:
+        # Duas linhas do arquivo para o mesmo lançamento só quando ele já ficou por um repetido.
+        absorbed = taken is not None and duplicates.represents_another(con, transaction_id)
+        if taken is not None and not absorbed:
             raise api_error(
                 409, "candidate_taken", "Outra linha deste lote já usa esse lançamento."
             )
@@ -746,6 +766,8 @@ def decide_row(
         ):
             effect = Effect.alterar
         values: tuple[object, ...] = (Decision.duplicata, effect, transaction_id)
+        if absorbed:
+            values = (Decision.duplicata, Effect.ignorar, None)
     else:
         values = (Decision.distinta, Effect.criar, None)
     con.execute(
@@ -807,6 +829,8 @@ def commit_batch(
         profile = profiles.get_profile(con, batch["profile_id"])
         if profile.revision != batch["profile_revision"]:
             raise api_error(409, "preview_stale", "O perfil mudou; gere a prévia de novo.")
+    if duplicates.stale_preview(con, batch):
+        raise api_error(409, "preview_stale", "Um lançamento mudou; gere a prévia de novo.")
     # Outra prévia com corte diferente pode ter sido lida antes do primeiro commit.
     if (
         batch["format"] in (Source.csv, Source.xlsx)
@@ -1232,6 +1256,7 @@ def undo_plan(con: sqlite3.Connection, batch: sqlite3.Row) -> UndoPlan:
             con, plan.void_ids
         )
         plan.dependent = int(dependents) + installment_dependents
+        plan.dependent += duplicates.undo_dependencies(con, batch_id, plan.void_ids)
         months.update(installment_months)
     plan.closed_months = closed_months(con, months)
     changed_ids = set(plan.void_ids) | {
@@ -1414,6 +1439,7 @@ def undo_committed(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
         " revision = revision + 1 WHERE id = ?",
         (now, now, batch_id),
     )
+    duplicates.after_import_undo(con)
     if batch["namespace"] == "pluggy":
         from app.services.imports.pluggy import after_undo
 

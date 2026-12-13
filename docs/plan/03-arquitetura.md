@@ -162,6 +162,27 @@ Fontes locais: A1 §2–4 e ADRs do Gaming Room, consultados em 24/10/2026. O en
 
 Na prévia, chave de conteúdo igual em documento distinto vem ligada por padrão, e o usuário pode separar; lançamento manual exige confirmação do casamento (R01 §4.2).
 
+**Repetidos que já entraram (migração 52, 12/12/2026).** `core/money/duplicates.py` sugere pares de mesma conta,
+mesmo valor com sinal, até três dias de diferença e nomes parecidos, sem o prefixo do intermediador, o rótulo da
+parcela e os números. É `provavel` quando as origens são diferentes; `possivel` quando a mesma importação listou os
+dois, quando o banco deu FITIDs diferentes no mesmo namespace ou quando a cobrança é frequente (três iguais da mesma
+origem em 30 dias). Dentro da mesma importação, cobrança frequente ou com FITIDs diferentes nem é sugerida. Também não
+se sugere par de duas importações da mesma fonte (formato e namespace) cujos períodos não se cruzam; entre fontes
+diferentes o filtro não vale, porque cada uma pode datar a compra em um dia. O período vai da primeira à última data das linhas, sem
+as parcelas de número maior que 1, que na fatura em PDF trazem a data da compra, meses antes. Ficam de fora
+transferências, números diferentes de parcela, contas diferentes e o que já foi marcado como distinto na prévia. Só se comparam lançamentos de mesma conta
+e valor dentro da janela. `duplicate_decision(first_id, second_id, kept_id?, voided_id?, …)` guarda a resposta da
+pessoa: sem `kept_id`, são diferentes. "É o mesmo" usa `voided_at`, é recusado (`409 duplicate_blocked`) quando
+quebraria um vínculo e guarda o necessário para desfazer. O anulado continua respondendo pelo que ficou: o FITID e a
+chave de conteúdo dele levam a próxima importação ao lançamento mantido, e o vínculo do Pluggy muda de dono.
+O ativo com o FITID exato tem precedência sobre o anulado. Dois FITIDs do mesmo banco não podem virar um só, nem por
+meio de um terceiro lançamento: o próximo arquivo traria o anulado de volta. Desfazer a importação do mantido exige
+desfazer antes a decisão. Desfazer a última importação que trazia o anulado encerra a decisão (`ended_at`): ela continua
+em "Decididos", sem desfazer, e a próxima importação volta a perguntar. Ao desfazer a decisão, o lançamento entra na
+fatura da competência, mesmo criada depois, e recebe de volta as linhas de importação que chegaram ao mantido por meio
+dele (`via` em `candidates_json`), inclusive o FITID que uma delas tenha gravado; com a fatura conciliada ou o mês fechado, é recusado. O alerta de cobrança
+repetida do Fechamento não mostra os pares respondidos como diferentes.
+
 **Desfazer (F-19).** Prévia lista efeitos e dependências. Em uma transação SQL: anular criações exclusivas do lote, remover seus vínculos de origem e restaurar alterações que ainda tenham a revisão esperada. Uma transação também observada por outro lote permanece; sua proveniência continua válida. Transferências/parcelas criadas no lote só são revertidas se não houver uso posterior. Se houver edição posterior, fatura fechada ou vínculo dependente, devolver `409 undo_dependency` com contagens seguras; permitir reabrir o mês/desfazer lotes dependentes antes de repetir. Não desfazer parcialmente, nem apagar correção manual. O lote e sua trilha ficam com estado desfeito; novas consultas excluem valores anulados. O usuário pode reimportar o arquivo depois. Não é event sourcing de todo o banco: o diário de efeitos existe especificamente para F-19.
 
 **Contas fixas no calendário (WP 1.18, decisão do coordenador em 26/10/2026).**
@@ -502,7 +523,7 @@ Callback OAuth é `GET /oauth/callback` no listener temporário, fora de `/api` 
 | `/hoje/encerrar` | Encerramento F-22, fase 2. |
 | `/semana` | Revisão F-24, fase 2; semana, etapa e vista (`?inicio=…&etapa=…&vista=faixas`) na URL. As faixas só aparecem a partir de 1024 px (decisão 42). |
 | `/mes/:month`, `/mes/:month/fechamento`, `/mes/:month/importacao` | Calendário F-55, Fechamento F-17 e Importação de extrato e fatura em OFX (WP 1.9b), ligados por um segmentado de links. |
-| `/ano/:year` | Almanaque do Ano (F-43, V-3): Meses, Dias, Dinheiro e Prateleira. `/ano` abre o ano atual. |
+| `/ano/:year` | Almanaque do Ano (F-43, V-3): Meses, Dias, Dinheiro e Prateleira. `/ano` abre o ano atual. Meses usa `details` (meses de parcela e lugares por categoria), `installments` (parcelas do mês e a próxima queda) e `spending` (mês com entrada e sem gastos não tem sobra) de `GET /api/rituals/years/{year}`. |
 | `/diario` | Diário do mês, dia a dia (rodada de 09/11). Fora do `/m` (decisão 77). |
 | `/dinheiro/investimentos` | Carteira, histórico, fontes e datas dos valores (F-52; WP 1.16). |
 | `/dinheiro/contas`, `/dinheiro/lancamentos`, `/dinheiro/faturas/:id`, `/dinheiro/transferencias`, `/dinheiro/importar`, `/dinheiro/categorias`, `/dinheiro/regras`, `/dinheiro/limites`, `/dinheiro/recorrentes` | Operações que alimentam Mês. `/dinheiro` abre `/dinheiro/contas` (decisão 74). |

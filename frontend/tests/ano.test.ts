@@ -8,22 +8,6 @@ import { ANO } from "../e2e/ano-data";
 const view: YearView = ANO;
 
 describe("manchetes do Ano (V§6 6.4; DD revisão 10)", () => {
-  it("Meses: livros pelas salas e guardado no ano, depois os dias que faltam", () => {
-    expect(headline(view, "meses")).toBe("19 livros lidos e R$ 12.370 guardados em 2026. Faltam 68 dias.");
-    expect(subline(view, "meses", ["Terminar o curso de japonês"])).toEqual([
-      ["Sobra do ano", "R$ 21.095"], ["Terminar o curso de japonês atrás do ritmo", null],
-    ]);
-  });
-
-  it("sem sala nem investimento, a manchete não inventa número", () => {
-    const empty = { ...view, saved_cents: null, rooms: [] };
-    expect(headline(empty, "meses")).toBe("Faltam 68 dias para o fim de 2026.");
-    expect(headline({ ...empty, rooms: view.rooms }, "meses")).toBe("19 livros lidos em 2026. Faltam 68 dias.");
-    expect(headline({ ...view, through: "2025-12-31", days_left: 0, year: 2025 }, "meses"))
-      .toBe("19 livros lidos e R$ 12.370 guardados em 2025.");
-    expect(headline({ ...view, through: null, days_left: 365, year: 2027 }, "meses")).toBe("2027 ainda não começou.");
-  });
-
   it("Dias: o dia das contas fixas e os dias sem saída", () => {
     expect(headline(view, "dias")).toBe("Todo dia 10 saem R$ 3.200 de contas fixas.");
     expect(subline(view, "dias")).toEqual([["296", "dias até hoje"], ["34", "sem saída"], ["IPTU em 06/02,", "R$ 1.386"]]);
@@ -46,6 +30,14 @@ describe("manchetes do Ano (V§6 6.4; DD revisão 10)", () => {
   });
 });
 
+describe("muitas compras quitadas", () => {
+  it("a Prateleira conta em vez de escrever cada nome", () => {
+    const [settled] = view.events.filter((event) => event.kind === "ultima_parcela");
+    const events = Array.from({ length: 70 }, (_, i) => ({ ...settled, title: `Loja ${i}` }));
+    expect(subline({ ...view, events }, "prateleira")).toEqual([["70 compras quitadas", null]]);
+  });
+});
+
 describe("números", () => {
   it("arredonda reais sem centavos nos números grandes do Ano (voz 6.3)", () => {
     expect(moneyRound(2109525)).toBe("R$ 21.095");
@@ -54,7 +46,7 @@ describe("números", () => {
 
   it("soma os meses com dado; média pelos meses contados", () => {
     expect(monthsTotals(view)).toEqual({
-      entradas: 12575000, saidas: 10465475, sobra: 2109525, closed: 9, counted: 10, average: 210953,
+      entradas: 12575000, saidas: 10465475, sobra: 2109525, closed: 9, counted: 10, balanced: 10,
     });
   });
 
