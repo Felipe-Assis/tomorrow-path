@@ -4,6 +4,7 @@ from contextlib import closing
 from datetime import date
 
 from app.db import get_conn
+from app.services.money.recurring_spend import overview
 from tests.test_money_api import client as client
 from tests.test_money_api import db_path as db_path
 from tests.test_money_recurring import ACCOUNTS, add, category, months
@@ -149,3 +150,39 @@ def test_ambiguous_refund_is_counted_for_review(client, db_path, monkeypatch):
     body = client.get(URL).json()
     assert (body["refund_count"], body["refund_month"]) == (1, "2026-09")
     assert [line["total_cents"] for line in body["lines"]] == [11970, 11970]
+
+
+def test_cost_grows_with_the_number_of_transactions_not_its_square(db_path):
+    """Conta as instruções do SQLite, que não dependem da máquina, com 1x e 4x os lançamentos."""
+
+    def steps(con):
+        count = 0
+
+        def tick():
+            nonlocal count
+            count += 1
+
+        con.set_progress_handler(tick, 100)
+        overview(con, date(2026, 11, 9))
+        con.set_progress_handler(None, 0)
+        return count
+
+    def fill(con, start, stop):
+        con.executemany(
+            "INSERT INTO [transaction](account_id,posted_on,competence_month,amount_cents,kind,"
+            "description_original,description_normalized,review_state,source,content_key)"
+            " VALUES(1,?,?,-1000,'despesa',?,?,'revisado','manual',?)",
+            [
+                (f"2026-{n % 10 + 1:02d}-10", f"2026-{n % 10 + 1:02d}", name, name, name)
+                for n in range(start, stop)
+                for name in [f"LOJA N{n}"]
+            ],
+        )
+        con.commit()
+
+    with closing(get_conn(db_path)) as con:
+        con.executescript(ACCOUNTS)
+        fill(con, 0, 500)
+        small = steps(con)
+        fill(con, 500, 2000)
+        assert steps(con) < 6 * small

@@ -97,7 +97,8 @@ def test_pix_groups_by_the_whole_name(description):
     "method",
     ["PAGTO BOLETO", "PAGAMENTO EFETUADO", "COMPRA NO DEBITO", "DEB AUTOM", "Débito automático:"]
     + ["Pagamento efetuado:", "Pagamento de Título:", "Compra no débito:", "Pix enviado:"]
-    + ["Transferência por Pix", "PAGTO BOLETO 0042"],
+    + ["Transferência por Pix", "PAGTO BOLETO 0042", "PAG TIT", "COMPRA COM CARTAO -"]
+    + ["TRANSFERENCIA ENVIADA PELO PIX -", "Transferência efetuada pela TED"],
 )
 def test_payment_method_is_not_a_store(method):
     assert merchant_key(method) is None
@@ -114,7 +115,8 @@ def test_spending_without_a_store_goes_to_the_category():
 def test_store_is_the_same_whatever_the_payment_method():
     for method in ("Débito automático: ", "Compra no débito: MP *", "PAGTO BOLETO "):
         assert merchant_key(f"{method}Acmeflix") == "ACMEFLIX"
-    assert merchant_key("Transferência por Pix Maria Lua") == merchant_key("PIX MARIA LUA")
+    for method in ("Transferência por Pix ", "TRANSFERENCIA ENVIADA PELO PIX - "):
+        assert merchant_key(f"{method}Maria Lua") == merchant_key("PIX MARIA LUA")
 
 
 def test_super_is_a_generic_word():
@@ -189,6 +191,14 @@ def test_habit_missing_in_the_last_three_months_has_stopped():
     assert [(line.group, line.stopped) for line in result.lines] == [(SpendGroup.habit, True)]
     assert result.monthly_cents == 0
     assert [line.stopped for line in lines([*entries, spend("2026-09-10", 30)])] == [False]
+
+
+def test_spread_missing_in_the_last_three_months_has_stopped():
+    entries = [spend(f"2026-{i + 2:02d}-10", 40, f"LOJA N{i}") for i in range(7)]
+    result = recurring_spend([*edges(), *entries], TODAY)
+    assert [(line.group, line.stopped) for line in result.lines] == [(SpendGroup.spread, True)]
+    assert result.monthly_cents == 0
+    assert [line.stopped for line in lines([*entries, spend("2026-09-10", 40, "N9")])] == [False]
 
 
 def test_month_not_imported_yet_is_not_a_month_without_spending():
@@ -309,3 +319,7 @@ def test_each_month_points_to_the_statements_of_its_purchases():
     late = SpendEntry(date(2026, 11, 28), 4000, "ACMEFLIX", SOFTWARE, "2026-12")
     [line] = lines([*monthly([9, 10, 11], 40), late])
     assert line.month_ledgers[-4:] == [[], ["2026-09"], ["2026-10"], ["2026-11", "2026-12"]]
+    # O estorno lançado em outro mês não vira link: com a categoria da linha, abriria vazio.
+    refund = SpendEntry(date(2026, 10, 25), -500, "ACMEFLIX", None, "2026-11")
+    [line] = lines([*monthly([9, 10, 11], 40), refund])
+    assert line.month_ledgers[-2:] == [["2026-10"], ["2026-11"]]

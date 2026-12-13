@@ -15,7 +15,7 @@ MIN_MONTHS = 3  # com menos, nada pode ser chamado de repetido
 MAX_SKIPPED_MONTHS = 1  # a troca do ciclo do cartão pode pular um mês da cobrança fixa
 CHANGE_MONTHS = 3  # compara os 3 últimos com os 3 anteriores
 STOPPED_FIXED_MONTHS = 2
-STOPPED_HABIT_MONTHS = 3
+STOPPED_MONTHS = 3  # hábito e espalhado
 IDLE_ACCOUNT_MONTHS = 3  # conta parada há mais que isso não segura o fim da janela
 MAX_STORES = 5
 MAX_SPREAD_PERCENT = 15  # maior cobrança até 15% acima da menor
@@ -27,11 +27,12 @@ INTERMEDIARIES = (
 )  # fmt: skip
 # Meio de pagamento não identifica a loja: "PAGTO BOLETO", "Débito automático: LOJA".
 PAYMENT_WORDS = frozenset(
-    "PIX CRED CREDITO DEB DEBITO AUT AUTOM AUTOMATICO BOLETO TITULO COMPRA PAG PAGAMENTO PAGTO PGTO"
-    " EFETUADO ENVIADO TRANSF TRANSFERENCIA TED DOC CARTAO ESTORNO".split()
+    "PIX CRED CREDITO DEB DEBITO AUT AUTOM AUTOMATICO BOLETO TIT TITULO COMPRA PAG"
+    " PAGAMENTO PAGTO PGTO EFETUADO EFETUADA ENVIADO ENVIADA TRANSF TRANSFERENCIA TED"
+    " DOC CARTAO ESTORNO".split()
 )
 # Só ligam as palavras acima: "COMPRA NO DEBITO", "Transferência por Pix".
-CONNECTORS = frozenset("A NO NA EM DE DO DA POR PARA VIA".split())
+CONNECTORS = frozenset("A NO NA EM DE DO DA COM POR PELO PELA PARA VIA".split())
 # Palavras que muitos estabelecimentos dividem; a primeira fora desta lista identifica a loja.
 GENERIC_WORDS = PAYMENT_WORDS | frozenset(
     "A E O DE DA DO DAS DOS SAO SANTA NOVA CASA"
@@ -198,7 +199,7 @@ def _line(
     values = _month_values(entries, window)
     purchases = [entry for entry in entries if entry.cents > 0]
     ledgers: list[set[str]] = [set() for _ in window]
-    for entry in entries:
+    for entry in purchases:
         ledgers[_serial(entry.purchased_on) - window.start].add(entry.ledger_month)
     average = monthly = _average(sum(values), len(window))
     change, change_month, stopped = None, None, False
@@ -208,11 +209,11 @@ def _line(
         monthly = list(charges.values())[-1][0]
         change, change_month = _fixed_change(charges)
         stopped = not any(value > 0 for value in values[-STOPPED_FIXED_MONTHS:])
-    elif len(window) >= 2 * CHANGE_MONTHS:
-        recent, earlier = values[-CHANGE_MONTHS:], values[-2 * CHANGE_MONTHS : -CHANGE_MONTHS]
-        change = _average(sum(recent) - sum(earlier), CHANGE_MONTHS)
-    if group is SpendGroup.habit:
-        stopped = not any(value > 0 for value in values[-STOPPED_HABIT_MONTHS:])
+    else:
+        stopped = not any(value > 0 for value in values[-STOPPED_MONTHS:])
+        if len(window) >= 2 * CHANGE_MONTHS:
+            recent, earlier = values[-CHANGE_MONTHS:], values[-2 * CHANGE_MONTHS : -CHANGE_MONTHS]
+            change = _average(sum(recent) - sum(earlier), CHANGE_MONTHS)
     return SpendLine(
         group=group,
         name=None if key is None else _name(key, purchases),
@@ -252,12 +253,12 @@ def _merchant_group(entries: list[SpendEntry], window: range) -> SpendGroup | No
 def _loose_refunds(merchants: dict[tuple[int | None, str | None], list[SpendEntry]]) -> list[str]:
     """Estorno sem categoria desconta da única loja com aquele nome; devolve os ambíguos."""
     loose = []
+    stores: dict[str | None, list[tuple[int | None, str | None]]] = defaultdict(list)
+    for store, items in merchants.items():
+        if any(entry.cents > 0 for entry in items):
+            stores[store[1]].append(store)
     for key in [key for category_id, key in merchants if category_id is None]:
-        owners = [
-            other
-            for other, items in merchants.items()
-            if other[1] == key and any(entry.cents > 0 for entry in items)
-        ]
+        owners = stores[key]
         refunds = [entry for entry in merchants[(None, key)] if entry.cents < 0]
         if key is not None and len(owners) < 2:
             if owners and owners[0] != (None, key):

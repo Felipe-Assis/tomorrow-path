@@ -31,7 +31,7 @@ Rota `/dinheiro/recorrentes`, nome "O que se repete", dentro de Dinheiro. Só le
   (super, supermercado, drogaria, padaria, loja...) não agrupam sozinhas. No Pix, inclusive
   "Transferência por Pix", a chave é o nome inteiro, para não juntar pessoas com o mesmo primeiro nome.
 - O meio de pagamento no começo da descrição ("PAGTO BOLETO", "DEB AUTOM", "Débito automático:",
-  "Pagamento efetuado:", "Compra no débito:"...) não identifica a loja e sai do nome. Se só houver o
+  "Pagamento efetuado:", "Compra no débito:", "Transferência enviada pelo Pix"...) não identifica a loja e sai do nome. Se só houver o
   meio de pagamento, o gasto vai para a sobra da categoria.
 - Estorno ligado desconta da própria cobrança antes da contagem: cobrança duplicada e devolvida não
   existe para o cálculo. Estorno sem ligação e sem categoria desconta da única loja com aquele nome;
@@ -50,8 +50,8 @@ Rota `/dinheiro/recorrentes`, nome "O que se repete", dentro de Dinheiro. Só le
 - Cada linha traz média mensal (total da janela dividido pelos meses da janela), total da janela,
   valores por mês e a diferença entre a média dos 3 últimos meses e a dos 3 anteriores. Com menos
   de 6 meses completos, a diferença é nula e a tela não a mostra.
-- Valor fixo ausente nos 2 últimos meses completos, ou hábito ausente nos 3 últimos, vem marcado como
-  parado, sem somar no grupo nem no topo.
+- Valor fixo ausente nos 2 últimos meses completos, ou hábito e espalhado ausentes nos 3 últimos, vêm
+  marcados como parados, sem somar no grupo nem no topo.
 - Pendências anteriores à janela só saem da contagem quando ela já tem 12 meses; antes disso,
   revisá-las pode abrir meses.
 

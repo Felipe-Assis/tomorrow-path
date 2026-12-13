@@ -57,12 +57,17 @@ class RecurringSpendOut(BaseModel):
 
 
 def overview(con: sqlite3.Connection, today: date) -> RecurringSpendOut:
+    # Somados uma vez só: reversal_of_id não tem índice, e uma busca por linha seria quadrática.
+    refunds = dict(
+        con.execute(
+            "SELECT reversal_of_id, SUM(amount_cents) FROM [transaction]"
+            " WHERE reversal_of_id IS NOT NULL AND voided_at IS NULL AND review_state = 'revisado'"
+            " GROUP BY reversal_of_id"
+        ).fetchall()
+    )
     rows = con.execute(
-        "SELECT t.account_id, t.posted_on, t.description_normalized, t.category_id,"
-        # O estorno ligado desconta da própria cobrança, que some quando foi toda devolvida.
-        " t.amount_cents + COALESCE((SELECT SUM(r.amount_cents) FROM [transaction] r"
-        " WHERE r.reversal_of_id = t.id AND r.voided_at IS NULL AND r.review_state = 'revisado'"
-        f" ), 0) AS amount_cents, t.competence_month{_ELIGIBLE}"
+        "SELECT t.id, t.account_id, t.posted_on, t.description_normalized, t.category_id,"
+        f" t.amount_cents, t.competence_month{_ELIGIBLE}"
         " AND t.review_state = 'revisado' AND t.reversal_of_id IS NULL ORDER BY t.posted_on, t.id"
     ).fetchall()
     last_movements = dict(
@@ -71,12 +76,15 @@ def overview(con: sqlite3.Connection, today: date) -> RecurringSpendOut:
             " GROUP BY account_id"
         ).fetchall()
     )
-    accounts = {row["account_id"] for row in rows if row["amount_cents"] < 0}
+    accounts = {
+        row["account_id"] for row in rows if row["amount_cents"] + refunds.get(row["id"], 0) < 0
+    }
     result = recurring_spend(
         [
             SpendEntry(
                 purchased_on=date.fromisoformat(row["posted_on"]),
-                cents=-row["amount_cents"],
+                # O estorno ligado desconta da própria cobrança, que some se foi toda devolvida.
+                cents=-(row["amount_cents"] + refunds.get(row["id"], 0)),
                 description=row["description_normalized"],
                 category_id=row["category_id"],
                 ledger_month=row["competence_month"],
