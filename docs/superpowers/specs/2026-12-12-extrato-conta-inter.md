@@ -53,7 +53,7 @@ nenhum nome de seguradora ou banco fica no código.
   lados e as compras explicam o total da fatura (compras + saldo anterior + ajustes = total informado). O
   resto aparece com os candidatos para a pessoa escolher, e a tela diz quanto falta em compras.
 - A prévia é refeita na confirmação: a fatura pode ter entrado, saído ou sido quitada nesse meio-tempo.
-- Pagamento sem vínculo fica como transferência só enquanto houver uma fatura completa do mesmo valor a pagar. Desfazer
+- Pagamento sem vínculo fica como transferência só enquanto tiver par certo e exclusivo com uma fatura completa. Desfazer
   a importação dela, quitá-la por outra conta ou mudar o total devolve o pagamento a gasto único.
 - Cartão arquivado continua valendo como fatura detalhada, porque as compras dele seguem nos gastos.
 - Dois pagamentos não quitam a mesma fatura além do que falta: o excesso é recusado.

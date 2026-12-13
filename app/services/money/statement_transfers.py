@@ -396,6 +396,15 @@ def unlinked_payments(con: sqlite3.Connection) -> list[sqlite3.Row]:
     ]
 
 
+def statement_payments(con: sqlite3.Connection) -> set[int]:
+    """Todo pagamento de fatura lido do extrato: ligado, à espera da fatura ou gasto único."""
+    linked = con.execute(
+        "SELECT t.id FROM transfer f JOIN [transaction] t ON t.id = f.out_transaction_id"
+        f" WHERE f.kind = 'pagamento_fatura' AND t.external_namespace IN ({NAMESPACES_SQL})"
+    )
+    return {row["id"] for row in unlinked_payments(con)} | {row["id"] for row in linked}
+
+
 def as_payment(row: sqlite3.Row, key: int) -> Payment:
     return Payment(key, date.fromisoformat(row["posted_on"]), -row["amount_cents"])
 
@@ -522,7 +531,7 @@ def payments_left_without_detail(
 
 
 def restore_undetailed(con: sqlite3.Connection) -> None:
-    """Pagamento ainda sem vínculo e sem fatura completa de mesmo valor volta a ser gasto único.
+    """Pagamento ainda sem vínculo e sem par certo com uma fatura completa volta a ser gasto único.
 
     Vale depois de tudo que tira uma fatura da frente dele: desfazer a importação, quitar por outro
     caminho ou mudar o total. Se outra fatura ainda puder ser a dele, a tela avisa.
@@ -531,14 +540,7 @@ def restore_undetailed(con: sqlite3.Connection) -> None:
     if not rows:
         return
     matches = match_payments(con, [as_payment(row, row["id"]) for row in unlinked_payments(con)])
-    rows = [
-        row
-        for row in rows
-        if not any(
-            match.missing_cents == 0 and match.remaining_cents == -row["amount_cents"]
-            for match in matches[row["id"]][0]
-        )
-    ]
+    rows = [row for row in rows if not matches[row["id"]][1]]
     if not rows:
         return
     category_id = undetailed_category(con)

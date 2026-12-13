@@ -184,6 +184,20 @@ def test_invoice_of_another_value_does_not_hold_the_payment(client, accounts):
     assert payments(client)[0]["counts_as_expense"] is True
 
 
+def test_two_payments_do_not_share_the_invoice_that_is_left(client, accounts):
+    october = card_file(client, [("20261010", "-300.00", "LOJA A")])
+    commit(client, preview(client, [PAYMENT]))
+    [item] = payments(client)
+    confirm_payment(client, item, item["candidates"][0])
+    bought(client, "2026-11-10", -30_000, "LOJA C")
+    commit(client, preview(client, [("01/12/2026", *PAYMENT[1:])]))
+    assert {t["kind"] for t in active(client)} == {"transferencia"}
+    undo(client, october)
+    # Uma fatura só não explica os dois: voltam a gasto, com o aviso de contagem dupla.
+    assert {t["kind"] for t in active(client)} == {"despesa"}
+    assert all(item["counts_as_expense"] for item in payments(client))
+
+
 def test_batch_cannot_pay_the_same_invoice_twice(client, accounts):
     card_file(client, DETAIL)
     commit(client, preview(client, [PAYMENT, ("30/10/2026", *PAYMENT[1:])]))
@@ -575,6 +589,62 @@ def test_typed_payment_is_compared_with_the_statement_transfer(client, accounts)
     assert len(active(client)) == 2
 
 
+def typed_payment(client, description="Cartão de crédito"):
+    body = {"account_id": 1, "posted_on": "2026-10-31", "amount_cents": -30_000}
+    return post(
+        client,
+        "/api/money/transactions",
+        {**body, "kind": "despesa", "description": description},
+    )["transaction"]
+
+
+def test_typed_payment_is_still_compared_after_the_link(client, accounts):
+    card_file(client, DETAIL)
+    typed = typed_payment(client)
+    commit(client, preview(client, [PAYMENT]))
+    [item] = payments(client)
+    confirm_payment(client, item, item["candidates"][0])
+    [pair] = duplicates(client)["items"]
+    bank = item["leg"]["id"]
+    assert (pair["level"], pair["suggested_keep_id"]) == ("possivel", bank)
+    assert decide(client, pair, typed["id"], 409)["code"] == "duplicate_blocked"
+    # Decidir com o pagamento ligado só tira o digitado, e desfazer o devolve.
+    decision = decide(client, pair, bank)
+    assert [t["id"] for t in active(client)] == [bank]
+    assert len(client.get("/api/money/transfers").json()) == 1
+    undo_decision(client, decision["id"])
+    assert {t["id"]: t["kind"] for t in active(client)} == {
+        typed["id"]: "despesa",
+        bank: "transferencia",
+    }
+    assert duplicates(client)["total"] == 1
+
+
+def test_typed_payment_is_compared_with_the_undetailed_expense(client, accounts):
+    typed = typed_payment(client)
+    commit(client, preview(client, [PAYMENT]))
+    [pair] = duplicates(client)["items"]
+    bank = next(t for t in active(client) if t["id"] != typed["id"])
+    assert (bank["kind"], pair["level"], pair["suggested_keep_id"]) == (
+        "despesa",
+        "possivel",
+        bank["id"],
+    )
+    assert decide(client, pair, typed["id"], 409)["code"] == "duplicate_blocked"
+
+
+def test_typed_expense_with_its_own_match_is_not_the_payment(client, accounts):
+    """O mercado digitado é o mercado do banco, mesmo que o pagamento venha em outro arquivo."""
+    typed = typed_payment(client, "Mercado Exemplo")
+    commit(client, preview(client, [PAYMENT]))
+    market = ("01/11/2026", "Compra no débito", "MERCADO EXEMPLO", -30_000)
+    commit(client, preview(client, [market]))
+    [pair] = duplicates(client)["items"]
+    sides = [pair[side]["transaction"] for side in ("first", "second")]
+    assert typed["id"] in [t["id"] for t in sides]
+    assert any("MERCADO" in t["description_original"] for t in sides if t["id"] != typed["id"])
+
+
 def test_late_return_holds_the_decision_it_came_through(client, accounts):
     """O Pix anulado trouxe a devolução até o que ficou: desfazer a decisão espera o arquivo."""
     body = {"account_id": BB, "posted_on": "2026-01-05", "amount_cents": -1_000}
@@ -750,6 +820,7 @@ def check(client, db_path, log):
     for account, cents in ((1, -30_000), (2, -10_000)):
         copies = [r for r in rows if (r["account_id"], r["amount_cents"]) == (account, cents)]
         assert copies, log
-        spent = [row["id"] for row in copies if row["kind"] == "despesa"]
+        # O pagamento do banco segue comparado com o digitado, mesmo já como transferência.
+        spent = [row["id"] for row in copies if row["kind"] == "despesa" or account == 1]
         if len(spent) > 1:
             assert all(any(item in pair for pair in known) for item in spent), log

@@ -16,7 +16,11 @@ from app.models.money_duplicates import (
 )
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.invoices import open_months
-from app.services.money.statement_transfers import restore_undetailed, unlinked_payments
+from app.services.money.statement_transfers import (
+    restore_undetailed,
+    statement_payments,
+    unlinked_payments,
+)
 from app.services.money.transactions import get_transaction
 from core.imports.dedup import Existing
 from core.money.duplicates import Entry, find_duplicates, split_by_bank
@@ -519,8 +523,8 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
         " JOIN [transaction] t ON t.id = d.voided_id WHERE d.ended_at IS NULL ORDER BY d.id"
     ):
         inherited[row["kept_id"]].append(row)
-    # Pagamento de fatura do extrato já fora dos gastos: o digitado ainda pode contar em dobro.
-    payments = {row["id"] for row in unlinked_payments(con) if row["kind"] == "transferencia"}
+    # Mesmo já fora dos gastos, o pagamento do extrato pode ter um digitado contando em dobro.
+    payments = statement_payments(con)
     entries = []
     for row in con.execute(
         "SELECT t.id, t.account_id, t.posted_on, t.amount_cents, t.description_normalized,"
@@ -542,6 +546,7 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
                 description=row["description_normalized"],
                 income=row["kind"] == "receita",
                 payment=row["id"] in payments,
+                transfer=row["kind"] == "transferencia",
                 origins=(
                     *created_here,
                     *imported,

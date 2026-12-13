@@ -54,8 +54,9 @@ class Entry:
     # Namespace e identificador do banco (FITID), dele e dos repetidos que já representa.
     bank_ids: tuple[tuple[str, str], ...] = ()
     income: bool = False
-    # Pagamento de fatura do extrato que já é transferência: só se compara com gasto digitado.
+    # Pagamento de fatura do extrato. Já como transferência, só se compara com gasto digitado.
     payment: bool = False
+    transfer: bool = False
 
 
 # Fonte (formato e namespace), primeiro e último dia de cada importação.
@@ -174,7 +175,7 @@ def _compare(a: Entry, b: Entry, frequent: set[int], periods: Periods) -> Level 
     parcel_b = b.installment or _name(b.description).installment
     if parcel_a and parcel_b and parcel_a != parcel_b:
         return None
-    if (a.payment or b.payment) and not _typed_twin(a, b):
+    if (a.transfer or b.transfer) and not _typed_twin(a, b):
         return None
     if not similar(a.description, b.description):
         return Level.possivel if _typed_twin(a, b) else None
@@ -234,10 +235,14 @@ def find_duplicates(
                     matches.append((weak, days, first.id, second.id, first, second, level))
         # Cada linha repete no máximo uma linha de cada outra origem, a de data mais próxima.
         used: set[tuple[int, str]] = set()
-        for *_, a, b, level in sorted(matches, key=lambda m: m[:4]):
+        named: set[int] = set()
+        for weak, *_, a, b, level in sorted(matches, key=lambda m: m[:4]):
             keys = {(a.id, b.origins[0]), (b.id, a.origins[0])}
-            if used.isdisjoint(keys):
+            # Quem já tem par pelo nome, mesmo em outro arquivo, não ganha outro só pelo valor.
+            if used.isdisjoint(keys) and not (weak and {a.id, b.id} & named):
                 used |= keys
+                if not weak:
+                    named |= {a.id, b.id}
                 result.append(
                     (max(a.posted_on, b.posted_on), Pair(a.id, b.id, level, _reason(a, b)))
                 )
