@@ -1,5 +1,5 @@
 // Rotas do MVP (03 §7). Cada tela tem a sua pasta em src/views/ e os próprios estados vazios.
-import { type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { ButtonLink } from "../components/Button";
 import ErrorState from "../components/ErrorState";
@@ -16,7 +16,6 @@ import TasksView from "../views/Tempo/Tarefas";
 import Ajustes from "../views/Ajustes";
 import AjustesSecao from "../views/Ajustes/Secao";
 import { secoes } from "../views/Ajustes/secoes";
-import Investimentos from "../views/Investimentos";
 import Hoje from "../views/Hoje";
 import Encerramento from "../views/Hoje/Encerramento";
 import Semana from "../views/Semana";
@@ -26,19 +25,21 @@ import Metas from "../views/Metas";
 import MetaDetalhe from "../views/Metas/Detail";
 import Areas from "../views/Metas/Areas";
 import Lista from "../views/Salas/ListDetail";
-import Contas from "../views/Dinheiro/Contas";
-import Lancamentos from "../views/Dinheiro/Lancamentos";
-import Categorias from "../views/Dinheiro/Categorias";
-import Regras from "../views/Dinheiro/Regras";
-import Recorrentes from "../views/Dinheiro/Recorrentes";
-import Limites from "../views/Dinheiro/Limites";
-import Importar from "../views/Dinheiro/Importar";
-import Fatura from "../views/Dinheiro/Fatura";
-import Transferencias from "../views/Dinheiro/Transferencias";
 import Comecar from "../views/Comecar";
 import Rotina from "../views/Comecar/Rotina";
 import Abertura from "../views/Comecar/Abertura";
 import "./routes.css";
+
+const Investimentos = lazy(() => import("../views/Investimentos"));
+const Contas = lazy(() => import("../views/Dinheiro/Contas"));
+const Lancamentos = lazy(() => import("../views/Dinheiro/Lancamentos"));
+const Categorias = lazy(() => import("../views/Dinheiro/Categorias"));
+const Regras = lazy(() => import("../views/Dinheiro/Regras"));
+const Recorrentes = lazy(() => import("../views/Dinheiro/Recorrentes"));
+const Limites = lazy(() => import("../views/Dinheiro/Limites"));
+const Importar = lazy(() => import("../views/Dinheiro/Importar"));
+const Fatura = lazy(() => import("../views/Dinheiro/Fatura"));
+const Transferencias = lazy(() => import("../views/Dinheiro/Transferencias"));
 
 /** Rotas de área do 03 §7, na ordem da tabela; cada uma já tem tela própria. */
 const areaScreens: [string, ReactNode][] = [
@@ -92,30 +93,32 @@ function CurrentMonth() {
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<Abertura />} />
-      <Route path="/comecar" element={<Comecar />} />
-      <Route path="/comecar/rotina" element={<Rotina />} />
-      <Route path="/m" element={<Navigate to="/m/hoje" replace />} />
-      <Route path="/m/*" element={<Mobile />} />
-      <Route path="/mes" element={<CurrentMonth />} />
-      <Route path="/mes/:month" element={<MonthView />} />
-      <Route path="/mes/:month/fechamento" element={<MonthView view="fechamento" />} />
-      <Route path="/mes/:month/importacao" element={<MonthView view="importacao" />} />
-      <Route path="/hoje" element={<Hoje />} />
-      <Route path="/hoje/encerrar" element={<Encerramento />} />
-      <Route path="/semana" element={<Semana />} />
-      <Route path="/ano" element={<CurrentYear />} />
-      <Route path="/ano/:year" element={<YearView />} />
-      <Route path="/diario" element={<Diario />} />
-      {/* Rotas curtas (decisão 74): a área abre na primeira tela dela. */}
-      <Route path="/dinheiro" element={<Navigate to="/dinheiro/contas" replace />} />
-      <Route path="/tempo" element={<Navigate to="/tempo/agenda" replace />} />
-      {secoes.map((item) => <Route key={item.slug} path={`/ajustes/${item.slug}`} element={<AjustesSecao item={item} />} />)}
-      <Route path="/dinheiro/investimentos" element={<Investimentos />} />
-      <Route path="/dinheiro/transferencias" element={<Transferencias />} />
-      {areaScreens.map(([path, element]) => <Route key={path} path={path} element={element} />)}
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <Suspense fallback={<p role="status">Abrindo tela…</p>}>
+      <Routes>
+        <Route path="/" element={<Abertura />} />
+        <Route path="/comecar" element={<Comecar />} />
+        <Route path="/comecar/rotina" element={<Rotina />} />
+        <Route path="/m" element={<Navigate to="/m/hoje" replace />} />
+        <Route path="/m/*" element={<Mobile />} />
+        <Route path="/mes" element={<CurrentMonth />} />
+        <Route path="/mes/:month" element={<MonthView />} />
+        <Route path="/mes/:month/fechamento" element={<MonthView view="fechamento" />} />
+        <Route path="/mes/:month/importacao" element={<MonthView view="importacao" />} />
+        <Route path="/hoje" element={<Hoje />} />
+        <Route path="/hoje/encerrar" element={<Encerramento />} />
+        <Route path="/semana" element={<Semana />} />
+        <Route path="/ano" element={<CurrentYear />} />
+        <Route path="/ano/:year" element={<YearView />} />
+        <Route path="/diario" element={<Diario />} />
+        {/* Rotas curtas (decisão 74): a área abre na primeira tela dela. */}
+        <Route path="/dinheiro" element={<Navigate to="/dinheiro/contas" replace />} />
+        <Route path="/tempo" element={<Navigate to="/tempo/agenda" replace />} />
+        {secoes.map((item) => <Route key={item.slug} path={`/ajustes/${item.slug}`} element={<AjustesSecao item={item} />} />)}
+        <Route path="/dinheiro/investimentos" element={<Investimentos />} />
+        <Route path="/dinheiro/transferencias" element={<Transferencias />} />
+        {areaScreens.map(([path, element]) => <Route key={path} path={path} element={element} />)}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   );
 }
