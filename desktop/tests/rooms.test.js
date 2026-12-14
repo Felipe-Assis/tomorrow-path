@@ -2,7 +2,8 @@
 const test = require("node:test");
 const net = require("node:net");
 const http = require("node:http");
-const { navigation, destination, origin } = require("../rooms");
+const path = require("node:path");
+const { navigation, destination, installedProducts, layout, origin } = require("../rooms");
 const { Backend } = require("../backend");
 
 test("atalho aceita um único produto instalado e escolhe a primeira sala em instalação avulsa", () => {
@@ -17,12 +18,57 @@ test("apenas o hub abre o destino exato de uma sala dentro da casca", () => {
   const hub = origin("hub");
   const room = origin("reading");
   assert.equal(navigation("hub", hub + "/salas", room + "/"), "reading");
+  assert.equal(navigation("hub", hub + "/salas", origin("watch") + "/"), "watch");
   assert.equal(navigation("gaming", origin("gaming"), room + "/"), "external");
   assert.equal(navigation("hub", "file:///status.html", room + "/"), "external");
   assert.equal(navigation("hub", hub, room + "/api/health"), "external");
   assert.equal(navigation("reading", room, room + "/books/1"), "self");
   for (const url of ["javascript:alert(1)", "file:///tmp/status.html", "https://user:pass@example.com/"]) {
     assert.equal(navigation("hub", hub, url), "deny");
+  }
+});
+
+test("novas salas entram no menu de desenvolvimento depois do preparo local", () => {
+  const options = { repoRoot: __dirname, resourcesPath: __dirname, isPackaged: false };
+  const watch = layout("watch", options);
+  const content = layout("content", options);
+  const files = new Set([
+    path.join(watch.cwd, "run.py"), watch.python, path.join(watch.cwd, "frontend", "dist", "index.html"),
+    path.join(content.cwd, "run.py"), content.python,
+  ]);
+  assert.deepEqual(installedProducts(options, (file) => files.has(file)), ["watch"]);
+  assert.deepEqual(installedProducts({ ...options, isPackaged: true }, () => true), ["hub", "reading", "gaming"]);
+});
+
+test("uma instância avulsa autorizada pela identidade não vira processo da bandeja", async () => {
+  const { products } = require("../rooms");
+  let room = "watch";
+  let hasInterface = false;
+  const server = http.createServer((req, res) => {
+    if (req.url === "/api/health") {
+      res.end(JSON.stringify({ status: "ok", room }));
+    } else {
+      res.setHeader("Content-Type", hasInterface ? "text/html; charset=utf-8" : "application/json");
+      res.end(hasInterface ? "<!doctype html>" : "{}");
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const previous = products.social.ports;
+  products.social.ports = [server.address().port];
+  try {
+    const service = new Backend("social", { repoRoot: __dirname, resourcesPath: __dirname, prepare: assert.fail });
+    await assert.rejects(service.start(), { code: "PORT_BUSY" });
+    room = "social";
+    await assert.rejects(service.start(), { code: "PORT_BUSY" });
+    hasInterface = true;
+    assert.equal(await service.start(), "reused");
+    assert.equal(service.child, null);
+    await service.stop();
+    assert.equal(service.ready, false);
+    assert.equal(server.listening, true);
+  } finally {
+    products.social.ports = previous;
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

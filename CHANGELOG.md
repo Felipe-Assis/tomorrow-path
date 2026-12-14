@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento
 
+- **Bandeja de desenvolvimento:** Watch, Social, Content e Finance aparecem quando o checkout vizinho tem as dependências do Python e a tela compilada. A bandeja pode iniciar uma sala pelo perfil próprio ou abrir uma instância local já identificada.
 - **Carregamento:** as telas financeiras dedicadas já abrem sob demanda. Na comparação entre builds, o JavaScript carregado de início caiu de 1.228.272 para 1.071.388 bytes. A redução em gzip foi de 9,6%.
 - **Salas:** o TomorrowPath identifica Watch, Social, Content e Finance quando estão abertos no PC. O atalho aparece quando a sala responde com a identidade esperada.
 - **Desktop:** a janela de desenvolvimento só reutiliza um servidor que se identifica como TomorrowPath. Se a porta estiver ocupada por outro serviço, esse processo permanece intacto.

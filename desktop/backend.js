@@ -53,7 +53,7 @@ class Backend {
 
   async start() {
     const { python, cwd } = layout(this.product, this.options);
-    const ports = products[this.product].ports;
+    const { ports, standalone } = products[this.product];
     if (this.product === "hub" && !this.options.isPackaged) {
       const health = await get(ports[0], "/api/health", 1500, 1024);
       try {
@@ -73,13 +73,28 @@ class Backend {
         if (error.code === "PORT_BUSY") throw error;
       }
     }
+    if (standalone && !this.options.isPackaged) {
+      const health = await get(ports[0], "/api/health", 1500, 1024);
+      if (health?.status === 200) {
+        try {
+          const data = JSON.parse(health.body);
+          if (data?.status === "ok" && data.room === this.product) {
+            const page = await get(ports[0], "/");
+            if (page?.status === 200 && /^text\/html\b/i.test(page.headers["content-type"] ?? "")) {
+              this.ready = true;
+              return "reused";
+            }
+          }
+        } catch {}
+      }
+    }
     for (const port of ports) {
       if (await portInUse(port)) {
         throw busyPort(port);
       }
     }
     if (!fs.existsSync(python)) throw new Error("Python ausente em " + python);
-    const overrides = this.product === "hub" ? {} : await this.options.prepare(this.product, python);
+    const overrides = this.product === "hub" || standalone ? {} : await this.options.prepare(this.product, python);
     if (this.options.quitting()) throw new Error("Encerrando o aplicativo.");
     const env = { ...process.env, ...overrides, PYTHONUTF8: "1", PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1" };
     delete env.VIRTUAL_ENV;
@@ -123,7 +138,10 @@ class Backend {
   }
 
   async stop() {
-    if (!this.child) return true;
+    if (!this.child) {
+      this.ready = false;
+      return true;
+    }
     const child = this.child;
     const exited = this.exited;
     this.stopping = true;

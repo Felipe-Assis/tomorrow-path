@@ -1,9 +1,14 @@
 ﻿const path = require("node:path");
 
+const { existsSync } = require("node:fs");
 const products = Object.freeze({
   hub: { name: "TomorrowPath", ports: [8792, 8794], folder: "TomorrowPath" },
   reading: { name: "Reading Room", ports: [8788], folder: "ReadingRoom" },
   gaming: { name: "Gaming Room", ports: [8790], folder: "GamingRoom" },
+  watch: { name: "Watch Room", ports: [8791], folder: "WatchRoom", standalone: true },
+  social: { name: "Social Room", ports: [8795], folder: "SocialRoom", standalone: true },
+  content: { name: "Content Room", ports: [8793], folder: "ContentRoom", standalone: true },
+  finance: { name: "Finance Room", ports: [8796], folder: "FinanceRoom", standalone: true },
 });
 
 function destination(args, installed) {
@@ -21,6 +26,16 @@ function layout(product, { isPackaged, resourcesPath, repoRoot }) {
   return { python: path.join(cwd, ".venv", "Scripts", "python.exe"), cwd };
 }
 
+function installedProducts(options, exists = existsSync) {
+  return Object.keys(products).filter((id) => {
+    const { standalone } = products[id];
+    if (standalone && options.isPackaged) return false;
+    const { cwd, python } = layout(id, options);
+    return exists(path.join(cwd, "run.py")) && (!standalone ||
+      (exists(python) && exists(path.join(cwd, "frontend", "dist", "index.html"))));
+  });
+}
+
 function origin(product) {
   return "http://127.0.0.1:" + products[product].ports[0];
 }
@@ -31,7 +46,7 @@ function navigation(product, source, target) {
     if (url.username || url.password || !["http:", "https:"].includes(url.protocol)) return "deny";
     if (url.origin === origin(product)) return "self";
     if (product === "hub" && new URL(source).origin === origin("hub")) {
-      for (const room of ["reading", "gaming"]) {
+      for (const room of Object.keys(products)) {
         if (url.href === origin(room) + "/") return room;
       }
     }
@@ -80,4 +95,4 @@ async function isLocalFolder(folder) {
     (error) => resolve(!error)));
 }
 
-module.exports = { products, destination, layout, origin, navigation, createFolderChooser, isLocalFolder };
+module.exports = { products, destination, layout, installedProducts, origin, navigation, createFolderChooser, isLocalFolder };

@@ -36,6 +36,8 @@ Quando duas worktrees rodam o e2e ao mesmo tempo, cada uma usa a sua porta em
 
 Uso normal: o FastAPI entrega a tela que está em `frontend/dist`.
 
+A bandeja do Electron em desenvolvimento lista Watch, Social, Content e Finance quando o repositório vizinho tem `.venv/Scripts/python.exe` e `frontend/dist/index.html`. Prepare cada checkout conforme seu README e reinicie a bandeja. Cada sala usa seu próprio perfil. Fechar uma sala encerra o servidor iniciado pela bandeja. Uma instância aberta pelo inicializador próprio continua em execução.
+
 ```powershell
 Push-Location frontend
 npm run build

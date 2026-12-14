@@ -3,7 +3,7 @@ const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeI
 const fs = require("node:fs");
 const path = require("node:path");
 const { Backend, PORTS, get, portInUse } = require("./backend");
-const { products, destination, layout, origin, navigation, createFolderChooser, isLocalFolder } = require("./rooms");
+const { products, destination, installedProducts, origin, navigation, createFolderChooser, isLocalFolder } = require("./rooms");
 const { prepareRoomData } = require("./room-data");
 const { startNotifier } = require("./notifications");
 const { createCaptureHost, isAppPage } = require("./capture-core");
@@ -30,7 +30,7 @@ const options = {
     });
   },
 };
-const installed = Object.keys(products).filter((id) => fs.existsSync(path.join(layout(id, options).cwd, "run.py")));
+const installed = installedProducts(options);
 const windows = new Map();
 const services = new Map(installed.map((id) => [id, new Backend(id, options)]));
 const queues = new Map();
@@ -76,7 +76,7 @@ function routeWindow(id, window, url, popup) {
     if (popup) void window.loadURL(url);
     return true;
   }
-  if ((action === "reading" || action === "gaming") && installed.includes(action)) void openProduct(action);
+  if (installed.includes(action)) void openProduct(action);
   else if (action !== "deny") void shell.openExternal(url);
   return false;
 }
@@ -152,10 +152,14 @@ async function openProduct(id) {
     if (id === "reading") clearInterval(readingTimer);
     const service = services.get(id);
     let window = windows.get(id);
-    if (service.ready && window) { showWindow(window); return; }
+    const recheck = service.ready && products[id].standalone && !service.child;
+    if (service.ready && window && !recheck) { showWindow(window); return; }
     window ||= roomWindow(id);
     try {
-      if (!service.ready) smoke.backend = await service.start();
+      if (!service.ready || recheck) {
+        smoke.backend = await service.start();
+        if (recheck && smoke.backend === "reused") { showWindow(window); return; }
+      }
       await window.loadURL(origin(id));
       showWindow(window);
       if (id === "hub" && !stopNotifier) {
@@ -165,6 +169,7 @@ async function openProduct(id) {
       }
       smoke.title = window.getTitle();
     } catch (error) {
+      if (products[id].standalone) await service.stop();
       if (quitting) return;
       smoke.error = error.message;
       await window.loadFile(path.join(__dirname, "status.html"), { search: "msg=" + encodeURIComponent(error.message) });
