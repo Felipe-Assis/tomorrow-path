@@ -26,7 +26,7 @@ cada comando. O `check.ps1` e o `run_dev.ps1` já fazem isso sozinhos.
 | 8792 | o app (API e tela). Só em `127.0.0.1` |
 | 8794 | entrada do celular pelo Tailscale Serve, aberta pelo mesmo `run.py`, também só em `127.0.0.1`. Mude com `TOMORROW_PATH_MOBILE_PORT` ([celular.md](celular.md)) |
 | 5175 | Vite, só no modo de desenvolvimento. Tem `strictPort`: se estiver ocupada, o Vite para |
-| 8793 | e2e, por padrão. Mude com `TOMORROW_PATH_E2E_PORT` |
+| 18793 | e2e, por padrão. Mude com `TOMORROW_PATH_E2E_PORT` |
 
 Não use nem mude as portas dos outros projetos: 8788 (Reading Room), 8790 (Gaming Room) e 5173.
 Quando duas worktrees rodam o e2e ao mesmo tempo, cada uma usa a sua porta em
@@ -79,7 +79,7 @@ do gabarito. O experimento não lê extratos nem habilita classificação remota
 | `TOMORROW_PATH_PLUGGY_CLIENT_ID` | Client ID do Meu Pluggy, usado quando o de Ajustes está vazio | vazio |
 | `TOMORROW_PATH_LOCAL_LLM_URL` | endereço do Ollama; só aceita endereço deste PC | vazio (desligado) |
 | `TOMORROW_PATH_LOCAL_LLM_MODEL` | modelo do Ollama | vazio |
-| `TOMORROW_PATH_E2E_PORT` | porta do servidor do e2e | 8793 |
+| `TOMORROW_PATH_E2E_PORT` | porta do servidor do e2e | 18793 |
 | `TOMORROW_PATH_E2E_TEMP_ROOT` | pasta onde o e2e cria o banco e os dados da rodada | `tmp/` da worktree |
 | `TOMORROW_PATH_E2E_WORKERS` | workers do Playwright | 2 |
 | `TOMORROW_PATH_SCAN_BASE` | ramo base da varredura de segredos nos commits | `main` |
@@ -101,7 +101,7 @@ $env:TMP=$testRoot
 $env:PYTEST_ADDOPTS="--basetemp=$testRoot/pytest -o cache_dir=$testRoot/pytest-cache"
 $env:PLAYWRIGHT_OUTPUT_DIR="$testRoot/playwright"
 $env:TOMORROW_PATH_E2E_TEMP_ROOT=$testRoot
-$env:TOMORROW_PATH_E2E_PORT='8793'
+$env:TOMORROW_PATH_E2E_PORT='18793'
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
 

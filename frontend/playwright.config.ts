@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
 delete process.env.NO_COLOR;
-const port = Number(process.env.TOMORROW_PATH_E2E_PORT ?? 8793);
+const port = Number(process.env.TOMORROW_PATH_E2E_PORT ?? 18793);
 const tempRoot = process.env.TOMORROW_PATH_E2E_TEMP_ROOT ?? path.resolve(import.meta.dirname, "../tmp");
 process.env.TOMORROW_PATH_E2E_DATA_DIR ??= path.join(tempRoot, `e2e-${randomUUID()}`);
 const python = process.env.TOMORROW_PATH_E2E_PYTHON;

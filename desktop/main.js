@@ -170,14 +170,10 @@ async function openProduct(id) {
       await window.loadFile(path.join(__dirname, "status.html"), { search: "msg=" + encodeURIComponent(error.message) });
       showWindow(window);
       if (!smokeFile) {
-        const busy = error.code === "PORT_BUSY";
-        const buttons = ["Tentar de novo", ...(busy ? ["Abrir no navegador"] : []), "Fechar"];
+        const buttons = ["Tentar de novo", "Fechar"];
         const answer = await dialog.showMessageBox(window, { type: "warning", title: products[id].name, message: error.message, buttons, cancelId: buttons.length - 1 });
         if (answer.response === 0) void openProduct(id);
-        else {
-          if (busy && answer.response === 1) void shell.openExternal(origin(id));
-          window.close();
-        }
+        else window.close();
       }
     }
   });

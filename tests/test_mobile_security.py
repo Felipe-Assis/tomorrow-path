@@ -111,6 +111,15 @@ def test_direct_local_socket_ignores_identity_and_forwarded_headers(local_client
     assert local_client.get("/api/money/accounts", headers=LOCAL).status_code == 200
 
 
+def test_loopback_mobile_health_marks_product_without_granting_access(mobile_client):
+    response = mobile_client.get("/api/health")
+    assert response.status_code == 403
+    assert response.headers["x-room-identity"] == "hub"
+    remote = mobile_client.get("/api/health", headers={"Host": HOST})
+    assert remote.status_code == 403
+    assert "x-room-identity" not in remote.headers
+
+
 @pytest.mark.parametrize(
     "login", [None, "outro@example.test", OWNER], ids=["none", "other", "owner"]
 )

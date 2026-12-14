@@ -7,13 +7,13 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 
 from core import clock as wall_clock
-from core.integrations.rooms_probe import DoorState, Room, probe_rooms
+from core.integrations.rooms_probe import DoorRoom, DoorState, probe_rooms
 
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
 
 
 class RoomDoorResponse(BaseModel):
-    room: Room
+    room: DoorRoom
     url: str
     state: DoorState
     checked_at: datetime

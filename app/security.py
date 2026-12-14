@@ -74,7 +74,7 @@ class LocalOnlyMiddleware:
     ) -> None:
         self.app = app
         self.hosts = frozenset(
-            f"{host}:{p}" for host in ("127.0.0.1", "localhost") for p in {8792, 5175, 8793, port}
+            f"{host}:{p}" for host in ("127.0.0.1", "localhost") for p in {8792, 5175, port}
         )
         self.origins = frozenset(f"http://{host}" for host in self.hosts)
         self.serve_hosts = frozenset(allowed_hosts)
@@ -148,6 +148,12 @@ class LocalOnlyMiddleware:
                         for key, value in message["headers"]
                         if key.lower() != b"cache-control"
                     ] + [(b"cache-control", b"no-store")]
+                    if (
+                        scope["path"] == "/api/health"
+                        and len(headers.getlist("host")) == 1
+                        and host == f"127.0.0.1:{self.mobile_port}"
+                    ):
+                        message["headers"].append((b"x-room-identity", b"hub"))
             await send(message)
 
         if scope["type"] == "websocket":

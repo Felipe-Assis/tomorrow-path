@@ -51,6 +51,7 @@ from app.routers.rituals_journal import router as rituals_journal_router
 from app.routers.rituals_month import router as rituals_month_router
 from app.routers.rituals_week import router as rituals_week_router
 from app.routers.rituals_year import router as rituals_year_router
+from app.routers.room_local_summary import router as room_local_summary_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
 from app.routers.routine_import import router as routine_import_router
@@ -141,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(mobile_router)
     app.include_router(time_google_tasks_router)
     app.include_router(rooms_router)
+    app.include_router(room_local_summary_router)
     app.include_router(rooms_summary_router)
     app.include_router(money_core_router)
     app.include_router(money_invoices_router)

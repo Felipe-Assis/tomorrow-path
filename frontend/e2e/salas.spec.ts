@@ -33,6 +33,83 @@ async function mockRooms(page: Page, summaries: "draft" | "empty" = "empty", the
   });
 }
 
+test("oferece abertura apenas para salas locais identificadas", async ({ page }) => {
+  await mockRooms(page);
+  let social = "closed";
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: [
+    ...doors,
+    { room: "watch", url: "http://127.0.0.1:8791/", state: "open", checked_at: doors[0].checked_at },
+    { room: "social", url: "http://127.0.0.1:8795/", state: social, checked_at: doors[0].checked_at },
+    { room: "content", url: "http://127.0.0.1:8793/", state: "open", checked_at: doors[0].checked_at },
+    { room: "finance", url: "http://127.0.0.1:8796/", state: "open", checked_at: doors[0].checked_at },
+  ] }));
+  await page.goto("/salas");
+  const section = page.getByRole("region", { name: "Outras salas" });
+  await expect(section.getByRole("link", { name: /Abrir o Watch Room/ })).toHaveAttribute("href", "http://127.0.0.1:8791/");
+  await expect(section.getByRole("link", { name: /Abrir o Content Room/ })).toHaveAttribute("href", "http://127.0.0.1:8793/");
+  await expect(section.getByRole("link", { name: /Abrir o Finance Room/ })).toHaveAttribute("href", "http://127.0.0.1:8796/");
+  await expect(section.getByRole("link", { name: /Abrir o Social Room/ })).toHaveCount(0);
+  social = "open";
+  await section.getByRole("button", { name: "Verificar outras salas" }).click();
+  await expect(section.getByRole("link", { name: /Abrir o Social Room/ })).toHaveAttribute("href", "http://127.0.0.1:8795/");
+});
+
+test("oculta e reordena atalhos, preserva após recarregar e restaura o padrão", async ({ page }) => {
+  await mockRooms(page);
+  await page.route("**/api/rooms", route => route.fulfill({ json: doors }));
+  await page.goto("/salas");
+  await page.getByText("Personalizar atalhos", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Mostrar Watch Room" }).uncheck();
+  await page.getByRole("button", { name: "Subir Content Room" }).click();
+  const section = page.getByRole("region", { name: "Outras salas" });
+  const cards = section.getByRole("article").getByRole("heading", { level: 3 });
+  await expect(cards).toHaveText(["Content Room", "Social Room", "Finance Room"]);
+  await page.reload();
+  await expect(cards).toHaveText(["Content Room", "Social Room", "Finance Room"]);
+  await page.getByText("Personalizar atalhos", { exact: true }).click();
+  await page.getByRole("button", { name: "Restaurar ordem e atalhos" }).click();
+  await expect(cards).toHaveText(["Watch Room", "Social Room", "Content Room", "Finance Room"]);
+});
+
+test("resumo local distingue zero, ausência, desconexão e revogação", async ({ page }) => {
+  await mockRooms(page);
+  let state = "ok";
+  let snapshot = { at: "2026-10-24T11:12:00.000002Z", films: 0 };
+  await page.route("**/api/rooms/local/read", (route) => route.fulfill({ json: {
+    status: state,
+    summary: state === "ok" ? {
+      room: "watch", generated_at: snapshot.at, timezone: "UTC", now_total: 0,
+      year: { year: 2026, measures: [
+        { key: "films", value: snapshot.films, unit: "count", quality: "measured", source: "diary" },
+        { key: "measured_minutes", value: null, unit: "minutes", quality: "unknown", source: "diary" },
+      ] },
+    } : null,
+  } }));
+  await page.goto("/salas");
+  await page.getByText("Conectar resumo de outra sala", { exact: true }).click();
+  await page.getByLabel("Código do resumo").fill("watch:2026:exemplo");
+  const read = page.getByRole("button", { name: "Consultar resumo" });
+  await read.click();
+  await expect(page.getByText("Sem informação", { exact: true })).toBeVisible();
+  await expect(page.getByText("Filmes distintos")).toBeVisible();
+  snapshot = { at: "2026-10-24T11:12:00.000001Z", films: 23 };
+  await read.click();
+  await expect(page.getByText("A sala respondeu com um resumo mais antigo.")).toBeVisible();
+  await expect(page.getByText("23", { exact: true })).toHaveCount(0);
+  state = "closed";
+  await read.click();
+  await expect(page.getByText("A sala está indisponível no PC.")).toBeVisible();
+  await expect(page.getByText(/Última leitura disponível/)).toBeVisible();
+  state = "incompatible";
+  await read.click();
+  await expect(page.getByText("A sala enviou um resumo incompatível.")).toBeVisible();
+  await expect(page.getByText(/Última leitura disponível/)).toBeVisible();
+  state = "revoked";
+  await read.click();
+  await expect(page.getByText("A sala não autorizou esta leitura. O resumo anterior foi apagado.")).toBeVisible();
+  await expect(page.getByText(/Última leitura disponível/)).toHaveCount(0);
+});
+
 test("revisão: erro no detalhe da lista permite repetir e conserva o percentual em cache", async ({ page }) => {
   await mockRooms(page);
   const list = { id: 71, title: "Filmes de teste", domain: "filme", area_id: null, archived: false, revision: 1 };

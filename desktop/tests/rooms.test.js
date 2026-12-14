@@ -43,14 +43,30 @@ test("porta ocupada por servidor TCP estrangeiro impede migração e permanece a
   }
 });
 
-test("hub de desenvolvimento reutiliza o serviço saudável e preserva seu processo", async () => {
+test("hub reutiliza só a identidade esperada e preserva o processo que ocupa a porta", async () => {
   const { products } = require("../rooms");
-  const server = http.createServer((_req, res) => res.end(JSON.stringify({ status: "ok" })));
+  let identity = "social";
+  const server = http.createServer((_req, res) => {
+    res.setHeader("X-Room-Identity", identity);
+    res.end(JSON.stringify({ status: "ok" }));
+  });
+  let mobileIdentity = "foreign";
+  const mobile = http.createServer((_req, res) => {
+    res.writeHead(403, { "X-Room-Identity": mobileIdentity });
+    res.end();
+  });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve) => mobile.listen(0, "127.0.0.1", resolve));
   const previous = products.hub.ports;
-  products.hub.ports = [server.address().port];
+  products.hub.ports = [server.address().port, mobile.address().port];
   try {
     const service = new Backend("hub", { repoRoot: __dirname, resourcesPath: __dirname, isPackaged: false });
+    await assert.rejects(service.start(), { code: "PORT_BUSY" });
+    assert.equal(server.listening, true);
+    identity = "hub";
+    await assert.rejects(service.start(), { code: "PORT_BUSY" });
+    assert.equal(mobile.listening, true);
+    mobileIdentity = "hub";
     assert.equal(await service.start(), "reused");
     assert.equal(service.child, null);
     await service.stop();
@@ -60,6 +76,7 @@ test("hub de desenvolvimento reutiliza o serviço saudável e preserva seu proce
   } finally {
     products.hub.ports = previous;
     await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => mobile.close(resolve));
   }
 });
 

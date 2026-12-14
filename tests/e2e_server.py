@@ -58,8 +58,13 @@ def main() -> None:
         keyring.set_keyring(MemoryKeyring())
         instant = datetime(2026, 10, 26, 12, tzinfo=UTC)
         clock.now = instant.astimezone
-        port = int(os.environ.get("TOMORROW_PATH_E2E_PORT", "8793"))
-        config = Settings(port=port, app_db_path=directory / "test.db")
+        port = int(os.environ.get("TOMORROW_PATH_E2E_PORT", "18793"))
+        dist = os.environ.get("TOMORROW_PATH_E2E_FRONTEND_DIST")
+        config = Settings(
+            port=port,
+            app_db_path=directory / "test.db",
+            frontend_dist_path=Path(dist) if dist else ROOT / "frontend" / "dist",
+        )
         app = create_app(config)
         app.dependency_overrides[get_env_path] = lambda: None
 

@@ -535,6 +535,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/local/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Local Summary */
+        post: operations["read_local_summary_api_rooms_local_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{room}/summary": {
         parameters: {
             query?: never;
@@ -6472,6 +6489,61 @@ export interface components {
             /** Percent */
             percent: string | null;
         };
+        /** LocalSummary */
+        LocalSummary: {
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "watch" | "social" | "content";
+            /** Generated At */
+            generated_at: string;
+            /** Timezone */
+            timezone: string;
+            /** Now Total */
+            now_total: number;
+            year: components["schemas"]["LocalSummaryYear"];
+        };
+        /** LocalSummaryMeasure */
+        LocalSummaryMeasure: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: number | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "count" | "minutes";
+            /**
+             * Quality
+             * @enum {string}
+             */
+            quality: "measured" | "estimated" | "unknown";
+            /** Source */
+            source: string;
+        };
+        /** LocalSummaryRead */
+        LocalSummaryRead: {
+            /** Code */
+            code: string;
+        };
+        /** LocalSummaryResult */
+        LocalSummaryResult: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "closed" | "incompatible" | "revoked" | "mismatch";
+            summary?: components["schemas"]["LocalSummary"] | null;
+        };
+        /** LocalSummaryYear */
+        LocalSummaryYear: {
+            /** Year */
+            year: number;
+            /** Measures */
+            measures: components["schemas"]["LocalSummaryMeasure"][];
+        };
         /** ManualBalanceIn */
         ManualBalanceIn: {
             /** Account Id */
@@ -7941,11 +8013,8 @@ export interface components {
         };
         /** RoomDoorResponse */
         RoomDoorResponse: {
-            /**
-             * Room
-             * @enum {string}
-             */
-            room: "reading" | "gaming";
+            /** Room */
+            room: ("reading" | "gaming") | ("watch" | "social" | "content" | "finance");
             /** Url */
             url: string;
             /**
@@ -13195,6 +13264,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomDoorResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    read_local_summary_api_rooms_local_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalSummaryRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalSummaryResult"];
                 };
             };
             /** @description Bad Request */

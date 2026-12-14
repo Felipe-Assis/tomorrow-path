@@ -40,11 +40,16 @@ def test_probes_only_fixed_health_endpoints_without_credentials_or_redirects():
     assert [str(request.url) for request in requests] == [
         "http://127.0.0.1:8788/api/health",
         "http://127.0.0.1:8790/api/health",
+        "http://127.0.0.1:8791/api/health",
+        "http://127.0.0.1:8795/api/health",
+        "http://127.0.0.1:8793/api/health",
+        "http://127.0.0.1:8796/api/health",
     ]
-    assert [(door.room, door.url, door.state, door.checked_at) for door in doors] == [
+    assert [(door.room, door.url, door.state, door.checked_at) for door in doors[:2]] == [
         ("reading", "http://127.0.0.1:8788/", "open", NOW),
         ("gaming", "http://127.0.0.1:8790/", "open", NOW),
     ]
+    assert all(door.state == "closed" for door in doors[2:])
 
 
 @pytest.mark.parametrize("status", [204, 301, 302, 307, 404, 500, 503])
@@ -59,9 +64,9 @@ def test_non_200_closes_only_that_door_and_preserves_link(status):
         )
 
     doors = run_probe(handler)
-    assert [door.state for door in doors] == ["closed", "open"]
+    assert [door.state for door in doors[:2]] == ["closed", "open"]
     assert doors[0].url == "http://127.0.0.1:8788/"
-    assert len(requests) == 2
+    assert len(requests) == 6
 
 
 @pytest.mark.parametrize(
@@ -71,7 +76,7 @@ def test_transport_failure_is_closed_and_does_not_leak_exception(error, caplog):
     def handler(request):
         raise error("payload-sintetico-confidencial", request=request)
 
-    assert [door.state for door in run_probe(handler)] == ["closed", "closed"]
+    assert all(door.state == "closed" for door in run_probe(handler))
     assert "payload-sintetico-confidencial" not in caplog.text
 
 
@@ -94,9 +99,9 @@ def test_total_deadline_is_one_second_and_probes_run_concurrently(monkeypatch):
             cancelled.add(request.url.port)
 
     monkeypatch.setattr(probe_module().asyncio, "timeout", short_timeout)
-    assert [door.state for door in run_probe(handler)] == ["closed", "closed"]
-    assert deadlines == [1.0, 1.0]
-    assert started == cancelled == {8788, 8790}
+    assert all(door.state == "closed" for door in run_probe(handler))
+    assert deadlines == [1.0] * 6
+    assert started == cancelled == {8788, 8790, 8791, 8795, 8793, 8796}
 
 
 def test_health_body_is_not_read():
@@ -107,8 +112,38 @@ def test_health_body_is_not_read():
 
     assert all(
         door.state == "open"
-        for door in run_probe(lambda request: httpx.Response(200, stream=UnreadBody()))
+        for door in run_probe(
+            lambda request: (
+                httpx.Response(200, stream=UnreadBody())
+                if request.url.port in {8788, 8790}
+                else httpx.Response(404)
+            )
+        )[:2]
     )
+
+
+def test_new_rooms_only_open_on_matching_bounded_identity():
+    def handler(request):
+        if request.url.path == "/":
+            return httpx.Response(
+                200 if request.url.port == 8791 else 503,
+                headers={"content-type": "text/html"},
+            )
+        payload = {
+            8791: {"status": "ok", "room": "watch"},
+            8795: {"status": "ok", "room": "hub"},
+            8793: {"status": "ok", "room": "content", "padding": "x" * 1024},
+            8796: {"status": "ok", "room": "finance"},
+        }.get(request.url.port)
+        return httpx.Response(200, json=payload)
+
+    doors = run_probe(handler)
+    assert {door.room: door.state for door in doors[2:]} == {
+        "watch": "open",
+        "social": "closed",
+        "content": "closed",
+        "finance": "closed",
+    }
 
 
 def test_api_probes_without_mutating_database_or_forwarding_incoming_headers(tmp_path):
@@ -143,11 +178,18 @@ def test_api_probes_without_mutating_database_or_forwarding_incoming_headers(tmp
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-store"
         doors = response.json()
-        assert [door["state"] for door in doors] == ["open", "closed"]
-        assert [door["room"] for door in doors] == ["reading", "gaming"]
+        assert [door["state"] for door in doors] == ["open"] + ["closed"] * 5
+        assert [door["room"] for door in doors] == [
+            "reading",
+            "gaming",
+            "watch",
+            "social",
+            "content",
+            "finance",
+        ]
         assert all(set(door) == {"room", "url", "state", "checked_at"} for door in doors)
         assert all(datetime.fromisoformat(door["checked_at"]).tzinfo for door in doors)
-        assert len(calls) == 2
+        assert len(calls) == 6
 
 
 def test_production_client_ignores_environment_proxies(monkeypatch):

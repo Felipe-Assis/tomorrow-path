@@ -12,13 +12,20 @@ const dataDir = path.join(local, "TomorrowPath");
 const logDir = path.join(dataDir, "logs");
 const launcher = fs.readFileSync(path.join(__dirname, "managed-server.py"), "utf8").replace(/^\uFEFF/, "");
 
-function get(port, route, timeoutMs = 1500) {
+function get(port, route, timeoutMs = 1500, maxBytes = 65536) {
   return new Promise((resolve) => {
     const req = http.get({ host: "127.0.0.1", port, path: route, timeout: timeoutMs }, (res) => {
       let body = "";
-      res.on("data", (chunk) => (body += chunk));
+      let size = 0;
+      res.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > maxBytes) {
+          res.destroy();
+          resolve(null);
+        } else body += chunk;
+      });
       res.on("error", () => resolve(null));
-      res.on("end", () => resolve({ status: res.statusCode, body }));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body }));
     });
     req.on("timeout", () => req.destroy());
     req.on("error", () => resolve(null));
@@ -48,19 +55,27 @@ class Backend {
     const { python, cwd } = layout(this.product, this.options);
     const ports = products[this.product].ports;
     if (this.product === "hub" && !this.options.isPackaged) {
-      const health = await get(ports[0], "/api/health");
+      const health = await get(ports[0], "/api/health", 1500, 1024);
       try {
-        if (health?.status === 200 && JSON.parse(health.body).status === "ok") {
+        if (health?.status === 200 && health.headers["x-room-identity"] === "hub" &&
+            JSON.parse(health.body).status === "ok") {
+          for (const port of ports.slice(1)) {
+            const response = await get(port, "/api/health", 1500, 1024);
+            if ((response?.status !== 403 || response.headers["x-room-identity"] !== "hub") &&
+                await portInUse(port)) {
+              throw busyPort(port);
+            }
+          }
           this.ready = true;
           return "reused";
         }
-      } catch { /* A porta está ocupada por outro serviço. */ }
+      } catch (error) {
+        if (error.code === "PORT_BUSY") throw error;
+      }
     }
     for (const port of ports) {
       if (await portInUse(port)) {
-        const error = new Error("A porta " + port + " está em uso. Feche o serviço para iniciar pelo aplicativo.");
-        error.code = "PORT_BUSY";
-        throw error;
+        throw busyPort(port);
       }
     }
     if (!fs.existsSync(python)) throw new Error("Python ausente em " + python);
@@ -117,6 +132,12 @@ class Backend {
     try { await exited; } finally { clearTimeout(timer); this.stopping = false; }
     return true;
   }
+}
+
+function busyPort(port) {
+  const error = new Error("A porta " + port + " está em uso. Feche o serviço para iniciar pelo aplicativo.");
+  error.code = "PORT_BUSY";
+  return error;
 }
 
 module.exports = { Backend, PORTS, dataDir, logDir, get, portInUse };

@@ -9,6 +9,7 @@ import PageHeader from "../../components/PageHeader";
 import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
 import Lists from "./Lists";
+import PortasLocais from "./PortasLocais";
 import { nowLine, roomsHeadline, yearNumbers, type RoomView } from "./model";
 import "../Metas/Kit.css";
 import "./Salas.css";
@@ -176,6 +177,11 @@ export default function Salas() {
           </p>
         )}
         <p className="salas__notice" role="status">{retrying ? "Consultando as salas…" : ""}</p>
+      </section>
+      <section className="stage salas" aria-labelledby="outras-salas-t">
+        <h2 id="outras-salas-t">Outras salas</h2>
+        {onPc ? <PortasLocais doors={doors.data} loading={doors.isFetching} refresh={() => void doors.refetch()} />
+          : <p>Abra o TomorrowPath no PC para acessar Watch, Social, Content e Finance.</p>}
       </section>
       <Lists />
     </>

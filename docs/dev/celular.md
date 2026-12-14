@@ -41,7 +41,7 @@ Essas opções são configurações de processo, ainda sem campo em Ajustes.
 O `run.py` abre as duas portas no mesmo processo, sempre em `127.0.0.1`, inclusive com
 `--reload` pelo `run_dev.ps1`. `TOMORROW_PATH_MOBILE_PORT` muda a porta do Serve (padrão 8794);
 se mudar, ajuste também o destino do `tailscale serve`. Ela deve ser diferente da porta do PC.
-Não use 8793: é a porta padrão dos testes e2e.
+O Content Room usa 8793. Os testes e2e do TomorrowPath usam 18793 por padrão.
 
 A política é escolhida pela porta do socket do servidor, nunca por um cabeçalho. Todo pedido
 na 8794 exige Host `.ts.net` autorizado e identidade do dono, mesmo que o cliente envie Host

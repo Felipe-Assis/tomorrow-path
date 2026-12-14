@@ -44,7 +44,9 @@ def local_app(tmp_path):
 
 def test_health_spa_and_api_fallback(local_app):
     with TestClient(local_app, base_url="http://127.0.0.1:8792") as client:
-        assert client.get("/api/health").json() == {"status": "ok"}
+        health = client.get("/api/health")
+        assert health.json() == {"status": "ok"}
+        assert health.headers["x-room-identity"] == "hub"
         assert "TomorrowPath" in client.get("/futura/rota").text
         assert client.get("/asset.js").text == "// local"
         for path in ("/api", "/api/inexistente"):

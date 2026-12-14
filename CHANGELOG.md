@@ -1,5 +1,12 @@
 # Mudanças
 
+## Em desenvolvimento
+
+- **Salas:** o TomorrowPath identifica Watch, Social, Content e Finance quando estão abertos no PC. O atalho aparece quando a sala responde com a identidade esperada.
+- **Desktop:** a janela de desenvolvimento só reutiliza um servidor que se identifica como TomorrowPath. Se a porta estiver ocupada por outro serviço, esse processo permanece intacto.
+- **Atalhos locais:** em Salas, é possível ocultar e reordenar Watch, Social, Content e Finance. A ordem fica no navegador.
+- **Resumos autorizados:** o hub consulta totais anuais de Watch, Social e Content, com data, qualidade e opção de esquecer. A revogação na origem limpa a leitura na próxima consulta.
+
 ## 13/12/2026
 
 - **Extrato da conta Inter em CSV:** Mês › Importação reconhece o arquivo sem mapear colunas, confere o saldo linha a linha e mostra grupos com quantidade e soma antes de gravar. Você informa seu nome uma vez, para separar o Pix entre suas contas, e pode dizer o que cada contraparte é. As escolhas valem para os próximos arquivos.
