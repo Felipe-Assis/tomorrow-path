@@ -53,6 +53,36 @@ script iniciou. Se uma das três portas estiver ocupada, o script para com erro 
 que a ocupa. Ele também exige `.venv` e `frontend/node_modules`, e diz o comando que falta
 (`uv sync` ou `npm ci`).
 
+## Portátil Windows
+
+Para incluir uma sala no portátil, rode
+`python desktop/build_family.py --output <pasta-nova> --portable-room watch=<sha-completo>`.
+Repita `--portable-room` para incluir `social`, `content` ou `finance`. O build lê cada commit dos
+repositórios vizinhos e registra os pins em `portableRooms` no `release.json`. Essas salas ficam em
+`win-unpacked` e abrem pela bandeja ou com `TomorrowPath.exe --product=<id>`. O instalador seletivo
+oferece TomorrowPath, Reading e Gaming.
+
+A casca Electron sai do commit em `HEAD`, não do working tree: faça o commit de `desktop/` antes
+de gerar. Com `--portable-room`, o build para no início se o launcher do `HEAD` ainda não abre
+salas no portátil. O `release.json` guarda, por sala, o commit, o tamanho e um SHA-256 dos caminhos
+e do conteúdo dos arquivos; `desktop/tests/inspect-installer.py` recalcula esse valor e confere
+`app/run.py`, `python/python.exe` e `app/frontend/dist/index.html`. A primeira leitura de um payload
+recém-gravado pode levar minutos com o antivírus ativo; as seguintes levam segundos.
+
+O portátil com salas usa o perfil `%APPDATA%\tomorrowpath-desktop-portable` e a instalação usa
+`%APPDATA%\tomorrowpath-desktop`. Assim os dois ficam abertos ao mesmo tempo, cada um com a própria
+instância. Os dados dos produtos continuam em `%LOCALAPPDATA%\<Produto>`, iguais nas duas cascas.
+
+O smoke padrão abre só TomorrowPath, Reading e Gaming. Para o portátil com salas, rode da raiz:
+
+```powershell
+python desktop/tests/family-smoke.py "<release>/win-unpacked/TomorrowPath.exe" --temp-root X:/dev-tmp/tomorrow-path `
+  --products hub reading gaming watch social content finance --side-by-side watch
+```
+
+`--side-by-side` prova a convivência com a instalação sem instalar nada. As demais opções estão em
+[desktop/README.md](../../desktop/README.md#teste-de-fumaça).
+
 ## Configuração
 
 As configurações do app usam o prefixo `TOMORROW_PATH_` nas variáveis de ambiente.

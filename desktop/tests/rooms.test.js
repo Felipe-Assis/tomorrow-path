@@ -3,7 +3,7 @@ const test = require("node:test");
 const net = require("node:net");
 const http = require("node:http");
 const path = require("node:path");
-const { navigation, destination, installedProducts, layout, origin } = require("../rooms");
+const { navigation, destination, installedProducts, isPortableShell, layout, origin } = require("../rooms");
 const { Backend } = require("../backend");
 
 test("atalho aceita um único produto instalado e escolhe a primeira sala em instalação avulsa", () => {
@@ -37,7 +37,39 @@ test("novas salas entram no menu de desenvolvimento depois do preparo local", ()
     path.join(content.cwd, "run.py"), content.python,
   ]);
   assert.deepEqual(installedProducts(options, (file) => files.has(file)), ["watch"]);
-  assert.deepEqual(installedProducts({ ...options, isPackaged: true }, () => true), ["hub", "reading", "gaming"]);
+});
+
+test("o portátil abre só as salas novas que têm o próprio payload em resources", () => {
+  const options = { repoRoot: __dirname, resourcesPath: path.join(__dirname, "resources"), isPackaged: true };
+  const files = new Set(["hub", "reading", "gaming"].map((id) => path.join(layout(id, options).cwd, "run.py")));
+  const installed = () => installedProducts(options, (file) => files.has(file));
+  assert.deepEqual(installed(), ["hub", "reading", "gaming"]);
+
+  for (const id of ["watch", "social", "content", "finance"]) {
+    const { cwd, python } = layout(id, options);
+    assert.equal(cwd, path.join(options.resourcesPath, id, "app"));
+    assert.equal(python, path.join(options.resourcesPath, id, "python", "python.exe"));
+    files.add(path.join(cwd, "run.py"));
+    files.add(python);
+    files.add(path.join(cwd, "frontend", "dist", "index.html"));
+  }
+  files.delete(layout("social", options).python);
+  files.delete(path.join(layout("content", options).cwd, "frontend", "dist", "index.html"));
+  assert.deepEqual(installed(), ["hub", "reading", "gaming", "watch", "finance"]);
+  assert.equal(destination(["--product=finance"], installed()), "finance");
+  assert.throws(() => destination(["--product=content"], installed()));
+});
+
+test("só o portátil com marcador troca o perfil da casca, e o perfil de teste prevalece", () => {
+  const resourcesPath = path.join(__dirname, "resources");
+  const marker = path.join(resourcesPath, "portable-shell.txt");
+  const shell = { isPackaged: true, resourcesPath, userDataSwitch: false };
+  const portable = (options, files = [marker]) => isPortableShell(options, (file) => files.includes(file));
+  assert.equal(portable(shell), true);
+  // A instalação NSIS não traz o marcador e mantém o perfil padrão.
+  assert.equal(portable(shell, []), false);
+  assert.equal(portable({ ...shell, userDataSwitch: true }), false);
+  assert.equal(portable({ ...shell, isPackaged: false }), false);
 });
 
 test("uma instância avulsa autorizada pela identidade não vira processo da bandeja", async () => {
@@ -61,6 +93,8 @@ test("uma instância avulsa autorizada pela identidade não vira processo da ban
     room = "social";
     await assert.rejects(service.start(), { code: "PORT_BUSY" });
     hasInterface = true;
+    const portable = new Backend("social", { ...service.options, isPackaged: true });
+    await assert.rejects(portable.start(), { code: "PORT_BUSY" });
     assert.equal(await service.start(), "reused");
     assert.equal(service.child, null);
     await service.stop();

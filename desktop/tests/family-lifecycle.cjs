@@ -69,12 +69,53 @@ async function portConflict(exe, root, appArgs) {
   }
 }
 
+// Uma casca no perfil padrão faz o papel da instalação: nada é instalado no Windows.
+async function sideBySide(exe, root, room, installedExe) {
+  const { origin } = require("../rooms");
+  // O Electron resolve appData pelo perfil do Windows, que aqui segue o USERPROFILE sintético.
+  const appData = path.join(process.env.USERPROFILE, "AppData", "Roaming");
+  const standard = path.join(appData, require("../package.json").name);
+  assert(!fs.existsSync(standard + "-portable"), "Um teste com --user-data-dir usou o perfil do portátil.");
+  fs.mkdirSync(appData, { recursive: true });
+  // Outra casca sem marcador já usa o perfil padrão; a do próprio portátil precisa recebê-lo.
+  const installed = await _electron.launch({
+    executablePath: installedExe, cwd: root,
+    args: ["--product=hub", ...(installedExe === exe ? ["--user-data-dir=" + standard] : [])],
+  });
+  let portable;
+  try {
+    await (await installed.firstWindow()).waitForURL(origin("hub") + "/**");
+    assert.deepEqual(await installed.evaluate(({ app }) => [app.getPath("appData"), app.getPath("userData")]), [appData, standard]);
+    await installed.evaluate(({ dialog }) => {
+      dialog.showErrorBox = (_title, message) => { globalThis.forwarded = message; };
+    });
+    try {
+      portable = await _electron.launch({ executablePath: exe, args: ["--product=" + room], cwd: root });
+      await (await portable.firstWindow()).waitForURL(origin(room) + "/**");
+    } catch (error) {
+      const forwarded = await installed.evaluate(() => globalThis.forwarded);
+      throw new Error("O portátil não abriu a sala em instância própria." +
+        (forwarded ? " A outra casca recebeu o atalho e respondeu: " + forwarded : ""), { cause: error });
+    }
+    assert.equal(await portable.evaluate(({ app }) => app.getPath("userData")), standard + "-portable");
+    assert.equal(installed.windows().length, 1);
+    assert(await healthy(8792));
+  } finally {
+    await portable?.close();
+    await installed.close();
+  }
+  const port = Number(new URL(origin(room)).port);
+  await until(async () => !await healthy(port) && !await healthy(8792), "Os serviços não encerraram.");
+  console.log(room + ": o portátil abriu ao lado da casca no perfil padrão, com instância própria.");
+}
+
 async function main() {
   const [exe, product, ...appArgs] = process.argv.slice(2);
   assert.equal(process.env.TOMORROW_PATH_FRESH_PROFILE, "1");
   const root = fs.realpathSync(process.env.LOCALAPPDATA);
   assert.equal(fs.readFileSync(path.join(root, "lifecycle-fixture"), "utf8"), "synthetic");
   if (product === "conflict") return portConflict(exe, root, appArgs);
+  if (product === "side-by-side") return sideBySide(exe, root, ...appArgs);
   const profile = path.join(root, product + "-chromium");
   fs.mkdirSync(profile, { recursive: true });
   if (product === "gaming") fs.writeFileSync(path.join(profile, "gaming-background.json"), "true");

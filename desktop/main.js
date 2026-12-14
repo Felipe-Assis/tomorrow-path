@@ -3,7 +3,7 @@ const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeI
 const fs = require("node:fs");
 const path = require("node:path");
 const { Backend, PORTS, get, portInUse } = require("./backend");
-const { products, destination, installedProducts, origin, navigation, createFolderChooser, isLocalFolder } = require("./rooms");
+const { products, destination, installedProducts, isPortableShell, origin, navigation, createFolderChooser, isLocalFolder } = require("./rooms");
 const { prepareRoomData } = require("./room-data");
 const { startNotifier } = require("./notifications");
 const { createCaptureHost, isAppPage } = require("./capture-core");
@@ -12,6 +12,17 @@ const { appUrl } = require("./reminders-core");
 const APP_URL = origin("hub");
 const CAPTURE_SHORTCUT = "Control+Alt+T";
 const repoRoot = path.resolve(__dirname, "..");
+// A trava de instância única segue o userData; troque-o antes de pedi-la.
+const portable = isPortableShell({
+  isPackaged: app.isPackaged, resourcesPath: process.resourcesPath,
+  userDataSwitch: app.commandLine.hasSwitch("user-data-dir"),
+});
+if (portable) {
+  // Consulte appData só aqui: um perfil de teste com --user-data-dir pode não ter essa pasta.
+  const shellProfile = path.join(app.getPath("appData"), "tomorrowpath-desktop-portable");
+  fs.mkdirSync(shellProfile, { recursive: true });
+  app.setPath("userData", shellProfile);
+}
 const options = {
   isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, repoRoot,
   prepare: (id, python) => prepareRoomData(id, windows.get(id) || null, { python }),
@@ -328,7 +339,8 @@ if (!app.requestSingleInstanceLock()) {
       const trayIcon = hasHub ? path.join(__dirname, "icons", "tray.png") :
         path.join(app.isPackaged ? process.resourcesPath : __dirname, "icons", id + ".ico");
       tray = new Tray(nativeImage.createFromPath(trayIcon));
-      tray.setToolTip(hasHub ? products.hub.name : installed.map((room) => products[room].name).join(" e "));
+      tray.setToolTip((hasHub ? products.hub.name : installed.map((room) => products[room].name).join(" e ")) +
+        (portable ? " (portátil)" : ""));
       refreshTray();
       tray.on("click", () => void openProduct(lastProduct));
       await openProduct(id);

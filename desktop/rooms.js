@@ -26,10 +26,18 @@ function layout(product, { isPackaged, resourcesPath, repoRoot }) {
   return { python: path.join(cwd, ".venv", "Scripts", "python.exe"), cwd };
 }
 
+// O build grava este arquivo só no portátil que leva salas; o instalador nunca o recebe.
+const PORTABLE_MARKER = "portable-shell.txt";
+
+// Com o marcador, a casca usa perfil e instância próprios e convive com a instalação.
+// Os dados de cada produto continuam em %LOCALAPPDATA%; --user-data-dir tem precedência.
+function isPortableShell({ isPackaged, resourcesPath, userDataSwitch }, exists = existsSync) {
+  return Boolean(isPackaged) && !userDataSwitch && exists(path.join(resourcesPath, PORTABLE_MARKER));
+}
+
 function installedProducts(options, exists = existsSync) {
   return Object.keys(products).filter((id) => {
     const { standalone } = products[id];
-    if (standalone && options.isPackaged) return false;
     const { cwd, python } = layout(id, options);
     return exists(path.join(cwd, "run.py")) && (!standalone ||
       (exists(python) && exists(path.join(cwd, "frontend", "dist", "index.html"))));
@@ -95,4 +103,4 @@ async function isLocalFolder(folder) {
     (error) => resolve(!error)));
 }
 
-module.exports = { products, destination, layout, installedProducts, origin, navigation, createFolderChooser, isLocalFolder };
+module.exports = { products, destination, layout, installedProducts, isPortableShell, origin, navigation, createFolderChooser, isLocalFolder };

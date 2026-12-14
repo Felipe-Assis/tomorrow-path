@@ -1,4 +1,4 @@
-"""Assemble three pinned Windows products, the selective installer and the portable directory."""
+"""Assemble the selective Windows installer and the portable directory."""
 
 import argparse
 import hashlib
@@ -16,7 +16,14 @@ ROOT = DESKTOP.parent
 TMP = Path("X:/dev-tmp/tomorrow-path")
 NPM = "npm.cmd"
 UV = shutil.which("uv")
-PRODUCTS = ("hub", "reading", "gaming")
+INSTALLER_PRODUCTS = ("hub", "reading", "gaming")
+PORTABLE_ROOMS = ("watch", "social", "content", "finance")
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+# rooms.js lists a room only when these exist; a payload without one vanishes from the tray.
+ROOM_ENTRY_FILES = ("app/run.py", "python/python.exe", "app/frontend/dist/index.html")
+# Written only beside portable rooms. rooms.js reads it to give that shell its own profile,
+# so it can run next to an installed TomorrowPath.
+PORTABLE_MARKER = "portable-shell.txt"
 
 
 def run(*args, cwd, capture=False):
@@ -28,12 +35,16 @@ def run(*args, cwd, capture=False):
 
 
 def archive(repo, revision, dest, paths):
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+    if not COMMIT_SHA.fullmatch(revision):
         raise ValueError(f"Expected a full commit SHA for {repo}: {revision}")
     try:
-        run("git", "cat-file", "-e", revision + "^{commit}", cwd=repo)
+        commit = run("git", "rev-parse", "--verify", revision + "^{commit}", cwd=repo, capture=True)
     except (FileNotFoundError, subprocess.CalledProcessError) as error:
         raise RuntimeError(f"Missing checkout or commit: {repo} @ {revision}") from error
+    if commit != revision:
+        raise ValueError(
+            f"Expected the exact commit SHA for {repo}: {revision} (resolved to {commit})"
+        )
     dest.mkdir()
     zipped = dest / "source.zip"
     run("git", "archive", "--format=zip", f"--output={zipped}", revision, "--", *paths, cwd=repo)
@@ -64,7 +75,9 @@ def python_home(stage, supplied):
 
 
 def make_product(product, repo, revision, source, target, home):
-    paths = ["run.py", "app", "core", "frontend", "pyproject.toml"]
+    paths = ["run.py", "app", "frontend", "pyproject.toml"]
+    if product in INSTALLER_PRODUCTS:
+        paths.append("core")
     if product != "reading":
         paths.append("uv.lock")
     else:
@@ -140,11 +153,55 @@ def make_product(product, repo, revision, source, target, home):
     return {"commit": revision, "python": version, "dependencies": deps.splitlines()}
 
 
+def portable_room_pins(entries):
+    pins = {}
+    for entry in entries:
+        room, _, revision = entry.partition("=")
+        if room not in PORTABLE_ROOMS or not COMMIT_SHA.fullmatch(revision):
+            raise ValueError(
+                f"Use --portable-room ID=COMMIT with {', '.join(PORTABLE_ROOMS)} and a full SHA"
+            )
+        if room in pins:
+            raise ValueError(f"Choose only one commit for {room}")
+        pins[room] = revision
+    return {room: pins[room] for room in PORTABLE_ROOMS if room in pins}
+
+
+def room_payload_identity(directory):
+    """Size and SHA-256 of a room payload, from its sorted relative paths and file contents."""
+    missing = [name for name in ROOM_ENTRY_FILES if not (directory / name).is_file()]
+    if missing:
+        raise RuntimeError(f"Incomplete room payload {directory.name}: missing {missing}")
+    files = {
+        file.relative_to(directory).as_posix(): file
+        for file in directory.rglob("*")
+        if file.is_file()
+    }
+    digest = hashlib.sha256()
+    size = 0
+    for name in sorted(files):
+        # Read in blocks: the build also runs on Python 3.10, which has no hashlib.file_digest.
+        content = hashlib.sha256()
+        with files[name].open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                content.update(block)
+                size += len(block)
+        digest.update(name.encode() + b"\0" + content.digest())
+    return {"installedBytes": size, "sha256": digest.hexdigest()}
+
+
 def package(stage, args):
     revision = run("git", "rev-parse", "HEAD", cwd=ROOT, capture=True)
     snapshot = stage / "source"
     archive(ROOT, revision, snapshot, ["desktop"])
     shell = snapshot / "desktop"
+    # The shell comes from HEAD, not from the working tree that runs this script.
+    if args.portable_rooms and PORTABLE_MARKER not in (shell / "rooms.js").read_text(
+        encoding="utf-8"
+    ):
+        raise RuntimeError(
+            f"Commit desktop/ first: the launcher at {revision[:7]} does not open portable rooms"
+        )
     config = json.loads((shell / "package.json").read_text(encoding="utf-8"))
     version = config["version"]
     release = args.output or Path(f"X:/releases/TomorrowPath/{version}-{revision[:7]}")
@@ -174,7 +231,7 @@ def package(stage, args):
         "electronBuilder": builder_version,
         "products": {},
     }
-    for product in PRODUCTS:
+    for product in INSTALLER_PRODUCTS:
         repo = (
             ROOT
             if product == "hub"
@@ -193,6 +250,15 @@ def package(stage, args):
         details.update(installedBytes=size, payloadBytes=payload.stat().st_size)
         manifest["products"][product] = details
 
+    if args.portable_rooms:
+        manifest["portableRooms"] = {}
+        for product, sha in args.portable_rooms.items():
+            target = stage / product
+            repo = ROOT.parent / f"{product}-room"
+            details = make_product(product, repo, sha, stage / f"{product}-source", target, home)
+            details.update(room_payload_identity(target))
+            manifest["portableRooms"][product] = details
+
     output = stage / "output"
     builder = DESKTOP / "node_modules/.bin/electron-builder.cmd"
     run(
@@ -210,12 +276,17 @@ def package(stage, args):
         file.stat().st_size for file in unpacked.rglob("*") if file.is_file()
     )
     portable = unpacked / "resources"
-    for product in PRODUCTS:
+    for product in (*INSTALLER_PRODUCTS, *args.portable_rooms):
         source = stage / product
         dest = portable if product == "hub" else portable / product
         dest.mkdir(exist_ok=True)
         for subtree in source.iterdir():
             subtree.rename(dest / subtree.name)
+    if args.portable_rooms:
+        (portable / PORTABLE_MARKER).write_text(
+            "Este portátil leva salas e usa o perfil tomorrowpath-desktop-portable.\n",
+            encoding="utf-8",
+        )
     setup = output / f"TomorrowPath Setup {version}.exe"
     digest = hashlib.sha256()
     with setup.open("rb") as stream:
@@ -245,7 +316,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for argument in ("reading-repo", "gaming-repo", "output", "python-home"):
         parser.add_argument("--" + argument, type=Path)
+    parser.add_argument(
+        "--portable-room",
+        metavar="ID=COMMIT",
+        action="append",
+        default=[],
+        help=f"add a pinned room to win-unpacked ({', '.join(PORTABLE_ROOMS)})",
+    )
     options = parser.parse_args()
+    try:
+        options.portable_rooms = portable_room_pins(options.portable_room)
+    except ValueError as error:
+        parser.error(str(error))
     TMP.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=TMP, prefix="family-build-") as work:
         package(Path(work), options)

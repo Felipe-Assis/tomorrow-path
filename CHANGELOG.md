@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento
 
+- **Portátil Windows** agora pode incluir Watch, Social, Content e Finance. A versão de cada sala escolhida fica registrada no manifesto da distribuição, com um SHA-256 do conteúdo. Esse portátil abre ao lado do TomorrowPath instalado: tem ícone próprio na bandeja e guarda janelas e preferências em um perfil separado, sem mudar os dados das salas.
 - **Bandeja de desenvolvimento:** Watch, Social, Content e Finance aparecem quando o checkout vizinho tem as dependências do Python e a tela compilada. A bandeja pode iniciar uma sala pelo perfil próprio ou abrir uma instância local já identificada.
 - **Carregamento:** as telas financeiras dedicadas já abrem sob demanda. Na comparação entre builds, o JavaScript carregado de início caiu de 1.228.272 para 1.071.388 bytes. A redução em gzip foi de 9,6%.
 - **Salas:** o TomorrowPath identifica Watch, Social, Content e Finance quando estão abertos no PC. O atalho aparece quando a sala responde com a identidade esperada.
