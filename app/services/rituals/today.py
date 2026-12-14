@@ -13,7 +13,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from app.db import write_tx
 from app.models.sleep import TodayOut
 from app.services.money.free import FreeToday, free_today
-from app.services.money.invoices import get_invoice
+from app.services.money.invoices import closed_unpaid_invoices_on
 from app.services.time import calendar
 from app.services.time.calendar import CalendarIssue, CalendarReader
 from app.services.time.habits import list_habits
@@ -153,31 +153,6 @@ def task_rows(con: sqlite3.Connection, where: str, values: Sequence[object]) -> 
     return [TodayTask.model_validate(dict(row)) for row in rows]
 
 
-def _invoices(con: sqlite3.Connection, day: date) -> list[TodayInvoice]:
-    # Fecha hoje, ou já fechou e ainda não venceu (dados-do-dia, D7).
-    rows = con.execute(
-        "SELECT i.id, a.name FROM invoice i JOIN account a ON a.id = i.account_id"
-        " WHERE i.closes_on <= ? AND i.due_on >= ? ORDER BY i.due_on, i.id",
-        (day.isoformat(), day.isoformat()),
-    ).fetchall()
-    result = []
-    for row in rows:
-        invoice = get_invoice(con, row["id"])
-        if invoice.payment_status == "paga":
-            continue
-        result.append(
-            TodayInvoice(
-                id=invoice.id,
-                account_name=row["name"],
-                closes_on=invoice.closes_on,
-                due_on=invoice.due_on,
-                total_cents=invoice.items_total_cents,
-                payment_status=invoice.payment_status,
-            )
-        )
-    return result
-
-
 def previous_open(con: sqlite3.Connection, day: date) -> date | None:
     row = con.execute("SELECT last_on, previous_on FROM day_visit WHERE id=1").fetchone()
     if row is None:
@@ -226,7 +201,7 @@ def today_view(
             (day.isoformat(),),
         ),
         carried=task_rows(con, "t.planned_on<? AND t.state='aberta'", (day.isoformat(),)),
-        invoices=_invoices(con, day),
+        invoices=[TodayInvoice(**fact) for fact in closed_unpaid_invoices_on(con, day)],
         previous_open_on=previous_open(con, day),
         close_state=close_row["state"] if close_row else None,
         habits=[

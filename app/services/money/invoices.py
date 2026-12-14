@@ -4,6 +4,7 @@ import calendar
 import sqlite3
 from collections.abc import Iterator
 from datetime import date
+from typing import Literal, TypedDict
 
 from app.errors import api_error
 from app.models.money import TransactionOut
@@ -127,6 +128,40 @@ def list_invoices(con: sqlite3.Connection, limit: int, offset: int) -> list[Invo
             "SELECT id FROM invoice ORDER BY competence_month, id LIMIT ? OFFSET ?", (limit, offset)
         )
     ]
+
+
+class ClosedInvoiceFact(TypedDict):
+    id: int
+    account_name: str
+    closes_on: date
+    due_on: date
+    total_cents: int
+    payment_status: Literal["desconhecido", "em_aberto", "parcial"]
+
+
+def closed_unpaid_invoices_on(con: sqlite3.Connection, day: date) -> list[ClosedInvoiceFact]:
+    """Faturas do fechamento ao vencimento, com a situação de pagamento atual."""
+    rows = con.execute(
+        "SELECT i.id, a.name FROM invoice i JOIN account a ON a.id = i.account_id"
+        " WHERE i.closes_on <= ? AND i.due_on >= ? ORDER BY i.due_on, i.id",
+        (day.isoformat(), day.isoformat()),
+    ).fetchall()
+    result: list[ClosedInvoiceFact] = []
+    for row in rows:
+        invoice = get_invoice(con, row["id"])
+        if invoice.payment_status == "paga":
+            continue
+        result.append(
+            {
+                "id": invoice.id,
+                "account_name": row["name"],
+                "closes_on": invoice.closes_on,
+                "due_on": invoice.due_on,
+                "total_cents": invoice.items_total_cents,
+                "payment_status": invoice.payment_status,
+            }
+        )
+    return result
 
 
 def due_brl_invoices_on(

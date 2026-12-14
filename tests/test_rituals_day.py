@@ -8,9 +8,10 @@ import pytest
 from app.db import _MIGRATIONS, get_conn, init_db
 from app.routers.rituals_day import Agenda, AgendaEvent, get_agenda
 from app.routers.time_habits import get_today
-from tests.test_money_api import HEADERS
+from tests.test_money_api import CARTAO, CORRENTE, HEADERS, post
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
+from tests.test_money_links_followups import tx
 
 client = money_client
 db_path = money_db_path
@@ -128,6 +129,50 @@ def test_invoice_outside_its_days_is_not_shown(client):
     [invoice] = client.get("/api/rituals/today").json()["invoices"]
     assert invoice["due_on"] == "2026-11-01"
     client.app.dependency_overrides[get_today] = lambda: date(2026, 11, 2)
+    assert client.get("/api/rituals/today").json()["invoices"] == []
+
+
+def test_today_shows_item_total_on_due_day_until_invoice_is_paid(client):
+    checking = post(client, "/api/money/accounts", CORRENTE)
+    card = post(client, "/api/money/accounts", CARTAO)
+    invoice = post(
+        client,
+        "/api/money/invoices",
+        {
+            "account_id": card["id"],
+            "competence_month": "2026-10",
+            "informed_total_cents": 1500,
+        },
+    )
+    tx(client, -1000, account_id=card["id"], invoice_id=invoice["id"])
+    client.app.dependency_overrides[get_today] = lambda: date(2026, 11, 1)
+
+    assert client.get("/api/rituals/today").json()["invoices"] == [
+        {
+            "id": invoice["id"],
+            "account_name": card["name"],
+            "closes_on": "2026-10-24",
+            "due_on": "2026-11-01",
+            "total_cents": 1000,
+            "payment_status": "em_aberto",
+        }
+    ]
+
+    payment = tx(client, -1500, account_id=checking["id"])
+    post(
+        client,
+        "/api/money/transfers",
+        {
+            "from_account_id": checking["id"],
+            "to_account_id": card["id"],
+            "amount_cents": 1500,
+            "kind": "pagamento_fatura",
+            "invoice_id": invoice["id"],
+            "out_transaction_id": payment["id"],
+            "leg_revisions": {str(payment["id"]): payment["revision"]},
+        },
+    )
+
     assert client.get("/api/rituals/today").json()["invoices"] == []
 
 
