@@ -71,6 +71,46 @@ async function audit(page: Page, label: string, mobile: boolean) {
   expect(small, `${label}: alvo menor que 44 × 44`).toEqual([]);
 }
 
+test("Hoje mostra só os atalhos fixados e consulta as portas sob demanda", async ({ page }, info) => {
+  await mockDay(page, APPENDIX, "08:40");
+  let doorReads = 0;
+  await page.route("**/api/rooms", route => {
+    doorReads++;
+    return route.fulfill({ json: [
+      { room: "finance", url: "http://127.0.0.1:8796/", state: "open" },
+      { room: "watch", url: "http://127.0.0.1:8791/", state: "closed" },
+    ] });
+  });
+  await page.goto("/hoje");
+  const shortcuts = page.getByRole("region", { name: "Salas fixadas" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hoje sobram 3 h 18.");
+  await expect(shortcuts).toHaveCount(0);
+  expect(doorReads).toBe(0);
+
+  await page.goto("/salas");
+  await page.getByText("Personalizar atalhos", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Fixar Watch Room em Hoje" }).check();
+  await page.getByRole("button", { name: "Descer Watch Room" }).click();
+  await page.getByRole("button", { name: "Subir Finance Room" }).click();
+  await page.getByRole("button", { name: "Subir Finance Room" }).click();
+  await page.getByRole("checkbox", { name: "Fixar Finance Room em Hoje" }).check();
+  await page.goto("/hoje");
+  await expect(shortcuts.getByRole("link").first()).toHaveAttribute("href", "http://127.0.0.1:8796/");
+  await expect(shortcuts.getByRole("link").first()).toContainText("Abrir");
+  await expect(shortcuts.getByRole("link", { name: /Watch Room/ })).toHaveAttribute("href", "/salas");
+  await expect(shortcuts.getByRole("link", { name: /Watch Room/ })).toContainText("Fechada");
+  await expect(shortcuts.getByRole("link")).toHaveCount(2);
+  await expect(shortcuts).not.toContainText("R$");
+  await audit(page, "salas-fixadas", info.project.name === "celular");
+
+  await page.goto("/salas");
+  await page.getByText("Personalizar atalhos", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Mostrar Finance Room" }).uncheck();
+  await page.getByRole("checkbox", { name: "Mostrar Watch Room" }).uncheck();
+  await page.goto("/hoje");
+  await expect(shortcuts).toHaveCount(0);
+});
+
 test("sair da volta sem decidir preserva as tarefas", async ({ page }) => {
   const carried = [task(8, "Marcar dentista", 15, { planned_on: "2026-10-19" })];
   await mockDay(page, { ...APPENDIX, carried, previous_open_on: "2026-10-18" }, "08:40");

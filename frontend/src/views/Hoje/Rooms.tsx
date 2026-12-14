@@ -8,7 +8,9 @@ import { postJson } from "../../api/client";
 import type { components } from "../../api/types";
 import ActionLink from "../../components/ActionLink";
 import { goalKeys, useGoals, usePaces } from "../Metas/api";
+import { GoalIcon } from "../Metas/icons";
 import { amountText, status } from "../Metas/model";
+import { catalog, getPreferences, isOnPc, useRoomDoors } from "../Salas/atalhos";
 import Glyph from "./Glyph";
 import { goalMarks, roomCard } from "./model";
 
@@ -18,6 +20,43 @@ const ROOMS = [
   { room: "reading", name: "Reading Room", data: "reading-room" },
   { room: "gaming", name: "Gaming Room", data: "gaming-room" },
 ] as const;
+
+export function PinnedRooms() {
+  const { order, hidden, pinned } = getPreferences();
+  const chosen = order.filter(id => pinned.includes(id) && !hidden.includes(id));
+  const onPc = isOnPc();
+  const doors = useRoomDoors(onPc && chosen.length > 0);
+  if (!chosen.length || !onPc) return null;
+  return (
+    <section className="support__block" aria-labelledby="h-salas-fixadas">
+      <h2 id="h-salas-fixadas">Salas fixadas</h2>
+      <ul className="hoje-rooms">
+        {chosen.map(id => {
+          const [name] = catalog[id];
+          const door = doors.isError ? undefined : doors.data?.find(entry => entry.room === id);
+          return (
+            <li key={id}>
+              {door?.state === "open" ? (
+                <a className="hoje-media" href={door.url} target="_blank" rel="noopener noreferrer">
+                  <span className="hoje-media__title">{name}</span>
+                  <span className="hoje-media__meta">Abrir <GoalIcon name="externo" /></span>
+                  <span className="visually-hidden"> (abre em outra janela)</span>
+                </a>
+              ) : (
+                <Link className="hoje-media" to="/salas">
+                  <span className="hoje-media__title">{name}</span>
+                  <span className="hoje-media__meta">
+                    {doors.isPending ? "Verificando…" : door?.state === "closed" ? "Fechada · ver como abrir" : "Ver em Salas"}
+                  </span>
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 export function Rooms() {
   const queryClient = useQueryClient();

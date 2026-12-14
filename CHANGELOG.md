@@ -6,7 +6,7 @@
 - **Carregamento:** as telas financeiras dedicadas já abrem sob demanda. Na comparação entre builds, o JavaScript carregado de início caiu de 1.228.272 para 1.071.388 bytes. A redução em gzip foi de 9,6%.
 - **Salas:** o TomorrowPath identifica Watch, Social, Content e Finance quando estão abertos no PC. O atalho aparece quando a sala responde com a identidade esperada.
 - **Desktop:** a janela de desenvolvimento só reutiliza um servidor que se identifica como TomorrowPath. Se a porta estiver ocupada por outro serviço, esse processo permanece intacto.
-- **Atalhos locais:** em Salas, é possível ocultar e reordenar Watch, Social, Content e Finance. A ordem fica no navegador.
+- **Atalhos locais:** em Salas, é possível ocultar, reordenar e fixar Watch, Social, Content e Finance em Hoje. As preferências ficam no navegador.
 - **Resumos autorizados:** o hub consulta totais anuais de Watch, Social e Content, com data, qualidade e opção de esquecer. A revogação na origem limpa a leitura na próxima consulta.
 
 ## 13/12/2026

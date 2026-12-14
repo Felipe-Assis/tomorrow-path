@@ -112,10 +112,17 @@ O orquestrador aceitou os modelos solicitados no levantamento. A interface não 
 
 ## Execução local
 
-- [x] **Portas e identidade.** Social em 8795 e Finance em 8796. O hub oferece as portas de salas identificadas e preserva o contrato atual do Reading e Gaming. O instalador Windows ainda tem atalhos próprios apenas para hub, Reading e Gaming.
+- [x] **Portas e identidade.** Social em 8795 e Finance em 8796. O hub oferece as portas de salas identificadas e preserva o contrato atual do Reading e Gaming. A bandeja de desenvolvimento também abre os checkouts preparados, com prova do Watch no Electron. O instalador Windows ainda tem atalhos próprios apenas para hub, Reading e Gaming.
 - [x] **Leitura autorizada.** Watch, Social e Content passaram pela prévia, autorização, leitura e revogação com três servidores reais em loopback, cada um com base sintética. A interface diferencia zero, valor ausente e última leitura válida. A resposta de outro perfil elimina os dados exibidos.
-- [x] **Atalhos por navegador.** Ocultar, reordenar e restaurar as salas novas persistem em Salas. A mesma configuração em outros navegadores e na tela Hoje é trabalho separado.
-- [x] **Primeiro piloto Finance.** A interface independente usa apenas demonstração sintética. Os exemplos comparados incluem contas, saldo, lançamentos, estorno e o limite de valor inteiro. Ainda faltam persistência, carteira, importadores e ensaio de migração.
-- [x] **Content C1.** O percurso de pauta, roteiro, ensaio e revisão por versão avançou. A restauração do original em conjunto com a base continua no CR-905.
+- [x] **Atalhos por navegador.** Ocultar, reordenar e restaurar as salas novas persistem em Salas. Os atalhos também podem ser fixados em Hoje. O cartão do Finance abre a sala identificada sem consultar montantes. As preferências pertencem ao navegador.
+- [x] **Primeiro piloto Finance.** A interface independente usa apenas demonstração sintética. Os exemplos comparados incluem contas, saldo, lançamentos, estorno e o limite de valor inteiro. Ainda faltam persistência, carteira e importadores no aplicativo.
+- [x] **Primeiro ensaio Finance.** A CLI usa uma base sintética para conferir repetição, rollback, estornos, moedas, IDs e totais por dia. Os testes não usam a base instalada do TomorrowPath.
+- [x] **Content C1.** O percurso de pauta, roteiro, ensaio e revisão por versão avançou. A cópia restaurada manteve a identidade esperada da mídia no CR-903. O CR-905 ainda pede verificação de ampliação nas demais telas.
 
-Verificação do hub neste lote: 205 testes de backend, 101 no navegador, 9 saltados por configuração de projeto. Os checklists das salas são a fonte de cada requisito verificado.
+A verificação do hub incluiu 205 testes de backend, 101 no navegador com 9 saltados por configuração de projeto, e 94 no lote de Hoje e Salas. A simulação de P10 Ivo usou capturas reais em 1440 e 390 px e ficou a cargo de Claude Sonnet 5.5 Medium, confirmado pelo Orca. Ela levou aos rótulos de abertura e sala fechada. O cenário simulado mede clareza visual e não substitui o teste de interação. Os checklists das salas são a fonte de cada requisito verificado.
+
+### Medição de dependências no volume X
+
+Um ensaio Windows com Node 22.21.1, npm 10.9.4 e pnpm 10.23.0 instalou duas cópias do manifesto do Watch. O npm usou o mesmo cache e cada árvore teve 149,60 MiB de tamanho lógico. O pnpm importou o lockfile e usou instalações separadas com hardlinks para o mesmo store. As árvores e o store juntos somaram 125,62 MiB de conteúdo único, identificado pelo dispositivo e pelo ID de arquivo. A segunda instalação levou cerca de 1,5 s no pnpm, contra 12,4 s no npm. Cada condição teve uma execução. O tempo de importação do lockfile ficou fora da comparação de instalação. As plataformas, a resolução de dependências e os caminhos de build ainda precisam de uma rodada equivalente antes de mudar os projetos.
+
+O build do hub carregou de início 1.071.388 bytes de JavaScript após mover a abertura das telas financeiras para imports sob demanda, diante de 1.228.272 bytes no build correspondente anterior. Somando o gzip dos arquivos de início, 315.066 contra 348.451 bytes. A medição cobre a carga inicial do navegador.

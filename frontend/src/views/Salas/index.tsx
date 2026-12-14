@@ -1,8 +1,8 @@
 // Salas (WP 3.7; draft salas.html; N1 §3.10; V§6 6.4). Pergunta: o que estou lendo e jogando? As duas
 // portas são o próximo passo e não há botão primário (06 decisão 19). O resumo vem do cache da 3.5:
 // abrir a tela pede uma consulta com os intervalos de 04 §3.5, e "Tentar de novo" força a consulta.
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { postJson, putJson, request } from "../../api/client";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { postJson, putJson } from "../../api/client";
 import type { components } from "../../api/types";
 import Button from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
@@ -10,11 +10,11 @@ import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
 import Lists from "./Lists";
 import PortasLocais from "./PortasLocais";
+import { isOnPc, useRoomDoors } from "./atalhos";
 import { nowLine, roomsHeadline, yearNumbers, type RoomView } from "./model";
 import "../Metas/Kit.css";
 import "./Salas.css";
 
-type RoomDoor = components["schemas"]["RoomDoorResponse"];
 type Summary = components["schemas"]["CachedSummary"];
 
 const ROOMS = [
@@ -28,12 +28,7 @@ const shortDate = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-d
 export default function Salas() {
   const client = useQueryClient();
   const year = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
-  const doors = useQuery({
-    queryKey: ["rooms", "doors"],
-    queryFn: () => request<RoomDoor[]>("/api/rooms"),
-    staleTime: 60_000,
-    retry: false,
-  });
+  const doors = useRoomDoors();
   // Abrir a tela pede o resumo; a API respeita 5 min de validade e 60 s por sala (04 §3.5).
   const summaries = useQueries({
     queries: ROOMS.map(({ room }) => ({
@@ -75,7 +70,7 @@ export default function Salas() {
   });
   const today = new Date();
   // No celular (pela Tailscale) 127.0.0.1 é o próprio celular: o link para a sala só vale no PC.
-  const onPc = typeof window === "undefined" || ["127.0.0.1", "localhost"].includes(window.location.hostname);
+  const onPc = isOnPc();
   const title = summaries.some((summary) => summary.isPending) ? "Salas" : roomsHeadline(views);
 
   return (

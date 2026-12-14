@@ -1,40 +1,11 @@
 import { useState } from "react";
-import type { components } from "../../api/types";
 import Button from "../../components/Button";
 import { GoalIcon } from "../Metas/icons";
 import ResumoLocal from "./ResumoLocal";
-
-const catalog = {
-  watch: ["Watch Room", "Filmes, séries e diário de exibição"],
-  social: ["Social Room", "Pessoas, agenda e retornos"],
-  content: ["Content Room", "Produção, montagem e campanhas"],
-  finance: ["Finance Room", "Contas, lançamentos e carteira"],
-} as const;
-type Id = keyof typeof catalog;
-type Door = components["schemas"]["RoomDoorResponse"];
-type Preferences = { order: Id[]; hidden: Id[] };
-const keys = Object.keys(catalog) as Id[];
-const initial = { order: keys, hidden: [] };
-const storageKey = "tomorrowpath:outros-atalhos:1";
-
-function getPreferences(): Preferences {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-    if (!data || typeof data !== "object") return initial;
-    const { order, hidden } = data as { order?: unknown; hidden?: unknown };
-    const ordered = new Set<Id>();
-    if (Array.isArray(order)) {
-      for (const id of order) if (keys.includes(id as Id)) ordered.add(id as Id);
-    }
-    for (const key of keys) ordered.add(key);
-    return { order: [...ordered], hidden: Array.isArray(hidden) ? keys.filter(key => hidden.includes(key)) : [] };
-  } catch {
-    return initial;
-  }
-}
+import { catalog, getPreferences, initial, keys, storageKey, type Preferences, type RoomDoor } from "./atalhos";
 
 export default function PortasLocais({ doors, loading, refresh }: {
-  doors?: Door[]; loading: boolean; refresh: () => void;
+  doors?: RoomDoor[]; loading: boolean; refresh: () => void;
 }) {
   const [prefs, setPrefs] = useState(getPreferences);
   const [notice, setNotice] = useState("");
@@ -63,7 +34,7 @@ export default function PortasLocais({ doors, loading, refresh }: {
     </Button>
     <details>
       <summary>Personalizar atalhos</summary>
-      <p>Escolha quais atalhos aparecem e em que ordem, neste navegador.</p>
+      <p>Escolha a ordem e quais atalhos aparecem em Salas e Hoje, neste navegador.</p>
       <ol>
         {prefs.order.map((id, i) => {
           const [name] = catalog[id];
@@ -72,7 +43,13 @@ export default function PortasLocais({ doors, loading, refresh }: {
               onChange={event => save({
                 ...prefs,
                 hidden: event.target.checked ? prefs.hidden.filter(key => key !== id) : [...prefs.hidden, id],
+                pinned: event.target.checked ? prefs.pinned : prefs.pinned.filter(key => key !== id),
               })} />Mostrar {name}</label>
+            <label><input type="checkbox" disabled={prefs.hidden.includes(id)} checked={prefs.pinned.includes(id)}
+              onChange={event => save({
+                ...prefs,
+                pinned: event.target.checked ? [...prefs.pinned, id] : prefs.pinned.filter(key => key !== id),
+              })} />Fixar {name} em Hoje</label>
             <Button variant="ghost" disabled={i === 0} aria-label={"Subir " + name} onClick={() => move(i, -1)}>Subir</Button>
             <Button variant="ghost" disabled={i === prefs.order.length - 1} aria-label={"Descer " + name}
               onClick={() => move(i, 1)}>Descer</Button>

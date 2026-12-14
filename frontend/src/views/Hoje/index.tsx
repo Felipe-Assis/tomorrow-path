@@ -12,7 +12,7 @@ import { formatMinutes, headline, hm, isVolta, nextStep, shortDate, subline, vol
 import { DateLabel, DayLine, Toast, WeatherChip } from "./parts";
 import { AgendaFoot, AnotarButton, Loading, StaleNote, eventBlocks, focusHeading, lineLabel, useNarrow } from "./shared";
 import { Habits, Money, Tasks } from "./Support";
-import { RoomGoals, Rooms } from "./Rooms";
+import { PinnedRooms, RoomGoals, Rooms } from "./Rooms";
 import Volta from "./Volta";
 import { GoogleFreshness } from "../Ajustes/Google";
 import { useFirstUse } from "../Comecar/api";
@@ -93,6 +93,7 @@ function Plan({ view, now, stale }: { view: TodayView; now: Date; stale: ReactNo
         <div className="hoje-support__col">
           <Money view={view} />
           <Rooms />
+          <PinnedRooms />
         </div>
       </div>
       <div className="hoje-toast-region" role="status">{notice && <Toast text={notice} onDone={() => setNotice("")} />}</div>
