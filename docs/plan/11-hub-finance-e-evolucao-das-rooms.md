@@ -1,12 +1,12 @@
 # Plano de evolução do TomorrowPath e das Rooms
 
-**Proposta para revisão · 14/12/2026.** O TomorrowPath fica responsável pela rotina e pelas metas pessoais. O Finance Room assume a gestão de dinheiro e carteira, com armazenamento próprio. Cada sala continua disponível individualmente. A integração oferece navegação e resumos autorizados.
+**Plano em execução · 14/12/2026.** O TomorrowPath fica responsável pela rotina e pelas metas pessoais. O plano leva a gestão de dinheiro e carteira ao Finance Room em etapas. Cada sala continua disponível individualmente. O andamento e as provas estão em [Execução local](#execução-local).
 
-## O que o código mostra hoje
+## Linha de base usada para o plano
 
-- O Finance Room tem um repositório local inicializado, sem commits e sem código rastreado. O ponto de partida de finanças é o TomorrowPath. A matriz abaixo é de migração de produto e dados, com as regras existentes como referência.
+- O Finance Room começou com um repositório local vazio. O ponto de partida de finanças é o TomorrowPath. A matriz abaixo é de migração de produto e dados, com as regras existentes como referência.
 - O desktop do TomorrowPath já usa uma casca Electron, inicia Reading e Gaming sob demanda e fixa suas revisões em `desktop/rooms.lock.json`. O consumidor do hub é v1 para essas duas salas. Watch, Social e Content já produzem e consomem resumos v2 por perfil/escopo e ano, com consentimento de sessão, e também trocam ideias por arquivo. São dois fluxos distintos. [Integração atual](../adr/07-resumo-das-salas.md) · [Instalador](../../desktop/README.md)
-- Social e TomorrowPath disputam `8792`. `8794` serve ao acesso móvel do hub. Content usa `8793`, também padrão de testes do TomorrowPath. O launcher também aceita uma resposta genérica de saúde em desenvolvimento. O hub precisa conferir a identidade da sala antes de reutilizar a porta. A matriz de execução conjunta cobre esses casos. Preservar `8788` para Reading, `8790` para Gaming e `8791` para Watch. Usar portas de teste atribuídas pelo sistema ou configuradas por execução.
+- Social e TomorrowPath disputavam `8792`. O Social passou a usar `8795`, e o e2e do TomorrowPath deixou livre a `8793` do Content. A porta `8794` serve ao acesso móvel do hub. A execução também passou a verificar a identidade da sala antes de reutilizar a porta.
 - Os lockfiles de Watch, Social e Content têm **123 pares de nome e versão em comum**. Cada um tem 123 pares e a união também tem 123. Isso aponta oportunidade no desenvolvimento e no CI. Os três checkouts observados estavam sem `node_modules`. O inventário mede o lockfile, sem estimar bytes, memória ou tempo de build.
 
 ## Brainstorming e decisões propostas
@@ -61,7 +61,7 @@ Em paralelo, executar os lotes locais de Watch, Social e Content. Conectores rea
 
 ## Lotes de evolução por Room
 
-A referência é a 0.2.0 publicada. Os checklists continuam como registro de aceite. As linhas abaixo agrupam **os 76 IDs abertos**, incluindo os parciais. A ordem preserva entregas verificáveis com dados sintéticos e explicita o que exige ambiente real.
+A referência é a 0.2.0 publicada. Os checklists continuam como registro de aceite. As linhas abaixo agrupam **os 76 IDs que estavam abertos naquela versão**, incluindo os parciais. A ordem preserva entregas verificáveis com dados sintéticos e explicita o que exige ambiente real.
 
 | Lote | IDs | Entrega e prova |
 | --- | --- | --- |
@@ -112,12 +112,20 @@ O orquestrador aceitou os modelos solicitados no levantamento. A interface não 
 
 ## Execução local
 
-- [x] **Portas e identidade.** Social em 8795 e Finance em 8796. O hub oferece as portas de salas identificadas e preserva o contrato atual do Reading e Gaming. A bandeja de desenvolvimento também abre os checkouts preparados, com prova do Watch no Electron. O instalador Windows ainda tem atalhos próprios apenas para hub, Reading e Gaming.
+Os checklists somam 131 requisitos verificados de 185. Watch tem 58 de 58, Social 36 de 66 e Content 37 de 61. Os 54 itens restantes incluem os parciais.
+
+- [x] **Portas e identidade.** Social em 8795 e Finance em 8796. O hub oferece as portas de salas identificadas e preserva o contrato atual do Reading e Gaming. A bandeja de desenvolvimento reconheceu os sete produtos após compilar as quatro salas. O instalador Windows ainda tem atalhos próprios apenas para hub, Reading e Gaming.
 - [x] **Leitura autorizada.** Watch, Social e Content passaram pela prévia, autorização, leitura e revogação com três servidores reais em loopback, cada um com base sintética. A interface diferencia zero, valor ausente e última leitura válida. A resposta de outro perfil elimina os dados exibidos.
 - [x] **Atalhos por navegador.** Ocultar, reordenar e restaurar as salas novas persistem em Salas. Os atalhos também podem ser fixados em Hoje. O cartão do Finance abre a sala identificada sem consultar montantes. As preferências pertencem ao navegador.
-- [x] **Primeiro piloto Finance.** A interface independente usa apenas demonstração sintética. Os exemplos comparados incluem contas, saldo, lançamentos, estorno e o limite de valor inteiro. Ainda faltam persistência, carteira e importadores no aplicativo.
+- [x] **Primeiro piloto Finance.** A interface independente usa demonstração sintética. Os exemplos comparados incluem contas, saldo, lançamentos, estorno e o limite de valor inteiro. A carteira de demonstração reproduz 18 campos de três posições do TomorrowPath, incluindo reais, dólares com PTAX fictícia e posição sem cotação. Persistência e importadores ainda estão pendentes.
 - [x] **Primeiro ensaio Finance.** A CLI usa uma base sintética para conferir repetição, rollback, estornos, moedas, IDs e totais por dia. Os testes não usam a base instalada do TomorrowPath.
+- [x] **Fluxo mensal Finance.** A demonstração separa reais e dólares, usa o mês de fechamento no cartão e mostra estornos nas saídas líquidas. Quatro competências foram comparadas com o cálculo existente do TomorrowPath. O cenário de fluxo tem dados próprios, independentes dos exemplos de contas e de carteira.
 - [x] **Content C1.** O percurso de pauta, roteiro, ensaio e revisão por versão avançou. A cópia restaurada manteve a identidade esperada da mídia no CR-903. O CR-905 ainda pede verificação de ampliação nas demais telas.
+- [x] **Content C2.** A Agenda mostra a jornada, os vínculos e a avaliação de campanhas. A visão mensal mostra conflitos e entregas sem peça vinculada. Leituras acumuladas de 20 e 32 cliques resultam em 32. Uma confirmação perdida pode ser repetida com a mesma chave de decisão. O comparativo por variante exige dados de cada variante.
+- [x] **Watch.** A atualização manual e periódica do TVmaze foi validada com mudanças de referência, omissão, falha e limite de consultas. O parser também leu 73 episódios de um título público de teste. Avisos do sistema funcionam com a sala aberta no navegador e autorização por perfil.
+- [x] **Social.** A restauração pausa o assistente. Contas locais mostram os recursos disponíveis. As respostas salvas têm prévia de conta, destinatário e retorno, com confirmação antes de preencher o rascunho. As cópias v1 e v2 continuam restauráveis no esquema 3. O envio e os limites de mídia por canal continuam pendentes.
+- [x] **Guia interativo.** O [guia das salas](../guia-rooms.html) tem cinco demonstrações com dados fictícios e funciona offline. Foi verificado em 1.440 e 320 px, com teclado e verificação automatizada de acessibilidade.
+- [x] **Portátil Windows.** O build aceita revisões completas de Watch, Social, Content e Finance. Os sete produtos abriram em um teste do executável com bases sintéticas. A edição com salas extras usa um perfil Electron próprio e foi testada lado a lado com a edição compatível com o instalador. A inspeção do instalador confirmou apenas os três pacotes originais. As quatro salas acrescentaram cerca de 242 MB no ensaio com revisões fixadas.
 
 A verificação do hub incluiu 205 testes de backend, 101 no navegador com 9 saltados por configuração de projeto, e 94 no lote de Hoje e Salas. A simulação de P10 Ivo usou capturas reais em 1440 e 390 px e ficou a cargo de Claude Sonnet 5.5 Medium, confirmado pelo Orca. Ela levou aos rótulos de abertura e sala fechada. O cenário simulado mede clareza visual e não substitui o teste de interação. Os checklists das salas são a fonte de cada requisito verificado.
 
@@ -125,4 +133,12 @@ A verificação do hub incluiu 205 testes de backend, 101 no navegador com 9 sal
 
 Um ensaio Windows com Node 22.21.1, npm 10.9.4 e pnpm 10.23.0 instalou duas cópias do manifesto do Watch. O npm usou o mesmo cache e cada árvore teve 149,60 MiB de tamanho lógico. O pnpm importou o lockfile e usou instalações separadas com hardlinks para o mesmo store. As árvores e o store juntos somaram 125,62 MiB de conteúdo único, identificado pelo dispositivo e pelo ID de arquivo. A segunda instalação levou cerca de 1,5 s no pnpm, contra 12,4 s no npm. Cada condição teve uma execução. O tempo de importação do lockfile ficou fora da comparação de instalação. As plataformas, a resolução de dependências e os caminhos de build ainda precisam de uma rodada equivalente antes de mudar os projetos.
 
+Em uma segunda verificação, o Watch compilou a árvore atual e passou em 10 testes Vitest após importar o lockfile para o pnpm. O npm continua sendo o gerenciador oficial dos checkouts, da CI e do empacotamento.
+
 O build do hub carregou de início 1.071.388 bytes de JavaScript após mover a abertura das telas financeiras para imports sob demanda, diante de 1.228.272 bytes no build correspondente anterior. Somando o gzip dos arquivos de início, 315.066 contra 348.451 bytes. A medição cobre a carga inicial do navegador.
+
+O catálogo direto desta sessão ofereceu Sol 6.2 e Astra 6.3. O Orca registrou Claude Sonnet 5.5 Medium nas simulações de Ivo e Jana, Claude Opus 5.5 High na revisão da carteira e Claude Fable 5.2 High na revisão transversal, na análise do próximo recorte Finance e na validação do portátil. Até três agentes Fable trabalharam em paralelo com a coordenação. Os recibos do Orca registram o modelo e o esforço configurados no lançamento.
+
+A revisão transversal de Claude Fable 5.2 High confirmou a decisão de manter os repositórios e lockfiles separados. Ela encontrou três cópias idênticas do servidor de resumo v2 em Watch, Social e Content. Os testes de contrato e a prova conjunta em loopback são a base para conter a divergência. Compartilhar um pacote exigiria outra versão em três lockfiles. O próximo avanço de produto inclui continuidade do resumo no hub, um Finance persistente com backup sintético e a avaliação das integrações que precisam de conta de teste.
+
+No Finance, o brainstorming comparou manter só o manifesto JSON, abrir uma base sintética persistente em leitura ou portar escritas imediatamente. A leitura de uma base persistente permite provar backup e restauração sem duplicar regras de edição e fechamento. O próximo recorte deve indicar a origem na tela, reutilizar validação e reconciliação do ensaio e manter o arquivo do exercício separado dos dados instalados. Na simulação documental de Rui, duas compras de R$ 18 conservam IDs distintos, repetir o preparo mantém o arquivo, e um centavo alterado na cópia impede a restauração. A migração real precisa ainda de snapshot da origem, categorias, transferências, lotes, faturas, anexos e controle de escrita entre produtos.
