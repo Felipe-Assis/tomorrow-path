@@ -2,6 +2,8 @@
 
 O [plano de evolução do hub e das Rooms](plan/11-hub-finance-e-evolucao-das-rooms.md) propõe a integração do desktop, a migração de finanças e a sequência das pendências de Watch, Social e Content.
 
+O [guia interativo das salas](guia-rooms.html) abre offline no navegador e demonstra os fluxos com dados fictícios.
+
 A [auditoria de 12/12](reviews/2026-12-12-auditoria.md) registra as correções, as medições e os próximos experimentos nos três projetos. Para preparar uma revisão, consulte os [aprendizados](APRENDIZADOS.md) e o [catálogo compartilhado de personas](PERSONAS.md).
 
 A [revalidação de 19/11](reviews/2026-11-19-revalidacao.md) registra os testes de interface, a classificação de gastos e a integração dos três servidores. A [primeira auditoria](reviews/2026-11-19-integracao.md) contém a linha de base.

@@ -13,6 +13,8 @@ estão no código. O [guia do usuário](docs/guia-do-usuario.md) lista os recurs
 e os que já podem ser ligados com arquivos, contas ou dispositivos do dono. As mudanças por versão estão no
 [CHANGELOG](CHANGELOG.md).
 
+O [guia interativo das salas](docs/guia-rooms.html) demonstra o TomorrowPath, Watch, Social, Content e Finance no navegador, com exemplos fictícios e acesso offline.
+
 ## O que o app faz hoje
 
 - **Começar:** na primeira abertura, uma página com seis passos (horário do dia, contas, histórico, mês atual,

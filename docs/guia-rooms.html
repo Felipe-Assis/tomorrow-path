@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia interativo do TomorrowPath e das salas</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f3f5ed;
+    --card: #fffefa;
+    --ink: #112f32;
+    --quiet: #425b59;
+    --border: #bbc9bf;
+    --link: #165652;
+    --mast: #0b3338;
+    --glow: #dfedbf;
+    --pad: clamp(1rem, 5vw, 5rem);
+    font: 1rem/1.55 system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box }
+  body { background: var(--paper); color: var(--ink); margin: 0 }
+  h1, h2, h3, p, dl { margin: 0 }
+  h1, h2 { font: 500 clamp(1.8rem, 4vw, 3.6rem)/1.05 Georgia, serif }
+  h1 { font-size: clamp(2.6rem, 6.5vw, 5.6rem); max-width: 14ch; text-wrap: balance }
+  h3 { font-size: 1.1rem }
+  a { color: var(--link); text-underline-offset: .2em }
+  button, select {
+    font: inherit; color: inherit; cursor: pointer; min-height: 44px;
+    padding: .45rem .8rem; border: 1px solid var(--link); border-radius: .45rem; background: var(--card)
+  }
+  button:hover, button[aria-pressed="true"] { background: var(--glow) }
+  button.primary { background: var(--link); color: white }
+  button.primary:hover { background: var(--mast) }
+  a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #4460ae; outline-offset: 3px }
+  [hidden] { display: none !important }
+  .skip { position: absolute; left: var(--pad); top: .25rem; transform: translateY(-150%); background: white; padding: .5rem; z-index: 1 }
+  .skip:focus { transform: none }
+  .wrap { max-width: 78rem; margin-inline: auto; padding-inline: var(--pad) }
+  header { background: var(--mast); color: var(--paper); padding-block: 2rem 3rem }
+  header a { color: var(--glow) }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, .56fr); gap: clamp(2rem, 6vw, 6rem); align-items: end }
+  .hero p { margin-top: 1rem; max-width: 45ch }
+  .hero-map { border-left: 1px solid #6b8b87; padding-left: 1.2rem }
+  .hero-map a { display: flex; gap: .8rem; align-items: baseline; padding: .36rem 0; text-decoration-color: #85a6a0 }
+  .hero-map small { color: #c5d8d0 }
+  main { padding-block: 1rem 3rem }
+  .intro { margin-block: 1.5rem; max-width: 67ch }
+  .room {
+    --accent: #2c6b61;
+    border-top: 1px solid var(--border); display: grid;
+    grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr);
+    gap: clamp(1rem, 4vw, 3.4rem); padding-block: clamp(1.6rem, 4vw, 3.2rem); scroll-margin-top: 1rem
+  }
+  #watch { --accent: #684d91 }
+  #social { --accent: #385f9a }
+  #content { --accent: #177084 }
+  #finance { --accent: #39693f }
+  .room h2 { padding-left: .75rem; border-left: .35rem solid var(--accent) }
+  .room p, .room ol { margin-top: .75rem }
+  .room ol { padding-left: 1.1rem }
+  .room li + li { margin-top: .35rem }
+  .port { display: inline-block; margin-top: .85rem }
+  .demo {
+    align-self: start; background: var(--card); border: 1px solid var(--border);
+    border-top: .35rem solid var(--accent); border-radius: .6rem; padding: clamp(.85rem, 2.4vw, 1.6rem)
+  }
+  .demo :is(p, dl, .actions, .choices, blockquote) { margin-top: .8rem }
+  .demo h3 + p { margin-top: .35rem }
+  .actions, .choices { display: flex; flex-wrap: wrap; gap: .55rem; align-items: end }
+  .choices label { display: grid; gap: .25rem; flex: 1 1 13rem }
+  .status { color: var(--quiet); min-height: 1.55em }
+  .demo details { margin-top: 1rem; padding-top: .65rem; border-top: 1px solid var(--border) }
+  .demo summary { cursor: pointer; font-weight: 650; min-height: 44px; padding: .45rem 0 }
+  .table { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .75rem; padding-block: .5rem; border-block: 1px solid var(--border) }
+  .table dd { font-weight: 650; margin: 0; text-align: right; font-variant-numeric: tabular-nums }
+  blockquote { margin-inline: 0; border-left: .2rem solid var(--border); padding-left: .7rem }
+  footer { border-top: 1px solid var(--border); padding-block: 1.4rem }
+  @media (max-width: 44rem) {
+    .hero, .room { grid-template-columns: minmax(0, 1fr) }
+    .hero-map { padding-left: 0; border-left: 0; display: flex; flex-wrap: wrap; gap: .15rem 1.15rem }
+    .hero-map small { display: none }
+  }
+  @media print {
+    header { background: white; color: black; padding-block: 0 1rem }
+    header a { color: black }
+    .hero, .room { display: block }
+    .demo { margin-top: 1rem; break-inside: avoid }
+    .demo button, .demo select { display: none }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#guia">Ir para o guia</a>
+<header>
+  <div class="wrap hero">
+    <div>
+      <h1>As salas na prática</h1>
+      <p>Guia do TomorrowPath, Watch Room, Social Room, Content Room e Finance Room. Explore o que cabe em cada sala e como acessá-la a partir de Hoje.</p>
+    </div>
+    <nav class="hero-map" aria-label="Neste guia">
+      <a href="#hub">TomorrowPath <small>Hoje e Salas</small></a>
+      <a href="#watch">Watch <small>Agenda e diário</small></a>
+      <a href="#social">Social <small>Contextos e respostas</small></a>
+      <a href="#content">Content <small>Produção e campanhas</small></a>
+      <a href="#finance">Finance <small>Contas e carteira</small></a>
+    </nav>
+  </div>
+</header>
+<main id="guia" class="wrap">
+  <p class="intro">As demonstrações usam dados fictícios e funcionam offline. No Windows, abra <code>Iniciar.cmd</code> no repositório da sala. No TomorrowPath, siga o README do projeto. Após atualizar um checkout, rode <code>npm ci</code> e <code>npm run build</code> em <code>frontend</code> para atualizar a tela. Com o aplicativo aberto, use o endereço da seção correspondente.</p>
+  <noscript><p>Os passos do guia estão disponíveis. Para testar os controles das demonstrações, habilite JavaScript.</p></noscript>
+  <section class="room" id="hub" aria-labelledby="hub-title">
+    <div>
+      <h2 id="hub-title">TomorrowPath</h2>
+      <p>Use <strong>Hoje</strong> para organizar o dia. Em <strong>Salas</strong>, personalize os atalhos e consulte os resumos que autorizou. O resumo fica na aba em que você fez a consulta.</p>
+      <p>Reading Room e Gaming Room também ficam em Salas, com acesso aos livros e jogos em andamento.</p>
+      <ol>
+        <li>Inicie a sala que quer abrir no PC.</li>
+        <li>Em <strong>Outras salas → Personalizar atalhos</strong>, escolha o que mostrar, a ordem e o que fixar em Hoje.</li>
+        <li>Em <strong>Cópia de segurança → Conectar salas</strong> na origem, autorize o perfil e o ano. Copie o <strong>Código do resumo</strong> e cole em <strong>Conectar resumo de outra sala</strong> no TomorrowPath.</li>
+      </ol>
+      <a class="port" href="http://127.0.0.1:8792/">Abrir TomorrowPath no PC</a>
+    </div>
+    <div class="demo">
+      <h3>Experimente fixar ou revogar</h3>
+      <div class="actions">
+        <button type="button" data-action="pin" aria-pressed="false">Fixar Finance em Hoje</button>
+        <button type="button" class="primary" data-action="share">Consultar resumo do Watch</button>
+        <button type="button" data-action="revoke">Simular revogação</button>
+        <button type="button" id="hub-allow" data-action="allow" hidden>Autorizar na origem</button>
+      </div>
+      <p id="hub-pin">Hoje está sem atalhos fixados.</p>
+      <dl class="table" id="hub-values" hidden>
+        <dt>Filmes distintos</dt><dd>0</dd><dt>Tempo medido</dt><dd>Sem informação</dd>
+      </dl>
+      <p class="status" id="hub-status" aria-live="polite">O resumo aparece após uma consulta autorizada.</p>
+    </div>
+  </section>
+  <section class="room" id="watch" aria-labelledby="watch-title">
+    <div>
+      <h2 id="watch-title">Watch Room</h2>
+      <p>Organize desejos, posição, estreias e sessões de filmes, séries, animes e materiais visuais por perfil.</p>
+      <ol>
+        <li>Em <strong>Acervo</strong>, crie um título. Para acompanhar uma série, salve a referência encontrada no TVmaze.</li>
+        <li>Em <strong>Agenda → Estreias do TVmaze</strong>, consulte as datas ou ligue a atualização enquanto a sala estiver aberta.</li>
+        <li>Em <strong>Avisos e dublagem</strong>, salve as preferências do perfil e autorize os avisos do sistema no navegador.</li>
+      </ol>
+      <a class="port" href="http://127.0.0.1:8791/">Abrir Watch Room no PC</a>
+    </div>
+    <div class="demo">
+      <h3>Uma estreia, dois resultados de consulta</h3>
+      <p><strong>Horizonte Azul</strong> · Episódio 4</p>
+      <p id="watch-date">Estreia confirmada para 18 de dezembro.</p>
+      <div class="actions">
+        <button type="button" class="primary" data-action="reschedule">Simular adiamento</button>
+        <button type="button" data-action="failed">Simular falha na consulta</button>
+      </div>
+      <p class="status" id="watch-status" aria-live="polite">Última leitura válida de 14 de dezembro.</p>
+    </div>
+  </section>
+  <section class="room" id="social" aria-labelledby="social-title">
+    <div>
+      <h2 id="social-title">Social Room</h2>
+      <p>Separe contas pessoais e de trabalho. Abra o retorno certo e acompanhe a conversa, o prazo e o rascunho.</p>
+      <ol>
+        <li>Escolha o contexto e confira a conta em <strong>Contas → Recursos da conta</strong>.</li>
+        <li>No retorno, abra <strong>Respostas salvas</strong> e escolha um texto do contexto.</li>
+        <li>Confira a identidade, a conta e o texto. Use a resposta no rascunho, salve e envie pelo canal da conta.</li>
+      </ol>
+      <a class="port" href="http://127.0.0.1:8795/">Abrir Social Room no PC</a>
+    </div>
+    <div class="demo">
+      <h3>Duas Anas, dois retornos</h3>
+      <div class="choices">
+        <label>Retorno<select id="social-destination">
+          <option value="mare">Ana · Ateliê Maré · orçamento</option>
+          <option value="lago">Ana · Ateliê Lago · visita</option>
+        </select></label>
+        <button type="button" class="primary" data-action="preview">Conferir resposta</button>
+      </div>
+      <blockquote id="social-preview" hidden></blockquote>
+      <div class="actions"><button id="social-use" type="button" data-action="draft" hidden>Usar no rascunho</button></div>
+      <p class="status" id="social-status" aria-live="polite">A próxima ação é conferir a conta e o texto.</p>
+    </div>
+  </section>
+  <section class="room" id="content" aria-labelledby="content-title">
+    <div>
+      <h2 id="content-title">Content Room</h2>
+      <p>Leve pautas a roteiro, gravação, edição e revisão. Na Agenda, organize entregas por canal e acompanhe o resultado da campanha.</p>
+      <ol>
+        <li>Abra <strong>Agenda → Campanhas e entregas</strong> e registre objetivo, prazo e entregas.</li>
+        <li>Alterne entre <strong>Lista</strong> e <strong>Mês</strong> para conferir a data, o canal e os conflitos.</li>
+        <li>Em <strong>Avaliar campanha</strong>, guarde uma leitura com fonte, janela e definição.</li>
+        <li>Registre a hipótese, a decisão e a próxima ação. Compare variantes quando houver uma leitura para cada uma.</li>
+      </ol>
+      <a class="port" href="http://127.0.0.1:8793/">Abrir Content Room no PC</a>
+    </div>
+    <div class="demo">
+      <h3>Campanha Horta de Bolso</h3>
+      <dl class="table">
+        <dt>Meta</dt><dd>30 cliques</dd><dt>Última leitura</dt><dd id="content-reading">20 cliques</dd>
+      </dl>
+      <div class="actions">
+        <button type="button" class="primary" data-action="measure">Registrar leitura de 32 cliques</button>
+        <button type="button" data-action="reset-measure">Voltar ao exemplo inicial</button>
+      </div>
+      <p class="status" id="content-status" aria-live="polite">Leitura acumulada de 12 de maio às 10h.</p>
+    </div>
+  </section>
+  <section class="room" id="finance" aria-labelledby="finance-title">
+    <div>
+      <h2 id="finance-title">Finance Room</h2>
+      <p>O piloto independente abre contas, lançamentos e carteira de demonstração. A gestão financeira com seus dados atuais ainda acontece no TomorrowPath.</p>
+      <ol>
+        <li>Abra a demonstração de contas e confira a data do saldo e a moeda.</li>
+        <li>Em <strong>Fluxo mensal de demonstração</strong>, compare entradas e saídas líquidas por competência e moeda.</li>
+        <li>Em <strong>Carteira de demonstração</strong>, confira quantidade, valor, cotação e data.</li>
+        <li>Consulte o guia de ensaio para verificar IDs, estornos e totais de um arquivo sintético de migração.</li>
+      </ol>
+      <a class="port" href="http://127.0.0.1:8796/">Abrir Finance Room no PC</a>
+    </div>
+    <div class="demo">
+      <h3>Carteira de demonstração</h3>
+      <div class="choices">
+        <label>Posição<select id="finance-position">
+          <option value="real">EXBR3 · em reais</option>
+          <option value="dolar">EXUSD · em dólares</option>
+          <option value="ausente">EXF11 · sem cotação</option>
+        </select></label>
+      </div>
+      <dl class="table">
+        <dt>Valor em reais</dt><dd id="finance-value">R$ 100,00</dd>
+        <dt>Avaliação</dt><dd>24/10/2026</dd>
+      </dl>
+      <p class="status" id="finance-status" aria-live="polite">Cotação manual da demonstração.</p>
+      <details>
+        <summary>Ver exemplo de fluxo por competência</summary>
+        <p>O cenário de fluxo tem exemplos próprios. Uma compra de cartão entra no mês em que a fatura fecha.</p>
+        <div class="choices"><label>Competência<select id="finance-month">
+          <option value="out">Outubro de 2026</option>
+          <option value="nov">Novembro de 2026</option>
+          <option value="dez" selected>Dezembro de 2026</option>
+          <option value="jan">Janeiro de 2027</option>
+        </select></label></div>
+        <p class="status" id="finance-flow" aria-live="polite">Fluxo revisado de R$ 915,85 em reais e US$ 80,01 em dólares, exibidos por moeda.</p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><a href="#guia">Voltar ao início do guia</a></div></footer>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const setText = (id, text) => { byId(id).textContent = text; };
+  let shareAllowed = true;
+  const actions = {
+    pin(button) {
+      const pinned = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(pinned));
+      button.textContent = pinned ? 'Retirar Finance de Hoje' : 'Fixar Finance em Hoje';
+      setText('hub-pin', pinned ? 'Hoje · Finance Room fixado.' : 'Hoje está sem atalhos fixados.');
+    },
+    share() {
+      byId('hub-values').hidden = !shareAllowed;
+      setText('hub-status', shareAllowed ? 'Consulta autorizada para 2026. Leitura de 14/12/2026, às 9h.' :
+        'Acesso revogado. Autorize na origem antes de consultar novamente.');
+    },
+    revoke() {
+      shareAllowed = false;
+      byId('hub-allow').hidden = false;
+      setText('hub-status', 'Acesso revogado na origem. Consulte novamente para atualizar o cartão.');
+    },
+    allow() {
+      shareAllowed = true;
+      byId('hub-allow').hidden = true;
+      setText('hub-status', 'Acesso autorizado na origem. Consulte novamente para carregar o resumo.');
+      document.querySelector('[data-action="share"]').focus();
+    },
+    reschedule() {
+      setText('watch-date', 'Sem data. A estreia foi adiada.');
+      setText('watch-status', 'A consulta preservou a ocorrência do episódio 4.');
+    },
+    failed() {
+      setText('watch-status', 'A consulta falhou. O último resultado válido permanece visível.');
+    },
+    preview() {
+      const mare = byId('social-destination').value === 'mare';
+      setText('social-preview', mare ? 'Olá, Ana. Podemos rever o orçamento 42?' : 'Olá, Ana. Podemos confirmar a visita de quinta?');
+      byId('social-preview').hidden = false;
+      byId('social-use').hidden = false;
+      setText('social-status', mare ? 'Conta Ateliê Maré · @mare · conversa privada.' : 'Conta Ateliê Lago · @lago · conversa privada.');
+    },
+    draft() {
+      setText('social-status', 'Texto aplicado ao rascunho. A próxima ação no aplicativo é salvar.');
+    },
+    measure() {
+      setText('content-reading', '32 cliques');
+      setText('content-status', 'A leitura das 11h substituiu a das 10h. A meta numérica foi alcançada.');
+    },
+    'reset-measure'() {
+      setText('content-reading', '20 cliques');
+      setText('content-status', 'Leitura acumulada de 12 de maio às 10h.');
+    },
+  };
+  for (const button of document.querySelectorAll('[data-action]')) {
+    button.addEventListener('click', () => actions[button.dataset.action](button));
+  }
+  byId('social-destination').addEventListener('change', () => {
+    byId('social-preview').hidden = true;
+    byId('social-use').hidden = true;
+    setText('social-status', 'Confira a resposta para o retorno selecionado.');
+  });
+  const positions = {
+    real: ['R$ 100,00', 'Cotação manual da demonstração.'],
+    dolar: ['R$ 100,00 estimados', 'Em dólar, US$ 20,00. PTAX fictícia de 23/10/2026, R$ 5,00 por dólar.'],
+    ausente: ['Sem informação', 'Quantidade 3,5. A posição está sem cotação.'],
+  };
+  byId('finance-position').addEventListener('change', (event) => {
+    const [value, detail] = positions[event.target.value];
+    setText('finance-value', value);
+    setText('finance-status', detail);
+  });
+  const months = {
+    out: 'Nenhum movimento no cenário de outubro.',
+    nov: 'Saídas líquidas revisadas de R$ 80,00.',
+    dez: 'Fluxo revisado de R$ 915,85 em reais e US$ 80,01 em dólares, exibidos por moeda.',
+    jan: 'Estornos líquidos revisados de R$ 9,15 em janeiro.',
+  };
+  byId('finance-month').addEventListener('change', (event) => {
+    setText('finance-flow', months[event.target.value]);
+  });
+</script>
+</body>
+</html>
