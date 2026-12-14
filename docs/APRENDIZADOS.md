@@ -26,3 +26,4 @@ Consulte antes de alterar o fluxo. Atualize a linha quando a regra ou a prova mu
 
 | A janela reaproveita um serviço alheio ou um cartão mostra dados de outro contexto | Na janela local, confirme a identidade no health. No resumo, valide sala, ano e perfil antes de exibir. Uma troca confirmada descarta também o acesso em memória. | [Portas](../desktop/tests/rooms.test.js) e [resumos](../tests/test_room_local_summary.py) |
 | O build recusa o commit completo do Finance Room | O Finance usa Git SHA-256. Aceite o tamanho completo dos dois formatos, confirme que a revisão resolve para o mesmo commit e arquive somente esse objeto. | [Build portátil](../tests/test_desktop_build_family.py) |
+| A instalação aberta recebe o atalho destinado ao portátil | A trava de instância do Electron segue o `userData`. Defina o perfil do portátil antes de pedir a trava e conserve o perfil explícito usado em testes. | [Teste lado a lado](../desktop/tests/family-smoke.py) |
