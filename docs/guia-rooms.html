@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guia interativo do TomorrowPath e das salas</title>
+<title>TomorrowPath e salas · funcionalidades e propostas</title>
+<meta name="description" content="Guia offline das salas do TomorrowPath, com funcionalidades, demonstrações e propostas de evolução.">
 <style>
   :root {
     color-scheme: light;
@@ -56,11 +57,22 @@
   #social { --accent: #385f9a }
   #content { --accent: #177084 }
   #finance { --accent: #39693f }
+  #reading { --accent: #925322 }
+  #gaming { --accent: #755072 }
   .room h2 { padding-left: .75rem; border-left: .35rem solid var(--accent) }
   .room p, .room ol { margin-top: .75rem }
   .room ol { padding-left: 1.1rem }
   .room li + li { margin-top: .35rem }
   .port { display: inline-block; margin-top: .85rem }
+  .guide-index { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-block: 1rem 1.8rem }
+  .guide-index a, .hero-map a { min-height: 44px; align-content: center }
+  .room-guide { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 3.4rem) }
+  .room-guide h3 { padding-bottom: .55rem; border-bottom: 1px solid var(--border) }
+  .room-guide ul { margin-block: .7rem 0; padding-inline-start: 1.15rem }
+  .room-guide li + li { margin-top: .65rem }
+  .room-guide .roadmap { border-inline-start: .21rem solid var(--accent); padding-inline-start: 1rem }
+  .room-guide .roadmap h3 { border: 0; padding: 0 }
+  .room-guide .source { font-size: .9rem }
   .demo {
     align-self: start; background: var(--card); border: 1px solid var(--border);
     border-top: .35rem solid var(--accent); border-radius: .6rem; padding: clamp(.85rem, 2.4vw, 1.6rem)
@@ -77,14 +89,15 @@
   blockquote { margin-inline: 0; border-left: .2rem solid var(--border); padding-left: .7rem }
   footer { border-top: 1px solid var(--border); padding-block: 1.4rem }
   @media (max-width: 44rem) {
-    .hero, .room { grid-template-columns: minmax(0, 1fr) }
+    .hero, .room, .room-guide { grid-template-columns: minmax(0, 1fr) }
     .hero-map { padding-left: 0; border-left: 0; display: flex; flex-wrap: wrap; gap: .15rem 1.15rem }
     .hero-map small { display: none }
   }
   @media print {
     header { background: white; color: black; padding-block: 0 1rem }
     header a { color: black }
-    .hero, .room { display: block }
+    .hero, .room, .room-guide { display: block }
+    .room-guide, .room-guide .roadmap { margin-top: 1rem }
     .demo { margin-top: 1rem; break-inside: avoid }
     .demo button, .demo select { display: none }
   }
@@ -96,7 +109,7 @@
   <div class="wrap hero">
     <div>
       <h1>As salas na prática</h1>
-      <p>Guia do TomorrowPath, Watch Room, Social Room, Content Room e Finance Room. Explore o que cabe em cada sala e como acessá-la a partir de Hoje.</p>
+      <p>Veja o que dá para fazer no TomorrowPath e em seis salas, experimente os fluxos e consulte as propostas de evolução de cada uma.</p>
     </div>
     <nav class="hero-map" aria-label="Neste guia">
       <a href="#hub">TomorrowPath <small>Hoje e Salas</small></a>
@@ -104,11 +117,16 @@
       <a href="#social">Social <small>Contextos e respostas</small></a>
       <a href="#content">Content <small>Produção e campanhas</small></a>
       <a href="#finance">Finance <small>Contas e carteira</small></a>
+      <a href="#reading">Reading <small>Livros e progresso</small></a>
+      <a href="#gaming">Gaming <small>Biblioteca e sessões</small></a>
     </nav>
   </div>
 </header>
 <main id="guia" class="wrap">
-  <p class="intro">As demonstrações usam dados fictícios e funcionam offline. No Windows, abra <code>Iniciar.cmd</code> no repositório da sala. No TomorrowPath, siga o README do projeto. Após atualizar um checkout, rode <code>npm ci</code> e <code>npm run build</code> em <code>frontend</code> para atualizar a tela. Com o aplicativo aberto, use o endereço da seção correspondente.</p>
+  <p class="intro">As demonstrações usam dados fictícios e funcionam offline. Os links para abrir os aplicativos usam os endereços locais no PC. Para iniciar cada aplicativo, use a bandeja do TomorrowPath ou siga as instruções na documentação da sala. Em Watch, Social, Content e Finance, o checkout também inclui <code>Iniciar.cmd</code>.</p>
+  <nav class="guide-index" aria-label="Propostas por aplicativo">
+    <a href="#hub-propostas">Propostas do TomorrowPath</a><a href="#watch-propostas">Watch</a><a href="#social-propostas">Social</a><a href="#content-propostas">Content</a><a href="#finance-propostas">Finance</a><a href="#reading-propostas">Reading</a><a href="#gaming-propostas">Gaming</a>
+  </nav>
   <noscript><p>Os passos do guia estão disponíveis. Para testar os controles das demonstrações, habilite JavaScript.</p></noscript>
   <section class="room" id="hub" aria-labelledby="hub-title">
     <div>
@@ -136,6 +154,26 @@
       </dl>
       <p class="status" id="hub-status" aria-live="polite">O resumo aparece após uma consulta autorizada.</p>
     </div>
+    <div class="room-guide">
+      <div>
+        <h3>O que já funciona</h3>
+        <ul>
+          <li><strong>Rotina pessoal.</strong> Hoje reúne tarefas, compromissos e informações úteis para o dia. Metas e revisões ficam no TomorrowPath.</li>
+          <li><strong>Atalhos por navegador.</strong> Organize, oculte e fixe salas em Hoje. O cartão do Finance abre o aplicativo sem exibir valores.</li>
+          <li><strong>Resumos locais.</strong> Watch, Social e Content compartilham uma leitura por escopo e ano com autorização na origem. A data acompanha a última leitura válida. Revogar ou trocar de escopo retira os dados anteriores da vista.</li>
+          <li><strong>Distribuição no Windows.</strong> O portátil pode incluir as sete aplicações. O instalador seletivo oferece TomorrowPath, Reading e Gaming.</li>
+        </ul>
+      </div>
+      <div class="roadmap" aria-labelledby="hub-propostas">
+        <h3 id="hub-propostas">Propostas do TomorrowPath</h3>
+        <ul>
+          <li><strong>Retomar resumos após fechar a aba.</strong> Definir como recuperar a conexão local respeitando validade, revogação e mudança de perfil.</li>
+          <li><strong>Acesso móvel autorizado.</strong> Validar como abrir uma sala do PC no celular. O endereço local de cada aparelho aponta para ele próprio.</li>
+          <li><strong>Resumo financeiro após a migração.</strong> Exibir fatos opcionais com data e moeda. A escrita passa ao Finance somente depois da reconciliação dos dados.</li>
+        </ul>
+        <p class="source"><a href="plan/11-hub-finance-e-evolucao-das-rooms.md">Plano de integração das salas</a></p>
+      </div>
+    </div>
   </section>
   <section class="room" id="watch" aria-labelledby="watch-title">
     <div>
@@ -157,6 +195,25 @@
         <button type="button" data-action="failed">Simular falha na consulta</button>
       </div>
       <p class="status" id="watch-status" aria-live="polite">Última leitura válida de 14 de dezembro.</p>
+    </div>
+    <div class="room-guide">
+      <div>
+        <h3>O que já funciona</h3>
+        <ul>
+          <li><strong>Acervo e fila.</strong> Cadastre obras, edições e materiais como infográficos. Priorize desejos ou filtre pelo tempo que tem, pela duração restante e pela oferta cadastrada.</li>
+          <li><strong>Diário e retomada.</strong> Registre posição, sessões, avaliações e revisitas. Séries e animes mantêm episódios e ciclos separados. Notas com spoiler exigem revelação explícita.</li>
+          <li><strong>Agenda e disponibilidade.</strong> Acompanhe referências TVmaze, datas em diferentes fusos e ofertas manuais por região, áudio e legenda. Autorize avisos, antecedência e horário silencioso por perfil. A sala precisa estar aberta para continuar consultando.</li>
+          <li><strong>Retrospectiva e dados.</strong> Filtre o histórico anual, distinga tempo medido de estimado e importe CSV ou restaure uma cópia com prévia.</li>
+        </ul>
+      </div>
+      <div class="roadmap" aria-labelledby="watch-propostas">
+        <h3 id="watch-propostas">Propostas do Watch</h3>
+        <ul>
+          <li><strong>Avisos com a sala fechada.</strong> Avaliar um processo opcional no Windows que respeite horários silenciosos e evite notificações repetidas. Esta é uma sugestão adicional ao checklist atual.</li>
+          <li><strong>Disponibilidade por região.</strong> Avaliar outra fonte para ofertas de streaming e versões dubladas, condicionada a cobertura, licença e confirmação de qualidade. Sugestão adicional.</li>
+        </ul>
+        <p class="source"><a href="https://github.com/Felipe-Assis/watch-room/blob/main/docs/CHECKLIST.md">Checklist do Watch</a></p>
+      </div>
     </div>
   </section>
   <section class="room" id="social" aria-labelledby="social-title">
@@ -183,6 +240,26 @@
       <div class="actions"><button id="social-use" type="button" data-action="draft" hidden>Usar no rascunho</button></div>
       <p class="status" id="social-status" aria-live="polite">A próxima ação é conferir a conta e o texto.</p>
     </div>
+    <div class="room-guide">
+      <div>
+        <h3>O que já funciona</h3>
+        <ul>
+          <li><strong>Contextos, contas e retornos.</strong> Separe Pessoal e Trabalho. Registre vários compromissos com a mesma pessoa, agende recorrências, adie ou marque que está aguardando.</li>
+          <li><strong>Pessoas e histórico.</strong> Vincule identidades explicitamente, organize grupos e importe contatos por CSV ou vCard com prévia. Notas privadas ficam fora da resposta e da exportação padrão.</li>
+          <li><strong>Respostas salvas.</strong> Confirme contexto, conta e destinatário antes de preencher o rascunho. Copie a resposta e envie pelo canal da conta.</li>
+          <li><strong>Assistência em teste.</strong> O simulador de atendimento permite testar regras e encaminhamento para uma pessoa com eventos fictícios. A assistência de texto tem prévia e pausa local. A homologação com conta real permanece aberta.</li>
+        </ul>
+      </div>
+      <div class="roadmap" aria-labelledby="social-propostas">
+        <h3 id="social-propostas">Propostas do Social</h3>
+        <ul>
+          <li><strong>Conectar um provedor por vez.</strong> Começar pela leitura autorizada, com identidade da conta, estado da sincronização, falhas e revogação.</li>
+          <li><strong>Enviar e acompanhar respostas.</strong> Adicionar confirmação por destino, fila sem duplicação e estados de entrega. WhatsApp Business, Telegram e redes Meta dependem de permissões e contas de teste.</li>
+          <li><strong>Comunidade e campanhas.</strong> Planejar calendário, adaptação por canal, acompanhamento de comentários, moderação e correções depois da publicação.</li>
+        </ul>
+        <p class="source"><a href="https://github.com/Felipe-Assis/social-room/blob/main/docs/CHECKLIST.md">Checklist do Social</a></p>
+      </div>
+    </div>
   </section>
   <section class="room" id="content" aria-labelledby="content-title">
     <div>
@@ -206,6 +283,26 @@
         <button type="button" data-action="reset-measure">Voltar ao exemplo inicial</button>
       </div>
       <p class="status" id="content-status" aria-live="polite">Leitura acumulada de 12 de maio às 10h.</p>
+    </div>
+    <div class="room-guide">
+      <div>
+        <h3>O que já funciona</h3>
+        <ul>
+          <li><strong>Da ideia à gravação.</strong> Promova uma pauta a roteiro, ordene planos, ensaie com tempos definidos ou avanço manual e agrupe tomadas por locação.</li>
+          <li><strong>Versões e adaptações.</strong> Compare revisões, preserve comentários ligados ao trecho original e adapte uma matriz para formatos como Short. A aprovação acompanha a versão revisada.</li>
+          <li><strong>Campanhas e agenda.</strong> Planeje entregas por canal, confira conflitos no mês, crie links UTM e registre o resultado com fonte, janela de medição e próxima ação.</li>
+          <li><strong>Entrega local.</strong> Revise um pacote para YouTube, registre publicação manual e experimente a exportação WebM. A entrega ao editor de destino e alguns cenários de mídia ainda têm itens de aceite abertos.</li>
+        </ul>
+      </div>
+      <div class="roadmap" aria-labelledby="content-propostas">
+        <h3 id="content-propostas">Propostas do Content</h3>
+        <ul>
+          <li><strong>Fechar a produção de mídia.</strong> Verificar vídeos mais longos com corte, imagem de apoio e áudio, validar legendas e comprovar a abertura do pacote no editor de destino.</li>
+          <li><strong>Conectar publicação a uma revisão.</strong> Testar identidade, permissão, envio e agendamento de uma versão aprovada. Registrar falhas e alterações feitas diretamente no canal.</li>
+          <li><strong>Ampliar captura e assistência.</strong> Avaliar captura móvel autorizada, gatilhos locais e homologação separada de texto, transcrição e estudo visual.</li>
+        </ul>
+        <p class="source"><a href="https://github.com/Felipe-Assis/content-room/blob/main/docs/CHECKLIST.md">Checklist do Content</a></p>
+      </div>
     </div>
   </section>
   <section class="room" id="finance" aria-labelledby="finance-title">
@@ -245,6 +342,92 @@
         </select></label></div>
         <p class="status" id="finance-flow" aria-live="polite">Fluxo revisado de R$ 915,85 em reais e US$ 80,01 em dólares, exibidos por moeda.</p>
       </details>
+    </div>
+    <div class="room-guide">
+      <div>
+        <h3>O que já funciona no piloto</h3>
+        <ul>
+          <li><strong>Caixa de demonstração.</strong> Consulte contas, moeda, data de referência do saldo e lançamentos. A base é fictícia, em memória e protegida contra escrita.</li>
+          <li><strong>Fluxo por competência.</strong> Compare quatro meses em reais e dólares. Compras no cartão seguem o fechamento da fatura. Estornos e movimentos pendentes têm tratamento próprio.</li>
+          <li><strong>Carteira de demonstração.</strong> Confira as datas de posição, avaliação e câmbio. Uma posição sem cotação mantém valor desconhecido.</li>
+          <li><strong>Ensaio offline.</strong> A ferramenta de linha de comando verifica repetição, IDs, relações e totais ao migrar contas e lançamentos sintéticos.</li>
+        </ul>
+      </div>
+      <div class="roadmap" aria-labelledby="finance-propostas">
+        <h3 id="finance-propostas">Propostas do Finance</h3>
+        <ul>
+          <li><strong>Base persistente em leitura.</strong> Provar backup, restauração e integridade em dados sintéticos. Mostrar na tela a origem da base.</li>
+          <li><strong>Ampliar a reconciliação.</strong> Cobrir categorias, transferências, importações, faturas, anexos e carteira antes de comparar com os dados reais.</li>
+          <li><strong>Transferir a gestão financeira.</strong> Preservar a cópia de origem e confirmar a migração. Depois do corte, uma única aplicação escreve os dados financeiros. O TomorrowPath mantém rotina e metas pessoais.</li>
+        </ul>
+        <p class="source"><a href="plan/11-hub-finance-e-evolucao-das-rooms.md">Plano de migração</a> · <a href="https://github.com/Felipe-Assis/finance-room/blob/main/docs/MIGRATION-REHEARSAL.md">Guia do ensaio</a></p>
+      </div>
+    </div>
+  </section>
+  <section class="room" id="reading" aria-labelledby="reading-title">
+    <div>
+      <h2 id="reading-title">Reading Room</h2>
+      <p>Organize seu acervo, retome a leitura e acompanhe como seus hábitos mudam ao longo do tempo.</p>
+      <a class="port" href="http://127.0.0.1:8788/">Abrir Reading Room no PC</a>
+    </div>
+    <div class="demo">
+      <h3>Como experimentar no aplicativo</h3>
+      <ol>
+        <li>Em <strong>Ajustes</strong>, aponte para a biblioteca Calibre.</li>
+        <li>Em <strong>Acervo</strong>, filtre uma coleção e abra a ficha de um livro.</li>
+        <li>Atualize o progresso ou leia um EPUB. Use <strong>Continuar lendo</strong> para retomar e <strong>Estatísticas</strong> para acompanhar o histórico.</li>
+      </ol>
+    </div>
+    <div class="room-guide">
+      <div>
+        <h3>O que já funciona</h3>
+        <ul>
+          <li><strong>Acervo e descoberta.</strong> Busque por título ou autor, filtre por gênero, idioma e estado e explore livros relacionados e séries.</li>
+          <li><strong>Leitura e progresso.</strong> Abra EPUBs no navegador, registre estado, avaliação e releituras. A importação de progresso do Kindle depende de correspondência com o exemplar Calibre.</li>
+          <li><strong>Estantes e resumo.</strong> Organize estantes manuais ou por regras. Consulte estatísticas na sala e livros em andamento no TomorrowPath.</li>
+        </ul>
+      </div>
+      <div class="roadmap" aria-labelledby="reading-propostas">
+        <h3 id="reading-propostas">Propostas do Reading</h3>
+        <ul>
+          <li><strong>Melhorar a conferência de importação.</strong> Sugestão para destacar correspondências incertas do Kindle e o motivo antes de atualizar o progresso.</li>
+          <li><strong>Retomar com contexto no hub.</strong> Sugestão para abrir diretamente o livro em andamento, com indicação da origem e da data do progresso.</li>
+        </ul>
+        <p class="source"><a href="https://github.com/Felipe-Assis/reading-room#readme">Documentação do Reading</a></p>
+      </div>
+    </div>
+  </section>
+  <section class="room" id="gaming" aria-labelledby="gaming-title">
+    <div>
+      <h2 id="gaming-title">Gaming Room</h2>
+      <p>Reúna jogos, edições, plataformas e sessões. Retome o que está jogando pelo desktop ou pela tela Salas.</p>
+      <a class="port" href="http://127.0.0.1:8790/">Abrir Gaming Room no PC</a>
+    </div>
+    <div class="demo">
+      <h3>Como experimentar no aplicativo</h3>
+      <ol>
+        <li>Em <strong>Biblioteca</strong>, escolha <strong>Adicionar jogo</strong> e informe título e plataforma.</li>
+        <li>Abra o jogo para conferir cópias e status ou inclua o título em <strong>Desejos</strong>.</li>
+        <li>Consulte em <strong>Salas</strong> os jogos em andamento e o resumo do ano.</li>
+      </ol>
+    </div>
+    <div class="room-guide">
+      <div>
+        <h3>O que já funciona</h3>
+        <ul>
+          <li><strong>Biblioteca e desejos.</strong> Cadastre jogos manualmente ou em lote. Separe cópias por plataforma e preserve o histórico de preços quando um desejo vira compra.</li>
+          <li><strong>Integrações e arquivos.</strong> Importe dados de fontes configuradas, como Steam, GOG e Epic. Organize pastas, capturas e emuladores locais.</li>
+          <li><strong>Sessões e retomada.</strong> Acompanhe sessões com o rastreador configurado. No hub, o resumo prioriza sessões abertas e sinaliza totais sem histórico suficiente.</li>
+        </ul>
+      </div>
+      <div class="roadmap" aria-labelledby="gaming-propostas">
+        <h3 id="gaming-propostas">Propostas do Gaming</h3>
+        <ul>
+          <li><strong>Escolher a sessão pelo tempo disponível.</strong> Sugestão para filtrar jogos em andamento por plataforma e duração registrada, sinalizando quando falta histórico.</li>
+          <li><strong>Conferir sincronizações.</strong> Sugestão para reunir última atualização, falhas e cobertura de sessões por origem, facilitando a leitura da retrospectiva.</li>
+        </ul>
+        <p class="source"><a href="https://github.com/Felipe-Assis/gaming-room#readme">Documentação do Gaming</a></p>
+      </div>
     </div>
   </section>
 </main>
