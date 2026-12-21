@@ -3,7 +3,7 @@ import { displayInput, inputError, parseDateInput, parseMonthInput } from "../..
 // A diferença repete a conta que o backend faz ao conciliar; quem decide é sempre o PATCH.
 import type { components } from "../../../api/types";
 import { monthLabel, parseMonth } from "../../../app/month";
-import { centsInput, money, plural, shortDate, type Account, type Transaction } from "../model";
+import { centsInput, money, plural, shortDate, type Account, type Currency, type Transaction } from "../model";
 
 type S = components["schemas"];
 export type Invoice = S["InvoiceOut"];
@@ -45,7 +45,7 @@ export function invoiceHeadline(invoice: Invoice, pending: number): string {
   const difference = invoiceDifference(invoice);
   if (difference === null) return `Fatura de ${name} sem o total impresso.`;
   if (difference === 0n) return `A fatura de ${name} bate com o total impresso.`;
-  return `A fatura de ${name} tem diferença de ${money(abs(difference))}.`;
+  return `A fatura de ${name} tem diferença de ${money(abs(difference), invoice.currency ?? undefined)}.`;
 }
 
 const capital = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`;
@@ -79,7 +79,7 @@ export function reconcileError(code: string, invoice: Invoice, pending: number):
   const difference = invoiceDifference(invoice);
   if (difference === null) return missingTotal;
   const text = "A soma dos lançamentos não bate com o total impresso.";
-  return difference === 0n ? text : `${text} Diferença de ${money(abs(difference))}.`;
+  return difference === 0n ? text : `${text} Diferença de ${money(abs(difference), invoice.currency ?? undefined)}.`;
 }
 
 /** Estorno e IOF ligados: o nome da compra quando ela está na mesma fatura. */
@@ -102,9 +102,9 @@ export function installmentLabel(item: Transaction, installments: Installment[],
   return purchase ? `Parcela ${installment.number} de ${purchase.total_count}` : `Parcela ${installment.number}`;
 }
 
-export function iofNote(item: Transaction): string | null {
+export function iofNote(item: Transaction, currency?: Currency): string | null {
   if (item.iof_cents === null || item.iof_mode === null) return null;
-  return `IOF de ${money(item.iof_cents)} ${item.iof_mode === "separate" ? "à parte" : "incluído"}`;
+  return `IOF de ${money(item.iof_cents, currency)} ${item.iof_mode === "separate" ? "à parte" : "incluído"}`;
 }
 
 /** Compras a que o estorno ou o IOF podem se ligar: despesas da mesma conta, as mais prováveis primeiro.
@@ -137,9 +137,9 @@ export function linkInvite(item: Transaction, pool: Transaction[]): "destaque" |
   return foreign ? "destaque" : "discreto";
 }
 
-export function linkEffect(item: Transaction, categoryName: string | undefined): string {
+export function linkEffect(item: Transaction, categoryName: string | undefined, currency?: Currency): string {
   if (item.kind === "estorno") return `O estorno passa a seguir a categoria da compra: ${categoryName ?? "sem categoria"}.`;
-  return `A compra passa a mostrar o IOF de ${money(Math.abs(item.amount_cents))} à parte.`;
+  return `A compra passa a mostrar o IOF de ${money(Math.abs(item.amount_cents), currency)} à parte.`;
 }
 
 export interface PurchaseForm {

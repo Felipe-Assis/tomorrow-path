@@ -43,6 +43,7 @@ function Compare({ data, loading, position, setPosition, categories, accounts, o
   const [last, setLast] = useState<DuplicateDecision | null>(null);
   const [status, setStatus] = useState("");
   const pair = data.items[0] as Pair | undefined;
+  const account = pair && accounts.find((entry) => entry.id === pair.first.transaction.account_id);
   const key = pair ? `${pair.first.transaction.id}-${pair.second.transaction.id}` : "";
   const keep = choice?.pair === key ? choice.keep : pair?.suggested_keep_id;
   const sides = pair ? [pair.first, pair.second] : [];
@@ -86,8 +87,8 @@ function Compare({ data, loading, position, setPosition, categories, accounts, o
       </div>
       {pair && <>
         <p className="duplicates__reason">{pair.reason}.</p>
-        <p className="duplicates__amount"><span className="review__amount"><Amount item={pair.first.transaction} /></span>
-          <span className="money-note">{accounts.find((entry) => entry.id === pair.first.transaction.account_id)?.name}</span></p>
+        <p className="duplicates__amount"><span className="review__amount"><Amount item={pair.first.transaction} currency={account?.currency} /></span>
+          <span className="money-note">{account?.name}</span></p>
         <fieldset>
           <legend>Se for o mesmo, qual fica?</legend>
           <div className="duplicates__pair">{sides.map(({ transaction: item, void_blocked: blocked }) => {

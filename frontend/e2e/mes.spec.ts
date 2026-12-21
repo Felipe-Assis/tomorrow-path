@@ -161,11 +161,11 @@ async function closingFlow(page: Page, info: TestInfo) {
   // Fechamento: só os lançamentos sem regra passam pela fila.
   await page.goto(`/mes/${month}/fechamento`);
   await expect(h1).toHaveText(nb(`Sobram R$ 3.781,56 em ${name}.`));
-  await expect(page.locator(".headline__sub")).toHaveText(nb("Entradas R$ 5.150,00 · Saídas R$ 1.368,44 · Importado, 7 para revisar"));
+  await expect(page.locator(".headline__sub > span")).toHaveText(nb("Entradas R$ 5.150,00 · Saídas R$ 1.368,44 · Importado, 7 para revisar"));
   const next = page.locator(".closing-next");
   await expect(next.getByRole("heading", { level: 2 })).toHaveText(`Faltam 7 lançamentos para revisar, depois fechar ${name}`);
   const steps = next.getByRole("list", { name: "Etapas" });
-  await expect(steps.getByRole("listitem")).toHaveText(["Importado, concluído", "Revisado: faltam 7 para revisar, passo atual", "Fechado, próximo passo"]);
+  await expect(steps.getByRole("listitem")).toHaveText(["Importado, concluído", "Revisado: faltam 7 para revisar, passo atual", "A fechar, próximo passo"]);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await press(info, next.getByRole("button", { name: "Confirmar 1 lançamento com categoria pela regra" }));
   await expect(next.getByRole("status")).toHaveText("1 lançamento confirmado.");
@@ -181,7 +181,7 @@ async function closingFlow(page: Page, info: TestInfo) {
   }
   await expect(sheet).toBeHidden();
   await expect(next.getByRole("heading", { level: 2 })).toHaveText(`Tudo revisado, falta fechar ${name}`);
-  await expect(steps.getByRole("listitem")).toHaveText(["Importado, concluído", "Revisado: nada para revisar, concluído", "Fechado, passo atual"]);
+  await expect(steps.getByRole("listitem")).toHaveText(["Importado, concluído", "Revisado: nada para revisar, concluído", "A fechar, passo atual"]);
   await expect(next.getByText(/^Cobre \d+ contas?: /)).toContainText(`Conta sintética ${tag}`);
   await press(info, next.getByRole("button", { name: `Fechar ${name}` }));
   await expect(next.getByRole("status")).toHaveText(`${Name} fechado.`);
@@ -228,7 +228,7 @@ async function closingFlow(page: Page, info: TestInfo) {
 
   await press(info, page.getByRole("navigation", { name: "Visões do mês" }).getByRole("link", { name: "Fechamento" }));
   await expect(h1).toHaveText(nb(`Sobram R$ 3.781,56 em ${name}.`));
-  await expect(page.locator(".headline__sub")).toHaveText(nb("Entradas R$ 5.150,00 · Saídas R$ 1.368,44 · Importado, nada para revisar"));
+  await expect(page.locator(".headline__sub > span")).toHaveText(nb("Entradas R$ 5.150,00 · Saídas R$ 1.368,44 · Importado, nada para revisar"));
 }
 
 // Outubro do apêndice para os estados da tela, com a API simulada.
@@ -264,7 +264,7 @@ test("manchete e subtítulo do fechamento iguais à tabela 6.4", async ({ page }
   await page.route("**/api/rituals/months/2026-10", (route) => route.fulfill({ json: octoberView() }));
   await page.goto("/mes/2026-10/fechamento");
   await expect(page.locator("h1")).toHaveText(nb("Sobram R$ 2.529,65 em outubro. Restaurantes passou do limite."));
-  await expect(page.locator(".headline__sub")).toHaveText(nb("Entradas R$ 12.400,00 · Saídas R$ 9.870,35 · Importado, 4 para revisar"));
+  await expect(page.locator(".headline__sub > span")).toHaveText(nb("Entradas R$ 12.400,00 · Saídas R$ 9.870,35 · Importado, 4 para revisar"));
   await expect(page.locator(".closing-next h2")).toHaveText("Faltam 4 lançamentos para revisar, depois fechar outubro");
   await expect(page.getByText(nb("Passou R$ 212,40 do limite."))).toBeVisible();
   await expect(page.getByRole("list", { name: "Alertas do mês" })).toHaveCount(0);

@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Unidade do lançamento | Uma despesa de R$ 40 e outra de US$ 20 apareciam juntas como R$ 60. | Filtre os totais pela moeda da conta, mantenha todas as pendências na revisão e confira separadamente a moeda original da compra. [Contas mistas](tests/test_hub_currency.py) e [mês só em dólar](frontend/e2e/mes-fechamento-moeda.spec.ts).
+
 2026-12-21 | Foco após a consulta | A troca de estrutura ao receber o Ano desmontava o título focado. Em Investimentos, a aba ficava com o texto de carregamento. | Preserve o elemento durante a leitura e confira o título depois da resposta, com e sem carteira. [Cenários de rotas](frontend/e2e/routes.spec.ts).
 
 2026-12-21 | Somas em centavos | Com 2.050 movimentos compensados, o acumulador inteiro do SQLite podia exceder o limite antes de subtrair os estornos. | Preserve a consulta indexada habitual. Se apenas o acumulador transbordar, repita a soma com inteiros de precisão arbitrária e valide a faixa do resultado final. [Regressões de caixa e Livre hoje](tests/test_money_free.py).

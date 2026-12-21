@@ -77,7 +77,20 @@ export default function Fechamento({ month }: { month: string }) {
   const [reopening, setReopening] = useState(false);
   const busyRef = useRef(false);
   const view = query.data;
-  useStagedEntrance("mes-fechamento", !!view);
+  // As categorias em reais não provam ausência de lançamentos em USD ou de transferências.
+  const liveFlow = view && previewFlow(view.flow);
+  const needsMovements = view?.state === "importado" && !view.categories.length && !view.pending.length &&
+    !view.invoices.length && !liveFlow?.entradas && !liveFlow?.saidas;
+  // A consulta da competência pode manter o último total ao falhar uma atualização.
+  const movementCount = transactions.isPlaceholderData ? undefined : transactions.data?.total;
+  const showClosing = !!view && (!needsMovements || (movementCount ?? 0) > 0);
+  const refreshingEvidence = query.fetchStatus !== "idle" || transactions.fetchStatus !== "idle";
+  const checkingMovements = needsMovements && !transactions.isError && !showClosing &&
+    (transactions.isPending || refreshingEvidence);
+  const empty = needsMovements && !query.isError && !checkingMovements && transactions.isSuccess && movementCount === 0;
+  const canClose = !needsMovements || (query.isSuccess && !query.isPlaceholderData && !refreshingEvidence &&
+    transactions.isSuccess && (movementCount ?? 0) > 0);
+  useStagedEntrance("mes-fechamento", showClosing || empty);
   const names = new Map((categories.data ?? []).map((item) => [item.id, item.name]));
   const accountName = (id: number) => (accounts.data ?? []).find((item) => item.id === id)?.name ?? "Conta";
   // A fatura leva o nome do banco do cartão ("Fatura do Nubank"), como no Hoje e no Calendário.
@@ -92,7 +105,8 @@ export default function Fechamento({ month }: { month: string }) {
   const invoices = list.map((item, index) => {
     const owner = owners[index] || null;
     const extra = repeated(baseNames, index) ? ` (${baseNames.slice(0, index + 1).filter((name) => name === baseNames[index]).length})` : "";
-    return { item, owner, name: baseNames[index] + extra, label: `Fatura${owner ? ` do ${owner}` : ""} que vence ${shortDate(item.due_on)}${extra}` };
+    const currency = item.currency ?? owned[index]?.currency;
+    return { item, owner, currency, name: baseNames[index] + extra, label: `Fatura${owner ? ` do ${owner}` : ""} que vence ${shortDate(item.due_on)}${extra}` };
   });
   // Mesma chave do Rascunho: lê do cache para o rascunho do mês saber quais faturas esperam o preparo.
   const invoiceReviews = useQueries({ queries: invoices.map(({ item }) => ({
@@ -102,8 +116,7 @@ export default function Fechamento({ month }: { month: string }) {
   })) });
   const waitingInvoices = invoices.filter((_, index) => invoiceReviews[index]?.data?.pending).map((entry) => entry.name);
   const counts = view ? pendingCounts(view.pending) : null;
-  const empty = !!view && view.state === "importado" && !view.categories.length && !view.pending.length;
-  const title = view && !empty ? closingHeadline(view.flow, view.limits, names, label.name) : `Fechamento de ${label.name}`;
+  const title = view && showClosing ? closingHeadline(view.flow, view.limits, names, label.name) : `Fechamento de ${label.name}`;
   useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
 
   const pendingIds = new Set(view?.pending.filter((item) => item.kind === "sem_categoria").map((item) => item.transaction_id) ?? []);
@@ -139,17 +152,23 @@ export default function Fechamento({ month }: { month: string }) {
 
   const stale = query.isError && !!view;
   return <>
-    <PageHeader kicker={`Mês · ${label.full}`} title={title} long={Boolean(view && !empty)} sub={view && !empty ? closingSub(view.flow, view.state, counts!.transactions) : undefined} />
+    <PageHeader kicker={`Mês · ${label.full}`} title={title} long={showClosing} sub={view && showClosing ? <>
+      <span>{closingSub(view.flow, view.state, counts!.transactions)}</span>
+      {view.state !== "fechado" && <><br /><small>O resumo soma só lançamentos de contas em reais. Contas em dólar também entram na revisão.</small></>}
+    </> : undefined} />
     <MesNav month={month} />
-    {query.isPending && <div aria-busy="true"><p role="status">Carregando o fechamento…</p><div className="skeleton" aria-hidden="true"><span className="skeleton__line" /><span className="skeleton__line" /><span className="skeleton__line" /></div></div>}
+    {(query.isPending || checkingMovements) && <div aria-busy="true"><p role="status">Carregando o fechamento…</p><div className="skeleton" aria-hidden="true"><span className="skeleton__line" /><span className="skeleton__line" /><span className="skeleton__line" /></div></div>}
     {query.isError && <ErrorState title={stale ? "Fechamento desatualizado" : "Não foi possível carregar o fechamento"} onRetry={() => void query.refetch()}>
-      {stale ? "Mostrando a última consulta. Tente de novo para atualizar." : "Confira se o TomorrowPath está aberto no PC e tente de novo."}
+      {stale && showClosing ? "Mostrando a última consulta. Tente de novo para atualizar." : "Confira se o TomorrowPath está aberto no PC e tente de novo."}
+    </ErrorState>}
+    {!query.isError && needsMovements && transactions.isError && <ErrorState title={showClosing ? "Lançamentos desatualizados" : "Não foi possível conferir os lançamentos"} onRetry={() => void transactions.refetch()}>
+      {showClosing ? "A última consulta encontrou lançamentos. Atualize para confirmar a atividade e fechar o mês." : "Tente de novo para conferir os lançamentos deste mês."}
     </ErrorState>}
     {empty && <EmptyState more={<StartLink />} art="02-dinheiro-sem-importacao" title={`Nenhum lançamento em ${label.name}`} action={{ label: "Importar extrato ou fatura", to: `/mes/${month}/importacao` }} />}
-    {view && !empty && <StartTrail />}
-    {view && !empty && counts && content()}
-    {view && empty && <Rascunho key={month} kind="mes" period={month} name={label.name} />}
-    {view && <Button className="closing-refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? "Atualizando o fechamento…" : "Atualizar o fechamento"}</Button>}
+    {showClosing && <StartTrail />}
+    {showClosing && counts && content()}
+    {empty && <Rascunho key={month} kind="mes" period={month} name={label.name} />}
+    {(showClosing || empty) && <Button className="closing-refresh" onClick={() => { void query.refetch(); void transactions.refetch(); }} disabled={query.isFetching}>{query.isFetching ? "Atualizando o fechamento…" : "Atualizar o fechamento"}</Button>}
     {reviewing && <ReviewSheet items={reviewing} categories={categories.data ?? []} accounts={accounts.data ?? []} onReviewed={() => void refresh()}
       onClose={() => { setReviewing(null); void refresh(); }} />}
     {reopening && <ReopenSheet monthName={label.name} onReopen={reopen} onClose={() => setReopening(false)} />}
@@ -222,7 +241,7 @@ export default function Fechamento({ month }: { month: string }) {
           <ol className="closing" aria-label="Etapas">
             <Step label="Importado" done current={false} icon="i-importado" />
             <Step label={`Revisado: ${stepNote(c.transactions)}`} done={!c.transactions} current={c.transactions > 0} icon="i-atencao" />
-            <Step label="Fechado" done={closed} current={!closed && nothing && !c.transactions} icon="i-mes" />
+            <Step label={closed ? "Fechado" : "A fechar"} done={closed} current={!closed && nothing && !c.transactions} icon="i-mes" />
           </ol>
           {stateLine && <p className="next-step__meta">{stateLine}</p>}
           {!closed && c.invoices > 0 && <ul className="closing-pending">{data.pending.filter((item) => item.kind === "fatura_sem_conciliar").map((item) => {
@@ -235,7 +254,7 @@ export default function Fechamento({ month }: { month: string }) {
             {!closed && byHand.length > 0 && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => { if (!busyRef.current) { setStatus(""); setReviewing(byHand); } }}>{byHand.length === 1 ? "Revisar o último lançamento" : `Revisar os ${byHand.length} lançamentos`}</Button>}
             {!closed && byRule.length > 0 && <Button className="closing-rule" variant={byHand.length ? "ghost" : "primary"} aria-disabled={busy || undefined} onClick={() => void confirmRules()}>{ruleConfirmLabel(byRule.length)}</Button>}
             {!closed && missingFromList > 0 && <ButtonLink to={`/dinheiro/lancamentos?mes=${month}&estado=revisar`}>Ver em Lançamentos</ButtonLink>}
-            {!closed && nothing && <Button variant="primary" aria-disabled={busy || undefined} onClick={() => void close()}>{busy ? "Fechando…" : `Fechar ${label.name}`}</Button>}
+            {!closed && nothing && <Button variant="primary" disabled={!canClose} aria-disabled={busy || undefined} onClick={() => void close()}>{busy ? "Fechando…" : `Fechar ${label.name}`}</Button>}
             {closed && <Button aria-disabled={busy || undefined} onClick={() => setReopening(true)}>{`Reabrir ${label.name}`}</Button>}
           </div>
           {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
@@ -244,8 +263,10 @@ export default function Fechamento({ month }: { month: string }) {
       </div>
       <Rascunho key={month} kind="mes" period={month} name={label.name} others={waitingInvoices} />
       {invoices.length > 0 && <div className="month-invoices">
-        {invoices.map(({ item, owner, name, label: which }) => <div key={item.id} className="month-invoice">
-          <p>{owner ? `Fatura do ${owner}` : "Fatura"} <b className="tabular-nums">{money(item.informed_total_cents ?? item.items_total_cents)}</b><br />
+        {invoices.map(({ item, owner, currency, name, label: which }) => <div key={item.id} className="month-invoice">
+          <p>{owner ? `Fatura do ${owner}` : "Fatura"} {currency
+            ? <b className="tabular-nums">{money(item.informed_total_cents ?? item.items_total_cents, currency)}</b>
+            : <span className="muted">{accounts.isPending ? "Carregando moeda…" : "Moeda indisponível"}</span>}<br />
             <span className="muted">{invoiceDates(item, today())}</span></p>
           <Rascunho kind="fatura" period={String(item.id)} name={name} label={which} />
         </div>)}
@@ -258,7 +279,7 @@ export default function Fechamento({ month }: { month: string }) {
       </section>}
       <details className="fold closing-calc">
         <summary><Icon name="i-chevron" />Como calculamos</summary>
-        <p>Entradas e saídas contam o que já está revisado e o que falta revisar. O pagamento da fatura é uma transferência e não entra outra vez nas saídas.</p>
+        {!closed && <p>Os totais incluem lançamentos revisados e ainda para revisar. O pagamento da fatura é uma transferência e não entra outra vez nas saídas.</p>}
         {data.limits.map((item) => <p key={item.category_id}>{names.get(item.category_id) ?? "Categoria"}: {money(item.spent_cents + item.pending_cents)} de {money(item.limit_cents)}.</p>)}
         {closed && <p>Os valores de {label.name} vêm do fechamento gravado e não mudam com importações novas.</p>}
       </details>

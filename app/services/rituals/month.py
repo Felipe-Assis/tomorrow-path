@@ -218,8 +218,10 @@ def _snapshot(
     limits = month_limits(con, month)
     grouped: dict[int | None, list[FlowEntry]] = {}
     for row in con.execute(
-        "SELECT * FROM [transaction] WHERE competence_month=? AND voided_at IS NULL"
-        " AND kind<>'transferencia' ORDER BY category_id,id",
+        "SELECT t.category_id,t.kind,t.amount_cents,t.review_state FROM [transaction] t"
+        " JOIN account a ON a.id=t.account_id"
+        " WHERE t.competence_month=? AND t.voided_at IS NULL AND a.currency='BRL'"
+        " AND t.kind<>'transferencia' ORDER BY t.category_id,t.id",
         (month,),
     ):
         grouped.setdefault(row["category_id"], []).append(
@@ -234,6 +236,14 @@ def _snapshot(
         ]
     except ValueError:
         raise api_error(422, "out_of_range", "Total fora da faixa suportada.") from None
+    # O fechamento soma as parcelas futuras em reais.
+    brl_purchases = {
+        row[0]
+        for row in con.execute(
+            "SELECT p.id FROM installment_purchase p JOIN account a ON a.id=p.account_id"
+            " WHERE a.currency='BRL'"
+        )
+    }
     with numeric_errors():
         investments = valuation.summary(con, on=as_of)
         account_ids_with_positions = {account.account_id for account in investments.accounts}
@@ -248,7 +258,11 @@ def _snapshot(
         flow=limits.flow,
         categories=categories,
         limits=limits.items,
-        installments=list_installments(con, month, f"{min(end.year + 1, 9999):04d}-12"),
+        installments=[
+            item
+            for item in list_installments(con, month, f"{min(end.year + 1, 9999):04d}-12")
+            if item.purchase_id in brl_purchases
+        ],
         invoices=[get_invoice(con, key) for key in invoice_ids],
         account_ids=account_ids,
         invoice_ids=invoice_ids,

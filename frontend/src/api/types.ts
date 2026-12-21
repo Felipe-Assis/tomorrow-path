@@ -6097,6 +6097,7 @@ export interface components {
             id: number;
             /** Account Id */
             account_id: number;
+            currency?: components["schemas"]["Currency"] | null;
             /** Competence Month */
             competence_month: string;
             /**
@@ -9228,6 +9229,7 @@ export interface components {
             id: number;
             /** Account Name */
             account_name: string;
+            currency: components["schemas"]["Currency"];
             /**
              * Closes On
              * Format: date

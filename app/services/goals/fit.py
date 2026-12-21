@@ -152,14 +152,24 @@ def category_costs(
     }
     reviewed: dict[int | None, int] = defaultdict(int)
     for row in con.execute(
-        "SELECT category_id,amount_cents,review_state FROM [transaction] "
-        "WHERE competence_month=? AND voided_at IS NULL AND kind IN ('despesa','estorno')",
+        "SELECT t.category_id,t.amount_cents,t.review_state,a.currency FROM [transaction] t"
+        " JOIN account a ON a.id=t.account_id WHERE t.competence_month=?"
+        " AND t.voided_at IS NULL AND t.kind IN ('despesa','estorno')",
         (month,),
     ):
         key = bucket(row["category_id"])
         required.add(key)
-        if row["review_state"] == "revisado":
+        if row["review_state"] == "revisado" and row["currency"] == "BRL":
             reviewed[key] -= row["amount_cents"]
+    foreign_purchases = {
+        row[0]
+        for row in con.execute(
+            "SELECT DISTINCT p.id FROM installment i JOIN installment_purchase p"
+            " ON p.id=i.purchase_id JOIN account a ON a.id=p.account_id"
+            " WHERE i.expected_month=? AND a.currency<>'BRL'",
+            (month,),
+        )
+    }
     future: dict[int | None, int] = defaultdict(int)
     for installment in list_installments(con, month, month):
         if installment.committed_cents == 0:
@@ -175,7 +185,8 @@ def category_costs(
         }
         key = bucket(next(iter(observed_categories)) if len(observed_categories) == 1 else None)
         required.add(key)
-        future[key] += installment.committed_cents
+        if installment.purchase_id not in foreign_purchases:
+            future[key] += installment.committed_cents
     missing = sorted(required - planned.keys(), key=lambda key: -1 if key is None else key)
     costs = [
         CategoryCost(key, planned.get(key), reviewed[key], future[key])

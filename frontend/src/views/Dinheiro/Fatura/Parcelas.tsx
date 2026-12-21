@@ -9,15 +9,15 @@ import Button from "../../../components/Button";
 import FormInput from "../../../components/FormInput";
 import { parseMonthInput } from "../../../components/FormInput/parse";
 import { useRefreshMonth } from "../../Mes/api";
-import { money } from "../model";
+import { money, type Currency } from "../model";
 import { FieldError, Sheet, SheetActions } from "../shared";
 import { purchaseChanges, purchaseForm, type Installment, type Purchase, type PurchaseForm } from "./model";
 
 const states = { prevista: "prevista", lancada: "lançada", cancelada: "cancelada" } as const;
 
 /** `state`: só com as duas leituras (parcelas e compras) a seção pode dizer que não há compra parcelada. */
-export default function Parcelas({ month, closed, state, installments, purchases, onSaved }: {
-  month: string; closed: boolean; state: "ready" | "loading" | "error"; installments: Installment[]; purchases: Purchase[]; onSaved: (text: string) => void;
+export default function Parcelas({ month, currency, closed, state, installments, purchases, onSaved }: {
+  month: string; currency: Currency; closed: boolean; state: "ready" | "loading" | "error"; installments: Installment[]; purchases: Purchase[]; onSaved: (text: string) => void;
 }) {
   const [editing, setEditing] = useState<Purchase | null>(null);
   const byId = new Map(purchases.map((purchase) => [purchase.id, purchase]));
@@ -28,7 +28,7 @@ export default function Parcelas({ month, closed, state, installments, purchases
       : state === "error" ? <p>Não foi possível carregar as compras parceladas.</p>
       : rows.length ? <ul className="money-list">{rows.map((item) => {
       const purchase = byId.get(item.purchase_id)!;
-      const total = purchase.total_cents === null ? null : `total ${money(purchase.total_cents)}`;
+      const total = purchase.total_cents === null ? null : `total ${money(purchase.total_cents, currency)}`;
       return <li key={item.id}>
         <div className="money-list__main">
           <span className="money-list__name">{purchase.description}</span>
@@ -36,16 +36,16 @@ export default function Parcelas({ month, closed, state, installments, purchases
             item.quality === "estimado" ? "valor estimado" : null, total].filter(Boolean).join(" · ")}</span>
         </div>
         <div className="money-list__side">
-          <b className="money-list__value">{money(item.obligation_cents)}</b>
+          <b className="money-list__value">{money(item.obligation_cents, currency)}</b>
           {!closed && <Button aria-label={`Editar compra ${purchase.description}`} onClick={() => setEditing(purchase)}>Editar compra</Button>}
         </div>
       </li>;
     })}</ul> : <p>Nenhuma compra parcelada nesta fatura.</p>}
-    {editing && <PurchaseSheet purchase={editing} onClose={() => setEditing(null)} saved={onSaved} />}
+    {editing && <PurchaseSheet purchase={editing} currency={currency} onClose={() => setEditing(null)} saved={onSaved} />}
   </section>;
 }
 
-function PurchaseSheet({ purchase, onClose, saved }: { purchase: Purchase; onClose: () => void; saved: (text: string) => void }) {
+function PurchaseSheet({ purchase, currency, onClose, saved }: { purchase: Purchase; currency: Currency; onClose: () => void; saved: (text: string) => void }) {
   const [form, setForm] = useState<PurchaseForm>(purchaseForm(purchase));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -85,7 +85,7 @@ function PurchaseSheet({ purchase, onClose, saved }: { purchase: Purchase; onClo
       {field("description", "Descrição", <input {...describe("description")} className="field__control" autoComplete="off" value={form.description} onChange={(event) => set("description")(event.target.value)} />)}
       <FormInput id="purchase-purchasedOn" label="Data da compra" kind="date" value={form.purchasedOn} onChange={set("purchasedOn")} error={errors.purchasedOn} optional />
       {field("count", "Número de parcelas", <input {...describe("count")} className="field__control" inputMode="numeric" autoComplete="off" value={form.count} onChange={(event) => set("count")(event.target.value)} />)}
-      {field("total", "Valor total", <input {...describe("total")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.total} onChange={(event) => set("total")(event.target.value)} />,
+      {field("total", currency === "USD" ? "Valor total em dólares" : "Valor total", <input {...describe("total")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.total} onChange={(event) => set("total")(event.target.value)} />,
         "Com o total, as parcelas que faltam são recalculadas.")}
       <FormInput id="purchase-firstMonth" label="Mês da primeira parcela" kind="month" value={form.firstMonth} onChange={set("firstMonth")} error={errors.firstMonth} optional
         note={first ? `As parcelas previstas contam a partir de ${first}.` : undefined} />

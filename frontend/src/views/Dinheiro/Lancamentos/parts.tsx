@@ -5,7 +5,7 @@ import { ApiError, patchJson, postJson } from "../../../api/client";
 import { Icon, type IconName } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import { applyRule, previewRule, useRefreshMoney, useSuggestionStatus, type CategorySuggestion, type RulePreview } from "../api";
-import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type RuleDraft, type Rule, type Transaction } from "../model";
+import { money, plural, ruleSentence, shortDate, signedMoney, type Account, type Category, type Currency, type RuleDraft, type Rule, type Transaction } from "../model";
 import { Pill, Sheet, SheetActions } from "../shared";
 import { LinkPurchase } from "./Ligar";
 
@@ -13,26 +13,27 @@ const kindText = { despesa: "Saída", receita: "Entrada", estorno: "Estorno", tr
 const kindIcon: Record<Transaction["kind"], IconName> = { despesa: "i-saida", receita: "i-entrada", estorno: "i-estorno", transferencia: "i-banco" };
 const currencySymbol: Record<string, string> = { USD: "US$", EUR: "€" };
 
-export function Amount({ item }: { item: Transaction }) {
-  const visible = signedMoney(item.amount_cents, item.kind);
-  const spoken = `${kindText[item.kind]} de ${money(Math.abs(item.amount_cents))}`;
+export function Amount({ item, currency }: { item: Transaction; currency?: Currency }) {
+  const visible = signedMoney(item.amount_cents, item.kind, currency);
+  const spoken = `${kindText[item.kind]} de ${money(Math.abs(item.amount_cents), currency)}`;
   return <span className="ledger__amount"><Icon name={kindIcon[item.kind]} /><span className="visually-hidden">{spoken}</span><span aria-hidden="true">{visible}</span></span>;
 }
 
-export function exchange(item: Transaction): string | null {
+export function exchange(item: Transaction, currency: Currency = "BRL"): string | null {
   if (item.original_currency === null || item.original_minor_units === null || item.original_scale === null) return null;
   const units = BigInt(item.original_minor_units);
   const scale = 10n ** BigInt(item.original_scale);
   const abs = units < 0n ? -units : units;
   const fraction = item.original_scale ? `,${String(abs % scale).padStart(item.original_scale, "0")}` : "";
   const original = `${currencySymbol[item.original_currency] ?? item.original_currency} ${(abs / scale).toLocaleString("pt-BR")}${fraction}`;
+  if (currency !== "BRL") return `Valor original ${original}`;
   const rate = item.exchange_rate_decimal ? ` (cotação R$ ${item.exchange_rate_decimal.replace(".", ",")})` : "";
   return `${original} → ${money(Math.abs(item.amount_cents))}${rate}`;
 }
 
 /** O que a linha precisa dizer além do nome: categoria, conta, tipo especial. */
-export function Details({ item, category, account }: { item: Transaction; category?: string; account?: string }) {
-  const rate = exchange(item);
+export function Details({ item, category, account, currency }: { item: Transaction; category?: string; account?: string; currency?: Currency }) {
+  const rate = exchange(item, currency);
   return <span className="ledger__meta">
     <span>{item.kind === "transferencia" ? "Transferência" : category ?? "Sem categoria"}{item.category_source === "regra" ? " · por regra" : ""}</span>
     {account && <span>{account}</span>}
@@ -172,7 +173,7 @@ export function TransactionSheet({ item, suggested = false, categories, accounts
   const [error, setError] = useState("");
   const [linking, setLinking] = useState(false);
   const names = new Map(categories.map((entry) => [entry.id, entry.name]));
-  const account = accounts.find((entry) => entry.id === item.account_id)?.name;
+  const account = accounts.find((entry) => entry.id === item.account_id);
   const busyRef = useRef(false);
   async function send(close: () => void, state: Transaction["review_state"]) {
     if (busyRef.current) return;
@@ -187,10 +188,10 @@ export function TransactionSheet({ item, suggested = false, categories, accounts
   }
   return <Sheet title={item.description_original} onClose={onClose} busy={busy} returnFocus={returnFocus}>
     {(close) => <div className="sheet__body">
-      <p className="review__amount"><Amount item={item} /></p>
-      <p className="review__facts"><span>{shortDate(item.posted_on)}</span><Details item={item} category={names.get(item.category_id ?? 0)} account={account} /></p>
+      <p className="review__amount"><Amount item={item} currency={account?.currency} /></p>
+      <p className="review__facts"><span>{shortDate(item.posted_on)}</span><Details item={item} category={names.get(item.category_id ?? 0)} account={account?.name} currency={account?.currency} /></p>
       {item.reversal_of_id !== null && <p className="money-note">O estorno segue a categoria da compra.</p>}
-      <LinkPurchase item={item} categories={categories} done={(result, text) => { saved(result, text); close(); }} choosing={linking} setChoosing={setLinking} />
+      <LinkPurchase item={item} currency={account?.currency} categories={categories} done={(result, text) => { saved(result, text); close(); }} choosing={linking} setChoosing={setLinking} />
       {!linking && options.length > 0 && <div className="field"><label className="field__label" htmlFor="tx-category">Categoria</label>
         <select id="tx-category" className="field__control" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">Sem categoria</option>

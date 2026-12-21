@@ -68,12 +68,13 @@ def _format_money(value: Any) -> Any:
         return [_format_money(item) for item in value]
     if isinstance(value, dict):
         result = {key: _format_money(item) for key, item in value.items()}
+        symbol = "US$" if value.get("moeda") == "USD" else "R$"
         for key, item in value.items():
             if key.endswith("_cents") and isinstance(item, int):
                 sign = "-" if item < 0 else ""
                 integer, cents = divmod(abs(item), 100)
                 result[key[:-6] + "_formatado"] = (
-                    f"{sign}R$ {integer:,}".replace(",", ".") + f",{cents:02}"
+                    f"{sign}{symbol} {integer:,}".replace(",", ".") + f",{cents:02}"
                 )
         return result
     return value

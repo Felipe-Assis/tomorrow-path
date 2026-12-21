@@ -110,12 +110,70 @@ def opening_preview(
     )
 
 
+def _has_financial_history(con: sqlite3.Connection, account_id: int) -> bool:
+    # A moeda também vale para registros anulados e anteriores à abertura. Lotes em prévia
+    # ou com falha e vínculos de configuração ainda não registram histórico financeiro.
+    row = con.execute(
+        """
+        SELECT EXISTS (SELECT 1 FROM [transaction] WHERE account_id = :id)
+            OR EXISTS (SELECT 1 FROM invoice WHERE account_id = :id)
+            OR EXISTS (SELECT 1 FROM installment_purchase WHERE account_id = :id)
+            OR EXISTS (SELECT 1 FROM transfer WHERE from_account_id = :id OR to_account_id = :id)
+            OR EXISTS (SELECT 1 FROM position WHERE account_id = :id)
+            OR EXISTS (SELECT 1 FROM investment_movement WHERE account_id = :id)
+            OR EXISTS (SELECT 1 FROM import_batch WHERE account_id = :id
+                       AND state IN ('committed', 'undone'))
+            OR EXISTS (SELECT 1 FROM b3_annual_import WHERE account_id = :id)
+            OR EXISTS (SELECT 1 FROM okx_import_record WHERE account_id = :id)
+            OR EXISTS (SELECT 1 FROM okx_api_event WHERE account_id = :id)
+            OR EXISTS (
+                SELECT 1
+                FROM (
+                    SELECT snapshot_json FROM month_close WHERE snapshot_json IS NOT NULL
+                    UNION ALL
+                    SELECT snapshot_json FROM month_event WHERE to_state = 'fechado'
+                ) AS closed
+                WHERE EXISTS (SELECT 1 FROM json_each(closed.snapshot_json, '$.account_ids')
+                              WHERE value = :id)
+                    OR EXISTS (
+                        SELECT 1 FROM json_each(closed.snapshot_json, '$.investments.accounts')
+                        WHERE json_extract(value, '$.account_id') = :id
+                    )
+            )
+        """,
+        {"id": account_id},
+    ).fetchone()
+    return bool(row[0])
+
+
 def update_account(con: sqlite3.Connection, account_id: int, body: AccountPatch) -> AccountOut:
     current = require_revision(con, "account", account_id, body.expected_revision)
     changes = body.model_dump(
         exclude={"expected_revision", "archived", "transactions_sum_cents", "transactions_count"},
         exclude_unset=True,
     )
+    # O BEGIN IMMEDIATE do PATCH cobre as consultas de histórico e prévia até o UPDATE.
+    new_currency = changes.get("currency", current["currency"])
+    if new_currency != current["currency"]:
+        if _has_financial_history(con, account_id):
+            raise api_error(
+                422,
+                "account_currency_has_history",
+                "Esta conta já tem histórico financeiro. Mantenha a moeda atual ou crie outra "
+                "conta na moeda desejada.",
+            )
+        # As linhas da prévia guardam os centavos sem registrar a moeda da conta.
+        if con.execute(
+            "SELECT 1 FROM import_batch WHERE account_id = ? AND state = 'preview' LIMIT 1",
+            (account_id,),
+        ).fetchone():
+            raise api_error(
+                422,
+                "account_currency_has_open_preview",
+                "Esta conta tem uma prévia de importação aberta. Em Mês › Importação, vá a "
+                "Últimas importações e use Descartar prévia para esta conta. Depois, tente "
+                "mudar a moeda novamente.",
+            )
     if body.opening_date is not None and body.opening_date.isoformat() != current["opening_date"]:
         if (
             body.opening_balance_cents is None

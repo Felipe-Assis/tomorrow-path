@@ -557,6 +557,26 @@ def test_invoice_wrong_number_or_unknown_invoice_is_rejected(db_path):
         assert error.value.code == "schema"
 
 
+def test_invoice_with_same_due_date_and_total_must_use_its_own_index(db_path):
+    with closing(get_conn(db_path)) as conn:
+        _, first = seed_invoice(conn)
+        other = conn.execute(
+            "INSERT INTO account(name,kind,currency,opening_date)"
+            " VALUES('Segundo cartão sintético','cartao','USD','2026-01-01') RETURNING id"
+        ).fetchone()[0]
+        conn.commit()
+        _, invoice = seed_invoice(conn, account=other)
+        assert first != invoice
+        period = ReviewPeriod("fatura", str(invoice))
+        data = invoice_draft(invoice)
+        with pytest.raises(inbox.DraftError, match="não confere"):
+            inbox.validate_draft(data, period, conn, today=at("2026-11-03").date())
+        data["numeros"][0]["caminho"] = "faturas.1.total_cents"
+        valid = inbox.validate_draft(data, period, conn, today=at("2026-11-03").date())
+        assert valid.frases[0] == "O total da fatura é US$ 123,45."
+        assert "faturas.1" in inbox.review_prompt(period, db_path)
+
+
 def test_invoice_failures_use_the_same_attempts_and_lock(db_path):
     root = db_path.parent / "reviews"
     calls = []

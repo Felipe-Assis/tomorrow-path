@@ -5,6 +5,7 @@ import { parseMonth } from "../../app/month";
 
 type S = components["schemas"];
 export type Account = S["AccountOut"];
+export type Currency = S["Currency"];
 export type Category = S["CategoryOut"];
 export type Transaction = S["TransactionOut"];
 export type Rule = S["RuleOut"];
@@ -13,17 +14,18 @@ export type Limit = S["LimitOut"];
 export type Limits = S["LimitsOut"];
 export type Kind = S["TransactionKind"];
 
-/** R$ com centavos e o menos U+2212 (voz §4); BigInt para não perder centavo em valor grande. */
-export function money(cents: number | bigint): string {
+/** Centavos com o menos U+2212 (voz §4); BigInt para não perder centavo em valor grande. */
+export function money(cents: number | bigint, currency: Currency = "BRL"): string {
   const whole = BigInt(cents);
   const abs = whole < 0n ? -whole : whole;
-  return `${whole < 0n ? "−" : ""}R$ ${(abs / 100n).toLocaleString("pt-BR")},${String(abs % 100n).padStart(2, "0")}`;
+  const symbol = currency === "USD" ? "US$" : "R$";
+  return `${whole < 0n ? "−" : ""}${symbol} ${(abs / 100n).toLocaleString("pt-BR")},${String(abs % 100n).padStart(2, "0")}`;
 }
 
-/** Sinal colado ao R$ em lista mista. Transferência fica sem sinal: não é entrada nem saída. */
-export function signedMoney(cents: number, kind: Kind): string {
-  if (kind === "transferencia") return money(Math.abs(cents));
-  return cents < 0 ? money(cents) : `+${money(cents)}`;
+/** Sinal colado ao símbolo da moeda em lista mista. Transferência fica sem sinal. */
+export function signedMoney(cents: number, kind: Kind, currency?: Currency): string {
+  if (kind === "transferencia") return money(Math.abs(cents), currency);
+  return cents < 0 ? money(cents, currency) : `+${money(cents, currency)}`;
 }
 
 export type FreeToday = S["FreeToday"];

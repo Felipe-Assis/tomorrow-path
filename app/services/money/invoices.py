@@ -11,6 +11,7 @@ from app.models.money import TransactionOut
 from app.models.money_links import InvoiceIn, InvoiceOut, InvoicePatch, TransferOut
 from app.services.money import fetch_one, now_iso, require_revision
 from core.money.cents import ensure_cents
+from core.money.types import Currency
 
 
 def open_months(con: sqlite3.Connection, months: set[str]) -> None:
@@ -49,7 +50,12 @@ _PAYMENT_ON_DAY = (
 def get_invoice(
     con: sqlite3.Connection, invoice_id: int, *, through: date | None = None
 ) -> InvoiceOut:
-    row = fetch_one(con, "SELECT * FROM invoice WHERE id = ?", invoice_id)
+    row = fetch_one(
+        con,
+        "SELECT i.*, a.currency FROM invoice i JOIN account a ON a.id = i.account_id"
+        " WHERE i.id = ?",
+        invoice_id,
+    )
     if row is None:
         raise api_error(404, "not_found", "Fatura não encontrada.")
     params = {"invoice_id": invoice_id, "through": through.isoformat() if through else None}
@@ -133,6 +139,7 @@ def list_invoices(con: sqlite3.Connection, limit: int, offset: int) -> list[Invo
 class ClosedInvoiceFact(TypedDict):
     id: int
     account_name: str
+    currency: Currency
     closes_on: date
     due_on: date
     total_cents: int
@@ -142,7 +149,7 @@ class ClosedInvoiceFact(TypedDict):
 def closed_unpaid_invoices_on(con: sqlite3.Connection, day: date) -> list[ClosedInvoiceFact]:
     """Faturas do fechamento ao vencimento, com a situação de pagamento atual."""
     rows = con.execute(
-        "SELECT i.id, a.name FROM invoice i JOIN account a ON a.id = i.account_id"
+        "SELECT i.id, a.name, a.currency FROM invoice i JOIN account a ON a.id = i.account_id"
         " WHERE i.closes_on <= ? AND i.due_on >= ? ORDER BY i.due_on, i.id",
         (day.isoformat(), day.isoformat()),
     ).fetchall()
@@ -155,6 +162,7 @@ def closed_unpaid_invoices_on(con: sqlite3.Connection, day: date) -> list[Closed
             {
                 "id": invoice.id,
                 "account_name": row["name"],
+                "currency": Currency(row["currency"]),
                 "closes_on": invoice.closes_on,
                 "due_on": invoice.due_on,
                 "total_cents": invoice.items_total_cents,

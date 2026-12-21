@@ -187,11 +187,13 @@ def _categories(
 
 
 def _expenses(con: sqlite3.Connection) -> dict[str, int]:
-    """Meses com despesa registrada e quantas delas já foram revisadas."""
+    """Meses com despesa em reais registrada e quantas delas já foram revisadas."""
     return dict(
         con.execute(
-            "SELECT competence_month,sum(review_state='revisado') FROM [transaction]"
-            " WHERE kind='despesa' AND voided_at IS NULL GROUP BY competence_month"
+            "SELECT t.competence_month,sum(t.review_state='revisado') FROM [transaction] t"
+            " JOIN account a ON a.id=t.account_id"
+            " WHERE t.kind='despesa' AND t.voided_at IS NULL AND a.currency='BRL'"
+            " GROUP BY t.competence_month"
         ).fetchall()
     )
 
@@ -223,7 +225,12 @@ def _month(
             categories=[],
         )
     view = month_service.get_month(con, month)
-    spending = _spending(month, view.flow.saidas_cents, expenses)
+    # O fechamento confirma inclusive os meses sem despesas.
+    spending: MonthSpending = (
+        "registrado"
+        if view.state == "fechado"
+        else _spending(month, view.flow.saidas_cents, expenses)
+    )
     return YearMonth(
         month=month,
         state=view.state,
@@ -258,10 +265,11 @@ def _details(con: sqlite3.Connection, year: int, through: date | None) -> list[Y
     for row in con.execute(
         "SELECT t.id,t.category_id,t.competence_month,t.kind,t.amount_cents,p.id AS purchase_id,"
         " coalesce(o.description_original,t.description_original) AS description"
-        " FROM [transaction] t LEFT JOIN [transaction] o ON o.id=t.reversal_of_id"
+        " FROM [transaction] t JOIN account a ON a.id=t.account_id"
+        " LEFT JOIN [transaction] o ON o.id=t.reversal_of_id"
         " LEFT JOIN installment i ON i.id=coalesce(t.installment_id,o.installment_id)"
         " LEFT JOIN installment_purchase p ON p.id=i.purchase_id AND p.total_count>1"
-        " WHERE t.voided_at IS NULL AND t.kind IN ('despesa','estorno')"
+        " WHERE t.voided_at IS NULL AND a.currency='BRL' AND t.kind IN ('despesa','estorno')"
         " AND t.review_state='revisado' AND t.competence_month BETWEEN ? AND ? ORDER BY t.id",
         (f"{year}-01", through.strftime("%Y-%m")),
     ):
@@ -496,7 +504,8 @@ def _events(con: sqlite3.Connection, year: int, through: date | None) -> list[Ye
     purchases = {
         row["id"]: row
         for row in con.execute(
-            "SELECT id,description,total_count FROM installment_purchase WHERE cancelled_at IS NULL"
+            "SELECT p.id,p.description,p.total_count,a.currency FROM installment_purchase p"
+            " JOIN account a ON a.id=p.account_id WHERE p.cancelled_at IS NULL"
         )
     }
     for item in list_installments(con, f"{year}-01", end.strftime("%Y-%m")):
@@ -511,7 +520,7 @@ def _events(con: sqlite3.Connection, year: int, through: date | None) -> list[Ye
                 month=item.expected_month,
                 kind="ultima_parcela",
                 title=purchase["description"],
-                amount_cents=item.obligation_cents,
+                amount_cents=item.obligation_cents if purchase["currency"] == "BRL" else None,
             )
         )
     for row in con.execute(

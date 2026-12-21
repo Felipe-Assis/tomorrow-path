@@ -5,8 +5,7 @@ import { ApiError } from "../../api/client";
 import ActionLink from "../../components/ActionLink";
 import { useHabits, useMark } from "../Tempo/Habitos/api";
 import { percent, type Habit } from "../Tempo/Habitos/model";
-import { money } from "../Investimentos/model";
-import { freeText, perDayText } from "../Dinheiro/model";
+import { freeText, money, perDayText } from "../Dinheiro/model";
 import Glyph, { AreaChip } from "./Glyph";
 import { markTask, refreshDay } from "./api";
 import { barText, formatMinutes, invoiceText, shortDate, type TodayTask, type TodayView } from "./model";
@@ -135,7 +134,7 @@ export function Money({ view }: { view: TodayView }) {
       {view.invoices.map((invoice) => (
         <div className="hoje-row" key={invoice.id}>
           <span className="hoje-row__name">Fatura do {invoice.account_name}<span className="hoje-row__sub"><Glyph name="fatura" />{invoiceText(invoice, view.date)}</span></span>
-          {invoice.total_cents > 0 && <span className="hoje-row__value">{money(invoice.total_cents)}</span>}
+          {invoice.total_cents > 0 && <span className="hoje-row__value">{money(invoice.total_cents, invoice.currency)}</span>}
         </div>
       ))}
       <ActionLink icon="i-mes" to={`/mes/${view.date.slice(0, 7)}`}>Ver o mês</ActionLink>

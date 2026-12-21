@@ -15,6 +15,14 @@ BRL em inteiro de centavos; débito negativo e crédito positivo, também no car
 
 Guardar o BRL informado, sem substituí-lo pelo produto de uma cotação arredondada. Cotação obtida por divisão é marcada como efetiva/inferida. IOF separado é outra transação vinculada à compra; IOF já incluso no BRL é metadado, não outra despesa. Valor desconhecido é nulo. Nenhuma alíquota de IOF é fixada no parser.
 
+## Quando a conta usa outra moeda
+
+A moeda da conta determina a unidade dos lançamentos e da fatura. Uma compra de US$ 12 cobrada por R$ 72 em um cartão em reais entra por R$ 72 no orçamento. Se o cartão é em dólar e a cobrança é de US$ 12, a fatura continua em dólar. Só valores cobrados em reais entram nos totais em reais. Os itens das outras contas continuam na fila de revisão e nas verificações de fechamento.
+
+Um mês pode ter movimento e nenhum lançamento em reais. A tela distingue esse caso de uma consulta incompleta. Os retratos dos meses já fechados permanecem como foram registrados.
+
+Para corrigir a moeda de uma conta sem histórico, descarte as prévias abertas antes da alteração. Quando já há histórico financeiro, crie outra conta. Mudar apenas a unidade do saldo e dos lançamentos antigos mudaria o sentido dos valores.
+
 ## Consequências
 
 Conversão e arredondamento são explícitos. Campo original é preservado para revisão. Soma de compras e IOF não duplica imposto; testes cobrem os dois formatos. A aplicação precisa limitar valores ao intervalo inteiro exato suportado pelo cliente JavaScript e manter quantidades/cotações decimais como strings.

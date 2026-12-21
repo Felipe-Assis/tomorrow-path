@@ -54,10 +54,11 @@ export default function Lancamentos() {
   const returnFocus = useRef<(() => HTMLElement | null) | null>(null);
 
   const names = new Map((categories.data ?? []).map((item) => [item.id, item.name]));
-  const accountNames = new Map((accounts.data ?? []).map((item) => [item.id, item.name]));
+  const accountsById = new Map((accounts.data ?? []).map((item) => [item.id, item]));
   const queue = (pending.data?.items ?? []).filter((item) => !done.has(item.id));
   const waiting = queue.filter((item) => !skipped.has(item.id));
   const current = waiting[0] ?? queue[0];
+  const currentAccount = current && accountsById.get(current.account_id);
   const pendingCount = Math.max(0, (pending.data?.total ?? 0) - [...done].filter((id) => pending.data?.items.some((item) => item.id === id)).length);
   const ready = pending.data && everything.data && categories.data && accounts.data;
   const title = ready ? transactionsHeadline({ pending: pendingCount, total: everything.data.total, monthName: label.name }) : "Lançamentos";
@@ -149,9 +150,9 @@ export default function Lancamentos() {
                 <span className="review__count">{position} de {pendingCount}</span>
               </div>
               <h3 className="review__title" ref={queueTitle} tabIndex={-1}>{current.description_original}</h3>
-              <p className="review__amount"><Amount item={current} /></p>
+              <p className="review__amount"><Amount item={current} currency={currentAccount?.currency} /></p>
               <p className="review__facts"><span>{shortDate(current.posted_on)}</span>
-                <Details item={current} category={names.get(current.category_id ?? 0)} account={accountNames.get(current.account_id)} /></p>
+                <Details item={current} category={names.get(current.category_id ?? 0)} account={currentAccount?.name} currency={currentAccount?.currency} /></p>
               <div className="review__form">
                 {current.reversal_of_id !== null && <p className="money-note">O estorno segue a categoria da compra.</p>}
                 {options.length > 0 && <div className="field"><label className="field__label" htmlFor="queue-category">Categoria</label>
@@ -198,16 +199,19 @@ export default function Lancamentos() {
           {rows.length ? <div className="ledger-box"><table className="ledger">
             <caption>{`Lançamentos de ${label.name}`}{ledger.data && ledger.data.total > rows.length ? `, ${rows.length} de ${ledger.data.total}` : ""}</caption>
             <thead><tr><th scope="col">Data</th><th scope="col">Lançamento</th><th scope="col">Situação</th><th scope="col" className="ledger__num">Valor</th><th scope="col"><span className="visually-hidden">Ação</span></th></tr></thead>
-            <tbody>{rows.map((item) => <tr key={item.id}>
-              <td className="ledger__date">{shortDate(item.posted_on)}</td>
-              <td className="ledger__item"><div className="ledger__desc">{item.description_original}</div>
-                <Details item={item} category={names.get(item.category_id ?? 0)} account={accountNames.get(item.account_id)} />
-                {suggested.has(item.id) && <span className="ledger__meta"><span><Icon name="i-banco" /> Pode ser transferência entre contas suas</span></span>}</td>
-              <td className="ledger__state"><State item={item} /></td>
-              <td className="ledger__num"><Amount item={item} /></td>
-              <td className="ledger__action"><Button variant="ghost" aria-label={`${item.review_state === "pendente" ? "Revisar" : "Editar"} ${item.description_original}`}
-                onClick={() => { returnFocus.current = null; setEditing(item); }}>{item.review_state === "pendente" ? "Revisar" : "Editar"}</Button></td>
-            </tr>)}</tbody>
+            <tbody>{rows.map((item) => {
+              const account = accountsById.get(item.account_id);
+              return <tr key={item.id}>
+                <td className="ledger__date">{shortDate(item.posted_on)}</td>
+                <td className="ledger__item"><div className="ledger__desc">{item.description_original}</div>
+                  <Details item={item} category={names.get(item.category_id ?? 0)} account={account?.name} currency={account?.currency} />
+                  {suggested.has(item.id) && <span className="ledger__meta"><span><Icon name="i-banco" /> Pode ser transferência entre contas suas</span></span>}</td>
+                <td className="ledger__state"><State item={item} /></td>
+                <td className="ledger__num"><Amount item={item} currency={account?.currency} /></td>
+                <td className="ledger__action"><Button variant="ghost" aria-label={`${item.review_state === "pendente" ? "Revisar" : "Editar"} ${item.description_original}`}
+                  onClick={() => { returnFocus.current = null; setEditing(item); }}>{item.review_state === "pendente" ? "Revisar" : "Editar"}</Button></td>
+              </tr>;
+            })}</tbody>
           </table></div> : ledger.data && <p>Nenhum lançamento com estes filtros.</p>}
           {ledger.hasNextPage && <Button disabled={ledger.isFetching} onClick={() => void ledger.fetchNextPage()}>Ver mais lançamentos</Button>}
         </section>

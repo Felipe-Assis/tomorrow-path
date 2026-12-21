@@ -18,6 +18,7 @@ from app.services.time import calendar
 from app.services.time.calendar import CalendarIssue, CalendarReader
 from app.services.time.habits import list_habits
 from app.services.time.sleep import today_snapshot
+from core.money.types import Currency
 from core.time.capacity import FUSO, AllDayEvent, Event
 
 
@@ -105,6 +106,7 @@ class TodayTask(BaseModel):
 class TodayInvoice(BaseModel):
     id: int
     account_name: str
+    currency: Currency
     closes_on: date
     due_on: date
     total_cents: int

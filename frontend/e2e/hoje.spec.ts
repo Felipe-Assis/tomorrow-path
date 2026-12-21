@@ -26,7 +26,7 @@ const APPENDIX = {
     task(3, "Separar livros para doar", 40, { area_id: 3, area_name: "Pessoal" }),
   ],
   carried: [] as ReturnType<typeof task>[],
-  invoices: [{ id: 1, account_name: "Nubank", closes_on: "2026-10-24", due_on: "2026-11-01", total_cents: 431280, payment_status: "desconhecido" }],
+  invoices: [{ id: 1, account_name: "Nubank", currency: "BRL", closes_on: "2026-10-24", due_on: "2026-11-01", total_cents: 431280, payment_status: "desconhecido" }],
   previous_open_on: "2026-10-23", close_state: null as string | null,
 };
 const HABITS = {

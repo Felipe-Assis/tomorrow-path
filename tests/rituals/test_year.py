@@ -13,7 +13,7 @@ from core.money.places import place_name, without_codes
 from tests.test_money_api import CORRENTE, HEADERS, post
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
-from tests.year_ledger import close_months, seed
+from tests.year_ledger import add, close_months, seed
 
 client = money_client
 db_path = money_db_path
@@ -167,6 +167,52 @@ def test_closed_month_comes_from_snapshot_and_open_month_is_live(client, db_path
         {"category_id": moradia, "name": "Moradia", "saidas_cents": 640000},
         {"category_id": mercado, "name": "Mercado", "saidas_cents": 148022},
     ]
+
+
+def test_closed_surplus_with_zero_expenses_is_independent_of_other_months(client, db_path):
+    post(client, "/api/money/accounts", CORRENTE)
+    with closing(get_conn(db_path)) as con:
+        with con:
+            usd = con.execute(
+                "INSERT INTO account(name,kind,currency,opening_date)"
+                " VALUES('Conta legada de teste','corrente','USD','2026-01-01')"
+            ).lastrowid
+            expense = category(con, "Compras de teste")
+            income = con.execute(
+                "INSERT INTO category(name,type) VALUES('Renda de teste','receita')"
+            ).lastrowid
+            for month in ("2026-07", "2026-08"):
+                spend(con, f"{month}-05", 10000, cat=income, kind="receita")
+            purchase = add(
+                con, "2026-08", 10, -2000, text="COMPRA", category=expense, account_id=usd
+            )
+            add(
+                con,
+                "2026-08",
+                12,
+                2000,
+                text="ESTORNO",
+                category=expense,
+                account_id=usd,
+                kind="estorno",
+                reversal_of_id=purchase,
+            )
+        close_months(con, ["2026-08", "2026-09"])
+        before = get(client)["months"]
+        with con:
+            spend(con, "2026-10-10", -3000, cat=expense)
+
+    after = get(client)["months"]
+    assert [
+        (item["state"], item["spending"], item["saidas_cents"], item["sobra_cents"])
+        for item in after[6:9]
+    ] == [
+        ("importado", "faltando", 0, None),
+        ("fechado", "registrado", 0, 10000),
+        ("fechado", "registrado", 0, 0),
+    ]
+    assert after[7:9] == before[7:9]
+    assert (after[5]["state"], after[5]["sobra_cents"]) == ("sem_dado", None)
 
 
 def test_previous_year_counts_the_same_months(client, db_path):

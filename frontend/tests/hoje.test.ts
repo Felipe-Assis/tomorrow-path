@@ -145,9 +145,9 @@ describe("linha do dia das 05:00 à 01:00 (decisão 12)", () => {
 
 describe("fatura no Hoje (dados-do-dia D7)", () => {
   it("fecha hoje e vence 01/11", () => {
-    expect(invoiceText({ id: 1, account_name: "Nubank", closes_on: "2026-10-24", due_on: "2026-11-01", total_cents: 431280, payment_status: "desconhecido" }, "2026-10-24"))
+    expect(invoiceText({ id: 1, account_name: "Nubank", currency: "BRL", closes_on: "2026-10-24", due_on: "2026-11-01", total_cents: 431280, payment_status: "desconhecido" }, "2026-10-24"))
       .toBe("fecha hoje · vence 01/11");
-    expect(invoiceText({ id: 1, account_name: "Nubank", closes_on: "2026-10-24", due_on: "2026-11-01", total_cents: 0, payment_status: "em_aberto" }, "2026-11-01"))
+    expect(invoiceText({ id: 1, account_name: "Nubank", currency: "BRL", closes_on: "2026-10-24", due_on: "2026-11-01", total_cents: 0, payment_status: "em_aberto" }, "2026-11-01"))
       .toBe("vence hoje");
   });
 });

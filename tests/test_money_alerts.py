@@ -1,22 +1,25 @@
 """F-45: alertas pontuais do fechamento, com fixture sintética (01 F-45; R01 §4.2)."""
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
 from core.money.alerts import month_alerts
 
-SCHEMA = """CREATE TABLE [transaction](id INTEGER PRIMARY KEY, account_id INTEGER, posted_on TEXT,
+SCHEMA = """CREATE TABLE account(id INTEGER PRIMARY KEY, currency TEXT NOT NULL);
+INSERT INTO account VALUES (1,'BRL'), (2,'USD');
+CREATE TABLE [transaction](id INTEGER PRIMARY KEY, account_id INTEGER, posted_on TEXT,
 competence_month TEXT, amount_cents INTEGER, kind TEXT, description_normalized TEXT,
-installment_id INTEGER, voided_at TEXT)"""
+installment_id INTEGER, voided_at TEXT);"""
 
 
 @pytest.fixture
 def con():
-    connection = sqlite3.connect(":memory:")
-    connection.row_factory = sqlite3.Row
-    connection.execute(SCHEMA)
-    return connection
+    with closing(sqlite3.connect(":memory:")) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.executescript(SCHEMA)
+        yield connection
 
 
 def add(con, month, day, cents, name="NETFLIX", *, account=1, kind="despesa", **extra):
@@ -48,11 +51,12 @@ def test_cobranca_duplicada_dentro_de_tres_dias(con):
     assert alert.message == "Netflix cobrou duas vezes R$ 44,90, em 05/10 e 07/10."
 
 
-def test_par_respondido_como_diferente_nao_vira_alerta(con):
+@pytest.mark.parametrize("account,symbol", [(1, "R$"), (2, "US$")], ids=["brl", "usd"])
+def test_par_respondido_como_diferente_nao_vira_alerta(con, account, symbol):
     for day in (5, 6, 7):
-        add(con, "2026-10", day, 4490)
+        add(con, "2026-10", day, 4490, account=account)
     [alert] = month_alerts(con, "2026-10", frozenset({(1, 2)}))
-    assert alert.message.endswith("em 06/10 e 07/10.")
+    assert alert.message == f"Netflix cobrou duas vezes {symbol} 44,90, em 06/10 e 07/10."
 
 
 @pytest.mark.parametrize(
@@ -73,13 +77,14 @@ def test_nao_e_duplicada(con, second):
     assert month_alerts(con, "2026-10") == []
 
 
-def test_assinatura_que_subiu(con):
-    add(con, "2026-08", 5, 3990)
-    add(con, "2026-09", 5, 3990)
-    add(con, "2026-10", 5, 4490)
+@pytest.mark.parametrize("account,symbol", [(1, "R$"), (2, "US$")], ids=["brl", "usd"])
+def test_assinatura_que_subiu(con, account, symbol):
+    add(con, "2026-08", 5, 3990, account=account)
+    add(con, "2026-09", 5, 3990, account=account)
+    add(con, "2026-10", 5, 4490, account=account)
     [alert] = month_alerts(con, "2026-10")
     assert alert.kind == "assinatura_subiu"
-    assert alert.message == "Netflix subiu de R$ 39,90 para R$ 44,90."
+    assert alert.message == f"Netflix subiu de {symbol} 39,90 para {symbol} 44,90."
 
 
 def test_virada_de_ano_e_milhar(con):

@@ -3,6 +3,7 @@ import {
   installmentLabel, invoiceChanges, invoiceDifference, invoiceForm, invoiceHeadline, invoiceOwner, invoiceStep, iofNote,
   linkCandidates, linkEffect, linkInvite, linkNote, purchaseChanges, purchaseForm, reconcileError, reconciledOn, type Invoice, type Installment, type Purchase,
 } from "../src/views/Dinheiro/Fatura/model";
+import { money } from "../src/views/Dinheiro/model";
 import { accounts, transactions, type Transaction } from "../e2e/dinheiro-data";
 
 const nb = (text: string) => text.replaceAll("R$ ", "R$ ");
@@ -44,6 +45,14 @@ describe("fatura", () => {
     expect(invoiceDifference(invoice({ informed_total_cents: -max, items_total_cents: max, previous_balance_cents: -max, informed_adjustments_cents: -max }))).toBe(0n);
     expect(invoiceHeadline(edge, 0)).toBe(nb("A fatura de outubro tem diferença de R$ 0,02."));
     expect(reconcileError("invoice_difference", edge, 0)).toBe(nb("A soma dos lançamentos não bate com o total impresso. Diferença de R$ 0,02."));
+  });
+
+  it("formata em USD a diferença e os valores maiores que o inteiro seguro", () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const bill = invoice({ currency: "USD", informed_total_cents: max, items_total_cents: -max });
+    expect(invoiceHeadline(bill, 0)).toBe("A fatura de outubro tem diferença de US$ 180.143.985.094.819,82.");
+    expect(reconcileError("invoice_difference", bill, 0)).toContain("Diferença de US$ 180.143.985.094.819,82.");
+    expect(money(-invoiceDifference(bill)!, "USD")).toBe("−US$ 180.143.985.094.819,82");
   });
 
   it("conciliada mostra o dia em São Paulo", () => {

@@ -90,6 +90,8 @@ export default function ResolverRapido({ items, total, categories, accounts, fet
       }}>Aplicar categoria aos {selected.size} selecionados</Button></div>
       {!items.length && <p>Nenhum lançamento pendente com estes filtros.</p>}
       {groups.map((group, index) => {
+        const account = accounts.find((entry) => entry.id === group.items[0].account_id);
+        const totalCents = group.items.reduce((sum, item) => sum + BigInt(item.amount_cents), 0n);
         const eligible = group.items.filter(quickEligible);
         const options = validCategories.filter(category => category.type === (group.items[0].kind === "receita" ? "receita" : "despesa"));
         const count = group.items.filter(item => selected.has(item.id)).length;
@@ -103,7 +105,7 @@ export default function ResolverRapido({ items, total, categories, accounts, fet
           ? categories.find(category => category.id === [...categoryIds][0])?.name : "Categorias diferentes";
         return <fieldset className="quick-resolver__group" key={group.key} disabled={busy}>
           <legend>{group.description}</legend>
-          <p className="money-note">{accounts.find(account => account.id === group.items[0].account_id)?.name} · {group.items[0].kind} · {plural(group.items.length, "lançamento", "lançamentos")} · {money(group.items.reduce((sum, item) => sum + item.amount_cents, 0))}</p>
+          <p className="money-note">{account?.name} · {group.items[0].kind} · {plural(group.items.length, "lançamento", "lançamentos")} · {money(totalCents, account?.currency)}</p>
           <p className="money-note">{count} selecionados · {categorySummary}</p>
           <label className="quick-resolver__check"><input type="checkbox" disabled={!eligible.length} checked={eligible.length > 0 && eligible.every(item => selected.has(item.id))}
             onChange={event => toggle(eligible.map(item => item.id), event.target.checked)} />Selecionar grupo ({count}/{group.items.length})</label>
@@ -120,7 +122,7 @@ export default function ResolverRapido({ items, total, categories, accounts, fet
           <details><summary>Ver {group.items.length} itens e escolher separadamente</summary>
             <ul className="quick-resolver__items">{group.items.map(item => <li key={item.id}><label className="quick-resolver__check">
               <input type="checkbox" checked={selected.has(item.id)} disabled={!quickEligible(item)} onChange={event => toggle([item.id], event.target.checked)} />
-              <span>{item.description_original}<br />{fullDate(item.posted_on)} · {money(item.amount_cents)}<br />{categories.find(category => category.id === categoryFor(item, group.key))?.name ?? "Sem categoria"}{item.category_source === "regra" ? " · por regra" : ""}
+              <span>{item.description_original}<br />{fullDate(item.posted_on)} · {money(item.amount_cents, account?.currency)}<br />{categories.find(category => category.id === categoryFor(item, group.key))?.name ?? "Sem categoria"}{item.category_source === "regra" ? " · por regra" : ""}
                 {!quickEligible(item) && <span> · Exige revisão individual de transferência ou vínculo</span>}</span></label></li>)}</ul>
           </details>
         </fieldset>;

@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
 
 from app.models.money import Cents, Month, Strict, TransactionOut, not_null
+from core.money.types import Currency
 
 PositiveCents = Annotated[Cents, Field(gt=0)]
 PositiveId = Annotated[StrictInt, Field(gt=0)]
@@ -194,6 +195,8 @@ class InvoicePaymentsIn(Strict):
 class InvoiceOut(BaseModel):
     id: int
     account_id: int
+    # Fotos mensais antigas guardaram a fatura sem a moeda da conta.
+    currency: Currency | None = Field(default=None, exclude_if=lambda value: value is None)
     competence_month: str
     closes_on: date
     due_on: date

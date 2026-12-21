@@ -15,7 +15,7 @@ import EmptyState from "../../../components/EmptyState";
 import PageHeader from "../../../components/PageHeader";
 import { useRefreshMonth } from "../../Mes/api";
 import { useAccounts, useCategories } from "../api";
-import { money, plural, shortDate } from "../model";
+import { money, plural, shortDate, type Currency } from "../model";
 import { Amount, State, exchange } from "../Lancamentos/parts";
 import { FieldError, LoadState, MoneyNav, Pill, Sheet, SheetActions } from "../shared";
 import { useInstallments, useInvoice, usePurchases } from "./api";
@@ -48,10 +48,10 @@ function Missing() {
   </>;
 }
 
-function difference(cents: bigint | null): string {
+function difference(cents: bigint | null, currency: Currency): string {
   if (cents === null) return "Sem o total impresso";
   if (cents === 0n) return "Nenhuma";
-  return cents > 0n ? `${money(cents)} a mais no total impresso` : `${money(-cents)} a mais nos lançamentos`;
+  return cents > 0n ? `${money(cents, currency)} a mais no total impresso` : `${money(-cents, currency)} a mais nos lançamentos`;
 }
 
 function InvoiceScreen({ id }: { id: number }) {
@@ -72,7 +72,10 @@ function InvoiceScreen({ id }: { id: number }) {
   const actions = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
 
-  const data = invoice.data;
+  const received = invoice.data;
+  const account = accounts.data?.find((item) => item.id === received?.account_id);
+  const currency = received?.currency ?? account?.currency ?? "BRL";
+  const data = received && { ...received, currency };
   const missing = invoice.error instanceof ApiError && invoice.error.status === 404;
   const owner = data && accounts.data ? invoiceOwner(data, accounts.data) : null;
   const pending = data ? data.items.filter((item) => item.kind !== "transferencia" && item.review_state === "pendente").length : 0;
@@ -141,13 +144,13 @@ function InvoiceScreen({ id }: { id: number }) {
         <section aria-labelledby="invoice-totals">
           <h2 id="invoice-totals">Totais</h2>
           <dl className="invoice-facts">
-            <div><dt>Total impresso</dt><dd>{data.informed_total_cents === null ? "Não informado" : money(data.informed_total_cents)}</dd></div>
-            <div><dt>Lançamentos ligados</dt><dd>{money(data.items_total_cents)}</dd></div>
-            {data.previous_balance_cents !== null && <div><dt>Saldo anterior</dt><dd>{money(data.previous_balance_cents)}</dd></div>}
-            {data.informed_adjustments_cents !== null && <div><dt>Ajustes</dt><dd>{money(data.informed_adjustments_cents)}</dd></div>}
-            <div className={diff ? "invoice-facts__diff" : undefined}><dt>Diferença</dt><dd>{diff ? <Icon name="i-atencao" /> : null}{difference(diff)}</dd></div>
-            <div className="invoice-facts__paid"><dt>Pago</dt><dd>{money(data.paid_cents)}</dd></div>
-            <div><dt>Restante</dt><dd>{data.remaining_cents === null ? "Sem o total impresso" : money(data.remaining_cents)}</dd></div>
+            <div><dt>Total impresso</dt><dd>{data.informed_total_cents === null ? "Não informado" : money(data.informed_total_cents, currency)}</dd></div>
+            <div><dt>Lançamentos ligados</dt><dd>{money(data.items_total_cents, currency)}</dd></div>
+            {data.previous_balance_cents !== null && <div><dt>Saldo anterior</dt><dd>{money(data.previous_balance_cents, currency)}</dd></div>}
+            {data.informed_adjustments_cents !== null && <div><dt>Ajustes</dt><dd>{money(data.informed_adjustments_cents, currency)}</dd></div>}
+            <div className={diff ? "invoice-facts__diff" : undefined}><dt>Diferença</dt><dd>{diff ? <Icon name="i-atencao" /> : null}{difference(diff, currency)}</dd></div>
+            <div className="invoice-facts__paid"><dt>Pago</dt><dd>{money(data.paid_cents, currency)}</dd></div>
+            <div><dt>Restante</dt><dd>{data.remaining_cents === null ? "Sem o total impresso" : money(data.remaining_cents, currency)}</dd></div>
           </dl>
           <p className="money-note">O pagamento da fatura é uma transferência e não entra outra vez nas saídas.</p>
         </section>
@@ -159,8 +162,8 @@ function InvoiceScreen({ id }: { id: number }) {
             <thead><tr><th scope="col">Data</th><th scope="col">Lançamento</th><th scope="col">Situação</th><th scope="col" className="ledger__num">Valor</th></tr></thead>
             <tbody>{data.items.map((item) => {
               const parcel = installmentLabel(item, installments.data ?? [], purchases.data ?? []);
-              const rate = exchange(item);
-              const iof = iofNote(item);
+              const rate = exchange(item, currency);
+              const iof = iofNote(item, currency);
               const link = linkNote(item, data.items);
               return <tr key={item.id}>
                 <td className="ledger__date">{shortDate(item.posted_on)}</td>
@@ -174,7 +177,7 @@ function InvoiceScreen({ id }: { id: number }) {
                     {item.kind !== "estorno" && link && <span>{link}</span>}
                   </span></td>
                 <td className="ledger__state"><State item={item} /></td>
-                <td className="ledger__num"><Amount item={item} /></td>
+                <td className="ledger__num"><Amount item={item} currency={currency} /></td>
               </tr>;
             })}</tbody>
           </table></div> : <p>Nenhum lançamento ligado a esta fatura.</p>}
@@ -182,7 +185,7 @@ function InvoiceScreen({ id }: { id: number }) {
           <div><ButtonLink to={`/dinheiro/lancamentos?mes=${month}&conta=${data.account_id}`}>Ver em Lançamentos</ButtonLink></div>
         </section>
 
-        <Parcelas month={month!} closed={closed} state={parcels} installments={installments.data ?? []} purchases={purchases.data ?? []} onSaved={(text) => { setStatus(text); void refresh(); }} />
+        <Parcelas month={month!} currency={currency} closed={closed} state={parcels} installments={installments.data ?? []} purchases={purchases.data ?? []} onSaved={(text) => { setStatus(text); void refresh(); }} />
       </>}
     </div>
     {editing && data && <InvoiceSheet invoice={data} onClose={() => setEditing(false)} saved={(text) => { setStatus(text); setError(""); void refresh(); }} />}
@@ -222,7 +225,7 @@ function InvoiceSheet({ invoice, onClose, saved }: { invoice: Invoice; onClose: 
   const describe = (key: string) => ({ id: `invoice-${key}`, name: key, "aria-invalid": Boolean(errors[key]) || undefined, "aria-describedby": errors[key] ? `invoice-${key}-error` : undefined });
   return <Sheet title="Editar a fatura" onClose={onClose} busy={busy}>
     {(close) => <form onSubmit={(event) => void submit(event, close)} noValidate aria-busy={busy}>
-      <div className="field"><label className="field__label" htmlFor="invoice-total">Total impresso</label>
+      <div className="field"><label className="field__label" htmlFor="invoice-total">{invoice.currency === "USD" ? "Total impresso em dólares" : "Total impresso"}</label>
         <input {...describe("total")} className="field__control field__control--money" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.total} onChange={(event) => set("total")(event.target.value)} />
         <FieldError id="invoice-total-error" message={errors.total} /></div>
       <FormInput id="invoice-closes" label="Fecha em" kind="date" value={form.closes} onChange={set("closes")} error={errors.closes} disabled={busy} />

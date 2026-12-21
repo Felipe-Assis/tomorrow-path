@@ -8,13 +8,13 @@ import { Icon } from "../../../app/Icons";
 import Button from "../../../components/Button";
 import type { TransactionPage } from "../api";
 import { linkCandidates, linkEffect, linkInvite, looksIof } from "../Fatura/model";
-import { money, shiftMonth, shortDate, type Category, type Transaction } from "../model";
+import { money, shiftMonth, shortDate, type Category, type Currency, type Transaction } from "../model";
 import "./Ligar.css";
 
 /** `choosing` fica com a folha: enquanto a escolha está aberta, ela esconde categoria e revisão,
  *  para "Ligar à compra" ser a única primária e a escolha não se perder sem aviso. */
-export function LinkPurchase({ item, categories, done, choosing, setChoosing }: {
-  item: Transaction; categories: Category[]; done: (result: Transaction, text: string) => void;
+export function LinkPurchase({ item, currency, categories, done, choosing, setChoosing }: {
+  item: Transaction; currency?: Currency; categories: Category[]; done: (result: Transaction, text: string) => void;
   choosing: boolean; setChoosing: (value: boolean) => void;
 }) {
   const reversal = item.kind === "estorno";
@@ -68,7 +68,7 @@ export function LinkPurchase({ item, categories, done, choosing, setChoosing }: 
     } finally { setBusy(false); }
   }
 
-  const describe = (entry: Transaction) => `${entry.description_original}, ${shortDate(entry.posted_on)}, ${money(Math.abs(entry.amount_cents))}`;
+  const describe = (entry: Transaction) => `${entry.description_original}, ${shortDate(entry.posted_on)}, ${money(Math.abs(entry.amount_cents), currency)}`;
   if (linkedId !== null) {
     return <div className="link-purchase">
       <p><Icon name={reversal ? "i-estorno" : "i-cambio"} /> {`${reversal ? "Estorno" : "IOF"} ligado à compra ${linked ? describe(linked) : ""}`.trim()}.</p>
@@ -97,10 +97,10 @@ export function LinkPurchase({ item, categories, done, choosing, setChoosing }: 
     {!loading && !failed && !candidates.length && <p>Nenhuma compra desta conta nos últimos três meses.</p>}
     {candidates.length > 0 && <div className="link-choices">{candidates.map((entry) => <label key={entry.id} className="link-choice">
       <input type="radio" name={`${id}-purchase`} value={entry.id} checked={chosen === entry.id} onChange={() => setChosen(entry.id)} />
-      <span><b>{entry.description_original}</b><span className="money-note">{[shortDate(entry.posted_on), money(Math.abs(entry.amount_cents)),
-        names.get(entry.category_id ?? 0) ?? "Sem categoria", entry.original_currency ? `em ${entry.original_currency}` : null].filter(Boolean).join(" · ")}</span></span>
+      <span><b>{entry.description_original}</b><span className="money-note">{[shortDate(entry.posted_on), money(Math.abs(entry.amount_cents), currency),
+        names.get(entry.category_id ?? 0) ?? "Sem categoria", entry.original_currency ? `original em ${entry.original_currency}` : null].filter(Boolean).join(" · ")}</span></span>
     </label>)}</div>}
-    <p id={`${id}-effect`} className="money-note" role="status">{picked ? linkEffect(item, names.get(picked.category_id ?? 0)) : ""}</p>
+    <p id={`${id}-effect`} className="money-note" role="status">{picked ? linkEffect(item, names.get(picked.category_id ?? 0), currency) : ""}</p>
     {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
     <div className="review__actions">
       <Button variant="primary" aria-disabled={busy || chosen === null || undefined} onClick={() => { if (chosen !== null) void save(chosen); }}>{busy ? "Ligando…" : "Ligar à compra"}</Button>

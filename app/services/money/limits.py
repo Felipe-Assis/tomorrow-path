@@ -26,7 +26,10 @@ def month_limits(con: sqlite3.Connection, month: str) -> LimitsOut:
             ),
         )
         for row in con.execute(
-            "SELECT * FROM [transaction] WHERE competence_month = ? AND voided_at IS NULL", (month,)
+            "SELECT t.category_id,t.kind,t.amount_cents,t.review_state FROM [transaction] t"
+            " JOIN account a ON a.id=t.account_id"
+            " WHERE t.competence_month=? AND t.voided_at IS NULL AND a.currency='BRL'",
+            (month,),
         )
     ]
     try:

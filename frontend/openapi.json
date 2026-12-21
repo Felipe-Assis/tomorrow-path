@@ -36349,6 +36349,16 @@
             "type": "integer",
             "title": "Account Id"
           },
+          "currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "competence_month": {
             "type": "string",
             "title": "Competence Month"
@@ -46652,6 +46662,9 @@
             "type": "string",
             "title": "Account Name"
           },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
           "closes_on": {
             "type": "string",
             "format": "date",
@@ -46681,6 +46694,7 @@
         "required": [
           "id",
           "account_name",
+          "currency",
           "closes_on",
           "due_on",
           "total_cents",

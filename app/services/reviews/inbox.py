@@ -25,7 +25,7 @@ from core import clock as wall_clock
 from core.goals.model import Identifier, Unit
 from core.goals.model import Number as GoalNumber
 from core.reviews.pending import Attempt, ReviewPeriod, pending_reviews
-from core.reviews.sheets import month_sheet, week_sheet
+from core.reviews.sheets import invoice_position, month_facts, month_sheet, week_sheet
 from core.time.capacity import FUSO
 
 MAX_BYTES = 1024 * 1024
@@ -428,6 +428,7 @@ def validate_draft(
     except (ValidationError, ValueError, TypeError):
         raise DraftError("schema") from None
     facts: dict[str, Any]
+    invoice_index = None
     if period.kind == "semana":
         from mcp_server.queries import query
 
@@ -442,77 +443,37 @@ def validate_draft(
             ),
         }
     elif period.kind == "fatura":
+        invoice_id = int(period.period)
         row = conn.execute(
-            "SELECT competence_month FROM invoice WHERE id=?", (int(period.period),)
+            "SELECT competence_month FROM invoice WHERE id=?", (invoice_id,)
         ).fetchone()
         if row is None:
             raise DraftError("schema")
-        facts = {"ficha_do_mes": month_sheet(conn, row[0], today=today)}
-    else:
-        from app.services.rituals.month import get_month
-
-        month = get_month(conn, period.period)
-        sheet = month_sheet(conn, period.period, today=today)
-        # Importações posteriores não podem validar números diferentes da tela fechada.
-        if month.state == "fechado":
-            sheet["fluxo"] = month.flow.model_dump(mode="json")
-            limits = {item.category_id: item for item in month.limits}
-            categories = []
-            for row in conn.execute(
-                "SELECT id,name FROM category WHERE type='despesa' ORDER BY id"
-            ):
-                ids = {row["id"]} | {
-                    item[0]
-                    for item in conn.execute(
-                        "SELECT id FROM category WHERE parent_id=?", (row["id"],)
-                    )
-                }
-                spent = sum(
-                    item.flow.saidas_cents for item in month.categories if item.category_id in ids
-                )
-                pending_cents = sum(
-                    item.flow.saidas_pendentes_cents
-                    for item in month.categories
-                    if item.category_id in ids
-                )
-                limit = limits.get(row["id"])
-                if spent or pending_cents or limit:
-                    categories.append(
-                        {
-                            "categoria": row["name"],
-                            "total_cents": spent,
-                            "pendente_cents": pending_cents,
-                            "limite_cents": limit.limit_cents if limit else None,
-                            "excedido_cents": limit.exceeded_cents if limit else None,
-                        }
-                    )
-            sheet["categorias"] = categories
-            sheet["faturas"] = [
-                {
-                    "total_cents": item.informed_total_cents,
-                    "old_installments_cents": item.old_installments_cents,
-                    "new_purchases_cents": item.new_purchases_cents,
-                    "closes_on": item.closes_on.isoformat(),
-                    "due_on": item.due_on.isoformat(),
-                }
-                for item in month.invoices
-            ]
-            sheet["parcelas"] = [
-                {
-                    "mes": item.expected_month,
-                    "valor_cents": item.obligation_cents,
-                    "fonte": item.source,
-                }
-                for item in month.installments
-                if item.expected_month == period.period
-            ]
+        sheet, invoice_ids = month_facts(conn, row[0], today=today)
+        if invoice_id not in invoice_ids:
+            raise DraftError("schema")
+        invoice_index = invoice_ids.index(invoice_id)
         facts = {"ficha_do_mes": sheet}
+    else:
+        facts = {"ficha_do_mes": month_sheet(conn, period.period, today=today)}
     rendered = []
     for number in draft.numeros:
         try:
-            value: Any = facts[number.ferramenta]
-            for part in number.caminho.split("."):
-                value = value[int(part)] if isinstance(value, list) else value[part]
+            *path, key = number.caminho.split(".")
+            if invoice_index is not None and (
+                len(path) != 2 or path[0] != "faturas" or int(path[1]) != invoice_index
+            ):
+                raise ValueError
+            parent: Any = facts[number.ferramenta]
+            for part in path:
+                parent = parent[int(part)] if isinstance(parent, list) else parent[part]
+            if (
+                period.kind == "mes"
+                and isinstance(parent, dict)
+                and parent.get("fora_do_fechamento")
+            ):
+                raise ValueError
+            value = parent[int(key)] if isinstance(parent, list) else parent[key]
             if (
                 type(value) not in (int, str)
                 or type(value) is not type(number.valor)
@@ -525,8 +486,11 @@ def validate_draft(
             if type(value) is not int:
                 raise DraftError("invalido")
             integer, cents = divmod(abs(value), 100)
+            symbol = "US$" if parent.get("moeda") == "USD" else "R$"
             value = (
-                ("-" if value < 0 else "") + f"R$ {integer:,}".replace(",", ".") + f",{cents:02}"
+                ("-" if value < 0 else "")
+                + f"{symbol} {integer:,}".replace(",", ".")
+                + f",{cents:02}"
             )
         rendered.append(str(value))
 
@@ -809,16 +773,23 @@ def review_prompt(period: ReviewPeriod, database: Path) -> str:
     }[period.kind]
     prompt = (ROOT / "automacao" / prompt_file).read_text(encoding="utf-8")
     if period.kind == "fatura":
-        # O Claude não vê o id; mês e vencimento bastam para achar a fatura na ficha do mês.
+        invoice_id = int(period.period)
         with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN")
             row = conn.execute(
-                "SELECT competence_month,due_on FROM invoice WHERE id=?", (int(period.period),)
+                "SELECT competence_month FROM invoice WHERE id=?", (invoice_id,)
             ).fetchone()
-        if row is None:
-            raise DraftError("schema")
+            if row is None:
+                raise DraftError("schema")
+            month = row[0]
+            position = invoice_position(conn, month, invoice_id)
+            if position is None:
+                raise DraftError("schema")
+            index, due_on = position
         return (
             prompt + f"\nPeríodo solicitado: {period.period}. Tipo: fatura."
-            f" Fatura do mês {row[0]}, com vencimento {row[1]}."
+            f" Fatura do mês {month}, com vencimento {due_on}, na posição faturas.{index}."
         )
     return prompt + f"\nPeríodo solicitado: {period.period}. Tipo: {period.kind}."
 

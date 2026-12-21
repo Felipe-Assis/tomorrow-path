@@ -72,23 +72,25 @@ def transactions(
     items = []
     # Filtrar por texto no banco; o texto de busca nunca entra no registro da consulta.
     for row in conn.execute(
-        "SELECT t.posted_on,t.description_original,t.amount_cents,c.name AS category,i.number"
-        " FROM [transaction] t LEFT JOIN category c ON c.id=t.category_id"
+        "SELECT t.posted_on,t.description_original,t.amount_cents,c.name AS category,i.number,"
+        " a.currency FROM [transaction] t JOIN account a ON a.id=t.account_id"
+        " LEFT JOIN category c ON c.id=t.category_id"
         " LEFT JOIN installment i ON i.id=t.installment_id WHERE t.competence_month=?"
         " AND t.voided_at IS NULL AND (? IS NULL OR c.name=?)"
         " AND (? IS NULL OR instr(upper(t.description_normalized),upper(?))>0)"
         " ORDER BY t.posted_on,t.id LIMIT ?",
         (month, category, category, search, search, limit),
     ):
-        items.append(
-            {
-                "data": row["posted_on"],
-                "descricao": mask_description(row["description_original"]),
-                "valor_cents": row["amount_cents"],
-                "categoria": row["category"],
-                "parcela": row["number"],
-            }
-        )
+        item = {
+            "data": row["posted_on"],
+            "descricao": mask_description(row["description_original"]),
+            "valor_cents": row["amount_cents"],
+            "categoria": row["category"],
+            "parcela": row["number"],
+        }
+        if row["currency"] != "BRL":
+            item["moeda"] = row["currency"]
+        items.append(item)
     return {"mes": month, "lancamentos": items}
 
 
@@ -126,9 +128,16 @@ def habits(conn: sqlite3.Connection, today: date) -> dict[str, Any]:
 
 def future_installments(conn: sqlite3.Connection, start: str) -> dict[str, Any]:
     # Cada bloco cobre no máximo 13 meses, até o fim das parcelas já existentes.
-    last = conn.execute(
-        "SELECT max(expected_month) FROM installment WHERE state<>'cancelada'"
-    ).fetchone()[0]
+    brl_purchases = dict(
+        conn.execute(
+            "SELECT p.id,max(i.expected_month) FROM installment i JOIN installment_purchase p"
+            " ON p.id=i.purchase_id JOIN account a ON a.id=p.account_id"
+            " WHERE i.state<>'cancelada' AND i.expected_month>=? AND a.currency='BRL'"
+            " GROUP BY p.id",
+            (start,),
+        )
+    )
+    last = max(brl_purchases.values(), default=None)
     totals: dict[str, int] = {}
     current = start
     from app.services.money.invoices import month_date
@@ -136,7 +145,10 @@ def future_installments(conn: sqlite3.Connection, start: str) -> dict[str, Any]:
     while last and current <= last:
         end = min(last, month_date(current, 1, 12).strftime("%Y-%m"))
         for item in list_installments(conn, current, end):
-            totals[item.expected_month] = totals.get(item.expected_month, 0) + item.committed_cents
+            if item.purchase_id in brl_purchases:
+                totals[item.expected_month] = (
+                    totals.get(item.expected_month, 0) + item.committed_cents
+                )
         current = month_date(end, 1, 1).strftime("%Y-%m")
     return {
         "parcelas": [
