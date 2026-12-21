@@ -147,14 +147,14 @@ export default function Ano({ year }: { year: number }) {
       </>
     );
   }
+  const art = view?.through && visao === "meses" && monthsTotals(view).counted > 0 ? ART[seasonOf(view.through)] : null;
   return (
     <div className="ano">
-      {view && view.through !== null && visao === "meses" && monthsTotals(view).counted > 0 ? (
-        <div className="ano-top">
-          <div>{header}<HowWeCount view={view} /></div>
-          <img className="ano-top__art" alt="" width={768} height={320} src={`/ilustracoes/${ART[seasonOf(view.through)]}-768x320.png`} />
-        </div>
-      ) : header}
+      {/* A casca pode focar a manchete antes da resposta. Preserve o h1 quando os gastos chegarem. */}
+      <div className={art ? "ano-top" : undefined}>
+        <div>{header}{art && view && <HowWeCount view={view} />}</div>
+        {art && <img className="ano-top__art" alt="" width={768} height={320} src={`/ilustracoes/${art}-768x320.png`} />}
+      </div>
       {body}
     </div>
   );

@@ -45,6 +45,7 @@ export default function Investimentos() {
   const hasPositions = Boolean(data?.positions.length);
   const total = data?.summary.total;
   const title = !hasPositions ? "Investimentos" : total?.rendeu_cents == null ? "O rendimento ainda está sem dado." : total.rendeu_cents < 0 ? `Hoje vale ${money(-total.rendeu_cents)} menos que o guardado.` : `O que você guardou já rendeu ${money(total.rendeu_cents)}.`;
+  useEffect(() => { document.title = `${title} · TomorrowPath`; }, [title]);
   const refresh = <Button aria-disabled={query.isFetching} onClick={() => { if (!query.isFetching) void query.refetch(); }}>Atualizar investimentos</Button>;
   const groups = data ? allocation(data) : [];
   const sourceList = data ? [...new Set(data.positions.map(p => `${data.summary.accounts.find(account => account.account_id === p.account_id)?.name} · ${source(p, data)}`))] : [];
