@@ -45,10 +45,11 @@ from app.services.money import (
 )
 from app.services.money import rules as category_rules
 from app.services.money.invoices import open_months
-from core.imports.account_statement import NAMESPACES, detect
+from core.imports.account_statement import LAYOUTS, NAMESPACES, detect
 from core.imports.dedup import DATE_TOLERANCE, Decision, Existing, MatchKind, Verdict, decide
 from core.imports.normalized import NormalizedRow, content_key, effective_exchange_rate
 from core.imports.statement_groups import Choice
+from core.imports.tabular import PARSER_VERSION as TABULAR_PARSER_VERSION
 from core.imports.tabular import fold
 from core.money.cents import card_competence_month, competence_month
 from core.money.types import ReviewState, Source, TransactionKind
@@ -58,6 +59,7 @@ logger = logging.getLogger(__name__)
 PENDING = (Decision.revisar, Decision.conflito)
 # Até o leitor rodar, o lote ainda não sabe o namespace nem a versão do parser.
 PARSER_PENDING = "pendente"
+TABULAR_FORMATS = (Source.csv, Source.xlsx)
 
 
 @dataclass(frozen=True)
@@ -147,6 +149,59 @@ def to_row_out(con: sqlite3.Connection, row: sqlite3.Row) -> RowOut:
 # Prévia
 
 
+def _destination_account(con: sqlite3.Connection, account_id: int) -> sqlite3.Row | None:
+    return fetch_one(con, "SELECT kind, currency, archived_at FROM account WHERE id=?", account_id)
+
+
+def _destination_currency(account: sqlite3.Row | None, fmt: Source, *, statement: bool) -> str:
+    if account is None:
+        raise ReaderError("account_unknown", "Conta não encontrada.")
+    currency = str(account["currency"])
+    if currency != "BRL" and (fmt not in TABULAR_FORMATS or statement):
+        raise ReaderError("currency_mismatch", "Este formato requer uma conta em reais.")
+    if statement and account["kind"] != "corrente":
+        raise ReaderError(
+            "statement_account", "Escolha uma conta corrente em reais para este extrato."
+        )
+    if fmt == Source.pdf and (account["kind"] != "cartao" or account["archived_at"] is not None):
+        raise ReaderError("invoice_account", "Escolha uma conta de cartão ativa em reais.")
+    return currency
+
+
+def _destination_for_api(account: sqlite3.Row | None, fmt: Source, *, statement: bool) -> str:
+    try:
+        return _destination_currency(account, fmt, statement=statement)
+    except ReaderError as exc:
+        assert exc.detail is not None
+        raise api_error(422, exc.code, exc.detail) from None
+
+
+def _is_statement_file(
+    account: sqlite3.Row | None, content: bytes, mapping: dict[str, object]
+) -> bool:
+    if mapping.get("layout") in LAYOUTS:
+        return True
+    # Um mapeamento genérico também pode ler os campos de um extrato conhecido.
+    return (
+        account is not None
+        and (account["currency"] != "BRL" or account["kind"] != "corrente")
+        and detect(content) is not None
+    )
+
+
+def _require_current_preview(batch: sqlite3.Row) -> None:
+    if batch["format"] == Source.ofx and batch["parser_version"] == "ofx-1":
+        # O leitor ofx-1 não verificava a unidade declarada para cada lançamento.
+        raise api_error(409, "preview_stale", "Descarte a prévia e envie o OFX de novo.")
+    if (
+        batch["format"] in TABULAR_FORMATS
+        and not account_statement.is_statement(batch)
+        and batch["parser_version"] not in (PARSER_PENDING, TABULAR_PARSER_VERSION)
+    ):
+        # Os centavos de prévias antigas não conservam as marcas de moeda da planilha.
+        raise api_error(409, "preview_stale", "Descarte a prévia e envie a planilha de novo.")
+
+
 def create_preview(
     con: sqlite3.Connection,
     *,
@@ -157,36 +212,38 @@ def create_preview(
     profile_id: int | None = None,
     cutoff_on: date | None = None,
 ) -> PreviewCreated:
-    tabular = fmt in (Source.csv, Source.xlsx)
+    tabular = fmt in TABULAR_FORMATS
+    layout = None
     profile = None
     if tabular:
         layout = detect(content) if profile_id is None and fmt == Source.csv else None
-        if layout is not None:
-            profile_id = account_statement.prepare(con, account_id, content, layout)
-        if profile_id is None:
+        if profile_id is None and layout is None:
             raise api_error(400, "perfil_obrigatorio", "Escolha um perfil de importação.")
-        profile = profiles.get_profile(con, profile_id)
+        if profile_id is not None:
+            profile = profiles.get_profile(con, profile_id)
     elif profile_id is not None:
         raise api_error(400, "perfil_incompativel", "Este formato não usa perfil de planilha.")
     if cutoff_on is not None and not tabular:
         raise api_error(400, "cutoff_unsupported", "A data de corte só vale para planilhas.")
     if not tabular and fmt not in READERS:
         raise api_error(400, "format_unsupported", "Este formato ainda não tem leitor.")
-    account = fetch_one(
-        con, "SELECT 1 FROM account WHERE id = ? AND archived_at IS NULL", account_id
-    )
-    if account is None:
+    account = _destination_account(con, account_id)
+    if account is None or account["archived_at"] is not None:
         raise api_error(422, "account_unknown", "Conta não encontrada.")
-    if fmt == Source.pdf:
-        card_statement.require_account(con, account_id)
+    statement = layout is not None or (
+        profile is not None and _is_statement_file(account, content, profile.mapping)
+    )
+    _destination_for_api(account, fmt, statement=statement)
+    if layout is not None:
+        profile_id = account_statement.prepare(con, account_id, content, layout)
+        profile = profiles.get_profile(con, profile_id)
     digest = hashlib.sha256(content).hexdigest()
-    if profile is not None:
-        con.execute("UPDATE import_profile SET last_used_at=? WHERE id=?", (now_iso(), profile.id))
     # Mesmo hash e conta em lote ativo: reapresentar, nunca reaplicar (ADR-05). Lote desfeito
     # ou descartado não conta, para a reimportação explícita.
     active = fetch_one(
         con,
-        "SELECT id FROM import_batch WHERE account_id = ? AND file_sha256 = ?"
+        "SELECT id, state, format, namespace, parser_version FROM import_batch"
+        " WHERE account_id = ? AND file_sha256 = ?"
         " AND (state = 'committed' OR (state = 'preview' AND profile_id IS ?"
         " AND profile_revision IS ? AND cutoff_on IS ?))"
         " ORDER BY (state='committed') DESC, abs(id) DESC LIMIT 1",
@@ -196,6 +253,10 @@ def create_preview(
         profile.revision if profile else None,
         cutoff_on.isoformat() if cutoff_on else None,
     )
+    if active is not None and active["state"] == BatchState.preview:
+        _require_current_preview(active)
+    if profile is not None:
+        con.execute("UPDATE import_profile SET last_used_at=? WHERE id=?", (now_iso(), profile.id))
     if active is not None:
         return PreviewCreated(int(active["id"]), reused=True)
     cursor = con.execute(
@@ -278,14 +339,24 @@ def parse_batch(path: Path, batch_id: int) -> int:
             mark_failed(con, batch_id, "upload_missing")
             return batch_id
         try:
-            if batch["format"] in (Source.csv, Source.xlsx):
-                profile = profiles.get_profile(con, batch["profile_id"])
-                if profile.revision != batch["profile_revision"]:
-                    raise ReaderError("preview_stale")
-                document = read_tabular(bytes(upload["content"]), profile.mapping)
-            else:
-                document = READERS[Source(batch["format"])](bytes(upload["content"]))
-            if batch["format"] == Source.pdf:
+            fmt = Source(batch["format"])
+            content = bytes(upload["content"])
+            profile = (
+                profiles.get_profile(con, batch["profile_id"]) if fmt in TABULAR_FORMATS else None
+            )
+            if profile is not None and profile.revision != batch["profile_revision"]:
+                raise ReaderError("preview_stale")
+            account = _destination_account(con, batch["account_id"])
+            statement = profile is not None and _is_statement_file(
+                account, content, profile.mapping
+            )
+            currency = _destination_currency(account, fmt, statement=statement)
+            document = (
+                READERS[fmt](content)
+                if profile is None
+                else read_tabular(content, profile.mapping, account_currency=currency)
+            )
+            if fmt == Source.pdf:
                 if document.card_statement is None or document.namespace != "pdf:inter:card":
                     raise ReaderError("pdf_layout_unknown")
                 card_statement.validate_total(
@@ -298,6 +369,17 @@ def parse_batch(path: Path, batch_id: int) -> int:
                 batch = _pending_batch(con, batch_id)
                 if batch is None:
                     return batch_id
+                current = _destination_account(con, batch["account_id"])
+                if current != account and profile is not None:
+                    statement = _is_statement_file(current, content, profile.mapping)
+                current_currency = _destination_currency(
+                    current, fmt, statement=statement or document.namespace in NAMESPACES
+                )
+                if current_currency != currency or (
+                    profile is not None
+                    and profiles.get_profile(con, profile.id).revision != profile.revision
+                ):
+                    raise ReaderError("preview_stale")
                 write_preview(con, batch, document)
         except ReaderError as exc:
             logger.warning(
@@ -322,7 +404,7 @@ def write_preview(con: sqlite3.Connection, batch: sqlite3.Row, document: ParsedD
         statement = card_statement.from_metadata(document.card_statement)
         card_statement.save(con, batch_id, statement)
         document = replace(document, competence_month=statement.competence_month, period_key=None)
-    if batch["format"] in (Source.csv, Source.xlsx):
+    if batch["format"] in TABULAR_FORMATS:
         document = historical_preview(con, batch, document)
     invalid_month = (
         document.competence_month is not None
@@ -669,7 +751,9 @@ def confirm_card_statement(
     if batch["state"] != BatchState.preview:
         raise api_error(409, "batch_state", "Só uma prévia aceita confirmação.")
     statement = card_statement.load(batch)
-    card_statement.require_account(con, batch["account_id"])
+    _destination_for_api(
+        _destination_account(con, batch["account_id"]), Source.pdf, statement=False
+    )
     statement.confirmed = False
     statement.competence_month, statement.closes_on = competence_month, closes_on
     card_statement.validate_dates(statement)
@@ -715,11 +799,20 @@ def configure_statement(
         or not account_statement.is_statement(batch)
     ):
         raise api_error(409, "batch_state", "Só a prévia do extrato da conta aceita esta mudança.")
+    currency = _destination_for_api(
+        _destination_account(con, batch["account_id"]), Source(batch["format"]), statement=True
+    )
     account_statement.configure(
         con, batch, holder_name=(holder_name or "").strip() or None, choices=choices
     )
     profile = profiles.get_profile(con, batch["profile_id"])
-    write_preview(con, batch, read_tabular(bytes(upload["content"]), profile.mapping))
+    try:
+        document = read_tabular(
+            bytes(upload["content"]), profile.mapping, account_currency=currency
+        )
+    except ReaderError as exc:
+        raise api_error(422, exc.code, "Não foi possível reler o extrato.") from None
+    write_preview(con, batch, document)
     con.execute(
         "UPDATE import_batch SET revision=revision+1, updated_at=? WHERE id=?",
         (now_iso(), batch_id),
@@ -841,21 +934,27 @@ def commit_batch(
         raise api_error(409, "batch_state", "Este lote não é uma prévia.")
     if batch["revision"] != expected_revision:
         raise api_error(409, "revision_conflict", "A prévia mudou desde a última leitura.")
-    if historical and batch["format"] not in (Source.csv, Source.xlsx):
+    if historical and batch["format"] not in TABULAR_FORMATS:
         raise api_error(
             422, "historical_unsupported", "A importação como histórico só vale para planilhas."
         )
     if batch["parser_version"] == PARSER_PENDING:
         raise api_error(409, "preview_not_ready", "A leitura do arquivo ainda não terminou.")
+    statement = account_statement.is_statement(batch)
     if batch["profile_id"] is not None:
         profile = profiles.get_profile(con, batch["profile_id"])
         if profile.revision != batch["profile_revision"]:
             raise api_error(409, "preview_stale", "O perfil mudou; gere a prévia de novo.")
+        statement = statement or profile.mapping.get("layout") in LAYOUTS
+    _destination_for_api(
+        _destination_account(con, batch["account_id"]), Source(batch["format"]), statement=statement
+    )
+    _require_current_preview(batch)
     if duplicates.stale_preview(con, batch):
         raise api_error(409, "preview_stale", "Um lançamento mudou; gere a prévia de novo.")
     # Outra prévia com corte diferente pode ter sido lida antes do primeiro commit.
     if (
-        batch["format"] in (Source.csv, Source.xlsx)
+        batch["format"] in TABULAR_FORMATS
         and con.execute(
             "SELECT 1 FROM import_batch WHERE account_id=? AND file_sha256=?"
             " AND state='committed' AND id<>?",
@@ -876,7 +975,7 @@ def commit_batch(
         )
     # A carga incremental compara com o estado anterior ao lote, antes de inserir suas linhas.
     if (
-        batch["format"] in (Source.csv, Source.xlsx)
+        batch["format"] in TABULAR_FORMATS
         and batch["period_key"] is None
         and con.execute(
             "SELECT 1 FROM import_row r JOIN [transaction] t ON t.content_key = r.content_key"

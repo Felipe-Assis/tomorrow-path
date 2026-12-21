@@ -287,6 +287,348 @@ def test_unsigned_debit_credit_are_signed_and_negative_debit_is_invalid():
     assert (exc.value.code, exc.value.line_numbers) == ("linhas_invalidas", [2])
 
 
+@pytest.fixture(params=["csv", "xlsx"])
+def currency_table(request):
+    def make(headers, *rows):
+        if request.param == "csv":
+            return "\n".join(";".join(map(str, row)) for row in (headers, *rows)).encode()
+        with io.BytesIO() as output:
+            book = Workbook()
+            try:
+                for row in (headers, *rows):
+                    book.active.append(row)
+                book.save(output)
+                return output.getvalue()
+            finally:
+                book.close()
+
+    config = mapping()
+    config["file"]["kind"] = request.param
+    return make, config
+
+
+@pytest.mark.parametrize(
+    "header,account,other",
+    [
+        ("Saída positiva BRL / estorno negativo", "BRL", "USD"),
+        ("Valor (R$)", "BRL", "USD"),
+        ("Amount [USD]", "USD", "BRL"),
+        ("US$ Amount", "USD", "BRL"),
+        ("Valor_USD", "USD", "BRL"),
+    ],
+)
+def test_currency_header_uses_exact_saved_mapping(currency_table, header, account, other):
+    make, config = currency_table
+    config["columns"]["amount"] = header
+    content = make(["Data", "Descrição", header], ["01/10/2026", "Sintético", -81])
+
+    doc = read_tabular(content, config, account_currency=account)
+    assert doc.rows[0].amount_cents == -8100
+    assert doc.parser_version == "tabular-2"
+    assert read_tabular(content, config).namespace == doc.namespace
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config, account_currency=other)
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [1])
+
+
+@pytest.mark.parametrize("account", ["BRL", "USD"])
+@pytest.mark.parametrize(
+    "header", ["Valor BRLíquido", "Valor_USDolar", "Valor_ContraUSD", "All Fees", "Valor złoty"]
+)
+def test_neutral_amount_ignores_labels_and_original_currency(currency_table, account, header):
+    make, config = currency_table
+    config["columns"].update(amount=header, original_amount="USD", original_currency="Moeda")
+    content = make(
+        ["Data", "Descrição", header, "USD", "Moeda"],
+        ["01/10/2026", "R$ da Loja USD", -81, "US$ -10", "USD"],
+        ["02/10/2026", "Outro estorno", 50, 6, "EUR"],
+    )
+
+    doc = read_tabular(content, config, account_currency=account)
+    assert [
+        (row.amount_cents, row.original_currency, row.original_minor_units) for row in doc.rows
+    ] == [(-8100, "USD", -1000), (5000, "EUR", 600)]
+
+
+@pytest.mark.parametrize(
+    "header,currency",
+    [
+        ("Valor (EUR)", "EUR"),
+        ("Valor_GBP", "GBP"),
+        ("CAD Amount", "CAD"),
+        ("Valor ARS", "ARS"),
+        ("Valor (€)", "€"),
+        ("Valor (TRY)", "TRY"),
+        ("Valor (zł)", "PLN"),
+    ],
+)
+def test_unsupported_currency_in_mapped_header(currency_table, header, currency):
+    make, config = currency_table
+    config["columns"]["amount"] = header
+    content = make(["Data", "Descrição", header], ["01/10/2026", "Sintético", 10])
+    assert inspect(content).columns[2].currencies == [currency]
+    for account in (None, "BRL", "USD"):
+        with pytest.raises(TabularError) as exc:
+            read_tabular(content, config, account_currency=account)
+        assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [1])
+
+
+def formatted_workbook(headers, row, formats):
+    with io.BytesIO() as output:
+        book = Workbook()
+        try:
+            book.active.append(headers)
+            book.active.append(row)
+            for coordinate, number_format in formats.items():
+                book.active[coordinate].number_format = number_format
+            book.save(output)
+            return output.getvalue()
+        finally:
+            book.close()
+
+
+@pytest.mark.parametrize(
+    "number_format,currency",
+    [
+        ('"R$"#,##0.00', "BRL"),
+        ("[$R$-416] #,##0.00", "BRL"),
+        (r"R\$0.00", "BRL"),
+        ('#,##0.00 "USD"', "USD"),
+        ("[$US$-en-US] #,##0.00", "USD"),
+        ("[$EUR ]#,##0.00_-", None),
+        ('"GBP"#,##0.00', None),
+        ("[$CAD-en-CA] #,##0.00", None),
+        ("[$C$-en-CA] #,##0.00", None),
+        ("[$kr-sv-SE] #,##0.00", None),
+        ('0.00" ARS"', None),
+        ("#,##0.00€", None),
+        ('#,##0.00" zł"', "PLN"),
+        ("[$zł-415] #,##0.00", "PLN"),
+    ],
+)
+def test_xlsx_currency_in_numeric_amount_format(number_format, currency):
+    config = mapping()
+    config["file"]["kind"] = "xlsx"
+    content = formatted_workbook(
+        ["Data", "Descrição", "Valor"],
+        ["01/10/2026", "Sintético", -5.17],
+        {"C2": number_format},
+    )
+    if currency in {"BRL", "USD"}:
+        assert read_tabular(content, config, account_currency=currency).rows[0].amount_cents == -517
+        other_accounts = ["USD"] if currency == "BRL" else ["BRL"]
+    else:
+        other_accounts = [None, "BRL", "USD"]
+    for account in other_accounts:
+        with pytest.raises(TabularError) as exc:
+            read_tabular(content, config, account_currency=account)
+        assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [2])
+
+    sample = inspect(content)
+    assert sample.headers == ["Data", "Descrição", "Valor"]
+    assert (sample.sample_rows[0][2], sample.sample_types[0][2]) == ("-5.17", "number")
+    if currency is not None:
+        assert sample.columns[2].currencies == [currency]
+
+
+def test_xlsx_currency_style_ignores_locale_text_section_and_original_fields():
+    config = mapping(date_format="data_excel")
+    config["file"]["kind"] = "xlsx"
+    config["columns"].update(original_amount="Valor original (EUR)", original_currency="Moeda")
+    content = formatted_workbook(
+        ["Data", "Descrição", "Valor", "Valor original (EUR)", "Moeda"],
+        [datetime(2026, 10, 1), "Sintético", -5.17, -1, "EUR"],
+        {
+            "A2": 'yyyy-mm-dd" R$"',
+            "C2": '[$$-416]0.00;[Red]0.00;[$-416]0.00;"R$"@',
+            "D2": "[$€-de-DE]0.00",
+        },
+    )
+    row = read_tabular(content, config, account_currency="USD").rows[0]
+    assert (row.amount_cents, row.original_minor_units, row.original_currency) == (
+        -517,
+        -100,
+        "EUR",
+    )
+
+
+@pytest.mark.parametrize(
+    "number_format,amount",
+    [
+        ('"US$"0.00;("R$"0.00);0.00;"GBP"@', 7),
+        ('[>=100]"US$"0.00;[<100]"R$"0.00;0.00;"GBP"@', 150),
+    ],
+    ids=["sinal", "condicao"],
+)
+def test_xlsx_currency_declared_by_all_numeric_format_sections(number_format, amount):
+    config = mapping()
+    config["file"]["kind"] = "xlsx"
+    content = formatted_workbook(
+        ["Data", "Descrição", "Valor"],
+        ["01/10/2026", "Saldo do dia", amount],
+        {"C2": number_format},
+    )
+    assert inspect(content).columns[2].currencies == ["BRL", "USD"]
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config, account_currency="USD")
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [2])
+
+    config["ignore_rows_containing"] = ["saldo do dia"]
+    assert read_tabular(content, config, account_currency="USD").rows == []
+
+
+def test_inspection_combines_distinct_currency_evidence_without_changing_cell_values():
+    with io.BytesIO() as output:
+        book = Workbook()
+        try:
+            sheet = book.active
+            sheet.append(["Data", "Descrição", "Valor_CAD", "Neutro"])
+            sheet.append([datetime(2026, 10, 1), "Sintético", -5.17, 2])
+            sheet.append([datetime(2026, 10, 2), "Sintético", "US$ 2", 3])
+            sheet.append([datetime(2026, 10, 3), "Sintético", "BRL -1", "$ 4"])
+            sheet.append([datetime(2026, 10, 4), "Sintético", "USD fora do formato", None])
+            sheet["A2"].number_format = 'yyyy-mm-dd" R$"'
+            sheet["C2"].number_format = "[$R$-pt-BR]0.00"
+            sheet["D2"].number_format = "[$$-pt-BR]0.00"
+            sheet["D3"].number_format = "[$-en-US]0.00"
+            book.save(output)
+            content = output.getvalue()
+        finally:
+            book.close()
+
+    result = inspect(content)
+    assert result.headers == ["Data", "Descrição", "Valor_CAD", "Neutro"]
+    assert [column.currencies for column in result.columns] == [[], [], ["BRL", "CAD", "USD"], []]
+    assert [row[2] for row in result.sample_rows] == [
+        "-5.17",
+        "US$ 2",
+        "BRL -1",
+        "USD fora do formato",
+    ]
+    assert [row[2] for row in result.sample_types] == ["number", "text", "text", "text"]
+
+
+def test_inspection_csv_only_marks_valid_monetary_prefixes():
+    content = (
+        "Data;Descrição;Valor (CAD);Neutro\n01/10/2026;Loja sintética;US$ 5,17;USD inválido\n"
+    ).encode()
+    result = inspect(content)
+    assert [column.currencies for column in result.columns] == [[], [], ["CAD", "USD"], []]
+
+
+@pytest.mark.parametrize("coordinate", ["C2", "D2"])
+def test_xlsx_currency_style_checks_debit_and_credit(coordinate):
+    config = mapping(sign="debit_credit")
+    config["file"]["kind"] = "xlsx"
+    config["columns"].update(amount=None, debit="Débito (USD)", credit="Crédito")
+    content = formatted_workbook(
+        ["Data", "Descrição", "Débito (USD)", "Crédito"],
+        ["01/10/2026", "Sintético", 2, 1],
+        {coordinate: '"R$"0.00'},
+    )
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config, account_currency="USD")
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [2])
+
+
+def test_currency_prefixes_conflict_across_rows_even_without_destination(currency_table):
+    make, config = currency_table
+    headers = ["Data", "Descrição", "Valor"]
+    debit = ["01/10/2026", "Sintético", "R$ -10"]
+    credit = ["02/10/2026", "Sintético", "US$ 20"]
+    for account, row, cents in [("BRL", debit, -1000), ("USD", credit, 2000)]:
+        doc = read_tabular(make(headers, row), config, account_currency=account)
+        assert doc.rows[0].amount_cents == cents
+
+    content = make(headers, debit, credit)
+    for account, lines in [(None, [3]), ("BRL", [3]), ("USD", [2])]:
+        with pytest.raises(TabularError) as exc:
+            read_tabular(content, config, account_currency=account)
+        assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", lines)
+
+    config["columns"]["amount"] = "Valor (USD)"
+    content = make(["Data", "Descrição", "Valor (USD)"], debit)
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config)
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [2])
+
+
+def test_debit_credit_currency_validates_both_headers_and_both_cells(currency_table):
+    make, config = currency_table
+    config["sign"] = "debit_credit"
+    config["columns"].update(amount=None, debit="Débito", credit="Crédito")
+    content = make(
+        ["Data", "Descrição", "Débito", "Crédito"],
+        ["01/10/2026", "Sintético", "USD 10", "US$ 20"],
+    )
+    doc = read_tabular(content, config, account_currency="USD")
+    assert doc.rows[0].amount_cents == 1000
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config, account_currency="BRL")
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [2])
+
+    content = make(
+        ["Data", "Descrição", "Débito", "Crédito"],
+        ["01/10/2026", "Sintético", "BRL 10", "USD 20"],
+    )
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config)
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [2])
+
+    config["columns"].update(debit="Débito (BRL)", credit="Crédito (USD)")
+    content = make(
+        ["Data", "Descrição", "Débito (BRL)", "Crédito (USD)"],
+        ["01/10/2026", "Sintético", 10, ""],
+    )
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config, account_currency="BRL")
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [1])
+
+
+@pytest.mark.parametrize(
+    "debit,credit,amounts,expected",
+    [
+        ("Debito_USD", "Credito", (10, ""), -1000),
+        ("Debito", "Credito_USD", ("", 10), 1000),
+    ],
+)
+def test_debit_credit_currency_header_with_underscore(
+    currency_table, debit, credit, amounts, expected
+):
+    make, config = currency_table
+    config["sign"] = "debit_credit"
+    config["columns"].update(amount=None, debit=debit, credit=credit)
+    content = make(["Data", "Descrição", debit, credit], ["01/10/2026", "Sintético", *amounts])
+
+    doc = read_tabular(content, config, account_currency="USD")
+    assert doc.rows[0].amount_cents == expected
+    with pytest.raises(TabularError) as exc:
+        read_tabular(content, config, account_currency="BRL")
+    assert (exc.value.code, exc.value.line_numbers) == ("currency_mismatch", [1])
+
+
+def test_tabular_adapter_propagates_currency_error_without_cell_data():
+    from app.services.imports.readers import ReaderError
+    from app.services.imports.readers import read_tabular as adapt
+
+    config = mapping(ignore_rows_containing=["saldo do dia"])
+    config["file"]["header_row"] = 1
+    content = (
+        "Dados fictícios\nData;Descrição;Valor\n"
+        "01/10/2026;Saldo do dia;USD 10\n"
+        "02/10/2026;Loja fictícia;BRL -5\n"
+    ).encode()
+    doc = adapt(content, config, account_currency="BRL")
+    assert (doc.parser_version, doc.rows[0].amount_cents) == ("tabular-2", -500)
+    with pytest.raises(ReaderError) as exc:
+        adapt(content, config, account_currency="USD")
+    assert (str(exc.value), exc.value.line_numbers, exc.value.detail) == (
+        "currency_mismatch",
+        [4],
+        None,
+    )
+
+
 @pytest.mark.parametrize("operation", ["inspect", "read"], ids=["inspect", "read"])
 def test_out_of_range_excel_date_warnings_never_escape(operation, capsys, caplog):
     book = Workbook()

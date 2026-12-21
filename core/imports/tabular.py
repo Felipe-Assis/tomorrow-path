@@ -6,10 +6,10 @@ import io
 import re
 import unicodedata
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 from zipfile import ZipFile
 
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
@@ -18,6 +18,12 @@ from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH, from_excel
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from core.imports.normalized import NormalizedRow, normalize_description
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from openpyxl.cell import Cell as WorksheetCell
+    from openpyxl.cell import MergedCell
 
 # Cópia do contrato para distribuição sem I/O; teste exige igualdade com o original.
 MAPPING_SCHEMA = {
@@ -172,10 +178,12 @@ MAPPING_SCHEMA = {
 }
 MAPPING_VALIDATOR = Draft202012Validator(MAPPING_SCHEMA)
 
-PARSER_VERSION = "tabular-1"
+PARSER_VERSION = "tabular-2"
 MAX_ROWS = 20_000
 MAX_COLUMNS = 60
 MAX_UNCOMPRESSED = 100 * 1024 * 1024
+_HEADER_SEARCH_ROWS = 30
+_SAMPLE_ROWS = 30
 # Esse limite é global no módulo csv; manter o padrão usado pelos outros leitores do app.
 csv.field_size_limit(128 * 1024)
 DATE_FORMATS = {
@@ -186,6 +194,48 @@ DATE_FORMATS = {
     "dd-mm-aaaa": "%d-%m-%Y",
     "dd.mm.aaaa": "%d.%m.%Y",
 }
+_CURRENCY_MARKERS = {"R$": "BRL", "BRL": "BRL", "US$": "USD", "USD": "USD"}
+_CURRENCY_MARKER_PATTERN = "|".join(map(re.escape, _CURRENCY_MARKERS))
+_CELL_CURRENCY_PREFIX = re.compile(rf"^({_CURRENCY_MARKER_PATTERN})\s*")
+_ACCOUNT_CURRENCIES = {"BRL", "USD"}
+_CURRENCY_CODES = frozenset(
+    """
+    AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN
+    BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN
+    ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD
+    JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT
+    MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG
+    QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT
+    TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU UYW UZS VED VES VND VUV WST XAF XAG XAU XBA
+    XBB XBC XBD XCD XCG XDR XOF XPD XPF XPT XSU XTS XUA XXX YER ZAR ZMW ZWG
+    """.split()
+)
+# Estes códigos também aparecem como palavras. Exija um delimitador explícito.
+_WORDLIKE_CURRENCY_CODES = frozenset("ALL BAM BOB COP CUP GEL MAD MOP PEN SOS TOP TRY XXX".split())
+_UNAMBIGUOUS_CURRENCY_CODES = _CURRENCY_CODES - _WORDLIKE_CURRENCY_CODES
+_DELIMITED_CURRENCY_SYMBOLS = {
+    "R$": "BRL",
+    "US$": "USD",
+    "AR$": "ARS",
+    "C$": "C$",
+    "CA$": "CAD",
+    "CAN$": "CAD",
+    "A$": "AUD",
+    "HK$": "HKD",
+    "MX$": "MXN",
+    "NZ$": "NZD",
+    "SG$": "SGD",
+    "ZŁ": "PLN",
+}
+_FOREIGN_CURRENCY_SYMBOLS = "€£¥₣₹₩₽₺₪₫₱฿₴₦"
+_DELIMITED_CURRENCY_SYMBOL_PATTERN = "|".join(map(re.escape, _DELIMITED_CURRENCY_SYMBOLS))
+_DECLARED_CURRENCY_MARKER = re.compile(
+    rf"(?<!\w)(?:{_DELIMITED_CURRENCY_SYMBOL_PATTERN}|[A-Z]{{3}})(?!\w)"
+    rf"|[{_FOREIGN_CURRENCY_SYMBOLS}]",
+    re.I,
+)
+_DELIMITED_CURRENCY_CODE = re.compile(r"[\[(]\s*([A-Z]{3})\s*[\])]", re.I)
+_XLSX_FORMAT_PART = re.compile(r'"[^"]*"|\[[^\]]*\]|[\\_*].|;|[^"\[\\_*;]+')
 Cell = object
 
 
@@ -267,6 +317,7 @@ class ColumnFormat:
     kind: str
     date_format: str | None = None
     decimal: str | None = None
+    currencies: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -360,9 +411,112 @@ def separator(text: str) -> str:
     return ";"
 
 
+def _declared_currencies(text: str) -> set[str]:
+    text = text.replace("_", " ")
+    markers = {marker.upper() for marker in _DECLARED_CURRENCY_MARKER.findall(text)}
+    delimited = {code.upper() for code in _DELIMITED_CURRENCY_CODE.findall(text)}
+    return (
+        (markers & _UNAMBIGUOUS_CURRENCY_CODES)
+        | (delimited & _WORDLIKE_CURRENCY_CODES)
+        | {
+            _DELIMITED_CURRENCY_SYMBOLS[marker]
+            for marker in markers & _DELIMITED_CURRENCY_SYMBOLS.keys()
+        }
+        | markers.intersection(_FOREIGN_CURRENCY_SYMBOLS)
+    )
+
+
+def _xlsx_format_currencies(number_format: str) -> frozenset[str]:
+    """Reúne as moedas das seções numéricas, independentemente de sinais ou condições."""
+    currencies: set[str] = set()
+    section_currencies: set[str] = set()
+    visible: list[str] = []
+    text_section = False
+    sections = 0
+    for part in [*_XLSX_FORMAT_PART.findall(number_format), ";"]:
+        if part == ";":
+            if not text_section:
+                currencies.update(section_currencies)
+                currencies.update(_declared_currencies("".join(visible)))
+            sections += 1
+            if sections == 3:
+                break
+            visible.clear()
+            section_currencies.clear()
+            text_section = False
+        elif part.startswith("[$"):
+            # Em [$R$-pt-BR], só R$ declara moeda. O locale sozinho não declara.
+            symbol = part[2:-1].partition("-")[0].strip()
+            if symbol and symbol != "$":
+                section_currencies.update(_declared_currencies(f"({symbol})") or {"unsupported"})
+            visible.append(" ")
+        elif part[0] in ('"', "\\"):
+            visible.append(part[1:-1] if part[0] == '"' else part[1:])
+        elif part[0] not in "[_*":
+            text_section |= "@" in part
+            visible.append(part.replace("0", " "))
+    return frozenset(currencies)
+
+
+def _load_styled_rows(
+    sheet_rows: "Iterable[tuple[WorksheetCell | MergedCell, ...]]",
+    header_number: int,
+    currency_columns: tuple[str, ...],
+    sample_style_rows: range,
+) -> tuple[list[list[Cell]], dict[int, dict[int, frozenset[str]]]]:
+    rows: list[list[Cell]] = []
+    styled_currencies: dict[int, dict[int, frozenset[str]]] = {}
+    currency_indices: list[int] = []
+    format_cache: dict[str, frozenset[str]] = {}
+    for number, cells in enumerate(sheet_rows, start=1):
+        values: list[Cell] = [cell.value for cell in cells]
+        rows.append(values)
+        check_size(rows)
+        if sample_style_rows:
+            if number not in sample_style_rows:
+                continue
+            indices: Iterable[int] = range(len(cells))
+        elif number == header_number:
+            currency_indices = [
+                i for i, value in enumerate(values) if cell_text(value) in currency_columns
+            ]
+            continue
+        else:
+            indices = currency_indices
+        for i in indices:
+            if i >= len(cells):
+                continue
+            cell = cells[i]
+            if (
+                not isinstance(cell.value, (int, float))
+                or isinstance(cell.value, bool)
+                or not cell.has_style
+            ):
+                continue
+            fmt = cell.number_format
+            if fmt not in format_cache:
+                format_cache[fmt] = _xlsx_format_currencies(fmt)
+            markers = format_cache[fmt]
+            if markers:
+                styled_currencies.setdefault(number, {})[i] = markers
+    return rows, styled_currencies
+
+
 def load(
-    content: bytes, config: FileMapping | None = None
-) -> tuple[list[list[Cell]], str | None, str | None, list[str], str | None, datetime]:
+    content: bytes,
+    config: FileMapping | None = None,
+    *,
+    currency_columns: tuple[str, ...] = (),
+    sample_style_rows: range = range(0),
+) -> tuple[
+    list[list[Cell]],
+    str | None,
+    str | None,
+    list[str],
+    str | None,
+    datetime,
+    dict[int, dict[int, frozenset[str]]],
+]:
     kind = file_kind(content)
     if config and config.kind != kind:
         raise TabularError("formato_incompativel")
@@ -370,6 +524,7 @@ def load(
     encoding = delimiter = sheet_name = None
     sheets: list[str] = []
     epoch = WINDOWS_EPOCH
+    styled_currencies: dict[int, dict[int, frozenset[str]]] = {}
     # Bibliotecas podem incluir células nos warnings, inclusive durante a leitura lazy.
     with warnings.catch_warnings(action="ignore"):
         try:
@@ -389,9 +544,17 @@ def load(
                         raise TabularError("arquivo_grande_demais")
                     # A dimensão declarada pode estar errada: percorra e confira o conteúdo real.
                     sheet.reset_dimensions()
-                    for values in sheet.iter_rows(values_only=True):
-                        rows.append(list(values))
-                        check_size(rows)
+                    if currency_columns or sample_style_rows:
+                        rows, styled_currencies = _load_styled_rows(
+                            sheet.iter_rows(),
+                            config.header_row + 1 if config is not None else 1,
+                            currency_columns,
+                            sample_style_rows,
+                        )
+                    else:
+                        for values in sheet.iter_rows(values_only=True):
+                            rows.append(list(values))
+                            check_size(rows)
                 finally:
                     book.close()
             else:
@@ -406,7 +569,7 @@ def load(
             raise
         except Exception:
             raise TabularError("arquivo_invalido") from None
-    return rows, encoding, delimiter, sheets, sheet_name, epoch
+    return rows, encoding, delimiter, sheets, sheet_name, epoch, styled_currencies
 
 
 def check_size(rows: list[list[Cell]]) -> None:
@@ -430,14 +593,18 @@ def parse_date(value: Cell, fmt: str, epoch: datetime = WINDOWS_EPOCH) -> date:
     return datetime.strptime(cell_text(value), DATE_FORMATS[fmt]).date()
 
 
-def money(value: Cell, decimal: str) -> int:
+def _money_with_currency(value: Cell, decimal: str) -> tuple[int, str | None]:
+    currency = None
     if isinstance(value, bool) or value is None:
         raise ValueError
     if isinstance(value, (int, float, Decimal)):
         number = Decimal(str(value))
     else:
         text = str(value).strip().replace("\u00a0", " ")
-        text = re.sub(r"^(?:R\$|US\$|USD|BRL)\s*", "", text).strip()
+        prefix = _CELL_CURRENCY_PREFIX.match(text)
+        if prefix is not None:
+            currency = _CURRENCY_MARKERS[prefix[1]]
+            text = text[prefix.end() :]
         thousands = "." if decimal == "," else ","
         integer = r"(?:[0-9]+|[0-9]{1,3}(?:" + re.escape(thousands) + r"[0-9]{3})+)"
         if not re.fullmatch(r"[+-]?" + integer + r"(?:" + re.escape(decimal) + r"[0-9]+)?", text):
@@ -446,7 +613,11 @@ def money(value: Cell, decimal: str) -> int:
     cents = number * 100
     if not cents.is_finite() or cents != cents.to_integral_value():
         raise ValueError
-    return int(cents)
+    return int(cents), currency
+
+
+def money(value: Cell, decimal: str) -> int:
+    return _money_with_currency(value, decimal)[0]
 
 
 def column_format(name: str, values: list[Cell]) -> ColumnFormat:
@@ -471,7 +642,7 @@ def column_format(name: str, values: list[Cell]) -> ColumnFormat:
 
 
 def detect_header(rows: list[list[Cell]]) -> int:
-    for index, values in enumerate(rows[:30]):
+    for index, values in enumerate(rows[:_HEADER_SEARCH_ROWS]):
         filled = [v for v in values if cell_text(v)]
         text_count = sum(
             isinstance(v, str) and column_format("", [v]).kind == "text" for v in filled
@@ -481,6 +652,22 @@ def detect_header(rows: list[list[Cell]]) -> int:
         if filled and text_count > len(filled) / 2 and has_date:
             return index
     return 0
+
+
+def _sample_currency_prefixes(values: list[Cell]) -> set[str]:
+    currencies: set[str] = set()
+    for value in values:
+        if not isinstance(value, str) or not _CELL_CURRENCY_PREFIX.match(value.strip()):
+            continue
+        for decimal in (",", "."):
+            try:
+                _, currency = _money_with_currency(value, decimal)
+            except (ValueError, InvalidOperation):
+                continue
+            if currency is not None:
+                currencies.add(currency)
+            break
+    return currencies
 
 
 def inspect(
@@ -497,18 +684,33 @@ def inspect(
         config = FileMapping(
             kind="xlsx", encoding=None, delimiter=None, sheet=sheet, header_row=header_row or 0
         )
-    rows, encoding, delimiter, sheets, sheet, epoch = load(content, config)
+    # A leitura ainda verifica o tamanho real de toda a aba. Só a janela que pode virar
+    # amostra precisa consultar os formatos das células.
+    style_window = (
+        range(2, _HEADER_SEARCH_ROWS + _SAMPLE_ROWS + 1)
+        if header_row is None
+        else range(header_row + 2, header_row + _SAMPLE_ROWS + 2)
+    )
+    rows, encoding, delimiter, sheets, sheet, epoch, styled_currencies = load(
+        content, config, sample_style_rows=style_window
+    )
     if not rows:
         raise TabularError("arquivo_invalido")
     if header_row is not None and header_row >= len(rows):
         raise TabularError("linha_cabecalho_invalida")
     header = detect_header(rows) if header_row is None else header_row
     headers = [cell_text(v) for v in rows[header]]
-    sample = rows[header + 1 : header + 31]
-    columns = [
-        column_format(name, [r[i] if i < len(r) else None for r in sample])
-        for i, name in enumerate(headers)
-    ]
+    sample = rows[header + 1 : header + _SAMPLE_ROWS + 1]
+    sample_styles: dict[int, set[str]] = {}
+    for number in range(header + 2, header + 2 + len(sample)):
+        for index, markers in styled_currencies.get(number, {}).items():
+            sample_styles.setdefault(index, set()).update(markers)
+    columns = []
+    for index, name in enumerate(headers):
+        values = [row[index] if index < len(row) else None for row in sample]
+        currencies = _declared_currencies(name) | _sample_currency_prefixes(values)
+        currencies.update(sample_styles.get(index, ()))
+        columns.append(replace(column_format(name, values), currencies=sorted(currencies)))
     return TabularInspection(
         file_kind(content),
         encoding,
@@ -598,9 +800,18 @@ def guess_mapping(inspection: TabularInspection) -> dict[str, object] | None:
     }
 
 
-def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:
+def read_tabular(
+    content: bytes, mapping: dict[str, object], *, account_currency: str | None = None
+) -> ParsedDocument:
     config = validate_mapping(mapping)
-    rows, _, _, _, _, epoch = load(content, config.file)
+    currency_columns = tuple(
+        name
+        for name in (config.columns.amount, config.columns.debit, config.columns.credit)
+        if name is not None
+    )
+    rows, _, _, _, _, epoch, styled_currencies = load(
+        content, config.file, currency_columns=currency_columns
+    )
     if config.file.header_row >= len(rows):
         raise TabularError("coluna_ausente")
     headers = [cell_text(v) for v in rows[config.file.header_row]]
@@ -613,8 +824,15 @@ def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:
     if any(headers.count(name) != 1 for name in needed):
         raise TabularError("coluna_ausente")
     indices = {name: headers.index(name) for name in needed}
+    currencies = {currency for name in currency_columns for currency in _declared_currencies(name)}
+    if account_currency is not None:
+        currencies.add(account_currency)
+    if currencies - _ACCOUNT_CURRENCIES or len(currencies) > 1:
+        raise TabularError("currency_mismatch", [config.file.header_row + 1])
+
     parsed: list[NormalizedRow] = []
     invalid: list[int] = []
+    currency_mismatches: list[int] = []
     for number, values in enumerate(
         rows[config.file.header_row + 1 :], start=config.file.header_row + 2
     ):
@@ -638,30 +856,35 @@ def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:
             if len(values) > len(headers):
                 raise ValueError
             if config.sign == "debit_credit":
-                debit = (
-                    money(value(config.columns.debit), config.decimal)
-                    if cell_text(value(config.columns.debit))
-                    else 0
+                debit_value = value(config.columns.debit)
+                credit_value = value(config.columns.credit)
+                has_debit = bool(cell_text(debit_value))
+                has_credit = bool(cell_text(credit_value))
+                debit, debit_currency = (
+                    _money_with_currency(debit_value, config.decimal) if has_debit else (0, None)
                 )
-                credit = (
-                    money(value(config.columns.credit), config.decimal)
-                    if cell_text(value(config.columns.credit))
-                    else 0
+                credit, credit_currency = (
+                    _money_with_currency(credit_value, config.decimal) if has_credit else (0, None)
                 )
-                if (
-                    debit < 0
-                    or credit < 0
-                    or not (
-                        cell_text(value(config.columns.debit))
-                        or cell_text(value(config.columns.credit))
-                    )
-                ):
+                if debit < 0 or credit < 0 or not (has_debit or has_credit):
                     raise ValueError
                 amount = credit - debit
+                markers = {debit_currency, credit_currency}
             else:
-                amount = money(value(config.columns.amount), config.decimal)
+                amount, amount_currency = _money_with_currency(
+                    value(config.columns.amount), config.decimal
+                )
                 if config.sign == "invertido":
                     amount = -amount
+                markers = {amount_currency}
+            row_currencies = {currency for currency in markers if currency is not None}
+            for style_currencies in styled_currencies.get(number, {}).values():
+                row_currencies.update(style_currencies)
+            if row_currencies - _ACCOUNT_CURRENCIES or len(currencies | row_currencies) > 1:
+                if len(currency_mismatches) < 20:
+                    currency_mismatches.append(number)
+                continue
+            currencies.update(row_currencies)
             installment = cell_text(value(config.columns.installment))
             n = total = None
             if installment and fold(installment) != "unica":
@@ -696,6 +919,8 @@ def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:
         except (ValueError, TypeError, InvalidOperation, OverflowError):
             if len(invalid) < 20:
                 invalid.append(number)
+    if currency_mismatches:
+        raise TabularError("currency_mismatch", currency_mismatches)
     if invalid:
         raise TabularError("linhas_invalidas", invalid)
     return ParsedDocument(parsed, "tabular:" + fingerprint(headers)[:12])

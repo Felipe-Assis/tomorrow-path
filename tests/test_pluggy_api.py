@@ -631,3 +631,22 @@ def test_disconnect_during_fetch_does_not_persist_new_preview(api):
     assert response.json()["code"] == "pluggy_disabled"
     with closing(get_conn(path)) as con:
         assert con.execute("SELECT COUNT(*) FROM import_batch").fetchone()[0] == 0
+
+
+def test_destination_changed_to_usd_during_fetch_creates_no_preview(api, monkeypatch):
+    from app.services.imports import pluggy
+
+    client, _, path = api
+    _, account_id = setup(api)
+    normalize = pluggy.normalize_transactions
+
+    def change_currency(data, account_type):
+        rows = normalize(data, account_type)
+        with closing(get_conn(path)) as con, con:
+            con.execute("UPDATE account SET currency='USD' WHERE id=?", (account_id,))
+        return rows
+
+    monkeypatch.setattr(pluggy, "normalize_transactions", change_currency)
+    response = client.post("/api/pluggy/sync", json={"force": True})
+    assert (response.status_code, response.json().get("code")) == (422, "pluggy_account_type")
+    assert client.get("/api/imports").json() == []

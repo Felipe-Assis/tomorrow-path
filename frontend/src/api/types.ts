@@ -4769,6 +4769,8 @@ export interface components {
             date_format?: string | null;
             /** Decimal */
             decimal?: string | null;
+            /** Currencies */
+            currencies?: string[];
         };
         /** CommitIn */
         CommitIn: {

@@ -308,22 +308,32 @@ def remove_item(con: sqlite3.Connection, item_id: str) -> None:
         con.execute("UPDATE pluggy_account SET account_id=NULL WHERE item_id=?", (item_id,))
 
 
+def _active_mapping(con: sqlite3.Connection, external_id: str) -> sqlite3.Row | None:
+    return fetch_one(
+        con,
+        "SELECT a.* FROM pluggy_account a JOIN pluggy_item i ON i.item_id=a.item_id"
+        " WHERE a.external_id=? AND i.archived_at IS NULL",
+        external_id,
+    )
+
+
+def _require_brl_account(con: sqlite3.Connection, account_id: int, account_type: str) -> None:
+    local = fetch_one(
+        con, "SELECT kind,currency FROM account WHERE id=? AND archived_at IS NULL", account_id
+    )
+    expected = "cartao" if account_type == "CREDIT" else "corrente"
+    if local is None or local["kind"] != expected or local["currency"] != "BRL":
+        raise api_error(
+            422, "pluggy_account_type", "Escolha uma conta em reais do mesmo tipo no Meu Pluggy."
+        )
+
+
 def map_account(con: sqlite3.Connection, external_id: str, account_id: int) -> None:
     with write_tx(con):
-        external = fetch_one(
-            con,
-            "SELECT a.* FROM pluggy_account a JOIN pluggy_item i ON i.item_id=a.item_id "
-            "WHERE a.external_id=? AND i.archived_at IS NULL",
-            external_id,
-        )
-        local = fetch_one(
-            con, "SELECT * FROM account WHERE id=? AND archived_at IS NULL", account_id
-        )
+        external = _active_mapping(con, external_id)
         if external is None:
             raise api_error(404, "not_found", "Conta do Meu Pluggy não encontrada.")
-        expected = "cartao" if external["type"] == "CREDIT" else "corrente"
-        if local is None or local["kind"] != expected or local["currency"] != "BRL":
-            raise api_error(422, "pluggy_account_type", "Escolha uma conta em reais do mesmo tipo.")
+        _require_brl_account(con, account_id, external["type"])
         if external["account_id"] is not None and external["account_id"] != account_id:
             raise api_error(
                 409,
@@ -386,6 +396,16 @@ def remember_decision(
     )
 
 
+def _batch_account_type(meta: sqlite3.Row, row_count: int) -> str | None:
+    saved_type = json.loads(meta["before_json"]).get("account_type")
+    if saved_type is not None:
+        return str(saved_type)
+    # Lotes antigos com linhas de cartão sempre guardam a fatura.
+    if json.loads(meta["bills_json"]):
+        return "CREDIT"
+    return "BANK" if row_count else None
+
+
 def synchronize(con: sqlite3.Connection, client: PluggyClient, *, force: bool) -> list[int]:
     config_revision = con.execute("SELECT revision FROM pluggy_config").fetchone()[0]
     now = client.clock()
@@ -410,13 +430,7 @@ def synchronize(con: sqlite3.Connection, client: PluggyClient, *, force: bool) -
             "SELECT * FROM pluggy_account WHERE item_id=? AND account_id IS NOT NULL",
             (item["item_id"],),
         ).fetchall():
-            local = fetch_one(
-                con,
-                "SELECT * FROM account WHERE id=? AND archived_at IS NULL",
-                account["account_id"],
-            )
-            if local is None or local["kind"] == "investimento" or local["currency"] != "BRL":
-                raise api_error(422, "pluggy_account_type", "Confira a conta ligada ao Meu Pluggy.")
+            _require_brl_account(con, account["account_id"], account["type"])
             open_preview = fetch_one(
                 con,
                 "SELECT b.id FROM import_batch b JOIN pluggy_batch p ON p.batch_id=b.id"
@@ -466,15 +480,12 @@ def synchronize(con: sqlite3.Connection, client: PluggyClient, *, force: bool) -
                 409, "revision_conflict", "Os ajustes mudaram. Atualize antes de sincronizar."
             )
         for account, rows, bills, start, initial in prepared:
-            current = fetch_one(
-                con,
-                "SELECT a.account_id FROM pluggy_account a JOIN pluggy_item i "
-                "ON i.item_id=a.item_id WHERE a.external_id=? AND i.archived_at IS NULL",
-                account["external_id"],
-            )
-            if current is None or current["account_id"] != account["account_id"]:
+            current = _active_mapping(con, account["external_id"])
+            if current is None or any(
+                current[field] != account[field] for field in ("account_id", "type", "item_id")
+            ):
                 raise api_error(409, "pluggy_mapping", "A conexão mudou. Nada foi importado.")
-            account_batches = prepare_account(con, account, rows, bills, start, today)
+            account_batches = prepare_account(con, current, rows, bills, start, today)
             if initial:
                 for batch_id in account_batches:
                     con.execute(
@@ -511,6 +522,8 @@ def prepare_account(
     end: date,
 ) -> list[int]:
     account_id = account["account_id"]
+    # O tipo ou a moeda podem ter mudado durante a consulta ao provedor.
+    _require_brl_account(con, account_id, account["type"])
     if fetch_one(
         con,
         "SELECT 1 FROM import_batch b JOIN pluggy_batch p ON p.batch_id=b.id "
@@ -558,12 +571,16 @@ def prepare_account(
             sort_keys=True,
         )
         digest = hashlib.sha256(material.encode()).hexdigest()
-        previous = fetch_one(
-            con,
-            "SELECT id FROM import_batch WHERE account_id=? AND file_sha256=?"
-            " AND state IN ('preview','committed')",
-            account_id,
-            digest,
+        candidates = con.execute(
+            "SELECT b.id,b.row_count,p.before_json,p.bills_json"
+            " FROM import_batch b JOIN pluggy_batch p ON p.batch_id=b.id"
+            " WHERE b.account_id=? AND b.file_sha256=? AND p.external_account_id=?"
+            " AND b.state IN ('preview','committed') ORDER BY abs(b.id) DESC",
+            (account_id, digest, account["external_id"]),
+        )
+        previous = next(
+            (p for p in candidates if _batch_account_type(p, p["row_count"]) == account["type"]),
+            None,
         )
         if previous:
             ids.append(previous["id"])
@@ -587,9 +604,8 @@ def prepare_account(
         )
         batches.write_preview(con, batch, document)
         con.execute(
-            "INSERT INTO pluggy_batch(batch_id,external_account_id,window_from,wind"
-            "ow_to,bills_json,missing_json)"
-            " VALUES(?,?,?,?,?,?)",
+            "INSERT INTO pluggy_batch(batch_id,external_account_id,window_from,window_to,"
+            " bills_json,missing_json,before_json) VALUES(?,?,?,?,?,?,?)",
             (
                 batch_id,
                 account["external_id"],
@@ -597,6 +613,7 @@ def prepare_account(
                 end.isoformat(),
                 json.dumps([bill] if bill else []),
                 json.dumps(missing),
+                json.dumps({"account_type": account["type"]}),
             ),
         )
         for number, incoming in enumerate(entries, 1):
@@ -763,7 +780,21 @@ def adjust_row(
 def before_commit(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
     meta = fetch_one(con, "SELECT * FROM pluggy_batch WHERE batch_id=?", batch["id"])
     if meta is None:
-        return
+        raise api_error(409, "preview_stale", "Descarte a prévia e sincronize pelo Meu Pluggy.")
+    current = _active_mapping(con, meta["external_account_id"])
+    account_type = _batch_account_type(meta, batch["row_count"])
+    if (
+        current is None
+        or current["account_id"] != batch["account_id"]
+        or (account_type is not None and current["type"] != account_type)
+    ):
+        raise api_error(
+            409, "pluggy_mapping", "O vínculo do Meu Pluggy mudou. Descarte a prévia e sincronize."
+        )
+    _require_brl_account(con, batch["account_id"], current["type"])
+    if account_type is None and json.loads(meta["missing_json"]):
+        # Uma prévia antiga vazia ainda pode alterar o estado de lançamentos desaparecidos.
+        raise api_error(409, "preview_stale", "Descarte a prévia e sincronize pelo Meu Pluggy.")
     for row in con.execute(
         "SELECT r.*,p.expected_transaction_revision,p.expected_link_revision"
         " FROM import_row r JOIN pluggy_row p USING(batch_id,row_number) WHERE r.batch_id=?",
@@ -824,9 +855,11 @@ def before_commit(con: sqlite3.Connection, batch: sqlite3.Row) -> None:
                 ),
             )
             created_invoices.append(cursor.lastrowid)
+    before = json.loads(meta["before_json"])
+    before.update(links={}, invoices=created_invoices)
     con.execute(
         "UPDATE pluggy_batch SET before_json=? WHERE batch_id=?",
-        (json.dumps({"links": {}, "invoices": created_invoices}), batch["id"]),
+        (json.dumps(before), batch["id"]),
     )
 
 

@@ -20,7 +20,7 @@ const dayBefore = (iso: string) => {
 };
 /** −R$ 1.950,00 → "−1.950,00", o formato que o campo aceita de volta. */
 const inputText = (cents: number) => money(cents).replace(/R\$\s/, "");
-export const accountMoney = (account: Account, cents: number) => (account.currency === "BRL" ? money(cents) : `US$ ${money(cents).replace(/R\$\s/, "")}`);
+export const accountMoney = (account: Account, cents: number) => money(cents, account.currency);
 // Depois de mover, o foco vai para a frase que diz o que mudou; sem mover, volta para o botão.
 const toStatus = { current: () => document.getElementById("import-done-status") };
 
@@ -86,7 +86,7 @@ export default function MoverAbertura({ account, date, onClose, onMoved, extra, 
   if (data) {
     const count = data.transactions_count;
     const one = count === 1;
-    const total = signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita");
+    const total = signedMoney(data.transactions_sum_cents, data.transactions_sum_cents < 0 ? "despesa" : "receita", account.currency);
     // Recuar tira os lançamentos do saldo de abertura; avançar põe dentro dele, e eles ficam só no histórico.
     const effect = earlier ? ` e ${one ? "sai" : "saem"} do saldo de abertura.`
       : `. ${one ? "Ele passa" : "Eles passam"} a contar dentro do saldo de ${fullDate(date)} e ${one ? "fica" : "ficam"} só no histórico.`;
@@ -113,7 +113,7 @@ export default function MoverAbertura({ account, date, onClose, onMoved, extra, 
         {preview.error instanceof ApiError ? preview.error.message : "Não foi possível calcular o saldo desse dia."} <Button variant="ghost" onClick={() => void preview.refetch()}>Tentar de novo</Button></p>}
       {data && balance !== null && <>
         <p>{summary}{result}</p>
-        <div className="field"><label className="field__label" htmlFor="move-opening-balance">{`Saldo em ${fullDate(date)}`}</label>
+        <div className="field"><label className="field__label" htmlFor="move-opening-balance">{`Saldo em ${fullDate(date)}${account.currency === "USD" ? " (USD)" : ""}`}</label>
           <input id="move-opening-balance" className="field__control field__control--money" inputMode="decimal" autoComplete="off" value={balance} disabled={busy}
             aria-invalid={Boolean(fieldError) || undefined} aria-describedby={fieldError ? "move-opening-balance-error move-opening-balance-hint" : "move-opening-balance-hint"}
             onChange={(event) => setBalance(event.target.value)} />

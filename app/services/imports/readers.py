@@ -54,6 +54,8 @@ def read_ofx(content: bytes) -> ParsedDocument:
         statement = parse_ofx(content)
     except OfxError as error:
         raise ReaderError(error.code) from None
+    if not statement.currency_confirmed:
+        raise ReaderError("ofx_currency_unsupported")
     return ParsedDocument(
         rows=statement.rows, namespace=statement.namespace, parser_version=OFX_PARSER_VERSION
     )
@@ -87,14 +89,20 @@ def read_card_pdf(content: bytes) -> ParsedDocument:
 READERS: dict[Source, Reader] = {Source.ofx: read_ofx, Source.pdf: read_card_pdf}
 
 
-def read_tabular(content: bytes, mapping: dict[str, object]) -> ParsedDocument:
+def read_tabular(
+    content: bytes, mapping: dict[str, object], *, account_currency: str | None = None
+) -> ParsedDocument:
     from core.imports.account_statement import read_statement, statement_config
     from core.imports.tabular import TabularError
     from core.imports.tabular import read_tabular as parse
 
     try:
         config = statement_config(mapping)
-        document = parse(content, mapping) if config is None else read_statement(content, config)
+        document = (
+            parse(content, mapping, account_currency=account_currency)
+            if config is None
+            else read_statement(content, config)
+        )
     except TabularError as error:
         raise ReaderError(error.code, line_numbers=error.line_numbers) from None
     return ParsedDocument(document.rows, document.namespace, document.parser_version)

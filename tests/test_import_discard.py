@@ -105,8 +105,6 @@ def test_discard_during_ofx_read_is_final(client, db_path, monkeypatch, late_err
         assert client.delete(f"{url}/preview", headers=HEADERS).status_code == 204
         with closing(get_conn(db_path)) as con:
             assert con.execute("SELECT 1 FROM import_upload").fetchone() is None
-        if not late_error:
-            patch(client, "/api/money/accounts/1", {"expected_revision": 1, "currency": "USD"})
         second = upload(client, new)
     finally:
         release.set()

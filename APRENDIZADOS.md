@@ -1,5 +1,9 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Diagnóstico de OFX | Um campo XML de moeda vazio podia gerar apenas um aviso de arquivo incompleto. | Verifique a moeda do extrato e a de cada lançamento, preserve a informação da moeda original e mostre o motivo da recusa sem exibir o conteúdo do arquivo. [Leitor](tests/test_ofx.py) e [prévia e histórico](frontend/e2e/importar-ofx-falha.spec.ts).
+
+2026-12-21 | Prévia e destino de uma importação | Um perfil salvo podia contornar a escolha de moeda do arquivo. Corrigir o mapeamento depois de uma prévia recusada também podia criar outro perfil ou usar a revisão antiga. | Revalide moeda e tipo da conta ao criar e confirmar a prévia. Reaproveite o ID e a revisão retornados ao salvar o perfil, mesmo quando a leitura falhar. [Leitor e serviço](tests/test_import_currency.py) · [Retomada na tela](frontend/e2e/importar-moeda.spec.ts).
+
 2026-12-21 | Transferência entre contas | Uma saída em reais podia quitar uma fatura em dólares só pela coincidência do número de centavos. | Compare as moedas antes de formar pares e também ao confirmar. Para a remessa identificada no extrato, mantenha o débito avulso na moeda de origem. [Pareamento e remessa](tests/test_account_statement_import.py) e [confirmação](tests/test_money_links_api.py).
 
 2026-12-21 | Reenvio de uma prévia descartada | Apagar a última prévia liberava o número para outro lote. Uma leitura antiga podia preencher ou confirmar o novo arquivo. | Reserve lote e trabalho de forma transacional. Em bases com contas na atualização para v53, conserve os IDs antigos, use o sinal negativo nos novos e compare os módulos para a ordem de criação. [Descarte e nova leitura](tests/test_import_discard.py) e [regressões do Pluggy](tests/test_pluggy_regressions.py).

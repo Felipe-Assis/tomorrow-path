@@ -31996,6 +31996,13 @@
               }
             ],
             "title": "Decimal"
+          },
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Currencies"
           }
         },
         "type": "object",

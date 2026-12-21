@@ -2,7 +2,7 @@
 // (core/imports/tabular.py); aqui só se repete o bastante para mostrar, antes de salvar, como as
 // primeiras linhas vão ficar. Nada disto grava nem guarda o arquivo.
 import type { components } from "../../../../api/types";
-import { money, shortDate } from "../../../Dinheiro/model";
+import { money, shortDate, type Currency } from "../../../Dinheiro/model";
 
 type S = components["schemas"];
 export type Inspection = S["TabularInspection"];
@@ -97,9 +97,15 @@ export function parseDate(text: string, format: DateFormat, type: CellType = "te
 
 /** Centavos, ou null. Célula numérica do XLSX vem como texto do número, com ponto; célula de
  * texto segue a gramática do separador escolhido, como no leitor. */
-export function parseCents(text: string, decimal: "," | ".", type: CellType = "text"): number | null {
+export function parseCents(text: string, decimal: "," | ".", type: CellType = "text", currency?: Currency): number | null {
   if (type === "number") return toCents(text.trim());
-  let value = text.trim().replace(/ /g, " ").replace(/^(?:R\$|US\$|USD|BRL)\s*/, "").trim();
+  let value = text.trim().replace(/ /g, " ");
+  const prefix = /^(R\$|BRL|US\$|USD)\s*/.exec(value);
+  if (prefix) {
+    const marked = prefix[1] === "R$" || prefix[1] === "BRL" ? "BRL" : "USD";
+    if (currency && marked !== currency) return null;
+    value = value.slice(prefix[0].length);
+  }
   const thousands = decimal === "," ? "." : ",";
   const grouped = `(?:[0-9]+|[0-9]{1,3}(?:\\${thousands}[0-9]{3})+)`;
   if (!new RegExp(`^[+-]?${grouped}(?:\\${decimal}[0-9]+)?$`).test(value)) return null;
@@ -141,7 +147,7 @@ export function baseMapping(sample: Sample): Mapping {
   };
 }
 
-function convertRow(values: string[], types: CellType[], headers: string[], mapping: Mapping, date1904: boolean): Converted | "ignorar" | "vazia" {
+function convertRow(values: string[], types: CellType[], headers: string[], mapping: Mapping, date1904: boolean, currency?: Currency): Converted | "ignorar" | "vazia" {
   if (!values.some((value) => value.trim())) return "vazia";
   const cell = (name: string | null) => (name ? values[headers.indexOf(name)] ?? "" : "").trim();
   const type = (name: string | null): CellType => (name ? types[headers.indexOf(name)] ?? "text" : "text");
@@ -152,11 +158,11 @@ function convertRow(values: string[], types: CellType[], headers: string[], mapp
   let cents: number | null;
   if (mapping.sign === "debit_credit") {
     const debitText = cell(mapping.columns.debit), creditText = cell(mapping.columns.credit);
-    const debit = debitText ? parseCents(debitText, mapping.decimal, type(mapping.columns.debit)) : 0;
-    const credit = creditText ? parseCents(creditText, mapping.decimal, type(mapping.columns.credit)) : 0;
+    const debit = debitText ? parseCents(debitText, mapping.decimal, type(mapping.columns.debit), currency) : 0;
+    const credit = creditText ? parseCents(creditText, mapping.decimal, type(mapping.columns.credit), currency) : 0;
     cents = debit === null || credit === null || debit < 0 || credit < 0 || (!debitText && !creditText) ? null : credit - debit;
   } else {
-    const amount = parseCents(cell(mapping.columns.amount), mapping.decimal, type(mapping.columns.amount));
+    const amount = parseCents(cell(mapping.columns.amount), mapping.decimal, type(mapping.columns.amount), currency);
     cents = amount === null ? null : mapping.sign === "invertido" ? -amount : amount;
   }
   if (cents === null) return { ok: false, reason: "valor", description };
@@ -164,10 +170,10 @@ function convertRow(values: string[], types: CellType[], headers: string[], mapp
 }
 
 /** As primeiras linhas úteis da amostra convertidas pelo mapeamento atual. */
-export function convertSample(sample: Sample, mapping: Mapping, count = 5): Converted[] {
+export function convertSample(sample: Sample, mapping: Mapping, count = 5, currency?: Currency): Converted[] {
   const result: Converted[] = [];
   for (const [index, values] of sample.sample_rows.entries()) {
-    const row = convertRow(values, sample.sample_types[index] ?? [], sample.headers, mapping, sample.date1904);
+    const row = convertRow(values, sample.sample_types[index] ?? [], sample.headers, mapping, sample.date1904, currency);
     if (row === "vazia" || row === "ignorar") continue;
     result.push(row);
     if (result.length === count) break;
@@ -178,13 +184,27 @@ export function convertSample(sample: Sample, mapping: Mapping, count = 5): Conv
 const fullDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 /** "Esta linha vira saída de R$ 38,00", da primeira linha que o mapeamento consegue ler. */
-export function signExample(rows: Converted[]): string | null {
+export function signExample(rows: Converted[], currency?: Currency): string | null {
   const row = rows.find((item) => item.ok && item.cents !== 0);
   if (!row || !row.ok) return null;
-  return `Esta linha vira ${row.cents < 0 ? "saída" : "entrada"} de ${money(Math.abs(row.cents))}: ${row.description}, ${fullDate(row.date)}.`;
+  return `Esta linha vira ${row.cents < 0 ? "saída" : "entrada"} de ${money(Math.abs(row.cents), currency)}: ${row.description}, ${fullDate(row.date)}.`;
 }
 
 export type Problems = Partial<Record<"date" | "description" | "amount" | "debit" | "credit" | "original_currency" | "original_amount" | "ignore", string>>;
+
+type CurrencyColumn = Pick<Inspection["columns"][number], "name" | "currencies">;
+
+export function amountCurrencyProblems(mapping: Mapping, currency: Currency, columns: readonly CurrencyColumn[]): Problems {
+  const problems: Problems = {};
+  const keys = mapping.sign === "debit_credit" ? ["debit", "credit"] as const : ["amount"] as const;
+  for (const key of keys) {
+    const name = mapping.columns[key];
+    if (columns.some((column) => column.name === name && (column.currencies ?? []).some((marked) => marked !== currency))) {
+      problems[key] = "A coluna indica outra moeda. Escolha uma coluna com os valores da conta em " + currency + ".";
+    }
+  }
+  return problems;
+}
 
 export function mappingProblems(mapping: Mapping): Problems {
   const problems: Problems = {};

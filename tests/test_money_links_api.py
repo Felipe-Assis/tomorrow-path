@@ -2,6 +2,7 @@
 
 import re
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -12,6 +13,7 @@ from app.models.money_links import TransferLeg
 from app.services.imports import batches, profiles
 from app.services.imports.readers import READERS, ParsedDocument
 from core.imports.normalized import NormalizedRow
+from core.imports.tabular import PARSER_VERSION as TABULAR_PARSER_VERSION
 from core.money.consolidation import FlowEntry, month_totals
 from core.money.types import ReviewState, TransactionKind
 from tests.test_imports_service import commit, parse_lines, preview
@@ -143,7 +145,13 @@ def test_undo_fitid_restore_with_closed_invoice_is_atomic(
                 origin="manual",
             ),
         )
-    monkeypatch.setattr(batches, "read_tabular", lambda content, mapping: READERS["csv"](content))
+    monkeypatch.setattr(
+        batches,
+        "read_tabular",
+        lambda content, mapping, *, account_currency: replace(
+            READERS["csv"](content), parser_version=TABULAR_PARSER_VERSION
+        ),
+    )
     commit(db_path, preview(db_path, b"2026-10-20;-1000;COMPRA SINTETICA", fmt="csv", account_id=2))
     content = b"2026-10-20;-1000;COMPRA SINTETICA;SYNTH1"
     if mixed_batch:

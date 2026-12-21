@@ -1,12 +1,14 @@
 """Leitor OFX 1.x (SGML) e 2.x (XML) na biblioteca padrão, sem I/O (R06 §3.2, §3.2 regras 1 a 5).
 
 Um extrator só serve aos dois formatos: cada tag abre um valor que vai até a próxima `<`, e o
-fechamento é opcional. Só o subconjunto útil é lido: conta (`BANKID`), `STMTTRN` e `LEDGERBAL`.
+fechamento das folhas é opcional no SGML. O leitor reconhece a moeda e o status do extrato,
+a conta (`BANKID`), os lançamentos (`STMTTRN`) e o saldo (`LEDGERBAL`).
 O leitor entrega o que o arquivo diz; duplicata, categoria e tipo ficam para a importação.
 Erro leva só um `code`: nada do conteúdo do arquivo entra na exceção.
 """
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -14,13 +16,26 @@ from html import unescape
 
 from core.imports.normalized import NormalizedRow, normalize_description
 
-PARSER_VERSION = "ofx-1"
+PARSER_VERSION = "ofx-2"
 _TOKEN = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9.]*)\s*>([^<]*)")
+_EMPTY_CURRENCY = re.compile(r"<CURRENCY\s*/>", re.IGNORECASE)
+_EMPTY_DIAGNOSTIC_TAG = re.compile(
+    r"<(CURDEF|CURSYM|CURRATE|STATUS|CODE|SEVERITY|MESSAGE)\s*/>", re.IGNORECASE
+)
 _AMOUNT = re.compile(r"[\d.,]*\d[\d.,]*")
 _ACCOUNT_TAGS = ("STMTRS", "CCSTMTRS")
-# Agregados que sempre têm fechamento, até no SGML (só as tags-folha ficam sem). Servem para
-# notar arquivo cortado; STMTTRN tem tratamento próprio porque às vezes esquecem de fechar.
-_AGGREGATES = ("OFX", "STMTRS", "CCSTMTRS", "BANKTRANLIST", "LEDGERBAL")
+_STATUS_PARENTS = ("SONRS", "STMTTRNRS", "CCSTMTTRNRS", *_ACCOUNT_TAGS)
+_TRANSACTION_BOUNDARIES = ("BANKTRANLIST", "LEDGERBAL", *_ACCOUNT_TAGS)
+_AGGREGATES = {
+    "OFX",
+    "STMTTRN",
+    "STATUS",
+    "CURRENCY",
+    "ORIGCURRENCY",
+    "BANKACCTFROM",
+    *_STATUS_PARENTS,
+    *_TRANSACTION_BOUNDARIES,
+}
 # Milhar agrupado com um único tipo de separador: "1.234" ou "1,234,567".
 _GROUPED = re.compile(r"\d{1,3}([.,])\d{3}(?:\1\d{3})*")
 _BANK_ID = re.compile(r"[0-9A-Za-z]{1,20}")
@@ -40,6 +55,7 @@ class OfxStatement:
     # Escopo do FITID (ADR-05): 'ofx:077' pelo código COMPE; cartão não tem BANKID.
     namespace: str
     ledger_balance_cents: int | None
+    currency_confirmed: bool
 
 
 def _decode(content: bytes) -> str:
@@ -118,57 +134,164 @@ def _namespace(bank_id: str | None) -> str:
     return f"ofx:{int(bank_id):03d}" if bank_id.isdigit() else f"ofx:{bank_id}"
 
 
+def _nested_openings(tokens: list[tuple[str, str, str]]) -> set[int]:
+    """Reconhece agregados adicionais pelo fechamento, inclusive em mensagens auxiliares."""
+    openings: dict[str, list[int]] = {}
+    nested = set()
+    for index, (closing, tag, _) in enumerate(tokens):
+        if not closing:
+            openings.setdefault(tag, []).append(index)
+        elif pending := openings.get(tag):
+            opening = pending.pop()
+            if opening < index - 1:
+                nested.add(opening)
+    return nested
+
+
+def _scoped_tags(
+    tokens: list[tuple[str, str, str]],
+) -> Iterator[tuple[bool, str, str, list[str], bool]]:
+    """Produz aberturas e fechamentos de agregados com a pilha dos pais."""
+    nested = _nested_openings(tokens)
+    parents: list[str] = []
+    for index, (closing, tag, value) in enumerate(tokens):
+        if (
+            parents
+            and parents[-1] == "STMTTRN"
+            and (tag in _TRANSACTION_BOUNDARIES or (tag == "STMTTRN" and not closing))
+        ):
+            # Alguns bancos omitem </STMTTRN> no SGML.
+            parents.pop()
+            yield True, "STMTTRN", "", parents, True
+        if closing:
+            if parents and parents[-1] == tag:
+                parents.pop()
+                yield True, tag, "", parents, True
+            elif index == 0 or tokens[index - 1][:2] != ("", tag):
+                if "CURRENCY" in parents:
+                    raise OfxError("ofx_currency_unsupported")
+                raise OfxError("ofx_truncated")
+            continue
+        if (tag == "OFX") != (index == 0) or (index > 0 and not parents):
+            raise OfxError("ofx_invalid")
+        aggregate = tag in _AGGREGATES or index in nested
+        yield False, tag, value, parents, aggregate
+        if aggregate:
+            parents.append(tag)
+    if "CURRENCY" in parents:
+        raise OfxError("ofx_currency_unsupported")
+    if "STMTTRN" in parents:
+        raise OfxError("ofx_transaction_invalid")
+    if parents:
+        raise OfxError("ofx_truncated")
+
+
+def _check_status(fields: dict[str, str]) -> None:
+    code = fields.get("CODE", "")
+    fallback = "ERROR" if code.strip("0") else "INFO"
+    severity = fields.get("SEVERITY", fallback).upper()
+    if not re.fullmatch(r"[0-9]+", code) or severity not in ("INFO", "WARN"):
+        raise OfxError("ofx_status_error")
+
+
 def parse_ofx(content: bytes) -> OfxStatement:
+    """Lê o extrato. O hub exige que `currency_confirmed` prove o CURDEF em BRL."""
     text = _decode(content)
     if not text.strip():
         raise OfxError("ofx_empty")
+    # O agregado vazio do XML passa pela mesma verificação de CURSYM que o SGML.
+    text = _EMPTY_CURRENCY.sub("<CURRENCY></CURRENCY>", text)
     start = text.upper().find("<OFX>")
     if start == -1:
         raise OfxError("ofx_invalid")
+    text = text[start:]
+    expanded, count = _EMPTY_DIAGNOSTIC_TAG.subn(r"<\1></\1>", text)
+    if count:
+        # Estas tags já eram recusadas. A expansão só pode tornar a recusa mais específica.
+        try:
+            _parse_statement(expanded)
+        except Exception as error:
+            if isinstance(error, OfxError) and error.code in (
+                "ofx_currency_unsupported",
+                "ofx_status_error",
+            ):
+                raise
+        raise OfxError("ofx_truncated")
+    return _parse_statement(text)
+
+
+def _parse_statement(text: str) -> OfxStatement:
     rows: list[NormalizedRow] = []
     current: dict[str, str] | None = None
+    status: dict[str, str] | None = None
     accounts = 0
     bank_id = ledger = None
-    in_ledger = False
-    tokens = _TOKEN.findall(text, start)
+    currency_confirmed = False
+    currency_seen = currency_symbol_seen = False
+    tokens = [
+        (match[1], match[2].upper(), unescape(match[3]).strip()) for match in _TOKEN.finditer(text)
+    ]
     # Cada `<` precisa abrir uma tag completa; sobra de `<` é tag cortada ou lixo no fim.
-    if text.count("<", start) != len(tokens):
+    if text.count("<") != len(tokens):
         raise OfxError("ofx_truncated")
-    open_aggregates = dict.fromkeys(_AGGREGATES, 0)
-    for closing, tag, value in tokens:
-        tag, value = tag.upper(), unescape(value).strip()
-        if current is not None and tag in open_aggregates:
-            # Nenhum agregado vive dentro de STMTTRN: abrir ou fechar um (`</BANKTRANLIST>`,
-            # `<LEDGERBAL>`) encerra o último lançamento que o SGML deixou sem fechamento.
-            rows.append(_row(current))
-            current = None
-        if tag in open_aggregates:
-            open_aggregates[tag] += -1 if closing else 1
-        if tag == "CURDEF" and not closing and value.upper() != "BRL":
-            # Sem conversão: o app guarda tudo em BRL, e outra moeda entraria como se fosse real.
-            raise OfxError("ofx_currency_unsupported")
-        if tag in _ACCOUNT_TAGS and not closing:
+    for closing, tag, value, parents, aggregate in _scoped_tags(tokens):
+        parent = parents[-1] if parents else None
+        if status is not None:
+            if closing:
+                _check_status(status)
+                status = None
+            else:
+                if aggregate or tag in status:
+                    raise OfxError("ofx_status_error")
+                status[tag] = value
+            continue
+        if closing:
+            if tag == "CURRENCY" and current is not None and not currency_symbol_seen:
+                raise OfxError("ofx_currency_unsupported")
+            if tag == "STMTTRN" and current is not None:
+                rows.append(_row(current))
+                current = None
+            continue
+        if tag == "CURDEF" and any(account in parents for account in _ACCOUNT_TAGS):
+            if parent not in _ACCOUNT_TAGS or aggregate or value.upper() != "BRL":
+                raise OfxError("ofx_currency_unsupported")
+            currency_confirmed = True
+        if tag == "STATUS" and parent in _STATUS_PARENTS:
+            if value:
+                raise OfxError("ofx_status_error")
+            status = {}
+        elif tag in _ACCOUNT_TAGS:
             accounts += 1
         elif tag == "STMTTRN":
-            # SGML às vezes esquece o fechamento: um novo STMTTRN também encerra o anterior.
-            if current is not None:
-                rows.append(_row(current))
-            current = None if closing else {}
-        elif current is not None and not closing:
-            current.setdefault(tag, value)
-        elif tag == "BANKID" and not closing and bank_id is None:
+            if parent not in _ACCOUNT_TAGS and not (
+                parent == "BANKTRANLIST" and len(parents) >= 2 and parents[-2] in _ACCOUNT_TAGS
+            ):
+                raise OfxError("ofx_invalid")
+            current = {}
+            currency_seen = currency_symbol_seen = False
+        elif current is not None:
+            # CURRENCY dá a unidade de TRNAMT. ORIGCURRENCY descreve o valor já convertido.
+            if tag == "CURRENCY":
+                if parent != "STMTTRN" or currency_seen or value:
+                    raise OfxError("ofx_currency_unsupported")
+                currency_seen = True
+            elif tag == "CURSYM" and currency_seen and "CURRENCY" in parents:
+                if (
+                    parent != "CURRENCY"
+                    or currency_symbol_seen
+                    or aggregate
+                    or value.upper() != "BRL"
+                ):
+                    raise OfxError("ofx_currency_unsupported")
+                currency_symbol_seen = True
+            elif parent == "STMTTRN" and not aggregate:
+                current.setdefault(tag, value)
+        elif tag == "BANKID" and parent == "BANKACCTFROM" and bank_id is None:
             bank_id = value
-        elif tag == "LEDGERBAL":
-            in_ledger = not closing
-        elif tag == "BALAMT" and in_ledger and not closing and ledger is None:
+        elif tag == "BALAMT" and parent == "LEDGERBAL" and ledger is None:
             ledger = _cents(value)
-    if current is not None:
-        # Arquivo cortado no meio de um lançamento, sem nenhum agregado depois dele.
-        raise OfxError("ofx_transaction_invalid")
-    if any(open_aggregates.values()):
-        raise OfxError("ofx_truncated")
     if accounts == 0:
         raise OfxError("ofx_invalid")
     if accounts > 1:
         raise OfxError("ofx_multiple_accounts")
-    return OfxStatement(rows=rows, namespace=_namespace(bank_id), ledger_balance_cents=ledger)
+    return OfxStatement(rows, _namespace(bank_id), ledger, currency_confirmed)

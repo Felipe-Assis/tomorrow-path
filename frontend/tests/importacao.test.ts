@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  baseMapping, convertSample, fitToInspection, importKind, mappingProblems, newCategories, parseCents, parseDate, profileNameFrom, signExample, suggestedCutoff,
+  amountCurrencyProblems, baseMapping, convertSample, fitToInspection, importKind, mappingProblems, newCategories, parseCents, parseDate, profileNameFrom, signExample, suggestedCutoff,
   type Inspection, type Mapping, type Sample,
 } from "../src/views/Mes/Importacao/Mapeamento/model";
 
@@ -84,6 +84,16 @@ describe("leitura da amostra", () => {
     expect(parseCents("1600", ",", "number")).toBe(160000);
   });
 
+  it("interpreta os prefixos monetários explícitos da amostra na moeda da conta", () => {
+    for (const [marker, currency, other] of [["R$", "BRL", "USD"], ["BRL", "BRL", "USD"], ["US$", "USD", "BRL"], ["USD", "USD", "BRL"]] as const) {
+      expect(parseCents(`${marker} -10,00`, ",", "text", currency), marker).toBe(-1000);
+      expect(parseCents(`${marker} -10,00`, ",", "text", other), marker).toBeNull();
+    }
+    expect(parseCents("EUR 10,00", ",", "text", "USD")).toBeNull();
+    expect(parseCents("GBP 10,00", ",", "text", "BRL")).toBeNull();
+    expect(parseCents("10.00", ",", "number", "USD")).toBe(1000);
+  });
+
   // Os mesmos valores de tests/test_import_inspect_options.py::test_reader_values_that_the_screen_repeats.
   it("célula de texto do XLSX lê como texto, não como número", () => {
     expect(parseCents("109.15", ",", "text")).toBeNull();
@@ -153,6 +163,31 @@ describe("leitura da amostra", () => {
 });
 
 describe("mapeamento", () => {
+  it("usa a moeda registrada pela inspeção mesmo com cabeçalho neutro", () => {
+    // Uma célula numérica do XLSX pode chegar como 10 na amostra, sem o R$ do formato.
+    const amount = { name: "Valor", kind: "amount", decimal: ".", currencies: ["BRL"] };
+    expect(amountCurrencyProblems(mapping(), "USD", [amount])).toHaveProperty("amount");
+    expect(amountCurrencyProblems(mapping(), "BRL", [amount])).toEqual({});
+    expect(amountCurrencyProblems(mapping(), "USD", [{ ...amount, currencies: ["BRL", "USD"] }])).toHaveProperty("amount");
+    expect(amountCurrencyProblems(mapping(), "USD", [{ ...amount, currencies: [] }])).toEqual({});
+    const oldColumn = { name: "Valor (BRL)", kind: "amount", decimal: "." };
+    expect(amountCurrencyProblems(mapping({}, { amount: oldColumn.name }), "USD", [oldColumn])).toEqual({});
+  });
+
+  it("confere débito e crédito sem limitar a moeda documental do original", () => {
+    const separated = mapping({ sign: "debit_credit" }, {
+      amount: "Valor", debit: "Débito", credit: "Crédito", description: ["Descrição"],
+      original_amount: "Original", original_currency: "Moeda",
+    });
+    const columns = [
+      { name: "Valor", currencies: ["unsupported"] }, { name: "Débito", currencies: ["BRL"] },
+      { name: "Crédito", currencies: ["USD"] }, { name: "Original", currencies: ["EUR"] }, { name: "Moeda", currencies: ["GBP"] },
+    ];
+    expect(Object.keys(amountCurrencyProblems(separated, "USD", columns))).toEqual(["debit"]);
+    expect(Object.keys(amountCurrencyProblems(separated, "BRL", columns))).toEqual(["credit"]);
+    expect(amountCurrencyProblems(separated, "BRL", columns.filter((column) => column.name !== "Crédito"))).toEqual({});
+  });
+
   it("parte do arquivo inspecionado, sem colunas escolhidas", () => {
     expect(baseMapping(csv)).toEqual({
       version: 1, file: { kind: "csv", encoding: "utf-8", delimiter: ";", sheet: null, header_row: 4 },

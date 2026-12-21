@@ -6,6 +6,8 @@ import { ApiError, del, postJson, request } from "../../../api/client";
 import type { components } from "../../../api/types";
 import Button, { ButtonLink } from "../../../components/Button";
 import { pdfFailure } from "./cardStatement";
+import { ofxFailure } from "./ofxFailure";
+import { accountLabel, CURRENCY_MISMATCH } from "./currency";
 import { plural, shortDate, type Account } from "../../Dinheiro/model";
 import { Pill, Sheet } from "../../Dinheiro/shared";
 import { useRefreshMonth } from "../api";
@@ -75,7 +77,7 @@ export default function Batches({ accounts, openId, onOpen }: { accounts: Accoun
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [undoing, setUndoing] = useState<{ batch: Batch; plan: UndoPreview } | null>(null);
-  const name = (id: number) => accounts.find((item) => item.id === id)?.name ?? "Conta";
+  const name = (id: number) => accountLabel(accounts.find((item) => item.id === id));
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["imports"] }), refreshMonth()]);
   async function act(action: () => Promise<string | void>) {
     setError(""); setStatus("");
@@ -111,7 +113,9 @@ export default function Batches({ accounts, openId, onOpen }: { accounts: Accoun
           <Button variant="ghost" onClick={() => void act(async () => { await del(`/api/imports/${batch.id}/preview`); await refresh(); return "Prévia descartada."; })}>Descartar prévia</Button>
         </>}
       </div>
-      {batch.state === "failed" && batch.format === "pdf" && <p className="money-note">{pdfFailure(batch.error_code ?? "failed")}</p>}
+      {batch.state === "failed" && batch.error_code === "currency_mismatch" && <p className="money-note">{CURRENCY_MISMATCH}</p>}
+      {batch.state === "failed" && batch.format === "ofx" && ofxFailure(batch.error_code ?? "") && <p className="money-note">{ofxFailure(batch.error_code ?? "")}</p>}
+      {batch.state === "failed" && batch.error_code !== "currency_mismatch" && batch.format === "pdf" && <p className="money-note">{pdfFailure(batch.error_code ?? "failed")}</p>}
     </li>)}</ul>}
     {error && <p className="notice notice--attention" role="alert">{error}</p>}
     <p className="money-status" role="status">{status}</p>

@@ -18,6 +18,7 @@ from app.services.imports import batches
 from app.services.imports.profiles import create_profile
 from app.services.imports.readers import READERS, ParsedDocument, ReaderError
 from core.imports.normalized import NormalizedRow, content_key, normalize_description
+from core.imports.tabular import PARSER_VERSION as TABULAR_PARSER_VERSION
 from core.money.types import Source
 from tests.test_tabular import mapping as tabular_mapping
 
@@ -70,7 +71,13 @@ def path(tmp_path, monkeypatch):
     monkeypatch.setitem(READERS, OFX, lambda data: parse_lines(data, "ofx:077"))
     monkeypatch.setitem(READERS, CSV, lambda data: parse_lines(data, "csv:077"))
     # Estes testes isolam o pipeline usando leitores falsos; o leitor real tem fixtures próprias.
-    monkeypatch.setattr(batches, "read_tabular", lambda content, mapping: READERS[CSV](content))
+    monkeypatch.setattr(
+        batches,
+        "read_tabular",
+        lambda content, mapping, *, account_currency: replace(
+            READERS[CSV](content), parser_version=TABULAR_PARSER_VERSION
+        ),
+    )
     return db
 
 

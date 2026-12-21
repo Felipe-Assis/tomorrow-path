@@ -206,8 +206,16 @@ transferências.
 
 ## Importar planilha ou extrato em CSV ou XLSX
 
-Mês › Importação aceita `.ofx`, `.csv`, `.xlsx` e `.xls` (o app olha o conteúdo, não a extensão: um arquivo XLSX com extensão `.xls` é aceito). O OFX segue o fluxo de sempre. CSV e XLSX passam por um
+Mês › Importação aceita `.ofx`, `.csv`, `.xlsx` e `.xls` (o app olha o conteúdo, não a extensão: um arquivo XLSX com extensão `.xls` é aceito). CSV e XLSX passam por um
 mapeamento, porque cada banco e cada planilha tem colunas diferentes. O app nunca grava um arquivo cujo formato ele não reconhece, só por palpite.
+
+**Confira a moeda da conta antes de escolher o arquivo.** O extrato OFX precisa indicar reais (BRL). Se faltar a moeda, houver um lançamento em outra moeda ou o status do extrato impedir a leitura, peça um novo OFX em BRL ao banco. A prévia e o histórico mostram o motivo da recusa. Uma compra no exterior pode trazer o valor original em dólares quando o lançamento da conta já está em reais. Se a prévia foi criada na versão anterior do leitor, confira o histórico e gere uma nova prévia antes de confirmar.
+
+O PDF da fatura Inter e os extratos reconhecidos do Inter e do Banco do Brasil também exigem conta em reais. Para uma conta em dólares, use um CSV ou uma planilha de mapeamento genérico. Nesse mapeamento, os valores sem indicação de moeda seguem a conta de destino. O aplicativo não converte os valores.
+
+Confira a moeda no cabeçalho e nas células de valor, débito e crédito. Por exemplo, uma coluna em reais com o valor original da compra em dólares continua pertencendo à conta em reais. No Excel, todas as partes numéricas de um mesmo formato precisam ser compatíveis com a conta. Se o formato mostra US$ em valores positivos e R$ em negativos, confirme a moeda no extrato e corrija o formato em uma cópia antes de importar. Trocar o símbolo não converte o valor.
+
+A amostra mostra apenas parte do arquivo. A prévia confere todas as linhas usadas, depois de aplicar as regras de ignorar. Se uma regra estiver errada, corrija o perfil e gere outra prévia. Se a conta ou o perfil tiver mudado depois da leitura, descarte a prévia antiga e leia o arquivo de novo.
 
 1. Escolha a conta (ou **Nova conta**, ao lado do seletor: nome, tipo, saldo e data de abertura) e o arquivo.
 2. **Arquivo já conhecido.** Se o cabeçalho bate com um perfil salvo, a tela diz "Reconhecido como “nome do
@@ -425,7 +433,7 @@ a última passou de 12 h, e pelo botão "Atualizar pelo Meu Pluggy". O que chega
 Mês › Importação, em "Últimas importações", e só vira lançamento depois de confirmado, como num arquivo. Um lançamento que sumiu do
 banco fica marcado, e você escolhe "Manter lançamento" ou "Apagar lançamento". Se o banco parar de
 atualizar, o app diz desde quando. Os lançamentos já importados continuam no app. Por enquanto, só em reais, e o sinal de crédito do
-cartão ainda não foi conferido com dados reais.
+cartão ainda não foi conferido com dados reais. Se a conta mudar de tipo durante uma consulta, confira o vínculo antes de pedir uma prévia nova. Uma fatura de cartão não pode ser confirmada em uma conta corrente.
 
 ## Google Agenda, Google Tasks e blocos de tempo
 

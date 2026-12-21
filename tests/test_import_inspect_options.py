@@ -10,7 +10,7 @@ from openpyxl import Workbook
 from openpyxl.utils.datetime import MAC_EPOCH
 
 from app.db import get_conn
-from core.imports.tabular import TabularError, fingerprint, inspect, read_tabular
+from core.imports.tabular import TabularError, fingerprint, fingerprints_at, inspect, read_tabular
 from tests.test_import_profiles import HEADERS, client  # noqa: F401
 
 FIXTURES = Path(__file__).parent / "fixtures" / "tabular"
@@ -25,6 +25,8 @@ def two_sheets() -> bytes:
     second = book.create_sheet("Lançamentos")
     second.append(["Data", "Histórico", "Valor"])
     second.append(["01/10/2026", "Loja sintética", "-10,15"])
+    second.append(["02/10/2026", "Outro lançamento", -1])
+    second["C3"].number_format = "[$R$-pt-BR]0.00"
     output = io.BytesIO()
     book.save(output)
     return output.getvalue()
@@ -47,7 +49,66 @@ def test_sheet_chosen_by_hand_reads_that_sheet():
     assert chosen.sheet == "Lançamentos"
     assert chosen.sheets == ["Resumo", "Lançamentos"]
     assert chosen.headers == ["Data", "Histórico", "Valor"]
-    assert chosen.sample_rows == [["01/10/2026", "Loja sintética", "-10,15"]]
+    assert chosen.sample_rows == [
+        ["01/10/2026", "Loja sintética", "-10,15"],
+        ["02/10/2026", "Outro lançamento", "-1"],
+    ]
+
+
+@pytest.mark.parametrize("header_row", [29, 200], ids=["detectado", "manual"])
+def test_inspection_reads_cell_formats_only_in_sample_window(header_row, monkeypatch):
+    from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+
+    import core.imports.tabular as tabular
+
+    book = Workbook()
+    book.active.title = "Resumo"
+    book.active.append(["Sintético"])
+    sheet = book.create_sheet("Movimentos")
+    headers = ["Data", "Descrição", "Valor"]
+    sheet.cell(header_row + 1, 1, headers[0])
+    sheet.cell(header_row + 1, 2, headers[1])
+    sheet.cell(header_row + 1, 3, headers[2])
+    sheet.append(["01/10/2026", "Na amostra", -1])
+    brl_format = "[$R$-416]0.00"
+    sheet.cell(header_row + 2, 3).number_format = brl_format
+    sheet.cell(header_row + 32, 3, -2).number_format = "[$GBP-en-GB]0.00"
+    with io.BytesIO() as output:
+        book.save(output)
+        content = output.getvalue()
+    book.close()
+
+    scanned = []
+    formats = []
+    original_iter = ReadOnlyWorksheet.iter_rows
+    original_currencies = tabular._xlsx_format_currencies
+
+    def iter_rows(ws, *args, **kwargs):
+        scanned.append(kwargs.get("values_only", False))
+        return original_iter(ws, *args, **kwargs)
+
+    def currencies(number_format):
+        formats.append(number_format)
+        return original_currencies(number_format)
+
+    monkeypatch.setattr(ReadOnlyWorksheet, "iter_rows", iter_rows)
+    monkeypatch.setattr(tabular, "_xlsx_format_currencies", currencies)
+    options = {} if header_row == 29 else {"header_row": header_row}
+    result = inspect(content, sheet="Movimentos", **options)
+    assert result.header_row == header_row
+    assert [column.currencies for column in result.columns] == [[], [], ["BRL"]]
+    assert len(result.sample_rows) == 30
+    assert (scanned, formats) == ([False], [brl_format])
+
+    file = {
+        "kind": "xlsx",
+        "encoding": None,
+        "delimiter": None,
+        "sheet": "Movimentos",
+        "header_row": header_row,
+    }
+    assert fingerprints_at(content, [file]) == [result.header_fingerprint]
+    assert (scanned, formats) == ([False, True], [brl_format])
 
 
 @pytest.mark.parametrize(
@@ -88,6 +149,7 @@ def test_api_accepts_sheet_and_header_row_without_writing(client):  # noqa: F811
     body = response.json()
     assert body["inspection"]["sheet"] == "Lançamentos"
     assert body["inspection"]["headers"] == ["Data", "Histórico", "Valor"]
+    assert [column["currencies"] for column in body["inspection"]["columns"]] == [[], [], ["BRL"]]
     assert counts() == before
 
 

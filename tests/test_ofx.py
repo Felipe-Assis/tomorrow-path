@@ -242,7 +242,7 @@ def test_registered_reader_returns_parsed_document():
     document = READERS[Source.ofx]((FIXTURES / "conta-sgml-1252.ofx").read_bytes())
     assert isinstance(document, ParsedDocument)
     assert document.namespace == "ofx:077"
-    assert document.parser_version == "ofx-1"
+    assert document.parser_version == "ofx-2"
     assert len(document.rows) == 6
 
 
@@ -261,4 +261,4 @@ def test_core_module_uses_only_standard_library():
         for line in source.splitlines()
         if line.startswith(("import ", "from "))
     }
-    assert imports <= {"re", "html", "dataclasses", "datetime", "decimal", "core"}
+    assert imports <= {"re", "collections", "html", "dataclasses", "datetime", "decimal", "core"}

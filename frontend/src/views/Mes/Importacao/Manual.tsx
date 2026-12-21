@@ -10,6 +10,7 @@ import { displayInput, inputError, parseDateInput } from "../../../components/Fo
 import { centsInput, type Account } from "../../Dinheiro/model";
 import { FieldError } from "../../Dinheiro/shared";
 import { useRefreshMonth } from "../api";
+import { accountLabel } from "./currency";
 
 type Created = components["schemas"]["TransactionCreated"];
 
@@ -59,14 +60,14 @@ export default function Manual({ month, accounts, today }: { month: string; acco
       <p className="money-note">Para o que não veio no extrato nem na fatura, como uma compra em dinheiro.</p>
       <div className="field"><label className="field__label" htmlFor="manual-account">Conta</label>
         <select id="manual-account" className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
-          {accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {accounts.map((item) => <option key={item.id} value={item.id}>{accountLabel(item)}</option>)}
         </select></div>
       <FormInput id="manual-date" label="Data" kind="date" value={date} onChange={setDate} error={errors.date} />
       <div className="field"><label className="field__label" htmlFor="manual-description">Descrição</label>
         <input id="manual-description" name="description" className="field__control" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)}
           aria-invalid={Boolean(errors.description) || undefined} aria-describedby={errors.description ? "manual-description-error" : undefined} />
         <FieldError id="manual-description-error" message={errors.description} /></div>
-      <div className="field"><label className="field__label" htmlFor="manual-amount">Valor em reais</label>
+      <div className="field"><label className="field__label" htmlFor="manual-amount">{account?.currency === "USD" ? "Valor em dólares" : "Valor em reais"}</label>
         <input id="manual-amount" name="amount" className="field__control" inputMode="decimal" placeholder="0,00" value={amount} onChange={(event) => setAmount(event.target.value)}
           aria-invalid={Boolean(errors.amount) || undefined} aria-describedby={errors.amount ? "manual-amount-error" : undefined} />
         <FieldError id="manual-amount-error" message={errors.amount} /></div>

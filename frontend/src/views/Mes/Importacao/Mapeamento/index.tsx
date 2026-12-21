@@ -7,10 +7,11 @@ import { ApiError, patchJson, postFile, postJson } from "../../../../api/client"
 import type { components } from "../../../../api/types";
 import { Icon } from "../../../../app/Icons";
 import Button from "../../../../components/Button";
-import { signedMoney } from "../../../Dinheiro/model";
+import { signedMoney, type Currency } from "../../../Dinheiro/model";
 import { FieldError } from "../../../Dinheiro/shared";
+import { USD_SHEET, XLSX_CURRENCY_HINT } from "../currency";
 import {
-  baseMapping, cleanMapping, convertSample, DATE_FORMATS, fitToInspection, fullDate, mappingProblems, profileNameFrom, signExample,
+  amountCurrencyProblems, baseMapping, cleanMapping, convertSample, DATE_FORMATS, fitToInspection, fullDate, mappingProblems, profileNameFrom, signExample,
   type Inspection, type Mapping, type Problems,
 } from "./model";
 import IaSugestao from "./IaSugestao";
@@ -27,9 +28,10 @@ function headerRead(inspection: Inspection): string {
   return `Cabeçalho lido na linha ${inspection.header_row + 1}: ${shown}.`;
 }
 
-export default function Mapeamento({ file, inspection: first, start, profile, onSaved, onCancel }: {
+export default function Mapeamento({ file, inspection: first, start, profile, currency, onSaved, onCancel }: {
   file: File;
   inspection: Inspection;
+  currency: Currency;
   /** Palpite da inspeção, perfil sendo editado ou nada. */
   start: Mapping | null;
   profile?: Profile;
@@ -40,6 +42,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
   const [inspection, setInspection] = useState(first);
   // O perfil salvo lê como a amostra na tela (tipo, codificação, separador, aba, linha do cabeçalho).
   const [mapping, setMapping] = useState<Mapping>(() => fitToInspection(start ?? baseMapping(first), first));
+  const [savedProfile, setSavedProfile] = useState(profile);
   const [name, setName] = useState(profile?.name ?? profileNameFrom(file.name));
   const [ignore, setIgnore] = useState((start?.ignore_rows_containing ?? []).join("\n"));
   const [headerRow, setHeaderRow] = useState(String(first.header_row + 1));
@@ -54,8 +57,14 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
   const id = useId();
 
   const current: Mapping = { ...mapping, ignore_rows_containing: ignore.split("\n").map((text) => text.trim()).filter(Boolean) };
-  const converted = convertSample(inspection, current);
-  const example = signExample(converted);
+  const currencyProblems = amountCurrencyProblems(current, currency, inspection.columns);
+  const incompatibleCurrency = Object.keys(currencyProblems).length > 0;
+  const hasIgnoreRules = current.ignore_rows_containing.length > 0;
+  // A inspeção agrega moedas por coluna, antes de aplicar as regras de ignorar.
+  const blockingCurrencyProblems = hasIgnoreRules ? {} : currencyProblems;
+  const fieldErrors = { ...errors, ...blockingCurrencyProblems };
+  const converted = incompatibleCurrency ? [] : convertSample(inspection, current, 5, currency);
+  const example = signExample(converted, currency);
   const debitCredit = mapping.sign === "debit_credit";
   const setColumn = (key: keyof Mapping["columns"], value: string) => setMapping((previous) => ({ ...previous, columns: { ...previous.columns, [key]: value || null } }));
   const setDescription = (index: number, value: string) => setMapping((previous) => {
@@ -116,20 +125,21 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
     if (!name.trim()) problems.name = "Dê um nome ao perfil, como o do banco.";
     if (suggested && !reviewed) problems.reviewed = "Confira as colunas sugeridas e marque que revisou antes de salvar.";
     setErrors(problems);
-    const firstKey = Object.keys(problems)[0];
+    const firstKey = Object.keys({ ...problems, ...blockingCurrencyProblems })[0];
     if (firstKey) { form.current?.querySelector<HTMLElement>(`[data-field="${firstKey}"]`)?.focus(); return; }
     void run(async () => {
       const body = { name: name.trim(), header_fingerprint: inspection.header_fingerprint, mapping: cleanMapping(current) };
-      const saved = profile
-        ? await patchJson<Profile>(`/api/imports/profiles/${profile.id}`, { expected_revision: profile.revision, ...body })
+      const saved = savedProfile
+        ? await patchJson<Profile>(`/api/imports/profiles/${savedProfile.id}`, { expected_revision: savedProfile.revision, ...body })
         : await postJson<Profile>("/api/imports/profiles", { ...body, origin: suggested ? "ia" : "manual" });
+      setSavedProfile(saved);
       await onSaved(saved);
     });
   }
 
   const describe = (key: keyof typeof errors, hasHint = false) => ({
-    "data-field": key, "aria-invalid": Boolean(errors[key]) || undefined,
-    "aria-describedby": [errors[key] ? `${id}-${key}-error` : "", hasHint ? `${id}-${key}-hint` : ""].filter(Boolean).join(" ") || undefined,
+    "data-field": key, "aria-invalid": Boolean(fieldErrors[key]) || undefined,
+    "aria-describedby": [fieldErrors[key] ? `${id}-${key}-error` : "", hasHint ? `${id}-${key}-hint` : ""].filter(Boolean).join(" ") || undefined,
   });
   const columnSelect = (key: keyof Problems | "installment" | "category", label: string, value: string | null, onChange: (value: string) => void, optional: boolean, hint?: string): ReactNode =>
     <div className="field">
@@ -139,12 +149,13 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
         {inspection.headers.map((header, index) => header && <option key={`${index}-${header}`} value={header}>{header}</option>)}
       </select>
       {hint && <p id={`${id}-${key}-hint`} className="field__hint">{hint}</p>}
-      <FieldError id={`${id}-${key}-error`} message={errors[key as keyof typeof errors]} />
+      <FieldError id={`${id}-${key}-error`} message={fieldErrors[key as keyof typeof errors]} />
     </div>;
 
   return <section className="stage mapping" aria-labelledby={`${id}-title`}><div className="stage__frame mapping__frame">
     <h2 id={`${id}-title`}>{profile ? `Editar o perfil “${profile.name}”` : "Como ler esta planilha"}</h2>
-    <p className="money-note">Escolha a coluna de cada informação. Ao lado, as primeiras linhas aparecem como vão entrar. Nada é gravado antes da prévia.</p>
+    <p className="money-note">Escolha a coluna de cada informação. Ao lado, as primeiras linhas aparecem como vão entrar. Os lançamentos só são importados após a confirmação da prévia.</p>
+    {currency === "USD" && <p className="money-note">{USD_SHEET}</p>}
     {!profile && <IaSugestao inspection={inspection} disabled={busy} onSuggested={applySuggested} focusAfter={() => document.getElementById(`${id}-suggested`)} />}
     {suggested && <div className="mapping__reviewed">
       <p id={`${id}-suggested`} className="notice" tabIndex={-1}><Icon name="i-atencao" /><span>A IA sugeriu as colunas abaixo. Confira cada escolha e as linhas ao lado antes de salvar; nada foi salvo.{suggested.missing.length ? ` A sugestão citou colunas que não existem nesta planilha (${suggested.missing.join(", ")}); escolha-as à mão.` : ""}</span></p>
@@ -184,7 +195,7 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
           {mapping.columns.description[0] && columnSelect("description2" as keyof Problems, "Descrição, 2ª coluna", mapping.columns.description[1] ?? "", (value) => setDescription(1, value), true, "Junta com a primeira, separada por um espaço.")}
           {mapping.columns.description[1] && columnSelect("description3" as keyof Problems, "Descrição, 3ª coluna", mapping.columns.description[2] ?? "", (value) => setDescription(2, value), true)}
           <fieldset className="mapping__choice">
-            <legend>Valor</legend>
+            <legend>{currency === "USD" ? "Valor lançado em USD" : "Valor"}</legend>
             <label className="money-check"><input type="radio" name={`${id}-value`} checked={!debitCredit} disabled={busy} onChange={() => setMapping((previous) => ({ ...previous, sign: "natural" }))} /><span>Uma coluna de valor</span></label>
             <label className="money-check"><input type="radio" name={`${id}-value`} checked={debitCredit} disabled={busy} onChange={() => setMapping((previous) => ({ ...previous, sign: "debit_credit" }))} /><span>Débito e crédito em colunas separadas</span></label>
           </fieldset>
@@ -227,12 +238,14 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
       </div>
       <aside className="mapping__result" aria-labelledby={`${id}-result`}>
         <h3 id={`${id}-result`}>Como as primeiras linhas vão entrar</h3>
-        {converted.length === 0 ? <p className="money-note">Nenhuma linha da amostra para mostrar.</p> : <ul className="import-rows">
+        <p className="money-note">{hasIgnoreRules ? "A prévia valida as linhas que não foram ignoradas." : "A prévia valida o arquivo completo."}</p>
+        {incompatibleCurrency ? <p role="status" className="notice notice--attention"><Icon name="i-atencao" />{hasIgnoreRules ? "A amostra indica outra moeda. Confira o resultado na prévia." : "Corrija as colunas de valor para ver a amostra."}</p>
+          : converted.length === 0 ? <p className="money-note">Nenhuma linha da amostra para mostrar.</p> : <ul className="import-rows">
           {converted.map((row, index) => <li key={index} className={`import-row${row.ok ? "" : " import-row--check"}`}>
             {row.ok ? <>
               <span className="import-row__date">{fullDate(row.date)}</span>
               <span className="import-row__text">{row.description || "Sem descrição"}</span>
-              <span className="import-row__amount tabular-nums">{signedMoney(row.cents, row.cents < 0 ? "despesa" : "receita")}</span>
+              <span className="import-row__amount tabular-nums">{signedMoney(row.cents, row.cents < 0 ? "despesa" : "receita", currency)}</span>
             </> : <>
               <span className="import-row__date"><Icon name="i-atencao" /></span>
               <span className="import-row__text">{row.description || "Sem descrição"}</span>
@@ -240,7 +253,8 @@ export default function Mapeamento({ file, inspection: first, start, profile, on
             </>}
           </li>)}
         </ul>}
-        {converted.some((row) => !row.ok) && <p className="notice notice--attention"><Icon name="i-atencao" />Confira o formato da data, o separador decimal e as colunas do valor.</p>}
+        {incompatibleCurrency && inspection.kind === "xlsx" && <p className="money-note">{XLSX_CURRENCY_HINT}</p>}
+        {converted.some((row) => !row.ok) && <p className="notice notice--attention"><Icon name="i-atencao" />Confira o formato da data, o separador decimal e se os valores estão na moeda da conta.</p>}
       </aside>
       <div className="mapping__save">
         <div className="field">
