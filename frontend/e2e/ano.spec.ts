@@ -440,9 +440,10 @@ test("ano inválido mostra a página inexistente", async ({ page }) => {
 });
 
 test("banco descartável: o ano vazio abre sem número fictício", async ({ page }, info) => {
-  // Um ano em que nenhum outro teste grava: o servidor é o mesmo para todos.
-  await page.goto("/ano/2021");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum lançamento em 2021 ainda.");
+  // Mesmo ano reservado para telas vazias em routes.spec.ts, sem gravações na base compartilhada.
+  const emptyYear = 2012;
+  await page.goto(`/ano/${emptyYear}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Nenhum lançamento em ${emptyYear} ainda.`);
   await expect(page.getByRole("link", { name: "Importar extrato ou fatura" })).toHaveAttribute("href", "/dinheiro/importar");
   await expect(page.locator(".ano-sheet, .ano-months, .ano-facts")).toHaveCount(0);
   await expect(page.locator("main .button--primary:visible")).toHaveCount(1);

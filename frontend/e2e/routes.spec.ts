@@ -3,13 +3,17 @@ import { ANO } from "./ano-data";
 import { test, expect } from "./fixtures";
 import { portfolio } from "./investimentos-data";
 
+// Mesmo ano reservado para telas vazias em ano.spec.ts, sem gravações na base compartilhada.
+const emptyYear = 2012;
+const emptyYearTitle = `Nenhum lançamento em ${emptyYear} ainda.`;
+
 test("rotas sob demanda abrem com o título correto por link direto", async ({ page }) => {
   const title = page.getByRole("heading", { level: 1 });
-  // O servidor é compartilhado. Assim como em ano.spec.ts, 2021 não recebe lançamentos.
+  const emptyMonth = `${emptyYear}-10`;
   for (const [url, heading] of [
-    ["/mes/2021-10", /outubro/i],
-    ["/mes/2021-10/fechamento", "Fechamento de outubro"],
-    ["/mes/2021-10/importacao", "Extratos e faturas de outubro entram por aqui."],
+    [`/mes/${emptyMonth}`, /outubro/i],
+    [`/mes/${emptyMonth}/fechamento`, "Fechamento de outubro"],
+    [`/mes/${emptyMonth}/importacao`, "Extratos e faturas de outubro entram por aqui."],
     ["/ajustes", "Ajustes"],
     ["/ajustes/horarios", "Horários"],
     ["/ajustes#geral", "Aparência e reserva"],
@@ -23,9 +27,9 @@ test("rotas sob demanda abrem com o título correto por link direto", async ({ p
     ), { message: url }).toBe(true);
   }
 
-  await page.goto("/ano/2021");
-  await expect(title).toHaveText("Nenhum lançamento em 2021 ainda.");
-  await expect(page.getByRole("heading", { name: "2021 começa pelo primeiro extrato" })).toBeVisible();
+  await page.goto(`/ano/${emptyYear}`);
+  await expect(title).toHaveText(emptyYearTitle);
+  await expect(page.getByRole("heading", { name: `${emptyYear} começa pelo primeiro extrato` })).toBeVisible();
   await expect(page).toHaveTitle(`${await title.textContent()} · TomorrowPath`);
 });
 
@@ -85,7 +89,7 @@ for (const filled of [false, true]) {
 }
 
 for (const [year, yearTitle] of [
-  [2021, "Nenhum lançamento em 2021 ainda."],
+  [emptyYear, emptyYearTitle],
   [2026, "Moradia aparece todo mês."],
 ] as const) {
   test(`Hoje abre antes do código do Ano e o atalho permite voltar (${year})`, async ({ page }) => {

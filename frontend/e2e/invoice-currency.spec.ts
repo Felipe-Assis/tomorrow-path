@@ -103,14 +103,16 @@ test("Hoje e a ficha distinguem fatura em dólares de compra internacional lanç
 });
 
 test("a revisão aberta pela fatura conserva a moeda da conta e o valor original", async ({ page }, info) => {
-  const competence = "2026-09";
+  const year = info.project.name === "celular" ? 2014 : 2013;
+  const competence = `${year}-09`;
+  const openingDate = `${year}-01-01`;
   const purchase = "Compra do curso";
   const category = await post<S["CategoryOut"]>(page, "categories", { name: `Cursos para revisão (${info.project.name})`, type: "despesa" });
   const card = await post<S["AccountOut"]>(page, "accounts", {
-    name: `Cartão USD para revisão (${info.project.name})`, kind: "cartao", currency: "USD", opening_date: "2026-01-01",
+    name: `Cartão USD para revisão (${info.project.name})`, kind: "cartao", currency: "USD", opening_date: openingDate,
   });
   const invoice = await post<S["InvoiceOut"]>(page, "invoices", {
-    account_id: card.id, competence_month: competence, closes_on: `${competence}-24`, due_on: "2026-10-01", informed_total_cents: 2600,
+    account_id: card.id, competence_month: competence, closes_on: `${competence}-24`, due_on: `${year}-10-01`, informed_total_cents: 2600,
   });
   const expense = { account_id: card.id, invoice_id: invoice.id, category_id: category.id, kind: "despesa" };
   await post(page, "transactions", {
@@ -119,7 +121,7 @@ test("a revisão aberta pela fatura conserva a moeda da conta e o valor original
   });
   await reviewedItem(page, { ...expense, posted_on: `${competence}-21`, amount_cents: -100, description: "IOF do curso" });
   const brl = await post<S["AccountOut"]>(page, "accounts", {
-    name: `Cartão BRL para revisão (${info.project.name})`, kind: "cartao", opening_date: "2026-01-01",
+    name: `Cartão BRL para revisão (${info.project.name})`, kind: "cartao", opening_date: openingDate,
   });
   const brlDescription = `Compra em reais (${info.project.name})`;
   await reviewedItem(page, {

@@ -11,21 +11,23 @@ async function post<T>(page: Page, path: string, data: unknown): Promise<T> {
 }
 
 test("lote real revisa a seleção, preserva outros meses/revisados e regra só vale na próxima importação", async ({ page }, info) => {
+  const year = info.project.name === "celular" ? 2016 : 2015;
+  const month = `${year}-10`;
   const tag = `${info.project.name}-${Date.now().toString(36)}`;
   const merchant = `LOJA FUTURA ${tag}`.toUpperCase();
-  const account = await post<S["AccountOut"]>(page, "/api/money/accounts", { name: `Conta lote ${tag}`, kind: "corrente", opening_date: "2020-01-01" });
+  const account = await post<S["AccountOut"]>(page, "/api/money/accounts", { name: `Conta lote ${tag}`, kind: "corrente", opening_date: `${year}-01-01` });
   const category = await post<S["CategoryOut"]>(page, "/api/money/categories", { name: `Compras lote ${tag}`, type: "despesa" });
   const create = async (date: string, description: string, category_id?: number) => (await post<S["TransactionCreated"]>(page, "/api/money/transactions", {
     account_id: account.id, posted_on: date, description, amount_cents: -1000, kind: "despesa", category_id,
   })).transaction;
-  const first = await create("2026-10-10", `${merchant} (Parcela 01 de 03)`);
-  const second = await create("2026-10-11", `${merchant} (Parcela 02 de 03)`);
-  const priorMonth = await create("2026-09-11", merchant);
-  const reviewed = await create("2026-10-12", merchant, category.id);
+  const first = await create(`${month}-10`, `${merchant} (Parcela 01 de 03)`);
+  const second = await create(`${month}-11`, `${merchant} (Parcela 02 de 03)`);
+  const priorMonth = await create(`${year}-09-11`, merchant);
+  const reviewed = await create(`${month}-12`, merchant, category.id);
   const patch = await page.request.patch(`/api/money/transactions/${reviewed.id}`, { headers, data: { expected_revision: reviewed.revision, review_state: "revisado" } });
   expect(patch.ok(), await patch.text()).toBe(true);
   const protectedItem = await patch.json();
-  await page.goto(`/dinheiro/lancamentos?mes=2026-10&conta=${account.id}&resolver=rapido`);
+  await page.goto(`/dinheiro/lancamentos?mes=${month}&conta=${account.id}&resolver=rapido`);
   const resolver = page.locator(".quick-resolver");
   const group = resolver.getByRole("group", { name: merchant, exact: true });
   await group.getByRole("checkbox", { name: "Selecionar grupo" }).check();
@@ -38,7 +40,9 @@ test("lote real revisa a seleção, preserva outros meses/revisados e regra só 
   expect(current.items.find(item => item.id === priorMonth.id)).toMatchObject({ review_state: "pendente", category_id: null, revision: priorMonth.revision });
   for (const id of [first.id, second.id]) expect(current.items.find(item => item.id === id)).toMatchObject({ review_state: "revisado", category_id: category.id });
   const source = readFileSync(new URL("../../tests/fixtures/ofx/conta-xml-utf8.ofx", import.meta.url), "utf8");
-  const ofx = source.replace(/<MEMO>[^<]*<\/MEMO>/, `<MEMO>${merchant}</MEMO>`);
+  const ofx = source
+    .replace(/(<(?:DTSTART|DTEND|DTPOSTED|DTASOF)>)2026/g, (_, field: string) => `${field}${year}`)
+    .replace(/<MEMO>[^<]*<\/MEMO>/, `<MEMO>${merchant}</MEMO>`);
   const preview = await page.request.post(`/api/imports/preview?account_id=${account.id}&format=ofx&filename=lote-${tag}.ofx`, { headers, data: Buffer.from(ofx) });
   expect(preview.status(), await preview.text()).toBe(202);
   const { batch_id, job_id } = await preview.json();
