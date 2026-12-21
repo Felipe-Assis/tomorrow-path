@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Teclado no guia local | Ao abrir um exemplo com Enter, o salto de URL podia mover o foco de novo quando a pessoa já tinha passado ao próximo campo. | Faça a abertura e a mudança de foco na mesma ação. Em [guia-rooms.html](docs/guia-rooms.html), teste Enter, Tab e Voltar, inclusive em 320 px.
+
 2026-12-21 | Fonte do câmbio | A regra de conversão em dólar mencionava PTAX mesmo quando o preço escolhido era manual. | Leia a origem na mesma linha que forneceu a taxa. A prova em `tests/rituals/test_month.py` preserva a revisão do fechamento histórico e `frontend/tests/investimentos.test.ts` separa informe manual e fonte declarada.
 
 2026-12-21 | Consulta de outra sala pelo Hoje | O mesmo remonte que retirava o código ao voltar também reabria salas ocultadas quando o navegador não conseguia persistir preferências. | Preserve as preferências no componente da tela e reinicie só o estado da leitura. A regressão em `frontend/e2e/hoje.spec.ts` simula o erro de armazenamento.

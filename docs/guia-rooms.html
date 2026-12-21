@@ -30,10 +30,13 @@
     font: inherit; color: inherit; cursor: pointer; min-height: 44px;
     padding: .45rem .8rem; border: 1px solid var(--link); border-radius: .45rem; background: var(--card)
   }
-  button:hover, button[aria-pressed="true"] { background: var(--glow) }
+  button:enabled:hover, button[aria-pressed="true"] { background: var(--glow) }
   button.primary { background: var(--link); color: white }
-  button.primary:hover { background: var(--mast) }
-  a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #4460ae; outline-offset: 3px }
+  button.primary:enabled:hover { background: var(--mast) }
+  button:disabled { color: var(--quiet); border: 1px dashed currentColor; background: var(--paper); cursor: not-allowed }
+  .confirmation { display: flex; gap: .6rem; align-items: flex-start; min-height: 44px; margin-top: .8rem }
+  .confirmation input { width: 1.5rem; height: 1.5rem; flex: none; margin: .1rem 0 0; accent-color: var(--link) }
+  a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #4460ae; outline-offset: 3px }
   [hidden] { display: none !important }
   .skip { position: absolute; left: var(--pad); top: .25rem; transform: translateY(-150%); background: white; padding: .5rem; z-index: 1 }
   .skip:focus { transform: none }
@@ -43,7 +46,11 @@
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, .56fr); gap: clamp(2rem, 6vw, 6rem); align-items: end }
   .hero p { margin-top: 1rem; max-width: 45ch }
   .hero-map { border-left: 1px solid #6b8b87; padding-left: 1.2rem }
-  .hero-map a { display: flex; gap: .8rem; align-items: baseline; padding: .36rem 0; text-decoration-color: #85a6a0 }
+  .hero-map a { display: flex; gap: .65rem; align-items: center; padding: .36rem 0; text-decoration: none }
+  .hero-map a span { text-decoration: underline; text-decoration-color: #85a6a0 }
+  .hero-map a:hover span { text-decoration-color: currentColor }
+  .hero-map a:focus-visible { outline-color: var(--glow) }
+  .hero-map svg { flex: none; border-radius: 22%; outline: 1px solid #ffffff38 }
   .hero-map small { color: #c5d8d0 }
   main { padding-block: 1rem 3rem }
   .intro { margin-block: 1.5rem; max-width: 67ch }
@@ -58,12 +65,17 @@
   #content { --accent: #177084 }
   #finance { --accent: #39693f }
   #reading { --accent: #925322 }
-  #gaming { --accent: #755072 }
+  #gaming { --accent: #16578a }
   .room h2 { padding-left: .75rem; border-left: .35rem solid var(--accent) }
   .room p, .room ol { margin-top: .75rem }
   .room ol { padding-left: 1.1rem }
   .room li + li { margin-top: .35rem }
   .port { display: inline-block; margin-top: .85rem }
+  .jump { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; margin-block: 1rem }
+  .jump label { display: grid; gap: .3rem; width: min(100%, 26rem); font-weight: 650 }
+  .jump select { width: 100%; min-width: 0; font-weight: 400 }
+  .demo :is(h3,summary) { scroll-margin-top: 1.2rem }
+  .demo h3:focus-visible { outline: 3px solid #4460ae; outline-offset: 3px }
   .guide-index { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-block: 1rem 1.8rem }
   .guide-index a, .hero-map a { min-height: 44px; align-content: center }
   .room-guide { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 3.4rem) }
@@ -72,25 +84,41 @@
   .room-guide li + li { margin-top: .65rem }
   .room-guide .roadmap { border-inline-start: .21rem solid var(--accent); padding-inline-start: 1rem }
   .room-guide .roadmap h3 { border: 0; padding: 0 }
+  .roadmap h3, .room h2 { scroll-margin-top: 1.1rem }
   .room-guide .source { font-size: .9rem }
+  .room-guide .source a { display: inline-block; padding-block: .65rem }
+  .room-guide .source a + a { margin-inline-start: 1rem }
+  .demo progress { width: 100%; height: .8rem; accent-color: var(--accent); margin-top: 1rem }
   .demo {
-    align-self: start; background: var(--card); border: 1px solid var(--border);
+    container-type: inline-size; align-self: start; background: var(--card); border: 1px solid var(--border);
     border-top: .35rem solid var(--accent); border-radius: .6rem; padding: clamp(.85rem, 2.4vw, 1.6rem)
   }
   .demo :is(p, dl, .actions, .choices, blockquote) { margin-top: .8rem }
   .demo h3 + p { margin-top: .35rem }
   .actions, .choices { display: flex; flex-wrap: wrap; gap: .55rem; align-items: end }
-  .choices label { display: grid; gap: .25rem; flex: 1 1 13rem }
+  .choices label { display: grid; gap: .25rem; flex: 1 1 13rem; min-width: 0 }
+  .choices select { min-width: 0; width: 100% }
   .status { color: var(--quiet); min-height: 1.55em }
   .demo details { margin-top: 1rem; padding-top: .65rem; border-top: 1px solid var(--border) }
-  .demo summary { cursor: pointer; font-weight: 650; min-height: 44px; padding: .45rem 0 }
+  summary { cursor: pointer; font-weight: 650; min-height: 44px; padding: .45rem 0 }
   .table { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .75rem; padding-block: .5rem; border-block: 1px solid var(--border) }
   .table dd { font-weight: 650; margin: 0; text-align: right; font-variant-numeric: tabular-nums }
   blockquote { margin-inline: 0; border-left: .2rem solid var(--border); padding-left: .7rem }
   footer { border-top: 1px solid var(--border); padding-block: 1.4rem }
+  @container (max-width: 19rem) {
+    .table { grid-template-columns: minmax(0, 1fr); gap: .1rem }
+    .table dd { text-align: left }
+    .table dd + dt { margin-top: .5rem }
+  }
   @media (max-width: 44rem) {
     .hero, .room, .room-guide { grid-template-columns: minmax(0, 1fr) }
-    .hero-map { padding-left: 0; border-left: 0; display: flex; flex-wrap: wrap; gap: .15rem 1.15rem }
+    header { padding-block: 1.35rem }
+    .hero { gap: 1rem }
+    .hero p { margin-top: .75rem }
+    h1 { font-size: clamp(2.2rem, 8.8vw, 3rem) }
+    .intro { margin-block: 1rem .35rem }
+    .hero-map { padding-left: 0; border-left: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .25rem .9rem }
+    .hero-map a:first-child { grid-column: 1 / -1 }
     .hero-map small { display: none }
   }
   @media print {
@@ -99,49 +127,58 @@
     .hero, .room, .room-guide { display: block }
     .room-guide, .room-guide .roadmap { margin-top: 1rem }
     .demo { margin-top: 1rem; break-inside: avoid }
-    .demo button, .demo select { display: none }
+    .jump, .demo button, .demo select { display: none }
   }
 </style>
 </head>
 <body>
 <a class="skip" href="#guia">Ir para o guia</a>
-<header>
+<header id="inicio">
   <div class="wrap hero">
     <div>
       <h1>As salas na prática</h1>
-      <p>Veja o que dá para fazer no TomorrowPath e em seis salas, experimente os fluxos e consulte as propostas de evolução de cada uma.</p>
+      <p>Experimente com dados fictícios, mesmo sem internet. Nada sai desta página durante as demonstrações.</p>
     </div>
     <nav class="hero-map" aria-label="Neste guia">
-      <a href="#hub">TomorrowPath <small>Hoje e Salas</small></a>
-      <a href="#watch">Watch <small>Agenda e diário</small></a>
-      <a href="#social">Social <small>Contextos e respostas</small></a>
-      <a href="#content">Content <small>Produção e campanhas</small></a>
-      <a href="#finance">Finance <small>Contas e carteira</small></a>
-      <a href="#reading">Reading <small>Livros e progresso</small></a>
-      <a href="#gaming">Gaming <small>Biblioteca e sessões</small></a>
+      <a href="#hub"><svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="3.5" fill="#213F38"/><g fill="#E8EEEA"><path d="M4 13V7a4 4 0 0 1 8 0v6" fill="none" stroke="#E8EEEA" stroke-width="2"/><path d="M2 13h12" fill="none" stroke="#E8EEEA" stroke-width="2" stroke-linecap="round"/><path d="M5 9L11 10.5V12H5Z M6.5 12H9L6.5 9.2H5.6Z" fill-rule="evenodd"/><path d="M8 8a1.75 1.75 0 0 1 3.5 0z"/></g></svg> <span>TomorrowPath</span><small>Hoje e Salas</small></a>
+      <a href="#watch"><svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="3.5" fill="#1D1B2C"/><g fill="none" stroke="#C3ADFF" stroke-width="2" stroke-linecap="round"><path d="M4 13V7a4 4 0 0 1 8 0v6M2 13h12"/></g><g fill="#C3ADFF"><path d="M6.6 6.2v4.7l3.6-2.35Z"/></g></svg> <span>Watch</span><small>Agenda e diário</small></a>
+      <a href="#social"><svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="3.5" fill="#17283D"/><g fill="none" stroke="#89BFFF" stroke-width="2" stroke-linecap="round"><path d="M4 13V7a4 4 0 0 1 8 0v6M2 13h12"/></g><g fill="#89BFFF"><path d="M5.8 7.5a1 1 0 0 1 1-1h2.4a1 1 0 0 1 1 1v1.8a1 1 0 0 1-1 1H8l-1.8 1.3.15-1.4a1 1 0 0 1-.55-.9Z"/></g></svg> <span>Social</span><small>Contextos e respostas</small></a>
+      <a href="#content"><svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="3.5" fill="#162C30"/><g fill="none" stroke="#74DDD9" stroke-width="2" stroke-linecap="round"><path d="M4 13V7a4 4 0 0 1 8 0v6M2 13h12"/></g><g fill="#74DDD9"><path d="m5.75 9.85 3.4-3.6 1.4 1.35-3.4 3.6-1.75.35Z"/><path d="m9.55 5.8.55-.55q.3-.3.6 0l.8.8q.3.3 0 .6l-.55.55Z"/></g></svg> <span>Content</span><small>Produção e campanhas</small></a>
+      <a href="#finance"><svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="3.5" fill="#1B3A2F"/><g fill="none" stroke="#A9DCC0" stroke-width="2" stroke-linecap="round"><path d="M4 13V7a4 4 0 0 1 8 0v6M2 13h12"/></g><g fill="#A9DCC0"><path d="M6 6h4v1H6Z M6 8h4v1H6Z M6 10h4v1H6Z"/></g></svg> <span>Finance</span><small>Contas e carteira</small></a>
+      <a href="#reading"><svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="3.5" fill="#2B2232"/><path d="M4 13V7a4 4 0 0 1 8 0v6" fill="none" stroke="#D8B66C" stroke-width="2"/><path d="M2 13h12" fill="none" stroke="#D8B66C" stroke-width="2" stroke-linecap="round"/><g fill="#D8B66C"><path d="M5 12V7h2v5Z M8 12V9h2v3Z"/></g></svg> <span>Reading</span><small>Livros e progresso</small></a>
+      <a href="#gaming"><svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="3.5" fill="#11263A"/><path d="M4 13V7a4 4 0 0 1 8 0v6" fill="none" stroke="#8ED6FF" stroke-width="2"/><path d="M2 13h12" fill="none" stroke="#8ED6FF" stroke-width="2" stroke-linecap="round"/><g fill="#8ED6FF"><path d="M6 8h1V7h2v1h1v2H9v1H7v-1H6Z"/></g></svg> <span>Gaming</span><small>Biblioteca e sessões</small></a>
     </nav>
   </div>
 </header>
 <main id="guia" class="wrap">
-  <p class="intro">As demonstrações usam dados fictícios e funcionam offline. Os links para abrir os aplicativos usam os endereços locais no PC. Para iniciar cada aplicativo, use a bandeja do TomorrowPath ou siga as instruções na documentação da sala. Em Watch, Social, Content e Finance, o checkout também inclui <code>Iniciar.cmd</code>.</p>
-  <nav class="guide-index" aria-label="Propostas por aplicativo">
-    <a href="#hub-propostas">Propostas do TomorrowPath</a><a href="#watch-propostas">Watch</a><a href="#social-propostas">Social</a><a href="#content-propostas">Content</a><a href="#finance-propostas">Finance</a><a href="#reading-propostas">Reading</a><a href="#gaming-propostas">Gaming</a>
-  </nav>
+  <p class="intro">Cada sala funciona por conta própria. Para abrir uma delas pelos links do guia, inicie o aplicativo antes, no mesmo PC.</p>
+  <form class="jump" id="jump" hidden>
+    <label>Ir direto a um exemplo
+      <select id="example" required><option value="">Escolha uma tarefa</option></select>
+    </label>
+    <button type="submit" class="primary">Abrir exemplo</button>
+  </form>
+  <details>
+    <summary>Propostas por aplicativo</summary>
+    <nav class="guide-index" aria-label="Propostas por aplicativo">
+      <a href="#hub-propostas">TomorrowPath</a><a href="#watch-propostas">Watch</a><a href="#social-propostas">Social</a><a href="#content-propostas">Content</a><a href="#finance-propostas">Finance</a><a href="#reading-propostas">Reading</a><a href="#gaming-propostas">Gaming</a>
+    </nav>
+  </details>
   <noscript><p>Os passos do guia estão disponíveis. Para testar os controles das demonstrações, habilite JavaScript.</p></noscript>
   <section class="room" id="hub" aria-labelledby="hub-title">
     <div>
       <h2 id="hub-title">TomorrowPath</h2>
-      <p>Use <strong>Hoje</strong> para organizar o dia. Em <strong>Salas</strong>, personalize os atalhos e consulte os resumos que autorizou. O resumo fica na aba em que você fez a consulta.</p>
+      <p>Use <strong>Hoje</strong> para organizar o dia. Em <strong>Salas</strong>, personalize os atalhos e consulte os resumos que autorizou. A consulta do Watch, Social ou Content termina ao sair de <strong>Salas</strong> ou recarregar a página.</p>
       <p>Reading Room e Gaming Room também ficam em Salas, com acesso aos livros e jogos em andamento.</p>
       <ol>
         <li>Inicie a sala que quer abrir no PC.</li>
         <li>Em <strong>Outras salas → Personalizar atalhos</strong>, escolha o que mostrar, a ordem e o que fixar em Hoje.</li>
-        <li>Em <strong>Cópia de segurança → Conectar salas</strong> na origem, autorize o perfil e o ano. Copie o <strong>Código do resumo</strong> e cole em <strong>Conectar resumo de outra sala</strong> no TomorrowPath.</li>
+        <li>Em <strong>Cópia de segurança → Conectar salas</strong> na origem, autorize o perfil e o ano. Copie o <strong>Código do resumo</strong> e use o atalho <strong>Consultar resumo com código</strong> na sala fixada em Hoje. Também é possível colar o código em <strong>Conectar resumo de outra sala</strong> no TomorrowPath.</li>
       </ol>
       <a class="port" href="http://127.0.0.1:8792/">Abrir TomorrowPath no PC</a>
     </div>
     <div class="demo">
-      <h3>Experimente fixar ou revogar</h3>
+      <h3 id="exemplo-atalhos" tabindex="-1" data-label="Fixar uma sala e revogar o acesso">Experimente fixar ou revogar</h3>
       <div class="actions">
         <button type="button" data-action="pin" aria-pressed="false">Fixar Finance em Hoje</button>
         <button type="button" class="primary" data-action="share">Consultar resumo do Watch</button>
@@ -153,6 +190,18 @@
         <dt>Filmes distintos</dt><dd>0</dd><dt>Tempo medido</dt><dd>Sem informação</dd>
       </dl>
       <p class="status" id="hub-status" aria-live="polite">O resumo aparece após uma consulta autorizada.</p>
+      <details>
+        <summary id="exemplo-pauta">Guardar uma pauta sem internet</summary>
+        <p>Imagine que seu celular já está autorizado a guardar textos e que o PC está vinculado ao Content Room.</p>
+        <blockquote>Horta de bolso · Como escolher o vaso</blockquote>
+        <div class="actions">
+          <button type="button" class="primary" data-action="phone-save">Guardar no celular</button>
+          <button type="button" class="primary" data-action="phone-connect" hidden>Simular volta da conexão</button>
+          <button type="button" class="primary" data-action="phone-send" hidden>Enviar ao PC</button>
+          <button type="button" data-action="phone-reset" hidden>Recomeçar</button>
+        </div>
+        <p class="status" id="phone-status" aria-live="polite">Sem conexão. O texto ainda está no editor.</p>
+      </details>
     </div>
     <div class="room-guide">
       <div>
@@ -160,18 +209,21 @@
         <ul>
           <li><strong>Rotina pessoal.</strong> Hoje reúne tarefas, compromissos e informações úteis para o dia. Metas e revisões ficam no TomorrowPath.</li>
           <li><strong>Atalhos por navegador.</strong> Organize, oculte e fixe salas em Hoje. O cartão do Finance abre o aplicativo sem exibir valores.</li>
+          <li><strong>Contas e importação.</strong> Confira a moeda do extrato e a da conta antes de confirmar o lote. Saldos em reais e em dólares ficam separados. Se houver divergência, confira a origem do arquivo antes de tentar de novo.</li>
+          <li><strong>Cotações da carteira.</strong> Confira a moeda do ativo, a regra de conversão e a fonte da taxa. Uma nova cotação preserva o que já foi registrado no fechamento.</li>
           <li><strong>Resumos locais.</strong> Watch, Social e Content compartilham uma leitura por escopo e ano com autorização na origem. A data acompanha a última leitura válida. Revogar ou trocar de escopo retira os dados anteriores da vista.</li>
-          <li><strong>Distribuição no Windows.</strong> O portátil pode incluir as sete aplicações. O instalador seletivo oferece TomorrowPath, Reading e Gaming.</li>
+          <li><strong>Captura pelo celular.</strong> Em Conectar salas → Celular, copie o código do Content ou do Social e autorize o destino em Salas no TomorrowPath. Com o acesso móvel configurado, use Escrever nas salas para guardar pautas ou retornos. Em aparelho compartilhado, recuse a gravação local. <a href="guia-do-usuario.md#escrever-para-as-salas">Como autorizar o aparelho</a></li>
+          <li><strong>Instalação no Windows.</strong> Escolha uma sala, o hub ou a combinação que quiser no instalador da família. Abra as salas pelos próprios atalhos ou pela bandeja do TomorrowPath.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="hub-propostas">
         <h3 id="hub-propostas">Propostas do TomorrowPath</h3>
         <ul>
           <li><strong>Retomar resumos após fechar a aba.</strong> Definir como recuperar a conexão local respeitando validade, revogação e mudança de perfil.</li>
-          <li><strong>Acesso móvel autorizado.</strong> Validar como abrir uma sala do PC no celular. O endereço local de cada aparelho aponta para ele próprio.</li>
+          <li><strong>Teste em aparelho físico.</strong> Conferir o acesso pela rede privada, a escrita sem sinal e a retomada depois de fechar o navegador. O endereço local do PC, aberto no telefone, aponta para o próprio telefone.</li>
           <li><strong>Resumo financeiro após a migração.</strong> Exibir fatos opcionais com data e moeda. A escrita passa ao Finance somente depois da reconciliação dos dados.</li>
         </ul>
-        <p class="source"><a href="plan/11-hub-finance-e-evolucao-das-rooms.md">Plano de integração das salas</a></p>
+        <p class="source"><a href="plan/11-hub-finance-e-evolucao-das-rooms.md">Plano de integração das salas</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
     </div>
   </section>
@@ -187,7 +239,7 @@
       <a class="port" href="http://127.0.0.1:8791/">Abrir Watch Room no PC</a>
     </div>
     <div class="demo">
-      <h3>Uma estreia, dois resultados de consulta</h3>
+      <h3 id="exemplo-estreia" tabindex="-1" data-label="Acompanhar uma estreia">Uma estreia, dois resultados de consulta</h3>
       <p><strong>Horizonte Azul</strong> · Episódio 4</p>
       <p id="watch-date">Estreia confirmada para 18 de dezembro.</p>
       <div class="actions">
@@ -195,15 +247,24 @@
         <button type="button" data-action="failed">Simular falha na consulta</button>
       </div>
       <p class="status" id="watch-status" aria-live="polite">Última leitura válida de 14 de dezembro.</p>
+      <details>
+        <summary id="exemplo-duracao">Testar o filtro por tempo</summary>
+        <p>Janela Sul tem 90 minutos. Você parou em 1h06. Maré Alta ainda está sem duração.</p>
+        <div class="choices"><label>Quanto tempo você tem?
+          <select id="watch-time"><option value="20">20 minutos</option><option value="24">24 minutos</option><option value="25" selected>25 minutos</option></select>
+        </label></div>
+        <p id="watch-remaining" class="status" aria-live="polite">Janela Sul cabe. Restam 24 minutos. Maré Alta fica em duração desconhecida.</p>
+      </details>
     </div>
     <div class="room-guide">
       <div>
         <h3>O que já funciona</h3>
         <ul>
-          <li><strong>Acervo e fila.</strong> Cadastre obras, edições e materiais como infográficos. Priorize desejos ou filtre pelo tempo que tem, pela duração restante e pela oferta cadastrada.</li>
-          <li><strong>Diário e retomada.</strong> Registre posição, sessões, avaliações e revisitas. Séries e animes mantêm episódios e ciclos separados. Notas com spoiler exigem revelação explícita.</li>
+          <li><strong>Escolher pelo tempo disponível.</strong> Em Acervo, informe quantos minutos tem. O filtro usa o tempo que falta e separa as obras sem duração conhecida. Abra uma delas para completar a duração.</li>
+          <li><strong>Acervo e fila.</strong> Cadastre obras, edições, animes e infográficos. Ao pausar um título, procure a seção Em pausa no Início.</li>
+          <li><strong>Diário e retomada.</strong> Salve a posição de um episódio e registre outro sem perder o ponto em que parou. Em Continuar, confira a sugestão de episódio já lançado. O perfil define o fuso de “Vi hoje” e o ano em que a sessão aparece no Diário. As notas com spoiler ficam ocultas até você abri-las.</li>
           <li><strong>Agenda e disponibilidade.</strong> Acompanhe referências TVmaze, datas em diferentes fusos e ofertas manuais por região, áudio e legenda. Autorize avisos, antecedência e horário silencioso por perfil. A sala precisa estar aberta para continuar consultando.</li>
-          <li><strong>Retrospectiva e dados.</strong> Filtre o histórico anual, distinga tempo medido de estimado e importe CSV ou restaure uma cópia com prévia.</li>
+          <li><strong>Importar o histórico.</strong> Confira a prévia do CSV, inclusive quando a planilha usa Windows-1252. Se uma linha corresponde a uma sessão que você removeu, escolha se quer restaurá-la. No Diário, confira os minutos medidos e estimados.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="watch-propostas">
@@ -212,7 +273,7 @@
           <li><strong>Avisos com a sala fechada.</strong> Avaliar um processo opcional no Windows que respeite horários silenciosos e evite notificações repetidas. Esta é uma sugestão adicional ao checklist atual.</li>
           <li><strong>Disponibilidade por região.</strong> Avaliar outra fonte para ofertas de streaming e versões dubladas, condicionada a cobertura, licença e confirmação de qualidade. Sugestão adicional.</li>
         </ul>
-        <p class="source"><a href="https://github.com/Felipe-Assis/watch-room/blob/main/docs/CHECKLIST.md">Checklist do Watch</a></p>
+        <p class="source"><a href="https://github.com/Felipe-Assis/watch-room/blob/main/docs/CHECKLIST.md">Checklist do Watch</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
     </div>
   </section>
@@ -221,14 +282,14 @@
       <h2 id="social-title">Social Room</h2>
       <p>Separe contas pessoais e de trabalho. Abra o retorno certo e acompanhe a conversa, o prazo e o rascunho.</p>
       <ol>
-        <li>Escolha o contexto e confira a conta em <strong>Contas → Recursos da conta</strong>.</li>
-        <li>No retorno, abra <strong>Respostas salvas</strong> e escolha um texto do contexto.</li>
-        <li>Confira a identidade, a conta e o texto. Use a resposta no rascunho, salve e envie pelo canal da conta.</li>
+        <li>Escolha o contexto e abra <strong>Contas</strong>. No celular, procure em <strong>Mais</strong>.</li>
+        <li>Em <strong>Caixa</strong>, guarde uma mensagem na conta correta. Anote um retorno para cada compromisso, com prazos independentes.</li>
+        <li>Em <strong>Respostas salvas</strong>, confira conta e pessoa. Aplique a resposta ao rascunho. O botão de cópia leva o texto à área de transferência. O envio é separado, no aplicativo do canal.</li>
       </ol>
       <a class="port" href="http://127.0.0.1:8795/">Abrir Social Room no PC</a>
     </div>
     <div class="demo">
-      <h3>Duas Anas, dois retornos</h3>
+      <h3 id="exemplo-retornos" tabindex="-1" data-label="Distinguir dois contatos com o mesmo nome">Duas Anas, dois retornos</h3>
       <div class="choices">
         <label>Retorno<select id="social-destination">
           <option value="mare">Ana · Ateliê Maré · orçamento</option>
@@ -239,25 +300,75 @@
       <blockquote id="social-preview" hidden></blockquote>
       <div class="actions"><button id="social-use" type="button" data-action="draft" hidden>Usar no rascunho</button></div>
       <p class="status" id="social-status" aria-live="polite">A próxima ação é conferir a conta e o texto.</p>
+      <details>
+        <summary id="exemplo-telegram">Escolher mensagens do Telegram</summary>
+        <p>Ana enviou “Bom dia!” e “Pode mandar o orçamento na terça?”. O arquivo de exemplo traz os dois textos. Nesta simulação, guarde só o pedido.</p>
+        <p><strong>Destino</strong> · Trabalho → Ateliê Maré · @mare</p>
+        <div class="actions">
+          <button class="primary" type="button" data-action="choose-request">Selecionar só o pedido</button>
+          <button class="primary" type="button" data-action="keep-request" hidden>Importar seleção</button>
+          <button type="button" data-action="repeat-request" hidden>Importar de novo</button>
+          <button type="button" data-action="reset-request" hidden>Recomeçar</button>
+        </div>
+        <p class="status" aria-live="polite" id="telegram-count">Duas mensagens na prévia. Nenhuma na Caixa.</p>
+      </details>
+      <details>
+        <summary id="exemplo-pedidos">Separar dois pedidos de uma mensagem</summary>
+        <p>Ana, do Ateliê Maré, pediu o orçamento para terça e uma visita para sexta. Na Caixa você pode dar a cada pedido um prazo próprio.</p>
+        <div class="actions"><button type="button" data-action="budget" aria-pressed="false">Concluir orçamento</button></div>
+        <p class="status" id="social-returns" aria-live="polite">Dois pendentes. Orçamento na terça, visita na sexta.</p>
+      </details>
+      <details>
+        <summary id="exemplo-whatsapp">Conferir uma resposta do WhatsApp Business</summary>
+        <p>Ana pediu um orçamento ao Ateliê Maré. Confira na rede a conta, a autorização e o horário da mensagem. Aqui você simula a conferência sem copiar nem enviar o texto.</p>
+        <dl class="table">
+          <dt>Conta da marca</dt><dd>Ateliê Maré</dd>
+          <dt>Rede e identificador</dt><dd>WhatsApp Business · @mare</dd>
+        </dl>
+        <blockquote>Olá, Ana. Podemos rever o orçamento 42?</blockquote>
+        <div class="choices">
+          <label>Autorização para contato na rede<select id="wa-permission">
+            <option value="pending">Ainda preciso conferir</option>
+            <option value="confirmed">Confirmada e vigente</option>
+            <option value="blocked">Houve desistência</option>
+          </select></label>
+          <label id="wa-time-label" hidden>Última mensagem recebida da pessoa<select id="wa-time">
+            <option value="">Ainda não informei</option>
+            <option value="2">Há 2 horas</option>
+            <option value="25">Há 25 horas</option>
+          </select></label>
+        </div>
+        <label id="wa-confirm-label" class="confirmation"><input type="checkbox" id="wa-confirm" disabled>Conferi o destinatário, o horário da mensagem mais recente e o caminho de atendimento humano.</label>
+        <div class="actions">
+          <button type="button" class="primary" id="wa-copy" data-action="wa-copy" disabled>Copiar resposta</button>
+          <button type="button" data-action="wa-reset">Recomeçar</button>
+        </div>
+        <p class="status" id="wa-status" aria-live="polite">Confira na plataforma se a pessoa autorizou o contato. A cópia continua indisponível.</p>
+      </details>
     </div>
     <div class="room-guide">
       <div>
         <h3>O que já funciona</h3>
         <ul>
-          <li><strong>Contextos, contas e retornos.</strong> Separe Pessoal e Trabalho. Registre vários compromissos com a mesma pessoa, agende recorrências, adie ou marque que está aguardando.</li>
+          <li><strong>Caixa local.</strong> Separe Pessoal e Trabalho. Filtre mensagens por remetente, rede e conta. Concluir o orçamento de Ana mantém a visita em aberto. Marcar uma mensagem como lida afeta só a sala.</li>
+          <li><strong>Conversa do Telegram.</strong> Cadastre uma conta Telegram e abra Caixa → Importar conversa do Telegram. Escolha o <code>result.json</code> de uma conversa privada exportada pelo Telegram Desktop, de até 8 MB. Confira a conta e selecione até 50 textos recebidos por vez. Uma mudança de nome é aceita. Se o texto ou a data de uma mensagem antiga mudou, confira a divergência antes de importar o lote.</li>
+          <li><strong>Retomar uma resposta.</strong> Se o servidor reiniciar, deixe a aba aberta. Use Conferir versão atual e compare os rascunhos. Se a pessoa, a conta ou a base mudou, copie seu texto antes de reabrir. Recarregar a página apaga o que ficou só na aba.</li>
+          <li><strong>Responder pela conta certa.</strong> Confira o destinatário no WhatsApp Business, no Instagram profissional ou na página do Facebook. Para o WhatsApp, verifique na rede a autorização para contato e a hora da última mensagem recebida. Copiar o texto mantém o retorno aberto.</li>
           <li><strong>Pessoas e histórico.</strong> Vincule identidades explicitamente, organize grupos e importe contatos por CSV ou vCard com prévia. Notas privadas ficam fora da resposta e da exportação padrão.</li>
-          <li><strong>Respostas salvas.</strong> Confirme contexto, conta e destinatário antes de preencher o rascunho. Copie a resposta e envie pelo canal da conta.</li>
+          <li><strong>Respostas salvas.</strong> Confira o texto preenchido, a conta e a pessoa. Se a conversa começou em público, confirme que deseja preparar uma resposta privada. Para enviá-la, copie o rascunho e abra o canal da conta.</li>
+          <li><strong>Comunidade e campanhas.</strong> Acompanhe comentários, oculte-os na sua lista e desfaça a ação. Adapte uma publicação por canal, confira o fuso e registre manualmente resultados e correções. O calendário organiza o trabalho local.</li>
+          <li><strong>Bot do Telegram.</strong> A consulta opcional mostra qual bot respondeu, se há um endereço de entrega e quantas atualizações aguardam. Consultar a situação não consome mensagens. A conexão ainda precisa de teste com uma conta autorizada.</li>
           <li><strong>Assistência em teste.</strong> O simulador de atendimento permite testar regras e encaminhamento para uma pessoa com eventos fictícios. A assistência de texto tem prévia e pausa local. A homologação com conta real permanece aberta.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="social-propostas">
         <h3 id="social-propostas">Propostas do Social</h3>
         <ul>
-          <li><strong>Conectar um provedor por vez.</strong> Começar pela leitura autorizada, com identidade da conta, estado da sincronização, falhas e revogação.</li>
+          <li><strong>Receber mensagens das redes.</strong> Consultar somente a conta autorizada e distinguir uma caixa vazia de uma leitura incompleta ou interrompida.</li>
           <li><strong>Enviar e acompanhar respostas.</strong> Adicionar confirmação por destino, fila sem duplicação e estados de entrega. WhatsApp Business, Telegram e redes Meta dependem de permissões e contas de teste.</li>
-          <li><strong>Comunidade e campanhas.</strong> Planejar calendário, adaptação por canal, acompanhamento de comentários, moderação e correções depois da publicação.</li>
+          <li><strong>Ações nas redes.</strong> Confirmar permissões e resultados de moderação, agendamento e publicação em cada destino.</li>
         </ul>
-        <p class="source"><a href="https://github.com/Felipe-Assis/social-room/blob/main/docs/CHECKLIST.md">Checklist do Social</a></p>
+        <p class="source"><a href="https://github.com/Felipe-Assis/social-room/blob/main/docs/CHECKLIST.md">Checklist do Social</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
     </div>
   </section>
@@ -274,7 +385,7 @@
       <a class="port" href="http://127.0.0.1:8793/">Abrir Content Room no PC</a>
     </div>
     <div class="demo">
-      <h3>Campanha Horta de Bolso</h3>
+      <h3 id="exemplo-campanha" tabindex="-1" data-label="Conferir os resultados da campanha">Campanha Horta de Bolso</h3>
       <dl class="table">
         <dt>Meta</dt><dd>30 cliques</dd><dt>Última leitura</dt><dd id="content-reading">20 cliques</dd>
       </dl>
@@ -283,6 +394,60 @@
         <button type="button" data-action="reset-measure">Voltar ao exemplo inicial</button>
       </div>
       <p class="status" id="content-status" aria-live="polite">Leitura acumulada de 12 de maio às 10h.</p>
+      <details>
+        <summary id="exemplo-aprovacao">Acompanhar a versão aprovada</summary>
+        <p>O Blog e o YouTube vão usar a versão 2, já aprovada. Você pode continuar editando a versão 3 sem mudar o pacote anterior.</p>
+        <dl class="table">
+          <dt>Blog</dt><dd id="blog-state">Aguarda preparo</dd>
+          <dt>YouTube</dt><dd id="video-state">Aguarda preparo</dd>
+        </dl>
+        <div class="actions">
+          <button type="button" class="primary" data-action="prepare-channels">Preparar versão 2</button>
+          <button type="button" class="primary" data-action="confirm-blog" hidden>Vi o artigo no Blog</button>
+          <button type="button" class="primary" data-action="confirm-video" hidden>Vi a agenda do YouTube</button>
+          <button type="button" data-action="reset-channels" hidden>Recomeçar</button>
+        </div>
+        <p class="status" id="channels-status" aria-live="polite">A preparação guarda uma cópia local para cada destino.</p>
+      </details>
+      <details>
+        <summary id="exemplo-narracao">Conferir uma imagem sobre a narração</summary>
+        <p>A fala dura 30 segundos. A imagem da rega aparece a partir do segundo 8 e termina antes do segundo 12. Teste a troca nos limites do corte.</p>
+        <div class="choices"><label>Instante da montagem
+          <select id="cut-time"><option value="7">7 segundos</option><option value="8">8 segundos</option><option value="11">11 segundos</option><option value="12">12 segundos</option></select>
+        </label></div>
+        <p class="status" id="content-shot" aria-live="polite">Câmera principal. A narração continua.</p>
+      </details>
+      <details>
+        <summary id="exemplo-youtube">Conferir o canal do YouTube</summary>
+        <p>Você tem dois canais com nomes parecidos. Compare o nome e o ID que o YouTube devolve com a conta anotada na sala. Neste exemplo, a consulta é simulada. No aplicativo, você também pode preparar o vídeo sem consultar o canal.</p>
+        <dl class="table">
+          <dt>Nome do canal</dt><dd id="yt-name">Sem consulta</dd>
+          <dt>ID do canal</dt><dd id="yt-id">Sem consulta</dd>
+          <dt>Conta no cadastro local</dt><dd>Horta de Bolso, UC-demo-A1</dd>
+          <dt>Publicação</dt><dd>Nada publicado</dd>
+        </dl>
+        <div class="actions">
+          <button type="button" class="primary" data-action="yt-query">Autorizar consulta no navegador</button>
+          <button type="button" class="primary" data-action="yt-disconnect" hidden>Desconectar e apagar resultado</button>
+          <button type="button" class="primary" data-action="yt-retry" hidden>Autorizar nova consulta no navegador</button>
+          <button type="button" data-action="yt-reset" hidden>Recomeçar</button>
+        </div>
+        <p class="status" id="yt-status" aria-live="polite">Exemplo fictício, sem conta nem rede. Ainda nada foi consultado.</p>
+      </details>
+      <details>
+        <summary id="exemplo-video-consulta">Conferir a visibilidade de um vídeo</summary>
+        <p>O vídeo da Horta de Bolso foi anotado como agendado. Às 12h de 21/12, o YouTube o mostrava como privado, com publicação prevista para 08/01 às 18h de Brasília.</p>
+        <div class="choices"><label>Nova consulta às 12h05
+          <select id="video-consulta" data-scenario="video-consulta-status">
+            <option value="O agendamento foi visto às 12h. Confira o canal e o vídeo antes de depender desse horário.">Ainda não consultei</option>
+            <option value="Às 12h05, o vídeo já estava público no YouTube. No Content, continua como agendado até você atualizar a anotação local.">Vídeo público</option>
+            <option value="A visibilidade atual é desconhecida. Continua valendo como histórico a leitura das 12h, quando o vídeo estava privado.">Consulta interrompida</option>
+            <option value="Apagar o resultado só limpa esta tela. Na Conta Google do canal, procure o app que você autorizou para ler o YouTube. Confira o acesso e remova a permissão antes de consultar de novo.">Revogação pendente</option>
+          </select>
+        </label></div>
+        <p class="status" id="video-consulta-status" aria-live="polite">O agendamento foi visto às 12h. Confira o canal e o vídeo antes de depender desse horário.</p>
+        <p class="source"><a href="https://support.google.com/accounts/answer/13533235?hl=pt-BR" target="_blank" rel="noreferrer">Como revisar permissões da Conta Google (abre a ajuda online)</a></p>
+      </details>
     </div>
     <div class="room-guide">
       <div>
@@ -291,34 +456,41 @@
           <li><strong>Da ideia à gravação.</strong> Promova uma pauta a roteiro, ordene planos, ensaie com tempos definidos ou avanço manual e agrupe tomadas por locação.</li>
           <li><strong>Versões e adaptações.</strong> Compare revisões, preserve comentários ligados ao trecho original e adapte uma matriz para formatos como Short. A aprovação acompanha a versão revisada.</li>
           <li><strong>Campanhas e agenda.</strong> Planeje entregas por canal, confira conflitos no mês, crie links UTM e registre o resultado com fonte, janela de medição e próxima ação.</li>
-          <li><strong>Entrega local.</strong> Revise um pacote para YouTube, registre publicação manual e experimente a exportação WebM. A entrega ao editor de destino e alguns cenários de mídia ainda têm itens de aceite abertos.</li>
+          <li><strong>YouTube.</strong> Compare títulos e miniaturas com imagens escolhidas neste aparelho, marque a preferida e anote sua hipótese. Copie os campos do pacote separadamente. Um pacote salvo ainda precisa ser publicado.</li>
+          <li><strong>Qual canal vai receber o vídeo?</strong> Na configuração opcional para computador, autorize uma consulta pelo navegador. Compare o nome e o ID com seu cadastro. Você pode apagar o resultado e preparar o material manualmente, sem publicar nada.</li>
+          <li><strong>Comparar um vídeo já registrado.</strong> Em Acompanhar destinos, autorize a consulta opcional no navegador. Compare o ID, a visibilidade e o horário com a anotação manual. A consulta não altera a publicação. Se a revogação ficar pendente, confira o acesso no Google.</li>
+          <li><strong>Montagem e legendas.</strong> Combine imagem, som e vídeo, confira as legendas sem som e gere o WebM. Para continuar em outro editor, leve o arquivo OTIO e os originais. Ao reconectar os arquivos, confira os trechos mudos, os níveis de áudio e a identificação das mídias em Origem, direitos e créditos.</li>
+          <li><strong>Transcrição opcional.</strong> Selecione até dois minutos de áudio, ouça o trecho e confira o que seria enviado antes de autorizar o serviço externo. Revise a alternativa recebida antes de usá-la.</li>
+          <li><strong>Estudo visual.</strong> Confira qual trecho do roteiro entra no pedido e autorize uma imagem de estudo. Se o roteiro mudar, faça outra prévia antes de usar a sugestão.</li>
+          <li><strong>Automações locais.</strong> Visualize a regra antes de ativá-la. Prazo e mudança de etapa podem gerar lembrete, revisão ou rascunho. Consulte o histórico e pause a regra quando quiser.</li>
+          <li><strong>Entrega local.</strong> Copie o texto público da versão aprovada para o Social Room. Registre em separado o que conferiu em cada canal. Baixar o vídeo ou preparar o pacote deixa a publicação pendente.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="content-propostas">
         <h3 id="content-propostas">Propostas do Content</h3>
         <ul>
-          <li><strong>Fechar a produção de mídia.</strong> Verificar vídeos mais longos com corte, imagem de apoio e áudio, validar legendas e comprovar a abertura do pacote no editor de destino.</li>
-          <li><strong>Conectar publicação a uma revisão.</strong> Testar identidade, permissão, envio e agendamento de uma versão aprovada. Registrar falhas e alterações feitas diretamente no canal.</li>
-          <li><strong>Ampliar captura e assistência.</strong> Avaliar captura móvel autorizada, gatilhos locais e homologação separada de texto, transcrição e estudo visual.</li>
+          <li><strong>Intercâmbio de montagem.</strong> Abrir a sequência em editores de destino e comparar a imagem, os volumes e os efeitos com a prévia. Já é possível conferir a estrutura no leitor de referência do OTIO.</li>
+          <li><strong>Publicar pelo aplicativo.</strong> Confirmar identidade e permissão, testar o agendamento de uma versão aprovada e consultar o resultado no canal.</li>
+          <li><strong>Serviços opcionais.</strong> Validar texto, transcrição, estudo visual e consultas de canal e vídeo em contas de teste autorizadas.</li>
         </ul>
-        <p class="source"><a href="https://github.com/Felipe-Assis/content-room/blob/main/docs/CHECKLIST.md">Checklist do Content</a></p>
+        <p class="source"><a href="https://github.com/Felipe-Assis/content-room/blob/main/docs/CHECKLIST.md">Checklist do Content</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
     </div>
   </section>
   <section class="room" id="finance" aria-labelledby="finance-title">
     <div>
       <h2 id="finance-title">Finance Room</h2>
-      <p>O piloto independente abre contas, lançamentos e carteira de demonstração. A gestão financeira com seus dados atuais ainda acontece no TomorrowPath.</p>
+      <p>Explore os exemplos ou entre em <strong>Praticar</strong> para fazer seu próprio exercício com dados fictícios. Continue usando o TomorrowPath para o dinheiro real.</p>
       <ol>
         <li>Abra a demonstração de contas e confira a data do saldo e a moeda.</li>
         <li>Em <strong>Fluxo mensal de demonstração</strong>, compare entradas e saídas líquidas por competência e moeda.</li>
         <li>Em <strong>Carteira de demonstração</strong>, confira quantidade, valor, cotação e data.</li>
-        <li>Consulte o guia de ensaio para verificar IDs, estornos e totais de um arquivo sintético de migração.</li>
+        <li>Em <strong>Praticar</strong>, crie uma conta, anote uma compra no cartão e registre um pagamento parcial. Veja o valor que falta pagar em <strong>Faturas e parcelas</strong>.</li>
       </ol>
       <a class="port" href="http://127.0.0.1:8796/">Abrir Finance Room no PC</a>
     </div>
     <div class="demo">
-      <h3>Carteira de demonstração</h3>
+      <h3 id="exemplo-carteira" tabindex="-1" data-label="Comparar posições da carteira">Carteira de demonstração</h3>
       <div class="choices">
         <label>Posição<select id="finance-position">
           <option value="real">EXBR3 · em reais</option>
@@ -332,7 +504,36 @@
       </dl>
       <p class="status" id="finance-status" aria-live="polite">Cotação manual da demonstração.</p>
       <details>
-        <summary>Ver exemplo de fluxo por competência</summary>
+        <summary id="exemplo-cambio">Comparar o câmbio de um arquivo</summary>
+        <p>Em Praticar, três unidades a US$ 25,00 somam US$ 75,00. Com a taxa anotada de R$ 5,00, a posição vale R$ 375,00. A consulta é de 25/10. As taxas deste exemplo são fictícias.</p>
+        <div class="choices"><label>Conteúdo do arquivo
+          <select id="cambio" data-scenario="cambio-status">
+            <option value="Com o arquivo, o valor seria R$ 377,83. A carteira conserva R$ 375,00. Confira a data e a procedência antes de usar a taxa.">23/10 · R$ 5,0377</option>
+            <option value="A taxa veio depois da data de consulta. Use um arquivo com venda até 25/10. O valor anotado continua R$ 375,00.">Venda só em 26/10</option>
+            <option value="Em 23/10 às 13h, o arquivo traz duas taxas de venda, R$ 5,0377 e R$ 5,0477. Confira a fonte e corrija o arquivo. A comparação mantém os R$ 375,00 da carteira.">Taxas conflitantes</option>
+          </select>
+        </label></div>
+        <p class="status" id="cambio-status" aria-live="polite">Com o arquivo, o valor seria R$ 377,83. A carteira conserva R$ 375,00. Confira a data e a procedência antes de usar a taxa.</p>
+      </details>
+      <details>
+        <summary id="exemplo-fatura">Pagar parte de uma fatura</summary>
+        <p>Você começa com R$ 100,00. O cartão Azul tem uma fatura de R$ 10,00. O Verde tem uma parcela prevista de R$ 10,00. Ambos vencem neste mês.</p>
+        <dl class="table">
+          <dt>Conta corrente</dt><dd id="checking-now">R$ 100,00</dd>
+          <dt>Cartão Azul em aberto</dt><dd id="invoice-open">R$ 10,00</dd>
+          <dt>Fatura do Verde</dt><dd id="next-invoice">R$ 0,00</dd>
+          <dt>Parcelas fora das faturas</dt><dd id="not-invoiced">R$ 10,00</dd>
+          <dt>Livre hoje</dt><dd id="free-now">R$ 80,00</dd>
+        </dl>
+        <div class="actions">
+          <button type="button" class="primary" data-action="partial-payment">Anotar pagamento de R$ 4,00</button>
+          <button type="button" class="primary" data-action="cover-payment" hidden>Registrar a fatura do Verde</button>
+          <button type="button" data-action="reset-payment" hidden>Recomeçar</button>
+        </div>
+        <p class="status" id="payment-status" aria-live="polite">Do saldo de R$ 100,00, há R$ 20,00 comprometidos.</p>
+      </details>
+      <details>
+        <summary id="exemplo-fluxo">Ver exemplo de fluxo por competência</summary>
         <p>O cenário de fluxo tem exemplos próprios. Uma compra de cartão entra no mês em que a fatura fecha.</p>
         <div class="choices"><label>Competência<select id="finance-month">
           <option value="out">Outubro de 2026</option>
@@ -342,25 +543,98 @@
         </select></label></div>
         <p class="status" id="finance-flow" aria-live="polite">Fluxo revisado de R$ 915,85 em reais e US$ 80,01 em dólares, exibidos por moeda.</p>
       </details>
+      <details>
+        <summary id="exemplo-compra">Revisar uma compra de livros</summary>
+        <p>Você definiu R$ 50,00 para Lazer. Livros é uma subcategoria. R$ 15,00 já foram revisados e há uma compra de R$ 5,50 no sebo para conferir.</p>
+        <dl class="table">
+          <dt>Gasto revisado</dt><dd id="books-spent">R$ 15,00</dd>
+          <dt>Pendente</dt><dd id="books-pending">R$ 5,50</dd>
+          <dt>Saldo do limite</dt><dd id="books-left">R$ 35,00</dd>
+        </dl>
+        <div class="actions">
+          <button class="primary" type="button" data-action="classify-books">Classificar em Livros</button>
+          <button class="primary" type="button" data-action="review-books" hidden>Marcar como revisado</button>
+          <button type="button" data-action="reset-books" hidden>Recomeçar</button>
+        </div>
+        <p class="status" aria-live="polite" id="books-status">A compra aguarda sua conferência.</p>
+      </details>
+      <details>
+        <summary id="exemplo-csv">Conferir compras repetidas no CSV</summary>
+        <p>Na terça, Rui fez duas compras de R$ 18,00 no mesmo lugar. O primeiro arquivo trouxe os IDs A e B. Um segundo arquivo inclui outra linha de R$ 18,00 sem ID. Só Rui pode dizer se é a mesma compra.</p>
+        <div class="choices"><label>Decisão sobre a nova linha
+          <select id="csv-choice"><option value="pending">Conferir antes de decidir</option><option value="same">Já está no lote anterior</option><option value="new">É uma terceira compra</option></select>
+        </label></div>
+        <p class="status" id="csv-total" aria-live="polite">Duas compras distintas, R$ 36,00. Uma linha aguarda decisão.</p>
+      </details>
+      <details>
+        <summary id="exemplo-ofx">Conferir a conta de um OFX</summary>
+        <p>Em Praticar, uma conta corrente em reais abriu em 01/12/2026 com saldo zero. O arquivo OFX de exemplo é fictício e a leitura acontece só neste navegador. Nada vai ao seu banco real nem ao TomorrowPath.</p>
+        <div class="choices"><label>Conta de destino (aberta em 01/12/2026)
+          <select id="ofx-account">
+            <option value="">Escolha a conta</option>
+            <option value="corrente">Corrente do exercício</option>
+          </select>
+        </label></div>
+        <dl class="table">
+          <dt>Banco e final no arquivo</dt><dd id="ofx-bank">Ainda não lido</dd>
+          <dt>Prévia</dt><dd id="ofx-preview">Sem prévia</dd>
+          <dt>Saldo da conta do exercício</dt><dd id="ofx-balance">R$ 0,00</dd>
+        </dl>
+        <div class="actions">
+          <button type="button" class="primary" data-action="ofx-read">Ler arquivo</button>
+          <button type="button" class="primary" data-action="ofx-preview" hidden>Confirmar contas e ver prévia</button>
+          <button type="button" class="primary" data-action="ofx-batch" hidden>Confirmar lote no exercício</button>
+          <button type="button" data-action="reset-ofx" hidden>Recomeçar</button>
+        </div>
+        <p class="status" id="ofx-status" aria-live="polite">Escolha a conta de destino e leia o arquivo. O saldo continua em R$ 0,00.</p>
+      </details>
+      <details>
+        <summary id="exemplo-fechamento">Fechar e reabrir um mês do exercício</summary>
+        <p>Em Praticar, novembro tem uma compra fictícia marcada como Revisado, mas sem categoria. Fechar o mês aqui não altera o TomorrowPath nem o seu dinheiro.</p>
+        <dl class="table">
+          <dt>Caderno de R$ 42,00</dt><dd id="close-entry">Sem categoria</dd>
+          <dt>Saídas do mês</dt><dd id="close-spent">R$ 42,00</dd>
+          <dt>Fechamento do mês</dt><dd id="close-state">Em aberto</dd>
+          <dt>Saídas no retrato</dt><dd id="close-photo">Sem retrato</dd>
+        </dl>
+        <div class="actions">
+          <button class="primary" type="button" data-action="close-categorize">Categorizar em Papelaria</button>
+          <button class="primary" type="button" data-action="close-review" hidden>Registrar revisão</button>
+          <button class="primary" type="button" data-action="close-ask" hidden>Fechar mês</button>
+          <button class="primary" type="button" data-action="close-confirm" hidden>Confirmar fechamento</button>
+          <button class="primary" type="button" data-action="reopen-ask" hidden>Reabrir mês</button>
+          <button class="primary" type="button" data-action="reopen-confirm" hidden>Confirmar reabertura</button>
+          <button class="primary" type="button" data-action="reopen-add" hidden>Anotar saída de R$ 8,00</button>
+          <button type="button" data-action="reset-close" hidden>Recomeçar</button>
+        </div>
+        <p class="status" id="close-status" aria-live="polite">Ainda não dá para registrar a revisão do mês. Falta a categoria do caderno.</p>
+      </details>
     </div>
     <div class="room-guide">
       <div>
         <h3>O que já funciona no piloto</h3>
         <ul>
-          <li><strong>Caixa de demonstração.</strong> Consulte contas, moeda, data de referência do saldo e lançamentos. A base é fictícia, em memória e protegida contra escrita.</li>
+          <li><strong>Caixa de demonstração.</strong> Confira saldo de abertura e movimentos. Um crédito anterior à abertura aparece no histórico como fora do saldo. A origem distingue a amostra em memória da base de teste em arquivo.</li>
           <li><strong>Fluxo por competência.</strong> Compare quatro meses em reais e dólares. Compras no cartão seguem o fechamento da fatura. Estornos e movimentos pendentes têm tratamento próprio.</li>
           <li><strong>Carteira de demonstração.</strong> Confira as datas de posição, avaliação e câmbio. Uma posição sem cotação mantém valor desconhecido.</li>
-          <li><strong>Ensaio offline.</strong> A ferramenta de linha de comando verifica repetição, IDs, relações e totais ao migrar contas e lançamentos sintéticos.</li>
+          <li><strong>Praticar.</strong> Anote receitas, gastos, transferências, estornos, posições, cotações e câmbio. O exercício dura enquanto o serviço estiver aberto. Também é possível configurá-lo para guardar os dados em arquivo separado.</li>
+          <li><strong>Comparar câmbio.</strong> Em uma posição em USD, confira o número da conta e escolha Comparar câmbio. A prévia usa a última taxa de venda do arquivo até a data escolhida. Ela não salva a taxa nem confirma quem forneceu o arquivo. Confira também de qual conta vieram o preço e o câmbio usados na carteira.</li>
+          <li><strong>Dois usos do CSV.</strong> A aba CSV simula a leitura de um extrato só nesta aba do navegador. Em Praticar, confira repetições linha a linha e confirme o lote para lançar no caixa do exercício. Se a linha mudar depois da importação, o lote fica protegido contra o desfazer.</li>
+          <li><strong>Conferir um OFX.</strong> Em Praticar, o leitor mostra o banco e o final da conta antes da prévia. Só o lote confirmado muda o saldo do exercício. Praticar é um ensaio com dados fictícios e não lê a conta do banco real.</li>
+          <li><strong>Revisão do mês.</strong> Em Praticar, escolha a competência e revise a próxima pendência. Defina o limite em reais na categoria ou nas subcategorias. Se outra aba mudar o valor, confira a nova leitura antes de salvar seu rascunho.</li>
+          <li><strong>Fechar e reabrir.</strong> Confira os itens e os pagamentos da fatura. Categorize as compras pendentes e registre a revisão do mês antes de fechá-lo. Para corrigir algo, reabra com um motivo. A consulta do histórico preserva o retrato anterior.</li>
+          <li><strong>Recuperação.</strong> Crie uma base de caixa sintética, faça uma cópia e ensaie a restauração antes de abrir outro arquivo. A ferramenta verifica a estrutura, os identificadores e os totais.</li>
+          <li><strong>Ensaio de migração.</strong> A prova técnica reúne contas, lançamentos, faturas, parcelas, metas, carteira, importações e dois comprovantes em uma cópia fictícia. Caixa, Fluxo, Livre hoje e Carteira consultam a cópia em modo de leitura. O exercício em Praticar fica separado.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="finance-propostas">
         <h3 id="finance-propostas">Propostas do Finance</h3>
         <ul>
-          <li><strong>Base persistente em leitura.</strong> Provar backup, restauração e integridade em dados sintéticos. Mostrar na tela a origem da base.</li>
-          <li><strong>Ampliar a reconciliação.</strong> Cobrir categorias, transferências, importações, faturas, anexos e carteira antes de comparar com os dados reais.</li>
+          <li><strong>Cotações pela internet.</strong> Oferecer uma consulta opcional com origem e data da leitura, preservando os valores anotados quando o serviço falhar.</li>
+          <li><strong>Conferir uma base de uso.</strong> Mostrar diferenças por conta e data antes de transferir dados pessoais. O ensaio atual é restrito aos exemplos sintéticos.</li>
           <li><strong>Transferir a gestão financeira.</strong> Preservar a cópia de origem e confirmar a migração. Depois do corte, uma única aplicação escreve os dados financeiros. O TomorrowPath mantém rotina e metas pessoais.</li>
         </ul>
-        <p class="source"><a href="plan/11-hub-finance-e-evolucao-das-rooms.md">Plano de migração</a> · <a href="https://github.com/Felipe-Assis/finance-room/blob/main/docs/MIGRATION-REHEARSAL.md">Guia do ensaio</a></p>
+        <p class="source"><a href="plan/11-hub-finance-e-evolucao-das-rooms.md">Plano de migração</a> · <a href="https://github.com/Felipe-Assis/finance-room/blob/main/docs/MIGRATION-REHEARSAL.md">Guia do ensaio</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
     </div>
   </section>
@@ -371,29 +645,54 @@
       <a class="port" href="http://127.0.0.1:8788/">Abrir Reading Room no PC</a>
     </div>
     <div class="demo">
-      <h3>Como experimentar no aplicativo</h3>
+      <h3 id="exemplo-leitores" tabindex="-1" data-label="Trocar de perfil sem perder a página">Um livro, dois perfis</h3>
+      <p><strong>À margem do rio</strong> · 200 páginas</p>
+      <div class="choices"><label>Quem está lendo?
+        <select id="reader"><option value="nina">Nina</option><option value="ari">Ari</option></select>
+      </label></div>
+      <progress id="read-progress" aria-label="Progresso do perfil selecionado" value="70" max="200"></progress>
+      <p class="status" id="read-status" aria-live="polite">Nina está na página 70 de 200 (35%).</p>
+      <div class="actions">
+        <button type="button" class="primary" data-action="read">Avançar 10 páginas</button>
+        <button type="button" data-action="reset-reading">Recomeçar exemplo</button>
+      </div>
+      <p>Avance a leitura e troque de perfil. Cada pessoa mantém seu próprio ponto.</p>
+      <details>
+        <summary id="exemplo-edicao">Conferir um vínculo do Kindle</summary>
+        <p>No Kindle de Ari há um arquivo chamado margem-do-rio.epub. A ficha no aparelho indica edição de 2025. O acervo tem duas edições com o mesmo título e a mesma autora.</p>
+        <div class="choices"><label>O que aparece na prévia?
+          <select id="edicao" data-scenario="edicao-status">
+            <option value="O ano diverge. Confira a edição no Calibre ou ignore o item por enquanto. O progresso fica como está.">Edição de 2022 · Ari</option>
+            <option value="No Kindle de Ari, confira se margem-do-rio.epub é a edição de 2025. Se for, confirme o vínculo. A próxima sincronização aplicará a decisão.">Edição de 2025 · Ari</option>
+            <option value="A decisão de Ari foi recusada. Confira na fila de Nina se margem-do-rio.epub corresponde à edição de 2025. Se o ano não conferir, deixe o item pendente.">O dono mudou para Nina</option>
+          </select>
+        </label></div>
+        <p class="status" id="edicao-status" aria-live="polite">O ano diverge. Confira a edição no Calibre ou ignore o item por enquanto. O progresso fica como está.</p>
+      </details>
+      <details><summary id="exemplo-estante">Como experimentar no Reading Room</summary>
       <ol>
         <li>Em <strong>Ajustes</strong>, aponte para a biblioteca Calibre.</li>
-        <li>Em <strong>Acervo</strong>, filtre uma coleção e abra a ficha de um livro.</li>
+        <li>Em <strong>Biblioteca</strong>, busque por título e abra a ficha de um livro.</li>
         <li>Atualize o progresso ou leia um EPUB. Use <strong>Continuar lendo</strong> para retomar e <strong>Estatísticas</strong> para acompanhar o histórico.</li>
-      </ol>
+      </ol></details>
     </div>
     <div class="room-guide">
       <div>
         <h3>O que já funciona</h3>
         <ul>
-          <li><strong>Acervo e descoberta.</strong> Busque por título ou autor, filtre por gênero, idioma e estado e explore livros relacionados e séries.</li>
+          <li><strong>Acervo e descoberta.</strong> Busque por título ou autor, filtre por gênero, idioma e estado e explore livros relacionados e séries. Ao voltar da ficha, a grade procura a obra que você abriu.</li>
           <li><strong>Leitura e progresso.</strong> Abra EPUBs no navegador, registre estado, avaliação e releituras. A importação de progresso do Kindle depende de correspondência com o exemplar Calibre.</li>
+          <li><strong>Itens não reconhecidos.</strong> Nos Ajustes, veja o motivo da dúvida. Confira o caminho no Kindle, a edição no acervo e o dono do aparelho. Vincular, ignorar ou desfazer só afeta a próxima sincronização. Se outra pessoa já decidiu, confira novamente a lista.</li>
           <li><strong>Estantes e resumo.</strong> Organize estantes manuais ou por regras. Consulte estatísticas na sala e livros em andamento no TomorrowPath.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="reading-propostas">
         <h3 id="reading-propostas">Propostas do Reading</h3>
         <ul>
-          <li><strong>Melhorar a conferência de importação.</strong> Sugestão para destacar correspondências incertas do Kindle e o motivo antes de atualizar o progresso.</li>
+          <li><strong>Histórico do Kindle.</strong> Conferir leituras antigas em cópias autorizadas de diferentes aparelhos, mantendo cada histórico com o leitor certo.</li>
           <li><strong>Retomar com contexto no hub.</strong> Sugestão para abrir diretamente o livro em andamento, com indicação da origem e da data do progresso.</li>
         </ul>
-        <p class="source"><a href="https://github.com/Felipe-Assis/reading-room#readme">Documentação do Reading</a></p>
+        <p class="source"><a href="https://github.com/Felipe-Assis/reading-room#readme">Documentação do Reading</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
     </div>
   </section>
@@ -404,12 +703,23 @@
       <a class="port" href="http://127.0.0.1:8790/">Abrir Gaming Room no PC</a>
     </div>
     <div class="demo">
-      <h3>Como experimentar no aplicativo</h3>
+      <h3 id="exemplo-partida" tabindex="-1" data-label="Escolher um jogo pelo tempo livre">O que cabe no intervalo?</h3>
+      <div class="choices"><label>Tempo disponível
+        <select id="play-time"><option value="15">15 minutos</option><option value="30" selected>30 minutos</option><option value="60">1 hora</option></select>
+      </label></div>
+      <dl class="table">
+        <dt>Trilha da Lua · PC</dt><dd>20 min</dd>
+        <dt>Ilha do Norte · PC</dt><dd>45 min</dd>
+        <dt>Pomar · PC</dt><dd>Sem histórico</dd>
+      </dl>
+      <p class="status" id="game-status" aria-live="polite">Trilha da Lua cabe em 30 minutos pelo histórico de sessões.</p>
+      <p>As durações estimam uma sessão com base nas partidas anteriores. O tempo para concluir o jogo é outra medida.</p>
+      <details><summary id="exemplo-biblioteca">Como experimentar no Gaming Room</summary>
       <ol>
         <li>Em <strong>Biblioteca</strong>, escolha <strong>Adicionar jogo</strong> e informe título e plataforma.</li>
         <li>Abra o jogo para conferir cópias e status ou inclua o título em <strong>Desejos</strong>.</li>
         <li>Consulte em <strong>Salas</strong> os jogos em andamento e o resumo do ano.</li>
-      </ol>
+      </ol></details>
     </div>
     <div class="room-guide">
       <div>
@@ -418,15 +728,17 @@
           <li><strong>Biblioteca e desejos.</strong> Cadastre jogos manualmente ou em lote. Separe cópias por plataforma e preserve o histórico de preços quando um desejo vira compra.</li>
           <li><strong>Integrações e arquivos.</strong> Importe dados de fontes configuradas, como Steam, GOG e Epic. Organize pastas, capturas e emuladores locais.</li>
           <li><strong>Sessões e retomada.</strong> Acompanhe sessões com o rastreador configurado. No hub, o resumo prioriza sessões abertas e sinaliza totais sem histórico suficiente.</li>
+          <li><strong>Tempo para uma sessão.</strong> No Início, informe quantos minutos tem. A estimativa usa a mediana de pelo menos duas sessões encerradas na mesma plataforma. Sincronizar o total acumulado de uma loja não cria uma sessão típica.</li>
+          <li><strong>Modo TV.</strong> Procure o título com o teclado físico ou virtual. Ao mudar de controle durante a busca, confira o texto digitado. A seleção acompanha o jogo mesmo quando o resultado chega em outra ordem.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="gaming-propostas">
         <h3 id="gaming-propostas">Propostas do Gaming</h3>
         <ul>
-          <li><strong>Escolher a sessão pelo tempo disponível.</strong> Sugestão para filtrar jogos em andamento por plataforma e duração registrada, sinalizando quando falta histórico.</li>
+          <li><strong>Comparar padrões de jogo.</strong> Permitir escolher entre a mediana recente e o histórico completo quando há dados suficientes para aquela plataforma.</li>
           <li><strong>Conferir sincronizações.</strong> Sugestão para reunir última atualização, falhas e cobertura de sessões por origem, facilitando a leitura da retrospectiva.</li>
         </ul>
-        <p class="source"><a href="https://github.com/Felipe-Assis/gaming-room#readme">Documentação do Gaming</a></p>
+        <p class="source"><a href="https://github.com/Felipe-Assis/gaming-room#readme">Documentação do Gaming</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
     </div>
   </section>
@@ -435,8 +747,225 @@
 <script>
   const byId = (id) => document.getElementById(id);
   const setText = (id, text) => { byId(id).textContent = text; };
+
+  const example = byId('example');
+  for (const room of document.querySelectorAll('.room')) {
+    const group = document.createElement('optgroup');
+    group.label = room.querySelector('h2').textContent;
+    for (const item of room.querySelectorAll('.demo > h3, .demo > details > summary')) {
+      group.append(new Option(item.dataset.label || item.textContent, item.id));
+    }
+    example.append(group);
+  }
+  function openExample() {
+    const item = byId(location.hash.slice(1));
+    if (!item?.matches('.demo > h3, .demo > details > summary')) return;
+    if (item.matches('summary')) item.parentElement.open = true;
+    example.value = item.id;
+    item.focus({preventScroll: true});
+    item.scrollIntoView({block: 'start'});
+  }
+  byId('jump').hidden = false;
+  byId('jump').addEventListener('submit', event => {
+    event.preventDefault();
+    const target = '#' + example.value;
+    // A abertura e o foco precisam terminar antes da próxima tecla da pessoa.
+    if (location.hash !== target) history.pushState(null, '', target);
+    openExample();
+  });
+  window.addEventListener('hashchange', openExample);
+  openExample();
+
   let shareAllowed = true;
+  const reading = { nina: 70, ari: 120 };
+  function showReading() {
+    const reader = byId('reader');
+    const page = reading[reader.value];
+    byId('read-progress').value = page;
+    document.querySelector('[data-action="read"]').disabled = page === 200;
+    setText('read-status', reader.selectedOptions[0].textContent + ' está na página ' + page + ' de 200 (' + page / 2 + '%).');
+  }
+  function step(button, active, message) {
+    const group = button.parentElement;
+    const buttons = Array.from(group.querySelectorAll('button'));
+    buttons.forEach((item, index) => {
+      item.hidden = index !== active && !(active !== 0 && index === buttons.length - 1);
+    });
+    group.nextElementSibling.textContent = message;
+    buttons[active].focus();
+  }
+  function showWhatsapp() {
+    const permission = byId('wa-permission').value;
+    const hours = byId('wa-time').value;
+    const confirmed = permission === 'confirmed';
+    const open = confirmed && hours === '2';
+    byId('wa-time-label').hidden = !confirmed;
+    byId('wa-confirm-label').hidden = permission === 'blocked';
+    byId('wa-copy').hidden = permission === 'blocked';
+    if (!open) byId('wa-confirm').checked = false;
+    byId('wa-confirm').disabled = !open;
+    const ready = open && byId('wa-confirm').checked;
+    byId('wa-copy').disabled = !ready;
+    setText('wa-status',
+      permission === 'blocked' ? 'Não contate esta pessoa. Volte ao rascunho e marque a ficha como “Não contatar”.' :
+      !confirmed ? 'Confira na plataforma se a pessoa autorizou o contato. A cópia continua indisponível.' :
+      hours === '' ? 'Informe quando a pessoa enviou a última mensagem. A cópia continua indisponível.' :
+      !open ? 'A janela de 24 horas terminou. Na rede, use um modelo aprovado aplicável fora da janela. A cópia fica bloqueada.' :
+      ready ? 'Copiar resposta está liberado. A sala só copia o texto. A rede ainda decide se a mensagem pode ser enviada.' :
+      'Janela aberta por mais 22 horas. Marque a conferência para liberar Copiar resposta.');
+  }
   const actions = {
+    'choose-request'(button) {
+      step(button, 1, 'Selecionada uma mensagem de Ana. Confira o destino. Quem abrir a sala neste computador poderá ler a cópia.');
+    },
+    'keep-request'(button) {
+      step(button, 2, 'Um pedido na Caixa do Ateliê Maré. A saudação ficou fora da seleção.');
+    },
+    'repeat-request'(button) {
+      step(button, 3, 'O pedido já estava na Caixa. Continua uma mensagem, sem duplicação.');
+    },
+    'reset-request'(button) {
+      step(button, 0, 'Duas mensagens na prévia. Nenhuma na Caixa.');
+    },
+    'classify-books'(button) {
+      step(button, 1, 'Categoria escolhida. Confira o valor e marque a compra como revisada para incluí-la no gasto.');
+    },
+    'review-books'(button) {
+      setText('books-spent', 'R$ 20,50');
+      setText('books-pending', 'R$ 0,00');
+      setText('books-left', 'R$ 29,50');
+      step(button, 2, 'A compra entrou em Lazer uma vez, por meio de Livros. Restam R$ 29,50.');
+    },
+    'reset-books'(button) {
+      setText('books-spent', 'R$ 15,00');
+      setText('books-pending', 'R$ 5,50');
+      setText('books-left', 'R$ 35,00');
+      step(button, 0, 'A compra aguarda sua conferência.');
+    },
+    'close-categorize'(button) {
+      setText('close-entry', 'Papelaria');
+      step(button, 1, 'A pendência acabou. Agora você pode registrar a revisão do mês.');
+    },
+    'close-review'(button) {
+      setText('close-state', 'Revisado');
+      step(button, 2, 'A revisão está registrada. O mês ainda não foi fechado.');
+    },
+    'close-ask'(button) {
+      step(button, 3, 'Fechar novembro de 2026? O fechamento guarda o retrato do mês. Para alterar os dados depois, será preciso reabrir com um motivo.');
+    },
+    'close-confirm'(button) {
+      setText('close-state', 'Fechado');
+      setText('close-photo', 'R$ 42,00');
+      step(button, 4, 'Novembro está fechado no exercício. O retrato guarda R$ 42,00 de saídas.');
+    },
+    'reopen-ask'(button) {
+      step(button, 5, 'A reabertura pede um motivo. Neste exemplo, ele é “Faltou anotar uma caneta”.');
+    },
+    'reopen-confirm'(button) {
+      setText('close-state', 'Em aberto');
+      step(button, 6, 'O mês voltou a ficar em aberto. O motivo e o retrato continuam em Histórico do mês.');
+    },
+    'reopen-add'(button) {
+      setText('close-spent', 'R$ 50,00');
+      step(button, 7, 'A caneta entrou no mês e o retrato não mudou. Falta escolher a categoria dela antes de registrar uma nova revisão.');
+    },
+    'reset-close'(button) {
+      setText('close-entry', 'Sem categoria');
+      setText('close-spent', 'R$ 42,00');
+      setText('close-state', 'Em aberto');
+      setText('close-photo', 'Sem retrato');
+      step(button, 0, 'Ainda não dá para registrar a revisão do mês. Falta a categoria do caderno.');
+    },
+    'reset-ofx'(button) {
+      setText('ofx-bank', 'Ainda não lido');
+      setText('ofx-preview', 'Sem prévia');
+      setText('ofx-balance', 'R$ 0,00');
+      byId('ofx-account').value = '';
+      step(button, 0, 'Escolha a conta de destino e leia o arquivo. O saldo continua em R$ 0,00.');
+    },
+    'ofx-read'(button) {
+      if (!byId('ofx-account').value) {
+        setText('ofx-status', 'Escolha a conta de destino antes de ler o arquivo.');
+        byId('ofx-account').focus();
+        return;
+      }
+      setText('ofx-bank', 'Banco fictício 999, final 0001');
+      step(button, 1, 'Confira o banco 999, o final 0001 e a conta do exercício. Se o destino estiver errado, recomece e troque a conta. Ainda não há prévia e o saldo continua em R$ 0,00.');
+    },
+    'ofx-preview'(button) {
+      setText('ofx-preview', 'Dois cafés de R$ 10,15 e um depósito de R$ 50,00 em 10/12/2026');
+      step(button, 2, 'Os dois cafés têm identificadores diferentes e contam como compras distintas. A prévia sozinha mantém o saldo em R$ 0,00.');
+    },
+    'ofx-batch'(button) {
+      setText('ofx-preview', 'Lote confirmado no exercício');
+      setText('ofx-balance', 'R$ 29,70');
+      step(button, 3, 'O saldo ficou em R$ 29,70: R$ 50,00 menos dois cafés de R$ 10,15. Só a conta de exercício mudou. Para repetir, recomece.');
+    },
+    'phone-save'(button) {
+      step(button, 1, 'Pauta guardada só no celular. Você pode fechar o editor e voltar mais tarde.');
+    },
+    'phone-connect'(button) {
+      step(button, 2, 'A conexão voltou. O texto continua só no celular. Confira o destino antes de enviar.');
+    },
+    'phone-send'(button) {
+      step(button, 3, 'O PC confirmou a chegada. Abra Peças no Content Room e procure “Horta de bolso”.');
+    },
+    'phone-reset'(button) {
+      step(button, 0, 'Sem conexão. O texto ainda está no editor.');
+    },
+    'prepare-channels'(button) {
+      setText('blog-state', 'Preparado');
+      setText('video-state', 'Preparado');
+      step(button, 1, 'Versão 2 pronta para os dois canais. Você ainda precisa publicá-la e conferir o resultado.');
+    },
+    'confirm-blog'(button) {
+      setText('blog-state', 'Publicado');
+      setText('video-state', 'Sem confirmação');
+      step(button, 2, 'Apenas o Blog está confirmado. Confira o YouTube antes de tentar publicar outra vez.');
+    },
+    'confirm-video'(button) {
+      setText('video-state', 'Agendado');
+      step(button, 3, 'O vídeo está agendado. Confira a publicação depois da hora marcada. Sua versão 3 permanece em edição.');
+    },
+    'reset-channels'(button) {
+      setText('blog-state', 'Aguarda preparo');
+      setText('video-state', 'Aguarda preparo');
+      step(button, 0, 'A preparação guarda uma cópia local para cada destino.');
+    },
+    'partial-payment'(button) {
+      setText('checking-now', 'R$ 96,00');
+      setText('invoice-open', 'R$ 6,00');
+      step(button, 1, 'O saldo e a dívida diminuíram R$ 4,00 cada. O pagamento é uma transferência. A despesa já entrou na compra.');
+    },
+    'cover-payment'(button) {
+      setText('next-invoice', 'R$ 10,00');
+      setText('not-invoiced', 'R$ 0,00');
+      step(button, 2, 'A parcela agora entra na fatura do Verde. Ela conta uma única vez, por isso continuam livres R$ 80,00.');
+    },
+    'reset-payment'(button) {
+      setText('checking-now', 'R$ 100,00');
+      setText('invoice-open', 'R$ 10,00');
+      setText('next-invoice', 'R$ 0,00');
+      setText('not-invoiced', 'R$ 10,00');
+      step(button, 0, 'Do saldo de R$ 100,00, há R$ 20,00 comprometidos.');
+    },
+    budget(button) {
+      const done = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(done));
+      button.textContent = done ? 'Reabrir orçamento' : 'Concluir orçamento';
+      setText('social-returns', done ? 'Orçamento concluído. Visita de sexta ainda pendente.' : 'Dois pendentes. Orçamento na terça, visita na sexta.');
+    },
+    read() {
+      const profile = byId('reader').value;
+      reading[profile] = Math.min(200, reading[profile] + 10);
+      showReading();
+    },
+    'reset-reading'() {
+      reading.nina = 70;
+      reading.ari = 120;
+      byId('reader').value = 'nina';
+      showReading();
+    },
     pin(button) {
       const pinned = button.getAttribute('aria-pressed') !== 'true';
       button.setAttribute('aria-pressed', String(pinned));
@@ -449,9 +978,10 @@
         'Acesso revogado. Autorize na origem antes de consultar novamente.');
     },
     revoke() {
-      shareAllowed = false;
+    shareAllowed = false;
+    byId('hub-values').hidden = true;
       byId('hub-allow').hidden = false;
-      setText('hub-status', 'Acesso revogado na origem. Consulte novamente para atualizar o cartão.');
+    setText('hub-status', 'Acesso revogado. O resumo anterior saiu da tela.');
     },
     allow() {
       shareAllowed = true;
@@ -476,9 +1006,39 @@
     draft() {
       setText('social-status', 'Texto aplicado ao rascunho. A próxima ação no aplicativo é salvar.');
     },
+    'wa-copy'() {
+      setText('wa-status', 'Nesta página nada foi copiado nem enviado. Na sala, a cópia deixa o retorno aberto. Antes de colar, confirme a conversa na rede.');
+    },
+    'wa-reset'() {
+      byId('wa-permission').value = 'pending';
+      byId('wa-time').value = '';
+      byId('wa-confirm').checked = false;
+      showWhatsapp();
+      byId('wa-permission').focus();
+    },
     measure() {
       setText('content-reading', '32 cliques');
       setText('content-status', 'A leitura das 11h substituiu a das 10h. A meta numérica foi alcançada.');
+    },
+    'yt-query'(button) {
+      setText('yt-name', 'Horta de Bolso Receitas');
+      setText('yt-id', 'UC-demo-B2');
+      step(button, 1, 'O nome e o ID são de outro canal. Você escolheu a conta errada no navegador. A consulta não vincula o cadastro nem publica nada.');
+    },
+    'yt-disconnect'(button) {
+      setText('yt-name', 'Sem consulta');
+      setText('yt-id', 'Sem consulta');
+      step(button, 2, 'A indicação foi apagada desta tela. Na próxima consulta, escolha a outra conta no navegador. Se preferir, siga com o preparo manual.');
+    },
+    'yt-retry'(button) {
+      setText('yt-name', 'Horta de Bolso');
+      setText('yt-id', 'UC-demo-A1');
+      step(button, 3, 'O nome e o ID batem com o cadastro. A sala não associa canais sozinha e a publicação continua sendo sua.');
+    },
+    'yt-reset'(button) {
+      setText('yt-name', 'Sem consulta');
+      setText('yt-id', 'Sem consulta');
+      step(button, 0, 'Exemplo fictício, sem conta nem rede. Ainda nada foi consultado.');
     },
     'reset-measure'() {
       setText('content-reading', '20 cliques');
@@ -488,6 +1048,10 @@
   for (const button of document.querySelectorAll('[data-action]')) {
     button.addEventListener('click', () => actions[button.dataset.action](button));
   }
+  for (const choice of document.querySelectorAll('select[data-scenario]')) {
+    choice.addEventListener('change', () => setText(choice.dataset.scenario, choice.value));
+  }
+  for (const id of ['wa-permission', 'wa-time', 'wa-confirm']) byId(id).addEventListener('change', showWhatsapp);
   byId('social-destination').addEventListener('change', () => {
     byId('social-preview').hidden = true;
     byId('social-use').hidden = true;
@@ -512,6 +1076,30 @@
   byId('finance-month').addEventListener('change', (event) => {
     setText('finance-flow', months[event.target.value]);
   });
+byId('reader').addEventListener('change', showReading);
+byId('watch-time').addEventListener('change', event => {
+  const fits = Number(event.target.value) >= 24;
+  setText('watch-remaining', (fits ? 'Janela Sul cabe.' : 'Faltam mais 4 minutos para caber Janela Sul.') +
+    ' Restam 24 minutos. Maré Alta fica em duração desconhecida.');
+});
+byId('cut-time').addEventListener('change', event => {
+  const instant = Number(event.target.value);
+  setText('content-shot', (instant >= 8 && instant < 12 ? 'Imagem da rega.' : 'Câmera principal.') + ' A narração continua.');
+});
+byId('csv-choice').addEventListener('change', event => {
+  const results = {
+    same: 'Duas compras distintas, R$ 36,00. A linha repetida não entra outra vez.',
+    new: 'Três compras distintas, R$ 54,00. Os IDs A e B continuam separados.',
+    pending: 'Duas compras distintas, R$ 36,00. Uma linha aguarda decisão.',
+  };
+  setText('csv-total', results[event.target.value]);
+});
+byId('play-time').addEventListener('change', (event) => {
+  const minutes = Number(event.target.value);
+  setText('game-status', minutes < 20 ? 'As sessões conhecidas passaram de 15 minutos. Para Pomar ainda faltam dados.' :
+    minutes < 45 ? 'Trilha da Lua cabe em 30 minutos pelo histórico de sessões.' :
+    'Trilha da Lua e Ilha do Norte cabem em uma hora pelo histórico de sessões.');
+});
 </script>
 </body>
 </html>
