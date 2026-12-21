@@ -1,145 +1,144 @@
-"""Smoke each installed product using a disposable profile outside the checkout."""
+"""Smoke packaged products with disposable profiles and loopback services."""
 
 import argparse
 import json
-import socket
-import subprocess
-import tempfile
+import shutil
 from pathlib import Path
 
-from family_fixture import synthetic_environment
+from family_fixture import (
+    BASE_PRODUCTS,
+    PORTS,
+    TESTS,
+    package_arguments,
+    package_executable,
+    require_isolated_host,
+    run_trial,
+    scratch,
+)
 
-INSTALLER_PRODUCTS = ["hub", "reading", "gaming"]
-PORTS = {
-    "hub": [8792, 8794],
-    "reading": [8788],
-    "gaming": [8790],
-    "watch": [8791],
-    "social": [8795],
-    "content": [8793],
-    "finance": [8796],
-}
+
+def smoke_product(root, exe, product, app_args):
+    report = root / "smoke.json"
+    pids = run_trial(
+        root,
+        exe,
+        [product],
+        [
+            str(exe),
+            *app_args,
+            "--user-data-dir=" + str(root / "chromium"),
+            "--product=" + product,
+            "--smoke",
+            str(report),
+        ],
+        direct=True,
+        development=bool(app_args),
+    )
+    result = json.loads(report.read_text(encoding="utf-8"))
+    print(product, json.dumps({**result, "guardPids": pids}, ensure_ascii=False), flush=True)
+    title = "TomorrowPath" if product == "hub" else f"{product.title()} Room"
+    if (
+        result.get("error")
+        or result.get("backend") != "started"
+        or not result.get("rendered")
+        or not result.get("refocused")
+        or not result.get("hiddenOnClose")
+        or not result.get("portsFreedOnQuit")
+        or title not in result.get("title", "")
+        or result.get("healthyAfterClose") != (product == "hub")
+        or product == "hub"
+        and result.get("mobileForeignHost") != 403
+    ):
+        raise SystemExit(1)
+    if product in ("watch", "social", "content"):
+        database = root / f"{product.title()}Room" / "data/room.db"
+        if not database.is_file():
+            raise SystemExit(f"Missing synthetic room profile: {database}")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("executable", type=Path)
+    package_arguments(parser)
     parser.add_argument("--app", type=Path, help="Electron development app path")
+    parser.add_argument("--products", nargs="+", choices=PORTS, default=BASE_PRODUCTS)
+    parser.add_argument("--lifecycle", action="store_true", help="Exercise close and relaunch")
     parser.add_argument(
-        "--products",
-        nargs="+",
-        choices=PORTS,
-        default=INSTALLER_PRODUCTS,
-    )
-    parser.add_argument("--temp-root", type=Path, required=True)
-    parser.add_argument(
-        "--lifecycle",
-        action="store_true",
-        help="Also exercise background activity and second instance",
+        "--lifecycle-only", action="store_true", help="Exercise close and relaunch without direct smoke"
     )
     parser.add_argument(
-        "--check-picker", action="store_true", help="Exercise the native Reading folder picker"
+        "--check-picker", action="store_true", help="Exercise Reading's folder picker"
     )
-    parser.add_argument(
-        "--conflict", action="store_true", help="Verify isolation when Reading's port is occupied"
-    )
+    parser.add_argument("--conflict", action="store_true", help="Exercise a Reading port conflict")
     parser.add_argument(
         "--side-by-side",
         metavar="ROOM",
-        choices=sorted(set(PORTS) - set(INSTALLER_PRODUCTS)),
-        help="Open this portable room next to a shell that holds the standard profile",
+        choices=sorted(set(PORTS) - set(BASE_PRODUCTS)),
+        help="Open a portable room beside a shell using a synthetic standard profile",
     )
     parser.add_argument(
         "--installed-shell",
         type=Path,
-        help="Shell without portable rooms that stands for the installation (default: executable)",
+        help="Alternate packaged shell for the standard-profile process",
     )
     args = parser.parse_args()
-    if args.side_by_side and args.app:
-        parser.error("--side-by-side needs the packaged portable, not --app")
-    products_to_check = set(args.products)
-    if args.conflict:
-        products_to_check.update(INSTALLER_PRODUCTS)
-    if args.side_by_side:
-        products_to_check.update(["hub", args.side_by_side])
-    for product in sorted(products_to_check):
-        for port in PORTS[product]:
-            with socket.socket() as probe:
-                probe.settimeout(1)
-                if probe.connect_ex(("127.0.0.1", port)) == 0:
-                    raise SystemExit(
-                        f"Port {port} is already in use; smoke needs isolated services."
-                    )
-    args.temp_root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=args.temp_root, prefix="smoke-") as directory:
-        root = Path(directory)
-        env = synthetic_environment(root)
-        env["FAMILY_SMOKE_CHECK_PICKER"] = "1" if args.check_picker else "0"
-        for product in args.products:
-            report = root / (product + ".json")
-            command = [str(args.executable.resolve())]
-            if args.app:
-                command.append(str(args.app.resolve()))
-            command += [
-                "--user-data-dir=" + str(root / "profile"),
-                "--product=" + product,
-                "--smoke",
-                str(report),
-            ]
-            subprocess.run(command, env=env, check=True, timeout=100)
-            result = json.loads(report.read_text(encoding="utf-8"))
-            print(product, json.dumps(result, ensure_ascii=False), flush=True)
+    require_isolated_host(parser, args)
+    if args.app and (args.installer or args.side_by_side):
+        parser.error("--app requires an Electron development executable.")
+    if args.side_by_side and args.installer:
+        parser.error("--side-by-side requires a portable executable with its marker.")
+    check_lifecycle = args.lifecycle or args.lifecycle_only
+    if args.lifecycle_only and not (
+        any(product in BASE_PRODUCTS for product in args.products) or args.conflict or args.side_by_side
+    ):
+        parser.error("--lifecycle-only requires a lifecycle product, --conflict or --side-by-side.")
+    need_node = check_lifecycle or args.check_picker or args.conflict or args.side_by_side
+    node = shutil.which("node") if need_node else None
+    if need_node and not node:
+        parser.error("Node.js was not found on PATH.")
+
+    with scratch(args.temp_root) as directory:
+        exe = package_executable(args.executable, args.installer, args.sevenzip, directory)
+        app_args = [str(args.app.resolve(strict=True))] if args.app else []
+        lifecycle = [node, str(TESTS / "family-lifecycle.cjs"), str(exe)]
+        for index, product in enumerate(args.products):
+            if not args.lifecycle_only:
+                smoke_product(directory / f"{index}-{product}-smoke", exe, product, app_args)
             if (
-                result.get("error")
-                or result.get("backend") != "started"
-                or not result.get("rendered")
-                or not result.get("refocused")
-                or not result.get("hiddenOnClose")
-                or not result.get("portsFreedOnQuit")
-                or product != "hub"
-                and f"{product.title()} Room" not in result.get("title", "")
-                or result.get("healthyAfterClose") != (product == "hub")
-                or product == "hub"
-                and result.get("mobileForeignHost") != 403
+                check_lifecycle
+                and product in BASE_PRODUCTS
+                or args.check_picker
+                and product == "reading"
             ):
-                raise SystemExit(1)
-            if product in ("watch", "social", "content"):
-                database = root / f"{product.title()}Room" / "data/room.db"
-                if not database.is_file():
-                    raise SystemExit(f"Missing synthetic room profile: {database}")
-            if (args.lifecycle or args.check_picker) and product in ("reading", "gaming"):
-                (root / "lifecycle-fixture").write_text("synthetic", encoding="utf-8")
-                lifecycle = [
-                    "node",
-                    str(Path(__file__).with_name("family-lifecycle.cjs").resolve()),
-                    str(args.executable.resolve()),
-                    product,
-                ]
-                if args.app:
-                    lifecycle.append(str(args.app.resolve()))
-                subprocess.run(lifecycle, env=env, cwd=root, check=True, timeout=100)
+                pids = run_trial(
+                    directory / f"{index}-{product}-lifecycle",
+                    exe,
+                    [product],
+                    [*lifecycle, product, *app_args],
+                    development=bool(args.app),
+                    extra_env={"FAMILY_SMOKE_CHECK_PICKER": "1" if args.check_picker else "0"},
+                )
+                print("lifecycle", json.dumps({"guardPids": pids}), flush=True)
         if args.conflict:
-            (root / "lifecycle-fixture").write_text("synthetic", encoding="utf-8")
-            conflict = [
-                "node",
-                str(Path(__file__).with_name("family-lifecycle.cjs").resolve()),
-                str(args.executable.resolve()),
-                "conflict",
-            ]
-            if args.app:
-                conflict.append(str(args.app.resolve()))
-            subprocess.run(conflict, env=env, cwd=root, check=True, timeout=100)
+            pids = run_trial(
+                directory / "conflict",
+                exe,
+                ["hub", "gaming"],
+                [*lifecycle, "conflict", *app_args],
+                development=bool(args.app),
+            )
+            print("conflict", json.dumps({"guardPids": pids}), flush=True)
         if args.side_by_side:
-            (root / "lifecycle-fixture").write_text("synthetic", encoding="utf-8")
-            side_by_side = [
-                "node",
-                str(Path(__file__).with_name("family-lifecycle.cjs").resolve()),
-                str(args.executable.resolve()),
-                "side-by-side",
-                args.side_by_side,
-                str((args.installed_shell or args.executable).resolve()),
-            ]
-            subprocess.run(side_by_side, env=env, cwd=root, check=True, timeout=100)
+            installed = (args.installed_shell or exe).resolve(strict=True)
+            if not (exe.parent / "resources/portable-shell.txt").is_file():
+                parser.error("--side-by-side needs the portable profile marker.")
+            pids = run_trial(
+                directory / "side-by-side",
+                exe,
+                ["hub", args.side_by_side],
+                [*lifecycle, "side-by-side", args.side_by_side, str(installed)],
+                other_hub=installed,
+            )
+            print("side-by-side", json.dumps({"guardPids": pids}), flush=True)
 
 
 if __name__ == "__main__":

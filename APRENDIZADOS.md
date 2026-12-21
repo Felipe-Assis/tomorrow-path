@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Ensaios do pacote no Windows | O .venv iniciou um processo intermediário com PID diferente do Python que registrou a abertura. | Compare o PID do evento de início ao da recusa da mesma execução, conforme desktop/tests/test_family_fixture.py.
+
 2026-12-21 | Prévia OKX | O aviso de valor ausente no CSV aparecia mesmo quando a outra ponta da negociação informava BRL. | Derive avisos dos movimentos montados. Conte as transferências internas à parte e preserve o sinal da taxa, como em tests/test_okx_csv.py.
 
 2026-12-21 | Abertura de salas pelo aplicativo | Uma sala pode estar instalada e parada. Uma avulsa pode sair entre a sondagem e o clique. | Use a lista de instalação para iniciar as locais. Confira a identidade das avulsas numa conexão nova antes de abrir. Veja [a prova do desktop](desktop/tests/standalone-room-health.test.js) e [as transições de foco](frontend/e2e/salas-desktop.spec.ts).
