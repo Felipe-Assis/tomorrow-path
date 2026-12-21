@@ -165,7 +165,7 @@ def view(con: sqlite3.Connection, default_client_id: str = "") -> PluggyOut:
             r[0]
             for r in con.execute(
                 "SELECT b.id FROM import_batch b JOIN pluggy_batch p ON p.batch_id=b.id"
-                " WHERE b.state='preview' ORDER BY b.id"
+                " WHERE b.state='preview' ORDER BY abs(b.id)"
             )
         ],
     )
@@ -569,9 +569,10 @@ def prepare_account(
             ids.append(previous["id"])
             continue
         cursor = con.execute(
-            "INSERT INTO import_batch(account_id,file_sha256,display_name,format,"
-            "parser_version,namespace,state) VALUES(?,?,'Meu "
-            "Pluggy','api','pluggy-1','pluggy','preview')",
+            "INSERT INTO import_batch(id,account_id,file_sha256,display_name,format,"
+            "parser_version,namespace,state) VALUES("
+            "(SELECT batch_sign * (last_batch_id + 1) FROM import_job_sequence),"
+            "?,?,'Meu Pluggy','api','pluggy-1','pluggy','preview')",
             (account_id, digest),
         )
         batch_id = cursor.lastrowid

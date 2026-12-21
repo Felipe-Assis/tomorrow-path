@@ -8,13 +8,14 @@ from contextlib import closing
 import pytest
 from fastapi import HTTPException
 
-from app.db import get_conn, write_tx
+from app.db import _MIGRATIONS, get_conn, init_db, write_tx
 from app.models.money import TransactionIn
 from app.models.money_duplicates import DuplicateDecisionIn
 from app.services.imports import batches
 from app.services.imports.readers import READERS
 from app.services.money import duplicates
 from app.services.money.transactions import create_transaction
+from tests.test_imports_migration import SQL_ACCOUNT
 from tests.test_imports_service import CSV, OFX, commit, error, parse_lines, preview, undo
 from tests.test_imports_service import path as imports_path
 
@@ -121,6 +122,36 @@ def test_undone_decision_gives_back_the_rows_that_came_through_the_voided_one(pa
     assert purchases(path) == [1, 2]
     undo(path, second)
     assert purchases(path) == [1]
+
+
+def test_oldest_active_import_becomes_primary_origin_after_undo(tmp_path, monkeypatch):
+    path = tmp_path / "origins.db"
+    init_db(path, migrations=[(n, p.read_text("utf-8")) for n, p in _MIGRATIONS if n <= 52])
+    with closing(get_conn(path)) as con, con:
+        con.execute(SQL_ACCOUNT)
+    init_db(path)
+    read_two_sources(monkeypatch)
+
+    # Reserve a prévia mais antiga antes de outro arquivo criar o lançamento.
+    with closing(get_conn(path)) as con, write_tx(con):
+        oldest = batches.create_preview(
+            con, account_id=1, fmt=OFX, display_name="primeiro.ofx", content=OFX_LINE + other(1)
+        ).batch_id
+    creator = preview(path, OFX_LINE)
+    commit(path, creator)
+    batches.parse_batch(path, oldest)
+    commit(path, oldest)
+    newest = preview(path, OFX_LINE + other(2))
+    commit(path, newest)
+    assert newest < creator < oldest < 0
+
+    with closing(get_conn(path)) as con:
+        entry = next(item for item in duplicates._entries(con) if item.amount_cents == -4590)
+        assert entry.origins[0] == f"lote:{creator}"
+    undo(path, creator)
+    with closing(get_conn(path)) as con:
+        entry = next(item for item in duplicates._entries(con) if item.amount_cents == -4590)
+        assert entry.origins == (f"lote:{oldest}", f"lote:{newest}")
 
 
 def test_rows_of_the_kept_one_stay_with_it(path):

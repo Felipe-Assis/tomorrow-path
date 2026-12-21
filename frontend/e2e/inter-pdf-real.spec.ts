@@ -121,8 +121,9 @@ async function dates(page: Page, month: string, manual: boolean) {
   await expect(page.getByRole("button", { name: /Importar \d+ lançamentos?$/ })).toBeEnabled();
 }
 
-async function commitUi(page: Page) {
-  const committed = page.waitForResponse(response => /\/api\/imports\/\d+\/commit$/.test(response.url()));
+async function commitUi(page: Page, id: number) {
+  const committed = page.waitForResponse(response => new URL(response.url()).pathname === `/api/imports/${id}/commit`
+    && response.request().method() === "POST");
   await page.getByRole("button", { name: /Importar \d+ lançamentos?$/ }).click();
   const response = await committed;
   expect(response.status(), await response.text()).toBe(200);
@@ -155,7 +156,7 @@ test("PDF real: duplicata manual, metadados, repetição sem duplicar, revisão,
     await page.locator(".import-batches li", { hasText: data.pdf.name }).getByRole("button", { name: "Continuar", exact: true }).click();
     await expect(page.getByLabel("Competência", { exact: true })).toHaveValue(`${data.month.slice(5)}/${data.month.slice(0, 4)}`);
     await accessible(page);
-    const applied = await commitUi(page);
+    const applied = await commitUi(page, id);
     expect(applied.id).toBe(id);
     expect([applied.created_count, applied.linked_count]).toEqual([3, 1]);
     const invoiceId = applied.card_statement!.invoice_id!;
@@ -243,7 +244,7 @@ test("PDF real: desfazer antes de fechar restaura lançamento manual e permite n
     const before = sqlite(data.account.id);
     const id = await upload(page, data);
     await dates(page, data.month, true);
-    await commitUi(page);
+    await commitUi(page, id);
     await page.locator(".import-batches li", { hasText: data.pdf.name }).getByRole("button", { name: "Desfazer importação", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Desfazer importação" });
     await dialog.getByRole("button", { name: "Desfazer importação", exact: true }).click();
@@ -253,7 +254,7 @@ test("PDF real: desfazer antes de fechar restaura lançamento manual e permite n
     const replacement = await upload(page, data);
     expect(replacement).not.toBe(id);
     await dates(page, data.month, true);
-    const result = await commitUi(page);
+    const result = await commitUi(page, replacement);
     expect([result.created_count, result.linked_count]).toEqual([3, 1]);
   });
 });
@@ -280,7 +281,7 @@ test("celular envia PDF real e outra sessão no PC retoma e confirma a mesma pr�
       await pc.goto(`/mes/${data.month}/importacao`);
       await pc.locator(".import-batches li", { hasText: data.pdf.name }).getByRole("button", { name: "Continuar", exact: true }).click();
       await dates(pc, data.month, false);
-      expect((await commitUi(pc)).id).toBe(id);
+      expect((await commitUi(pc, id)).id).toBe(id);
       expect(sqlite(data.account.id).rows).toHaveLength(4);
     } finally { await desktop.close(); }
   });

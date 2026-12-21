@@ -246,20 +246,26 @@ def test_complete_initial_card_history_switches_to_ninety_days(api):
     )
 
 
-def test_discarded_bill_id_reused_by_file_does_not_complete_initial_history(api):
+def test_legacy_bill_id_reused_by_file_does_not_complete_initial_history(api):
     client, app, path = api
     _, account_id = setup(api, account_type="CREDIT")
     batches = card_round(client, app)
     commit(client, batches[0])
     assert client.delete(f"/api/imports/{batches[1]}/preview").status_code == 204
     with closing(get_conn(path)) as con, con:
-        inserted = con.execute(
-            "INSERT INTO import_batch(account_id,file_sha256,display_name,format,"
-            "parser_version,namespace,state) VALUES(?,?,'Arquivo sintético',"
+        # Até a v52, a lista inicial podia apontar para um ID já ocupado por outro arquivo.
+        # Reproduza a referência antiga sem reutilizar um ID protegido pela v53.
+        file_id = batches[1] + 1
+        con.execute(
+            "INSERT INTO import_batch(id,account_id,file_sha256,display_name,format,"
+            "parser_version,namespace,state) VALUES(?,?,?,'Arquivo sintético',"
             "'ofx','1','ofx:synthetic','committed')",
-            (account_id, "b" * 64),
-        ).lastrowid
-        assert inserted == batches[1]
+            (file_id, account_id, "b" * 64),
+        )
+        con.execute(
+            "UPDATE pluggy_batch SET initial_batch_ids=? WHERE batch_id=?",
+            (json.dumps([batches[0], file_id]), batches[0]),
+        )
     calls = inject(app, account_type="CREDIT", transactions=[])
     sync(client)
     assert (

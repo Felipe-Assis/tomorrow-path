@@ -38,21 +38,34 @@ class JobQueue:
             )
         self.worker.start()
 
-    def submit(self, kind: str, key: str, work: Callable[[JobRun], int | None]) -> int:
+    def submit(
+        self,
+        kind: str,
+        key: str,
+        work: Callable[[JobRun], int | None],
+        *,
+        bind: Callable[[sqlite3.Connection, int], None] | None = None,
+    ) -> int:
         with closing(get_conn(self.path)) as con, write_tx(con):
             row = con.execute(
                 "SELECT id FROM job WHERE kind=? AND dedup_key=? "
                 "AND status IN ('queued','running')",
                 (kind, key),
             ).fetchone()
-            if row is not None:
-                return int(row[0])
-            result = con.execute(
-                "INSERT INTO job(kind,dedup_key,status) VALUES(?,?,'queued')", (kind, key)
-            )
-            assert result.lastrowid is not None
-            job_id = result.lastrowid
-        self.pending.put((job_id, work))
+            if row is None:
+                result = con.execute(
+                    "INSERT INTO job(id,kind,dedup_key,status)"
+                    " VALUES((SELECT last_job_id + 1 FROM import_job_sequence),?,?,'queued')",
+                    (kind, key),
+                )
+                assert result.lastrowid is not None
+                job_id = result.lastrowid
+            else:
+                job_id = int(row[0])
+            if bind is not None:
+                bind(con, job_id)
+        if row is None:
+            self.pending.put((job_id, work))
         return job_id
 
     def cancel(self, job_id: int) -> None:
@@ -86,7 +99,8 @@ class JobQueue:
                     result = work(JobRun(job_id, self.path))
                     with closing(get_conn(self.path)) as con, con:
                         con.execute(
-                            "UPDATE job SET status='succeeded', result_id=? WHERE id=?",
+                            "UPDATE job SET status='succeeded', result_id=?"
+                            " WHERE id=? AND status='running'",
                             (result, job_id),
                         )
                 except Exception as exc:

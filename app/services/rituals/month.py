@@ -161,7 +161,7 @@ def _pending(con: sqlite3.Connection, month: str, invoice_ids: list[int]) -> lis
     for row in con.execute(
         "SELECT b.id, coalesce(b.competence_month,b.period_key) AS known, a.kind, a.closing_day"
         " FROM import_batch b JOIN account a ON a.id=b.account_id"
-        " WHERE b.state='preview' ORDER BY b.id"
+        " WHERE b.state='preview' ORDER BY abs(b.id)"
     ):
         if row["known"] is not None:
             covers = row["known"] == month

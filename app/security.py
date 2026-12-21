@@ -29,7 +29,7 @@ def mobile_route(method: str, path: str) -> bool:
     if method == "GET":
         return (
             path == "/api/rituals/today"
-            or re.fullmatch(r"/api/imports/[1-9][0-9]*", path) is not None
+            or re.fullmatch(r"/api/imports/-?[1-9][0-9]*", path) is not None
             or path == "/m"
             or path.startswith("/m/")
             or path in {"/manifest.webmanifest", "/sw.js", "/preferencias.js"}

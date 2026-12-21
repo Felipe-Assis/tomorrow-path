@@ -370,7 +370,7 @@ def test_discard_preview_cleans_only_preview_and_can_sync_again(api):
     first = sync(client)
     assert client.delete(f"/api/imports/{first}/preview").status_code == 204
     assert active(path) == []
-    assert sync(client) > 0
+    assert sync(client) > first
 
 
 def test_preview_stale_after_user_edit_never_applies_partially(api):

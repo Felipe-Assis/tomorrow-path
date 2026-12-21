@@ -77,7 +77,7 @@ def get_batch(con: sqlite3.Connection, batch_id: int) -> BatchOut:
 
 
 def list_batches(con: sqlite3.Connection) -> list[BatchOut]:
-    return [to_batch_out(row) for row in con.execute(BATCH_SQL + " ORDER BY b.id DESC")]
+    return [to_batch_out(row) for row in con.execute(BATCH_SQL + " ORDER BY abs(b.id) DESC")]
 
 
 def list_rows(con: sqlite3.Connection, batch_id: int, *, limit: int, offset: int) -> BatchPreview:
@@ -189,7 +189,7 @@ def create_preview(
         "SELECT id FROM import_batch WHERE account_id = ? AND file_sha256 = ?"
         " AND (state = 'committed' OR (state = 'preview' AND profile_id IS ?"
         " AND profile_revision IS ? AND cutoff_on IS ?))"
-        " ORDER BY (state='committed') DESC, id DESC LIMIT 1",
+        " ORDER BY (state='committed') DESC, abs(id) DESC LIMIT 1",
         account_id,
         digest,
         profile_id,
@@ -199,9 +199,10 @@ def create_preview(
     if active is not None:
         return PreviewCreated(int(active["id"]), reused=True)
     cursor = con.execute(
-        "INSERT INTO import_batch(account_id, profile_id, file_sha256, display_name, format,"
+        "INSERT INTO import_batch(id, account_id, profile_id, file_sha256, display_name, format,"
         " parser_version, namespace, state, profile_revision, cutoff_on)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, 'preview', ?, ?)",
+        " VALUES ((SELECT batch_sign * (last_batch_id + 1) FROM import_job_sequence),"
+        " ?, ?, ?, ?, ?, ?, ?, 'preview', ?, ?)",
         (
             account_id,
             profile_id,
@@ -238,24 +239,39 @@ def needs_parse(con: sqlite3.Connection, batch_id: int) -> bool:
 
 
 def set_job(con: sqlite3.Connection, batch_id: int, job_id: int) -> None:
-    con.execute("UPDATE import_batch SET job_id = ? WHERE id = ?", (job_id, batch_id))
+    # O descarte pode vencer entre a criação da prévia e a reserva do job.
+    changed = con.execute(
+        "UPDATE import_batch SET job_id = ? WHERE id = ?", (job_id, batch_id)
+    ).rowcount
+    if not changed:
+        raise api_error(404, "not_found", "Lote de importação não encontrado.")
 
 
 def mark_failed(con: sqlite3.Connection, batch_id: int, code: str) -> None:
     with write_tx(con):
-        con.execute(
+        changed = con.execute(
             "UPDATE import_batch SET state = 'failed', error_code = ?, updated_at = ?,"
-            " revision = revision + 1 WHERE id = ? AND state = 'preview'",
-            (code, now_iso(), batch_id),
-        )
-        con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
+            " revision = revision + 1 WHERE id = ? AND state = 'preview' AND parser_version = ?",
+            (code, now_iso(), batch_id, PARSER_PENDING),
+        ).rowcount
+        if changed:
+            con.execute("DELETE FROM import_upload WHERE batch_id = ?", (batch_id,))
+
+
+def _pending_batch(con: sqlite3.Connection, batch_id: int) -> sqlite3.Row | None:
+    return fetch_one(
+        con,
+        "SELECT * FROM import_batch WHERE id = ? AND state = 'preview' AND parser_version = ?",
+        batch_id,
+        PARSER_PENDING,
+    )
 
 
 def parse_batch(path: Path, batch_id: int) -> int:
     """Trabalho do job de parsing: lê o upload, decide cada linha e grava a prévia."""
     with closing(get_conn(path)) as con:
-        batch = fetch_one(con, "SELECT * FROM import_batch WHERE id = ?", batch_id)
-        if batch is None or batch["state"] != BatchState.preview:
+        batch = _pending_batch(con, batch_id)
+        if batch is None:
             return batch_id
         upload = fetch_one(con, "SELECT content FROM import_upload WHERE batch_id = ?", batch_id)
         if upload is None:
@@ -278,6 +294,10 @@ def parse_batch(path: Path, batch_id: int) -> int:
             # Dentro do try: falha ao gravar a prévia também precisa terminar o lote com código,
             # senão ele fica "pendente" para sempre.
             with write_tx(con):
+                # O upload pode ter sido descartado ou outra leitura pode ter terminado.
+                batch = _pending_batch(con, batch_id)
+                if batch is None:
+                    return batch_id
                 write_preview(con, batch, document)
         except ReaderError as exc:
             logger.warning(
@@ -1502,6 +1522,11 @@ def discard_preview(con: sqlite3.Connection, batch_id: int) -> None:
         raise api_error(404, "not_found", "Lote de importação não encontrado.")
     if batch["state"] not in (BatchState.preview, BatchState.failed):
         raise api_error(409, "batch_state", "Só uma prévia pode ser descartada.")
+    con.execute(
+        "UPDATE job SET status='cancelled' WHERE kind='import_parse' AND dedup_key=?"
+        " AND status IN ('queued','running')",
+        (str(batch_id),),
+    )
     if batch["namespace"] == "pluggy":
         con.execute("DELETE FROM pluggy_row WHERE batch_id = ?", (batch_id,))
         con.execute("DELETE FROM pluggy_batch WHERE batch_id = ?", (batch_id,))

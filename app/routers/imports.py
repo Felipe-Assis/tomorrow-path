@@ -125,19 +125,19 @@ async def create_preview(
                 profile_id=profile_id,
                 cutoff_on=cutoff_on,
             )
-        batch_id = created.batch_id
-        if created.reused and not batches.needs_parse(con, batch_id):
-            row = fetch_one(con, "SELECT job_id FROM import_batch WHERE id = ?", batch_id)
-            job_id = None if row is None else row["job_id"]
-            return PreviewAccepted(batch_id=batch_id, job_id=job_id, reused=True)
+            batch_id = created.batch_id
+            if created.reused and not batches.needs_parse(con, batch_id):
+                row = fetch_one(con, "SELECT job_id FROM import_batch WHERE id = ?", batch_id)
+                assert row is not None
+                return PreviewAccepted(batch_id=batch_id, job_id=row["job_id"], reused=True)
 
-        def work(run: JobRun) -> int:
-            run.stage("leitura")
-            return batches.parse_batch(run.path, batch_id)
+    def work(run: JobRun) -> int:
+        run.stage("leitura")
+        return batches.parse_batch(run.path, batch_id)
 
-        job_id = request.app.state.jobs.submit("import_parse", str(batch_id), work)
-        with write_tx(con):
-            batches.set_job(con, batch_id, job_id)
+    job_id = request.app.state.jobs.submit(
+        "import_parse", str(batch_id), work, bind=lambda db, job: batches.set_job(db, batch_id, job)
+    )
     # Lote reaproveitado cuja leitura parou no meio: mesmo lote, leitura de novo.
     return PreviewAccepted(batch_id=batch_id, job_id=job_id, reused=created.reused)
 

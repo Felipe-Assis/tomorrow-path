@@ -556,8 +556,30 @@ def test_discard_preview_removes_rows_and_upload(path):
         assert con.execute("SELECT COUNT(*) FROM import_batch").fetchone()[0] == 0
         assert con.execute("SELECT COUNT(*) FROM import_row").fetchone()[0] == 0
         assert con.execute("SELECT COUNT(*) FROM import_upload").fetchone()[0] == 0
-    # O mesmo arquivo pode entrar de novo.
-    preview(path, OUTUBRO)
+    # Sem job e em outra conexão, o mesmo arquivo também precisa de identidade nova.
+    assert preview(path, OUTUBRO) > batch_id
+
+
+@pytest.mark.parametrize("late_error", [False, True])
+def test_late_reader_preserves_decision_on_already_completed_retry(path, monkeypatch, late_error):
+    reader = READERS[OFX]
+
+    def delayed(content):
+        # Uma segunda conexão retomou a leitura e o usuário já revisou uma linha.
+        monkeypatch.setitem(READERS, OFX, reader)
+        batch_id = preview(path, content)
+        with closing(get_conn(path)) as con, write_tx(con):
+            batches.decide_row(con, batch_id, 1, decision="distinta", expected_revision=1)
+        if late_error:
+            raise ReaderError("corrompido")
+        return reader(content)
+
+    monkeypatch.setitem(READERS, OFX, delayed)
+    batch_id = preview(path, PADARIA)
+    with closing(get_conn(path)) as con:
+        batch = batches.get_batch(con, batch_id)
+    assert (batch.state, batch.revision) == ("preview", 2)
+    assert rows(path, batch_id)[0]["decided_by"] == "usuario"
 
 
 def test_discard_is_only_for_previews(path):

@@ -6,7 +6,7 @@ import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 // Falha HTTP vira console.error no navegador; os casos de 409 e 422 esperados ficam fora do guard.
-import { test as plain, type Page, type TestInfo } from "@playwright/test";
+import { test as plain, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const headers = { "X-TomorrowPath": "1" };
@@ -32,10 +32,25 @@ async function created(page: Page, url: string, data: unknown): Promise<{ id: nu
   return response.json();
 }
 
-async function discardPreview(page: Page) {
+async function openPreview(page: Page, button: Locator, filename: string): Promise<number> {
+  const accepted = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/imports/preview" && url.searchParams.get("filename") === filename
+      && response.request().method() === "POST";
+  });
+  await button.click();
+  const response = await accepted;
+  expect(response.status(), await response.text()).toBe(202);
+  const { batch_id: id } = await response.json();
+  expect(Number.isSafeInteger(id)).toBe(true);
+  return id;
+}
+
+async function discardPreview(page: Page, id: number) {
   // O histórico também oferece descartar: esta ação pertence à prévia aberta.
   const preview = page.locator('section[aria-labelledby="import-next"]');
-  const discarded = page.waitForResponse(response => /\/api\/imports\/\d+\/preview$/.test(response.url()) && response.request().method() === "DELETE");
+  const discarded = page.waitForResponse(response => new URL(response.url()).pathname === `/api/imports/${id}/preview`
+    && response.request().method() === "DELETE");
   await preview.getByRole("button", { name: "Descartar prévia", exact: true }).click();
   expect((await discarded).status()).toBe(204);
   await expect(preview).toHaveCount(0);
@@ -131,14 +146,19 @@ test("CSV sem perfil: mapear, salvar, prévia, confirmar, desfazer e reconhecer 
     await mapping.getByLabel("Nome do perfil").fill(`Banco sintético ${tag}`);
     await noHorizontalScroll(page);
     await page.screenshot({ path: info.outputPath("mapeamento.png"), fullPage: true });
-    await mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }).click();
+    const batchId = await openPreview(page, mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }), file);
 
     await expect(h1).toHaveText("3 lançamentos lidos.");
     await expect(page.locator(".headline__sub")).toHaveText(nb(`Conta planilha ${tag} · ${file} · total lido R$ 2.841,50`));
     await expect(page.getByRole("radio", { name: /Extrato do mês/ })).toBeChecked();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await noHorizontalScroll(page);
+    const committed = page.waitForResponse(response => new URL(response.url()).pathname === `/api/imports/${batchId}/commit`
+      && response.request().method() === "POST");
     await page.getByRole("button", { name: "Importar 3 lançamentos" }).click();
+    const commitResponse = await committed;
+    expect(commitResponse.status(), await commitResponse.text()).toBe(200);
+    expect(await commitResponse.json()).toMatchObject({ id: batchId, state: "committed", created_count: 3 });
     await expect(h1).toHaveText(`3 lançamentos importados em ${name}.`);
 
     const batch = page.locator(".import-batches li").filter({ hasText: file });
@@ -154,13 +174,16 @@ test("CSV sem perfil: mapear, salvar, prévia, confirmar, desfazer e reconhecer 
     await expect(h1).toHaveText(`Planilha reconhecida como “Banco sintético ${tag}”.`);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.screenshot({ path: info.outputPath("reconhecida.png"), fullPage: true });
-    await page.getByRole("button", { name: "Ver a prévia" }).click();
+    const reopenedId = await openPreview(page, page.getByRole("button", { name: "Ver a prévia" }), file);
+    expect(reopenedId).not.toBe(batchId);
     await expect(h1).toHaveText("3 lançamentos lidos.");
 
     // Nada do arquivo fica guardado no navegador.
     const saved = await stored(page);
     for (const text of [`Mercado sintético ${tag}`, `Histórico ${tag}`, "120,50", "3.000,00"]) expect(saved).not.toContain(text);
-    await discardPreview(page);
+    await discardPreview(page, reopenedId);
+    await expect(page.getByRole("status").filter({ hasText: "Prévia descartada." })).toHaveText("Prévia descartada. Nenhum lançamento foi importado.");
+    expect((await page.request.get(`/api/imports/${reopenedId}`)).status()).toBe(404);
     await expect(h1).toHaveText(`Extratos e faturas de ${name} entram por aqui.`);
   });
 });
@@ -183,7 +206,8 @@ test("XLSX com débito e crédito vira saída e entrada", async ({ page }, info)
   test.setTimeout(90_000);
   await exclusive(async () => {
     const tag = tagOf(info);
-    const mapping = await uploadSheet(page, tag, `debito-credito-${tag}.xlsx`, tabular("debit_credit"));
+    const file = `debito-credito-${tag}.xlsx`;
+    const mapping = await uploadSheet(page, tag, file, tabular("debit_credit"));
     await expect(mapping.getByRole("radio", { name: "Débito e crédito em colunas separadas" })).toBeChecked();
     await expect(mapping.getByLabel("Débito (saídas)")).toHaveValue("Débito");
     await expect(mapping.getByLabel("Crédito (entradas)")).toHaveValue("Crédito");
@@ -191,12 +215,12 @@ test("XLSX com débito e crédito vira saída e entrada", async ({ page }, info)
     await expect(result).toContainText(nb("−R$ 109,15"));
     await expect(result).toContainText(nb("+R$ 45,99"));
     await mapping.getByLabel("Nome do perfil").fill(`Débito e crédito ${tag}`);
-    await mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }).click();
+    const id = await openPreview(page, mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }), file);
     await expect(page.locator("h1")).toHaveText("2 lançamentos lidos.");
     const read = page.locator(".import-read");
     await expect(read).toContainText(nb("−R$ 109,15"));
     await expect(read).toContainText(nb("+R$ 45,99"));
-    await discardPreview(page);
+    await discardPreview(page, id);
     await expect(page.locator("h1")).toHaveText("Extratos e faturas de outubro entram por aqui.");
   });
 });
@@ -205,17 +229,18 @@ test("fatura com sinal invertido mostra as compras como saídas", async ({ page 
   test.setTimeout(90_000);
   await exclusive(async () => {
     const tag = tagOf(info);
-    const mapping = await uploadSheet(page, tag, `fatura-${tag}.xlsx`, tabular("card"));
+    const file = `fatura-${tag}.xlsx`;
+    const mapping = await uploadSheet(page, tag, file, tabular("card"));
     await expect(mapping.getByText(nb("Esta linha vira entrada de R$ 109,15: Compra parcelada sintética, 20/10/2026."))).toBeVisible();
     await mapping.getByRole("radio", { name: "Positivo é saída, comum em fatura de cartão" }).check();
     await expect(mapping.getByText(nb("Esta linha vira saída de R$ 109,15: Compra parcelada sintética, 20/10/2026."))).toBeVisible();
     await mapping.getByLabel("Nome do perfil").fill(`Fatura invertida ${tag}`);
-    await mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }).click();
+    const id = await openPreview(page, mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }), file);
     await expect(page.locator("h1")).toHaveText("2 lançamentos lidos.");
     const read = page.locator(".import-read");
     await expect(read.getByRole("listitem").filter({ hasText: "Compra parcelada sintética" })).toContainText(nb("−R$ 109,15"));
     await expect(read.getByRole("listitem").filter({ hasText: "Estorno sintético" })).toContainText(nb("+R$ 45,99"));
-    await discardPreview(page);
+    await discardPreview(page, id);
   });
 });
 
@@ -327,6 +352,7 @@ plain("histórico: repetir a correspondência depois de uma falha não cria a ca
   await exclusive(async () => {
     const tag = tagOf(info);
     const year = info.project.name === "celular" ? "2020" : "2021";
+    const file = `repetir-${tag}.csv`;
     const account = await created(page, "/api/money/accounts", { name: `Repetir ${tag}`, kind: "corrente", opening_date: `${year}-01-01` });
     const csv = Buffer.from([
       `Data;Descrição;Valor;Grupo ${tag}`,
@@ -336,7 +362,7 @@ plain("histórico: repetir a correspondência depois de uma falha não cria a ca
     await page.goto(`/mes/${year}-02/importacao`);
     const form = page.locator("form.bank-import");
     await form.getByLabel("Conta", { exact: true }).selectOption(String(account.id));
-    await form.getByLabel("Arquivo do banco").setInputFiles({ name: `repetir-${tag}.csv`, mimeType: "text/csv", buffer: csv });
+    await form.getByLabel("Arquivo do banco").setInputFiles({ name: file, mimeType: "text/csv", buffer: csv });
     await form.getByRole("button", { name: "Ver a prévia" }).click();
     const mapping = page.getByRole("region", { name: "Como ler esta planilha" });
     await mapping.getByLabel("Categoria", { exact: true }).selectOption(`Grupo ${tag}`);
@@ -354,11 +380,11 @@ plain("histórico: repetir a correspondência depois de uma falha não cria a ca
     });
     await history.getByRole("button", { name: "Salvar correspondência e refazer a prévia" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "O perfil mudou desde a última leitura." }).first()).toBeVisible();
-    await history.getByRole("button", { name: "Salvar correspondência e refazer a prévia" }).click();
+    const id = await openPreview(page, history.getByRole("button", { name: "Salvar correspondência e refazer a prévia" }), file);
     await expect(page.getByRole("status").filter({ hasText: "Prévia refeita" })).toHaveText("Prévia refeita com a correspondência das categorias.");
     const categories = (await (await page.request.get("/api/money/categories")).json()) as { name: string }[];
     expect(categories.filter((item) => item.name.toLowerCase().includes(`padaria ${tag}`.toLowerCase()))).toHaveLength(1);
-    await discardPreview(page);
+    await discardPreview(page, id);
   });
 });
 
@@ -418,6 +444,7 @@ test("editar o perfil reconhecido lê como a amostra da tela, na linha do cabeç
   test.setTimeout(90_000);
   await exclusive(async () => {
     const tag = tagOf(info);
+    const file = `perfil-${tag}.csv`;
     const h1 = page.locator("h1");
     // A primeira linha engana a detecção: o cabeçalho de verdade está na linha 3.
     const csv = Buffer.from([
@@ -427,7 +454,7 @@ test("editar o perfil reconhecido lê como a amostra da tela, na linha do cabeç
       `05/10/2026;Farmácia sintética ${tag};-38,00`,
       `06/10/2026;Padaria sintética ${tag};-12,00`,
     ].join("\r\n"), "utf8");
-    const inspected = await (await page.request.post(`/api/imports/inspect?filename=perfil-${tag}.csv&header_row=2`, { headers: { ...headers, "Content-Type": "application/octet-stream" }, data: csv })).json();
+    const inspected = await (await page.request.post(`/api/imports/inspect?filename=${file}&header_row=2`, { headers: { ...headers, "Content-Type": "application/octet-stream" }, data: csv })).json();
     // Perfil salvo de um arquivo antigo em CP1252.
     const saved = { version: 1, file: { kind: "csv", encoding: "cp1252", delimiter: ";", sheet: null, header_row: 2 },
       columns: { date: "Data", description: [`Descricao ${tag}`], amount: "Valor", debit: null, credit: null, installment: null, category: null, original_amount: null, original_currency: null },
@@ -437,7 +464,7 @@ test("editar o perfil reconhecido lê como a amostra da tela, na linha do cabeç
     await page.goto("/mes/2026-10/importacao");
     const form = page.locator("form.bank-import");
     await form.getByLabel("Conta", { exact: true }).selectOption(String(account.id));
-    await form.getByLabel("Arquivo do banco").setInputFiles({ name: `perfil-${tag}.csv`, mimeType: "text/csv", buffer: csv });
+    await form.getByLabel("Arquivo do banco").setInputFiles({ name: file, mimeType: "text/csv", buffer: csv });
     await form.getByRole("button", { name: "Ver a prévia" }).click();
     await expect(h1).toHaveText(`Planilha reconhecida como “Perfil antigo ${tag}”.`);
     await page.getByRole("button", { name: "Editar o perfil" }).click();
@@ -446,10 +473,10 @@ test("editar o perfil reconhecido lê como a amostra da tela, na linha do cabeç
     await expect(mapping.getByText(`Cabeçalho lido na linha 3: Data, Descricao ${tag}, Valor.`)).toBeVisible();
     await expect(mapping.getByLabel("Data", { exact: true })).toHaveValue("Data");
     await expect(mapping.getByRole("complementary")).toContainText(`Farmácia sintética ${tag}`);
-    await mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }).click();
+    const id = await openPreview(page, mapping.getByRole("button", { name: "Salvar perfil e ver a prévia" }), file);
     await expect(h1).toHaveText("2 lançamentos lidos.");
     await expect(page.locator(".import-read")).toContainText(`Farmácia sintética ${tag}`);
-    await discardPreview(page);
+    await discardPreview(page, id);
   });
 });
 

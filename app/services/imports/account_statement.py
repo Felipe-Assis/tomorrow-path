@@ -345,13 +345,13 @@ def undo_first(con: sqlite3.Connection, batch: sqlite3.Row) -> sqlite3.Row | Non
         for row in con.execute(
             "SELECT b.*, r.transaction_id FROM import_row r JOIN import_batch b ON b.id=r.batch_id"
             " WHERE b.state='committed' AND b.id<>? AND r.transaction_id IN (?, ?)"
-            " ORDER BY b.committed_at, b.id",
+            " ORDER BY b.committed_at, abs(b.id)",
             (batch["id"], *pair),
         ):
             listed[row["id"]].add(row["transaction_id"])
             batches[row["id"]] = row
-        age = (batch["committed_at"], batch["id"])
-        newer = [id for id, row in batches.items() if (row["committed_at"], id) > age]
+        age = (batch["committed_at"], abs(batch["id"]))
+        newer = [id for id, row in batches.items() if (row["committed_at"], abs(id)) > age]
         # O lado que já existia volta ao que era; só o que esta importação criou pode ficar.
         created = {side for side in pair if "kind" not in mine[side]}
         if len(created) == 2 and (
@@ -361,7 +361,7 @@ def undo_first(con: sqlite3.Connection, batch: sqlite3.Row) -> sqlite3.Row | Non
             # Outro arquivo com os dois lados segue segurando o par.
             continue
         found |= {id: batches[id] for id in newer if listed[id] & created}
-    return max(found.values(), key=lambda row: (row["committed_at"], row["id"]), default=None)
+    return max(found.values(), key=lambda row: (row["committed_at"], abs(row["id"])), default=None)
 
 
 def release_pairs(con: sqlite3.Connection, transaction_ids: list[int]) -> None:

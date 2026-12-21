@@ -351,6 +351,14 @@ def test_ofx_preview_and_state(mobile_client, local_client):
     assert preview.json()["rows"]
 
 
+def test_mobile_accepts_migrated_batch_id_only_for_preview_read(mobile_client):
+    path = "/api/imports/-1"
+    assert mobile_client.get(path, headers=MOBILE).status_code == 404
+    assert mobile_client.post(f"{path}/commit", headers=WRITE).status_code == 403
+    assert mobile_client.delete(f"{path}/preview", headers=WRITE).status_code == 403
+    assert mobile_client.get("/api/imports/-0", headers=MOBILE).status_code == 403
+
+
 def test_mobile_checks_existing_habit(mobile_client, local_client):
     from datetime import datetime
     from zoneinfo import ZoneInfo

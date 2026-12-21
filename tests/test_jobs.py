@@ -76,6 +76,40 @@ def test_restart_marks_unfinished_jobs_and_failure_is_safe(tmp_path, caplog):
         queue.stop()
 
 
+@pytest.mark.parametrize("late", ["success", "failure", "cancel"])
+def test_deleted_job_cannot_finish_or_cancel_another_batch(tmp_path, late):
+    path = tmp_path / "jobs.db"
+    init_db(path)
+    queue = queue_class()(path)
+    started, release = threading.Event(), threading.Event()
+
+    def slow(job):
+        started.set()
+        assert release.wait(10)
+        if late == "failure":
+            raise ValueError
+        return 1
+
+    queue.start()
+    try:
+        old = queue.submit("import_parse", "1", slow)
+        assert started.wait(10)
+        with closing(get_conn(path)) as con, con:
+            con.execute("DELETE FROM job WHERE id=?", (old,))
+        new = queue.submit("import_parse", "2", lambda job: 2)
+        if late == "cancel":
+            queue.cancel(old)
+        release.set()
+        queue.join()
+        with closing(get_conn(path)) as con:
+            row = con.execute("SELECT status, result_id FROM job WHERE id=?", (new,)).fetchone()
+            assert tuple(row) == ("succeeded", 2)
+        assert new > old
+    finally:
+        release.set()
+        queue.stop()
+
+
 @pytest.mark.parametrize("failure", ["running", "succeeded", "failed", "invalid_result"])
 def test_database_error_does_not_stop_worker(tmp_path, failure, caplog, monkeypatch):
     cls = queue_class()

@@ -536,7 +536,7 @@ def _entries(con: sqlite3.Connection) -> list[Entry]:
         "SELECT r.transaction_id, r.batch_id FROM import_row r"
         " JOIN import_batch b ON b.id = r.batch_id"
         " WHERE b.state = 'committed' AND r.transaction_id IS NOT NULL"
-        " ORDER BY r.effect = 'criar' DESC, r.batch_id"
+        " ORDER BY r.effect = 'criar' DESC, abs(r.batch_id)"
     ):
         batches[row["transaction_id"]].append(f"lote:{row['batch_id']}")
     # Quem ficou responde pelo anulado: herda as importações e o identificador do banco.
