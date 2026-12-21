@@ -8,7 +8,7 @@ import ActionLink from "../../components/ActionLink";
 import { useGoals, usePaces } from "../Metas/api";
 import { GoalIcon } from "../Metas/icons";
 import { amountText, status } from "../Metas/model";
-import { catalog, getPreferences, isOnPc, useRoomDoors } from "../Salas/atalhos";
+import { catalog, getPreferences, isOnPc, summaryShortcut, useRoomDoors } from "../Salas/atalhos";
 import { roomSummaryQuery, useConfirmedReader } from "../Salas/summaryQuery";
 import Glyph from "./Glyph";
 import { goalMarks, roomCard } from "./model";
@@ -27,10 +27,11 @@ export function PinnedRooms() {
   return (
     <section className="support__block" aria-labelledby="h-salas-fixadas">
       <h2 id="h-salas-fixadas">Salas fixadas</h2>
-      <ul className="hoje-rooms">
+      <ul className="hoje-rooms hoje-rooms--pinned">
         {chosen.map(id => {
           const [name] = catalog[id];
           const door = doors.isError ? undefined : doors.data?.find(entry => entry.room === id);
+          const summaryLink = summaryShortcut(id);
           return (
             <li key={id}>
               {door?.state === "open" ? (
@@ -53,6 +54,9 @@ export function PinnedRooms() {
                   </span>
                 </Link>
               )}
+              {summaryLink && <Link className="hoje-media__summary" to={summaryLink}>
+                Consultar resumo com código<span className="visually-hidden"> do {name}</span>
+              </Link>}
             </li>
           );
         })}

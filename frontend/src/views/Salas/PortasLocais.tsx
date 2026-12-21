@@ -4,18 +4,45 @@ import { Link, useLocation } from "react-router-dom";
 import Button from "../../components/Button";
 import { GoalIcon } from "../Metas/icons";
 import ResumoLocal from "./ResumoLocal";
-import { catalog, getPreferences, initial, keys, storageKey, type Preferences, type RoomDoor } from "./atalhos";
+import { catalog, getPreferences, initial, keys, shortcutRoom, storageKey, type Preferences, type RoomDoor, type SummaryRoom } from "./atalhos";
 import { moment } from "./model";
 import { useResumoLocal } from "./resumo";
 
-export default function PortasLocais({ doors, loading, failed, refresh }: {
+type Props = {
   doors?: RoomDoor[]; loading: boolean; failed: boolean; refresh: () => void;
-}) {
+};
+
+export default function PortasLocais(props: Props) {
+  const { hash, key } = useLocation();
+  const room = shortcutRoom(hash);
+  const [entry, setEntry] = useState({ key, id: 0, room });
   const [prefs, setPrefs] = useState(getPreferences);
   const [notice, setNotice] = useState("");
-  const [readingOpen, setReadingOpen] = useState(false);
+  if (entry.key !== key) {
+    // Chegar por outro atalho começa uma leitura vazia. O link do resultado só move o foco.
+    const leftShortcut = entry.room && hash !== `#resumo-${entry.room}`;
+    setEntry(room || leftShortcut ? { key, id: entry.id + 1, room } : { ...entry, key });
+  }
+
+  function save(next: Preferences) {
+    setPrefs(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      setNotice("");
+    } catch {
+      setNotice("As mudanças valem enquanto esta tela estiver aberta.");
+    }
+  }
+
+  return <LocalDoors key={entry.id} {...props} room={entry.room} prefs={prefs} notice={notice} save={save} />;
+}
+
+function LocalDoors({ doors, loading, failed, refresh, room, prefs, notice, save }: Props & {
+  room?: SummaryRoom; prefs: Preferences; notice: string; save: (next: Preferences) => void;
+}) {
   const { search } = useLocation();
-  const reading = useResumoLocal();
+  const [readingOpen, setReadingOpen] = useState(!!room);
+  const reading = useResumoLocal(room);
   const { summary } = reading;
   const [closedAt, setClosedAt] = useState<Partial<Record<string, number>>>({});
   // Uma sala pode fechar e reabrir antes mesmo de chegar o primeiro resumo.
@@ -41,16 +68,6 @@ export default function PortasLocais({ doors, loading, failed, refresh }: {
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-
-  function save(next: Preferences) {
-    setPrefs(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      setNotice("");
-    } catch {
-      setNotice("As mudanças valem enquanto esta tela estiver aberta.");
-    }
-  }
 
   function move(from: number, delta: number, button: HTMLButtonElement) {
     const order = [...prefs.order];
@@ -113,7 +130,7 @@ export default function PortasLocais({ doors, loading, failed, refresh }: {
       })}
     </div>
     {prefs.hidden.length === keys.length && <p>Todos os atalhos estão ocultos. Escolha quais mostrar em Personalizar atalhos.</p>}
-    <ResumoLocal reading={reading} previous={previous} open={readingOpen} onToggle={setReadingOpen} />
+    <ResumoLocal reading={reading} room={room} previous={previous} open={readingOpen} onToggle={setReadingOpen} />
     <details className="local-fold">
       <summary>Personalizar atalhos</summary>
       <div className="local-fold__body">

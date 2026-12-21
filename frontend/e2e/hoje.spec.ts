@@ -97,13 +97,16 @@ test("Hoje mostra só os atalhos fixados e consulta as portas sob demanda", asyn
   await page.goto("/hoje");
   await expect(shortcuts.getByRole("link").first()).toHaveAttribute("href", "http://127.0.0.1:8796/");
   await expect(shortcuts.getByRole("link").first()).toContainText("Abrir");
-  await expect(shortcuts.getByRole("link", { name: /Watch Room/ })).toHaveAttribute("href", "/salas#sala-watch");
-  await expect(shortcuts.getByRole("link", { name: /Watch Room/ })).toContainText("Fechada");
-  await expect(shortcuts.getByRole("link")).toHaveCount(2);
+  const watchDoor = shortcuts.getByRole("link", { name: /^Watch Room/ });
+  await expect(watchDoor).toHaveAttribute("href", "/salas#sala-watch");
+  await expect(watchDoor).toContainText("Fechada");
+  await expect(shortcuts.getByRole("link", { name: "Consultar resumo com código do Watch Room" })).toHaveAttribute("href", "/salas#consultar-resumo-watch");
+  await expect(shortcuts.getByRole("link", { name: /Consultar resumo com código do Finance Room/ })).toHaveCount(0);
+  await expect(shortcuts.getByRole("link")).toHaveCount(3);
   await expect(shortcuts).not.toContainText("R$");
   await audit(page, "salas-fixadas", info.project.name === "celular");
   // O atalho da sala fechada chega no cartão dela, com o foco no nome.
-  await shortcuts.getByRole("link", { name: /Watch Room/ }).click();
+  await watchDoor.click();
   await expect(page.getByRole("heading", { level: 3, name: "Watch Room" })).toBeFocused();
   await expect(page.getByRole("article", { name: "Watch Room" })).toBeInViewport({ ratio: 1 });
 
@@ -113,6 +116,139 @@ test("Hoje mostra só os atalhos fixados e consulta as portas sob demanda", asyn
   await page.getByRole("checkbox", { name: "Mostrar Watch Room" }).uncheck();
   await page.goto("/hoje");
   await expect(shortcuts).toHaveCount(0);
+});
+
+test("atalho para consultar resumo abre um formulário vazio e exige leitura autorizada", async ({ page }, info) => {
+  await mockDay(page, APPENDIX, "08:40");
+  await mockRooms(page, summary("reading", "closed", null), summary("gaming", "closed", null));
+  const code = "watch:2026:sessao-teste";
+  const created = "2026-10-24T11:39:00Z";
+  const calls: object[] = [];
+  let state = "ok";
+  await page.context().route("**/api/rooms/local/read", route => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: state === "ok" ? { status: state, summary: {
+      room: "watch", generated_at: created, timezone: "America/Sao_Paulo", now_total: 0,
+      year: { year: 2026, measures: [
+        { key: "films", value: 0, unit: "count", quality: "measured" },
+        { key: "measured_minutes", value: null, unit: "minutes", quality: "unknown" },
+      ] },
+    } } : { status: state } });
+  });
+  await page.route("**/api/rooms", route => route.fulfill({ json: [
+    { room: "watch", url: "http://127.0.0.1:8791/", state: "closed", checked_at: "2026-10-24T11:35:00Z" },
+    { room: "social", url: "http://127.0.0.1:8795/", state: "open", checked_at: "2026-10-24T11:35:00Z" },
+  ] }));
+  const storage = "tomorrowpath:outros-atalhos:1";
+  await page.goto("/salas");
+  await page.getByText("Personalizar atalhos", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Fixar Watch Room em Hoje" }).check();
+  await page.getByRole("checkbox", { name: "Fixar Social Room em Hoje" }).check();
+  const prefs = await page.evaluate(key => localStorage.getItem(key), storage);
+  await page.goto("/hoje");
+
+  const shortcuts = page.getByRole("region", { name: "Salas fixadas" });
+  const watch = shortcuts.getByRole("link", { name: "Consultar resumo com código do Watch Room" });
+  if (info.project.name === "celular") await watch.tap();
+  else {
+    await shortcuts.getByRole("link", { name: /^Watch Room/ }).focus();
+    await page.keyboard.press("Tab");
+    await expect(watch).toBeFocused();
+    await page.keyboard.press("Enter");
+  }
+  const field = page.getByLabel("Código do resumo");
+  const read = page.getByRole("button", { name: "Consultar resumo" });
+  const result = page.getByRole("region", { name: "Watch Room · 2026" });
+  await expect(page).toHaveURL(/\/salas#consultar-resumo-watch$/);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(result).toHaveCount(0);
+  expect(calls).toEqual([]);
+  expect(page.context().pages()).toHaveLength(1);
+
+  await field.fill(code);
+  await read.click();
+  await expect(result.locator("time")).toHaveAttribute("datetime", created);
+  await expect(result.getByRole("definition")).toHaveText(["0", "Sem informação", "0"]);
+  expect(calls).toEqual([{ code }]);
+  const persisted = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state]));
+  expect(persisted).not.toContain(code);
+  expect(persisted).not.toContain(created);
+  expect(await page.evaluate(key => localStorage.getItem(key), storage)).toBe(prefs);
+
+  await page.evaluate(key => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key) throw new DOMException("Gravação bloqueada no teste", "QuotaExceededError");
+      setItem.call(this, name, value);
+    };
+  }, storage);
+  await page.getByText("Personalizar atalhos", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Mostrar Content Room" }).uncheck();
+  await expect(page.getByText("As mudanças valem enquanto esta tela estiver aberta.")).toBeVisible();
+  const content = page.getByRole("article", { name: "Content Room" });
+  await expect(content).toHaveCount(0);
+
+  // Voltar ao formulário descarta a leitura e conserva a preferência em memória.
+  await page.getByRole("link", { name: "Ver resumo de 2026 do Watch Room" }).click();
+  await expect(result.getByRole("heading")).toBeFocused();
+  await page.goBack();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(result).toHaveCount(0);
+  await expect(content).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+
+  await field.fill(code);
+  await read.click();
+  await expect(result).toBeVisible();
+  state = "revoked";
+  await read.click();
+  await expect(page.getByText(/A sala não autorizou esta leitura/)).toBeVisible();
+  await expect(field).toHaveValue("");
+  await expect(result).toHaveCount(0);
+
+  await page.goBack();
+  await shortcuts.getByRole("link", { name: "Consultar resumo com código do Social Room" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await field.fill(code);
+  await read.click();
+  await expect(page.getByText("Use o código do Social Room.")).toBeVisible();
+  expect(calls).toEqual([{ code }, { code }, { code }]);
+  await page.reload();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(result).toHaveCount(0);
+  expect(calls).toHaveLength(3);
+
+  const watchForm = "/salas#consultar-resumo-watch";
+  await page.goto(watchForm);
+  state = "ok";
+  await field.fill(code);
+  await read.click();
+  await expect(result).toBeVisible();
+  const context = page.context();
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.goto(watchForm);
+  const newField = reopened.getByLabel("Código do resumo");
+  const newRead = reopened.getByRole("button", { name: "Consultar resumo" });
+  const newResult = reopened.getByRole("region", { name: "Watch Room · 2026" });
+  await expect(newField).toBeFocused();
+  await expect(newField).toHaveValue("");
+  await expect(newResult).toHaveCount(0);
+  expect(calls).toHaveLength(4);
+
+  await newField.fill(code);
+  await newRead.click();
+  await expect(newResult).toBeVisible();
+  state = "mismatch";
+  await newRead.click();
+  await expect(reopened.getByText(/A sala respondeu para outra origem/)).toBeVisible();
+  await expect(newField).toHaveValue("");
+  await expect(newResult).toHaveCount(0);
+  expect(calls).toHaveLength(6);
 });
 
 test("sair da volta sem decidir preserva as tarefas", async ({ page }) => {

@@ -813,6 +813,7 @@ Você pode usar o TomorrowPath sozinho. Cada sala também abre sozinha e guarda 
 1. No computador, abra **Salas → Outras salas → Personalizar atalhos**. Escolha quais atalhos mostrar entre Watch, Social, Content e Finance.
 2. Marque, por exemplo, **Fixar Watch Room em Hoje**. Use **Subir** e **Descer** para ordenar. Ocultar uma sala também a desafixa. As escolhas ficam neste navegador.
 3. Em **Hoje → Salas fixadas**, abra a sala. Se estiver fechada, inicie-a pelo menu Iniciar ou pela bandeja e use **Verificar outras salas** em **Salas**. Uma sala fechada pode já estar instalada.
+4. Se fixou Watch, Social ou Content, use **Consultar resumo com código** para ir direto ao formulário da sala. Esse atalho deixa o código em branco e não inicia a sala. Para obter os dados, abra a sala de origem e siga as instruções abaixo.
 
 O atalho do Finance abre o aplicativo de demonstração. Continue usando **Dinheiro** no TomorrowPath para os seus lançamentos. Abrir o Finance não transfere contas nem saldos.
 

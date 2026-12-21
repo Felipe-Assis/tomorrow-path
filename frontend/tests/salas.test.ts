@@ -1,10 +1,29 @@
 // Tela Salas (WP 3.7, F-34 e F-35): manchete e números do ano a partir do resumo em cache.
 // Fontes: V§6 6.4 (Salas), draft salas.html, 04 §3.6 (estados), 03 §4.3 ("unknown nunca vira 0").
 import { expect, test } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import PortasLocais from "../src/views/Salas/PortasLocais";
+import { catalog, summaryShortcut } from "../src/views/Salas/atalhos";
 import { moment, roomsHeadline, yearNumbers, nowLine, type RoomView } from "../src/views/Salas/model";
 
 const reading: RoomView = { room: "reading", name: "Reading Room", open: true, current: true, now: "Grande Sertão: Veredas" };
 const gaming: RoomView = { room: "gaming", name: "Gaming Room", open: false, current: false, now: "Hollow Knight: Silksong" };
+
+test.each(["watch", "social", "content"] as const)("atalho de %s abre o formulário vazio da sala", (room) => {
+  const url = summaryShortcut(room);
+  expect(url).toBe(`/salas#consultar-resumo-${room}`);
+  const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [url!] },
+    createElement(PortasLocais, { loading: false, failed: false, refresh: () => {} })));
+  expect(html).toContain(`<details class="local-fold" open=""><summary>Conectar resumo do ${catalog[room][0]}</summary>`);
+  expect(html.match(/<input[^>]*id="codigo-resumo"[^>]*>/)?.[0]).toContain('value=""');
+  expect(html).not.toContain("Última consulta");
+});
+
+test("Finance Room não tem atalho para formulário de resumo", () => {
+  expect(summaryShortcut("finance")).toBeUndefined();
+});
 
 test("manchete diz o que está lendo e jogando, sem ponto e vírgula", () => {
   const open = { ...gaming, open: true, current: true };

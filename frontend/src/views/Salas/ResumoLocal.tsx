@@ -1,7 +1,7 @@
-import { useRef, type FormEvent } from "react";
+import { useEffect, useRef, type FormEvent } from "react";
 import Button from "../../components/Button";
 import { GoalIcon } from "../Metas/icons";
-import { catalog } from "./atalhos";
+import { catalog, type SummaryRoom } from "./atalhos";
 import { moment } from "./model";
 import type { useResumoLocal } from "./resumo";
 
@@ -11,11 +11,19 @@ const measures: Record<string, string> = {
   completed_returns: "Concluídos no ano", published_pieces: "Peças publicadas",
 };
 
-export default function ResumoLocal({ reading, previous, open, onToggle }: {
-  reading: ReturnType<typeof useResumoLocal>; previous: boolean; open: boolean; onToggle: (open: boolean) => void;
+export default function ResumoLocal({ reading, room, previous, open, onToggle }: {
+  reading: ReturnType<typeof useResumoLocal>; room?: SummaryRoom; previous: boolean; open: boolean; onToggle: (open: boolean) => void;
 }) {
   const { code, summary, notice, invalid, busy } = reading;
   const field = useRef<HTMLInputElement>(null);
+  const name = room && catalog[room][0];
+
+  useEffect(() => {
+    if (!room) return;
+    // O foco da troca de tela vai ao h1 antes de chegar ao formulário.
+    const frame = requestAnimationFrame(() => field.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [room]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,12 +37,12 @@ export default function ResumoLocal({ reading, previous, open, onToggle }: {
   }
 
   return <details className="local-fold" open={open} onToggle={event => onToggle(event.currentTarget.open)}>
-    <summary>Conectar resumo de outra sala</summary>
+    <summary>Conectar resumo {name ? `do ${name}` : "de outra sala"}</summary>
     <div className="local-fold__body">
-      <p>No Watch, Social ou Content, abra Conectar salas, libere o resumo e copie o código. A autorização termina quando a sala fecha ou quando você interrompe o acesso.</p>
+      <p>No {name ?? "Watch, Social ou Content"}, abra Conectar salas, libere o resumo e copie o código. A autorização termina quando a sala fecha ou quando você interrompe o acesso.</p>
       <form className="local-reading__form" onSubmit={submit}>
         <div className="field">
-          <label className="field__label" htmlFor="codigo-resumo">Código do resumo</label>
+          <label className="field__label" htmlFor="codigo-resumo">Código do resumo{name && <span className="visually-hidden"> do {name}</span>}</label>
           <input ref={field} id="codigo-resumo" className="field__control" type="text" value={code} maxLength={84}
             autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={invalid || undefined}
             aria-describedby={invalid ? "aviso-resumo validade-resumo" : "validade-resumo"}

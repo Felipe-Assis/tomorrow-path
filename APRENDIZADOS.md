@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Consulta de outra sala pelo Hoje | O mesmo remonte que retirava o código ao voltar também reabria salas ocultadas quando o navegador não conseguia persistir preferências. | Preserve as preferências no componente da tela e reinicie só o estado da leitura. A regressão em `frontend/e2e/hoje.spec.ts` simula o erro de armazenamento.
+
 2026-12-21 | Diagnóstico de OFX | Um campo XML de moeda vazio podia gerar apenas um aviso de arquivo incompleto. | Verifique a moeda do extrato e a de cada lançamento, preserve a informação da moeda original e mostre o motivo da recusa sem exibir o conteúdo do arquivo. [Leitor](tests/test_ofx.py) e [prévia e histórico](frontend/e2e/importar-ofx-falha.spec.ts).
 
 2026-12-21 | Prévia e destino de uma importação | Um perfil salvo podia contornar a escolha de moeda do arquivo. Corrigir o mapeamento depois de uma prévia recusada também podia criar outro perfil ou usar a revisão antiga. | Revalide moeda e tipo da conta ao criar e confirmar a prévia. Reaproveite o ID e a revisão retornados ao salvar o perfil, mesmo quando a leitura falhar. [Leitor e serviço](tests/test_import_currency.py) · [Retomada na tela](frontend/e2e/importar-moeda.spec.ts).

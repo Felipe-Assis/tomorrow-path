@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ApiError, postJson } from "../../api/client";
 import type { components } from "../../api/types";
+import { catalog, type SummaryRoom } from "./atalhos";
 
 type Result = components["schemas"]["LocalSummaryResult"];
 export type LocalSummary = NonNullable<Result["summary"]>;
@@ -20,7 +21,7 @@ function sortableInstant(value: string) {
   return utc + "." + fraction.padEnd(6, "0");
 }
 
-export function useResumoLocal() {
+export function useResumoLocal(room?: SummaryRoom) {
   const [code, setCode] = useState("");
   const [summary, setSummary] = useState<LocalSummary>();
   /** A tentativa mais recente não confirmou o resumo que continua na tela. */
@@ -51,6 +52,11 @@ export function useResumoLocal() {
     if (!/^(watch|social|content):(20[0-9]{2}|2100):[a-zA-Z0-9_-]{1,64}$/.test(selected)) {
       setInvalid(true);
       setNotice("Confira o código no painel Conectar salas.");
+      return;
+    }
+    if (room && !selected.startsWith(`${room}:`)) {
+      setInvalid(true);
+      setNotice(`Use o código do ${catalog[room][0]}.`);
       return;
     }
     const attempt = ++generation.current;

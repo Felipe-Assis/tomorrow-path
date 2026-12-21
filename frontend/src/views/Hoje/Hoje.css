@@ -813,6 +813,19 @@
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
+.hoje-rooms--pinned > li {
+  border-bottom: var(--line-width) solid var(--border);
+}
+.hoje-rooms--pinned .hoje-media {
+  border-bottom: 0;
+}
+.hoje-media__summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding-inline-start: calc(22px + var(--space-3));
+  font-size: var(--step--1);
+}
 .hoje-media--note {
   color: var(--fg-muted);
   font-size: var(--step--1);

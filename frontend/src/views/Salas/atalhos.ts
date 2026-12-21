@@ -9,6 +9,18 @@ export const catalog = {
   finance: ["Finance Room", "Contas, lançamentos e carteira"],
 } as const;
 type Id = keyof typeof catalog;
+const summaryRooms = ["watch", "social", "content"] as const;
+export type SummaryRoom = typeof summaryRooms[number];
+const summaryPrefix = "#consultar-resumo-";
+
+export function summaryShortcut(id: Id) {
+  if (summaryRooms.some(room => room === id)) return `/salas${summaryPrefix}${id}`;
+}
+
+export function shortcutRoom(hash: string) {
+  return summaryRooms.find(room => hash === `${summaryPrefix}${room}`);
+}
+
 export type RoomDoor = components["schemas"]["RoomDoorResponse"];
 export type Preferences = { order: Id[]; hidden: Id[]; pinned: Id[] };
 export const keys = Object.keys(catalog) as Id[];
