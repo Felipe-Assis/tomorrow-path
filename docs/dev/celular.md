@@ -99,6 +99,14 @@ No PC, o loopback é contexto seguro para testar; no celular é necessário o HT
   do celular não decide nada. O que o PC recusa aparece em "Não foi enviado", com o motivo.
 - O navegador guarda a fila, o último Hoje e o recibo das suas marcas. Os recibos locais de dias anteriores
   saem na próxima atualização com o PC conectado. Dinheiro não fica no celular.
+- **Escrever nas salas** abre uma pauta para o Content Room ou um retorno para o Social Room, com o contrato de
+  [room-capture-v1](../contracts/room-capture-v1.md). Os textos ficam em um banco separado no navegador
+  (`tomorrowpath-room-capture`). A tela só grava depois do aceite e só envia quando a pessoa escolhe **Enviar**.
+  O service worker guarda o código da tela na instalação para que ela abra sem conexão.
+  A chave `tp.mobile.room-writing-owner` do `localStorage` identifica a conta por um pseudônimo e a sessão por
+  uma versão. Quando o PC recusa a conta, as abas fecham o editor. Mesmo antes do primeiro aceite, a chave pode
+  guardar o aviso `closed`, sem conta nem texto. Os rascunhos de uma conta fechada permanecem no IndexedDB e
+  só voltam a aparecer quando o PC confirma essa conta. O prefixo `empty` indica o descarte local do último texto.
 
 ## Limites que já valem
 

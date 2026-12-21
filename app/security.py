@@ -11,6 +11,14 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.errors import error_response
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+CAPTURE_PATHS = frozenset(
+    {
+        "/api/mobile/room-capture",
+        "/api/room-capture/pair",
+        "/api/room-capture/status",
+        "/api/room-capture/forget",
+    }
+)
 logger = logging.getLogger(__name__)
 
 
@@ -34,6 +42,7 @@ def mobile_route(method: str, path: str) -> bool:
         return path in {
             "/api/time/tasks",
             "/api/mobile/sync",
+            "/api/mobile/room-capture",
             "/api/imports/preview",
             "/api/investments/imports/b3/preview",
             "/api/investments/imports/okx/preview",
@@ -142,12 +151,13 @@ class LocalOnlyMiddleware:
                     (b"referrer-policy", b"no-referrer"),
                     (b"content-security-policy", CSP.encode()),
                 ]
-                if via_serve:
+                if via_serve or scope["path"] in CAPTURE_PATHS:
                     message["headers"] = [
                         (key, value)
                         for key, value in message["headers"]
                         if key.lower() != b"cache-control"
                     ] + [(b"cache-control", b"no-store")]
+                if via_serve:
                     if (
                         scope["path"] == "/api/health"
                         and len(headers.getlist("host")) == 1

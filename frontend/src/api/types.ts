@@ -3346,6 +3346,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/room-capture/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pair Room Capture */
+        post: operations["pair_room_capture_api_room_capture_pair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/room-capture/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Room Capture Status */
+        post: operations["room_capture_status_api_room_capture_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/room-capture/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forget Room Capture */
+        post: operations["forget_room_capture_api_room_capture_forget_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile/room-capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mobile Room Capture */
+        post: operations["mobile_room_capture_api_mobile_room_capture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4281,6 +4349,218 @@ export interface components {
             planned_on?: string | null;
             /** Estimate Min */
             estimate_min?: number | null;
+        };
+        /** CaptureConflict */
+        CaptureConflict: {
+            /** Draft Id */
+            draft_id: string;
+            /** Request Id */
+            request_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "conflict";
+            /** Revision */
+            revision: number;
+            /** Fields */
+            fields: components["schemas"]["CaptureContentFields"] | components["schemas"]["CaptureSocialFields"];
+        };
+        /** CaptureContentFields */
+        CaptureContentFields: {
+            /** Title */
+            title: string;
+            /** Public Text */
+            public_text: string;
+        };
+        /** CaptureContentOperation */
+        CaptureContentOperation: {
+            /**
+             * Room
+             * @constant
+             */
+            room: "content";
+            /**
+             * Scope
+             * @constant
+             */
+            scope: "default";
+            /** Installation Id */
+            installation_id: string;
+            /** Owner Id */
+            owner_id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "save";
+            /** Draft Id */
+            draft_id: string;
+            /** Request Id */
+            request_id: string;
+            /** Base Revision */
+            base_revision: number | null;
+            fields: components["schemas"]["CaptureContentFields"];
+        };
+        /** CaptureDestination */
+        CaptureDestination: {
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "content" | "social";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "default" | "personal" | "work";
+            /** Installation Id */
+            installation_id: string;
+            /** Owner Id */
+            owner_id: string;
+        };
+        /** CaptureDestinations */
+        CaptureDestinations: {
+            /** Owner Id */
+            owner_id: string;
+            /** Items */
+            items: components["schemas"]["CaptureDestination"][];
+            /** Offline */
+            offline?: ("content" | "social")[];
+        };
+        /** CaptureForget */
+        CaptureForget: {
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "content" | "social";
+            /** Expected Version */
+            expected_version: string;
+        };
+        /** CaptureList */
+        CaptureList: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "destinations";
+        };
+        /** CapturePair */
+        CapturePair: {
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "content" | "social";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "default" | "personal" | "work";
+            /** Code */
+            code: string;
+        };
+        /** CaptureRoomRef */
+        CaptureRoomRef: {
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "content" | "social";
+        };
+        /** CaptureSaved */
+        CaptureSaved: {
+            /** Draft Id */
+            draft_id: string;
+            /** Request Id */
+            request_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "saved";
+            /** Revision */
+            revision: number;
+        };
+        /** CaptureSocialFields */
+        CaptureSocialFields: {
+            /** Person */
+            person: string;
+            /** Commitment */
+            commitment: string;
+            /** Due Date */
+            due_date: string;
+            /** Draft */
+            draft: string;
+        };
+        /** CaptureSocialOperation */
+        CaptureSocialOperation: {
+            /**
+             * Room
+             * @constant
+             */
+            room: "social";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "work";
+            /** Installation Id */
+            installation_id: string;
+            /** Owner Id */
+            owner_id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "save";
+            /** Draft Id */
+            draft_id: string;
+            /** Request Id */
+            request_id: string;
+            /** Base Revision */
+            base_revision: number | null;
+            fields: components["schemas"]["CaptureSocialFields"];
+        };
+        /** CaptureStatus */
+        CaptureStatus: {
+            /** Items */
+            items: components["schemas"]["CaptureStatusItem"][];
+        };
+        /** CaptureStatusItem */
+        CaptureStatusItem: {
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "content" | "social";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "default" | "personal" | "work";
+            /** Version */
+            version: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "linked" | "offline";
+        };
+        /** CaptureStatusRequest */
+        CaptureStatusRequest: Record<string, never>;
+        /** CaptureUnavailable */
+        CaptureUnavailable: {
+            /** Draft Id */
+            draft_id: string;
+            /** Request Id */
+            request_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "unavailable";
         };
         /** CardStatementIn */
         CardStatementIn: {
@@ -32233,6 +32513,426 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    pair_room_capture_api_room_capture_pair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapturePair"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureDestination"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    room_capture_status_api_room_capture_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    forget_room_capture_api_room_capture_forget_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureForget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureRoomRef"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mobile_room_capture_api_mobile_room_capture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureList"] | components["schemas"]["CaptureContentOperation"] | components["schemas"]["CaptureSocialOperation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureDestinations"] | (components["schemas"]["CaptureSaved"] | components["schemas"]["CaptureConflict"] | components["schemas"]["CaptureUnavailable"]);
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

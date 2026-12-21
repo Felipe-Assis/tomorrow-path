@@ -631,6 +631,7 @@ O que o celular faz:
 - **Enviar para o PC.** O celular aceita extrato OFX, fatura Inter em PDF, extrato DriveWealth em PDF,
   planilha da B3 e CSV da OKX. Confira a prévia e confirme a importação no PC. CSV e XLSX de banco
   que exigem mapeamento entram pelo PC em Mês › Importação.
+- **Escrever para as salas.** Opcional. Uma pauta para o Content Room ou um retorno para o Social Room.
 
 O que **não** fica no celular: dinheiro, lançamentos, ajustes e qualquer confirmação de importação.
 
@@ -645,6 +646,37 @@ PC foram mantidas." Um item que o PC recusa (hábito arquivado, data que ainda n
 com o motivo, e você o remove do celular.
 
 O celular guarda a fila, o último Hoje e o recibo que permite corrigir sua marca do dia.
+
+### Escrever para as salas
+
+1. No PC, abra o Content Room ou o Social Room. Em **Cópia de segurança → Conectar salas → Celular**, confira
+   o destino e copie o código. No TomorrowPath, escolha **Salas → Autorizar o celular no Content ou no Social**,
+   indique o mesmo destino, cole o código e clique em **Autorizar celular**.
+2. No celular, toque em **Escrever nas salas**, ao lado de **Anotar**, e escolha **Pauta** ou **Retorno**.
+3. Na primeira vez, o app pergunta se pode guardar neste celular. Quem abrir o app neste aparelho consegue ler
+   o que ficar guardado. Em celular emprestado ou dividido, escolha **Agora não**.
+4. Escreva e toque em **Guardar**. O texto fica só no celular. Ele vai para o PC quando você tocar em
+   **Enviar**. Somente as tarefas e os hábitos seguem automaticamente quando a conexão volta.
+5. Quando o cartão confirmar a chegada ao PC, procure pelo título em **Peças** no Content Room. Para o
+   retorno, selecione **Trabalho** ou **Pessoal** no Social Room e procure pela pessoa em **Hoje** ou
+   **Próximos**. A sala recebe um rascunho. A mensagem para a pessoa depende de você.
+
+Depois do aceite, você também escreve e guarda sem conexão. A autorização acaba quando o TomorrowPath ou a sala
+fecha no PC. Para enviar o texto guardado, autorize de novo.
+
+- **Sem confirmação.** O PC pode ter recebido ou não. **Enviar de novo** não cria outra ficha.
+- **Texto diferente.** O texto mudou no PC depois do último envio. Compare os dois e escolha qual fica.
+- **Não aceita correção.** A ficha pode ter sido apagada, encerrada ou mudada no PC. Seu texto continua no
+  celular e pode ser guardado como novo.
+- **Da ligação anterior.** A sala foi restaurada ou trocada no PC. O texto antigo só passa para a ligação nova quando
+  você toca em **Guardar como nova**. Um envio sem confirmação não passa, porque pode ter chegado: confira no PC,
+  copie o que quiser aproveitar e comece outro.
+- **Outra conta.** Se o PC recusar a conta ou passar a ser de outra pessoa, os textos somem da tela, mas continuam no
+  navegador, e voltam quando a conta voltar. Para apagar de vez, limpe os dados do site nas configurações do
+  navegador. Isso apaga também, de qualquer conta, os textos das salas, as tarefas e marcas de hábito ainda não
+  enviadas e o último Hoje. Depois, o app só abre de novo com o PC ligado.
+- Do retorno já recebido, o celular só corrige o rascunho. Pessoa, combinado e data mudam no PC.
+- **Excluir deste celular** apaga a cópia do celular, não a ficha do PC. Cada sala guarda um texto por vez.
 
 ## Horários: janela do dia, margem e sono
 

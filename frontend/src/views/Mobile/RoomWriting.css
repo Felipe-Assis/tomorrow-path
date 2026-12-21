@@ -1,0 +1,50 @@
+/* Escrita para as salas no /m. O desenho celular/PC diz onde o texto está; o resto é o kit. */
+.room-writing, .room-writing__list, .room-writing__sheet, .room-writing__form, .room-writing__steps, .room-writing__date { display: grid; gap: var(--space-3); min-width: 0; }
+.room-writing__list:focus, .room-writing__sheet h3:focus { outline: none; }
+.room-writing [role="status"]:empty { display: none; }
+.room-writing ul:not(.room-writing__rows), .room-writing ol { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-5); max-width: var(--measure); }
+.room-writing__rows { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.room-writing__row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
+  width: 100%; min-height: 64px; padding: var(--space-3); text-align: start; cursor: pointer;
+  color: var(--fg); background: var(--surface); font: inherit;
+  border: var(--line-width) solid var(--border-strong); border-radius: var(--radius);
+}
+.room-writing__row:hover { background: var(--surface-3); }
+.room-writing__row-text { display: grid; }
+.room-writing__row-text > span { font-size: var(--step--1); color: var(--fg-muted); }
+.room-writing__row-text > .room-writing__state--open { color: var(--fg); font-weight: var(--weight-semibold); }
+
+.room-writing__sheet { padding: var(--space-4); background: var(--surface); border-radius: var(--radius); }
+.room-writing__back { justify-self: start; margin-inline-start: calc(-1 * var(--space-3)); }
+.room-writing__back .icon { transform: scaleX(-1); }
+.room-writing__sheet h4 { margin: 0; font: var(--weight-semibold) var(--step-0)/var(--leading-tight) var(--font-sans); }
+.room-writing__message { padding: var(--space-3); background: var(--surface-2); border-inline-start: var(--line-strong) solid var(--border-strong); }
+.room-writing__alert { padding: var(--space-3); background: var(--surface-2); border-inline-start: var(--line-strong) solid var(--danger); }
+.room-writing__actions { display: grid; gap: var(--space-2); }
+.room-writing__remove { justify-self: start; margin-inline-start: calc(-1 * var(--space-3)); text-align: start; }
+.room-writing__ask { display: grid; gap: var(--space-3); padding: var(--space-3); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
+.room-writing__form textarea { resize: vertical; line-height: var(--leading-body); }
+.room-writing__form .field__control { min-height: 44px; padding: var(--space-2) var(--space-3); }
+.room-writing__fixed { white-space: pre-wrap; overflow-wrap: anywhere; }
+.room-writing__days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.room-writing__days .button { padding-inline: var(--space-1); }
+
+/* Lado a lado só quando cabe sem partir palavra; a 320 px empilha. */
+.room-writing__where { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: var(--space-2); margin: 0; }
+.room-writing__where > div { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3); border: var(--line-strong) solid var(--accent); border-radius: var(--radius); background: var(--accent-wash); }
+.room-writing__where > [data-state="none"] { border: var(--line-strong) dashed var(--border-strong); background: transparent; }
+.room-writing__where > [data-state="doubt"] { border-color: var(--status-attention); background: transparent; }
+.room-writing__where dt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); font-size: var(--step--1); }
+.room-writing__where dd { display: flex; align-items: start; gap: var(--space-1); margin: 0; font-weight: var(--weight-semibold); line-height: var(--leading-tight); }
+
+.room-writing__text { display: grid; gap: var(--space-2); margin: 0; }
+.room-writing__text dt { font-size: var(--step--1); color: var(--fg-muted); }
+.room-writing__text .room-writing__differs { color: var(--fg); font-weight: var(--weight-semibold); }
+.room-writing__text dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.room-writing__side { display: grid; gap: var(--space-3); padding: var(--space-3); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); }
+.room-writing__cleanup > summary { min-height: 44px; padding-block: var(--space-2); cursor: pointer; }
+.room-writing__cleanup > p { margin: 0 0 var(--space-2); max-width: var(--measure); }
+@media (min-width: 720px) {
+  .room-writing__actions { display: flex; flex-wrap: wrap; align-items: center; }
+}

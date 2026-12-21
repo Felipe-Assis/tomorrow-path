@@ -1,5 +1,9 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Primeiro aceite no celular | A outra aba podia continuar no editor se o PC recusasse a conta antes da primeira gravação. | Compartilhe o aviso de recusa mesmo sem uma conta gravada, confira a sessão ao concluir a operação local e teste a retomada antes de o aviso chegar. [Cenários com duas abas](frontend/e2e/escrita-salas.spec.ts).
+
+2026-12-21 | Ensaio de captura | Uma simulação de transporte desatualizada pode deixar uma rota opcional tentar se conectar à rede. | Monte o app de teste sem os roteadores externos e restrinja as conexões do processo aos destinos do ensaio. [Servidor do ensaio](scripts/room_capture_server.py).
+
 2026-12-21 | Resumo local em Salas | Sair e voltar antes que outra tela terminasse de carregar podia recuperar o resumo de uma visita anterior. | Invalide a visita no início da navegação e limpe o conteúdo em `pagehide` antes de o navegador congelar a página. Exercite o roteador com carregamento sob demanda e a ida e volta imediata em [Salas](frontend/e2e/salas.spec.ts) e [rotas](frontend/e2e/routes.spec.ts).
 
 2026-12-21 | Limite de espera da revisão | Somar 300 segundos ao instante 212,2 e depois subtrair o instante produziu uma espera superior a 300 segundos. | Desconte o tempo já gasto de um único orçamento de espera. A leitura e o encerramento do processo usam esse mesmo saldo. [Regressão com relógio controlado](tests/reviews/test_inbox.py).

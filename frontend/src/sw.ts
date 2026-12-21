@@ -33,6 +33,12 @@ worker.addEventListener("install", event => {
     }
     for (const path of paths) {
       const response = await storeStatic(cache, path);
+      if (path.startsWith("/assets/") && path.endsWith(".js")) {
+        // A escrita para as salas carrega à parte e precisa abrir sem o PC, mesmo depois de uma atualização.
+        const parts = (await response.text()).matchAll(/\bRoomWriting-[A-Za-z0-9_-]+\.(?:js|css)\b/g);
+        for (const part of new Set(Array.from(parts, match => match[0]))) await storeStatic(cache, `/assets/${part}`);
+        continue;
+      }
       if (!path.endsWith(".css")) continue;
       for (const match of (await response.text()).matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
         const url = new URL(match[1], new URL(path, worker.location.origin));

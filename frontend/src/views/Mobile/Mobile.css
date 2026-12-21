@@ -2,10 +2,12 @@
 .mobile { max-width: 760px; overflow-wrap: anywhere; }
 .mobile__next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-left: calc(2 * var(--line-strong)) solid var(--fg); border-radius: var(--radius); background: var(--surface); }
 .mobile__next h2 { font-size: var(--step-2); }
+.mobile__writing-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--space-2); }
+.mobile__writing-header > .button { margin-inline-start: calc(-1 * var(--space-3)); }
 .mobile__eyebrow { font-size: var(--step--1); color: var(--fg-muted); margin-bottom: var(--space-1); }
 .mobile__welcome { max-width: var(--measure); color: var(--fg-muted); }
 .mobile__connection { padding: var(--space-3); background: var(--surface-2); border-left: var(--line-strong) solid var(--border-strong); }
-.mobile__sky { position: relative; height: 260px; overflow: hidden; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.mobile__sky { --mobile-sky-scene-height: 260px; position: relative; height: var(--mobile-sky-scene-height); overflow: hidden; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .mobile__agenda { padding: var(--space-4); background: var(--surface); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .mobile__agenda h2 { font-size: var(--step-1); margin-bottom: var(--space-2); }
 .mobile__list { margin: 0; padding: 0; list-style: none; }
@@ -16,4 +18,23 @@
 .mobile .button { min-height: 44px; min-width: 44px; white-space: normal; }
 .mobile input[type=file] { width: 100%; }
 .mobile input[type=file]::file-selector-button { min-height: 44px; color: var(--fg); background: var(--surface); border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); font: inherit; }
-@media (max-width: 719px) { .mobile__next > .button { width: 100%; } }
+@media (max-width: 719px) {
+  .mobile__next { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: var(--space-2); }
+  .mobile__next > h2, .mobile__next > p { grid-column: 1 / -1; }
+  .mobile__next > .button { padding-inline: var(--space-2); }
+  .mobile__next > .mobile__writing-shortcut { grid-column: 2; grid-row: 1; padding-inline: 0; }
+  .mobile__next > h2 ~ .mobile__writing-shortcut { grid-row: 2; }
+  .mobile__sky { height: 180px; }
+  /* Corta o chão excedente sem mudar a escala da paisagem nem a posição dos astros. */
+  .mobile__sky > .live-sky__scene { bottom: auto; height: var(--mobile-sky-scene-height); }
+  .mobile [aria-labelledby="mobile-tasks"] .empty-state {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3);
+  }
+  .mobile [aria-labelledby="mobile-tasks"] .empty-state__art {
+    grid-row: span 2;
+    align-self: center;
+    width: 100%;
+  }
+}

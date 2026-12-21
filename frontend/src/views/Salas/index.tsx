@@ -1,7 +1,7 @@
 // Salas (WP 3.7; draft salas.html; N1 §3.10; V§6 6.4). Pergunta: o que estou lendo e jogando? As duas
 // portas são o próximo passo e não há botão primário (06 decisão 19). O resumo vem do cache da 3.5:
 // abrir a tela pede uma consulta com os intervalos de 04 §3.5, e "Tentar de novo" força a consulta.
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { matchPath, useBlocker } from "react-router-dom";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import Button from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
 import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
+import CapturaCelular from "./CapturaCelular";
 import Lists from "./Lists";
 import PortasLocais from "./PortasLocais";
 import { catalog, isOnPc, keys, useRoomDoors } from "./atalhos";
@@ -194,7 +195,10 @@ export default function Salas() {
         <p className="salas__notice" role="status">{retrying ? "Consultando as salas…" : ""}</p>
       </section>
       {visit.active && <section className="stage salas" aria-labelledby="outras-salas-t">
-        {onPc ? <PortasLocais key={visit.id} doors={doors.data} loading={doors.isFetching} failed={doors.isError} refresh={() => void doors.refetch()} />
+        {onPc ? <Fragment key={visit.id}>
+            <PortasLocais doors={doors.data} loading={doors.isFetching} failed={doors.isError} refresh={() => void doors.refetch()} />
+            <CapturaCelular />
+          </Fragment>
           : <>
             <h2 id="outras-salas-t">Outras salas</h2>
             <p>Estas salas abrem só no PC em que estão instaladas. Neste aparelho, o TomorrowPath não abre as salas nem mostra o resumo delas.</p>

@@ -51,6 +51,8 @@ from app.routers.rituals_journal import router as rituals_journal_router
 from app.routers.rituals_month import router as rituals_month_router
 from app.routers.rituals_week import router as rituals_week_router
 from app.routers.rituals_year import router as rituals_year_router
+from app.routers.room_capture import CaptureLinks
+from app.routers.room_capture import router as room_capture_router
 from app.routers.room_local_summary import router as room_local_summary_router
 from app.routers.rooms import router as rooms_router
 from app.routers.rooms_summary import router as rooms_summary_router
@@ -67,6 +69,7 @@ from app.services.ai.storage import purge_payloads
 from app.services.imports.pluggy import enqueue_if_due as enqueue_pluggy
 from app.settings import Settings
 from core import clock as wall_clock
+from core.integrations.room_capture import capture_owner_id
 from core.time.capacity import FUSO
 from mcp_server.audit import cleanup_logs
 
@@ -98,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             enqueue_pluggy(config, jobs)
             yield
         finally:
+            app.state.capture_links.links.clear()
             app.state.google.stop()
             band.stop()
             daily_okx.stop()
@@ -116,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses=ERROR_RESPONSES,
     )
     app.state.settings = config
+    app.state.capture_links = CaptureLinks(capture_owner_id(config.tailscale_owner))
     app.state.ai_previews = {}
     app.state.ai_operation_lock = Lock()
     app.state.ai_now = lambda: wall_clock.now(UTC)
@@ -181,6 +186,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routine_import_router)
     app.include_router(pluggy_router)
     app.include_router(jobs_router)
+    app.include_router(room_capture_router)
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> FileResponse:

@@ -4,6 +4,7 @@ import Button from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
 import EmptyState from "../../components/EmptyState";
 import { ApiError, request } from "../../api/client";
+import { isAccountDenied } from "../../api/accountAccess";
 import type { components } from "../../api/types";
 import { changeMark, discard, enqueue, flush, forgetOlderMarks, readQueue as storedQueue, type RejectedOperation } from "../../offline/queue";
 import { projectToday, type Operation, type MobileToday } from "../../offline/model";
@@ -12,6 +13,8 @@ import { focusHeading } from "../Hoje/shared";
 import { SkyScene, useLiveSky } from "../Hoje/Ceu";
 import { FreeLine } from "../Hoje/Support";
 import Capture from "./Capture";
+import RoomWritingEntry from "./RoomWritingEntry";
+import { denySession, markForDenial } from "./roomWritingOwner";
 import Upload from "./Upload";
 import "../../app/AppShell/AppShell.css";
 import "../Hoje/Hoje.css";
@@ -55,6 +58,7 @@ export default function Mobile() {
   const [habitNotice, setHabitNotice] = useState("");
   const [error, setError] = useState("");
   const [denied, setDenied] = useState(false);
+  const [writingOpen, setWritingOpen] = useState(false);
   const [markIntents, setMarkIntents] = useState(() => new Map<string, MarkIntent>());
   const latestMarkIntents = useRef(markIntents);
   const busy = useRef(false);
@@ -62,6 +66,8 @@ export default function Mobile() {
   const again = useRef(false);
   const markWrites = useRef(Promise.resolve());
   const refreshButton = useRef<HTMLButtonElement>(null);
+  const writingShortcut = useRef<HTMLButtonElement>(null);
+  const writingHeading = useRef<HTMLHeadingElement>(null);
   const habitsHeading = useRef<HTMLHeadingElement>(null);
   const focusedHabit = useRef<HTMLButtonElement | null>(null);
   async function readQueue() {
@@ -70,16 +76,23 @@ export default function Mobile() {
     setRefused(snapshot.rejected);
     setOwned(snapshot.owned);
   }
+  async function refreshToday() {
+    const seen = markForDenial();
+    const result = await today.refetch();
+    const deniedToday = isAccountDenied(result.error);
+    const live = !result.error && !!result.data && !result.data.offline && navigator.onLine;
+    if (deniedToday) denySession(seen);
+    setConnected(live);
+    setDenied(deniedToday);
+    return live ? result.data.view : undefined;
+  }
   async function refresh() {
     if (busy.current) { again.current = true; return; }
     busy.current = true;
     try {
       await readQueue();
-      const result = await today.refetch();
-      const live = !result.error && !!result.data && !result.data.offline && navigator.onLine;
-      setConnected(live);
-      setDenied(result.error instanceof ApiError && [401, 403].includes(result.error.status));
-      if (!live) return;
+      const liveView = await refreshToday();
+      if (!liveView) return;
       const sent = await flush();
       const accepted = sent.results.filter(r => r.status === "applied" || r.status === "duplicate").length;
       const kept = sent.results.filter(r => r.status === "kept").length;
@@ -92,9 +105,9 @@ export default function Mobile() {
       setError("");
       // Uma correção feita no dia exibido pode ainda precisar do recibo antigo.
       await markWrites.current;
-      await forgetOlderMarks(result.data.view.date);
+      await forgetOlderMarks(liveView.date);
       await readQueue();
-      if (sent.results.length) await today.refetch();
+      if (sent.results.length) await refreshToday();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Não foi possível ler ou enviar a fila. Tente de novo.");
     } finally {
@@ -157,6 +170,7 @@ export default function Mobile() {
     });
   }
   const view = denied ? undefined : today.data?.view;
+  const forbiddenToday = today.error instanceof ApiError && today.error.status === 403;
   const tasks = view?.tasks.filter(t => t.state === "aberta") ?? [];
   const localTasks = view ? queue.filter((i): i is Extract<Operation, { kind: "task" }> => i.kind === "task" && i.planned_on === view.date) : [];
   const otherPending = queue.filter(i => i.kind !== "task" || i.planned_on !== view?.date);
@@ -173,17 +187,25 @@ export default function Mobile() {
     focusHeading(habitsHeading.current);
     setHabitNotice("A lista de hábitos mudou no PC.");
   }, [view]);
+  useEffect(() => {
+    if (writingOpen) writingHeading.current?.focus();
+  }, [writingOpen]);
   return <main className="page mobile" id="conteudo">
     <PageHeader kicker={<><b>Hoje</b>{view && <> · {shortDate(view.date)} · <time>{hm(view.read_at)}</time></>}</>} title={view ? title : "Hoje"} />
     {blank && <p className="mobile__welcome">Configure as contas e a rotina no PC; aqui ficam o dia e a captura.</p>}
     <section className="mobile__next" aria-labelledby={view ? "mobile-next" : undefined} aria-label={view ? undefined : "Anotar tarefa"}>
       {view && <h2 id="mobile-next">{next ? `${next.title} às ${hm(next.start)}` : tasks[0]?.title ?? localTasks[0]?.title ?? "Anotar tarefa"}</h2>}
       <Capture save={save} />
+      <Button ref={writingShortcut} className="mobile__writing-shortcut" variant="ghost"
+        aria-controls="mobile-writing-panel" aria-expanded={writingOpen}
+        onClick={() => { if (writingOpen) writingHeading.current?.focus(); else setWritingOpen(true); }}>
+        Escrever nas salas
+      </Button>
     </section>
-    {!connected && <p className="mobile__connection" role="status">{view ? `Sem conexão com o PC. Mostrando o Hoje das ${hm(view.read_at)}. O que você marcar aqui fica guardado e vai quando o PC voltar.` : "Sem conexão com o PC."}</p>}
+    {!connected && <p className="mobile__connection" role="status">{view ? `Sem conexão com o PC. Mostrando o Hoje das ${hm(view.read_at)}.` : "Sem conexão com o PC."}</p>}
     {denied && <p role="alert">{today.error?.message}</p>}
     {!view && today.isFetching && <p role="status">Carregando o Hoje…</p>}
-    {!view && today.isError && !denied && <p role="alert">Não foi possível ler o Hoje. Tente de novo quando o PC responder.</p>}
+    {(!view || forbiddenToday) && today.isError && !denied && <p role="alert">Não foi possível ler o Hoje. Tente de novo quando o PC responder.</p>}
     <div role="status" aria-atomic="true">{notice}{habitNotice && <> {habitNotice}</>}</div>
     <div role="alert">{error}</div>
     {view && <Day view={view} />}
@@ -220,7 +242,13 @@ export default function Mobile() {
     </>}
     {otherPending.length > 0 && <section className="support__block" aria-labelledby="mobile-queue"><h2 id="mobile-queue">{otherPending.length} {otherPending.length === 1 ? "pendente de envio" : "pendentes de envio"}</h2><ul className="mobile__list">{otherPending.map(i => <li key={i.client_id}><span>{i.kind === "task" ? i.title : `Hábito · ${shortDate(i.day)}`}</span><p>◷ Pendente de envio</p></li>)}</ul></section>}
     {refused.length > 0 && <section className="support__block" aria-labelledby="mobile-refused"><h2 id="mobile-refused">Não foi enviado</h2><p>Estes itens ficam neste celular até serem removidos. Não serão enviados de novo.</p><ul className="mobile__list">{refused.map(({ item, rejection }) => <li key={item.client_id}><b>{item.kind === "habit" ? `${view?.habits.find(h => h.id === item.habit_id)?.name ?? "Hábito"} · ${shortDate(item.day)}` : item.title}</b><p>{rejectionMessage(item.kind, rejection)}</p><Button onClick={() => void removeRejected(item.client_id, item.kind)}>{item.kind === "task" ? "Remover tarefa" : "Remover marcação"}</Button></li>)}</ul></section>}
-    <Button ref={refreshButton} onClick={() => void refresh()} disabled={today.isFetching}>Atualizar e enviar pendentes</Button>
+    <div className="support__block">
+      <p id="mobile-sync-scope">Tarefas e hábitos são enviados automaticamente quando o PC responde. Textos das salas só vão quando você toca em Enviar.</p>
+      <Button ref={refreshButton} aria-describedby="mobile-sync-scope" onClick={() => void refresh()} disabled={today.isFetching}>Atualizar e enviar pendentes</Button>
+    </div>
+    <RoomWritingEntry connected={connected} open={writingOpen} heading={writingHeading}
+      onReturn={() => writingShortcut.current?.focus()}
+      onClose={() => { setWritingOpen(false); writingShortcut.current?.focus(); }} />
     <Upload destinations={connected ? today.data?.destinations ?? [] : []} connected={connected && !denied} />
   </main>;
 }
