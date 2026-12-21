@@ -1,7 +1,7 @@
 // Casca única do app (MASTER §5.1): marcação copiada da seção "CASCA DO APP" do ui-kit.html.
 // Até 719 px vale a faixa de áreas no topo e a barra inferior; de 720 a 1023 a barra lateral
 // vira trilho; a partir de 1024 a barra lateral é completa (só CSS, AppShell.css).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon, IconSprite } from "../Icons";
 import { areas, isCurrent, periods, settings, shortcutPath, type NavItem } from "../nav";
@@ -32,6 +32,16 @@ function NavLinkItem({ item, block, pathname, keys = false }: { item: NavItem; b
 
 function isField(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+}
+
+const RouteCommitContext = createContext<((path: string) => void) | null>(null);
+
+// Dentro do Suspense, este efeito só roda depois que a tela está no DOM.
+export function RouteCommit() {
+  const reportCommit = useContext(RouteCommitContext);
+  const { pathname } = useLocation();
+  useEffect(() => { reportCommit?.(pathname); }, [pathname, reportCommit]);
+  return null;
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -80,7 +90,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }
   const main = useRef<HTMLElement>(null);
   const shownPath = useRef<string | null>(null);
-  const focusAtShortcut = useRef<Element | null>(null);
+  const focusAtShortcut = useRef<{ to: string; element: Element | null } | null>(null);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -98,11 +108,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
           dialogOpen: document.querySelector("dialog[open]") !== null,
           keysOff: document.documentElement.dataset.keys === "off",
         },
-        pathname,
+        // Consulte a URL a cada tecla: o React pode ainda mostrar a rota anterior.
+        window.location.pathname,
       );
       if (!to) return;
       event.preventDefault();
-      focusAtShortcut.current = document.activeElement;
+      focusAtShortcut.current = { to, element: document.activeElement };
       navigate(to);
     }
     document.addEventListener("keydown", onKey);
@@ -113,19 +124,22 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // foco vai para o h1, que o leitor de tela anuncia (WCAG 2.4.3 e 4.1.3; invariante 17). Exceção:
   // atalho com o foco num controle que continua na tela não move o foco (MASTER §5.1). Ao abrir a
   // página o foco fica onde o navegador põe, para o primeiro Tab chegar ao link de pular.
-  useEffect(() => {
+  const onRouteCommit = useCallback((path: string) => {
     const title = main.current?.querySelector("h1");
     if (!title) return; // redirecionamento (/ e /mes): espera a tela de destino
     document.title = `${title.textContent} · TomorrowPath`;
     const previous = shownPath.current;
-    shownPath.current = pathname;
-    if (previous === null || previous === pathname) return;
-    const kept = focusAtShortcut.current;
+    shownPath.current = path;
+    const shortcut = focusAtShortcut.current;
     focusAtShortcut.current = null;
-    if (kept && kept !== document.body && kept.isConnected && document.activeElement === kept) return;
+    if (previous === null || previous === path) return;
+    const active = document.activeElement;
+    if (active?.closest("dialog[open]")) return;
+    if (shortcut && (path === shortcut.to || path.startsWith(`${shortcut.to}/`)) &&
+      active === shortcut.element && active !== document.body) return;
     title.tabIndex = -1;
     title.focus();
-  }, [pathname]);
+  }, []);
 
   function toggleTheme() {
     const next = nextTheme(theme);
@@ -195,7 +209,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main id="conteudo" className="page" ref={main}>
           {save.isError && <p role="alert">Não foi possível salvar o ajuste. Tente de novo.</p>}
-          {children}
+          <RouteCommitContext.Provider value={onRouteCommit}>{children}</RouteCommitContext.Provider>
         </main>
       </div>
       <nav className="bottom-nav" aria-label="Períodos">

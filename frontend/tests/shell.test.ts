@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import { createElement as h } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router-dom";
+import { renderToPipeableStream, renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, test } from "vitest";
 import { settings } from "./settings-data";
@@ -14,11 +15,30 @@ import ErrorState from "../src/components/ErrorState";
 import PageHeader from "../src/components/PageHeader";
 import { secoes, sectionForHash } from "../src/views/Ajustes/secoes";
 
-const render = (path: string) => {
+const render = async (path: string) => {
   const client = new QueryClient();
   client.setQueryData(["settings"], settings);
   client.setQueryData(["time", "tasks", ""], { items: [], total: 0, limit: 50, offset: 0 });
-  return renderToStaticMarkup(h(QueryClientProvider, { client }, h(MemoryRouter, { initialEntries: [path] }, h(AppShell, null, h(AppRoutes)))));
+  const router = createMemoryRouter(
+    [{ path: "*", element: h(AppShell, null, h(AppRoutes)) }],
+    { initialEntries: [path] },
+  );
+  const tree = h(QueryClientProvider, { client }, h(RouterProvider, { router }));
+  const html = new PassThrough();
+  await new Promise<void>((resolve, reject) => {
+    const renderer = renderToPipeableStream(tree, {
+      // As asserções leem o HTML final, sem os scripts de transporte do Suspense.
+      progressiveChunkSize: Number.MAX_SAFE_INTEGER,
+      onAllReady() {
+        renderer.pipe(html);
+        resolve();
+      },
+      onError: reject,
+    });
+  });
+  const chunks: Buffer[] = [];
+  for await (const chunk of html) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks).toString("utf8").replaceAll("<!-- -->", "");
 };
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const conteudo = (html: string) => texto(html.match(/<main[^>]*>([\s\S]*)<\/main>/)![1]);
@@ -41,9 +61,9 @@ for (const pattern of [
   "/tempo/agenda", "/tempo/tarefas",
   "/metas", "/metas/:id", "/metas/areas", "/listas/:id", "/salas", "/ajustes",
 ].filter(path => path !== "/ajustes")) {
-  test(`${pattern} mostra estado vazio sem número fictício (03 §7)`, () => {
+  test(`${pattern} mostra estado vazio sem número fictício (03 §7)`, async () => {
     const path = pattern.replace(":month", "2026-10").replace(":id", "7");
-    const html = render(path);
+    const html = await render(path);
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     if (path === "/salas") {
       expect(html).toContain('aria-labelledby="reading-nome"');
@@ -63,8 +83,8 @@ for (const pattern of [
   });
 }
 
-test("Semana espera o servidor sem inventar valores (2.7)", () => {
-  const html = render("/semana");
+test("Semana espera o servidor sem inventar valores (2.7)", async () => {
+  const html = await render("/semana");
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
   expect(html).toContain('aria-label="Carregando a semana"');
   // Fora do rótulo com o período, nenhum número antes de o servidor responder.
@@ -73,16 +93,16 @@ test("Semana espera o servidor sem inventar valores (2.7)", () => {
   expect(texto(html)).not.toMatch(proibidos);
 });
 
-test("calendário espera dados do servidor sem inventar valores", () => {
-  const html = render("/mes/2026-10");
+test("calendário espera dados do servidor sem inventar valores", async () => {
+  const html = await render("/mes/2026-10");
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
   expect(html).toContain('<p role="status">Carregando o calendário…</p>');
   expect(conteudo(html).replaceAll("2026", "")).not.toMatch(/\d/);
   expect(texto(html)).not.toMatch(proibidos);
 });
 
-test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", () => {
-  const html = render("/hoje");
+test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", async () => {
+  const html = await render("/hoje");
   expect(html).toContain('<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>');
   expect(html).toMatch(/<main[^>]*id="conteudo"/);
   expect(html).toMatch(/<nav class="app-nav"[^>]*aria-label="Navegação principal"/);
@@ -98,13 +118,13 @@ test("casca: rótulos da navegação e link de pular (MASTER §5.1; V§6 6.3)", 
   expect(html).toMatch(/<button[^>]*class="app-nav__link app-nav__theme"[^>]*aria-pressed="false"[^>]*>.*?Noite<\/button>/);
 });
 
-test("Ajustes tem o botão que desliga o atalho de uma tecla (MASTER §5.1; WCAG 2.1.4)", () => {
-  const html = render("/ajustes/aparencia");
+test("Ajustes tem o botão que desliga o atalho de uma tecla (MASTER §5.1; WCAG 2.1.4)", async () => {
+  const html = await render("/ajustes/aparencia");
   expect(html).toContain('<button type="button" class="button button--secondary" aria-pressed="true">Atalho de uma tecla<span aria-hidden="true">: ligado</span></button>');
 });
 
-test("Ajustes é um índice: h1 Ajustes, um cartão por seção e a linha de estado dos ajustes", () => {
-  const html = render("/ajustes");
+test("Ajustes é um índice: h1 Ajustes, um cartão por seção e a linha de estado dos ajustes", async () => {
+  const html = await render("/ajustes");
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
   expect(html).toMatch(/<h1 class="headline__title">Ajustes<\/h1>/);
   expect(html).toContain('aria-label="Seções de Ajustes"');
@@ -117,8 +137,8 @@ test("Ajustes é um índice: h1 Ajustes, um cartão por seção e a linha de est
   expect(html).toContain('href="/comecar"');
 });
 
-test("subpágina de Ajustes tem o nome da seção como h1 e volta ao índice", () => {
-  const html = render("/ajustes/okx");
+test("subpágina de Ajustes tem o nome da seção como h1 e volta ao índice", async () => {
+  const html = await render("/ajustes/okx");
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
   expect(html).toContain('<p class="headline__kicker"><a href="/ajustes" data-discover="true">Ajustes</a></p><h1 class="headline__title">OKX</h1>');
   expect(texto(html)).toContain("Voltar para Ajustes");
@@ -136,17 +156,17 @@ test("âncoras antigas de /ajustes levam à subpágina certa", () => {
   expect(sectionForHash("#conteudo")).toBeUndefined();
 });
 
-test("aria-current marca o período nas duas navegações e a área só na barra e na faixa", () => {
-  const mes = render("/mes/2026-10");
+test("aria-current marca o período nas duas navegações e a área só na barra e na faixa", async () => {
+  const mes = await render("/mes/2026-10");
   expect(mes.match(/aria-current="page"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Mês/g)).toHaveLength(2);
-  const salas = render("/salas");
+  const salas = await render("/salas");
   expect(salas.match(/aria-current="page"/g)).toHaveLength(2);
   expect(salas.match(/<nav class="bottom-nav"[\s\S]*?<\/nav>/)![0]).not.toContain("aria-current");
 });
 
-test("rota fora do MVP ou mês inválido leva ao aviso de página inexistente", () => {
+test("rota fora do MVP ou mês inválido leva ao aviso de página inexistente", async () => {
   for (const path of ["/ano/1999", "/mes/2026-13", "/qualquer"]) {
-    const html = render(path);
+    const html = await render(path);
     expect(html).toContain('class="error-state"');
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toContain('href="/hoje"');
@@ -195,8 +215,8 @@ test("ErrorState anuncia o erro com ícone e texto e oferece repetir", () => {
 });
 
 
-test("lista pertence a Salas na navegação", () => {
-  const html = render("/listas/1");
+test("lista pertence a Salas na navegação", async () => {
+  const html = await render("/listas/1");
   expect(html).toMatch(/aria-current="page"[^>]*href="\/salas"/);
   expect(html).not.toMatch(/aria-current="page"[^>]*href="\/metas"/);
 });
@@ -213,15 +233,18 @@ test("os links das telas apontam para a subpágina de Ajustes, não para a ânco
   expect(sectionForHash("#horarios")).toBe("horarios");
 });
 
-test("as rotas do MVP abrem telas reais, sem os estados vazios provisórios", () => {
+test("as rotas do MVP não incluem estados vazios provisórios", () => {
   const routes = readFileSync(path.join(src, "app/routes.tsx"), "utf8");
   expect(routes).not.toContain("OFX, CSV ou PDF do banco");
   expect(routes).not.toContain("quando forem ligados em Ajustes");
   expect(routes).not.toContain("PlaceholderView");
-  // Hoje, Encerramento, Semana, Mês e Investimentos têm testes próprios acima e no e2e.
-  for (const pattern of mvpPaths.slice(mvpPaths.indexOf("/dinheiro/contas"))) {
-    const html = render(pattern.replace(":month", "2026-10").replace(":id", "7"));
+});
+
+// Hoje, Encerramento, Semana, Mês e Investimentos têm testes próprios acima e no e2e.
+for (const pattern of mvpPaths.slice(mvpPaths.indexOf("/dinheiro/contas"))) {
+  test(`${pattern} abre a tela com um título`, async () => {
+    const html = await render(pattern.replace(":month", "2026-10").replace(":id", "7"));
     expect(html, pattern).not.toContain("Página não encontrada");
     expect(html.match(/<h1[\s>]/g), pattern).toHaveLength(1);
-  }
-});
+  });
+}

@@ -1,21 +1,22 @@
 // Salas (WP 3.7; draft salas.html; N1 §3.10; V§6 6.4). Pergunta: o que estou lendo e jogando? As duas
 // portas são o próximo passo e não há botão primário (06 decisão 19). O resumo vem do cache da 3.5:
 // abrir a tela pede uma consulta com os intervalos de 04 §3.5, e "Tentar de novo" força a consulta.
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { matchPath, useBlocker } from "react-router-dom";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
-import { postJson, putJson } from "../../api/client";
-import type { components } from "../../api/types";
+import { putJson } from "../../api/client";
 import Button from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
 import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
 import Lists from "./Lists";
 import PortasLocais from "./PortasLocais";
-import { isOnPc, useRoomDoors } from "./atalhos";
+import { catalog, isOnPc, keys, useRoomDoors } from "./atalhos";
 import { nowLine, roomsHeadline, yearNumbers, type RoomView } from "./model";
+import { readingReaderKey, readingSummaryKey, roomSummaryQuery, useConfirmedReader, type ReaderSelection } from "./summaryQuery";
 import "../Metas/Kit.css";
 import "./Salas.css";
-
-type Summary = components["schemas"]["CachedSummary"];
 
 const ROOMS = [
   { room: "reading", name: "Reading Room", kind: "Livros", url: "http://127.0.0.1:8788/", icon: "reading-room", mark: "rr-simbolo", doing: "Lendo agora" },
@@ -29,14 +30,26 @@ export default function Salas() {
   const client = useQueryClient();
   const year = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
   const doors = useRoomDoors();
+  const readerId = useConfirmedReader();
+  const [visit, setVisit] = useState({ active: true, id: 0 });
+  // A próxima tela pode suspender e o Voltar pode cancelar a troca sem desmontar Salas.
+  // A chave descarta a leitura mesmo se saída e volta ocorrerem no mesmo render.
+  useBlocker(({ nextLocation }) => {
+    const active = !!matchPath("/salas", nextLocation.pathname);
+    setVisit(prev => prev.active === active ? prev : { active, id: prev.id + 1 });
+    return false;
+  });
+  useEffect(() => {
+    // Só pagehide confirma a saída do documento. Limpe antes de o navegador congelar a tela.
+    function leave() {
+      flushSync(() => setVisit(prev => ({ ...prev, id: prev.id + 1 })));
+    }
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, []);
   // Abrir a tela pede o resumo; a API respeita 5 min de validade e 60 s por sala (04 §3.5).
   const summaries = useQueries({
-    queries: ROOMS.map(({ room }) => ({
-      queryKey: ["rooms", "refresh", room, year],
-      queryFn: () => postJson<Summary>(`/api/rooms/${room}/refresh?year=${year}`),
-      staleTime: 60_000,
-      retry: false,
-    })),
+    queries: ROOMS.map(({ room }) => roomSummaryQuery(room, year, readerId)),
   });
   const retrying = doors.isFetching || summaries.some((summary) => summary.isFetching);
 
@@ -45,17 +58,20 @@ export default function Salas() {
     const targets = ROOMS.filter((item) => !room || item.room === room);
     await Promise.allSettled([
       doors.refetch(),
-      ...targets.map(async ({ room: name }) => {
-        const fresh = await postJson<Summary>(`/api/rooms/${name}/refresh?year=${year}&force=true`).catch(() => null);
-        if (fresh) client.setQueryData(["rooms", "refresh", name, year], fresh);
-        else void client.invalidateQueries({ queryKey: ["rooms", "refresh", name, year] });
-      }),
+      ...targets.map(({ room: name }) => client.fetchQuery(roomSummaryQuery(name, year, readerId, true))),
     ]);
   }
 
   const selectMainReader = useMutation({
-    mutationFn: () => putJson("/api/rooms/reading/reader", { reader_id: 1 }),
-    onSuccess: () => retry("reading"),
+    mutationFn: () => putJson<ReaderSelection>("/api/rooms/reading/reader", { reader_id: 1 }),
+    onSuccess: (selection) => {
+      client.setQueryData(readingReaderKey, selection);
+      client.removeQueries({ queryKey: readingSummaryKey, predicate: (query) => query.queryKey.at(-1) !== selection.reader_id });
+      return Promise.allSettled([
+        doors.refetch(),
+        client.fetchQuery(roomSummaryQuery("reading", year, selection.reader_id, true)),
+      ]);
+    },
   });
 
   const views: RoomView[] = ROOMS.map((item, index) => {
@@ -64,6 +80,7 @@ export default function Salas() {
     return {
       room: item.room, name: item.name,
       open: door ? door.state === "open" : summary && summary.state !== "unknown" ? summary.state === "open" : null,
+      current: door?.state !== "closed" && summary?.state === "open" && !summary.stale && !summaries[index].isError,
       now: summary?.payload?.now[0]?.title ??
         (summary?.state === "open" && summary.payload?.now_total === 0 && !summaries[index].isError ? null : undefined),
     };
@@ -71,6 +88,8 @@ export default function Salas() {
   const today = new Date();
   // No celular (pela Tailscale) 127.0.0.1 é o próprio celular: o link para a sala só vale no PC.
   const onPc = isOnPc();
+  // No aplicativo do Windows o link inicia a sala; no navegador ele só funciona com a sala já iniciada.
+  const inApp = /\bElectron\//.test(navigator.userAgent);
   const title = summaries.some((summary) => summary.isPending) ? "Salas" : roomsHeadline(views);
 
   return (
@@ -121,7 +140,7 @@ export default function Salas() {
                   <div className="door__now">
                     <span className="room-cover room-cover--plate door__cover" aria-hidden="true" />
                     <div className="door__now-text">
-                      <span className="door__now-label"><GoalIcon name={item.icon} />{item.doing}</span>
+                      <span className="door__now-label"><GoalIcon name={item.icon} />{view.current ? item.doing : "Na última consulta"}</span>
                       <p className="door__title">{now.title}</p>
                       {line?.fraction != null && <span className="door__bar" aria-hidden="true"><i style={{ width: `${Math.round(line.fraction * 100)}%` }} /></span>}
                       {line && <p className="door__measure tabular-nums">{line.text}</p>}
@@ -159,7 +178,8 @@ export default function Salas() {
                     <a className={`button button--${closed ? "ghost" : "secondary"} door__go`} href={item.url} target="_blank" rel="noopener noreferrer">
                       Abrir o {item.name}<GoalIcon name="externo" /><span className="visually-hidden"> (abre em outra janela)</span>
                     </a>
-                  ) : <span className="door__pc"><GoalIcon name="sala-fechada" />A sala abre no PC.</span>}
+                  ) : <span className="door__pc"><GoalIcon name="salas" />A sala abre no PC.</span>}
+                  {onPc && closed && !inApp && <p className="door__help">Inicie o {item.name} antes de abrir pelo navegador.</p>}
                 </div>
                 {summary?.state === "reader_not_found" && selectMainReader.isError && <p className="door__notice" role="alert">Não foi possível trocar o leitor. Tente de novo.</p>}
               </article>
@@ -173,11 +193,16 @@ export default function Salas() {
         )}
         <p className="salas__notice" role="status">{retrying ? "Consultando as salas…" : ""}</p>
       </section>
-      <section className="stage salas" aria-labelledby="outras-salas-t">
-        <h2 id="outras-salas-t">Outras salas</h2>
-        {onPc ? <PortasLocais doors={doors.data} loading={doors.isFetching} refresh={() => void doors.refetch()} />
-          : <p>Abra o TomorrowPath no PC para acessar Watch, Social, Content e Finance.</p>}
-      </section>
+      {visit.active && <section className="stage salas" aria-labelledby="outras-salas-t">
+        {onPc ? <PortasLocais key={visit.id} doors={doors.data} loading={doors.isFetching} failed={doors.isError} refresh={() => void doors.refetch()} />
+          : <>
+            <h2 id="outras-salas-t">Outras salas</h2>
+            <p>Estas salas abrem só no PC em que estão instaladas. Neste aparelho, o TomorrowPath não abre as salas nem mostra o resumo delas.</p>
+            <ul className="local-names">
+              {keys.map((id) => <li key={id}><img src={`/rooms/${id}.svg`} width="28" height="28" alt="" />{catalog[id][0]}</li>)}
+            </ul>
+          </>}
+      </section>}
       <Lists />
     </>
   );

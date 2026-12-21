@@ -2,19 +2,16 @@
 // a meta que conta pela sala em uma linha. O resumo vem do cache da 3.5 pelo mesmo refresh não forçado
 // da tela Salas (mesma chave; a API respeita 5 min e 60 s por sala, 04 §3.5). Sala indisponível só
 // muda este bloco (03 §9).
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { postJson } from "../../api/client";
-import type { components } from "../../api/types";
 import ActionLink from "../../components/ActionLink";
-import { goalKeys, useGoals, usePaces } from "../Metas/api";
+import { useGoals, usePaces } from "../Metas/api";
 import { GoalIcon } from "../Metas/icons";
 import { amountText, status } from "../Metas/model";
 import { catalog, getPreferences, isOnPc, useRoomDoors } from "../Salas/atalhos";
+import { roomSummaryQuery, useConfirmedReader } from "../Salas/summaryQuery";
 import Glyph from "./Glyph";
 import { goalMarks, roomCard } from "./model";
-
-type Summary = components["schemas"]["CachedSummary"];
 
 const ROOMS = [
   { room: "reading", name: "Reading Room", data: "reading-room" },
@@ -38,15 +35,21 @@ export function PinnedRooms() {
             <li key={id}>
               {door?.state === "open" ? (
                 <a className="hoje-media" href={door.url} target="_blank" rel="noopener noreferrer">
-                  <span className="hoje-media__title">{name}</span>
-                  <span className="hoje-media__meta">Abrir <GoalIcon name="externo" /></span>
+                  <img src={`/rooms/${id}.svg`} width="22" height="22" alt="" />
+                  <span className="hoje-media__body">
+                    <span className="hoje-media__title">{name}</span>
+                    <span className="hoje-media__meta">Abrir <GoalIcon name="externo" /></span>
+                  </span>
                   <span className="visually-hidden"> (abre em outra janela)</span>
                 </a>
               ) : (
-                <Link className="hoje-media" to="/salas">
-                  <span className="hoje-media__title">{name}</span>
-                  <span className="hoje-media__meta">
-                    {doors.isPending ? "Verificando…" : door?.state === "closed" ? "Fechada · ver como abrir" : "Ver em Salas"}
+                <Link className="hoje-media" to={`/salas#sala-${id}`}>
+                  <img src={`/rooms/${id}.svg`} width="22" height="22" alt="" />
+                  <span className="hoje-media__body">
+                    <span className="hoje-media__title">{name}</span>
+                    <span className="hoje-media__meta">
+                      {doors.isPending ? "Verificando…" : door?.state === "closed" ? "Fechada · ver como abrir" : "Ver em Salas"}
+                    </span>
                   </span>
                 </Link>
               )}
@@ -59,19 +62,10 @@ export function PinnedRooms() {
 }
 
 export function Rooms() {
-  const queryClient = useQueryClient();
+  const readerId = useConfirmedReader();
   const year = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
   const summaries = useQueries({
-    queries: ROOMS.map(({ room }) => ({
-      queryKey: ["rooms", "refresh", room, year],
-      queryFn: async () => {
-        const summary = await postJson<Summary>(`/api/rooms/${room}/refresh?year=${year}`);
-        await queryClient.invalidateQueries({ queryKey: goalKeys.all });
-        return summary;
-      },
-      staleTime: 60_000,
-      retry: false,
-    })),
+    queries: ROOMS.map(({ room }) => roomSummaryQuery(room, year, readerId)),
   });
   const failed = summaries.every((summary) => summary.isError);
   // Sem livro nem jogo em andamento, a sala não tem o que dizer no Hoje: o estado dela fica em Salas.

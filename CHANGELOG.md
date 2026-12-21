@@ -2,6 +2,9 @@
 
 ## Em desenvolvimento
 
+- **Salas** reúne os atalhos fixados e usa o mesmo símbolo de cada aplicativo na tela Hoje. Você pode pedir o resumo de uma sala disponível neste PC e conferir quando ele foi lido. Ao sair da tela, o resumo some mesmo se você usar o botão Voltar do navegador.
+- **Navegação** carrega Mês, Ano e Ajustes quando você abre essas telas. No conjunto medido, o JavaScript inicial passou de 1.079.253 para 765.964 bytes e o CSS de 209.921 para 142.775 bytes.
+
 - **Portátil Windows** agora pode incluir Watch, Social, Content e Finance. A versão de cada sala escolhida fica registrada no manifesto da distribuição, com um SHA-256 do conteúdo. Esse portátil abre ao lado do TomorrowPath instalado: tem ícone próprio na bandeja e guarda janelas e preferências em um perfil separado, sem mudar os dados das salas.
 - **Bandeja de desenvolvimento:** Watch, Social, Content e Finance aparecem quando o checkout vizinho tem as dependências do Python e a tela compilada. A bandeja pode iniciar uma sala pelo perfil próprio ou abrir uma instância local já identificada.
 - **Carregamento:** as telas financeiras dedicadas já abrem sob demanda. Na comparação entre builds, o JavaScript carregado de início caiu de 1.228.272 para 1.071.388 bytes. A redução em gzip foi de 9,6%.

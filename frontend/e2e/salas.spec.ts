@@ -99,15 +99,351 @@ test("resumo local distingue zero, ausência, desconexão e revogação", async 
   state = "closed";
   await read.click();
   await expect(page.getByText("A sala está indisponível no PC.")).toBeVisible();
-  await expect(page.getByText(/Última leitura disponível/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Watch Room · 2026" })).toBeVisible();
   state = "incompatible";
   await read.click();
   await expect(page.getByText("A sala enviou um resumo incompatível.")).toBeVisible();
-  await expect(page.getByText(/Última leitura disponível/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Watch Room · 2026" })).toBeVisible();
   state = "revoked";
   await read.click();
   await expect(page.getByText("A sala não autorizou esta leitura. O resumo anterior foi apagado.")).toBeVisible();
-  await expect(page.getByText(/Última leitura disponível/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Watch Room · 2026" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Ver resumo/ })).toHaveCount(0);
+});
+
+const optional = (state: "open" | "closed", at = "2026-10-24T11:40:00Z") => [
+  ...doors,
+  ...([["watch", 8791], ["social", 8795], ["content", 8793], ["finance", 8796]] as const)
+    .map(([room, port]) => ({ room, url: `http://127.0.0.1:${port}/`, state, checked_at: at })),
+];
+const films = (at: string) => ({ status: "ok", summary: {
+  room: "watch", generated_at: at, timezone: "UTC", now_total: 0,
+  year: { year: 2026, measures: [
+    { key: "films", value: 0, unit: "count", quality: "measured", source: "diary" },
+    { key: "measured_minutes", value: null, unit: "minutes", quality: "unknown", source: "diary" },
+  ] },
+} });
+const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+for (const theme of ["light", "dark"] as const) {
+  test(`cartão da sala autorizada leva ao resumo com data, validade e aviso de conteúdo anterior (${theme})`, async ({ page }, info) => {
+    await mockRooms(page, "empty", theme);
+    let state: "open" | "closed" = "open";
+    let response: unknown = films("2026-10-24T11:39:00Z");
+    // A porta foi verificada às 08:38, antes da leitura.
+    await page.route("**/api/rooms", (route) => route.fulfill({ json: optional(state, state === "open" ? "2026-10-24T11:38:00Z" : undefined) }));
+    await page.route("**/api/rooms/local/read", (route) => route.fulfill({ json: response }));
+    await page.goto("/salas");
+    const section = page.getByRole("region", { name: "Outras salas" });
+    const watch = section.getByRole("article", { name: "Watch Room" });
+    const link = watch.getByRole("link", { name: "Ver resumo de 2026 do Watch Room" });
+    // Sem autorização, nenhum cartão fala de resumo.
+    await expect(section.getByRole("article")).toHaveCount(4);
+    await expect(section.getByRole("article").getByText(/resumo|consulta/i)).toHaveCount(0);
+    const fold = section.getByText("Conectar resumo de outra sala", { exact: true });
+    await fold.click();
+    await section.getByLabel("Código do resumo").fill("watch:2026:exemplo");
+    await page.keyboard.press("Enter");
+    await expect(watch.getByText("Última consulta hoje às 08:39")).toBeVisible();
+    await expect(watch).toContainText("Some ao sair de Salas ou recarregar.");
+    await expect(watch.getByText("Resumo anterior")).toHaveCount(0);
+    await expect(section.getByRole("article").getByRole("link", { name: /Ver resumo/ })).toHaveCount(1);
+
+    // O link reabre o painel e leva o foco ao resumo, também pelo teclado.
+    await fold.click();
+    const detail = section.getByRole("region", { name: "Watch Room · 2026" });
+    await expect(detail).toBeHidden();
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await expect(detail.getByRole("heading", { name: "Watch Room · 2026" })).toBeFocused();
+    await expect(detail).toContainText("A sala conta o ano no fuso UTC.");
+    await expect(detail.getByText("0", { exact: true })).toHaveCount(2);
+    await expect(detail.getByText("Sem informação", { exact: true })).toHaveCount(1);
+
+    // A sala fecha depois da leitura: o conteúdo continua, agora marcado como anterior.
+    state = "closed";
+    await section.getByRole("button", { name: "Verificar outras salas" }).click();
+    await expect(watch.getByText("Resumo anterior", { exact: true })).toBeVisible();
+    await expect(watch.getByText("Sala fechada", { exact: true })).toBeVisible();
+    await expect(watch).toContainText("pode não estar instalada neste PC");
+    await expect(detail).toContainText("A sala não confirmou estes números depois dessa consulta.");
+    await expect(watch.locator("time")).toHaveAttribute("datetime", "2026-10-24T11:39:00Z");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    for (const width of info.project.name === "celular" ? [320, 390] : [1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await fits(page), `${width}px`).toBe(true);
+      await section.screenshot({ path: info.outputPath(`outras-salas-${width}-${theme}.png`) });
+    }
+
+    // Revogação apaga o cartão e o detalhe, e o teclado continua no formulário.
+    response = { status: "revoked" };
+    await section.getByRole("button", { name: "Consultar resumo" }).click();
+    await expect(link).toHaveCount(0);
+    await expect(detail).toHaveCount(0);
+    await expect(section.getByRole("button", { name: "Consultar resumo" })).toBeFocused();
+  });
+}
+
+test("leitura que falha mantém o resumo como anterior e trocar o código apaga", async ({ page }) => {
+  await mockRooms(page);
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: optional("open", "2026-10-24T11:38:00Z") }));
+  let response: unknown = films("2026-10-23T11:39:00Z");
+  await page.route("**/api/rooms/local/read", (route) => route.fulfill({ json: response }));
+  await page.goto("/salas");
+  const watch = page.getByRole("article", { name: "Watch Room" });
+  await page.getByText("Conectar resumo de outra sala", { exact: true }).click();
+  const field = page.getByLabel("Código do resumo");
+  const read = page.getByRole("button", { name: "Consultar resumo" });
+  await read.click();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await field.fill("watch:2026:exemplo");
+  await read.click();
+  await expect(watch).toContainText("Última consulta ontem às 08:39");
+  await expect(watch.getByText("Resumo anterior")).toHaveCount(0);
+  response = null;
+  await read.click();
+  await expect(page.getByText("Não foi possível consultar o resumo.")).toBeVisible();
+  await expect(watch.getByText("Resumo anterior", { exact: true })).toBeVisible();
+  // Outro perfil: o resumo do perfil anterior sai antes de qualquer consulta.
+  await field.fill("watch:2026:outro");
+  await expect(watch.getByRole("link", { name: /Ver resumo/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Watch Room · 2026" })).toHaveCount(0);
+
+  response = films("2026-10-24T11:39:00Z");
+  await read.click();
+  await page.getByRole("button", { name: "Esquecer resumo" }).click();
+  await expect(field).toBeFocused();
+  await expect(watch.getByRole("link", { name: /Ver resumo/ })).toHaveCount(0);
+
+  // Sair de Salas e voltar não traz o resumo, como a tela avisa.
+  await field.fill("watch:2026:exemplo");
+  await read.click();
+  await watch.getByRole("link", { name: /Ver resumo/ }).click();
+  await page.locator('a[href="/metas"]:visible').first().click();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/salas#resumo-watch$/);
+  await expect(watch).toBeVisible();
+  await expect(watch.getByRole("link", { name: /Ver resumo/ })).toHaveCount(0);
+  await expect(field).toHaveValue("");
+  await expect(page.locator("#resumo-watch")).toHaveCount(0);
+  await expect(watch.getByRole("heading", { name: "Watch Room" })).toBeFocused();
+});
+
+async function openWatchSummary(page: Page) {
+  await mockRooms(page);
+  await page.route("**/api/rooms", route => route.fulfill({ json: doors }));
+  await page.route("**/api/rooms/local/read", route => route.fulfill({ json: films("2026-10-24T11:39:00Z") }));
+  await page.goto("/salas");
+  const watch = page.getByRole("article", { name: "Watch Room" });
+  await page.getByText("Conectar resumo de outra sala", { exact: true }).click();
+  const field = page.getByLabel("Código do resumo");
+  await field.fill("watch:2026:exemplo");
+  await page.getByRole("button", { name: "Consultar resumo" }).click();
+  await watch.getByRole("link", { name: /Ver resumo/ }).click();
+  await expect(page.locator("#resumo-watch")).toBeFocused();
+  await expect(page).toHaveURL(/\/salas#resumo-watch$/);
+  return { watch, field };
+}
+
+test("voltar da Semana ao resumo pede confirmação antes de perder o rascunho", async ({ page }) => {
+  const { field } = await openWatchSummary(page);
+  const path = "/api/rituals/weeks/2026-10-19";
+  const week = await (await page.request.get(path)).json();
+  const review = { revision: 1, mode: "completa", step: "rever", answers: {}, finished_at: null };
+  await page.route(path, route => route.fulfill({ json: { ...week, review } }));
+  await page.locator('a[href="/semana"]:visible').first().click();
+  const draft = page.getByLabel("O que fica desta semana (opcional)");
+  await draft.fill("Resposta em edição");
+  await page.goBack();
+  const dialog = page.getByRole("dialog", { name: "Sair com texto por salvar?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Continuar escrevendo" }).click();
+  await expect(draft).toHaveValue("Resposta em edição");
+  await page.goBack();
+  await dialog.getByRole("button", { name: "Sair sem salvar" }).click();
+  await expect(page).toHaveURL(/\/salas#resumo-watch$/);
+  await expect(field).toHaveValue("");
+});
+
+test("sair de Salas apaga o resumo mesmo antes de a próxima tela abrir", async ({ page }) => {
+  const asset = /\/assets\/Ajustes-[\w-]+\.js$/;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(asset, async route => {
+    await pending;
+    await route.continue();
+  });
+  try {
+    const { watch, field } = await openWatchSummary(page);
+
+    const request = page.waitForRequest(asset);
+    await page.locator('a[href="/ajustes"]:visible').first().click();
+    await request;
+    await expect(page).toHaveURL(/\/ajustes$/);
+    await expect(page.locator("#resumo-watch")).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/salas#resumo-watch$/);
+    await expect(watch.getByRole("heading", { name: "Watch Room" })).toBeFocused();
+    await expect(watch.getByRole("link", { name: /Ver resumo/ })).toHaveCount(0);
+    await expect(field).toHaveValue("");
+  } finally { release(); }
+});
+
+test("primeiro resumo que chega após fechar e reabrir Watch mantém o aviso", async ({ page }) => {
+  await mockRooms(page);
+  let observed = optional("open", "2026-10-24T11:38:00Z");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: observed }));
+  await page.route("**/api/rooms/local/read", async (route) => {
+    await pending;
+    await route.fulfill({ json: films("2026-10-24T11:39:00Z") });
+  });
+  await page.goto("/salas");
+  const watch = page.getByRole("article", { name: "Watch Room" });
+  const probe = page.getByRole("button", { name: "Verificar outras salas" });
+  try {
+    await page.getByText("Conectar resumo de outra sala", { exact: true }).click();
+    await page.getByLabel("Código do resumo").fill("watch:2026:exemplo");
+    const started = page.waitForRequest("**/api/rooms/local/read");
+    await page.getByRole("button", { name: "Consultar resumo" }).click();
+    await started;
+    observed = optional("closed", "2026-10-24T11:40:00Z");
+    await probe.click();
+    await expect(watch.getByText("Sala fechada")).toBeVisible();
+    observed = optional("open", "2026-10-24T11:41:00Z");
+    await probe.click();
+    await expect(watch.getByText("Sala aberta")).toBeVisible();
+  } finally { release(); }
+  await expect(watch.getByRole("link", { name: /Ver resumo/ })).toBeVisible();
+  await expect(watch.getByText("Resumo anterior", { exact: true })).toBeVisible();
+});
+
+test("reabrir a sala sem nova leitura conserva o aviso de resumo anterior", async ({ page }) => {
+  await mockRooms(page);
+  let observed = optional("open", "2026-10-24T11:38:00Z");
+  let response = films("2026-10-24T11:39:00Z");
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: observed }));
+  await page.route("**/api/rooms/local/read", (route) => route.fulfill({ json: response }));
+  await page.goto("/salas");
+  const watch = page.getByRole("article", { name: "Watch Room" });
+  const previous = watch.getByText("Resumo anterior", { exact: true });
+  const probe = page.getByRole("button", { name: "Verificar outras salas" });
+  const read = page.getByRole("button", { name: "Consultar resumo" });
+  await page.getByText("Conectar resumo de outra sala", { exact: true }).click();
+  await page.getByLabel("Código do resumo").fill("watch:2026:exemplo");
+  await read.click();
+  await expect(watch.getByRole("link", { name: /Ver resumo/ })).toBeVisible();
+  observed = optional("closed", "2026-10-24T11:40:00Z");
+  await probe.click();
+  await expect(previous).toBeVisible();
+  observed = optional("open", "2026-10-24T11:41:00Z");
+  await probe.click();
+  await expect(watch.getByText("Sala aberta", { exact: true })).toBeVisible();
+  await expect(previous).toBeVisible();
+  response = films("2026-10-24T11:42:00Z");
+  await read.click();
+  await expect(watch.locator("time")).toHaveAttribute("datetime", "2026-10-24T11:42:00Z");
+  await expect(previous).toHaveCount(0);
+});
+
+test("verificar as outras salas avisa a falha e conserva o estado com a hora", async ({ page }) => {
+  await mockRooms(page);
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: optional("closed") }));
+  await page.goto("/salas");
+  const section = page.getByRole("region", { name: "Outras salas" });
+  await expect(section.getByText("Verificadas hoje às 08:40.")).toBeVisible();
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: null }));
+  const check = section.getByRole("button", { name: "Verificar outras salas" });
+  await check.click();
+  await expect(section.getByText("Não foi possível verificar as outras salas. Este é o estado de hoje às 08:40.")).toBeVisible();
+  await expect(check).toBeFocused();
+  await expect(section.getByText("Sala fechada", { exact: true })).toHaveCount(4);
+});
+
+test("reordenar atalhos pelo teclado mantém o foco no botão", async ({ page }, info) => {
+  await mockRooms(page);
+  await page.goto("/salas");
+  await page.getByText("Personalizar atalhos", { exact: true }).click();
+  const down = page.getByRole("button", { name: "Descer Watch Room" });
+  await down.focus();
+  for (let step = 0; step < 4; step++) await page.keyboard.press("Enter");
+  await expect(down).toBeFocused();
+  await expect(page.getByRole("region", { name: "Outras salas" }).getByRole("article").getByRole("heading", { level: 3 }))
+    .toHaveText(["Social Room", "Content Room", "Finance Room", "Watch Room"]);
+  if (info.project.name !== "celular") return;
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await fits(page)).toBe(true);
+  const order = page.locator(".local-order");
+  for (const target of await order.locator("label, button").all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await order.screenshot({ path: info.outputPath("personalizar-320.png") });
+});
+
+test("com as duas salas fechadas, a manchete situa o dado na última consulta", async ({ page }, info) => {
+  await mockRooms(page);
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: doors.map((door) => ({ ...door, state: "closed" })) }));
+  await page.route("**/api/rooms/*/refresh*", (route) => route.fulfill({
+    json: cached(new URL(route.request().url()).pathname.split("/")[3] as "reading" | "gaming", "closed") }));
+  await page.goto("/salas");
+  await expect(page.getByRole("heading", { level: 1 }))
+    .toHaveText("Na última consulta, você estava lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");
+  await expect(page.getByRole("article", { name: "Gaming Room" })).toContainText("Inicie o Gaming Room antes de abrir pelo navegador.");
+  await expect(page.getByText("Na última consulta", { exact: true })).toHaveCount(2);
+  await expect(page.getByText(/^(Lendo agora|Jogando)$/)).toHaveCount(0);
+  if (info.project.name === "celular") await page.setViewportSize({ width: 320, height: 844 });
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({ path: info.outputPath("salas-fechadas.png"), fullPage: true });
+});
+
+test("manchete com uma sala fechada continua igual ao voltar, sem consultar de novo", async ({ page }, info) => {
+  await mockRooms(page);
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));
+  let reads = 0;
+  await page.route("**/api/rooms/*/refresh*", (route) => {
+    reads++;
+    return route.fulfill({ json: cached(new URL(route.request().url()).pathname.split("/")[3] as "reading" | "gaming") });
+  });
+  await page.goto("/salas");
+  const headline = page.getByRole("heading", { level: 1 });
+  const text = "Você está lendo Grande Sertão: Veredas. Na última consulta, estava jogando Hollow Knight: Silksong.";
+  await expect(headline).toHaveText(text);
+  await expect(page.getByRole("article", { name: "Reading Room" }).getByText("Lendo agora", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Gaming Room" }).getByText("Na última consulta", { exact: true })).toBeVisible();
+  await page.locator('a[href="/metas"]:visible').first().click();
+  await expect(page).toHaveURL(/\/metas$/);
+  await page.goBack();
+  await expect(headline).toHaveText(text);
+  await expect(page).toHaveTitle(`${text} · TomorrowPath`);
+  expect(reads).toBe(2);
+  if (info.project.name === "celular") await page.setViewportSize({ width: 320, height: 844 });
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({ path: info.outputPath("manchete-mista.png") });
+});
+
+test("no celular, fora do PC, nenhuma sala tem link local nem promessa de acesso", async ({ page, baseURL }, info) => {
+  const phone = "http://celular.exemplo.test";
+  // O endereço do celular é simulado: a página vem do servidor do teste com outro hostname.
+  await page.route(`${phone}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({
+      url: baseURL + url.pathname + url.search, headers: { ...route.request().headers(), origin: baseURL! },
+    }) });
+  });
+  await mockRooms(page);
+  await page.route("**/api/rooms", (route) => route.fulfill({ json: optional("open") }));
+  await page.goto(`${phone}/salas`);
+  const section = page.getByRole("region", { name: "Outras salas" });
+  await expect(section).toContainText("Estas salas abrem só no PC em que estão instaladas.");
+  await expect(section.getByRole("listitem")).toHaveText(["Watch Room", "Social Room", "Content Room", "Finance Room"]);
+  await expect(section.getByRole("link")).toHaveCount(0);
+  await expect(section.getByRole("button")).toHaveCount(0);
+  await expect(page.locator('a[href*="127.0.0.1"], a[href*="localhost"]')).toHaveCount(0);
+  await expect(page.getByText("A sala abre no PC.", { exact: true })).toHaveCount(2);
+  for (const width of info.project.name === "celular" ? [320, 390] : [1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await fits(page), `${width}px`).toBe(true);
+    await section.screenshot({ path: info.outputPath(`fora-do-pc-${width}.png`) });
+  }
 });
 
 test("revisão: erro no detalhe da lista permite repetir e conserva o percentual em cache", async ({ page }) => {
@@ -135,7 +471,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));
     await page.goto("/salas");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Você está lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Você está lendo Grande Sertão: Veredas. Na última consulta, estava jogando Hollow Knight: Silksong.");
     // O estado fica na pílula de cada porta, com a hora da última consulta; a manchete não repete.
     await expect(page.locator(".headline__sub")).toHaveCount(0);
     const reading = page.getByRole("article", { name: "Reading Room" });
@@ -500,3 +836,115 @@ test("leitor inexistente oferece voltar ao leitor principal", async ({ page }) =
   await expect.poll(() => reader).toEqual({ reader_id: 1 });
   await expect(reading.getByRole("alert")).toHaveCount(0);
 });
+
+for (const outcome of ["falha", "interrupção", "resposta do perfil anterior", "resposta tardia do leitor principal"] as const) {
+  test(`trocar para o leitor principal protege Salas e Hoje (${outcome})`, async ({ page }) => {
+    await mockRooms(page);
+    await page.route("**/api/rooms", (route) => route.fulfill({ json: doors }));
+    const old = cached("reading", "reader_not_found");
+    const previous = { ...old, reader_id: 2, payload: {
+      ...old.payload, reader: { id: 2 }, now: [{ ...old.payload.now[0], title: "Livro do perfil dois" }],
+    }, title: "Leitor não encontrado", message: "Volte ao leitor principal." };
+    const principal = cached("reading");
+    await page.addInitScript(() => {
+      const fetch = window.fetch.bind(window);
+      window.fetch = async (...args) => {
+        const response = await fetch(...args);
+        if (response.headers.has("x-test-interrupt")) throw new DOMException("Consulta interrompida", "AbortError");
+        return response;
+      };
+    });
+    let confirmed = false;
+    await page.route("**/api/rooms/reading/reader", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ reader_id: 1 });
+      confirmed = true;
+      return route.fulfill({ json: { reader_id: 1 } });
+    });
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    let started = 0;
+    let completed = 0;
+    await page.route("**/api/rooms/reading/refresh*", async (route) => {
+      if (!confirmed) return route.fulfill({ json: previous });
+      started++;
+      await pending;
+      if (outcome === "interrupção") {
+        await route.fulfill({ headers: { "x-test-interrupt": "1" }, json: principal });
+      } else {
+        await route.fulfill({ json: outcome === "falha" ? null : outcome === "resposta do perfil anterior" ? previous : principal });
+      }
+      completed++;
+    });
+    await page.goto("/salas");
+    const reading = page.getByRole("article", { name: "Reading Room" });
+    const oldBook = page.getByText("Livro do perfil dois", { exact: true });
+    try {
+      await expect(oldBook).toBeVisible();
+      await reading.getByRole("button", { name: "Usar o leitor principal" }).click();
+      await expect.poll(() => started).toBe(1);
+      if (outcome === "interrupção") {
+        await page.locator('a[href="/hoje"]:visible').first().click();
+        await expect(page).toHaveURL(/\/hoje$/);
+        await expect(page.getByRole("link", { name: "Ver as salas" })).toBeVisible();
+      }
+      await expect(oldBook).toHaveCount(0);
+    } finally { release(); }
+    await expect.poll(() => completed).toBe(1);
+    if (outcome !== "interrupção") {
+      const notice = outcome === "resposta tardia do leitor principal" ? "Grande Sertão: Veredas" : "Não foi possível consultar o resumo agora.";
+      await expect(reading.getByText(notice)).toBeVisible();
+      await page.locator('a[href="/hoje"]:visible').first().click();
+      await expect(page).toHaveURL(/\/hoje$/);
+    }
+    if (outcome === "resposta tardia do leitor principal") {
+      await expect(page.getByRole("link", { name: /Grande Sertão: Veredas/ })).toBeVisible();
+      expect(started).toBe(1);
+    } else {
+      await expect(page.getByText("Não foi possível conferir o Reading Room.")).toBeVisible();
+    }
+    await expect(oldBook).toHaveCount(0);
+  });
+}
+
+// Use o Chromium completo. O Playwright desativa por padrão o cache de ida e volta.
+const withCache = test.extend({ launchOptions: { channel: "chromium", ignoreDefaultArgs: ["--disable-back-forward-cache"] } });
+withCache("navegação cancelada antes de sair do documento mantém a leitura em Salas", async ({ page }) => {
+  const { field } = await openWatchSummary(page);
+  // Simule um beforeunload cancelado, sem depender do diálogo nativo no modo headless.
+  await page.evaluate(() => {
+    window.addEventListener("beforeunload", event => event.preventDefault(), { once: true });
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  });
+  await expect(page).toHaveURL(/\/salas#resumo-watch$/);
+  await expect(field).toHaveValue("watch:2026:exemplo");
+  await expect(page.locator("#resumo-watch")).toBeVisible();
+});
+
+for (const direction of ["Voltar", "Avançar"]) {
+  withCache(`restaurar Salas pelo cache do navegador não recupera o resumo nem o código (${direction})`, async ({ page }) => {
+    const other = "/rooms/watch.svg";
+    if (direction === "Avançar") await page.goto(other);
+    const { watch, field } = await openWatchSummary(page);
+    await page.evaluate(() => window.addEventListener("pageshow", event => {
+      if (event.persisted) document.documentElement.dataset.restored = "true";
+    }));
+    if (direction === "Avançar") {
+      await page.goBack(); // Só o fragmento mudou. A leitura continua na mesma visita.
+      await expect(page).toHaveURL(/\/salas$/);
+      await expect(field).toHaveValue("watch:2026:exemplo");
+      await expect(page.locator("#resumo-watch")).toBeVisible();
+      await page.evaluate(() => history.back());
+      await expect(page).toHaveURL(other);
+      await page.evaluate(() => history.forward());
+    } else {
+      await page.goto(other);
+      await page.evaluate(() => history.back());
+      await expect(page).toHaveURL(/\/salas#resumo-watch$/);
+      await expect(watch.getByRole("heading", { name: "Watch Room" })).toBeFocused();
+    }
+    await expect(page.locator("html")).toHaveAttribute("data-restored", "true");
+    await expect(field).toHaveValue("");
+    await expect(page.locator("#resumo-watch")).toHaveCount(0);
+    await expect(watch.getByRole("link", { name: /Ver resumo/ })).toHaveCount(0);
+  });
+}

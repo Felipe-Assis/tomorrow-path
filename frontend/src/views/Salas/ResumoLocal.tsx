@@ -1,105 +1,64 @@
-import { useRef, useState, type FormEvent } from "react";
-import { ApiError, postJson } from "../../api/client";
+import { useRef, type FormEvent } from "react";
 import Button from "../../components/Button";
-import type { components } from "../../api/types";
+import { GoalIcon } from "../Metas/icons";
+import { catalog } from "./atalhos";
+import { moment } from "./model";
+import type { useResumoLocal } from "./resumo";
 
-type Result = components["schemas"]["LocalSummaryResult"];
-type Summary = NonNullable<Result["summary"]>;
-
-const names = { watch: "Watch Room", social: "Social Room", content: "Content Room" };
 const measures: Record<string, string> = {
   films: "Filmes distintos", episodes: "Episódios distintos", measured_minutes: "Tempo medido",
   estimated_minutes: "Tempo estimado", open_returns: "Abertos com prazo no ano",
   completed_returns: "Concluídos no ano", published_pieces: "Peças publicadas",
 };
-const failures = {
-  closed: "A sala está indisponível no PC.",
-  incompatible: "A sala enviou um resumo incompatível.",
-  revoked: "A sala não autorizou esta leitura. O resumo anterior foi apagado.",
-  mismatch: "A sala respondeu para outra origem. O resumo anterior foi apagado.",
-  outdated: "A sala respondeu com um resumo mais antigo.",
-};
 
-function sortableInstant(value: string) {
-  const [utc, fraction = ""] = value.slice(0, -1).split(".");
-  return utc + "." + fraction.padEnd(6, "0");
-}
+export default function ResumoLocal({ reading, previous, open, onToggle }: {
+  reading: ReturnType<typeof useResumoLocal>; previous: boolean; open: boolean; onToggle: (open: boolean) => void;
+}) {
+  const { code, summary, notice, invalid, busy } = reading;
+  const field = useRef<HTMLInputElement>(null);
 
-export default function ResumoLocal() {
-  const [code, setCode] = useState("");
-  const [summary, setSummary] = useState<Summary>();
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const generation = useRef(0);
-
-  function clear(value: string) {
-    generation.current++;
-    setCode(value);
-    setSummary(undefined);
-    setNotice("");
-    setBusy(false);
-  }
-
-  async function read(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const selected = code.trim();
-    if (!/^(watch|social|content):(20[0-9]{2}|2100):[a-zA-Z0-9_-]{1,64}$/.test(selected)) {
-      setNotice("Confira o código no painel Conectar salas.");
-      return;
-    }
-    const attempt = ++generation.current;
-    setBusy(true);
-    setNotice("");
-    try {
-      const result = await postJson<Result>("/api/rooms/local/read", { code: selected });
-      if (attempt !== generation.current) return;
-      if (result.status === "ok" && result.summary) {
-        if (summary && sortableInstant(summary.generated_at) > sortableInstant(result.summary.generated_at)) {
-          setNotice(failures.outdated);
-        } else {
-          setSummary(result.summary);
-          setNotice("Resumo atualizado.");
-        }
-      } else if (result.status !== "ok") {
-        if (result.status === "revoked" || result.status === "mismatch") {
-          setSummary(undefined);
-          setCode("");
-        }
-        setNotice(failures[result.status]);
-      }
-    } catch (error) {
-      if (attempt === generation.current) {
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-          setSummary(undefined);
-          setCode("");
-          setNotice(failures.revoked);
-        } else setNotice("Não foi possível consultar o resumo.");
-      }
-    } finally {
-      if (attempt === generation.current) setBusy(false);
-    }
+    void reading.read();
   }
 
-  return <details>
+  function forget() {
+    reading.change("");
+    // O botão some junto com o resumo: o foco volta ao campo (MASTER, invariante 17).
+    field.current?.focus();
+  }
+
+  return <details className="local-fold" open={open} onToggle={event => onToggle(event.currentTarget.open)}>
     <summary>Conectar resumo de outra sala</summary>
-    <p>Na sala, abra Conectar salas e copie o código do resumo autorizado. A leitura fica nesta aba.</p>
-    <form onSubmit={event => void read(event)}>
-      <label>Código do resumo<input type="text" value={code} maxLength={84}
-        autoComplete="off" onChange={event => clear(event.target.value)} /></label>
-      <Button variant="ghost" type="submit" disabled={!code.trim() || busy}>Consultar resumo</Button>
-      <Button variant="ghost" type="button" disabled={!code} onClick={() => clear("")}>Esquecer resumo</Button>
-    </form>
-    <p role="status">{busy ? "Consultando…" : notice}</p>
-    {summary && <div>
-      <h3>{names[summary.room]} · {summary.year.year}</h3>
-      <p>Última leitura disponível · {new Date(summary.generated_at).toLocaleString("pt-BR", { timeZone: summary.timezone })} · {summary.timezone}</p>
-      <dl className="door__year">
-        {summary.year.measures.map(metric => <div key={metric.key}>
-          <dt>{measures[metric.key]}</dt>
-          <dd>{metric.value === null ? "Sem informação" : metric.value.toLocaleString("pt-BR") + (metric.unit === "minutes" ? " min" : "")}</dd>
-        </div>)}
-        {summary.room === "watch" && <div><dt>Em andamento</dt><dd>{summary.now_total}</dd></div>}
-      </dl>
-    </div>}
+    <div className="local-fold__body">
+      <p>No Watch, Social ou Content, abra Conectar salas, libere o resumo e copie o código. A autorização termina quando a sala fecha ou quando você interrompe o acesso.</p>
+      <form className="local-reading__form" onSubmit={submit}>
+        <div className="field">
+          <label className="field__label" htmlFor="codigo-resumo">Código do resumo</label>
+          <input ref={field} id="codigo-resumo" className="field__control" type="text" value={code} maxLength={84}
+            autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? "aviso-resumo validade-resumo" : "validade-resumo"}
+            onChange={event => reading.change(event.target.value)} />
+        </div>
+        <Button type="submit" aria-disabled={busy}>Consultar resumo</Button>
+        {code && <Button variant="ghost" onClick={forget}>Esquecer resumo</Button>}
+      </form>
+      <p className="field__hint" id="validade-resumo">O resumo fica só nesta tela. Ele some ao sair de Salas ou recarregar a página.</p>
+      <p className="local-reading__status" id="aviso-resumo" role="status">{busy ? "Consultando…" : notice}</p>
+      {summary && <section className="local-reading" aria-labelledby={`resumo-${summary.room}`}>
+        <h3 id={`resumo-${summary.room}`} tabIndex={-1}>{catalog[summary.room][0]} · {summary.year.year}</h3>
+        <p className="muted"><time dateTime={summary.generated_at}>Última consulta {moment(summary.generated_at)}</time> (horário de São Paulo).
+          {summary.timezone !== "America/Sao_Paulo" && ` A sala conta o ano no fuso ${summary.timezone}.`}</p>
+        {previous && <p className="notice notice--attention"><GoalIcon name="atencao" />
+          <span><b>Resumo anterior.</b> A sala não confirmou estes números depois dessa consulta.</span></p>}
+        <dl className="door__year">
+          {summary.year.measures.map(metric => <div key={metric.key}>
+            <dt>{measures[metric.key]}</dt>
+            <dd>{metric.value === null ? "Sem informação" : metric.value.toLocaleString("pt-BR") + (metric.unit === "minutes" ? " min" : "")}</dd>
+          </div>)}
+          {summary.room === "watch" && <div><dt>Em andamento</dt><dd>{summary.now_total}</dd></div>}
+        </dl>
+      </section>}
+    </div>
   </details>;
 }

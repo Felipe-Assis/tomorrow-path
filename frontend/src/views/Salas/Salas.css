@@ -175,6 +175,145 @@
 .salas__notice:empty {
   display: none;
 }
+.door__help {
+  flex-basis: 100%;
+  max-width: none;
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+
+/* --- Outras salas: portas menores, sem arco; a fechada segue o tracejado das duas principais ---- */
+.local-doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.local-door {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.local-door--closed {
+  border-style: dashed;
+  background: var(--surface-2);
+}
+.local-door__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.local-door__help,
+.local-checked {
+  font-size: var(--step--1);
+  color: var(--fg-muted);
+}
+.local-checked:empty {
+  margin-top: calc(-1 * var(--space-3));
+}
+.local-door__reading {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  width: 100%;
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: var(--line-width) solid var(--border);
+  font-size: var(--step--1);
+}
+.local-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.local-names li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.local-fold > summary {
+  width: fit-content;
+  min-height: var(--target-min);
+  align-content: center;
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.local-fold__body {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  min-width: 0;
+  padding: var(--space-2) 0 var(--space-3);
+}
+.local-order {
+  display: grid;
+  width: 100%;
+  max-width: 52rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.local-order li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--line-width) solid var(--border);
+}
+.local-order label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+.local-order input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.local-order__move {
+  display: flex;
+}
+.local-reading__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  width: 100%;
+}
+.local-reading__form .field {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+.local-reading__status:empty {
+  margin-top: calc(-1 * var(--space-3));
+}
+.local-reading {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.local-reading .door__year {
+  justify-content: start;
+}
+.local-reading .door__year div {
+  justify-items: start;
+}
 
 /* --- Listas: fileiras de capas, não linhas de texto (N1 3.10) -------------------------------- */
 .lists-area {
@@ -382,6 +521,10 @@
   .doors {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
+  }
+  .local-doors,
+  .local-order li {
+    grid-template-columns: minmax(0, 1fr);
   }
   .door {
     grid-template-rows: auto;

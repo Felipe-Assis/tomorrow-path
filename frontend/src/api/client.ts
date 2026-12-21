@@ -38,8 +38,8 @@ export function download(path: string): Promise<Blob> {
   return send<Blob>(path, { method: "GET" }, true);
 }
 
-export function request<T>(path: string): Promise<T> {
-  return send(path, { method: "GET" });
+export function request<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return send(path, { method: "GET", signal });
 }
 
 export function postJson<T>(path: string, body?: unknown): Promise<T> {

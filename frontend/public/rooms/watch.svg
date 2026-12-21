@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="title">
+  <title id="title">Watch Room</title>
+  <rect width="16" height="16" rx="3.5" fill="#1D1B2C"/>
+  <g fill="none" stroke="#C3ADFF" stroke-width="2" stroke-linecap="round">
+    <path d="M4 13V7a4 4 0 0 1 8 0v6M2 13h12"/>
+  </g>
+  <g fill="#C3ADFF"><path d="M6.6 6.2v4.7l3.6-2.35Z"/></g>
+</svg>

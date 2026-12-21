@@ -766,9 +766,25 @@ Os ativos não são ligados sozinhos: você escolhe.
 
 ## Salas
 
-A tela Salas mostra as portas do Reading Room e do Gaming Room, abertas ou fechadas, com um resumo de cada
-uma: o que você está lendo ou jogando e os números do ano. Os mesmos itens aparecem no Hoje, como "lendo" e
-"jogando".
+Você pode usar o TomorrowPath sozinho. Cada sala também abre sozinha e guarda os próprios dados. O [guia interativo](guia-rooms.html) permite experimentar exemplos sem instalar as salas.
+
+### Colocar um atalho no Hoje
+
+1. No computador, abra **Salas → Outras salas → Personalizar atalhos**. Escolha quais atalhos mostrar entre Watch, Social, Content e Finance.
+2. Marque, por exemplo, **Fixar Watch Room em Hoje**. Use **Subir** e **Descer** para ordenar. Ocultar uma sala também a desafixa. As escolhas ficam neste navegador.
+3. Em **Hoje → Salas fixadas**, abra a sala. Se estiver fechada, inicie-a pelo menu Iniciar ou pela bandeja e use **Verificar outras salas** em **Salas**. Uma sala fechada pode já estar instalada.
+
+O atalho do Finance abre o aplicativo de demonstração. Continue usando **Dinheiro** no TomorrowPath para os seus lançamentos. Abrir o Finance não transfere contas nem saldos.
+
+### Consultar um resumo do Watch, Social ou Content
+
+Na sala, abra **Conectar salas**, escolha o escopo e o ano, libere o resumo e copie o código. Volte a **Salas → Conectar resumo de outra sala**, cole o código e selecione **Consultar resumo**. Você verá os totais permitidos. **Sem informação** significa que a sala não forneceu a medida.
+
+Confira a data de **Resumo anterior** se a sala parar de responder. Mesmo depois de reabri-la, consulte de novo para atualizar os números. **Esquecer resumo**, sair de Salas ou recarregar a página limpa a tela. Para interromper o compartilhamento, desative-o na sala de origem ou encerre o serviço da sala.
+
+### Acompanhar livros e jogos
+
+O Reading Room e o Gaming Room mostram o que você está lendo ou jogando e os números do ano. Os itens em andamento também aparecem no Hoje.
 
 - No aplicativo Windows, escolha **Abrir o Reading Room** ou **Abrir o Gaming Room** para iniciar a sala em sua própria janela. Você também pode abri-la diretamente pelo menu Iniciar. No navegador, o link abre a versão web e precisa que o serviço da sala esteja em execução.
 - Consultar o resumo usa o endereço local da sala. Você pode olhar o painel com a sala fechada.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="title">
+  <title id="title">Content Room</title>
+  <rect width="16" height="16" rx="3.5" fill="#162C30"/>
+  <g fill="none" stroke="#74DDD9" stroke-width="2" stroke-linecap="round">
+    <path d="M4 13V7a4 4 0 0 1 8 0v6M2 13h12"/>
+  </g>
+  <g fill="#74DDD9"><path d="m5.75 9.85 3.4-3.6 1.4 1.35-3.4 3.6-1.75.35Z"/><path d="m9.55 5.8.55-.55q.3-.3.6 0l.8.8q.3.3 0 .6l-.55.55Z"/></g>
+</svg>

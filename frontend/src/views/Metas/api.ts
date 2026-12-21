@@ -1,5 +1,5 @@
 // Dados das telas de Metas: só as rotas que já existem (/goals, /goals/{id}/fit, /lists, /settings).
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, type QueryFunctionContext } from "@tanstack/react-query";
 import { request } from "../../api/client";
 import type { components } from "../../api/types";
 import { weekBounds, type Area, type Goal, type GoalDetail, type GoalFit } from "./model";
@@ -20,8 +20,17 @@ export function useAreas() {
   return useQuery({ queryKey: goalKeys.areas, queryFn: () => request<Area[]>("/api/goals/areas") });
 }
 
+function goalQuery<T>(path: string) {
+  return async ({ signal }: QueryFunctionContext) => {
+    // O Strict Mode desmonta a primeira assinatura no mesmo turno. Evite iniciar esse GET.
+    await Promise.resolve();
+    signal.throwIfAborted();
+    return request<T>(path, signal);
+  };
+}
+
 export function useGoals() {
-  return useQuery({ queryKey: goalKeys.list, queryFn: () => request<Goal[]>("/api/goals"), retry: 1 });
+  return useQuery({ queryKey: goalKeys.list, queryFn: goalQuery<Goal[]>("/api/goals"), retry: 1 });
 }
 
 export function useGoal(id: number) {
@@ -35,7 +44,7 @@ export function useHistory(id: number, enabled = true) {
 function fitQuery(id: number, from: string, to: string) {
   return {
     queryKey: goalKeys.fit(id, from, to),
-    queryFn: () => request<GoalFit>(`/api/goals/${id}/fit?from=${from}&to=${to}`),
+    queryFn: goalQuery<GoalFit>(`/api/goals/${id}/fit?from=${from}&to=${to}`),
   };
 }
 

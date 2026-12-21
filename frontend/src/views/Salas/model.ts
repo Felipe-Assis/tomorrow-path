@@ -10,6 +10,8 @@ export interface RoomView {
   name: string;
   /** Aberta pela sondagem; null quando ainda não houve consulta. */
   open: boolean | null;
+  /** O resumo vale para agora. Com a sala fechada, com erro ou vencido, ele é da última consulta. */
+  current: boolean;
   /** null indica um resumo vazio confirmado. Sem confirmação, a atividade é desconhecida. */
   now: string | null | undefined;
 }
@@ -17,12 +19,30 @@ export interface RoomView {
 export function roomsHeadline(rooms: RoomView[]): string {
   const reading = rooms.find((room) => room.room === "reading")?.now;
   const gaming = rooms.find((room) => room.room === "gaming")?.now;
-  if (reading && gaming) return `Você está lendo ${reading} e jogando ${gaming}.`;
-  if (reading) return `Você está lendo ${reading}.`;
-  if (gaming) return `Você está jogando ${gaming}.`;
+  const doing = (current: boolean) => rooms.filter((room) => room.now && room.current === current)
+    .map((room) => `${room.room === "reading" ? "lendo" : "jogando"} ${room.now}`).join(" e ");
+  const [present, past] = [doing(true), doing(false)];
+  if (present && past) return `Você está ${present}. Na última consulta, estava ${past}.`;
+  if (present) return `Você está ${present}.`;
+  if (past) return `Na última consulta, você estava ${past}.`;
   if (reading === undefined && gaming === undefined) return "Resumo das salas indisponível.";
   if (reading === undefined || gaming === undefined) return "Resumo de uma sala indisponível.";
-  return "Nada em andamento nas salas.";
+  return rooms.every((room) => room.current) ? "Nada em andamento nas salas." : "Nada em andamento na última consulta.";
+}
+
+const zone = "America/Sao_Paulo";
+const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: zone });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** "hoje às 08:12", "ontem às 22:10", "20/10 às 09:30", sempre no horário de São Paulo, como o resto do app. */
+export function moment(iso: string, now = new Date()): string {
+  const when = new Date(iso);
+  const day = isoDay.format(when);
+  const today = isoDay.format(now);
+  const days = (Date.parse(today) - Date.parse(day)) / 86_400_000;
+  const [year, month, date] = day.split("-");
+  const label = days === 0 ? "hoje" : days === 1 ? "ontem" : today.startsWith(year) ? `${date}/${month}` : `${date}/${month}/${year}`;
+  return `${label} às ${clock.format(when)}`;
 }
 
 const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });

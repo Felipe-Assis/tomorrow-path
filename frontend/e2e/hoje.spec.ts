@@ -97,11 +97,15 @@ test("Hoje mostra só os atalhos fixados e consulta as portas sob demanda", asyn
   await page.goto("/hoje");
   await expect(shortcuts.getByRole("link").first()).toHaveAttribute("href", "http://127.0.0.1:8796/");
   await expect(shortcuts.getByRole("link").first()).toContainText("Abrir");
-  await expect(shortcuts.getByRole("link", { name: /Watch Room/ })).toHaveAttribute("href", "/salas");
+  await expect(shortcuts.getByRole("link", { name: /Watch Room/ })).toHaveAttribute("href", "/salas#sala-watch");
   await expect(shortcuts.getByRole("link", { name: /Watch Room/ })).toContainText("Fechada");
   await expect(shortcuts.getByRole("link")).toHaveCount(2);
   await expect(shortcuts).not.toContainText("R$");
   await audit(page, "salas-fixadas", info.project.name === "celular");
+  // O atalho da sala fechada chega no cartão dela, com o foco no nome.
+  await shortcuts.getByRole("link", { name: /Watch Room/ }).click();
+  await expect(page.getByRole("heading", { level: 3, name: "Watch Room" })).toBeFocused();
+  await expect(page.getByRole("article", { name: "Watch Room" })).toBeInViewport({ ratio: 1 });
 
   await page.goto("/salas");
   await page.getByText("Personalizar atalhos", { exact: true }).click();
@@ -598,6 +602,122 @@ test("salas no Hoje: refresh tardio atualiza a contagem da meta", async ({ page 
   }
   await expect(page.locator(".hoje-goal__num")).toHaveText("20 de 24");
 });
+
+test("salas no Hoje: relê metas uma vez ao concluir os resumos iniciados em Salas", async ({ page }) => {
+  await mockDay(page, APPENDIX, "08:40");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  let refreshes = 0;
+  let goals = 0;
+  let fits = 0;
+  let current = "19";
+  await page.route("**/api/rooms/*/refresh*", async (route) => {
+    refreshes++;
+    await pending;
+    current = "20";
+    const room = new URL(route.request().url()).pathname.split("/")[3] as "reading" | "gaming";
+    await route.fulfill({ json: summary(room, "open", example(room)) });
+  });
+  await page.route("**/api/goals", (route) => { goals++; return route.fulfill({ json: [READING_GOAL] }); });
+  await page.route("**/api/goals/77/fit*", (route) => {
+    fits++;
+    return route.fulfill({ json: { goal_id: 77, pace: { status: "no_ritmo", current } } });
+  });
+  const number = page.locator(".hoje-goal__num");
+  try {
+    await page.goto("/salas");
+    await expect.poll(() => refreshes).toBe(2);
+    await page.locator('a[href="/hoje"]:visible').first().click();
+    await expect(number).toHaveText("19 de 24");
+  } finally { release(); }
+  await expect(page.locator("#h-salas + ul").getByRole("link")).toHaveCount(2);
+  await expect(number).toHaveText("20 de 24");
+  expect([refreshes, goals, fits]).toEqual([2, 2, 2]);
+});
+
+for (const delayed of ["lista", "ritmo"] as const) {
+  test(`salas no Hoje: primeiro GET de ${delayed} atrasado não prevalece após os refreshes`, async ({ page }) => {
+    await mockDay(page, APPENDIX, "08:40");
+    let finishRooms!: () => void;
+    const pendingRooms = new Promise<void>((resolve) => { finishRooms = resolve; });
+    let finishGet!: () => void;
+    const pendingGet = new Promise<void>((resolve) => { finishGet = resolve; });
+    const path = delayed === "lista" ? "/api/goals" : "/api/goals/77/fit";
+    let aborted = false;
+    page.on("requestfailed", (request) => {
+      if (new URL(request.url()).pathname === path && request.failure()?.errorText.includes("ABORTED")) aborted = true;
+    });
+    let goals = 0;
+    let fits = 0;
+    await page.route("**/api/rooms/*/refresh*", async (route) => {
+      await pendingRooms;
+      const room = new URL(route.request().url()).pathname.split("/")[3] as "reading" | "gaming";
+      await route.fulfill({ json: summary(room, "open", example(room)) });
+    });
+    await page.route("**/api/goals", async (route) => {
+      const first = ++goals === 1 && delayed === "lista";
+      if (first) await pendingGet;
+      await route.fulfill({ json: first ? [] : [READING_GOAL] });
+    });
+    await page.route("**/api/goals/77/fit*", async (route) => {
+      const first = ++fits === 1 && delayed === "ritmo";
+      if (first) await pendingGet;
+      await route.fulfill({ json: { goal_id: 77, pace: { status: "no_ritmo", current: first ? "19" : "20", expected: "19.5", recalculation_required: false } } });
+    });
+    try {
+      await page.goto("/hoje");
+      await expect.poll(() => delayed === "lista" ? goals : fits).toBe(1);
+      finishRooms();
+      await expect(page.locator("#h-salas + ul").getByRole("link")).toHaveCount(2);
+      await expect.poll(() => goals).toBe(2);
+      await expect.poll(() => aborted).toBe(true);
+      finishGet();
+      await expect(page.locator(".hoje-goal__num")).toHaveText("20 de 24");
+      expect([goals, fits]).toEqual(delayed === "lista" ? [2, 1] : [2, 2]);
+    } finally { finishRooms(); finishGet(); }
+  });
+}
+
+for (const scenario of ["ambas respondem", "uma falha", "uma demora"] as const) {
+  test(`salas no Hoje: metas relidas sem repetição (${scenario})`, async ({ page }) => {
+    await mockDay(page, APPENDIX, "08:40");
+    await mockRooms(page, summary("reading", "open", example("reading")), scenario === "uma falha" ? "invalid json" : summary("gaming", "open", example("gaming")));
+    let current = "19";
+    let goals = 0;
+    let fits = 0;
+    let release!: () => void;
+    const initial = new Promise<void>((resolve) => { release = resolve; });
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => { finish = resolve; });
+    await page.route("**/api/rooms/reading/refresh*", async (route) => {
+      await initial;
+      current = "20";
+      await route.fulfill({ json: summary("reading", "open", example("reading")) });
+    });
+    if (scenario !== "uma falha") await page.route("**/api/rooms/gaming/refresh*", async (route) => {
+      await (scenario === "uma demora" ? slow : initial);
+      await route.fulfill({ json: summary("gaming", "open", example("gaming")) });
+    });
+    await page.route("**/api/goals", (route) => { goals++; return route.fulfill({ json: [READING_GOAL] }); });
+    await page.route("**/api/goals/77/fit*", (route) => { fits++; return route.fulfill({ json: { goal_id: 77, pace: { status: "no_ritmo", current, expected: "19.5", recalculation_required: false } } }); });
+    const number = page.locator(".hoje-goal__num");
+    try {
+      await page.goto("/hoje");
+      await expect(number).toHaveText("19 de 24");
+      expect([goals, fits]).toEqual([1, 1]);
+      release();
+      // Com a outra sala ainda em consulta, a contagem nova aparece depois da espera curta.
+      await expect(number).toHaveText("20 de 24");
+      expect([goals, fits]).toEqual([2, 2]);
+      if (scenario === "uma demora") {
+        finish();
+        await expect.poll(() => [goals, fits]).toEqual([3, 3]);
+      }
+    } finally { release(); finish(); }
+    await page.waitForTimeout(700);
+    expect([goals, fits]).toEqual(scenario === "uma demora" ? [3, 3] : [2, 2]);
+  });
+}
 
 test("salas no Hoje: Grande Sertão 62%, Silksong 18 h com a sala fechada e a meta de leitura", async ({ page }, info) => {
   await mockDay(page, APPENDIX, "08:40");

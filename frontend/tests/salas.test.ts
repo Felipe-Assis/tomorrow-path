@@ -1,16 +1,45 @@
 // Tela Salas (WP 3.7, F-34 e F-35): manchete e números do ano a partir do resumo em cache.
 // Fontes: V§6 6.4 (Salas), draft salas.html, 04 §3.6 (estados), 03 §4.3 ("unknown nunca vira 0").
 import { expect, test } from "vitest";
-import { roomsHeadline, yearNumbers, nowLine, type RoomView } from "../src/views/Salas/model";
+import { moment, roomsHeadline, yearNumbers, nowLine, type RoomView } from "../src/views/Salas/model";
 
-const reading: RoomView = { room: "reading", name: "Reading Room", open: true, now: "Grande Sertão: Veredas" };
-const gaming: RoomView = { room: "gaming", name: "Gaming Room", open: false, now: "Hollow Knight: Silksong" };
+const reading: RoomView = { room: "reading", name: "Reading Room", open: true, current: true, now: "Grande Sertão: Veredas" };
+const gaming: RoomView = { room: "gaming", name: "Gaming Room", open: false, current: false, now: "Hollow Knight: Silksong" };
 
 test("manchete diz o que está lendo e jogando, sem ponto e vírgula", () => {
-  expect(roomsHeadline([reading, gaming])).toBe("Você está lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");
+  const open = { ...gaming, open: true, current: true };
+  expect(roomsHeadline([reading, open])).toBe("Você está lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");
   expect(roomsHeadline([reading, { ...gaming, now: null }])).toBe("Você está lendo Grande Sertão: Veredas.");
-  expect(roomsHeadline([{ ...reading, now: null }, gaming])).toBe("Você está jogando Hollow Knight: Silksong.");
-  expect(roomsHeadline([{ ...reading, now: null }, { ...gaming, now: null }])).toBe("Nada em andamento nas salas.");
+  expect(roomsHeadline([{ ...reading, now: null }, open])).toBe("Você está jogando Hollow Knight: Silksong.");
+  expect(roomsHeadline([{ ...reading, now: null }, { ...open, now: null }])).toBe("Nada em andamento nas salas.");
+});
+
+test("com uma sala só desatualizada, a manchete separa o que vale agora da última consulta", () => {
+  expect(roomsHeadline([reading, gaming])).toBe("Você está lendo Grande Sertão: Veredas. Na última consulta, estava jogando Hollow Knight: Silksong.");
+  expect(roomsHeadline([{ ...reading, open: false, current: false }, { ...gaming, open: true, current: true }]))
+    .toBe("Você está jogando Hollow Knight: Silksong. Na última consulta, estava lendo Grande Sertão: Veredas.");
+  // Sala aberta com resumo que não pôde ser atualizado também não vale para agora.
+  expect(roomsHeadline([reading, { ...gaming, open: true }])).toContain("Na última consulta, estava jogando");
+  // Sem resumo da sala fechada, a manchete não fala em consulta.
+  expect(roomsHeadline([reading, { ...gaming, now: undefined }])).toBe("Você está lendo Grande Sertão: Veredas.");
+  expect(roomsHeadline([{ ...reading, now: null }, { ...gaming, now: null }])).toBe("Nada em andamento na última consulta.");
+});
+
+test("com as salas fechadas, a manchete fala da última consulta", () => {
+  const closed = { ...reading, open: false, current: false };
+  expect(roomsHeadline([closed, gaming])).toBe("Na última consulta, você estava lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");
+  expect(roomsHeadline([closed, { ...gaming, now: undefined }])).toBe("Na última consulta, você estava lendo Grande Sertão: Veredas.");
+  expect(roomsHeadline([{ ...reading, now: null }, gaming])).toBe("Na última consulta, você estava jogando Hollow Knight: Silksong.");
+  expect(roomsHeadline([{ ...closed, now: null }, { ...gaming, now: null }])).toBe("Nada em andamento na última consulta.");
+  expect(roomsHeadline([{ ...closed, now: undefined }, { ...gaming, now: undefined }])).toBe("Resumo das salas indisponível.");
+});
+
+test("momento da consulta usa o dia e a hora de São Paulo", () => {
+  const now = new Date("2026-10-24T11:40:00Z");
+  expect(moment("2026-10-24T11:12:00.000002Z", now)).toBe("hoje às 08:12");
+  expect(moment("2026-10-24T01:10:00Z", now)).toBe("ontem às 22:10");
+  expect(moment("2026-10-20T03:00:00Z", now)).toBe("20/10 às 00:00");
+  expect(moment("2026-01-01T02:30:00Z", now)).toBe("31/12/2025 às 23:30");
 });
 
 test("números do ano: desconhecido some, nunca vira zero", () => {
