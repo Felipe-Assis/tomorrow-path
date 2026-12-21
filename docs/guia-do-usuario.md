@@ -385,9 +385,15 @@ ano. A prévia diz que anos serão substituídos ("Substituir 2026"), e as posi�
 manuais e os outros anos ficam como estão. Direito e recibo de subscrição, contrato futuro e linha sem
 cadastro correspondente não entram, e a prévia diz por quê.
 
-**OKX por arquivo.** Importe o CSV de Funding History e o de Trading History em Dinheiro › Importar. Arquivos
-que se sobrepõem não duplicam nada. Depósito ou saque de cripto muda a quantidade, mas não o guardado, com o
-aviso "entrada sem valor em reais". Rendimento de staking aparece à parte, somado por dia e moeda.
+**OKX por arquivo.** Em Dinheiro › Importar, confira um CSV de Funding History ou Trading History por vez.
+A prévia indica quantas transferências internas ficaram de fora. Os rendimentos do mesmo dia e moeda
+aparecem somados. Por isso, o número de movimentos pode ser menor que o de linhas do arquivo.
+
+Depósito ou saque de cripto altera a quantidade e fica fora do guardado, mesmo com valor em reais.
+Se faltar o valor, a prévia indica a ausência. Em Trading, uma taxa negativa representa uma cobrança e
+uma positiva indica devolução. Confira na ordem da OKX qual moeda pagou a taxa antes de comparar os
+valores. Em telas estreitas, role a tabela para o lado. Ao confirmar arquivos que se sobrepõem, a sala
+confere os identificadores para evitar repetições.
 
 **OKX pela API.** Em Ajustes › OKX você conecta uma chave só de leitura (chave, segredo e passphrase). Os três
 ficam no cofre do Windows, e o app recusa uma chave que não seja exatamente `read_only`. Depois de conectar,

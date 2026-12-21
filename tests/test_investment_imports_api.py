@@ -105,9 +105,11 @@ def test_b3_preview_is_read_only_and_confirm_replaces_month(client):
 
 
 @pytest.mark.parametrize(
-    "source,count", [("funding", 10), ("trading", 2)], ids=["funding", "trading"]
+    "source,count,transfers",
+    [("funding", 10, 2), ("trading", 2, 0)],
+    ids=["funding", "trading"],
 )
-def test_okx_preview_and_confirm_keep_existing_deduplication(client, source, count):
+def test_okx_preview_and_confirm_keep_existing_deduplication(client, source, count, transfers):
     before = snapshot(client)
     response = upload(client, source)
     assert response.status_code == 200
@@ -116,6 +118,7 @@ def test_okx_preview_and_confirm_keep_existing_deduplication(client, source, cou
     assert preview["source"] == source and len(preview["movements"]) == count
     assert preview["positions"] == [] and preview["prices"] == []
     assert "records" not in preview and "orders" not in preview
+    assert preview["internal_transfer_count"] == transfers
     for row in preview["movements"]:
         assert "external_id" not in row
     for _ in range(2):
@@ -126,6 +129,18 @@ def test_okx_preview_and_confirm_keep_existing_deduplication(client, source, cou
     state = sql(client, "SELECT * FROM integration_state WHERE name='okx'")[0]
     assert state["status"] == "ok" and state["detail"] == "arquivo"
     assert state["last_success_at"] and state["last_error_code"] is None
+
+
+def test_okx_preview_explains_a_file_with_only_internal_transfers(client):
+    lines = sample("funding").splitlines(keepends=True)
+    content = b"".join(lines[:2] + [line for line in lines if b"unified trading account" in line])
+    preview = upload(client, "funding", content=content).json()
+    assert preview["movements"] == [] and preview["warnings"] == []
+    assert preview["internal_transfer_count"] == 2
+    response = confirm(client, "funding", preview, content=content)
+    assert response.status_code == 200 and response.json()["movements"] == 0
+    assert sql(client, "SELECT count(*) AS n FROM okx_import_record") == [{"n": 2}]
+    assert sql(client, "SELECT count(*) AS n FROM investment_movement") == [{"n": 0}]
 
 
 def test_okx_preview_names_the_airdrop_apart_from_the_yield(client):

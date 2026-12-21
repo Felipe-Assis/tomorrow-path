@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Prévia OKX | O aviso de valor ausente no CSV aparecia mesmo quando a outra ponta da negociação informava BRL. | Derive avisos dos movimentos montados. Conte as transferências internas à parte e preserve o sinal da taxa, como em tests/test_okx_csv.py.
+
 2026-12-21 | Abertura de salas pelo aplicativo | Uma sala pode estar instalada e parada. Uma avulsa pode sair entre a sondagem e o clique. | Use a lista de instalação para iniciar as locais. Confira a identidade das avulsas numa conexão nova antes de abrir. Veja [a prova do desktop](desktop/tests/standalone-room-health.test.js) e [as transições de foco](frontend/e2e/salas-desktop.spec.ts).
 
 2026-12-21 | Troca de versão com uma aba móvel aberta | Apagar todos os arquivos anteriores impedia a primeira abertura do editor sem rede. Uma resposta antiga também podia voltar depois de uma recusa do PC. | Preserve apenas scripts e estilos com hash do conjunto anterior, retire o retrato de Hoje e ordene gravações e remoções. [Cenários de atualização e recusa](frontend/e2e/mobile-room-entry.spec.ts).

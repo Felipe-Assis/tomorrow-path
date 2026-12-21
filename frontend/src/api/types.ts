@@ -5998,6 +5998,11 @@ export interface components {
              * @default []
              */
             skipped_rows: components["schemas"]["B3Issue"][];
+            /**
+             * Internal Transfer Count
+             * @default 0
+             */
+            internal_transfer_count: number;
         };
         /**
          * InvoiceChoice

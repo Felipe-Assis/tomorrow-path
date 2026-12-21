@@ -570,7 +570,7 @@ test("importar: banco vai para Mês › Importação, B3 com prévia, mês confi
   await expect(movements.getByRole("row").nth(1)).toContainText("Rendimento");
   await expect(movements.getByRole("row").nth(2)).toContainText("Airdrop");
   await expect(movements.getByRole("row").nth(2)).toContainText("Moeda de airdrop");
-  await expect(page.getByText("Há entradas sem valor em reais.")).toBeVisible();
+  await expect(page.getByText("Há movimentos sem valor em reais no arquivo.")).toBeVisible();
   await page.getByRole("button", { name: "Importar o arquivo da OKX" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Arquivo da OKX importado.");
   await expect(page.getByText("12 movimentos no histórico da OKX.")).toBeVisible();

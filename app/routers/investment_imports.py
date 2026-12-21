@@ -168,6 +168,7 @@ async def preview_okx(
         parser_version=document.parser_version,
         warnings=document.warnings,
         movements=tuple(ImportMovementPreview.model_validate(row) for row in document.rows),
+        internal_transfer_count=document.internal_transfer_count,
     )
 
 

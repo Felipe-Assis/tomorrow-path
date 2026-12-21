@@ -72,7 +72,7 @@ export const limits: S["LimitsOut"] = {
 const asset = (name: string, kind: S["AssetKind"], market: S["Market"] = "b3"): S["AssetRef"] => ({ name, kind, market, quote_currency: "BRL", price_source: "b3-consolidado", symbol: name });
 
 export const b3Preview: S["InvestmentImportPreview"] = {
-  years: [], skipped_rows: [],
+  years: [], skipped_rows: [], internal_transfer_count: 0,
   source: "b3", month: "2026-10", preview_sha256: "a".repeat(64), parser_version: "b3-1", warnings: ["b3_month_mismatch"], requires_confirmation: true,
   positions: [
     { asset: asset("Tesouro Selic 2029", "tesouro"), as_of: "2026-10-23", quantity: "1.5", value_cents: 2248000, applied_cents: 2200000, venue: "", situation: "", origin: "arquivo", quality: "medida" },
@@ -87,8 +87,8 @@ export const b3Preview: S["InvestmentImportPreview"] = {
 };
 
 export const okxPreview: S["InvestmentImportPreview"] = {
-  years: [], skipped_rows: [],
-  source: "funding", month: null, preview_sha256: "b".repeat(64), parser_version: "okx-1", warnings: ["entrada sem valor em reais"], requires_confirmation: false,
+  years: [], skipped_rows: [], internal_transfer_count: 0,
+  source: "funding", month: null, preview_sha256: "b".repeat(64), parser_version: "okx-1", warnings: ["amount_brl_missing"], requires_confirmation: false,
   positions: [], prices: [],
   movements: [
     { kind: "rendimento", posted_on: "2026-10-22", asset: { ...asset("Ether", "cripto", "okx"), quote_currency: "USDT", price_source: "okx" }, quantity: "0.0012", amount_cents: null, brl_quality: null, native_amount: null, native_currency: null, fee_cents: null, fx: null },

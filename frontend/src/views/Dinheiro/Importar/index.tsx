@@ -2,7 +2,7 @@
 // os CSVs da OKX pelas rotas da 1.20: o arquivo fica só na memória, a prévia vem antes de gravar e a
 // confirmação reenvia os bytes com o hash da prévia. O OFX dos bancos entra por Mês › Importação; a tela
 // manda para lá, assim como o CSV e o XLSX (I-2). `?origem=` abre a origem certa a partir de Ajustes.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { ApiError, postFile } from "../../../api/client";
@@ -40,11 +40,14 @@ const warningText: Record<string, string> = {
   b3_right_ignored: "Direito ou recibo de subscrição. Esta linha não será importada.",
   b3_future_ignored: "Contrato futuro. Esta linha não será importada.",
   b3_liquidation_ignored: "Liquidação já coberta pela Negociação. Esta linha não será importada de novo.",
-  amount_brl_missing: "Há entradas sem valor em reais. Elas mudam a posição, mas não contam no guardado.",
-  "entrada sem valor em reais": "Há entradas sem valor em reais. Elas mudam a posição, mas não contam no guardado.",
+  amount_brl_missing: "Há movimentos sem valor em reais no arquivo. O TomorrowPath não estima esse valor.",
+  // O leitor emite este código para todo depósito ou saque fora do real, inclusive quando o arquivo traz o valor em reais.
+  "entrada sem valor em reais": "Depósitos e saques em cripto ou outra moeda mudam a quantidade, mas não contam no guardado, mesmo com valor em reais.",
 };
 
 const quantity = (value: string | null | undefined) => (value ? value.replace(".", ",") : "—");
+// Negativa é cobrança, positiva é devolução; nula é desconhecida, diferente de zero.
+const feeText = (cents: number | null) => (cents == null ? "Não informada" : `${cents > 0 ? "+" : ""}${money(cents)}`);
 const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "arquivo";
 
 export default function Importar() {
@@ -66,6 +69,15 @@ export default function Importar() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [periodChecked, setPeriodChecked] = useState(false);
   const [result, setResult] = useState<{ title: string; text: string } | null>(null);
+  const [movementsCut, setMovementsCut] = useState(false);
+  // Mede a sobra de verdade: a tabela pode caber ou não na mesma largura de tela, conforme os nomes e valores.
+  const watchMovements = useCallback((region: HTMLDivElement | null) => {
+    if (!region) return;
+    const observer = new ResizeObserver(() => setMovementsCut(region.scrollWidth > region.clientWidth));
+    observer.observe(region);
+    observer.observe(region.firstElementChild!);
+    return () => observer.disconnect();
+  }, []);
   const form = useRef<HTMLFormElement>(null);
   const focusHeading = useRef(false);
   const busyRef = useRef(false);
@@ -75,6 +87,8 @@ export default function Importar() {
   const account = usable.find((item) => String(item.id) === accountId) ?? usable[0];
   const monthText = parseMonth(month) ? monthLabel(parseMonth(month)!) : null;
   const annual = source === "b3" && /^b3-(movimentacao|negociacao)-/.test(preview?.parser_version ?? "");
+  const trading = preview?.source === "trading";
+  const internalTransfers = preview?.internal_transfer_count ?? 0;
   const yearsText = new Intl.ListFormat("pt-BR").format((preview?.years ?? []).map(String));
   const confirmLabel = annual ? `Substituir os movimentos de ${yearsText} nesta conta` : `O relatório é de ${monthText?.full}`;
   const confirmAction = source === "okx" ? "Importar o arquivo da OKX" : annual ? `Substituir ${yearsText}` : `Importar o relatório de ${monthText?.name}`;
@@ -205,14 +219,18 @@ export default function Importar() {
               <td>{row.asset.name}</td><td>{shortDate(row.as_of)}</td><td className="num">{quantity(row.quantity)}</td>
               <td className="num">{row.value_cents == null ? "Valor não informado" : money(row.value_cents)}</td>
             </tr>)}</tbody></table></div>}
-          {preview.movements.length > 0 && <div className="import-table" role="region" aria-label="Tabela de movimentos" tabIndex={0}><table>
+          {source === "okx" && preview.movements.length > 0 && movementsCut && <p className="money-note">{trading ? "Role a tabela para o lado para ver o valor em reais e a taxa." : "Role a tabela para o lado para ver o valor em reais."}</p>}
+          {preview.movements.length > 0 && <div ref={source === "okx" ? watchMovements : undefined} className="import-table" role="region" aria-label="Tabela de movimentos" tabIndex={0}><table>
             <caption>Movimentos</caption>
-            <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Investimento</th><th scope="col" className="num">Quantidade</th><th scope="col" className="num">Valor em reais</th></tr></thead>
+            <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Investimento</th><th scope="col" className="num">Quantidade</th><th scope="col" className="num">Valor em reais</th>{trading && <th scope="col" className="num">Taxa em reais</th>}</tr></thead>
             <tbody>{preview.movements.map((row, index) => <tr key={index}>
               <td>{shortDate(row.posted_on)}</td><td>{movementText[row.kind]}</td><td>{row.asset?.name ?? "Dinheiro"}</td>
               <td className="num">{quantity(row.quantity)}</td><td className="num">{row.amount_cents == null ? "Sem valor em reais" : money(row.amount_cents)}</td>
+              {trading && <td className="num">{feeText(row.fee_cents)}</td>}
             </tr>)}</tbody></table></div>}
-          {!preview.positions.length && !preview.movements.length && <p>O arquivo não trouxe nada para importar.</p>}
+          {trading && preview.movements.length > 0 && <p className="money-note">Taxa negativa foi cobrada e positiva foi devolvida. Para saber se o valor em reais já inclui a taxa, confira a ordem no histórico da OKX.</p>}
+          {internalTransfers > 0 && <p className="money-note">{plural(internalTransfers, "transferência interna ficou", "transferências internas ficaram")} fora da lista. O saldo só mudou de lugar dentro da OKX.</p>}
+          {!preview.positions.length && !preview.movements.length && !internalTransfers && <p>O arquivo não trouxe nada para importar.</p>}
           {preview.skipped_rows.length > 0 && <div className="import-table" role="region" aria-label="Tabela de linhas não importadas" tabIndex={0}><table>
             <caption>Linhas não importadas</caption>
             <thead><tr><th scope="col">Linha no arquivo</th><th scope="col">Motivo</th></tr></thead>

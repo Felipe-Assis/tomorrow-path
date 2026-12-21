@@ -42,6 +42,7 @@ class InvestmentImportPreview(BaseModel):
     prices: tuple[PriceRow, ...] = ()
     years: tuple[int, ...] = ()
     skipped_rows: tuple[B3Issue, ...] = ()
+    internal_transfer_count: int = 0
 
 
 class OkxImportResult(BaseModel):

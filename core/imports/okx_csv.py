@@ -107,6 +107,11 @@ class ParsedOkxDocument:
     warnings: tuple[str, ...] = ()
     parser_version: str = "okx-csv-v1"
 
+    @property
+    def internal_transfer_count(self) -> int:
+        """Transferências entre as contas Funding e Trading, que não viram movimento."""
+        return sum(record.event in TRANSFERS for record in self.records)
+
 
 def _number(value: str) -> str:
     return ensure_decimal_text(value)
@@ -342,13 +347,15 @@ def build_document(source: History, records: Iterable[OkxRecord]) -> ParsedOkxDo
             raise OkxReadError("okx_id_conflict")
         unique[record.external_id] = record
     items = tuple(unique.values())
-    warnings = []
-    if any(r.amount_brl is None for r in items):
-        warnings.append("amount_brl_missing")
-    if any(r.event in ("Deposit", "Withdrawal") and r.symbol != "BRL" for r in items):
-        warnings.append("entrada sem valor em reais")
     try:
         rows, orders = (_funding(items), ()) if source == "funding" else _trading(items)
+        warnings = []
+        if any(row.amount_cents is None for row in rows):
+            warnings.append("amount_brl_missing")
+        # Apesar do nome, marca depósito ou saque em cripto, que fica fora do guardado
+        # mesmo quando o arquivo informa o valor em reais.
+        if any(r.event in ("Deposit", "Withdrawal") and r.symbol != "BRL" for r in items):
+            warnings.append("entrada sem valor em reais")
         return ParsedOkxDocument(source, items, rows, orders, tuple(warnings))
     except OkxReadError:
         raise

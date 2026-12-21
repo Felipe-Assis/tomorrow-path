@@ -187,6 +187,39 @@ def test_funding_variants_do_not_inflate_contributions(event, kind, quantity):
         assert "entrada sem valor em reais" in doc.warnings
 
 
+def test_internal_transfers_are_counted_once_per_id_and_only_from_funding():
+    rows = csv_rows("funding")
+    document = parse(encode_rows(rows + rows[2:4]))
+    assert (len(document.records), len(document.rows)) == (12, 10)
+    assert document.internal_transfer_count == 2
+    only = parse(encode_rows(rows[:2] + [rows[3]]))
+    assert only.rows == () and only.internal_transfer_count == 1
+    assert parse(sample("trading")).internal_transfer_count == 0
+
+
+def test_missing_brl_warning_only_when_a_movement_has_no_value():
+    rows = csv_rows("funding")
+    transfer = rows[3].copy()
+    transfer[7] = ""
+    assert parse(encode_rows(rows[:2] + [transfer])).warnings == ()
+    deposit = rows[2].copy()
+    deposit[2], deposit[3], deposit[7] = "Deposit", "0.2", "4100"
+    document = parse(encode_rows(rows[:2] + [deposit]))
+    assert document.rows[0].amount_cents == 410000
+    # Este código marca depósito ou saque em cripto, com ou sem valor em reais.
+    assert document.warnings == ("entrada sem valor em reais",)
+    deposit[7] = ""
+    assert parse(encode_rows(rows[:2] + [deposit])).warnings == (
+        "amount_brl_missing",
+        "entrada sem valor em reais",
+    )
+    trade = csv_rows("trading")[:4]
+    trade[3][21] = ""
+    document = parse(encode_rows(trade))
+    assert document.rows[0].amount_cents == 59940
+    assert document.warnings == ()
+
+
 def test_partial_fills_are_aggregated_once_with_order_direction_from_balance():
     rows = csv_rows("trading")
     extra = [row.copy() for row in rows[2:4]]

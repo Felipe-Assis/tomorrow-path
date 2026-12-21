@@ -36074,6 +36074,11 @@
             "type": "array",
             "title": "Skipped Rows",
             "default": []
+          },
+          "internal_transfer_count": {
+            "type": "integer",
+            "title": "Internal Transfer Count",
+            "default": 0
           }
         },
         "type": "object",
