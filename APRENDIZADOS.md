@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Troca de versão com uma aba móvel aberta | Apagar todos os arquivos anteriores impedia a primeira abertura do editor sem rede. Uma resposta antiga também podia voltar depois de uma recusa do PC. | Preserve apenas scripts e estilos com hash do conjunto anterior, retire o retrato de Hoje e ordene gravações e remoções. [Cenários de atualização e recusa](frontend/e2e/mobile-room-entry.spec.ts).
+
 2026-12-21 | Teclado no guia local | Ao abrir um exemplo com Enter, o salto de URL podia mover o foco de novo quando a pessoa já tinha passado ao próximo campo. | Faça a abertura e a mudança de foco na mesma ação. Em [guia-rooms.html](docs/guia-rooms.html), teste Enter, Tab e Voltar, inclusive em 320 px.
 
 2026-12-21 | Fonte do câmbio | A regra de conversão em dólar mencionava PTAX mesmo quando o preço escolhido era manual. | Leia a origem na mesma linha que forneceu a taxa. A prova em `tests/rituals/test_month.py` preserva a revisão do fechamento histórico e `frontend/tests/investimentos.test.ts` separa informe manual e fonte declarada.

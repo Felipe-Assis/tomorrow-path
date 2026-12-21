@@ -108,6 +108,18 @@ No PC, o loopback é contexto seguro para testar; no celular é necessário o HT
   guardar o aviso `closed`, sem conta nem texto. Os rascunhos de uma conta fechada permanecem no IndexedDB e
   só voltam a aparecer quando o PC confirma essa conta. O prefixo `empty` indica o descarte local do último texto.
 
+### Atualização com uma aba aberta
+
+Na passagem de v3 para v4, o navegador conserva os arquivos JavaScript e CSS identificados pela versão anterior
+para que **Escrever nas salas** abra mesmo na aba antiga, sem uma visita prévia ao editor. Ao recarregar, entra
+a versão nova. A fila e os rascunhos continuam no IndexedDB. Para voltar a ter um **Hoje** guardado, conecte-se
+ao PC e faça a primeira leitura autorizada. Uma recusa do PC invalida também respostas que ainda estavam a caminho.
+
+Ao publicar outra versão do aplicativo móvel, troque o nome do cache em
+[`sw.ts`](../../frontend/src/sw.ts) e ajuste os nomes da versão anterior. Confira a atualização com a aba aberta,
+a recarga sem rede e a fila de envio com os testes de [escrita](../../frontend/e2e/mobile-room-entry.spec.ts)
+e de [uso sem o PC](../../frontend/e2e/offline.spec.ts).
+
 ## Limites que já valem
 
 - Se o PC estiver desligado, suspenso ou sem Tailscale, o endereço não responde.

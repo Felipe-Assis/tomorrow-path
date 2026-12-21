@@ -113,19 +113,202 @@ for (const width of [320, 390]) {
 test.describe("app instalado", () => {
   test.use({ serviceWorkers: "allow" });
 
-  test("abre o convite pela primeira vez sem rede", async ({ page, context }, info) => {
+  test.beforeEach(async ({ page }, info) => {
     test.skip(info.project.name !== "celular");
+    // Uma página da mesma origem, antes de o app registrar o worker.
+    await page.route("**/m/instalacao-sintetica", route => route.fulfill({ contentType: "text/html", body: "<title>Instalação</title>" }));
+    await page.goto("/m/instalacao-sintetica");
+  });
+
+  test("atualiza a casca v3 e permite a primeira escrita sem rede depois do aceite", async ({ page, context }) => {
+    const oldTitle = "Hoje sintético da versão antiga";
+    const oldChunk = "/assets/RoomWriting-DQQLbhrK.js";
+    const pending = "Tarefa sintética da fila anterior";
+    const oldShell = `<title>${oldTitle}</title><button>Abrir editor v3</button><output></output>`;
+    await page.route("**/m/hoje", route => route.fulfill({ contentType: "text/html", body: oldShell }), { times: 1 });
     await page.goto("/m/hoje");
-    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.evaluate(async ({ oldTitle, oldShell, oldChunk, pending, today }) => {
+      const previous = await caches.open("tomorrowpath-mobile-v3");
+      await previous.put("/m/hoje", new Response(oldShell, { headers: { "Content-Type": "text/html" } }));
+      await previous.put("/m/__today", Response.json({ ...today, tasks: [{ id: 1, title: oldTitle, state: "aberta" }] }));
+      await previous.put(oldChunk, new Response('export default "Editor v3 pronto"', { headers: { "Content-Type": "text/javascript" } }));
+      await previous.put("/api/money/accounts", Response.json({ private: "Dado sintético" }));
+      document.querySelector("button")!.addEventListener("click", async () => {
+        const output = document.querySelector("output")!;
+        try { output.value = (await import(oldChunk)).default; }
+        catch { output.value = "Editor v3 indisponível"; }
+      });
+      await new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("tomorrowpath-mobile", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("queue", { keyPath: "client_id" });
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("queue", "readwrite");
+          tx.objectStore("queue").add({ kind: "task", client_id: crypto.randomUUID(), title: pending });
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
+        };
+      });
+    }, { oldTitle, oldShell, oldChunk, pending, today });
+
+    const pc = new Pc(content());
+    await pc.attach(context);
+    let pcOnline = false;
+    await context.route("**/api/rituals/today", route => pcOnline ? route.fulfill({ json: today }) : route.abort());
+    await context.route("**/api/mobile/sync", route => route.abort());
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register("/sw.js", { type: "module", scope: "/", updateViaCache: "none" });
+      await navigator.serviceWorker.ready;
+    });
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    expect(await page.evaluate(() => caches.has("tomorrowpath-mobile-v3"))).toBe(false);
+    expect(await page.evaluate(async () => !!await caches.match("/m/__today"))).toBe(false);
+    expect(await page.evaluate(async () => !!await caches.match("/api/money/accounts"))).toBe(false);
+
     const shortcut = page.getByRole("button", { name: "Escrever nas salas", exact: true });
-    await expect(shortcut).toBeInViewport({ ratio: 1 });
     await context.setOffline(true);
-    await page.reload();
+    await page.getByRole("button", { name: "Abrir editor v3" }).tap();
+    await expect(page.locator("output")).toHaveText("Editor v3 pronto");
+    expect((await page.reload())?.fromServiceWorker()).toBe(true);
     await expect(shortcut).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(pending, { exact: true })).toBeVisible();
+    await expect(page.getByText(oldTitle, { exact: true })).toHaveCount(0);
     const chunk = page.waitForResponse(response => /\/assets\/RoomWriting-.*\.js$/.test(response.url()));
+    const style = page.waitForResponse(response => /\/assets\/RoomWriting-.*\.css$/.test(response.url()));
     await shortcut.tap();
-    await expect(page.getByText(/Na primeira vez, o celular precisa falar com ele/)).toBeVisible();
+    const writing = page.getByRole("region", { name: "Escrever para as salas", exact: true });
+    await expect(writing.getByText(/Na primeira vez, o celular precisa falar com ele/)).toBeVisible();
     expect((await chunk).fromServiceWorker()).toBe(true);
+    expect((await style).fromServiceWorker()).toBe(true);
+    expect(pc.asks).toBe(0);
+    expect(await stored(page)).toEqual({ owner: null, rows: null });
+
+    pcOnline = true;
+    await context.setOffline(false);
+    await writing.getByRole("button", { name: /^Pauta/ }).tap();
+    await writing.getByRole("button", { name: "Guardar neste celular", exact: true }).tap();
+    const title = writing.getByLabel("Título");
+    await expect(title).toBeVisible();
+    pcOnline = false;
+    await context.setOffline(true);
+    await title.fill("Primeira pauta guardada sem rede");
+    await writing.getByRole("button", { name: "Guardar pauta", exact: true }).tap();
+    await expect(writing.getByText("Ainda não enviada", { exact: true })).toBeVisible();
+    await page.reload();
+    await shortcut.tap();
+    await writing.getByRole("button", { name: /^Pauta/ }).tap();
+    await expect(writing.getByText("Primeira pauta guardada sem rede", { exact: true })).toBeVisible();
+    expect(pc.saves).toHaveLength(0);
+  });
+
+  for (const denied of [401, 403]) {
+    test(`recusa ${denied} apaga o Hoje mesmo com uma resposta anterior em trânsito`, async ({ page, context }) => {
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.register("/sw.js", { type: "module", scope: "/", updateViaCache: "none" });
+        await navigator.serviceWorker.ready;
+      });
+      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+      let mode: "online" | "denied" | "offline" = "online";
+      let received!: () => void, release!: () => void;
+      const inFlight = new Promise<void>(resolve => { received = resolve; });
+      const hold = new Promise<void>(resolve => { release = resolve; });
+      await context.route("**/api/rituals/today", async route => {
+        if (route.request().headers()["x-teste-atrasar"]) {
+          received();
+          await hold;
+          await route.fulfill({ json: today });
+        } else if (mode === "offline") await route.abort("internetdisconnected");
+        else if (mode === "denied") await route.fulfill({ status: denied, json: { code: "not_owner" } });
+        else await route.fulfill({ json: today });
+      });
+      const read = (delayed = false) => page.evaluate(async delayed => {
+        const response = await fetch("/api/rituals/today", { headers: delayed ? { "X-Teste-Atrasar": "1" } : undefined });
+        return { status: response.status, body: await response.json() };
+      }, delayed);
+      const hasSnapshot = () => page.evaluate(async () => !!await caches.match("/m/__today"));
+      expect((await read()).status).toBe(200);
+      expect(await hasSnapshot()).toBe(true);
+
+      const late = read(true);
+      try {
+        await inFlight;
+        mode = "denied";
+        expect((await read()).status).toBe(denied);
+        expect(await hasSnapshot()).toBe(false);
+      } finally {
+        release();
+      }
+      const stale = await late;
+      expect(stale.status).toBe(denied);
+      expect(stale.body).toEqual(expect.objectContaining({ code: "not_owner" }));
+      expect(await hasSnapshot()).toBe(false);
+      mode = "offline";
+      expect(await read()).toMatchObject({ status: 503, body: { code: "offline" } });
+
+      mode = "online";
+      expect((await read()).status).toBe(200);
+      expect(await hasSnapshot()).toBe(true);
+      await context.route("**/m/hoje", route => route.request().serviceWorker()
+        ? route.fulfill({ status: denied, contentType: "text/html", body: "Acesso recusado" })
+        : route.fallback());
+      expect((await page.goto("/m/hoje"))?.status()).toBe(denied);
+      expect(await hasSnapshot()).toBe(false);
+    });
+  }
+
+  test("a recusa espera a gravação já iniciada e apaga o Hoje antes de responder", async ({ page, context }) => {
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register("/sw.js", { type: "module" });
+      await navigator.serviceWorker.ready;
+    });
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    const sw = context.serviceWorkers()[0]!;
+    const gate = await sw.evaluateHandle(() => {
+      let putting!: () => void, release!: () => void, sawDenial!: () => void;
+      const putStarted = new Promise<void>(resolve => { putting = resolve; });
+      const hold = new Promise<void>(resolve => { release = resolve; });
+      const denialSeen = new Promise<void>(resolve => { sawDenial = resolve; });
+      const operations: string[] = [];
+      const put = Cache.prototype.put, remove = Cache.prototype.delete, network = globalThis.fetch;
+      Cache.prototype.put = async function (request, response) {
+        if (request !== "/m/__today") return put.call(this, request, response);
+        putting();
+        await hold;
+        await put.call(this, request, response);
+        operations.push("gravou");
+      };
+      Cache.prototype.delete = function (request, options) {
+        if (request === "/m/__today") operations.push("apagou");
+        return remove.call(this, request, options);
+      };
+      globalThis.fetch = async (...args) => {
+        const response = await network(...args);
+        // A próxima tarefa roda depois que o handler do fetch viu a recusa.
+        if (response.status === 403) setTimeout(sawDenial, 0);
+        return response;
+      };
+      return { putStarted, denialSeen, release, operations };
+    });
+
+    let allowed = true;
+    await context.route("**/api/rituals/today", route => allowed ? route.fulfill({ json: today })
+      : route.fulfill({ status: 403, json: { code: "not_owner", message: "Acesso recusado" } }));
+    const status = () => page.evaluate(async () => (await fetch("/api/rituals/today")).status);
+    const pendingWrite = status();
+    let pendingDenial: Promise<number>;
+    try {
+      await gate.evaluate(state => state.putStarted);
+      allowed = false;
+      pendingDenial = status();
+      await gate.evaluate(state => state.denialSeen);
+    } finally {
+      await gate.evaluate(state => state.release());
+    }
+    expect(await pendingDenial!).toBe(403);
+    expect(await gate.evaluate(state => state.operations)).toEqual(["gravou", "apagou"]);
+    expect(await page.evaluate(async () => !!await caches.match("/m/__today"))).toBe(false);
+    expect(await pendingWrite).toBe(403);
   });
 });

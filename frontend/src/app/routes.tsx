@@ -5,20 +5,12 @@ import { RouteCommit } from "./AppShell";
 import { ButtonLink } from "../components/Button";
 import ErrorState from "../components/ErrorState";
 import PageHeader from "../components/PageHeader";
-import Habitos from "../views/Tempo/Habitos";
-import Agenda from "../views/Tempo/Agenda";
 import Mobile from "../views/Mobile";
 import Salas from "../views/Salas";
 import { currentMonth, parseMonth } from "./month";
-import TasksView from "../views/Tempo/Tarefas";
 import Hoje from "../views/Hoje";
 import Encerramento from "../views/Hoje/Encerramento";
-import Semana from "../views/Semana";
-import Diario from "../views/Diario";
 import Metas from "../views/Metas";
-import MetaDetalhe from "../views/Metas/Detail";
-import Areas from "../views/Metas/Areas";
-import Lista from "../views/Salas/ListDetail";
 import Comecar from "../views/Comecar";
 import Rotina from "../views/Comecar/Rotina";
 import Abertura from "../views/Comecar/Abertura";
@@ -28,6 +20,14 @@ function lazyScreen<Props>(load: () => Promise<{ default: ComponentType<Props> }
   return lazy(() => load().catch(() => ({ default: ScreenLoadError })));
 }
 
+const Semana = lazyScreen(() => import("../views/Semana"));
+const Diario = lazyScreen(() => import("../views/Diario"));
+const Lista = lazyScreen(() => import("../views/Salas/ListDetail"));
+const Agenda = lazyScreen(() => import("../views/Tempo/Agenda"));
+const Habitos = lazyScreen(() => import("../views/Tempo/Habitos"));
+const TasksView = lazyScreen(() => import("../views/Tempo/Tarefas"));
+const MetaDetalhe = lazyScreen(() => import("../views/Metas/Detail"));
+const Areas = lazyScreen(() => import("../views/Metas/Areas"));
 const Calendario = lazyScreen(() => import("../views/Mes/Calendario"));
 const Fechamento = lazyScreen(() => import("../views/Mes/Fechamento"));
 const Importacao = lazyScreen(() => import("../views/Mes/Importacao"));

@@ -221,6 +221,43 @@ test("uma falha ao carregar a tela permite tentar de novo", async ({ page }) => 
   await expect(page).toHaveTitle(`${title.replaceAll("\u00a0", " ")} · TomorrowPath`);
 });
 
+test("o link direto de Áreas abre após repetir e permite voltar por Metas", async ({ page }) => {
+  await page.route(/\/api\/goals(?:\/areas)?$/, route => route.fulfill({ json: [] }));
+  let release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/assets\/Areas-[\w-]+\.js$/, async route => {
+    await blocked;
+    await route.fulfill({ contentType: "text/javascript", body: 'throw new Error("Módulo indisponível no teste.");' });
+  }, { times: 1 });
+
+  try {
+    await page.goto("/metas/areas", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("status").filter({ hasText: "Abrindo tela…" })).toBeVisible();
+  } finally {
+    release();
+  }
+
+  await expect(page.getByRole("alert").getByRole("heading")).toHaveText("A tela não carregou");
+  await expect(page).toHaveTitle("Não foi possível abrir esta tela · TomorrowPath");
+  await page.getByRole("button", { name: "Tentar de novo" }).click();
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(page).toHaveURL(/\/metas\/areas$/);
+  await expect(page.getByRole("heading", { name: "Nenhuma área da vida ainda" })).toBeVisible();
+  await expect(page).toHaveTitle("Áreas da vida · TomorrowPath");
+
+  await page.getByRole("main").getByRole("link", { name: "Metas", exact: true }).click();
+  await expect(page).toHaveURL(/\/metas$/);
+  await expect(title).toHaveText("Nenhuma meta ainda.");
+  await expect(page).toHaveTitle("Nenhuma meta ainda. · TomorrowPath");
+  await expect(title).toBeFocused();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/metas\/areas$/);
+  await expect(page).toHaveTitle("Áreas da vida · TomorrowPath");
+  await expect(title).toHaveText("Áreas da vida");
+  await expect(title).toBeFocused();
+});
+
 test("uma rota atrasada não toma título nem foco da navegação seguinte", async ({ page }) => {
   const settingsAsset = /\/assets\/Ajustes-[\w-]+\.js$/;
   let release: () => void = () => {};
@@ -233,21 +270,30 @@ test("uma rota atrasada não toma título nem foco da navegação seguinte", asy
   try {
     await page.goto("/hoje");
     const title = page.getByRole("heading", { level: 1 });
+    const settings = page.getByRole("link", { name: "Ajustes", exact: true }).filter({ visible: true });
     const request = page.waitForRequest(settingsAsset);
-    await page.getByRole("link", { name: "Ajustes", exact: true }).filter({ visible: true }).click();
+    await settings.click();
     await request;
+    await expect(page).toHaveURL(/\/ajustes$/);
+    // Com o foco no menu, o atalho preserva o link focado.
+    await settings.blur();
     await page.keyboard.press("2");
     await expect(page).toHaveURL(/\/semana$/);
-    await expect(page.locator(".next-step")).toBeVisible();
-    const weekTitle = await title.textContent();
+    await expect(page.locator(".semana-next")).toBeVisible();
+    const weekTitle = await title.innerText();
+    await expect(page).toHaveTitle(`${weekTitle} · TomorrowPath`);
+    await expect(title).toBeFocused();
 
     const response = page.waitForResponse(settingsAsset);
     release();
     expect(await (await response).finished()).toBeNull();
+    await expect(page).toHaveURL(/\/semana$/);
     await expect(page).toHaveTitle(`${weekTitle} · TomorrowPath`);
-    await expect(title).toHaveText(weekTitle!);
+    await expect(title).toHaveText(weekTitle);
+    await expect(title).toBeFocused();
 
     await page.goBack();
+    await expect(page).toHaveURL(/\/ajustes$/);
     await expect(page).toHaveTitle("Ajustes · TomorrowPath");
     await expect(title).toBeFocused();
   } finally {
