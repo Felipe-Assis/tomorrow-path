@@ -220,6 +220,8 @@ def test_subprocess_isolated_flags_stdin_and_timeout(db_path, monkeypatch):
 
     root = db_path.parent / "reviews"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    # Somar 300 a esse instante e subtraí-lo de volta excede o limite por arredondamento.
+    monkeypatch.setattr(inbox, "monotonic", lambda: 212.2)
     captured = {}
 
     def process(argv, **kwargs):
@@ -356,6 +358,8 @@ def test_timeout_kills_only_started_process_tree(db_path, monkeypatch):
     import io
 
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    ticks = iter((100.0, 100.0, 112.0))
+    monkeypatch.setattr(inbox, "monotonic", lambda: next(ticks))
     killed = []
 
     class Child:
@@ -367,6 +371,7 @@ def test_timeout_kills_only_started_process_tree(db_path, monkeypatch):
         def wait(self, timeout=None):
             self.calls += 1
             if self.calls == 1:
+                assert timeout == 288
                 raise inbox.subprocess.TimeoutExpired("claude", timeout)
             return 0
 

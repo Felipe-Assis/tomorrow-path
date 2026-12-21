@@ -748,7 +748,10 @@ def _bounded_output(
     count = 0
     finished = 0
     failure: str | None = None
-    deadline = monotonic() + timeout
+    started_at = monotonic()
+
+    def remaining() -> float:
+        return max(0, timeout - (monotonic() - started_at))
 
     def read(index: int) -> None:
         nonlocal count, finished, failure
@@ -780,11 +783,11 @@ def _bounded_output(
     for reader in readers:
         reader.start()
     try:
-        if not done.wait(timeout):
+        if not done.wait(remaining()):
             raise DraftError("timeout")
         if failure:
             raise DraftError(failure)
-        process.wait(timeout=max(0, deadline - monotonic()))
+        process.wait(timeout=remaining())
     except (DraftError, subprocess.TimeoutExpired) as exc:
         _stop_child(process)
         process.wait()
