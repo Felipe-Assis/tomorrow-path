@@ -31,7 +31,8 @@ class RoomDoor:
 async def _identifies_room(response: httpx.Response, room: DoorRoom) -> bool:
     if room in {"reading", "gaming"}:
         # As versões já instaladas do contrato v1 não enviam identidade no health.
-        return True
+        identities = response.headers.get_list("X-Room-Identity")
+        return not identities or identities == [room]
     if response.headers.get("content-encoding", "identity").lower() != "identity":
         return False
     body = bytearray()

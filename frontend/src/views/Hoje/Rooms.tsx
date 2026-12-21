@@ -8,7 +8,7 @@ import ActionLink from "../../components/ActionLink";
 import { useGoals, usePaces } from "../Metas/api";
 import { GoalIcon } from "../Metas/icons";
 import { amountText, status } from "../Metas/model";
-import { catalog, getPreferences, isOnPc, summaryShortcut, useRoomDoors } from "../Salas/atalhos";
+import { catalog, getPreferences, installedRooms, isOnPc, roomOpeningUrl, roomWindowTarget, summaryShortcut, useRoomDoors } from "../Salas/atalhos";
 import { roomSummaryQuery, useConfirmedReader } from "../Salas/summaryQuery";
 import Glyph from "./Glyph";
 import { goalMarks, roomCard } from "./model";
@@ -24,36 +24,34 @@ export function PinnedRooms() {
   const onPc = isOnPc();
   const doors = useRoomDoors(onPc && chosen.length > 0);
   if (!chosen.length || !onPc) return null;
+  const installed = installedRooms();
+  const shortcuts = chosen.map(id => {
+    const door = doors.isError ? undefined : doors.data?.find(entry => entry.room === id);
+    return { id, door, openingUrl: roomOpeningUrl(id, onPc, installed, door?.state) };
+  });
+  if (installed) {
+    shortcuts.sort((a, b) => Number(!!b.openingUrl) - Number(!!a.openingUrl));
+  }
   return (
     <section className="support__block" aria-labelledby="h-salas-fixadas">
       <h2 id="h-salas-fixadas">Salas fixadas</h2>
       <ul className="hoje-rooms hoje-rooms--pinned">
-        {chosen.map(id => {
+        {shortcuts.map(({ id, door, openingUrl }) => {
           const [name] = catalog[id];
-          const door = doors.isError ? undefined : doors.data?.find(entry => entry.room === id);
           const summaryLink = summaryShortcut(id);
+          const meta = doors.isError ? "Ver em Salas" : installed ? "Ver como incluir"
+            : doors.isPending ? "Verificando…" : door?.state === "closed" ? "Fechada · ver como abrir" : "Ver em Salas";
           return (
             <li key={id}>
-              {door?.state === "open" ? (
-                <a className="hoje-media" href={door.url} target="_blank" rel="noopener noreferrer">
-                  <img src={`/rooms/${id}.svg`} width="22" height="22" alt="" />
-                  <span className="hoje-media__body">
-                    <span className="hoje-media__title">{name}</span>
-                    <span className="hoje-media__meta">Abrir <GoalIcon name="externo" /></span>
-                  </span>
-                  <span className="visually-hidden"> (abre em outra janela)</span>
-                </a>
-              ) : (
-                <Link className="hoje-media" to={`/salas#sala-${id}`}>
-                  <img src={`/rooms/${id}.svg`} width="22" height="22" alt="" />
-                  <span className="hoje-media__body">
-                    <span className="hoje-media__title">{name}</span>
-                    <span className="hoje-media__meta">
-                      {doors.isPending ? "Verificando…" : door?.state === "closed" ? "Fechada · ver como abrir" : "Ver em Salas"}
-                    </span>
-                  </span>
-                </Link>
-              )}
+              <Link className="hoje-media" to={openingUrl ?? `/salas#sala-${id}`} reloadDocument={!!openingUrl}
+                {...(openingUrl ? roomWindowTarget : undefined)}>
+                <img src={`/rooms/${id}.svg`} width="22" height="22" alt="" />
+                <span className="hoje-media__body">
+                  <span className="hoje-media__title">{name}</span>
+                  <span className="hoje-media__meta">{openingUrl ? <>Abrir <GoalIcon name="externo" /></> : meta}</span>
+                </span>
+                {openingUrl && <span className="visually-hidden"> (abre em outra janela)</span>}
+              </Link>
               {summaryLink && <Link className="hoje-media__summary" to={summaryLink}>
                 Consultar resumo com código<span className="visually-hidden"> do {name}</span>
               </Link>}

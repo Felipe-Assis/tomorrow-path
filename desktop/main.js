@@ -2,7 +2,7 @@
 const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
-const { Backend, PORTS, get, portInUse } = require("./backend");
+const { Backend, PORTS, get, portInUse, confirmRoomIdentity } = require("./backend");
 const { products, destination, installedProducts, isPortableShell, origin, navigation, createFolderChooser, isLocalFolder } = require("./rooms");
 const { prepareRoomData } = require("./room-data");
 const { startNotifier } = require("./notifications");
@@ -87,6 +87,21 @@ function openFromReminder(route) {
   if (url && win && !win.isDestroyed()) void win.loadURL(url);
 }
 
+async function openStandaloneRoom(id, window) {
+  const confirmed = await confirmRoomIdentity(id);
+  if (quitting || window.isDestroyed()) return;
+  if (confirmed) {
+    await shell.openExternal(origin(id) + "/");
+    return;
+  }
+  await dialog.showMessageBox(window, {
+    type: "warning",
+    title: products[id].name,
+    message: "Não foi possível confirmar a identidade da sala avulsa.",
+    detail: "Abra a sala pelo atalho próprio. Se estiver usando uma versão anterior, atualize a sala para abrir pelo TomorrowPath.",
+  });
+}
+
 function routeWindow(id, window, url, popup) {
   const action = navigation(id, window.webContents.getURL(), url);
   if (action === "self") {
@@ -94,7 +109,10 @@ function routeWindow(id, window, url, popup) {
     return true;
   }
   if (installed.includes(action)) void openProduct(action);
-  else if (action !== "deny") void shell.openExternal(url);
+  else if (action === "external") void shell.openExternal(url);
+  else if (Object.hasOwn(products, action)) {
+    void openStandaloneRoom(action, window).catch((error) => console.error("Falha ao abrir a sala avulsa", error));
+  }
   return false;
 }
 
@@ -106,6 +124,10 @@ function roomWindow(id) {
     ...bounds, minWidth: 480, minHeight: 600, show: false, autoHideMenuBar: true,
     title: products[id].name, icon: fs.existsSync(icon) ? icon : path.join(__dirname, "icons", "app.png"),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true,
+      ...(id === "hub" ? {
+        preload: path.join(__dirname, "hub-preload.js"),
+        additionalArguments: ["--tp-hub-rooms=" + JSON.stringify(installed.filter((room) => room !== "hub"))],
+      } : {}),
       ...(id === "reading" ? { preload: path.join(__dirname, "reading-preload.js") } : {}),
       ...(id === "content" ? {
         preload: path.join(__dirname, "content-preload.js"),

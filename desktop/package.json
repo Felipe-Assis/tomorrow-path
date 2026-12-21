@@ -28,6 +28,7 @@
       "capture-core.js",
       "reminders-core.js",
       "preload.js",
+      "hub-preload.js",
       "reading-preload.js",
       "content-preload.js",
       "content-save.js",

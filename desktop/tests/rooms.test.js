@@ -3,6 +3,7 @@ const test = require("node:test");
 const net = require("node:net");
 const http = require("node:http");
 const path = require("node:path");
+const { existsSync } = require("node:fs");
 const { navigation, destination, installedProducts, isPortableShell, layout, origin } = require("../rooms");
 const { Backend } = require("../backend");
 
@@ -58,6 +59,18 @@ test("o portátil abre só as salas novas que têm o próprio payload em resourc
   assert.deepEqual(installed(), ["hub", "reading", "gaming", "watch", "finance"]);
   assert.equal(destination(["--product=finance"], installed()), "finance");
   assert.throws(() => destination(["--product=content"], installed()));
+});
+
+test("cada sala instalada sozinha abre sem o hub e tem ícone próprio para a bandeja", () => {
+  const options = { repoRoot: __dirname, resourcesPath: path.join(__dirname, "resources"), isPackaged: true };
+  for (const id of ["reading", "gaming", "watch", "social", "content", "finance"]) {
+    const installed = installedProducts(options, (file) => file.startsWith(layout(id, options).cwd) ||
+      file === layout(id, options).python);
+    assert.deepEqual(installed, [id]);
+    assert.equal(destination([], installed), id);
+    assert.equal(destination(["--product=" + id], installed), id);
+    assert.ok(existsSync(path.join(__dirname, "..", "icons", id + ".ico")));
+  }
 });
 
 test("só o portátil com marcador troca o perfil da casca, e o perfil de teste prevalece", () => {

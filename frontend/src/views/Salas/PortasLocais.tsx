@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import Button from "../../components/Button";
 import { GoalIcon } from "../Metas/icons";
+import AbrirSala from "./AbrirSala";
 import ResumoLocal from "./ResumoLocal";
-import { catalog, getPreferences, initial, keys, shortcutRoom, storageKey, type Preferences, type RoomDoor, type SummaryRoom } from "./atalhos";
+import { catalog, getPreferences, initial, keys, roomOpeningUrl, shortcutRoom, storageKey, type Preferences, type RoomDoor, type SummaryRoom } from "./atalhos";
 import { moment } from "./model";
 import { useResumoLocal } from "./resumo";
 
 type Props = {
-  doors?: RoomDoor[]; loading: boolean; failed: boolean; refresh: () => void;
+  doors?: RoomDoor[]; installed?: readonly string[]; loading: boolean; failed: boolean; refresh: () => void;
+  unavailableLegacy?: ReactElement[];
 };
 
 export default function PortasLocais(props: Props) {
@@ -37,7 +39,7 @@ export default function PortasLocais(props: Props) {
   return <LocalDoors key={entry.id} {...props} room={entry.room} prefs={prefs} notice={notice} save={save} />;
 }
 
-function LocalDoors({ doors, loading, failed, refresh, room, prefs, notice, save }: Props & {
+function LocalDoors({ doors, installed, loading, failed, refresh, unavailableLegacy = [], room, prefs, notice, save }: Props & {
   room?: SummaryRoom; prefs: Preferences; notice: string; save: (next: Preferences) => void;
 }) {
   const { search } = useLocation();
@@ -79,62 +81,73 @@ function LocalDoors({ doors, loading, failed, refresh, room, prefs, notice, save
     button.focus();
   }
 
+  const cards = prefs.order.filter(id => !prefs.hidden.includes(id)).map(id => {
+    const [name, description] = catalog[id];
+    const door = installed && failed ? undefined : doors?.find(entry => entry.room === id);
+    const openingUrl = roomOpeningUrl(id, true, installed, door?.state);
+    const unavailable = !!installed && !openingUrl;
+    const card = <article key={id} className={`local-door${!unavailable && door?.state === "closed" ? " local-door--closed" : ""}`} aria-labelledby={`sala-${id}-nome`}>
+      <div className="local-door__head">
+        <img src={`/rooms/${id}.svg`} width="28" height="28" alt="" />
+        <h3 id={`sala-${id}-nome`} tabIndex={-1}>{name}</h3>
+        <span className={`status-pill status-pill--${door?.state === "open" ? "progress" : "neutral"}`}>
+          {!unavailable && <GoalIcon name={!door ? "circulo" : door.state === "open" ? "sala-aberta" : "sala-fechada"} />}
+          {unavailable && !failed ? "Fora desta instalação" : !door ? "Não verificada" : door.state === "open" ? "Sala aberta" : "Sala fechada"}
+        </span>
+      </div>
+      {!unavailable && <p>{description}</p>}
+      {openingUrl ? <AbrirSala name={name} href={openingUrl} /> : !unavailable && door && (
+        // A sondagem só sabe se a sala respondeu; o texto não afirma que ela está instalada.
+        <p className="local-door__help">Abra pelo menu Iniciar ou pela bandeja e verifique de novo. Se não aparecer lá, pode não estar instalada neste PC.</p>
+      )}
+      {summary?.room === id && <div className="local-door__reading">
+        {previous && <span className="status-pill status-pill--neutral"><GoalIcon name="atencao" />Resumo anterior</span>}
+        <p><time dateTime={summary.generated_at}>Última consulta {moment(summary.generated_at)}</time>.
+          <span className="muted"> Some ao sair de Salas ou recarregar.</span></p>
+        <Link className="button button--secondary" to={{ search, hash: `#resumo-${id}` }} onClick={() => {
+          flushSync(() => setReadingOpen(true));
+          document.getElementById(`resumo-${id}`)?.focus();
+        }}>
+          Ver resumo de {summary.year.year}<span className="visually-hidden"> do {name}</span>
+        </Link>
+      </div>}
+    </article>;
+    return { unavailable, card };
+  });
+  const unavailable = [...unavailableLegacy, ...cards.filter(entry => entry.unavailable).map(entry => entry.card)];
+  const orderedCards = cards.filter(entry => !entry.unavailable).map(entry => entry.card);
+  if (unavailable.length && !failed) {
+    orderedCards.push(
+      <p key="install" className="local-doors__install">
+        Para incluir uma sala, use um instalador do TomorrowPath que a ofereça e marque-a em <b>Escolha os aplicativos</b>.
+      </p>,
+    );
+  }
+  orderedCards.push(...unavailable);
+
   return <>
     <div className="section-head">
-      <h2 id="outras-salas-t">Outras salas</h2>
+      <h2 id="outras-salas-t">{installed ? "Salas no PC" : "Outras salas"}</h2>
       <Button variant="ghost" aria-disabled={loading} onClick={() => { if (!loading) refresh(); }}>
         <GoalIcon name="recarregar" />Verificar outras salas
       </Button>
     </div>
     <p className="local-checked" role="status">
       {loading ? "" : failed
-        ? `Não foi possível verificar as outras salas.${checked ? ` Este é o estado de ${moment(checked)}.` : ""}`
+        ? `Não foi possível verificar as outras salas.${checked ? ` ${installed ? "Última verificação" : "Este é o estado de"} ${moment(checked)}.` : ""}`
         : checked ? `Verificadas ${moment(checked)}.` : ""}
     </p>
     <div className="local-doors">
-      {prefs.order.filter(id => !prefs.hidden.includes(id)).map(id => {
-        const [name, description] = catalog[id];
-        const door = doors?.find(entry => entry.room === id);
-        return <article key={id} className={`local-door${door?.state === "closed" ? " local-door--closed" : ""}`} aria-labelledby={`sala-${id}-nome`}>
-          <div className="local-door__head">
-            <img src={`/rooms/${id}.svg`} width="28" height="28" alt="" />
-            <h3 id={`sala-${id}-nome`} tabIndex={-1}>{name}</h3>
-            <span className={`status-pill status-pill--${door?.state === "open" ? "progress" : "neutral"}`}>
-              <GoalIcon name={!door ? "circulo" : door.state === "open" ? "sala-aberta" : "sala-fechada"} />
-              {!door ? "Não verificada" : door.state === "open" ? "Sala aberta" : "Sala fechada"}
-            </span>
-          </div>
-          <p>{description}</p>
-          {door?.state === "open" ? (
-            <a className="button button--secondary door__go" href={door.url}
-              target="_blank" rel="noopener noreferrer">
-              Abrir o {name}<GoalIcon name="externo" />
-              <span className="visually-hidden"> (abre em outra janela)</span>
-            </a>
-          ) : door && (
-            // A sondagem só sabe se a sala respondeu; o texto não afirma que ela está instalada.
-            <p className="local-door__help">Abra pelo menu Iniciar ou pela bandeja e verifique de novo. Se não aparecer lá, pode não estar instalada neste PC.</p>
-          )}
-          {summary?.room === id && <div className="local-door__reading">
-            {previous && <span className="status-pill status-pill--neutral"><GoalIcon name="atencao" />Resumo anterior</span>}
-            <p><time dateTime={summary.generated_at}>Última consulta {moment(summary.generated_at)}</time>.
-              <span className="muted"> Some ao sair de Salas ou recarregar.</span></p>
-            <Link className="button button--secondary" to={{ search, hash: `#resumo-${id}` }} onClick={() => {
-              flushSync(() => setReadingOpen(true));
-              document.getElementById(`resumo-${id}`)?.focus();
-            }}>
-              Ver resumo de {summary.year.year}<span className="visually-hidden"> do {name}</span>
-            </Link>
-          </div>}
-        </article>;
-      })}
+      {orderedCards}
     </div>
     {prefs.hidden.length === keys.length && <p>Todos os atalhos estão ocultos. Escolha quais mostrar em Personalizar atalhos.</p>}
     <ResumoLocal reading={reading} room={room} previous={previous} open={readingOpen} onToggle={setReadingOpen} />
     <details className="local-fold">
       <summary>Personalizar atalhos</summary>
       <div className="local-fold__body">
-        <p>Escolha a ordem e quais atalhos aparecem em Salas e Hoje, neste navegador.</p>
+        <p>{installed
+          ? "Escolha quais atalhos aparecem em Salas e Hoje. A ordem vale dentro de cada grupo."
+          : "Escolha a ordem e quais atalhos aparecem em Salas e Hoje, neste navegador."}</p>
         <ol className="local-order">
           {prefs.order.map((id, i) => {
             const [name] = catalog[id];

@@ -10,18 +10,19 @@ import Button from "../../components/Button";
 import PageHeader from "../../components/PageHeader";
 import DocTitle from "../Metas/DocTitle";
 import { GoalIcon } from "../Metas/icons";
+import AbrirSala from "./AbrirSala";
 import CapturaCelular from "./CapturaCelular";
 import Lists from "./Lists";
 import PortasLocais from "./PortasLocais";
-import { catalog, isOnPc, keys, useRoomDoors } from "./atalhos";
+import { catalog, installedRooms, isOnPc, keys, roomOpeningUrl, useRoomDoors } from "./atalhos";
 import { nowLine, roomsHeadline, yearNumbers, type RoomView } from "./model";
 import { readingReaderKey, readingSummaryKey, roomSummaryQuery, useConfirmedReader, type ReaderSelection } from "./summaryQuery";
 import "../Metas/Kit.css";
 import "./Salas.css";
 
 const ROOMS = [
-  { room: "reading", name: "Reading Room", kind: "Livros", url: "http://127.0.0.1:8788/", icon: "reading-room", mark: "rr-simbolo", doing: "Lendo agora" },
-  { room: "gaming", name: "Gaming Room", kind: "Jogos", url: "http://127.0.0.1:8790/", icon: "gaming-room", mark: "gr-simbolo", doing: "Jogando" },
+  { room: "reading", name: "Reading Room", kind: "Livros", icon: "reading-room", mark: "rr-simbolo", doing: "Lendo agora" },
+  { room: "gaming", name: "Gaming Room", kind: "Jogos", icon: "gaming-room", mark: "gr-simbolo", doing: "Jogando" },
 ] as const;
 
 const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
@@ -75,23 +76,109 @@ export default function Salas() {
     },
   });
 
+  const onPc = isOnPc();
+  const installed = onPc ? installedRooms() : undefined;
+  const doorStates = ROOMS.map(({ room }) =>
+    installed && doors.isError ? undefined : doors.data?.find((entry) => entry.room === room)?.state,
+  );
   const views: RoomView[] = ROOMS.map((item, index) => {
-    const door = doors.data?.find((entry) => entry.room === item.room);
+    const state = doorStates[index];
     const summary = summaries[index].data;
     return {
       room: item.room, name: item.name,
-      open: door ? door.state === "open" : summary && summary.state !== "unknown" ? summary.state === "open" : null,
-      current: door?.state !== "closed" && summary?.state === "open" && !summary.stale && !summaries[index].isError,
+      open: state ? state === "open" : !installed && summary && summary.state !== "unknown" ? summary.state === "open" : null,
+      current: (installed ? state === "open" : state !== "closed") && summary?.state === "open" && !summary.stale && !summaries[index].isError,
       now: summary?.payload?.now[0]?.title ??
         (summary?.state === "open" && summary.payload?.now_total === 0 && !summaries[index].isError ? null : undefined),
     };
   });
   const today = new Date();
-  // No celular (pela Tailscale) 127.0.0.1 é o próprio celular: o link para a sala só vale no PC.
-  const onPc = isOnPc();
-  // No aplicativo do Windows o link inicia a sala; no navegador ele só funciona com a sala já iniciada.
-  const inApp = /\bElectron\//.test(navigator.userAgent);
-  const title = summaries.some((summary) => summary.isPending) ? "Salas" : roomsHeadline(views);
+  const title = installed ? "Suas salas" : summaries.some((summary) => summary.isPending) ? "Salas" : roomsHeadline(views);
+
+  const legacyCards = ROOMS.map((item, index) => {
+    const view = views[index];
+    const summary = summaries[index].data;
+    const payload = summary?.payload ?? null;
+    const now = payload?.now[0];
+    const partial = payload && !now && payload.now_total > 0;
+    const line = now ? nowLine(item.room, now.measures) : null;
+    const numbers = payload ? yearNumbers(item.room, payload.year.year, payload.year.measures) : [];
+    const closed = view.open === false;
+    const openingUrl = roomOpeningUrl(item.room, onPc, installed, doorStates[index]);
+    const unavailable = !!installed && !openingUrl;
+    // Fechada, a pílula, a hora da última consulta e o botão já dizem tudo; o texto da API só repetiria.
+    const notice = summary && summary.state !== "open" && summary.state !== "unknown" && summary.state !== "closed" && summary.message;
+    const card = (
+      <article key={item.room} className={`room-door door${unavailable ? " door--unavailable" : closed ? " door--closed" : ""}`} data-room={`${item.room}-room`} aria-labelledby={`${item.room}-nome`}>
+        <div className="door__head">
+          {/* O ícone da sala (o mesmo do atalho e da sala avulsa) fica mesmo com a porta vazia ou fechada. */}
+          <svg className="room-door__mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href={`#${item.mark}`} /></svg>
+          <h3 className="room-door__name" id={`${item.room}-nome`}>{item.name}</h3>
+          {!unavailable && <span className="room-door__kind">{item.kind}</span>}
+          <p className="door__state">
+            {unavailable
+              ? <span className="status-pill status-pill--neutral">{doors.isError ? "Não verificada" : "Fora desta instalação"}</span>
+              : view.open === null
+              ? <span className="status-pill status-pill--neutral"><GoalIcon name="circulo" />Sem consulta</span>
+              : <span className={`status-pill status-pill--${view.open ? "progress" : "neutral"}`}>
+                <GoalIcon name={view.open ? "sala-aberta" : "sala-fechada"} />{view.open ? "Sala aberta" : "Sala fechada"}
+              </span>}
+            {summary?.last_consultation && summary.fetched_at && (
+              <time className="door__checked" dateTime={summary.fetched_at}>{summary.last_consultation}</time>
+            )}
+          </p>
+        </div>
+        {now ? (
+          <div className="door__now">
+            <span className="room-cover room-cover--plate door__cover" aria-hidden="true" />
+            <div className="door__now-text">
+              <span className="door__now-label"><GoalIcon name={item.icon} />{view.current ? item.doing : "Na última consulta"}</span>
+              <p className="door__title">{now.title}</p>
+              {line?.fraction != null && <span className="door__bar" aria-hidden="true"><i style={{ width: `${Math.round(line.fraction * 100)}%` }} /></span>}
+              {line && <p className="door__measure tabular-nums">{line.text}</p>}
+            </div>
+          </div>
+        ) : view.now === null && views.some((other) => other.now) ? (
+          <p className="door__empty">{item.room === "reading" ? "Nenhum livro em andamento." : "Nenhum jogo em andamento."}</p>
+        ) : null}
+        {!unavailable && notice && (
+          <p className="door__notice" role="status">
+            {summary?.title && <><b>{summary.title}</b> · </>}{notice}
+          </p>
+        )}
+        {(!unavailable || payload) && summaries[index].isError && (
+          <p className="door__notice" role="status">
+            {payload ? "Não foi possível atualizar o resumo. Mostrando a última consulta." : "Não foi possível consultar o resumo agora."}
+          </p>
+        )}
+        {numbers.length > 0 && (
+          <dl className="door__year">
+            {numbers.map((number) => (
+              <div key={number.label}>
+                <dt>{number.label}</dt>
+                <dd><span className="door__num tabular-nums">{number.value}</span>{number.note && <small>{number.note}</small>}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {!unavailable && <div className="door__actions">
+          {openingUrl && installed && <AbrirSala name={item.name} href={openingUrl} />}
+          {view.open !== true || summaries[index].isError || (summary && summary.state !== "open") || partial
+            ? <Button variant={installed && openingUrl ? "ghost" : "secondary"} className="door__go" aria-disabled={retrying} onClick={() => void retry(item.room)}><GoalIcon name="recarregar" />Tentar de novo</Button>
+            : null}
+          {summary?.state === "reader_not_found" && <Button variant="ghost" disabled={selectMainReader.isPending || retrying} onClick={() => selectMainReader.mutate()}>Usar o leitor principal</Button>}
+          {openingUrl && !installed && <AbrirSala name={item.name} href={openingUrl} quiet={closed} />}
+          {!onPc && <span className="door__pc"><GoalIcon name="salas" />A sala abre no PC.</span>}
+          {onPc && !installed && closed && <p className="door__help">Inicie o {item.name} antes de abrir pelo navegador.</p>}
+        </div>}
+        {!unavailable && summary?.state === "reader_not_found" && selectMainReader.isError && <p className="door__notice" role="alert">Não foi possível trocar o leitor. Tente de novo.</p>}
+      </article>
+    );
+    return { unavailable, card };
+  });
+  const availableLegacy = legacyCards.filter(({ unavailable }) => !unavailable).map(({ card }) => card);
+  const unavailableLegacy = legacyCards.filter(({ unavailable }) => unavailable).map(({ card }) => card);
+  const probeFailed = doors.isError && !doors.isFetching;
 
   return (
     <>
@@ -105,98 +192,22 @@ export default function Salas() {
         </>}
         title={title}
       />
-      <section className="stage salas" aria-labelledby="portas-t">
-        <h2 className="visually-hidden" id="portas-t">As duas portas</h2>
-        <div className="doors">
-          {ROOMS.map((item, index) => {
-            const view = views[index];
-            const summary = summaries[index].data;
-            const payload = summary?.payload ?? null;
-            const now = payload?.now[0];
-            const partial = payload && !now && payload.now_total > 0;
-            const line = now ? nowLine(item.room, now.measures) : null;
-            const numbers = payload ? yearNumbers(item.room, payload.year.year, payload.year.measures) : [];
-            const closed = view.open === false;
-            // Fechada, a pílula, a hora da última consulta e o botão já dizem tudo; o texto da API só repetiria.
-            const notice = summary && summary.state !== "open" && summary.state !== "unknown" && summary.state !== "closed" && summary.message;
-            return (
-              <article key={item.room} className={`room-door door${closed ? " door--closed" : ""}`} data-room={`${item.room}-room`} aria-labelledby={`${item.room}-nome`}>
-                <div className="door__head">
-                  {/* O ícone da sala (o mesmo do atalho e da sala avulsa) fica mesmo com a porta vazia ou fechada. */}
-                  <svg className="room-door__mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href={`#${item.mark}`} /></svg>
-                  <h3 className="room-door__name" id={`${item.room}-nome`}>{item.name}</h3>
-                  <span className="room-door__kind">{item.kind}</span>
-                  <p className="door__state">
-                    {view.open === null
-                      ? <span className="status-pill status-pill--neutral"><GoalIcon name="circulo" />Sem consulta</span>
-                      : <span className={`status-pill status-pill--${view.open ? "progress" : "neutral"}`}>
-                        <GoalIcon name={view.open ? "sala-aberta" : "sala-fechada"} />{view.open ? "Sala aberta" : "Sala fechada"}
-                      </span>}
-                    {summary?.last_consultation && summary.fetched_at && (
-                      <time className="door__checked" dateTime={summary.fetched_at}>{summary.last_consultation}</time>
-                    )}
-                  </p>
-                </div>
-                {now ? (
-                  <div className="door__now">
-                    <span className="room-cover room-cover--plate door__cover" aria-hidden="true" />
-                    <div className="door__now-text">
-                      <span className="door__now-label"><GoalIcon name={item.icon} />{view.current ? item.doing : "Na última consulta"}</span>
-                      <p className="door__title">{now.title}</p>
-                      {line?.fraction != null && <span className="door__bar" aria-hidden="true"><i style={{ width: `${Math.round(line.fraction * 100)}%` }} /></span>}
-                      {line && <p className="door__measure tabular-nums">{line.text}</p>}
-                    </div>
-                  </div>
-                ) : view.now === null && views.some((other) => other.now) ? (
-                  <p className="door__empty">{item.room === "reading" ? "Nenhum livro em andamento." : "Nenhum jogo em andamento."}</p>
-                ) : null}
-                {notice && (
-                  <p className="door__notice" role="status">
-                    {summary?.title && <><b>{summary.title}</b> · </>}{notice}
-                  </p>
-                )}
-                {summaries[index].isError && (
-                  <p className="door__notice" role="status">
-                    {payload ? "Não foi possível atualizar o resumo. Mostrando a última consulta." : "Não foi possível consultar o resumo agora."}
-                  </p>
-                )}
-                {numbers.length > 0 && (
-                  <dl className="door__year">
-                    {numbers.map((number) => (
-                      <div key={number.label}>
-                        <dt>{number.label}</dt>
-                        <dd><span className="door__num tabular-nums">{number.value}</span>{number.note && <small>{number.note}</small>}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                <div className="door__actions">
-                  {view.open !== true || summaries[index].isError || (summary && summary.state !== "open") || partial
-                    ? <Button className="door__go" aria-disabled={retrying} onClick={() => void retry(item.room)}><GoalIcon name="recarregar" />Tentar de novo</Button>
-                    : null}
-                  {summary?.state === "reader_not_found" && <Button variant="ghost" disabled={selectMainReader.isPending || retrying} onClick={() => selectMainReader.mutate()}>Usar o leitor principal</Button>}
-                  {onPc ? (
-                    <a className={`button button--${closed ? "ghost" : "secondary"} door__go`} href={item.url} target="_blank" rel="noopener noreferrer">
-                      Abrir o {item.name}<GoalIcon name="externo" /><span className="visually-hidden"> (abre em outra janela)</span>
-                    </a>
-                  ) : <span className="door__pc"><GoalIcon name="salas" />A sala abre no PC.</span>}
-                  {onPc && closed && !inApp && <p className="door__help">Inicie o {item.name} antes de abrir pelo navegador.</p>}
-                </div>
-                {summary?.state === "reader_not_found" && selectMainReader.isError && <p className="door__notice" role="alert">Não foi possível trocar o leitor. Tente de novo.</p>}
-              </article>
-            );
-          })}
-        </div>
-        {doors.isError && !doors.isFetching && (
+      {(availableLegacy.length > 0 || probeFailed) && <section className="stage salas" aria-labelledby="portas-t">
+        <h2 className="visually-hidden" id="portas-t">{installed ? "Leitura e jogos" : "As duas portas"}</h2>
+        {availableLegacy.length > 0 && <div className="doors">
+          {availableLegacy}
+        </div>}
+        {probeFailed && (
           <p className="notice notice--attention salas__alert" role="alert">
-            {doors.data ? "Estado desatualizado. Não foi possível atualizar, mostrando a última consulta." : "Não foi possível consultar as salas. Tente de novo em alguns segundos."}
+            {!installed && doors.data ? "Estado desatualizado. Não foi possível atualizar, mostrando a última consulta." : "Não foi possível consultar as salas. Tente de novo em alguns segundos."}
           </p>
         )}
         <p className="salas__notice" role="status">{retrying ? "Consultando as salas…" : ""}</p>
-      </section>
+      </section>}
       {visit.active && <section className="stage salas" aria-labelledby="outras-salas-t">
         {onPc ? <Fragment key={visit.id}>
-            <PortasLocais doors={doors.data} loading={doors.isFetching} failed={doors.isError} refresh={() => void doors.refetch()} />
+            <PortasLocais doors={doors.data} installed={installed} unavailableLegacy={unavailableLegacy}
+              loading={doors.isFetching} failed={doors.isError} refresh={() => void doors.refetch()} />
             <CapturaCelular />
           </Fragment>
           : <>

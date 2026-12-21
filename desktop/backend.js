@@ -12,9 +12,9 @@ const dataDir = path.join(local, "TomorrowPath");
 const logDir = path.join(dataDir, "logs");
 const launcher = fs.readFileSync(path.join(__dirname, "managed-server.py"), "utf8").replace(/^\uFEFF/, "");
 
-function get(port, route, timeoutMs = 1500, maxBytes = 65536) {
+function get(port, route, timeoutMs = 1500, maxBytes = 65536, requestOptions = {}) {
   return new Promise((resolve) => {
-    const req = http.get({ host: "127.0.0.1", port, path: route, timeout: timeoutMs }, (res) => {
+    const req = http.get({ ...requestOptions, host: "127.0.0.1", port, path: route, timeout: timeoutMs }, (res) => {
       let body = "";
       let size = 0;
       res.on("data", (chunk) => {
@@ -30,6 +30,23 @@ function get(port, route, timeoutMs = 1500, maxBytes = 65536) {
     req.on("timeout", () => req.destroy());
     req.on("error", () => resolve(null));
   });
+}
+
+function identifiesProduct(health, id) {
+  if (health?.status !== 200) return false;
+  let data;
+  try { data = JSON.parse(health.body); } catch { return false; }
+  if (data?.status !== "ok") return false;
+  return products[id].standalone ? data.room === id : health.headers["x-room-identity"] === id;
+}
+
+async function confirmRoomIdentity(id) {
+  const timeoutMs = 1500;
+  // Uma conexão antiga ainda pode responder depois que outro serviço assume a porta.
+  const health = await get(products[id].ports[0], "/api/health", timeoutMs, 1024, {
+    agent: false, signal: AbortSignal.timeout(timeoutMs),
+  });
+  return identifiesProduct(health, id);
 }
 
 function portInUse(port) {
@@ -56,36 +73,26 @@ class Backend {
     const { ports, standalone } = products[this.product];
     if (this.product === "hub" && !this.options.isPackaged) {
       const health = await get(ports[0], "/api/health", 1500, 1024);
-      try {
-        if (health?.status === 200 && health.headers["x-room-identity"] === "hub" &&
-            JSON.parse(health.body).status === "ok") {
-          for (const port of ports.slice(1)) {
-            const response = await get(port, "/api/health", 1500, 1024);
-            if ((response?.status !== 403 || response.headers["x-room-identity"] !== "hub") &&
-                await portInUse(port)) {
-              throw busyPort(port);
-            }
+      if (identifiesProduct(health, this.product)) {
+        for (const port of ports.slice(1)) {
+          const response = await get(port, "/api/health", 1500, 1024);
+          if ((response?.status !== 403 || response.headers["x-room-identity"] !== "hub") &&
+              await portInUse(port)) {
+            throw busyPort(port);
           }
-          this.ready = true;
-          return "reused";
         }
-      } catch (error) {
-        if (error.code === "PORT_BUSY") throw error;
+        this.ready = true;
+        return "reused";
       }
     }
     if (standalone && !this.options.isPackaged) {
       const health = await get(ports[0], "/api/health", 1500, 1024);
-      if (health?.status === 200) {
-        try {
-          const data = JSON.parse(health.body);
-          if (data?.status === "ok" && data.room === this.product) {
-            const page = await get(ports[0], "/");
-            if (page?.status === 200 && /^text\/html\b/i.test(page.headers["content-type"] ?? "")) {
-              this.ready = true;
-              return "reused";
-            }
-          }
-        } catch {}
+      if (identifiesProduct(health, this.product)) {
+        const page = await get(ports[0], "/");
+        if (page?.status === 200 && /^text\/html\b/i.test(page.headers["content-type"] ?? "")) {
+          this.ready = true;
+          return "reused";
+        }
       }
     }
     for (const port of ports) {
@@ -158,4 +165,4 @@ function busyPort(port) {
   return error;
 }
 
-module.exports = { Backend, PORTS, dataDir, logDir, get, portInUse };
+module.exports = { Backend, PORTS, dataDir, logDir, get, portInUse, confirmRoomIdentity };

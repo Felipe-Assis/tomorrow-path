@@ -25,6 +25,40 @@ test("Finance Room não tem atalho para formulário de resumo", () => {
   expect(summaryShortcut("finance")).toBeUndefined();
 });
 
+test("no aplicativo, as salas que podem abrir aparecem antes da orientação de instalação", () => {
+  const checked_at = "2026-10-24T11:40:00Z";
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null,
+    createElement(PortasLocais, {
+      loading: false, failed: false, refresh: () => {}, installed: ["watch"],
+      doors: [
+        { room: "watch", state: "closed", url: "http://127.0.0.1:8791/", checked_at },
+        { room: "finance", state: "open", url: "http://127.0.0.1:8796/", checked_at },
+      ],
+    })));
+
+  const cards = [...html.matchAll(/<article [^>]*aria-labelledby="sala-(\w+)-nome"[^>]*>(.*?)<\/article>/g)];
+  expect(cards.map(([, id]) => id)).toEqual(["watch", "finance", "social", "content"]);
+  expect(cards[0][2]).toContain("Sala fechada");
+  expect(cards[1][2]).toContain("Sala aberta");
+  expect(cards[2][2]).toContain("Fora desta instalação");
+  expect(html.indexOf("Escolha os aplicativos")).toBeGreaterThan(html.indexOf("Abrir o Finance Room"));
+});
+
+test("falha na sondagem retira o acesso à sala avulsa, mesmo com estado aberto em cache", () => {
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null,
+    createElement(PortasLocais, {
+      loading: false, failed: true, refresh: () => {}, installed: ["watch"],
+      doors: [{ room: "finance", state: "open", url: "http://127.0.0.1:8796/", checked_at: "2026-10-24T11:40:00Z" }],
+    })));
+
+  expect(html.match(/<article [^>]*aria-labelledby="sala-finance-nome"[^>]*>(.*?)<\/article>/)?.[1])
+    .toContain("Não verificada");
+  expect(html).toContain("Abrir o Watch Room");
+  expect(html).not.toContain("Abrir o Finance Room");
+  expect(html).not.toContain("Fora desta instalação");
+  expect(html).not.toContain("Escolha os aplicativos");
+});
+
 test("manchete diz o que está lendo e jogando, sem ponto e vírgula", () => {
   const open = { ...gaming, open: true, current: true };
   expect(roomsHeadline([reading, open])).toBe("Você está lendo Grande Sertão: Veredas e jogando Hollow Knight: Silksong.");

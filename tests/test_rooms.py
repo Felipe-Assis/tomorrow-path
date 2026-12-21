@@ -122,6 +122,31 @@ def test_health_body_is_not_read():
     )
 
 
+@pytest.mark.parametrize(
+    ("reading_identity", "gaming_identity", "expected_states"),
+    [
+        (["reading"], ["gaming"], ["open", "open"]),
+        (["gaming"], ["reading"], ["closed", "closed"]),
+        ([""], ["hub"], ["closed", "closed"]),
+        (["reading", "gaming"], ["gaming", "gaming"], ["closed", "closed"]),
+        (["reading, gaming"], ["gaming, gaming"], ["closed", "closed"]),
+    ],
+    ids=["matching", "swapped", "empty-or-unknown", "repeated", "combined"],
+)
+def test_v1_health_checks_identity_when_present(reading_identity, gaming_identity, expected_states):
+    def handler(request):
+        identities = {8788: reading_identity, 8790: gaming_identity}.get(request.url.port)
+        if identities is None:
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            json={"status": "ok"},
+            headers=[("X-Room-Identity", identity) for identity in identities],
+        )
+
+    assert [door.state for door in run_probe(handler)[:2]] == expected_states
+
+
 def test_new_rooms_only_open_on_matching_bounded_identity():
     def handler(request):
         if request.url.path == "/":
@@ -135,7 +160,7 @@ def test_new_rooms_only_open_on_matching_bounded_identity():
             8793: {"status": "ok", "room": "content", "padding": "x" * 1024},
             8796: {"status": "ok", "room": "finance"},
         }.get(request.url.port)
-        return httpx.Response(200, json=payload)
+        return httpx.Response(200, json=payload, headers={"X-Room-Identity": "reading"})
 
     doors = run_probe(handler)
     assert {door.room: door.state for door in doors[2:]} == {

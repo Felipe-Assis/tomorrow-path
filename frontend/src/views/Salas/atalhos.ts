@@ -22,6 +22,34 @@ export function shortcutRoom(hash: string) {
 }
 
 export type RoomDoor = components["schemas"]["RoomDoorResponse"];
+const roomUrls = {
+  reading: "http://127.0.0.1:8788/",
+  gaming: "http://127.0.0.1:8790/",
+  watch: "http://127.0.0.1:8791/",
+  social: "http://127.0.0.1:8795/",
+  content: "http://127.0.0.1:8793/",
+  finance: "http://127.0.0.1:8796/",
+} satisfies Record<RoomDoor["room"], string>;
+
+declare global {
+  interface Window {
+    readonly tomorrowPathDesktop?: { readonly rooms: readonly string[] };
+  }
+}
+
+export function installedRooms() {
+  return typeof window === "undefined" ? undefined : window.tomorrowPathDesktop?.rooms;
+}
+
+export function roomOpeningUrl(room: RoomDoor["room"], onPc: boolean, installed: readonly string[] | undefined, state?: RoomDoor["state"]) {
+  if (!onPc) return;
+  // Sem a lista do app, as duas salas do contrato v1 mantêm seus links no navegador.
+  const legacy = installed === undefined && (room === "reading" || room === "gaming");
+  if (legacy || installed?.includes(room) || state === "open") return roomUrls[room];
+}
+
+export const roomWindowTarget = { target: "_blank", rel: "noopener noreferrer" };
+
 export type Preferences = { order: Id[]; hidden: Id[]; pinned: Id[] };
 export const keys = Object.keys(catalog) as Id[];
 export const initial: Preferences = { order: keys, hidden: [], pinned: [] };
