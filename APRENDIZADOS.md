@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Vídeo do Content Room no Windows | Um nome de destino já existente e uma troca de pasta durante a confirmação podem invalidar a gravação. | Confira a identidade da pasta de novo ao salvar, grave os blocos em arquivo temporário e crie o nome final sem substituir o que já existe. O comprovante é opcional e só aparece depois da gravação. [Testes da janela e do disco](desktop/tests/content-save.test.js).
+
 2026-12-21 | Primeiro aceite no celular | A outra aba podia continuar no editor se o PC recusasse a conta antes da primeira gravação. | Compartilhe o aviso de recusa mesmo sem uma conta gravada, confira a sessão ao concluir a operação local e teste a retomada antes de o aviso chegar. [Cenários com duas abas](frontend/e2e/escrita-salas.spec.ts).
 
 2026-12-21 | Ensaio de captura | Uma simulação de transporte desatualizada pode deixar uma rota opcional tentar se conectar à rede. | Monte o app de teste sem os roteadores externos e restrinja as conexões do processo aos destinos do ensaio. [Servidor do ensaio](scripts/room_capture_server.py).

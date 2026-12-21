@@ -29,6 +29,8 @@
       "reminders-core.js",
       "preload.js",
       "reading-preload.js",
+      "content-preload.js",
+      "content-save.js",
       "capture.html",
       "status.html",
       "icons/**",

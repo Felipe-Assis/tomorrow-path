@@ -7,6 +7,7 @@ const { products, destination, installedProducts, isPortableShell, origin, navig
 const { prepareRoomData } = require("./room-data");
 const { startNotifier } = require("./notifications");
 const { createCaptureHost, isAppPage } = require("./capture-core");
+const { createContentSave } = require("./content-save");
 const { appUrl } = require("./reminders-core");
 
 const APP_URL = origin("hub");
@@ -43,6 +44,11 @@ const options = {
 };
 const installed = installedProducts(options);
 const windows = new Map();
+const contentSave = createContentSave({
+  contentWindow: () => windows.get("content"),
+  chooseDirectory: (window, options) => dialog.showOpenDialog(window, options),
+  showMessageBox: (window, options) => dialog.showMessageBox(window, options),
+});
 const services = new Map(installed.map((id) => [id, new Backend(id, options)]));
 const queues = new Map();
 const profile = app.getPath("userData");
@@ -100,9 +106,14 @@ function roomWindow(id) {
     ...bounds, minWidth: 480, minHeight: 600, show: false, autoHideMenuBar: true,
     title: products[id].name, icon: fs.existsSync(icon) ? icon : path.join(__dirname, "icons", "app.png"),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true,
-      ...(id === "reading" ? { preload: path.join(__dirname, "reading-preload.js") } : {}) },
+      ...(id === "reading" ? { preload: path.join(__dirname, "reading-preload.js") } : {}),
+      ...(id === "content" ? {
+        preload: path.join(__dirname, "content-preload.js"),
+        additionalArguments: ["--tp-content-origin=" + origin(id)],
+      } : {}) },
   });
   windows.set(id, window);
+  const resumeContentVisit = id === "content" ? contentSave.attach(window) : null;
   if (id === "hub") win = window;
   if (maximized) window.maximize();
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -110,10 +121,16 @@ function roomWindow(id) {
     return { action: "deny" };
   });
   window.webContents.on("will-navigate", (event, url) => {
-    if (!routeWindow(id, window, url, false)) event.preventDefault();
+    if (!routeWindow(id, window, url, false)) {
+      event.preventDefault();
+      resumeContentVisit?.(true);
+    }
   });
   window.webContents.on("will-redirect", (event, url) => {
-    if (navigation(id, window.webContents.getURL(), url) !== "self") event.preventDefault();
+    if (navigation(id, window.webContents.getURL(), url) !== "self") {
+      event.preventDefault();
+      resumeContentVisit?.(event.isMainFrame);
+    }
   });
   window.on("focus", () => { lastProduct = id; });
   window.on("close", (event) => {
@@ -266,6 +283,7 @@ ipcMain.handle("reading:choose-folder", createFolderChooser({
   showDialog: (window, options) => dialog.showOpenDialog(window, options),
   isLocal: isLocalFolder,
 }));
+for (const [channel, handler] of Object.entries(contentSave.handlers)) ipcMain.handle(channel, handler);
 
 
 async function runSmoke(id) {
@@ -312,7 +330,7 @@ async function quit() {
   globalShortcut.unregisterAll();
   stopNotifier?.();
   const ownedPorts = [...services].filter(([, service]) => service.child).flatMap(([id]) => products[id].ports);
-  await Promise.all([...services.values()].map((service) => service.stop()));
+  await Promise.all([contentSave.stop(), ...Array.from(services.values(), (service) => service.stop())]);
   if (smokeFile) {
     smoke.portsFreedOnQuit = !(await Promise.all(ownedPorts.map(portInUse))).some(Boolean);
     fs.writeFileSync(smokeFile, JSON.stringify(smoke));
