@@ -151,6 +151,7 @@ def test_today_shows_item_total_on_due_day_until_invoice_is_paid(client):
         {
             "id": invoice["id"],
             "account_name": card["name"],
+            "currency": "BRL",
             "closes_on": "2026-10-24",
             "due_on": "2026-11-01",
             "total_cents": 1000,
