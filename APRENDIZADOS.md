@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Transferência entre contas | Uma saída em reais podia quitar uma fatura em dólares só pela coincidência do número de centavos. | Compare as moedas antes de formar pares e também ao confirmar. Para a remessa identificada no extrato, mantenha o débito avulso na moeda de origem. [Pareamento e remessa](tests/test_account_statement_import.py) e [confirmação](tests/test_money_links_api.py).
+
 2026-12-21 | Reenvio de uma prévia descartada | Apagar a última prévia liberava o número para outro lote. Uma leitura antiga podia preencher ou confirmar o novo arquivo. | Reserve lote e trabalho de forma transacional. Em bases com contas na atualização para v53, conserve os IDs antigos, use o sinal negativo nos novos e compare os módulos para a ordem de criação. [Descarte e nova leitura](tests/test_import_discard.py) e [regressões do Pluggy](tests/test_pluggy_regressions.py).
 
 2026-12-21 | Unidade do lançamento | Uma despesa de R$ 40 e outra de US$ 20 apareciam juntas como R$ 60. | Filtre os totais pela moeda da conta, mantenha todas as pendências na revisão e confira separadamente a moeda original da compra. [Contas mistas](tests/test_hub_currency.py) e [mês só em dólar](frontend/e2e/mes-fechamento-moeda.spec.ts).

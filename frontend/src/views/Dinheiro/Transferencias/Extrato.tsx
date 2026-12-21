@@ -5,14 +5,13 @@ import { ApiError, postJson } from "../../../api/client";
 import { Icon } from "../../../app/Icons";
 import Button, { ButtonLink } from "../../../components/Button";
 import { useRefreshMonth } from "../../Mes/api";
-import { flowText } from "../../Mes/Importacao/accountStatement";
-import { money, plural, shortDate, type Account } from "../model";
+import { plural, shortDate, type Account } from "../model";
 import { Sheet, SheetActions } from "../shared";
 import {
-  doubleWarning, groupKey, groupName, legsTotal, matchKey, matchLabel, missingText, paired, paymentBody, targetQuestion, targets,
+  doubleWarning, groupFlow, groupKey, groupName, legsTotal, matchKey, matchLabel, missingText, paired, paymentBody, statementFlow, targetQuestion, targets,
   type InvoicePayment, type TransferGroup, type TransferRef,
 } from "./statementTransfers";
-import { accountName, linkError } from "./model";
+import { accountCurrency, accountName, linkError, transferMoney } from "./model";
 
 type Done = { text: string; transfers: TransferRef[] };
 type Finish = (done: Done) => Promise<void>;
@@ -57,7 +56,7 @@ export default function Extrato({ groups, payments, accounts }: { groups: Transf
         <div className="money-list__main">
           <span className="money-list__name">{groupName(group)}</span>
           <span className="money-note">{accountName(accounts, group.account_id)} · {plural(group.legs.length, "lançamento", "lançamentos")}</span>
-          <span className="tabular-nums">{flowText(group)}</span>
+          <span className="tabular-nums">{groupFlow(group, accountCurrency(accounts, group.account_id))}</span>
         </div>
         <div className="money-list__side">
           <Button aria-label={`Conferir ${groupName(group)}`} onClick={() => setOpen(group)}>Conferir</Button>
@@ -74,12 +73,17 @@ function Payments({ items, accounts, finish }: { items: InvoicePayment[]; accoun
   const [chosen, setChosen] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const keyOf = (item: InvoicePayment) => chosen[item.leg.id] ?? (item.certain ? matchKey(item.candidates[0]) : "");
-  const ready = items.flatMap((item) => {
-    const match = item.candidates.find((entry) => matchKey(entry) === keyOf(item));
-    return match ? [paymentBody(item, match)] : [];
+  const rows = items.map((item) => {
+    const currency = accountCurrency(accounts, item.leg.account_id);
+    const candidates = currency ? item.candidates.filter((entry) => accountCurrency(accounts, entry.account_id) === currency) : [];
+    const suggested = item.certain && item.candidates[0];
+    const key = chosen[item.leg.id] ?? (suggested ? matchKey(suggested) : "");
+    const match = candidates.find((entry) => matchKey(entry) === key);
+    return { item, currency, candidates, match };
   });
-  const warning = doubleWarning(items);
+  const eligible = rows.filter(({ candidates }) => candidates.length > 0);
+  const ready = eligible.flatMap(({ item, match }) => match ? [paymentBody(item, match)] : []);
+  const warning = doubleWarning(eligible.map(({ item }) => item));
   async function confirm() {
     if (busy) return;
     if (!ready.length) { setError("Escolha a fatura de pelo menos um pagamento."); return; }
@@ -96,29 +100,28 @@ function Payments({ items, accounts, finish }: { items: InvoicePayment[]; accoun
   return <section aria-labelledby="invoice-payments">
     <h2 id="invoice-payments">Pagamentos de fatura</h2>
     {warning && <p className="notice notice--attention"><Icon name="i-atencao" />{warning}</p>}
-    <ul className="money-list transfer-list">{items.map((item) => {
+    <ul className="money-list transfer-list">{rows.map(({ item, currency, candidates, match }) => {
       const id = `pagamento-${item.leg.id}`;
-      const match = item.candidates.find((entry) => matchKey(entry) === keyOf(item));
       return <li key={item.leg.id}>
         <div className="money-list__main">
           <span className="money-list__name">{item.leg.description_original}</span>
           <span className="money-note">{shortDate(item.leg.posted_on)} · {accountName(accounts, item.leg.account_id)}</span>
-          <div className="field"><label className="field__label" htmlFor={id}>Fatura que ele quita</label>
-            <select id={id} className="field__control" disabled={busy} value={keyOf(item)} onChange={(event) => setChosen((previous) => ({ ...previous, [item.leg.id]: event.target.value }))}>
+          {candidates.length > 0 ? <div className="field"><label className="field__label" htmlFor={id}>Fatura que ele quita</label>
+            <select id={id} className="field__control" disabled={busy} value={match ? matchKey(match) : ""} onChange={(event) => setChosen((previous) => ({ ...previous, [item.leg.id]: event.target.value }))}>
               <option value="">{item.counts_as_expense ? "Nenhuma: continua como gasto" : "Decidir depois"}</option>
-              {item.candidates.map((match) => <option key={matchKey(match)} value={matchKey(match)}>{matchLabel(match, accounts)}</option>)}
-            </select></div>
+              {candidates.map((match) => <option key={matchKey(match)} value={matchKey(match)}>{matchLabel(match, accounts)}</option>)}
+            </select></div> : <p className="money-note">{currency ? "Nenhuma fatura disponível na moeda desta conta." : "Não foi possível identificar a moeda da conta do pagamento."}</p>}
           {/* O seletor corta o texto no celular; mês e valores da fatura ficam inteiros aqui. */}
           {match && <span className="money-note tabular-nums">{matchLabel(match, accounts)}</span>}
-          {[...new Set((match ? [match] : item.candidates).map(missingText).filter(Boolean))].map((text) =>
+          {[...new Set((match ? [match] : candidates).map((entry) => missingText(entry, accounts)).filter(Boolean))].map((text) =>
             <p key={text} className="notice notice--attention"><Icon name="i-atencao" />{text}</p>)}
         </div>
-        <div className="money-list__side"><b className="money-list__value">{money(-item.leg.amount_cents)}</b></div>
+        <div className="money-list__side"><b className="money-list__value transfer-amount">{transferMoney(-item.leg.amount_cents, currency)}</b></div>
       </li>;
     })}</ul>
     {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
-    <div className="review__actions"><Button variant="primary" aria-disabled={busy || undefined} onClick={() => void confirm()}>
-      {busy ? "Confirmando…" : ready.length ? `Confirmar ${plural(ready.length, "pagamento", "pagamentos")}` : "Confirmar pagamentos"}</Button></div>
+    {eligible.length > 0 && <div className="review__actions"><Button variant="primary" aria-disabled={busy || undefined} onClick={() => void confirm()}>
+      {busy ? "Confirmando…" : ready.length ? `Confirmar ${plural(ready.length, "pagamento", "pagamentos")}` : "Confirmar pagamentos"}</Button></div>}
   </section>;
 }
 
@@ -126,7 +129,9 @@ function GroupSheet({ group, accounts, onClose, finish, refresh }: {
   group: TransferGroup; accounts: Account[]; onClose: () => void; finish: Finish; refresh: () => Promise<unknown>;
 }) {
   const options = targets(group, accounts);
-  const [target, setTarget] = useState<number | null>(options.length === 1 ? options[0].id : null);
+  const currency = accountCurrency(accounts, group.account_id);
+  const [selected, setTarget] = useState<number | null>(options.length === 1 ? options[0].id : null);
+  const target = options.some((account) => account.id === selected) ? selected : null;
   const [left, setLeft] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -159,13 +164,14 @@ function GroupSheet({ group, accounts, onClose, finish, refresh }: {
           <option value="">Escolha a conta</option>
           {options.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
         </select></div>
-        : <><p>Cadastre a outra conta para confirmar este grupo.</p><ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></>}
+        : <><p>{currency === "BRL" ? "Cadastre a outra conta em reais para confirmar este grupo."
+          : currency ? "Só é possível confirmar grupos de extratos em reais." : "Não foi possível identificar a moeda da conta deste grupo."}</p><ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></>}
       {withPair > 0 && <p className="money-note">{plural(withPair, "lançamento tem", "lançamentos têm")} o outro lado nessa conta. Confirme em Para confirmar, como par. Se já houver uma transferência confirmada com o mesmo valor, desfaça-a antes.</p>}
-      <p className="tabular-nums"><b>{plural(legs.length, "lançamento", "lançamentos")}</b>{legs.length > 0 && ` · ${flowText(legsTotal(legs))}`}</p>
+      <p className="tabular-nums"><b>{plural(legs.length, "lançamento", "lançamentos")}</b>{legs.length > 0 && ` · ${statementFlow(legsTotal(legs), currency)}`}</p>
       {/* A lista rola sozinha num grupo grande: tabIndex deixa rolar pelo teclado. */}
       <ul className="transfer-batch__list statement-legs" aria-label="Lançamentos do grupo" tabIndex={0}>{open.map((leg) => <li key={leg.id}>
         <label className="money-check"><input type="checkbox" disabled={busy} checked={!left.has(leg.id)} onChange={() => toggle(leg.id)} />
-          <span>{shortDate(leg.posted_on)} · {leg.description_original} · <span className="tabular-nums">{leg.amount_cents < 0 ? "saiu" : "entrou"} {money(Math.abs(leg.amount_cents))}</span></span></label>
+          <span>{shortDate(leg.posted_on)} · {leg.description_original} · <span className="tabular-nums">{leg.amount_cents < 0 ? "saiu" : "entrou"} {transferMoney(Math.abs(leg.amount_cents), accountCurrency(accounts, leg.account_id))}</span></span></label>
       </li>)}</ul>
       {error && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{error}</p>}
       <SheetActions close={close} busy={busy}>

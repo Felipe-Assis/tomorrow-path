@@ -31,10 +31,18 @@ from app.services.imports.profiles import statement_profile
 from app.services.money import fetch_one, now_iso, require_revision
 from app.services.money.categories import create_category
 from app.services.money.invoices import create_invoice, month_date, open_months
-from app.services.money.transfers import _PAIRS, attach_leg, confirm, unlink
+from app.services.money.transfers import (
+    _PAIRS,
+    attach_leg,
+    confirm,
+    is_brl_remittance,
+    unlink,
+    usd_investment_accounts,
+)
 from core.imports.account_statement import LAYOUTS, NAMESPACES_SQL, classify, forced_pairs
 from core.imports.statement_groups import UNDETAILED_INVOICE, Group, StatementConfig, party_of
 from core.imports.tabular import fold
+from core.money.cents import JS_SAFE_MAX
 from core.money.types import CategoryType
 
 TARGETS = {
@@ -45,7 +53,8 @@ TARGETS = {
     Group.escolha: ["corrente", "carteira", "investimento"],
 }
 _FREE = (
-    f"SELECT t.* FROM [transaction] t WHERE t.external_namespace IN ({NAMESPACES_SQL})"
+    "SELECT t.*, a.kind AS account_kind, a.currency AS account_currency FROM [transaction] t"
+    f" JOIN account a ON a.id = t.account_id WHERE t.external_namespace IN ({NAMESPACES_SQL})"
     " AND t.voided_at IS NULL"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id"
     " OR in_transaction_id = t.id)"
@@ -92,6 +101,12 @@ def _pending_legs(con: sqlite3.Connection) -> list[tuple[Group, sqlite3.Row]]:
         f"{_FREE} AND t.kind = 'transferencia' AND t.review_state = 'pendente'"
         " ORDER BY t.posted_on DESC, t.id"
     ).fetchall()
+    if usd_investment_accounts(con):
+        rows = [
+            row
+            for row in rows
+            if not is_brl_remittance(row, row["account_kind"], row["account_currency"])
+        ]
     credits = {
         (row["posted_on"], row["amount_cents"])
         for row in con.execute(
@@ -135,6 +150,8 @@ _HALF = (
     " JOIN [transaction] t ON t.amount_cents = -p.amount_cents AND t.account_id ="
     " CASE WHEN f.out_transaction_id IS NULL THEN f.from_account_id ELSE f.to_account_id END"
     " AND ABS(julianday(t.posted_on) - julianday(p.posted_on)) <= 3"
+    " JOIN account pa ON pa.id = p.account_id"
+    " JOIN account ta ON ta.id = t.account_id AND ta.currency = pa.currency"
     " WHERE f.kind = 'propria' AND (f.out_transaction_id IS NULL OR f.in_transaction_id IS NULL)"
     f" AND t.voided_at IS NULL AND t.external_namespace IN ({NAMESPACES_SQL})"
     " AND t.kind = 'transferencia' AND t.review_state = 'pendente'"
@@ -180,6 +197,11 @@ def complete_transfers(con: sqlite3.Connection, batch_id: int) -> None:
         )
 
 
+def _subtotal(amounts: Iterable[int]) -> int | None:
+    total = sum(amounts)
+    return total if total <= JS_SAFE_MAX else None
+
+
 def list_groups(con: sqlite3.Connection) -> list[TransferGroup]:
     grouped: dict[tuple[int, Group, str], list[sqlite3.Row]] = defaultdict(list)
     for group, row in _pending_legs(con):
@@ -193,8 +215,8 @@ def list_groups(con: sqlite3.Connection) -> list[TransferGroup]:
                 reason=group.value,
                 party=party_of(rows[0]["description_original"]) if party else None,
                 target_kinds=TARGETS[group],
-                in_cents=sum(max(row["amount_cents"], 0) for row in rows),
-                out_cents=sum(max(-row["amount_cents"], 0) for row in rows),
+                in_cents=_subtotal(max(row["amount_cents"], 0) for row in rows),
+                out_cents=_subtotal(max(-row["amount_cents"], 0) for row in rows),
                 legs=[
                     GroupLeg.model_validate(
                         {**dict(row), "pair_account_ids": sorted(set(pairs.get(row["id"], [])))}
@@ -215,10 +237,14 @@ def confirm_group(
     reasons = {int(row["id"]): (group, row) for group, row in _pending_legs(con)}
     pairs = _pair_accounts(con)
     account = fetch_one(
-        con, "SELECT kind FROM account WHERE id = ? AND archived_at IS NULL", other_account_id
+        con,
+        "SELECT kind, currency FROM account WHERE id = ? AND archived_at IS NULL",
+        other_account_id,
     )
     if account is None:
         raise api_error(422, "account_unknown", "Conta não encontrada ou arquivada.")
+    if account["currency"] != "BRL":
+        raise api_error(422, "transfer_currency", "Escolha uma conta em reais para este grupo.")
     result = []
     for item in approved:
         row = require_revision(con, "transaction", item.transaction_id, item.expected_revision)
@@ -281,6 +307,7 @@ class Payment:
     key: int
     posted_on: date
     amount_cents: int
+    currency: str
 
 
 @dataclass(frozen=True)
@@ -344,9 +371,13 @@ def match_payments(
 ) -> dict[int, tuple[list[InvoiceMatch], bool]]:
     """Candidatas de cada pagamento. `certain` só quando o valor aponta uma fatura, e só ela, e as
     compras explicam o total: com compras faltando, ligar esconderia a diferença."""
-    months = _detailed_months(con)
+    months = _detailed_months(con) if any(item.currency == "BRL" for item in payments) else []
     nearby = {
-        item.key: [month for month in months if month.first <= item.posted_on <= month.last]
+        item.key: (
+            [month for month in months if month.first <= item.posted_on <= month.last]
+            if item.currency == "BRL"
+            else []
+        )
         for item in payments
     }
     exact = {
@@ -406,7 +437,9 @@ def statement_payments(con: sqlite3.Connection) -> set[int]:
 
 
 def as_payment(row: sqlite3.Row, key: int) -> Payment:
-    return Payment(key, date.fromisoformat(row["posted_on"]), -row["amount_cents"])
+    # A linha do arquivo novo ainda não é lançamento e o leitor de extrato só aceita conta BRL.
+    currency = row["account_currency"] if "account_currency" in row.keys() else "BRL"
+    return Payment(key, date.fromisoformat(row["posted_on"]), -row["amount_cents"], currency)
 
 
 def list_payments(con: sqlite3.Connection, month: str | None = None) -> list[InvoicePayment]:
@@ -536,10 +569,11 @@ def restore_undetailed(con: sqlite3.Connection) -> None:
     Vale depois de tudo que tira uma fatura da frente dele: desfazer a importação, quitar por outro
     caminho ou mudar o total. Se outra fatura ainda puder ser a dele, a tela avisa.
     """
-    rows = [row for row in unlinked_payments(con) if row["kind"] == "transferencia"]
+    payments = unlinked_payments(con)
+    rows = [row for row in payments if row["kind"] == "transferencia"]
     if not rows:
         return
-    matches = match_payments(con, [as_payment(row, row["id"]) for row in unlinked_payments(con)])
+    matches = match_payments(con, [as_payment(row, row["id"]) for row in payments])
     rows = [row for row in rows if not matches[row["id"]][1]]
     if not rows:
         return

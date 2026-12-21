@@ -47748,15 +47748,29 @@
             "title": "Target Kinds"
           },
           "in_cents": {
-            "type": "integer",
-            "maximum": 9007199254740991.0,
-            "minimum": -9007199254740991.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "In Cents"
           },
           "out_cents": {
-            "type": "integer",
-            "maximum": 9007199254740991.0,
-            "minimum": -9007199254740991.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Out Cents"
           },
           "legs": {
@@ -47778,7 +47792,7 @@
           "legs"
         ],
         "title": "TransferGroup",
-        "description": "Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta."
+        "description": "Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta.\n\nSubtotais acima da faixa inteira segura do JavaScript são nulos. As pontas mantêm seus valores."
       },
       "TransferGroupIn": {
         "properties": {

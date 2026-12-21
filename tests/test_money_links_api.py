@@ -231,6 +231,160 @@ def test_suggestion_pagination_keeps_single_leg_candidates_after_pairs(client, d
     assert [item for page in pages for item in page] == all_items
 
 
+def test_pair_currency_is_filtered_before_pagination_and_ambiguity(client):
+    post(client, "/api/money/accounts", CORRENTE)
+    post(client, "/api/money/accounts", {**CORRENTE, "name": "Corrente USD", "currency": "USD"})
+    post(client, "/api/money/accounts", {**CORRENTE, "name": "Outra corrente"})
+    tx(client, -1000, account_id=2)
+    brl = tx(client, -1000)
+    credit = tx(client, 1000, "receita", account_id=3)
+    query = "/api/money/transfer-suggestions?limit=1"
+    [first] = client.get(query).json()
+    assert (first["out_transaction_id"], first["in_transaction_id"], first["ambiguous"]) == (
+        brl["id"],
+        credit["id"],
+        False,
+    )
+    assert client.get(f"{query}&offset=1").json() == []
+
+    post(client, "/api/money/accounts", {**CORRENTE, "name": "Terceira corrente"})
+    another_brl = tx(client, -1000, account_id=4)
+    [first] = client.get(query).json()
+    [second] = client.get(f"{query}&offset=1").json()
+    assert {first["out_transaction_id"], second["out_transaction_id"]} == {
+        brl["id"],
+        another_brl["id"],
+    }
+    assert first["ambiguous"] and second["ambiguous"]
+    assert client.get(f"{query}&offset=2").json() == []
+
+
+@pytest.mark.parametrize(
+    "source,target,observed,status",
+    [
+        ("BRL", "USD", "both", 422),
+        ("BRL", "USD", "out", 422),
+        ("BRL", "USD", "in", 422),
+        ("USD", "BRL", "both", 422),
+        ("USD", "USD", "both", 201),
+        ("BRL", "BRL", "both", 201),
+    ],
+)
+def test_invoice_payment_uses_account_currency(client, source, target, observed, status):
+    post(client, "/api/money/accounts", {**CORRENTE, "currency": source})
+    post(client, "/api/money/accounts", {**CARTAO, "currency": target})
+    inv = invoice(client)
+    out = tx(client, -431280)
+    credit = tx(
+        client,
+        431280,
+        "receita",
+        account_id=2,
+        original_currency="USD",
+        original_minor_units=1600,
+        original_scale=2,
+    )
+    revisions = {t["id"]: t["revision"] for t in (out, credit)}
+    actual = post(
+        client,
+        "/api/money/transfers",
+        {
+            "from_account_id": 1,
+            "to_account_id": 2,
+            "amount_cents": 431280,
+            "out_transaction_id": out["id"] if observed != "in" else None,
+            "in_transaction_id": credit["id"] if observed != "out" else None,
+            "invoice_id": inv["id"],
+            "kind": "pagamento_fatura",
+            "leg_revisions": revisions,
+        },
+        status,
+    )
+    [readback] = client.get("/api/money/invoices").json()
+    if status == 201:
+        assert actual["invoice_id"] == inv["id"]
+        assert readback["paid_cents"] == 431280
+    else:
+        assert actual["code"] == "transfer_currency"
+        assert readback["paid_cents"] == 0
+        assert client.get("/api/money/transfers").json() == []
+
+
+def test_recognized_payment_excludes_other_currency_accounts(client, db_path):
+    accounts(client)
+    post(client, "/api/money/accounts", {**CORRENTE, "name": "Corrente USD", "currency": "USD"})
+    post(client, "/api/money/accounts", {**CARTAO, "name": "Cartão USD", "currency": "USD"})
+    invoice(client)
+    out = tx(client, -1300)
+    credit = tx(client, 1000, "receita", account_id=2)
+    with closing(get_conn(db_path)) as con, con:
+        con.executemany(
+            "UPDATE [transaction] SET kind = 'transferencia',"
+            " description_normalized = 'PAGAMENTO DE FATURA' WHERE id = ?",
+            [(out["id"],), (credit["id"],)],
+        )
+    items = client.get("/api/money/transfer-suggestions").json()
+    assert [(item["from_account_id"], item["to_account_id"]) for item in items] == [(1, 2), (1, 2)]
+    assert all(item["invoice_candidates"] and not item["ambiguous"] for item in items)
+
+
+@pytest.mark.parametrize(
+    "description,allowed",
+    [
+        ("REMESSA INTERNACIONAL", True),
+        ("PIX PARA A OKX", True),
+        ("APLICACAO CDB", False),
+        ("PIX SINTETICO", False),
+    ],
+)
+def test_only_recognized_remittance_can_record_sole_brl_leg(client, db_path, description, allowed):
+    post(client, "/api/money/accounts", CORRENTE)
+    post(
+        client,
+        "/api/money/accounts",
+        dict(
+            name="Investimento USD", kind="investimento", opening_date="2026-01-01", currency="USD"
+        ),
+    )
+    out = tx(client, -5000)
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "UPDATE [transaction] SET kind = 'transferencia', description_normalized = ?"
+            " WHERE id = ?",
+            (description, out["id"]),
+        )
+    items = client.get("/api/money/transfer-suggestions").json()
+    assert [
+        (item["to_account_id"], item["amount_cents"], item["in_transaction_id"]) for item in items
+    ] == ([(2, 5000, None)] if allowed else [])
+    body = dict(
+        from_account_id=1,
+        to_account_id=2,
+        amount_cents=5000,
+        out_transaction_id=out["id"],
+        leg_revisions={out["id"]: out["revision"]},
+    )
+    if not allowed:
+        assert post(client, "/api/money/transfers", body, 422)["code"] == "transfer_currency"
+        return
+    linked = post(client, "/api/money/transfers", body)
+    incoming = tx(client, 5000, "receita", account_id=2)
+    body.update(
+        transfer_id=linked["id"],
+        expected_revision=linked["revision"],
+        in_transaction_id=incoming["id"],
+        leg_revisions={out["id"]: out["revision"] + 1, incoming["id"]: incoming["revision"]},
+    )
+    assert post(client, "/api/money/transfers", body, 422)["code"] == "transfer_currency"
+    [history] = client.get("/api/money/transfers").json()
+    assert (history["out_leg"]["amount_cents"], history["in_leg"]) == (-5000, None)
+    deleted = client.delete(
+        f"/api/money/transfers/{linked['id']}?expected_revision={linked['revision']}",
+        headers=HEADERS,
+    )
+    assert deleted.status_code == 204
+
+
 @pytest.mark.parametrize(
     "amount,kind", [(-500, TransactionKind.estorno), (500, TransactionKind.despesa)]
 )

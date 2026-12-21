@@ -11,7 +11,7 @@ import { expect, test } from "./fixtures";
 
 type S = components["schemas"];
 const headers = { "X-TomorrowPath": "1" };
-const nb = (text: string) => text.replaceAll("R$ ", "R$ ");
+const nb = (text: string) => text.replaceAll("$ ", "$ ");
 const press = (info: TestInfo, target: Locator) => (info.project.name === "celular" ? target.tap() : target.click());
 
 async function call<T>(page: Page, method: "post" | "patch", url: string, data: unknown, status = method === "post" ? 201 : 200): Promise<T> {
@@ -293,6 +293,163 @@ plain("lote para no primeiro erro e diz quantas entraram", async ({ page }, info
   await press(info, sheet.getByRole("button", { name: "Fechar" }));
   await expect(sheet).toHaveCount(0);
   await expect(page.locator(".money-status").first()).toContainText("1 de 2 confirmada.");
+});
+
+plain("mostra cada moeda no lote, na fatura, no extrato e no histórico", async ({ page, context, baseURL }, info) => {
+  const origin = new URL(baseURL!).origin;
+  await context.route("**/*", (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const data = batchData();
+  const [brlFrom, brlTo] = data.accounts;
+  const usdFrom = { ...brlFrom, id: 803, name: "Conta em dólar", currency: "USD" };
+  const usdTo = { ...usdFrom, id: 804, name: "Reserva em dólar" };
+  const usdCard = { ...usdFrom, id: 805, name: "Cartão em dólar", kind: "cartao" };
+  const usdInvestment = { ...usdFrom, id: 806, name: "Investimento em dólar", kind: "investimento" };
+  const brlCard = { ...brlFrom, id: 807, name: "Cartão em reais", kind: "cartao" };
+  const brlInvestment = { ...brlFrom, id: 808, name: "Investimento em reais", kind: "investimento" };
+  const brl = data.pair(8101, 10000, "10", "10");
+  const usdSeed = data.pair(8103, 2000, "10", "11");
+  const usd = { ...usdSeed, from_account_id: usdFrom.id, to_account_id: usdTo.id,
+    out_leg: { ...usdSeed.out_leg, account_id: usdFrom.id }, in_leg: { ...usdSeed.in_leg, account_id: usdTo.id } };
+  const foreign = data.pair(8105, 30000, "12", "12");
+  const invoice = { id: 85, competence_month: "2026-10", due_on: "2026-11-01", informed_total_cents: 35000 };
+  const payment = { ...foreign, from_account_id: usdFrom.id, to_account_id: usdCard.id, reason: "pagamento_fatura",
+    out_leg: { ...foreign.out_leg, account_id: usdFrom.id, description_original: "FATURA EM DÓLAR" },
+    in_transaction_id: null, in_leg: null, invoice_candidates: [invoice] };
+  const wrongPayment = { ...payment, from_account_id: brlFrom.id, out_transaction_id: 8107,
+    out_leg: { ...foreign.out_leg, id: 8107, description_original: "PAGAMENTO EM REAIS" } };
+  const remittance = { ...brl, to_account_id: usdInvestment.id, reason: "investimento", out_transaction_id: 8109,
+    out_leg: { ...brl.out_leg, id: 8109, description_original: "REMESSA INTERNACIONAL SINTÉTICA" }, in_transaction_id: null, in_leg: null, ambiguous: true };
+  const localRemittance = { ...remittance, to_account_id: brlInvestment.id };
+  const legacy = { ...usd, id: 71, revision: 3, kind: "propria", state: "confirmada", invoice_id: null, to_account_id: brlTo.id,
+    out_leg: { ...usd.out_leg, description_original: "SAÍDA ANTIGA" }, in_leg: { ...brl.in_leg, description_original: "ENTRADA ANTIGA" } };
+  const unknown = { ...legacy, id: 72, from_account_id: 999, out_leg: { ...legacy.out_leg, account_id: 999, description_original: "CONTA AUSENTE" }, in_leg: null };
+  const statementLeg = { ...brl.out_leg, id: 8111, description_original: "PIX SINTÉTICO", pair_account_ids: [] };
+  const statementBill = { account_id: brlCard.id, competence_month: "2026-10", invoice_id: 87, due_on: "2026-11-01",
+    remaining_cents: 10000, total_cents: 15000, missing_cents: 400 };
+  const posts: unknown[] = [];
+  let undone = "";
+
+  await page.route("**/api/money/accounts", (route) => route.fulfill({ json: [brlFrom, brlTo, usdFrom, usdTo, usdCard, usdInvestment, brlCard, brlInvestment] }));
+  await page.route("**/api/money/transfer-suggestions?*", (route) => route.fulfill({ json: posts.length === 3
+    ? [brl, usd, payment, wrongPayment] : [brl, usd, payment, wrongPayment, remittance, localRemittance] }));
+  await page.route("**/api/money/transfers?*", (route) => route.fulfill({ json: undone ? [unknown] : [legacy, unknown] }));
+  await page.route(/\/api\/money\/transfers\/71\?expected_revision=3$/, (route) => {
+    undone = route.request().method();
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/money/transfer-groups", (route) => route.fulfill({ json: [
+    { account_id: brlFrom.id, reason: "propria", party: "Pix em reais", target_kinds: ["corrente"], in_cents: 0, out_cents: 10000, legs: [statementLeg] },
+  ] }));
+  await page.route("**/api/money/invoice-payments", (route) => route.fulfill({ json: [
+    { leg: { ...statementLeg, id: 8113, description_original: "PAGAMENTO DO EXTRATO" }, counts_as_expense: true, certain: false,
+      candidates: [statementBill, { ...statementBill, account_id: usdCard.id, invoice_id: 88 }] },
+  ] }));
+  await page.route("**/api/money/transfers", (route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill(posts.length === 2 ? { status: 409, json: { code: "transfer_taken", message: "A ponta já pertence a uma transferência." } }
+      : { status: 201, json: {} });
+  });
+  await page.goto("/dinheiro/transferencias");
+  const box = page.locator(".transfer-batch");
+  await expect(box).toContainText(nb("somando R$ 100,00 e US$ 20,00."));
+  const bill = pendingList(page).filter({ hasText: "FATURA EM DÓLAR" });
+  await expect(bill.locator(".transfer-invoice")).toHaveText(nb("Pagamento da fatura de outubro · vence 01/11 · total US$ 350,00. Pago agora: US$ 300,00."));
+  await expect(bill.getByRole("button", { name: nb("Confirmar pagamento da fatura de outubro: US$ 300,00, de Conta em dólar para Cartão em dólar") })).toBeVisible();
+  const blocked = pendingList(page).filter({ hasText: "PAGAMENTO EM REAIS" });
+  await expect(blocked).toContainText("As contas desta sugestão estão em moedas diferentes.");
+  await expect(blocked.getByRole("button")).toHaveCount(0);
+
+  const statement = page.getByRole("region", { name: "Pagamentos de fatura" });
+  const picker = statement.getByLabel("Fatura que ele quita");
+  await expect(picker.getByRole("option")).toHaveCount(2);
+  await expect(picker.getByRole("option", { name: /Cartão em dólar/ })).toHaveCount(0);
+  await picker.selectOption(`${brlCard.id}-2026-10`);
+  await expect(statement).toContainText(nb("Faltam R$ 4,00 em compras nesta fatura."));
+  await press(info, page.getByRole("button", { name: "Conferir Pix em reais" }));
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("option")).toHaveCount(2);
+  await expect(sheet.getByRole("option", { name: brlTo.name })).toBeAttached();
+  await expect(sheet.getByRole("checkbox")).toHaveAccessibleName(nb("10/10 · PIX SINTÉTICO · saiu R$ 100,00"));
+  await press(info, sheet.getByRole("button", { name: "Fechar" }));
+
+  const history = doneList(page).filter({ hasText: "SAÍDA ANTIGA" });
+  const legacyAmount = nb("Saída US$ 20,00 · Entrada R$ 100,00");
+  await expect(history).toContainText(legacyAmount);
+  await expect(doneList(page).filter({ hasText: "CONTA AUSENTE" })).toContainText("Moeda não disponível");
+  const undo = history.getByRole("button", { name: `Desfazer a transferência de ${legacyAmount} de ${usdFrom.name} para ${brlTo.name}` });
+  await expect(undo).toBeVisible();
+  await layoutChecks(page, info);
+  await capture(page, info, "transferencias-moedas.png");
+  await press(info, undo);
+  await expect(history).toHaveCount(0);
+  expect(undone).toBe("DELETE");
+
+  await press(info, box.getByRole("button", { name: "Confirmar os 2 pares de uma vez" }));
+  await expect(sheet).toContainText(nb("Total: R$ 100,00 e US$ 20,00."));
+  const pairs = sheet.getByRole("list", { name: "2 pares que serão confirmados" }).getByRole("listitem");
+  await expect(pairs.nth(0)).toContainText(nb("R$ 100,00"));
+  await expect(pairs.nth(1)).toContainText(nb("US$ 20,00"));
+  await layoutChecks(page, info);
+  await axe(page);
+  await capture(page, info, "transferencias-lote-em-duas-moedas.png", false);
+  await press(info, sheet.getByRole("button", { name: "Confirmar os 2", exact: true }));
+  await expect(sheet.getByRole("alert")).toContainText(nb("1 de 2 confirmada. A de US$ 20,00, de Conta em dólar para Reserva em dólar, não entrou."));
+  await capture(page, info, "transferencias-lote-erro-em-dolar.png", false);
+  await press(info, sheet.getByRole("button", { name: "Fechar" }));
+  const remittanceRows = pendingList(page).filter({ hasText: "REMESSA INTERNACIONAL SINTÉTICA" });
+  const localName = nb(`Confirmar transferência de R$ 100,00 de ${brlFrom.name} para ${brlInvestment.name} (BRL)`);
+  const abroadName = nb(`Confirmar transferência de R$ 100,00 de ${brlFrom.name} para ${usdInvestment.name} (USD)`);
+  await expect(remittanceRows.getByRole("button", { name: localName })).toBeVisible();
+  await expect(remittanceRows.getByRole("button", { name: abroadName })).toBeVisible();
+  const abroad = info.project.name === "celular";
+  await press(info, remittanceRows.getByRole("button", { name: abroad ? abroadName : localName }));
+  await expect.poll(() => posts).toEqual([
+    expect.objectContaining({ from_account_id: brlFrom.id, to_account_id: brlTo.id, amount_cents: 10000 }),
+    expect.objectContaining({ from_account_id: usdFrom.id, to_account_id: usdTo.id, amount_cents: 2000 }),
+    expect.objectContaining({ to_account_id: abroad ? usdInvestment.id : brlInvestment.id, amount_cents: 10000,
+      out_transaction_id: 8109, in_transaction_id: null, leg_revisions: { "8109": 2 } }),
+  ]);
+  await expect(remittanceRows).toHaveCount(0);
+});
+
+test("grupo com subtotal nulo soma as pontas sem arredondar e mantém seus IDs", async ({ page }, info) => {
+  const { accounts, suggestions } = batchData();
+  const [from, target] = accounts;
+  const seed = suggestions[0].out_leg;
+  const legs = [
+    { ...seed, id: 8201, amount_cents: -Number.MAX_SAFE_INTEGER, description_original: "DÉBITO GRANDE" },
+    { ...seed, id: 8202, amount_cents: -2, description_original: "DÉBITO DE DOIS CENTAVOS" },
+    { ...seed, id: 8203, amount_cents: 5, description_original: "CRÉDITO DE CINCO CENTAVOS" },
+  ];
+  const group = { account_id: from.id, reason: "propria", party: "Pix sintético", target_kinds: ["corrente"], in_cents: 5, out_cents: null, legs };
+  const total = nb("saiu R$ 90.071.992.547.409,93 · entrou R$ 0,05");
+  let sent: unknown;
+  await page.route("**/api/money/accounts", (route) => route.fulfill({ json: accounts }));
+  await page.route("**/api/money/transfer-suggestions?*", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/money/transfers?*", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/money/invoice-payments", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/money/transfer-groups", (route) => route.fulfill({ json: sent ? [] : [group] }));
+  await page.route("**/api/money/transfer-groups/confirm", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ json: legs.map(({ id }) => ({ id, expected_revision: 1 })) });
+  });
+  await page.goto("/dinheiro/transferencias");
+  const groupRow = page.getByRole("region", { name: "Do extrato da conta" });
+  await expect(groupRow).toContainText(total);
+  await press(info, groupRow.getByRole("button", { name: "Conferir Pix sintético" }));
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText(total);
+  const smallDebit = sheet.getByRole("checkbox", { name: /DÉBITO DE DOIS CENTAVOS.*0,02/ });
+  await expect(sheet.getByRole("checkbox", { name: /DÉBITO GRANDE.*90\.071\.992\.547\.409,91/ })).toBeChecked();
+  await press(info, smallDebit);
+  await expect(sheet).toContainText(nb("saiu R$ 90.071.992.547.409,91 · entrou R$ 0,05"));
+  await press(info, smallDebit);
+  await expect(sheet).toContainText(total);
+  await layoutChecks(page, info);
+  await press(info, sheet.getByRole("button", { name: "Confirmar 3 transferências" }));
+  await expect.poll(() => sent).toEqual({ other_account_id: target.id,
+    legs: legs.map(({ id, revision }) => ({ transaction_id: id, expected_revision: revision })) });
+  await expect(groupRow).toHaveCount(0);
 });
 
 test("pagamento com as duas pontas, da corrente para o cartão, pede a fatura e quita a fatura", async ({ page }, info) => {

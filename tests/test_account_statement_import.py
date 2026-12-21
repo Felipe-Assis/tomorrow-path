@@ -9,6 +9,7 @@ from contextlib import closing
 import pytest
 
 from app.db import get_conn
+from core.money.cents import JS_SAFE_MAX
 from tests.test_inter_account import HOLDER, statement
 from tests.test_money_api import CARTAO, CORRENTE, HEADERS, patch, post
 from tests.test_money_api import client as money_client
@@ -250,6 +251,13 @@ def confirm_group(client, group, account_id, status=201):
 
 
 def test_groups_confirm_in_batch_undo_and_release_the_import(client, accounts):
+    other = post(
+        client,
+        "/api/money/accounts",
+        dict(
+            name="Investimento USD", kind="investimento", opening_date="2026-01-01", currency="USD"
+        ),
+    )
     data = preview(client, ROWS, choices={"Previdência Fictícia": "transferencia"})
     commit(client, data)
     batch_id = data["batch"]["id"]
@@ -260,8 +268,10 @@ def test_groups_confirm_in_batch_undo_and_release_the_import(client, accounts):
         "investimento": (2, None),
         "escolha": (1, "Previdência Fictícia"),
     }
-    # Investimento não vai para o cartão nem para outra conta corrente.
     assert confirm_group(client, listed["investimento"], 2, 422)["code"] == "transfer_target"
+    assert confirm_group(client, listed["investimento"], other["id"], 422)["code"] == (
+        "transfer_currency"
+    )
     done = confirm_group(client, listed["investimento"], 3)
     assert len(done) == 2
     assert {t["review_state"] for t in active(client) if "CDB" in t["description_original"]} == {
@@ -290,6 +300,105 @@ def test_group_confirmation_is_all_or_nothing(client, accounts):
     assert client.get("/api/money/transfers").json() == []
 
 
+@pytest.mark.parametrize(
+    "sign,overflow,within_range", [(-1, "out_cents", "in_cents"), (1, "in_cents", "out_cents")]
+)
+def test_transfer_group_preserves_legs_when_only_one_subtotal_overflows(
+    client, accounts, db_path, sign, overflow, within_range
+):
+    rows = [
+        (f"{day}/10/2026", "Aplicação" if value < 0 else "Resgate", "CDB FICTICIO", value)
+        for day, value in zip((12, 11, 10), (sign * 100, sign * 2, -sign * 2), strict=True)
+    ]
+    commit(client, preview(client, rows))
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "UPDATE [transaction] SET amount_cents = ? WHERE account_id = 1 AND amount_cents = ?",
+            (sign * JS_SAFE_MAX, sign * 100),
+        )
+    expected = {leg["id"]: leg["amount_cents"] for leg in active(client)}
+    response = client.get("/api/money/transfer-groups")
+    assert response.status_code == 200
+    [group] = response.json()
+    assert group["reason"] == "investimento"
+    assert group[overflow] is None and group[within_range] == 2
+    assert {leg["id"]: leg["amount_cents"] for leg in group["legs"]} == expected
+    assert sorted(expected.values()) == sorted((sign * JS_SAFE_MAX, sign * 2, -sign * 2))
+
+    [extra] = [leg for leg in group["legs"] if leg["amount_cents"] == sign * 2]
+    confirm_group(client, {"legs": [extra]}, 3)
+    [remaining] = client.get("/api/money/transfer-groups").json()
+    assert remaining[overflow] == JS_SAFE_MAX and remaining[within_range] == 2
+
+
+@pytest.mark.parametrize("currency", ["BRL", "USD"])
+def test_recognized_remittance_from_inter_is_confirmed_as_one_brl_debit(client, accounts, currency):
+    commit(
+        client,
+        preview(
+            client,
+            [("12/10/2026", "Remessa internacional", "Corretora sintética", -100), ROWS[3]],
+            choices={"Corretora sintética": "transferencia"},
+        ),
+    )
+    out = next(row for row in active(client) if row["amount_cents"] == -100)
+    assert out["kind"] == "transferencia"
+    assert client.get("/api/money/transfer-suggestions").json() == []
+    usd_account = post(
+        client,
+        "/api/money/accounts",
+        dict(name="Corretora USD", kind="investimento", currency="USD", opening_date="2026-01-01"),
+    )
+    credit = post(
+        client,
+        "/api/money/transactions",
+        dict(
+            account_id=usd_account["id"],
+            posted_on="2026-10-12",
+            amount_cents=100,
+            kind="receita",
+            description="Crédito USD sintético",
+        ),
+    )["transaction"]
+    url = "/api/money/transfer-suggestions?limit=1"
+    [brl] = client.get(url).json()
+    [usd] = client.get(f"{url}&offset=1").json()
+    assert [brl["to_account_id"], usd["to_account_id"]] == [3, usd_account["id"]]
+    assert client.get(f"{url}&offset=2").json() == []
+    for suggestion in (brl, usd):
+        assert (
+            suggestion["reason"],
+            suggestion["from_account_id"],
+            suggestion["out_transaction_id"],
+            suggestion["in_transaction_id"],
+            suggestion["amount_cents"],
+            suggestion["ambiguous"],
+        ) == ("investimento", 1, out["id"], None, 100, True)
+    [group] = client.get("/api/money/transfer-groups").json()
+    assert group["reason"] == "investimento"
+    assert [leg["amount_cents"] for leg in group["legs"]] == [-300_000]
+
+    body = dict(
+        from_account_id=1,
+        to_account_id=3 if currency == "BRL" else usd_account["id"],
+        amount_cents=100,
+        out_transaction_id=out["id"],
+        leg_revisions={out["id"]: out["revision"]},
+    )
+    linked = post(client, "/api/money/transfers", body)
+    assert linked["in_transaction_id"] is None
+    [observed_credit] = active(client, usd_account["id"])
+    assert (observed_credit["id"], observed_credit["kind"]) == (credit["id"], "receita")
+    removed = client.delete(
+        f"/api/money/transfers/{linked['id']}?expected_revision={linked['revision']}",
+        headers=HEADERS,
+    )
+    assert removed.status_code == 204
+    restored = client.get("/api/money/transfer-suggestions").json()
+    assert [item["to_account_id"] for item in restored] == [3, usd_account["id"]]
+    assert {item["out_transaction_id"] for item in restored} == {out["id"]}
+
+
 def test_leg_with_the_other_side_imported_goes_through_the_pair(client, accounts):
     commit(client, preview(client, ROWS[:1]))
     post(
@@ -307,6 +416,111 @@ def test_leg_with_the_other_side_imported_goes_through_the_pair(client, accounts
     assert group["legs"][0]["pair_account_ids"] == [4]
     assert confirm_group(client, group, 4, 409)["code"] == "transfer_pair"
     assert client.get("/api/money/transfer-suggestions").json()[0]["reason"] == "par"
+
+
+@pytest.mark.parametrize("currency", ["BRL", "USD"])
+def test_statement_pair_requires_same_currency_before_own_account_batch(
+    client, accounts, db_path, currency
+):
+    other = post(
+        client, "/api/money/accounts", {**CORRENTE, "name": "Outra conta", "currency": currency}
+    )
+    commit(client, preview(client, ROWS[:1]))
+    incoming = post(
+        client,
+        "/api/money/transactions",
+        dict(
+            account_id=other["id"],
+            posted_on="2026-10-13",
+            amount_cents=100_000,
+            kind="receita",
+            description=f"Pix recebido: {HOLDER}",
+        ),
+    )["transaction"]
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "UPDATE [transaction] SET kind = 'transferencia',"
+            " external_namespace = 'csv:inter:conta' WHERE id = ?",
+            (incoming["id"],),
+        )
+    choices = client.get("/api/money/transfer-suggestions?limit=1").json()
+    group = next(g for g in client.get("/api/money/transfer-groups").json() if g["account_id"] == 1)
+    if currency == "BRL":
+        [pair] = choices
+        assert pair["between_own_accounts"] and not pair["ambiguous"]
+        assert group["legs"][0]["pair_account_ids"] == [other["id"]]
+        assert confirm_group(client, group, other["id"], 409)["code"] == "transfer_pair"
+    else:
+        assert choices == []
+        assert group["legs"][0]["pair_account_ids"] == []
+        assert confirm_group(client, group, other["id"], 422)["code"] == "transfer_currency"
+        assert client.get("/api/money/transfers").json() == []
+
+
+@pytest.mark.parametrize("currency", ["BRL", "USD"])
+def test_import_keeps_legacy_half_and_only_completes_same_currency(
+    client, accounts, db_path, currency
+):
+    other = post(
+        client, "/api/money/accounts", {**CORRENTE, "name": "Outra conta", "currency": currency}
+    )
+    outgoing = post(
+        client,
+        "/api/money/transactions",
+        dict(
+            account_id=other["id"],
+            posted_on="2026-10-11",
+            amount_cents=-100_000,
+            kind="despesa",
+            description="Pix sintético",
+        ),
+    )["transaction"]
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "UPDATE [transaction] SET kind = 'transferencia', review_state = 'revisado'"
+            " WHERE id = ?",
+            (outgoing["id"],),
+        )
+        con.execute(
+            "INSERT INTO transfer(from_account_id, to_account_id, amount_cents, out_transaction_id,"
+            " kind, state) VALUES(?, 1, 100000, ?, 'propria', 'confirmada')",
+            (other["id"], outgoing["id"]),
+        )
+    commit(client, preview(client, [("12/10/2026", "Pix recebido", HOLDER, 100_000)]))
+    [linked] = client.get("/api/money/transfers").json()
+    [incoming] = active(client)
+    assert linked["out_leg"]["id"] == outgoing["id"]
+    if currency == "BRL":
+        assert linked["in_leg"]["id"] == incoming["id"]
+    else:
+        assert linked["in_leg"] is None
+        [group] = client.get("/api/money/transfer-groups").json()
+        assert group["legs"][0]["pair_account_ids"] == []
+        denied = post(
+            client,
+            "/api/money/transfers",
+            {
+                "from_account_id": other["id"],
+                "to_account_id": 1,
+                "out_transaction_id": outgoing["id"],
+                "in_transaction_id": incoming["id"],
+                "amount_cents": 100_000,
+                "transfer_id": linked["id"],
+                "expected_revision": linked["revision"],
+                "leg_revisions": {
+                    outgoing["id"]: outgoing["revision"],
+                    incoming["id"]: incoming["revision"],
+                },
+            },
+            422,
+        )
+        assert denied["code"] == "transfer_currency"
+    removed = client.delete(
+        f"/api/money/transfers/{linked['id']}?expected_revision={linked['revision']}",
+        headers=HEADERS,
+    )
+    assert removed.status_code == 204
+    assert client.get("/api/money/transfers").json() == []
 
 
 def test_pix_on_credit_never_pairs_with_the_card_purchase(client, accounts):
@@ -341,6 +555,64 @@ def card_item(client, day, cents, kind="despesa"):
             "description": f"COMPRA {day}",
         },
     )["transaction"]
+
+
+def test_statement_payment_matching_excludes_usd_invoices_and_legacy_usd_legs(
+    client, accounts, db_path
+):
+    usd_account = post(
+        client, "/api/money/accounts", {**CORRENTE, "name": "Corrente USD", "currency": "USD"}
+    )
+    usd_card = post(
+        client, "/api/money/accounts", {**CARTAO, "name": "Cartão USD", "currency": "USD"}
+    )
+    card_item(client, "2026-10-12", -5000)
+    usd_charge = post(
+        client,
+        "/api/money/transactions",
+        dict(
+            account_id=usd_card["id"],
+            posted_on="2026-10-12",
+            amount_cents=-5000,
+            kind="despesa",
+            description="Compra USD sintética",
+        ),
+    )["transaction"]
+    brl_payment = [("03/11/2026", "Pagamento", "Pagamento fatura cartão Inter", -5000)]
+    commit(client, preview(client, brl_payment))
+    [payment] = payments(client)
+    [candidate] = payment["candidates"]
+    assert payment["certain"] and candidate["account_id"] == 2
+
+    # Simula um extrato legado vinculado a conta USD, que a importação de hoje já recusa.
+    with closing(get_conn(db_path)) as con, con:
+        con.execute(
+            "UPDATE [transaction] SET account_id = ? WHERE id = ?",
+            (usd_account["id"], payment["leg"]["id"]),
+        )
+    assert payments(client) == []
+    for target in (candidate, {**candidate, "account_id": usd_charge["account_id"]}):
+        assert confirm_payment(client, payment, target, 409)["code"] == "preview_stale"
+    assert client.get("/api/money/transfers").json() == []
+
+    another = [("04/11/2026", "Pagamento", "Pagamento fatura cartão Inter", -5000)]
+    commit(client, preview(client, another))
+    [brl] = payments(client)
+    [match] = brl["candidates"]
+    assert brl["certain"] and match["account_id"] == 2
+    confirm_payment(client, brl, match)
+
+    [restored] = active(client, usd_account["id"])
+    assert restored["id"] == payment["leg"]["id"]
+    assert restored["kind"] == "despesa"
+    assert category_of(client, restored) == "Fatura sem detalhe"
+    with closing(get_conn(db_path)) as con:
+        assert (
+            con.execute(
+                "SELECT after_revision FROM import_row WHERE transaction_id = ?", (restored["id"],)
+            ).fetchone()[0]
+            == restored["revision"]
+        )
 
 
 def ofx(items):

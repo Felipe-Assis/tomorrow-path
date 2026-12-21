@@ -9504,6 +9504,8 @@ export interface components {
         /**
          * TransferGroup
          * @description Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta.
+         *
+         *     Subtotais acima da faixa inteira segura do JavaScript são nulos. As pontas mantêm seus valores.
          */
         TransferGroup: {
             /** Account Id */
@@ -9518,9 +9520,9 @@ export interface components {
             /** Target Kinds */
             target_kinds: string[];
             /** In Cents */
-            in_cents: number;
+            in_cents: number | null;
             /** Out Cents */
-            out_cents: number;
+            out_cents: number | null;
             /** Legs */
             legs: components["schemas"]["GroupLeg"][];
         };

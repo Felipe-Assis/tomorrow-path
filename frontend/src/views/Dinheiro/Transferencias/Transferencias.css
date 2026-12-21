@@ -1,5 +1,6 @@
 /* Dinheiro › Transferências (F-2). Reaproveita a .money-list; aqui só as pontas e a escolha da fatura. */
 .transfer-list > li { align-items: flex-start; }
+.money-list__value.transfer-amount { white-space: normal; }
 /* Rótulo da ponta em coluna fixa: Saída e Entrada ficam no mesmo lugar em todas as linhas. */
 .transfer-leg { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0 var(--space-2); margin: 0; overflow-wrap: anywhere; }
 .transfer-leg__label { color: var(--fg-muted); font-size: var(--step--1); }

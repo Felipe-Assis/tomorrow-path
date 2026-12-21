@@ -2,7 +2,7 @@
 // tests/transferencias.test.ts. Quem decide se o par vale é sempre o POST; a tela só monta o pedido.
 import type { components } from "../../../api/types";
 import { monthLabel, parseMonth } from "../../../app/month";
-import { money, plural, shortDate, type Account } from "../model";
+import { money, plural, shortDate, type Account, type Currency } from "../model";
 
 type S = components["schemas"];
 export type Suggestion = S["TransferSuggestion"];
@@ -54,13 +54,46 @@ export function withoutLegs(items: Suggestion[], done: Suggestion): Suggestion[]
 }
 
 /** "Fatura de outubro · vence 01/11 · total R$ 4.312,80". */
-export function invoiceLabel(invoice: Invoice): string {
-  const total = invoice.informed_total_cents === null ? "sem o total impresso" : `total ${money(BigInt(invoice.informed_total_cents))}`;
+export function invoiceLabel(invoice: Invoice, currency: Currency): string {
+  const total = invoice.informed_total_cents === null ? "sem o total impresso" : `total ${money(invoice.informed_total_cents, currency)}`;
   return `Fatura de ${monthName(invoice.competence_month)} · vence ${shortDate(invoice.due_on)} · ${total}`;
 }
 
 export function accountName(accounts: Account[], id: number): string {
   return accounts.find((account) => account.id === id)?.name ?? "Conta";
+}
+
+export function accountCurrency(accounts: Account[], id: number): Currency | undefined {
+  return accounts.find((account) => account.id === id)?.currency;
+}
+
+export function transferMoney(cents: number | bigint, currency: Currency | undefined): string {
+  return currency ? money(cents, currency) : "Moeda não disponível";
+}
+
+/** Uma remessa pode ter apenas o débito observado. Um vínculo antigo pode ter duas moedas. */
+export function transferAmount(item: Suggestion | Transfer, accounts: Account[]): string {
+  const { out_leg: out, in_leg: incoming } = item;
+  const outCurrency = out ? accountCurrency(accounts, out.account_id) : undefined;
+  const inCurrency = incoming ? accountCurrency(accounts, incoming.account_id) : undefined;
+  if (out && incoming) {
+    if (outCurrency && outCurrency === inCurrency) return money(item.amount_cents, outCurrency);
+    return `Saída ${transferMoney(-out.amount_cents, outCurrency)} · Entrada ${transferMoney(incoming.amount_cents, inCurrency)}`;
+  }
+  if (out) return transferMoney(-out.amount_cents, outCurrency);
+  if (incoming) return transferMoney(incoming.amount_cents, inCurrency);
+  return "Moeda não disponível";
+}
+
+export function confirmationIssue(item: Suggestion, accounts: Account[]): string | null {
+  const source = accounts.find((account) => account.id === item.from_account_id);
+  const target = accounts.find((account) => account.id === item.to_account_id);
+  if (!source?.currency || !target?.currency) return "Não foi possível identificar a moeda das contas.";
+  if (source.currency === target.currency) return null;
+  // A remessa sugerida pelo extrato registra apenas o débito em reais (ADR-11).
+  if (item.reason === "investimento" && item.out_leg && !item.in_leg && item.in_transaction_id === null
+    && source.kind === "corrente" && source.currency === "BRL" && target.kind === "investimento" && target.currency === "USD") return null;
+  return "As contas desta sugestão estão em moedas diferentes.";
 }
 
 export function transfersHeadline(pending: number, more: boolean, waiting = 0): string {
@@ -104,23 +137,31 @@ const DAY = 86_400_000;
  *  fatura fica fora (pede a fatura). Ponta que aparece em mais de uma sugestão é ambígua: o backend conta
  *  em todas as sugestões, antes da paginação, e as dela ficam para a confirmação uma a uma. */
 export function highConfidence(items: Suggestion[], accounts: Account[]): Suggestion[] {
-  const active = new Set(accounts.filter((account) => !account.archived_at).map((account) => account.id));
+  const active = new Map(accounts.filter((account) => !account.archived_at).map((account) => [account.id, account.currency]));
   return items.filter((item) => {
     const { out_leg: out, in_leg: incoming } = item;
     if (item.reason === "pagamento_fatura" || item.ambiguous || !out || !incoming) return false;
-    if (!active.has(item.from_account_id) || !active.has(item.to_account_id)) return false;
+    const currency = active.get(item.from_account_id);
+    if (!currency || currency !== active.get(item.to_account_id)) return false;
     if (BigInt(out.amount_cents) !== -BigInt(incoming.amount_cents) || BigInt(incoming.amount_cents) !== BigInt(item.amount_cents)) return false;
     return Math.abs(Date.parse(incoming.posted_on) - Date.parse(out.posted_on)) <= (item.between_own_accounts ? 3 : 1) * DAY;
   });
 }
 
 /** Parada do lote: quantas entraram e, em frase própria, a que não entrou e o motivo. */
-export function batchStopped(confirmed: number, total: number, pair: string, cents: number, reason: string): string {
+export function batchStopped(confirmed: number, total: number, pair: string, amount: string, reason: string): string {
   const head = confirmed === 0 ? `Nenhuma das ${total} foi confirmada.`
     : `${confirmed} de ${total} ${confirmed === 1 ? "confirmada" : "confirmadas"}.`;
-  return `${head} A de ${money(BigInt(cents))}, ${pair}, não entrou. ${reason}`;
+  return `${head} A de ${amount}, ${pair}, não entrou. ${reason}`;
 }
 
-export function batchTotal(items: Suggestion[]): bigint {
-  return items.reduce((sum, item) => sum + BigInt(item.amount_cents), 0n);
+export function batchTotal(items: Suggestion[], accounts: Account[]): string {
+  const totals = new Map<Currency, bigint>();
+  for (const item of items) {
+    const currency = accountCurrency(accounts, item.from_account_id);
+    if (!currency || currency !== accountCurrency(accounts, item.to_account_id)) return "Moeda não disponível";
+    totals.set(currency, (totals.get(currency) ?? 0n) + BigInt(item.amount_cents));
+  }
+  // Ordem fixa para a lista e a folha, independentemente da ordem em que os pares chegaram.
+  return [...totals].sort(([left], [right]) => left.localeCompare(right)).map(([currency, sum]) => money(sum, currency)).join(" e ");
 }

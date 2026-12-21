@@ -20,19 +20,43 @@ from app.services.money.invoices import open_months
 from core.imports.account_statement import NAMESPACES, NAMESPACES_SQL
 
 
-def recognized_reason(description: str) -> str | None:
+def _recognized_operation(description: str) -> str | None:
     text = "".join(
         c for c in unicodedata.normalize("NFD", description.upper()) if not unicodedata.combining(c)
     )
-    if (
-        re.match(r"^(APLICACAO|RESGATE) (DE |EM )?(CDB|RDB|TESOURO|INVESTIMENTO)\b", text)
-        or re.match(r"^REMESSA (AO EXTERIOR|INTERNACIONAL|PARA OS EUA)\b", text)
-        or re.match(r"^PIX PARA (A )?OKX\b", text)
-    ):
+    if re.match(r"^(REMESSA (AO EXTERIOR|INTERNACIONAL|PARA OS EUA)|PIX PARA (A )?OKX)\b", text):
+        return "remessa"
+    if re.match(r"^(APLICACAO|RESGATE) (DE |EM )?(CDB|RDB|TESOURO|INVESTIMENTO)\b", text):
         return "investimento"
     if re.match(r"^PAGAMENTO (DE FATURA|DA FATURA|RECEBIDO)\b", text):
         return "pagamento_fatura"
     return None
+
+
+def recognized_reason(description: str) -> str | None:
+    operation = _recognized_operation(description)
+    return "investimento" if operation == "remessa" else operation
+
+
+def is_brl_remittance(row: sqlite3.Row, account_kind: str, currency: str) -> bool:
+    # ADR-11: a saída observada da conta corrente é o valor guardado em reais.
+    return (
+        currency == "BRL"
+        and account_kind == "corrente"
+        and row["kind"] == "transferencia"
+        and row["amount_cents"] < 0
+        and _recognized_operation(row["description_normalized"]) == "remessa"
+    )
+
+
+def usd_investment_accounts(con: sqlite3.Connection) -> list[int]:
+    return [
+        row["id"]
+        for row in con.execute(
+            "SELECT id FROM account WHERE kind = 'investimento' AND currency = 'USD'"
+            " AND archived_at IS NULL"
+        )
+    ]
 
 
 # Aplicação automática do saldo e Pix devolvido não têm par em outra conta.
@@ -48,6 +72,8 @@ _PAIRS = (
     " FROM [transaction] o JOIN [transaction] i ON i.amount_cents = -o.amount_cents"
     " AND i.account_id <> o.account_id AND"
     " ABS(julianday(i.posted_on)-julianday(o.posted_on)) <= 3"
+    " JOIN account oa ON oa.id = o.account_id"
+    " JOIN account ia ON ia.id = i.account_id AND ia.currency = oa.currency"
     " WHERE o.amount_cents < 0 AND o.voided_at IS NULL AND i.voided_at IS NULL"
     " AND o.installment_id IS NULL AND i.installment_id IS NULL"
     " AND o.iof_of_id IS NULL AND i.iof_of_id IS NULL"
@@ -68,11 +94,12 @@ _PAIRS = (
 )
 
 _RECOGNIZED = (
-    "SELECT t.*, a.kind AS account_kind FROM [transaction] t"
+    "SELECT t.*, a.kind AS account_kind, a.currency AS account_currency FROM [transaction] t"
     " JOIN account a ON a.id = t.account_id WHERE t.kind = 'transferencia'"
     " AND t.review_state = 'pendente' AND t.voided_at IS NULL"
-    # As do extrato da conta são centenas e se confirmam por grupo (statement_transfers).
-    f" AND (t.external_namespace IS NULL OR t.external_namespace NOT IN ({NAMESPACES_SQL}))"
+    # Do extrato da conta, só uma remessa em reais pode sair dos grupos para confirmação avulsa.
+    f" AND (t.external_namespace IS NULL OR t.external_namespace NOT IN ({NAMESPACES_SQL})"
+    " OR (a.kind = 'corrente' AND a.currency = 'BRL' AND t.amount_cents < 0))"
     " AND NOT EXISTS(SELECT 1 FROM transfer WHERE out_transaction_id = t.id OR"
     " in_transaction_id = t.id)"
 )
@@ -82,7 +109,16 @@ def _recognized(
     con: sqlite3.Connection, rows: Iterable[sqlite3.Row]
 ) -> Iterator[TransferSuggestion]:
     # A descrição do extrato reconhece a operação, mas a conta de destino exige escolha.
+    usd_accounts = usd_investment_accounts(con)
     for row in rows:
+        statement_leg = row["external_namespace"] in NAMESPACES
+        remittance_targets = (
+            usd_accounts
+            if usd_accounts and is_brl_remittance(row, row["account_kind"], row["account_currency"])
+            else []
+        )
+        if statement_leg and not remittance_targets:
+            continue
         reason = recognized_reason(row["description_normalized"])
         if reason is None:
             continue
@@ -96,14 +132,19 @@ def _recognized(
                 continue
         else:
             kind = "investimento"
-        for account in con.execute(
-            "SELECT id FROM account WHERE kind = ? AND archived_at IS NULL AND id <> ? ORDER BY id",
-            (kind, row["account_id"]),
-        ):
+        targets = [
+            account["id"]
+            for account in con.execute(
+                "SELECT id FROM account WHERE kind = ? AND archived_at IS NULL AND id <> ?"
+                " AND currency = ?",
+                (kind, row["account_id"], row["account_currency"]),
+            )
+        ]
+        for account_id in sorted(targets + remittance_targets):
             yield TransferSuggestion.model_validate(
                 dict(
-                    from_account_id=row["account_id"] if outgoing else account["id"],
-                    to_account_id=account["id"] if outgoing else row["account_id"],
+                    from_account_id=row["account_id"] if outgoing else account_id,
+                    to_account_id=account_id if outgoing else row["account_id"],
                     amount_cents=abs(row["amount_cents"]),
                     out_transaction_id=row["id"] if outgoing else None,
                     in_transaction_id=None if outgoing else row["id"],
@@ -239,23 +280,25 @@ def confirm(con: sqlite3.Connection, body: TransferIn) -> TransferOut:
                 raise api_error(
                     409, "transfer_changed", "Uma ponta confirmada não pode ser substituída."
                 )
+    accounts = []
     for account_id in (body.from_account_id, body.to_account_id):
         # Fatura antiga de cartão já arquivado ainda pode ter o pagamento ligado.
-        if not fetch_one(
+        account = fetch_one(
             con,
-            "SELECT 1 FROM account WHERE id = ? AND (archived_at IS NULL OR ?)",
+            "SELECT kind, currency FROM account WHERE id = ? AND (archived_at IS NULL OR ?)",
             account_id,
             body.invoice_id is not None and account_id == body.to_account_id,
-        ):
+        )
+        if account is None:
             raise api_error(422, "account_unknown", "Conta não encontrada ou arquivada.")
+        accounts.append(account)
+    source, target = accounts
     months: set[str] = set()
     if body.invoice_id is not None:
         invoice = fetch_one(con, "SELECT * FROM invoice WHERE id = ?", body.invoice_id)
-        source = fetch_one(con, "SELECT kind FROM account WHERE id = ?", body.from_account_id)
         if (
             invoice is None
             or invoice["account_id"] != body.to_account_id
-            or source is None
             or source["kind"] != "corrente"
         ):
             raise api_error(
@@ -307,6 +350,14 @@ def confirm(con: sqlite3.Connection, body: TransferIn) -> TransferOut:
             raise api_error(409, "transfer_taken", "A ponta já pertence a uma transferência.")
         months.add(row["competence_month"])
         legs.append(row)
+    if source["currency"] != target["currency"] and not (
+        body.invoice_id is None
+        and body.in_transaction_id is None
+        and target["kind"] == "investimento"
+        and target["currency"] == "USD"
+        and is_brl_remittance(legs[0], source["kind"], source["currency"])
+    ):
+        raise api_error(422, "transfer_currency", "As contas precisam ter a mesma moeda.")
     open_months(con, months)
     now = now_iso()
     for row in legs:

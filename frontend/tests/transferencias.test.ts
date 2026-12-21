@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  batchStopped, batchTotal, confirmText, highConfidence, invoiceLabel, linkError, suggestedIds, suggestionKey, transferBody, transfersHeadline,
+  batchStopped, batchTotal, confirmationIssue, confirmText, highConfidence, invoiceLabel, linkError, suggestedIds, suggestionKey, transferAmount, transferBody, transfersHeadline,
   withoutLegs, type Invoice, type Leg, type Suggestion,
 } from "../src/views/Dinheiro/Transferencias/model";
 import { accounts } from "../e2e/dinheiro-data";
 
-const nb = (text: string) => text.replaceAll("R$ ", "R$ ");
+const nb = (text: string) => text.replaceAll("$ ", "$ ");
+const usdAccounts = accounts.map((account) => [3, 4, 5].includes(account.id) ? { ...account, currency: "USD" as const } : account);
 const leg = (id: number, extra: Partial<Leg> = {}): Leg => ({
   id, account_id: 2, posted_on: "2026-10-20", competence_month: "2026-10", description_original: "PIX", amount_cents: -50000, revision: 1, ...extra,
 });
@@ -63,8 +64,26 @@ describe("transferências", () => {
   });
 
   it("rótulo da fatura mostra o total impresso para comparar com o pago", () => {
-    expect(invoiceLabel(invoice(7))).toBe(nb("Fatura de outubro · vence 01/11 · total R$ 4.312,80"));
-    expect(invoiceLabel(invoice(7, { informed_total_cents: null }))).toBe("Fatura de outubro · vence 01/11 · sem o total impresso");
+    expect(invoiceLabel(invoice(7), "BRL")).toBe(nb("Fatura de outubro · vence 01/11 · total R$ 4.312,80"));
+    expect(invoiceLabel(invoice(7), "USD")).toBe(nb("Fatura de outubro · vence 01/11 · total US$ 4.312,80"));
+    expect(invoiceLabel(invoice(7, { informed_total_cents: null }), "USD")).toBe("Fatura de outubro · vence 01/11 · sem o total impresso");
+  });
+
+  it("mostra a moeda da ponta lida e separa as duas quando divergem", () => {
+    const outgoing = suggestion({ from_account_id: 3, to_account_id: 2, out_leg: leg(21, { account_id: 3 }), in_transaction_id: null, in_leg: null });
+    expect(transferAmount(outgoing, usdAccounts)).toBe(nb("US$ 500,00"));
+    const twoLegs = { ...outgoing, in_transaction_id: 22, in_leg: leg(22, { account_id: 2, amount_cents: 30000 }) };
+    expect(transferAmount(twoLegs, usdAccounts)).toBe(nb("Saída US$ 500,00 · Entrada R$ 300,00"));
+    expect(transferAmount(outgoing, accounts.filter((account) => account.id === 2))).toBe("Moeda não disponível");
+  });
+
+  it("sugestão cruzada só permite a remessa observada em reais, sem completar o outro lado", () => {
+    expect(confirmationIssue(suggestion({ reason: "pagamento_fatura" }), usdAccounts)).toContain("moedas diferentes");
+    const remittance = suggestion({ reason: "investimento", to_account_id: 5, in_transaction_id: null, in_leg: null });
+    expect(confirmationIssue(remittance, usdAccounts)).toBeNull();
+    expect(transferAmount(remittance, usdAccounts)).toBe(nb("R$ 500,00"));
+    expect(confirmationIssue({ ...remittance, in_transaction_id: 22 }, usdAccounts)).toContain("moedas diferentes");
+    expect(confirmationIssue(remittance, [])).toContain("identificar a moeda");
   });
 
   it("manchete conta as sugestões", () => {
@@ -123,10 +142,10 @@ describe("transferências", () => {
 
     it("parada diz quantas entraram e por que a seguinte não entrou, em frases próprias", () => {
       const motivo = "O mês de outubro de 2026 está fechado. Reabra o mês para mudar.";
-      expect(nb(batchStopped(4, 30, "de Nubank para Itaú", 1400, motivo)))
-        .toBe(nb("4 de 30 confirmadas. A de R$ 14,00, de Nubank para Itaú, não entrou. O mês de outubro de 2026 está fechado. Reabra o mês para mudar."));
-      expect(batchStopped(1, 2, "de A para B", 100, "X.")).toMatch(/^1 de 2 confirmada\. /);
-      expect(batchStopped(0, 2, "de A para B", 100, "X.")).toMatch(/^Nenhuma das 2 foi confirmada\. /);
+      expect(batchStopped(4, 30, "de A para B", nb("US$ 14,00"), motivo))
+        .toBe(nb("4 de 30 confirmadas. A de US$ 14,00, de A para B, não entrou. O mês de outubro de 2026 está fechado. Reabra o mês para mudar."));
+      expect(batchStopped(1, 2, "de A para B", nb("R$ 1,00"), "X.")).toMatch(/^1 de 2 confirmada\. /);
+      expect(batchStopped(0, 2, "de A para B", nb("R$ 1,00"), "X.")).toMatch(/^Nenhuma das 2 foi confirmada\. /);
     });
 
     it("valor diferente entre as pontas fica de fora", () => {
@@ -135,9 +154,15 @@ describe("transferências", () => {
       expect(highConfidence([odd], accounts)).toEqual([]);
     });
 
-    it("total em BigInt, sem perder centavo", () => {
-      const big = Number.MAX_SAFE_INTEGER;
-      expect(batchTotal([suggestion({ amount_cents: big }), suggestion({ amount_cents: big })])).toBe(BigInt(big) * 2n);
+    it("lote só aceita mesma moeda e soma em BigInt separadamente", () => {
+      const brl = suggestion({ to_account_id: 1, amount_cents: Number.MAX_SAFE_INTEGER });
+      const usd = suggestion({
+        from_account_id: 3, to_account_id: 4, amount_cents: 2000,
+        out_leg: leg(41, { account_id: 3, amount_cents: -2000 }), in_leg: leg(42, { account_id: 4, amount_cents: 2000 }),
+      });
+      expect(highConfidence([suggestion(), usd], usdAccounts)).toEqual([usd]);
+      expect(batchTotal([usd, brl, brl], usdAccounts)).toBe(nb("R$ 180.143.985.094.819,82 e US$ 20,00"));
+      expect(batchTotal([suggestion()], usdAccounts)).toBe("Moeda não disponível");
     });
   });
 });

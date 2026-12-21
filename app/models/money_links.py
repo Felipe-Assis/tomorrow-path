@@ -128,15 +128,18 @@ class GroupLeg(TransferLeg):
 
 
 class TransferGroup(BaseModel):
-    """Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta."""
+    """Transferências do extrato da conta com o mesmo motivo, à espera da conta da outra ponta.
+
+    Subtotais acima da faixa inteira segura do JavaScript são nulos. As pontas mantêm seus valores.
+    """
 
     account_id: int
     reason: Literal["propria", "investimento", "automatica", "pix_credito", "escolha"]
     # Só nas que a pessoa marcou: cada contraparte pode ter um destino.
     party: str | None
     target_kinds: list[str]
-    in_cents: Cents
-    out_cents: Cents
+    in_cents: Cents | None
+    out_cents: Cents | None
     legs: list[GroupLeg]
 
 
