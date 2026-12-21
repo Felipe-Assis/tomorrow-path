@@ -126,6 +126,13 @@ def latest_price(
 
 def provider_fx_rate(conn: sqlite3.Connection, currency: str, on: date) -> FxQuote | None:
     """Último câmbio da fonte da importação, sem substituir por um lançamento manual."""
+    result = _provider_fx_quote(conn, currency, on)
+    return result[0] if result else None
+
+
+def _provider_fx_quote(
+    conn: sqlite3.Connection, currency: str, on: date
+) -> tuple[FxQuote, PriceSource] | None:
     if currency not in {"USD", "USDT"}:
         return None
     row = conn.execute(
@@ -140,18 +147,24 @@ def provider_fx_rate(conn: sqlite3.Connection, currency: str, on: date) -> FxQuo
             on.isoformat(),
         ),
     ).fetchone()
-    return (
-        FxQuote(
-            row["price"],
-            FxSource.ptax if currency == "USD" else FxSource.usdt_brl,
-            date.fromisoformat(row["date"]),
-        )
-        if row
-        else None
+    if row is None:
+        return None
+    fx = FxQuote(
+        row["price"],
+        FxSource.ptax if currency == "USD" else FxSource.usdt_brl,
+        date.fromisoformat(row["date"]),
     )
+    return fx, PriceSource(row["source"])
 
 
 def fx_quote(con: sqlite3.Connection, currency: QuoteCurrency, on: date) -> FxQuote | None:
+    result = _fx_quote(con, currency, on)
+    return result[0] if result else None
+
+
+def _fx_quote(
+    con: sqlite3.Connection, currency: QuoteCurrency, on: date
+) -> tuple[FxQuote, PriceSource] | None:
     symbol = _FX_SYMBOL.get(currency)
     if symbol is None:
         return None
@@ -169,11 +182,12 @@ def fx_quote(con: sqlite3.Connection, currency: QuoteCurrency, on: date) -> FxQu
         return None
     if row["source"] not in {"bcb", "okx", "manual"}:
         return None
-    return FxQuote(
+    fx = FxQuote(
         rate=str(row["price"]),
         source=FX_FOR_CURRENCY[currency],
         date=date.fromisoformat(row["date"]),
     )
+    return fx, PriceSource(row["source"])
 
 
 # Valor de hoje
@@ -250,6 +264,7 @@ def _value_position(
             price_used = True
     estimated = price_used and price_date != on
     valuation = None
+    fx_price_source = None
     if currency is QuoteCurrency.BRL:
         if price_used or current.value_cents is None:
             valuation = value_in_brl(
@@ -259,11 +274,12 @@ def _value_position(
         # Desfaz a conversão da ingestão da CoinGecko com o câmbio da OKX da data da cotação.
         converted = price_used and price is not None and price["source"] == "coingecko"
         if converted and price_date is not None:
-            fx = provider_fx_rate(con, currency, price_date)
-            if fx is not None and fx.date != price_date:
-                fx = None
+            quote = _provider_fx_quote(con, currency, price_date)
+            if quote is not None and quote[0].date != price_date:
+                quote = None
         else:
-            fx = fx_quote(con, currency, on)
+            quote = _fx_quote(con, currency, on)
+        fx, quote_source = quote if quote else (None, None)
         stored_fx = max((p.fx_date for p in current.parts if p.fx_date), default=None)
         fresher = fx is not None and (stored_fx is None or fx.date >= stored_fx)
         if value_native is not None and (price_used or current.value_cents is None or fresher):
@@ -276,6 +292,7 @@ def _value_position(
                 or (not price_used and current.as_of != on)
                 or (fx is not None and fx.date != on),
             )
+            fx_price_source = quote_source
     if valuation is None:
         valuation = _stored(current, on)
         fx_dates = (
@@ -314,6 +331,7 @@ def _value_position(
         fx_source=valuation.fx_source,
         fx_date=valuation.fx_date,
         parts=_position_parts(current, part_rows),
+        fx_price_source=fx_price_source,
     )
     return position, fx_dates
 

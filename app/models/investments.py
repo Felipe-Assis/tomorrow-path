@@ -189,6 +189,9 @@ class CurrentPositionOut(BaseModel):
     fx_source: FxSource | None
     fx_date: date | None
     parts: list[PositionOut]
+    fx_price_source: PriceSource | None = Field(
+        default=None, description="Fonte registrada na cotação de câmbio usada no valor de hoje."
+    )
 
 
 class MovementIn(Strict):

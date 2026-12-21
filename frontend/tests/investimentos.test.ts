@@ -41,4 +41,21 @@ describe("investimentos", () => {
     expect(day("2026-10-25T01:30:00Z", "2026-10-26")).toBe("24/10");
     expect(day("2026-10-25T12:00:00-03:00", "2026-10-26")).toBe("25/10");
   });
+  it.each([
+    ["manual", "USD/BRL informado"],
+    ["bcb", "PTAX de venda (fonte declarada como Banco Central)"],
+    ["okx", "USD/BRL (fonte declarada como OKX)"],
+    ["coingecko", "USD/BRL (fonte declarada · Powered by CoinGecko)"],
+    [null, "USD/BRL"],
+    [undefined, "USD/BRL"],
+  ] as const)("identifica a taxa USD/BRL com origem %s e preserva a data", (fx_price_source, label) => {
+    const data = portfolio();
+    const position = { ...data.positions[4], fx_price_source };
+    expect(source(position, data)).toBe(`à mão, 09/09 · ${label} de 23/10 · estimado`);
+  });
+  it("mantém USDT/BRL separado do câmbio em dólar", () => {
+    const data = portfolio();
+    const position = { ...data.positions[5], fx_source: "usdt-brl", fx_date: "2026-10-23", fx_price_source: "okx" } as const;
+    expect(source(position, data)).toBe("arquivo da OKX, posição de 23/10 · USDT/BRL (fonte declarada como OKX) de 23/10");
+  });
 });

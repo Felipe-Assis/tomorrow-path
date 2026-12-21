@@ -506,7 +506,9 @@ def test_snapshot_flow_limits_and_foreign_positions_are_frozen(client, db_path):
         },
     )
     assert response.status_code == 200, response.text
-    assert review(client, accounts=[1, 2]).status_code == 200
+    reviewed = review(client, accounts=[1, 2])
+    assert reviewed.status_code == 200
+    assert reviewed.json()["investment_positions"][0]["fx_price_source"] == "manual"
     closed = action(client, "close", 1).json()
     assert closed["flow"]["fluxo_cents"] == 252965
     assert closed["flow"]["saidas_cents"] == 987035
@@ -518,6 +520,7 @@ def test_snapshot_flow_limits_and_foreign_positions_are_frozen(client, db_path):
         position["fx_rate"],
         position["fx_date"],
     ) == ("etf", "USD", "5.00", "2026-10-31")
+    assert position["fx_price_source"] is None
     assert position["vale_hoje_cents"] == 50000
     with closing(get_conn(db_path)) as con, con:
         con.execute("UPDATE price SET price='9.00'")
@@ -528,7 +531,9 @@ def test_snapshot_flow_limits_and_foreign_positions_are_frozen(client, db_path):
                 "SELECT snapshot_json FROM month_event WHERE to_state='fechado'"
             ).fetchone()[0]
         )
-        assert json.loads(snapshot)["formula_version"] == "month-v1"
+        stored = json.loads(snapshot)
+        assert stored["formula_version"] == "month-v1"
+        assert "fx_price_source" not in stored["investment_positions"][0]
     assert client.get(URL).json() == closed
     history = client.get("/api/investments/overview?as_of=2026-11-01").json()["history"]
     assert history[-2]["source"] == "month_close"

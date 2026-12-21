@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Fonte do câmbio | A regra de conversão em dólar mencionava PTAX mesmo quando o preço escolhido era manual. | Leia a origem na mesma linha que forneceu a taxa. A prova em `tests/rituals/test_month.py` preserva a revisão do fechamento histórico e `frontend/tests/investimentos.test.ts` separa informe manual e fonte declarada.
+
 2026-12-21 | Consulta de outra sala pelo Hoje | O mesmo remonte que retirava o código ao voltar também reabria salas ocultadas quando o navegador não conseguia persistir preferências. | Preserve as preferências no componente da tela e reinicie só o estado da leitura. A regressão em `frontend/e2e/hoje.spec.ts` simula o erro de armazenamento.
 
 2026-12-21 | Diagnóstico de OFX | Um campo XML de moeda vazio podia gerar apenas um aviso de arquivo incompleto. | Verifique a moeda do extrato e a de cada lançamento, preserve a informação da moeda original e mostre o motivo da recusa sem exibir o conteúdo do arquivo. [Leitor](tests/test_ofx.py) e [prévia e histórico](frontend/e2e/importar-ofx-falha.spec.ts).

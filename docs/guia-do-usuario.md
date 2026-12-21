@@ -399,7 +399,10 @@ diferir mais de 2% da avaliação da própria OKX, ele avisa.
 DriveWealth. A prévia mostra o resumo do extrato, a soma das posições e a diferença, e você aceita a
 diferença antes de importar. Para cada ativo novo, a prévia pergunta se é ação, ETF ou REIT. Em Investimentos
 você informa uma vez o custo inicial das posições vindas da Apex ("Informar custo inicial"), que fica marcado
-como estimado. Sem o extrato, "Informar saldo" guarda o saldo em dólar e a PTAX de venda à mão.
+como estimado. Sem o extrato, "Informar saldo" guarda o saldo em dólar e o câmbio informado à mão.
+Confira a taxa e a data no detalhe da conta. **USD/BRL informado** identifica uma taxa digitada.
+Quando há uma fonte declarada, o nome indica a origem registrada. Se essa informação faltar,
+a tela mostra apenas o par de moedas. USDT/BRL e USD/BRL são cotações distintas.
 
 **Cotações.** Em Ajustes › Cotações, a chave do Tiingo (fechamento diário de ações e ETFs dos EUA) fica no
 cofre. A PTAX de venda, do Banco Central, não precisa de chave. O Alpha Vantage pode entrar como reserva. Fim de

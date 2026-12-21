@@ -407,6 +407,7 @@ def test_okx_guardado_is_deposits_minus_withdrawals_and_venues_are_summed(client
         None,
         "sem_cambio",
     )
+    assert btc_position["fx_price_source"] is None
     summary = get(client, "/api/investments/summary?as_of=2026-10-24")
     [account] = summary["accounts"]
     assert (account["guardado_cents"], account["vale_hoje_cents"], account["rendeu_cents"]) == (
@@ -435,6 +436,7 @@ def test_okx_guardado_is_deposits_minus_withdrawals_and_venues_are_summed(client
         "usdt-brl",
         "2026-10-23",
     )
+    assert btc_position["fx_price_source"] == "manual"
     movements = get(client, "/api/investments/movements?account_id=1")
     assert movements["total"] == 4
     yield_row = next(m for m in movements["items"] if m["kind"] == "rendimento")
@@ -702,6 +704,17 @@ def test_batch_uses_fx_from_the_row_when_the_file_gives_it(client, db_path):
     )
     with closing(get_conn(db_path)) as con:
         apply_batch(con, account_id=1, batch_key="drivewealth:2026-09", rows=[row])
+    put(
+        client,
+        "/api/investments/prices",
+        {
+            "asset_id": USD_ASSET_ID,
+            "date": "2026-09-29",
+            "price": "5.0377",
+            "currency": "BRL",
+            "source": "bcb",
+        },
+    )
     [position] = get(client, "/api/investments/positions?as_of=2026-09-30")
     assert (position["vale_hoje_cents"], position["fx_rate"], position["fx_date"]) == (
         344478,
@@ -709,6 +722,7 @@ def test_batch_uses_fx_from_the_row_when_the_file_gives_it(client, db_path):
         "2026-09-30",
     )
     assert position["quality"] == "estimada"
+    assert (position["fx_source"], position["fx_price_source"]) == ("ptax", None)
 
 
 # Regressões da revisão independente de 26/10/2026.

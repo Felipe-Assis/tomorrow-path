@@ -4854,6 +4854,8 @@ export interface components {
             fx_date: string | null;
             /** Parts */
             parts: components["schemas"]["PositionOut"][];
+            /** @description Fonte registrada na cotação de câmbio usada no valor de hoje. */
+            fx_price_source?: components["schemas"]["PriceSource"] | null;
         };
         /** DailyMetricsOut */
         DailyMetricsOut: {

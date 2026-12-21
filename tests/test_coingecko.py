@@ -342,6 +342,7 @@ def test_value_from_coingecko_requires_okx_fx_of_quote_date(con, keep_okx):
     assert (zzt.vale_hoje_cents, zzt.vale_hoje_reason, zzt.fx_rate) == (
         (2000, None, "5") if keep_okx else (None, "sem_cambio", None)
     )
+    assert zzt.fx_price_source == ("okx" if keep_okx else None)
 
 
 def test_benchmark_uses_coingecko_brl_value_and_dates_after_new_fx(con):

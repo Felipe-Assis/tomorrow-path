@@ -16,6 +16,7 @@ from tests.test_investments_api import (
     HEADERS,
     OKX,
     USD_ASSET_ID,
+    USDT_ASSET_ID,
     XAAA,
     get,
     patch,
@@ -144,6 +145,7 @@ def test_positions_load_latest_parts_once_at_cutoff(client, db_path, selected):
     assert [p.account_id for p in remaining] == ([] if selected else [other])
     assert position.vale_hoje_cents == 1200
     assert position.fx_date == date(2026, 10, 7 if selected else 9)
+    assert position.fx_price_source is None
     assert [(part.venue, part.situation) for part in position.parts] == [
         ("funding", ""),
         ("funding", "livre"),
@@ -388,9 +390,48 @@ def test_manual_us_balance_survives_read_and_replaces_same_date(client):
         current = data["positions"][0]
         assert current["value_native"] == balance
         assert current["vale_hoje_cents"] == cents
+        assert current["fx_price_source"] == "manual"
         assert (current["as_of"], current["fx_date"], current["origin"]) == (
             "2026-09-09",
             "2026-10-23",
             "manual",
         )
         assert data["summary"]["total"]["rendeu_cents"] is None
+
+
+@pytest.mark.parametrize(
+    ("source", "rate", "cents"), [("bcb", "5.0377", 5038), ("okx", "5.50", 5500)]
+)
+def test_usd_position_reports_the_selected_price_row(client, db_path, source, rate, cents):
+    account = post(client, "/api/money/accounts", EUA)["id"]
+    asset = post(client, "/api/investments/assets", XAAA)["id"]
+    day = "2026-10-24"
+    put(
+        client,
+        "/api/investments/positions/manual",
+        {"account_id": account, "asset_id": asset, "as_of": day, "value_native": "10"},
+    )
+    with closing(get_conn(db_path)) as con, con:
+        con.executemany(
+            "INSERT INTO price(asset_id,date,source,price,currency,fetched_at)"
+            " VALUES(?,?,?,?,'BRL',?)",
+            [
+                (USD_ASSET_ID, day, "manual", "6", f"{day}T10:00:00Z"),
+                (USD_ASSET_ID, day, source, rate, f"{day}T11:00:00Z"),
+                (USDT_ASSET_ID, day, "okx", "7", f"{day}T12:00:00Z"),
+            ],
+        )
+        statements = []
+        con.set_trace_callback(statements.append)
+        [position] = valued_positions(con, on=date.fromisoformat(day))
+        con.set_trace_callback(None)
+
+    assert len(statements) == 3, statements
+    assert (position.fx_rate, position.fx_source, position.fx_date) == (
+        rate,
+        "ptax",
+        date.fromisoformat(day),
+    )
+    assert (position.fx_price_source, position.vale_hoje_cents) == (source, cents)
+    [position_out] = get(client, f"/api/investments/overview?as_of={day}")["positions"]
+    assert position_out == position.model_dump(mode="json")

@@ -32286,6 +32286,17 @@
             },
             "type": "array",
             "title": "Parts"
+          },
+          "fx_price_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fonte registrada na cotação de câmbio usada no valor de hoje."
           }
         },
         "type": "object",

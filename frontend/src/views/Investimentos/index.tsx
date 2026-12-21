@@ -15,7 +15,7 @@ import InitialCost from "./InitialCost";
 import PortfolioGoal from "./PortfolioGoal";
 import Exchange from "./Exchange";
 import Benchmarks from "./Benchmarks";
-import { allocation, day, dollars, money, source, type Overview, type Position } from "./model";
+import { allocation, day, dollars, fxLabel, money, source, type Overview, type Position } from "./model";
 import "./Investimentos.css";
 
 function PositionList({ positions, data }: { positions: Position[]; data: Overview }) {
@@ -94,7 +94,7 @@ export default function Investimentos() {
           <div className="review__actions"><ButtonLink to="/dinheiro/importar?origem=drivewealth">Importar extrato mensal</ButtonLink><Button onClick={() => setInitialCost(true)}>Informar custo inicial</Button></div>
           {costSaved && <p role="status">Custo inicial salvo como estimado.</p>}
           {international.length ? international.map(p => <div key={`${p.account_id}-${p.asset_id}`} className="investments__international">
-            <h3>{p.name}</h3><dl className="investments__facts"><div><dt>Em dólar</dt><dd>{dollars(p.value_native)}</dd></div><div><dt>Em reais</dt><dd>{money(p.vale_hoje_cents)}</dd></div><div><dt>PTAX de venda</dt><dd>{p.fx_rate ? `R$ ${p.fx_rate.replace(".", ",")}` : "sem dado"}</dd></div></dl>
+            <h3>{p.name}</h3><dl className="investments__facts"><div><dt>Em dólar</dt><dd>{dollars(p.value_native)}</dd></div><div><dt>Em reais</dt><dd>{money(p.vale_hoje_cents)}</dd></div><div><dt>{fxLabel(p)}</dt><dd>{p.fx_rate ? `R$ ${p.fx_rate.replace(".", ",")}` : "sem dado"}</dd></div></dl>
             <p className="investments__source">{source(p, data)}</p>
           </div>) : <p>Ainda não há saldo informado.</p>}
           <p className="investments__source">O guardado vem dos reais enviados nas remessas.</p>

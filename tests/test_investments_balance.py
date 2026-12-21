@@ -72,6 +72,7 @@ def test_balance_replaces_all_parts_only_on_requested_date(client, multiple):
     current = get(client, "/api/investments/overview?as_of=2026-10-24")["positions"][0]
     assert current["value_native"] == "1100.00"
     assert current["vale_hoje_cents"] == 550000
+    assert (current["fx_source"], current["fx_price_source"]) == ("ptax", "manual")
     assert len(current["parts"]) == 1
     history = get(
         client,

@@ -41,13 +41,26 @@ export function month(iso: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+export function fxLabel(position: Position): string {
+  const currency = position.fx_source === "ptax" ? "USD" : position.fx_source === "usdt-brl" ? "USDT" : position.quote_currency;
+  const pair = currency === "BRL" ? "Câmbio" : `${currency}/BRL`;
+  const priceSource = position.fx_price_source;
+  if (!priceSource || priceSource === "nenhuma") return pair;
+  if (priceSource === "manual") return `${pair} informado`;
+  const provider = priceNames[priceSource];
+  if (!provider) return pair;
+  const reference = priceSource === "bcb" && currency === "USD" ? "PTAX de venda" : pair;
+  const declaration = priceSource === "coingecko" ? "fonte declarada ·" : "fonte declarada como";
+  return `${reference} (${declaration} ${provider})`;
+}
+
 export function source(position: Position, data: Overview): string {
   const account = data.summary.accounts.find(item => item.account_id === position.account_id);
   const date = day(position.as_of, data.summary.as_of);
   const file = account?.custodian === "DriveWealth" ? "extrato da conta internacional do Inter" : account?.custodian === "B3" ? "arquivo da B3" : account?.custodian === "OKX" ? "arquivo da OKX" : "arquivo da conta";
   const origin = position.origin === "manual" ? `à mão, ${date}` : position.origin === "arquivo" ? `${file}, posição de ${date}` : position.origin === "api" ? `leitura da ${account?.custodian ?? "conta"}, posição de ${date}` : `calculado pelos movimentos até ${date}`;
   const price = position.price_date ? ` · preço de ${day(position.price_date, data.summary.as_of)} (${position.price_source ? priceNames[position.price_source] : "sem fonte"})` : "";
-  const fx = position.fx_date ? ` · ${position.fx_source === "ptax" ? "PTAX" : "USDT-BRL"} de ${day(position.fx_date, data.summary.as_of)}` : "";
+  const fx = position.fx_date ? ` · ${fxLabel(position)} de ${day(position.fx_date, data.summary.as_of)}` : "";
   return `${origin}${price}${fx}${position.quality === "estimada" ? " · estimado" : ""}`;
 }
 

@@ -382,8 +382,16 @@ def _hash(con: sqlite3.Connection, snapshot: MonthSnapshot) -> str:
         )
     ]
     # Alertas e compras líquidas também dependem de outros meses; a foto os fixa ao fechar.
+    # A fonte da cotação só é usada na leitura e não entra na revisão do mês.
     content = {
-        "snapshot": snapshot.model_dump(mode="json", exclude={"alerts", "biggest_purchases"}),
+        "snapshot": snapshot.model_dump(
+            mode="json",
+            exclude={
+                "alerts": True,
+                "biggest_purchases": True,
+                "investment_positions": {"__all__": {"fx_price_source"}},
+            },
+        ),
         "transactions": transactions,
     }
     return hashlib.sha256(json.dumps(content, separators=(",", ":")).encode()).hexdigest()
@@ -434,7 +442,9 @@ def close_month(conn: sqlite3.Connection, month: str, expected_revision: int) ->
             )
         # Fora do hash da revisão: os alertas também dependem de meses anteriores.
         snapshot.alerts = _alerts(conn, month)
-        encoded = snapshot.model_dump_json()
+        encoded = snapshot.model_dump_json(
+            exclude={"investment_positions": {"__all__": {"fx_price_source"}}}
+        )
         timestamp = now_iso()
         conn.execute(
             "UPDATE month_close SET state='fechado',snapshot_json=?,closed_at=?,updated_at=?,"

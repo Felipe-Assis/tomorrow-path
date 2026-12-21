@@ -267,6 +267,38 @@ test("conta internacional usa o nome do Inter na explicação", async ({ page })
   await expect(page.locator("main")).not.toContainText("Custódia DriveWealth");
 });
 
+test("carteira mostra a origem do câmbio na conta e nas fontes", async ({ page }, info) => {
+  const data = portfolio();
+  data.positions[4].fx_price_source = "manual";
+  await page.route("**/api/investments/overview*", route => route.fulfill({ json: data }));
+  await page.goto("/dinheiro/investimentos");
+  const account = page.getByRole("region", { name: "Conta internacional do Inter", exact: true });
+  const sources = page.getByRole("region", { name: "De onde vêm os números", exact: true });
+  await expect(account.getByText("USD/BRL informado", { exact: true })).toBeVisible();
+  await expect(account.getByText("R$ 5,0377", { exact: true })).toBeVisible();
+  await expect(sources).toContainText("USD/BRL informado de 23/10");
+  await account.screenshot({ path: info.outputPath("cambio-informado.png") });
+
+  data.positions[4].fx_price_source = "bcb";
+  await page.reload();
+  const bcbLabel = "PTAX de venda (fonte declarada como Banco Central)";
+  await expect(account.getByText(bcbLabel, { exact: true })).toBeVisible();
+  await expect(sources).toContainText(`${bcbLabel} de 23/10`);
+  await account.screenshot({ path: info.outputPath("cambio-bcb-declarado.png") });
+
+  data.positions[4].fx_price_source = "okx";
+  await page.reload();
+  const okxLabel = "USD/BRL (fonte declarada como OKX)";
+  await expect(account.getByText(okxLabel, { exact: true })).toBeVisible();
+  await expect(sources).toContainText(`${okxLabel} de 23/10`);
+
+  data.positions[4].fx_price_source = null;
+  await page.reload();
+  await expect(account.getByText("USD/BRL", { exact: true })).toBeVisible();
+  await expect(sources).toContainText("USD/BRL de 23/10");
+  await account.screenshot({ path: info.outputPath("cambio-sem-origem.png") });
+});
+
 for (const count of [0, 1, 2]) {
   test(`histórico explica quando há ${count} meses de valor`, async ({ page }) => {
     const data = portfolio();
