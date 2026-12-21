@@ -11,14 +11,15 @@ from datetime import date
 from app.errors import api_error
 from app.models.money import AccountIn, AccountOut, AccountPatch, OpeningPreviewOut
 from app.services.money import now_iso, require_revision
+from app.services.money.cents_sum import query_cents_sum, read_cents_sum
 from core.money.cents import ensure_cents
 
 SELECT = """
 SELECT a.*,
-    a.opening_balance_cents + COALESCE((
-        SELECT SUM(t.amount_cents) FROM [transaction] t
+    COALESCE((
+        SELECT {sum_cents}(t.amount_cents) FROM [transaction] t
         WHERE t.account_id = a.id AND t.voided_at IS NULL
-            AND t.posted_on >= a.opening_date), 0) AS balance_cents,
+            AND t.posted_on >= a.opening_date), 0) AS movement_cents,
     MAX(COALESCE((
         SELECT MAX(t.posted_on) FROM [transaction] t
         WHERE t.account_id = a.id AND t.voided_at IS NULL
@@ -30,29 +31,30 @@ FROM account a
 
 def to_out(row: sqlite3.Row) -> AccountOut:
     try:
-        ensure_cents(row["balance_cents"])
+        balance = ensure_cents(row["opening_balance_cents"] + read_cents_sum(row["movement_cents"]))
     except (ValueError, TypeError):
         raise api_error(422, "out_of_range", "Saldo fora da faixa suportada.") from None
-    return AccountOut.model_validate(dict(row))
+    return AccountOut.model_validate({**dict(row), "balance_cents": balance})
 
 
 def get_account(con: sqlite3.Connection, account_id: int) -> AccountOut:
-    row = con.execute(SELECT + " WHERE a.id = ?", (account_id,)).fetchone()
-    if row is None:
+    rows = query_cents_sum(con, SELECT + " WHERE a.id = ?", (account_id,))
+    if not rows:
         raise api_error(404, "not_found", "Conta não encontrada.")
-    return to_out(row)
+    return to_out(rows[0])
 
 
 def list_accounts(con: sqlite3.Connection) -> list[AccountOut]:
-    return [to_out(row) for row in con.execute(SELECT + " ORDER BY a.id")]
+    return [to_out(row) for row in query_cents_sum(con, SELECT + " ORDER BY a.id")]
 
 
 def checking_balances_on(con: sqlite3.Connection, day: date) -> list[int]:
     return [
-        row[0]
-        for row in con.execute(
-            "SELECT a.opening_balance_cents + COALESCE(("
-            " SELECT SUM(t.amount_cents) FROM [transaction] t WHERE t.account_id = a.id"
+        opening + read_cents_sum(movements)
+        for opening, movements in query_cents_sum(
+            con,
+            "SELECT a.opening_balance_cents, COALESCE(("
+            " SELECT {sum_cents}(t.amount_cents) FROM [transaction] t WHERE t.account_id = a.id"
             " AND t.voided_at IS NULL AND t.posted_on BETWEEN a.opening_date AND :day), 0)"
             " FROM account a WHERE a.kind = 'corrente' AND a.currency = 'BRL'"
             " AND a.archived_at IS NULL AND a.opening_date <= :day",
@@ -88,13 +90,14 @@ def opening_preview(
     contar; avançar soma o intervalo que deixa de contar. O limite final fica de fora."""
     account = get_account(con, account_id)
     start, end = sorted((opening_date, account.opening_date))
-    count, total = con.execute(
-        "SELECT COUNT(*), COALESCE(SUM(amount_cents), 0) FROM [transaction]"
+    ((count, movements),) = query_cents_sum(
+        con,
+        "SELECT COUNT(*), COALESCE({sum_cents}(amount_cents), 0) FROM [transaction]"
         " WHERE account_id = ? AND voided_at IS NULL AND posted_on >= ? AND posted_on < ?",
         (account_id, start.isoformat(), end.isoformat()),
-    ).fetchone()
+    )
     try:
-        ensure_cents(total)
+        total = ensure_cents(read_cents_sum(movements))
         adjustment = -total if opening_date < account.opening_date else total
         suggested = ensure_cents(account.opening_balance_cents + adjustment)
     except (ValueError, TypeError):

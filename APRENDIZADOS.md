@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Somas em centavos | Com 2.050 movimentos compensados, o acumulador inteiro do SQLite podia exceder o limite antes de subtrair os estornos. | Preserve a consulta indexada habitual. Se apenas o acumulador transbordar, repita a soma com inteiros de precisão arbitrária e valide a faixa do resultado final. [Regressões de caixa e Livre hoje](tests/test_money_free.py).
+
 2026-12-21 | Vídeo do Content Room no Windows | Um nome de destino já existente e uma troca de pasta durante a confirmação podem invalidar a gravação. | Confira a identidade da pasta de novo ao salvar, grave os blocos em arquivo temporário e crie o nome final sem substituir o que já existe. O comprovante é opcional e só aparece depois da gravação. [Testes da janela e do disco](desktop/tests/content-save.test.js).
 
 2026-12-21 | Primeiro aceite no celular | A outra aba podia continuar no editor se o PC recusasse a conta antes da primeira gravação. | Compartilhe o aviso de recusa mesmo sem uma conta gravada, confira a sessão ao concluir a operação local e teste a retomada antes de o aviso chegar. [Cenários com duas abas](frontend/e2e/escrita-salas.spec.ts).

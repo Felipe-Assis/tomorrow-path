@@ -13,6 +13,7 @@ from datetime import date
 from pydantic import BaseModel
 
 from app.services.money.accounts import checking_balances_on
+from app.services.money.cents_sum import query_cents_sum, read_cents_sum
 from app.services.money.installments import list_installments
 from app.services.money.invoices import due_brl_invoices_on, safe_cents
 
@@ -55,8 +56,9 @@ def free_today(con: sqlite3.Connection, day: date) -> FreeToday | None:
     )
 
     # Gasto de cartão ainda sem fatura cadastrada também sai da conta; a parcela já foi somada.
-    loose = con.execute(
-        "SELECT MAX(0, COALESCE(SUM(-t.amount_cents), 0)) FROM [transaction] t"
+    ((movements,),) = query_cents_sum(
+        con,
+        "SELECT COALESCE({sum_cents}(t.amount_cents), 0) FROM [transaction] t"
         " JOIN account a ON a.id = t.account_id WHERE a.kind = 'cartao' AND a.currency = 'BRL'"
         " AND t.competence_month = ? AND t.invoice_id IS NULL AND t.installment_id IS NULL"
         " AND t.voided_at IS NULL AND t.posted_on <= ? AND t.kind IN ('despesa', 'estorno')"
@@ -64,7 +66,8 @@ def free_today(con: sqlite3.Connection, day: date) -> FreeToday | None:
         " SELECT account_id FROM invoice WHERE competence_month = ?"
         " AND informed_total_cents IS NOT NULL)",
         (month, day_key, month),
-    ).fetchone()[0]
+    )
+    loose = max(0, -read_cents_sum(movements))
     invoices = safe_cents(invoices + loose)
 
     balance = safe_cents(sum(safe_cents(value) for value in balances))

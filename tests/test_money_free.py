@@ -4,15 +4,22 @@ from contextlib import closing
 from datetime import date
 
 import pytest
+from fastapi import HTTPException
 
 from app.db import get_conn
 from app.models.money import TransactionIn
 from app.routers.time_habits import get_today
-from app.services.money.accounts import get_account
+from app.services.money.accounts import (
+    checking_balances_on,
+    get_account,
+    list_accounts,
+    opening_preview,
+)
 from app.services.money.free import free_today
 from app.services.money.installments import list_installments
 from app.services.money.invoices import get_invoice
 from app.services.money.transactions import create_transaction
+from core.money.cents import JS_SAFE_MAX
 from core.money.types import TransactionKind
 from tests.test_money_api import client as money_client
 from tests.test_money_api import db_path as money_db_path
@@ -46,6 +53,12 @@ def entry(
         " VALUES(?,?,?,?,?,'SINTETICO','SINTETICO','revisado','manual',?,?)",
         (account_id, f"{month}-{day:02d}", month, amount, kind, key, invoice),
     ).lastrowid
+
+
+def repeated_large_entries(con, account_id, amount, kind):
+    # 1.025 valores individualmente válidos excedem o acumulador inteiro do SQLite.
+    for index in range(1025):
+        entry(con, account_id, amount, kind=kind, key=f"{kind}-{index}")
 
 
 def invoice(con, card, month, due, total=None):
@@ -112,6 +125,57 @@ def test_checking_uses_day_cutoff_and_preserves_account_balance(con):
     assert result.accounts_cents == result.free_cents == 80000
     view = get_account(con, checking)
     assert (view.balance_cents, view.balance_as_of) == (135000, date(2026, 11, 10))
+
+
+def test_compensated_checking_balance_preserves_one_cent(con):
+    regular = account(con)
+    checking = account(con)
+    repeated_large_entries(con, checking, -JS_SAFE_MAX, "despesa")
+    repeated_large_entries(con, checking, JS_SAFE_MAX, "estorno")
+    entry(con, checking, 1, kind="estorno", key="centavo")
+
+    view = get_account(con, checking)
+    assert (view.balance_cents, view.balance_as_of) == (1, date(2026, 11, 5))
+    assert [(item.id, item.balance_cents) for item in list_accounts(con)] == [
+        (regular, 0),
+        (checking, 1),
+    ]
+    assert sorted(checking_balances_on(con, DAY)) == [0, 1]
+    result = free_today(con, DAY)
+    assert result is not None
+    assert result.accounts_cents == result.free_cents == 1
+
+
+def test_opening_preview_sums_compensated_history_before_opening(con):
+    checking = account(con, opened="2026-11-06")
+    repeated_large_entries(con, checking, JS_SAFE_MAX, "estorno")
+    repeated_large_entries(con, checking, -JS_SAFE_MAX, "despesa")
+    entry(con, checking, -1, key="centavo")
+
+    preview = opening_preview(con, checking, date(2026, 11, 5))
+    assert (preview.transactions_count, preview.transactions_sum_cents) == (2051, -1)
+    assert preview.opening_balance_cents == 1
+
+
+def test_genuinely_out_of_range_totals_keep_the_api_error(con):
+    checking = account(con)
+    repeated_large_entries(con, checking, -JS_SAFE_MAX, "despesa")
+
+    with pytest.raises(HTTPException) as balance:
+        get_account(con, checking)
+    with pytest.raises(HTTPException) as cash:
+        free_today(con, DAY)
+    con.execute("UPDATE account SET opening_date = '2026-11-06' WHERE id = ?", (checking,))
+    with pytest.raises(HTTPException) as preview:
+        opening_preview(con, checking, date(2026, 11, 5))
+
+    for error, message in (
+        (balance, "Saldo fora da faixa suportada."),
+        (cash, "Total fora da faixa suportada."),
+        (preview, "Saldo fora da faixa suportada."),
+    ):
+        assert error.value.status_code == 422
+        assert error.value.detail == {"code": "out_of_range", "message": message}
 
 
 @pytest.mark.parametrize(
@@ -286,6 +350,18 @@ def test_card_spending_without_invoice_this_month_counts(con):
     result = free_today(con, DAY)
     assert result is not None
     assert result.invoices_cents == 25000
+
+
+def test_compensated_card_spending_without_invoice_preserves_one_cent(con):
+    account(con, opening=10)
+    card = account(con, "cartao")
+    repeated_large_entries(con, card, -JS_SAFE_MAX, "despesa")
+    repeated_large_entries(con, card, JS_SAFE_MAX, "estorno")
+    entry(con, card, -1, key="centavo")
+
+    result = free_today(con, DAY)
+    assert result is not None
+    assert (result.invoices_cents, result.free_cents) == (1, 9)
 
 
 def test_refund_gives_card_spending_back_and_usd_card_stays_out(con):
