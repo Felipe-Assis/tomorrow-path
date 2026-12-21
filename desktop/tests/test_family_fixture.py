@@ -1,5 +1,6 @@
 """Focused checks with a fake installer and no Electron or application imports."""
 
+import _winapi
 import os
 import shutil
 import socket
@@ -7,19 +8,18 @@ import subprocess
 import sys
 import unittest
 import zipfile
-import _winapi
 from pathlib import Path
 from unittest.mock import patch
 
 from family_fixture import (
     BASE_PRODUCTS,
+    TESTS,
     deny_proxy,
     package_executable,
     receipts,
     run_trial,
     scratch,
     synthetic_environment,
-    TESTS,
 )
 from family_job import TrialJob, job_owns_pid, open_process, require
 
@@ -151,8 +151,10 @@ for event, args in [
             audit.mkdir()
             env = synthetic_environment(self.root)
             env.update(
-                PYTHONPATH=str(TESTS), PYTHONNOUSERSITE="1",
-                TP_FAMILY_ROOT=str(self.root), TP_FAMILY_AUDIT=str(audit),
+                PYTHONPATH=str(TESTS),
+                PYTHONNOUSERSITE="1",
+                TP_FAMILY_ROOT=str(self.root),
+                TP_FAMILY_AUDIT=str(audit),
                 TP_FAMILY_BIND_PORTS=f"[{foreign_port}]",
                 TP_FAMILY_CONNECT_PORTS=f"[{foreign_port},{standby_port}]",
             )
@@ -169,7 +171,9 @@ with socket.socket() as client:
             with TrialJob() as job:
                 job.run(
                     [sys.executable, "-B", "-c", script, str(standby_port), str(foreign_port)],
-                    cwd=self.root, env=env, timeout=15,
+                    cwd=self.root,
+                    env=env,
+                    timeout=15,
                 )
             # A Windows venv launcher can have a different PID from the Python audit hook.
             starts = list(receipts(audit))
@@ -178,7 +182,8 @@ with socket.socket() as client:
             denial = audit / f"{boot['pid']}.denied"
             self.assertEqual(list(audit.glob("*.denied")), [denial])
             self.assertEqual(
-                denial.read_text(encoding="utf-8"), "socket.connect (listener outside the trial Job)"
+                denial.read_text(encoding="utf-8"),
+                "socket.connect (listener outside the trial Job)",
             )
             for listener in (foreign, standby):
                 listener.setblocking(False)
@@ -231,8 +236,12 @@ Path('child.pid').write_text(str(child.pid))
         try:
             with TrialJob() as job:
                 with self.assertRaisesRegex(RuntimeError, "exited with live descendants"):
-                    job.run([sys.executable, "-B", "-c", script],
-                            cwd=self.root, env=synthetic_environment(self.root), timeout=15)
+                    job.run(
+                        [sys.executable, "-B", "-c", script],
+                        cwd=self.root,
+                        env=synthetic_environment(self.root),
+                        timeout=15,
+                    )
                 pid = int((self.root / "child.pid").read_text())
                 self.assertTrue(job_owns_pid(job.name, pid))
                 handle = require(open_process(0x00100000, False, pid))  # SYNCHRONIZE
@@ -270,8 +279,12 @@ const { healthy, localFetch, trialRoot } = require(process.argv[1]);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 """
             with TrialJob() as job:
-                job.run([node, "-e", script, str(TESTS / "family-launch.cjs"), str(foreign_port)],
-                        cwd=self.root, env=env, timeout=15)
+                job.run(
+                    [node, "-e", script, str(TESTS / "family-launch.cjs"), str(foreign_port)],
+                    cwd=self.root,
+                    env=env,
+                    timeout=15,
+                )
             foreign.setblocking(False)
             with self.assertRaises(BlockingIOError):
                 foreign.accept()

@@ -82,15 +82,18 @@ def package_arguments(parser):
     )
     parser.add_argument("--temp-root", type=Path, default=DEFAULT_TEMP)
     parser.add_argument(
-        "--isolated-host", action="store_true",
+        "--isolated-host",
+        action="store_true",
         help="Confirm a disposable offline Windows guest without access to host resources.",
     )
 
 
 def require_isolated_host(parser, args):
     if not args.isolated_host:
-        parser.error("Run the package in a disposable offline Windows guest without host resources, "
-                     "then pass --isolated-host.")
+        parser.error(
+            "Run the package in a disposable offline Windows guest without host resources, "
+            "then pass --isolated-host."
+        )
 
 
 @contextmanager
@@ -315,12 +318,15 @@ def run_trial(
                     for boot, _ in receipts(probe)
                 }
                 if prepared != expected.keys() or list(probe.glob("*.denied")):
-                    raise RuntimeError("Could not confirm the Python guard in every selected runtime.")
+                    raise RuntimeError(
+                        "Could not confirm the Python guard in every selected runtime."
+                    )
                 if busy := family_ports & listening_pids().keys():
                     raise RuntimeError(f"Family ports are already in use: {sorted(busy)}.")
                 env["TP_FAMILY_AUDIT"] = str(audit)
-                pid = job.run([*command, *flags] if direct else command, cwd=root, env=env,
-                              timeout=timeout)
+                pid = job.run(
+                    [*command, *flags] if direct else command, cwd=root, env=env, timeout=timeout
+                )
         finally:
             blocked = [
                 f"Python PID {file.stem} ({file.read_text(encoding='utf-8').strip()})"

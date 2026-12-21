@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-21 | Validação dos scripts do instalador | Os ensaios passaram isolados, mas o gate verificou também a organização dos imports e a formatação de desktop/tests. | Antes de rodar o conjunto, confira ruff check e ruff format --check na raiz, usando o pyproject.toml do projeto.
+
 2026-12-21 | Ensaios do pacote no Windows | O .venv iniciou um processo intermediário com PID diferente do Python que registrou a abertura. | Compare o PID do evento de início ao da recusa da mesma execução, conforme desktop/tests/test_family_fixture.py.
 
 2026-12-21 | Prévia OKX | O aviso de valor ausente no CSV aparecia mesmo quando a outra ponta da negociação informava BRL. | Derive avisos dos movimentos montados. Conte as transferências internas à parte e preserve o sinal da taxa, como em tests/test_okx_csv.py.

@@ -18,17 +18,39 @@ if hasattr(ctypes, "WinDLL"):
         return function
 
     create_job = api("CreateJobObjectW", wintypes.HANDLE, ctypes.c_void_p, wintypes.LPCWSTR)
-    set_job = api("SetInformationJobObject", wintypes.BOOL, wintypes.HANDLE, wintypes.INT,
-                  ctypes.c_void_p, wintypes.DWORD)
-    query_job = api("QueryInformationJobObject", wintypes.BOOL, wintypes.HANDLE, wintypes.INT,
-                    ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p)
+    set_job = api(
+        "SetInformationJobObject",
+        wintypes.BOOL,
+        wintypes.HANDLE,
+        wintypes.INT,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+    )
+    query_job = api(
+        "QueryInformationJobObject",
+        wintypes.BOOL,
+        wintypes.HANDLE,
+        wintypes.INT,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+    )
     assign_job = api("AssignProcessToJobObject", wintypes.BOOL, wintypes.HANDLE, wintypes.HANDLE)
     terminate_job = api("TerminateJobObject", wintypes.BOOL, wintypes.HANDLE, wintypes.UINT)
     resume_thread = api("ResumeThread", wintypes.DWORD, wintypes.HANDLE)
-    open_job = api("OpenJobObjectW", wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR)
-    open_process = api("OpenProcess", wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-    is_in_job = api("IsProcessInJob", wintypes.BOOL, wintypes.HANDLE, wintypes.HANDLE,
-                    ctypes.POINTER(wintypes.BOOL))
+    open_job = api(
+        "OpenJobObjectW", wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR
+    )
+    open_process = api(
+        "OpenProcess", wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD
+    )
+    is_in_job = api(
+        "IsProcessInJob",
+        wintypes.BOOL,
+        wintypes.HANDLE,
+        wintypes.HANDLE,
+        ctypes.POINTER(wintypes.BOOL),
+    )
 
 
 class BasicLimits(ctypes.Structure):
@@ -111,7 +133,9 @@ class TrialJob:
         processes = []
         try:
             for pid in self.process_ids():
-                process = open_process(0x00101000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+                process = open_process(
+                    0x00101000, False, pid
+                )  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
                 if process:
                     processes.append(process)
                     if not is_member(process, self.handle):
@@ -132,6 +156,7 @@ class TrialJob:
     def process_ids(self):
         capacity = 8
         while True:
+
             class ProcessList(ctypes.Structure):
                 _fields_ = [
                     ("assigned", wintypes.DWORD),
@@ -141,14 +166,16 @@ class TrialJob:
 
             result = ProcessList()
             if query_job(self.handle, 3, ctypes.byref(result), ctypes.sizeof(result), None):
-                return result.pids[:result.length]
+                return result.pids[: result.length]
             if ctypes.get_last_error() != 234:  # ERROR_MORE_DATA
                 require(False)
             capacity = max(capacity * 2, result.assigned)
 
     def active_count(self):
         accounting = Accounting()
-        require(query_job(self.handle, 1, ctypes.byref(accounting), ctypes.sizeof(accounting), None))
+        require(
+            query_job(self.handle, 1, ctypes.byref(accounting), ctypes.sizeof(accounting), None)
+        )
         return accounting.active_processes
 
     def wait_empty(self, seconds):
@@ -162,8 +189,15 @@ class TrialJob:
     def run(self, command, *, cwd, env, timeout):
         # _winapi retains the primary thread handle, so we can assign the suspended process.
         proc, thread, pid, _ = _winapi.CreateProcess(
-            command[0], subprocess.list2cmdline(command), None, None, False,
-            0x00000004, {**env, "TP_FAMILY_JOB": self.name}, str(cwd), subprocess.STARTUPINFO(),
+            command[0],
+            subprocess.list2cmdline(command),
+            None,
+            None,
+            False,
+            0x00000004,
+            {**env, "TP_FAMILY_JOB": self.name},
+            str(cwd),
+            subprocess.STARTUPINFO(),
         )
         try:
             try:

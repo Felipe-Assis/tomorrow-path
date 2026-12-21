@@ -28,7 +28,7 @@ def listening_pids():
             if status != 122:  # ERROR_INSUFFICIENT_BUFFER
                 raise ctypes.WinError(status)
             table = ctypes.create_string_buffer(size.value)
-        count, = struct.unpack_from("<I", table)
+        (count,) = struct.unpack_from("<I", table)
         for row in range(count):
             yield layout.unpack_from(table, 4 + layout.size * row)
 

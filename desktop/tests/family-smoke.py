@@ -63,7 +63,9 @@ def main():
     parser.add_argument("--products", nargs="+", choices=PORTS, default=BASE_PRODUCTS)
     parser.add_argument("--lifecycle", action="store_true", help="Exercise close and relaunch")
     parser.add_argument(
-        "--lifecycle-only", action="store_true", help="Exercise close and relaunch without direct smoke"
+        "--lifecycle-only",
+        action="store_true",
+        help="Exercise close and relaunch without direct smoke",
     )
     parser.add_argument(
         "--check-picker", action="store_true", help="Exercise Reading's folder picker"
@@ -88,7 +90,9 @@ def main():
         parser.error("--side-by-side requires a portable executable with its marker.")
     check_lifecycle = args.lifecycle or args.lifecycle_only
     if args.lifecycle_only and not (
-        any(product in BASE_PRODUCTS for product in args.products) or args.conflict or args.side_by_side
+        any(product in BASE_PRODUCTS for product in args.products)
+        or args.conflict
+        or args.side_by_side
     ):
         parser.error("--lifecycle-only requires a lifecycle product, --conflict or --side-by-side.")
     need_node = check_lifecycle or args.check_picker or args.conflict or args.side_by_side
