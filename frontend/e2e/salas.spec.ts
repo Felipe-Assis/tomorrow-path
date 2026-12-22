@@ -2,6 +2,7 @@
 // (/api/rooms) e o resumo em cache da 3.5 (/api/rooms/{sala}/refresh) são simulados.
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { settings } from "../tests/settings-data";
@@ -437,6 +438,7 @@ test("no celular, fora do PC, nenhuma sala tem link local nem promessa de acesso
   await expect(section.getByRole("listitem")).toHaveText(["Watch Room", "Social Room", "Content Room", "Finance Room"]);
   await expect(section.getByRole("link")).toHaveCount(0);
   await expect(section.getByRole("button")).toHaveCount(0);
+  await expect(page.getByText(/Preparar lista/)).toHaveCount(0);
   await expect(page.locator('a[href*="127.0.0.1"], a[href*="localhost"]')).toHaveCount(0);
   await expect(page.getByText("A sala abre no PC.", { exact: true })).toHaveCount(2);
   for (const width of info.project.name === "celular" ? [320, 390] : [1440]) {
@@ -444,6 +446,137 @@ test("no celular, fora do PC, nenhuma sala tem link local nem promessa de acesso
     expect(await fits(page), `${width}px`).toBe(true);
     await section.screenshot({ path: info.outputPath(`fora-do-pc-${width}.png`) });
   }
+});
+
+/** Área de transferência simulada: guarda o texto copiado e denuncia qualquer leitura. */
+async function mockClipboard(page: Page, fails = false) {
+  await page.evaluate((fails) => Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+    writeText: async (text: string) => {
+      if (fails) throw new DOMException("bloqueado", "NotAllowedError");
+      document.documentElement.dataset.copied = text;
+    },
+    readText: async () => { document.documentElement.dataset.clipboardRead = "sim"; return ""; },
+  } }), fails);
+}
+
+async function openListPrep(page: Page, theme: "light" | "dark" = "light") {
+  await mockRooms(page, "empty", theme);
+  await page.route("**/api/rooms", route => route.fulfill({ json: doors }));
+  await page.goto("/salas");
+  await page.getByText("Preparar lista de jogos ou livros", { exact: true }).click();
+  return {
+    source: page.getByLabel("Texto copiado"), result: page.getByLabel("Lista pronta, pode editar"),
+    prepare: page.getByRole("button", { name: "Preparar lista", exact: true }), copy: page.getByRole("button", { name: "Copiar lista" }),
+  };
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`preparar lista limpa, deixa editar e copia sem nenhuma requisição (${theme})`, async ({ page }, info) => {
+    const { source, result, prepare, copy } = await openListPrep(page, theme);
+    await mockClipboard(page);
+    await page.waitForLoadState("networkidle");
+    const requests: string[] = [];
+    // Mudar a largura pode carregar fontes e imagens da casca; dados e navegação, não.
+    page.on("request", request => { if (!["font", "image", "stylesheet"].includes(request.resourceType())) requests.push(request.url()); });
+    const stored = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+    const before = await stored();
+
+    // Só marcadores: avisa e não abre uma lista vazia.
+    await source.fill("-\n[ ]\n");
+    await prepare.click();
+    await expect(page.getByRole("alert")).toHaveText("Cole pelo menos um título.");
+    await expect(source).toBeFocused();
+    await expect(result).toHaveCount(0);
+
+    const pasted = "1. Hades\n\n2. 1984;George Orwell\n- [x] Hades\n☐ 7 Days to Die\n";
+    await source.fill(pasted);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await prepare.focus();
+    await page.keyboard.press("Enter");
+    await expect(result).toBeFocused();
+    await expect(result).toHaveValue("Hades\n1984;George Orwell\nHades\n7 Days to Die");
+    await expect(source).toHaveValue(pasted);
+    const section = page.locator("details", { has: result });
+    await expect(section.getByText("4 títulos.", { exact: true })).toBeVisible();
+    await expect(section.getByRole("listitem")).toHaveText([/Adicionar jogo.*Vários de uma vez.*200/, /Aquisições.*Revisão em lote.*Título;Autor/]);
+
+    const edited = "Hades\n1984;George Orwell\nCeleste";
+    await result.fill(edited);
+    await expect(section.getByText("3 títulos.", { exact: true })).toBeVisible();
+    await copy.click();
+    await expect(section.getByRole("status")).toHaveText("Lista copiada. Agora cole na sala.");
+    expect(await page.evaluate(() => ({ ...document.documentElement.dataset }))).toMatchObject({ copied: edited });
+    await expect(page.locator("html")).not.toHaveAttribute("data-clipboard-read");
+
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    for (const width of info.project.name === "celular" ? [320, 390] : [768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await fits(page), `${width}px`).toBe(true);
+      const [left, right] = [(await source.boundingBox())!, (await result.boundingBox())!];
+      if (width !== 768) expect(right.y > left.y, `${width}px, um campo sob o outro`).toBe(width < 720);
+      if (info.project.name === "celular") for (const target of await section.locator("summary, textarea, button").all()) {
+        expect((await target.boundingBox())!.height, `${width}px`).toBeGreaterThanOrEqual(44);
+      }
+      const folder = process.env.TOMORROW_PATH_E2E_SHOTS;
+      if (folder) await section.screenshot({ path: path.join(folder, `preparar-lista-${width}-${theme}.png`) });
+    }
+
+    // Editar depois de copiar retira o aviso, que valia para o texto anterior.
+    await result.fill(Array.from({ length: 201 }, (_, i) => `Jogo ${i + 1}`).join("\n"));
+    await expect(section.getByRole("status")).toBeEmpty();
+    await expect(section.getByText("201 títulos. O Gaming Room aceita até 200 por vez, então leve em partes.")).toBeVisible();
+    await section.getByRole("button", { name: "Limpar e começar outra" }).click();
+    await expect(source).toBeFocused();
+    await expect(source).toHaveValue("");
+    await expect(result).toHaveCount(0);
+
+    expect(await stored()).toBe(before);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("preparar lista conserva o texto selecionado quando a cópia falha", async ({ page }) => {
+  const { source, result, prepare, copy } = await openListPrep(page);
+  await mockClipboard(page, true);
+  await source.fill("- Hades");
+  await prepare.click();
+  await expect(page.getByText("1 título.", { exact: true })).toBeVisible();
+  await result.fill("Hades II");
+  await copy.click();
+  await expect(page.getByRole("alert")).toHaveText("Não foi possível copiar. A lista está selecionada, use Ctrl+C.");
+  await expect(result).toHaveValue("Hades II");
+  await expect(source).toHaveValue("- Hades");
+  await expect(result).toBeFocused();
+  expect(await result.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe("Hades II");
+  await mockClipboard(page);
+  await copy.click();
+  await expect(page.getByText("Lista copiada. Agora cole na sala.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("sair de Salas e voltar, ou recarregar, apaga a lista preparada", async ({ page }) => {
+  const { source, result, prepare } = await openListPrep(page);
+  const fold = page.getByText("Preparar lista de jogos ou livros", { exact: true });
+  const fill = async () => {
+    await source.fill("- Hades\n- Celeste");
+    await prepare.click();
+    await expect(result).toHaveValue("Hades\nCeleste");
+  };
+  const expectEmpty = async () => {
+    await expect(source).toBeHidden();
+    await fold.click();
+    await expect(source).toHaveValue("");
+    await expect(result).toHaveCount(0);
+  };
+  await fill();
+  await page.locator('a[href="/ajustes"]:visible').first().click();
+  await expect(page).toHaveURL(/\/ajustes$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/salas$/);
+  await expectEmpty();
+  await fill();
+  await page.reload();
+  await expectEmpty();
 });
 
 test("revisão: erro no detalhe da lista permite repetir e conserva o percentual em cache", async ({ page }) => {

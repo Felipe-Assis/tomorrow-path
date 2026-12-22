@@ -14,6 +14,7 @@ import AbrirSala from "./AbrirSala";
 import CapturaCelular from "./CapturaCelular";
 import Lists from "./Lists";
 import PortasLocais from "./PortasLocais";
+import PrepararLista from "./PrepararLista";
 import { catalog, installedRooms, isOnPc, keys, roomOpeningUrl, useRoomDoors } from "./atalhos";
 import { nowLine, roomsHeadline, yearNumbers, type RoomView } from "./model";
 import { readingReaderKey, readingSummaryKey, roomSummaryQuery, useConfirmedReader, type ReaderSelection } from "./summaryQuery";
@@ -209,6 +210,7 @@ export default function Salas() {
             <PortasLocais doors={doors.data} installed={installed} unavailableLegacy={unavailableLegacy}
               loading={doors.isFetching} failed={doors.isError} refresh={() => void doors.refetch()} />
             <CapturaCelular />
+            <PrepararLista />
           </Fragment>
           : <>
             <h2 id="outras-salas-t">Outras salas</h2>

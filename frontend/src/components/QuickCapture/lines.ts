@@ -3,7 +3,7 @@ const MARKER = /^(?:[-*•–][ \t]+|\[[ xX]\][ \t]*|☐[ \t]*|\d{1,3}[.)][ \t]+
 // Depois de um marcador só pode vir uma caixa de seleção ("- [ ]"); um número ali é conteúdo ("- 2. via do boleto").
 const CHECKBOX = /^(?:\[[ xX]\][ \t]*|☐[ \t]*)/;
 
-function clean(line: string): string {
+export function clean(line: string): string {
   const text = line.trim().replace(MARKER, "").trim().replace(CHECKBOX, "").trim();
   // Linha que era só o marcador ("-", "[ ]", "2.") fica vazia.
   return /^(?:[-*•–☐]|\[[ xX]\]|\d{1,3}[.)])$/.test(text) ? "" : text;

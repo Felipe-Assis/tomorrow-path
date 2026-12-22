@@ -1,0 +1,32 @@
+/* Preparar lista: o texto copiado e a lista pronta lado a lado quando cabem, um sob o outro na tela estreita. */
+.list-prep {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+  /* Sem isto, a largura dos campos alarga a tela inteira. */
+  min-width: 0;
+  width: 100%;
+  max-width: 52rem;
+}
+.list-prep textarea {
+  resize: vertical;
+}
+.list-prep textarea:read-only {
+  background: var(--surface-2);
+}
+.list-prep__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.list-prep__status:empty {
+  margin-top: calc(-1 * var(--space-3));
+}
+.list-prep__rooms {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
