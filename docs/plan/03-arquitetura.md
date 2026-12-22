@@ -371,9 +371,21 @@ prévia; o hash vincula conteúdo, fonte, conta e mês. Para B3, `month=YYYY-MM`
 nas duas chamadas e prevalece sobre o nome; a prévia mantém os avisos de divergência das datas
 internas e a confirmação exige `month_confirmed=true`. Alterar arquivo, conta ou mês exige
 nova prévia. A OKX identifica Funding/Trading pelo cabeçalho. Só a confirmação grava e atualiza
-`integration_state`, usando os serviços da 1.14/1.15 e sua deduplicação. A prévia da OKX mostra
-os movimentos do arquivo enviado; a confirmação devolve a contagem do histórico da fonte
-após unir IDs já conhecidos. A tela de envio pertence à 1.10.
+`integration_state`, usando os serviços da 1.14/1.15 e sua deduplicação.
+
+Na OKX, a prévia e o resultado contam apenas os grupos presentes no arquivo.
+Cada grupo inclui as partes já registradas na mesma conta e fonte. Uma ordem de
+Trading usa a data do último recebimento positivo. Para uma ordem gravada, só
+um recebimento novo e posterior pode avançar a data. Um reenvio ou uma taxa
+isolada não desloca o movimento entre meses. Dentro de um CSV, a validação
+das linhas precede a comparação das células de IDs repetidos. Entre arquivos,
+a comparação usa o registro normalizado que o hub guarda.
+
+Ao confirmar, o serviço reconstrói a prévia dentro da transação de escrita.
+Se os movimentos ou avisos conferidos mudaram, devolve `409 investment_preview_changed`
+antes de gravar. Um mesmo ID com dados incompatíveis resulta em `409 okx_id_conflict`.
+Veja os [testes do serviço](../../tests/test_okx_imports.py) e os
+[testes da API](../../tests/test_investment_imports_api.py). A tela de envio pertence à 1.10.
 
 | Método e caminho (após `/api`) | Efeito / F-xx |
 |---|---|

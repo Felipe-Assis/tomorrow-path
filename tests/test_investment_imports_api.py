@@ -8,7 +8,10 @@ from fastapi.testclient import TestClient
 
 from app.db import get_conn, init_db
 from app.main import create_app
+from app.services import investments
 from app.settings import Settings
+from tests.test_okx_csv import csv_rows, encode_rows
+from tests.test_okx_imports import fill
 
 ROOT = Path(__file__).parent / "fixtures" / "investimentos"
 PREFIX = "/api/investments/imports"
@@ -264,11 +267,148 @@ def test_okx_conflicting_id_returns_409_and_preserves_state(client):
     before = snapshot(client)
     changed = sample("funding").replace(b"0.000012345678901234", b"0.000012345678901235")
     assert changed != sample("funding")
-    preview = upload(client, "funding", content=changed).json()
-    response = confirm(client, "funding", preview, content=changed)
-    assert response.status_code == 409
-    assert response.json()["code"] == "okx_id_conflict"
+    for response in (
+        upload(client, "funding", content=changed),
+        confirm(client, "funding", preview, content=changed),
+    ):
+        assert response.status_code == 409
+        assert response.json()["code"] == "okx_id_conflict"
+        assert set(response.json()) == {"code", "message"}
+        assert "0.0000123" not in response.text
     assert snapshot(client) == before
+
+
+def test_okx_conflict_inside_the_file_does_not_claim_a_previous_import(client):
+    before = snapshot(client)
+    rows = csv_rows("funding")
+    rows.append([*rows[2][:4], "0.6", *rows[2][5:]])
+    content = encode_rows(rows)
+    for response in (
+        upload(client, "funding", content=content),
+        confirm(client, "funding", {"preview_sha256": "0" * 64}, content=content),
+    ):
+        assert response.status_code == 409
+        assert response.json() == {
+            "code": "okx_id_conflict",
+            "message": "O mesmo registro da OKX aparece com dados diferentes,"
+            " no arquivo ou em uma importação anterior.",
+        }
+    assert snapshot(client) == before
+
+
+def okx_account(client):
+    body = {"name": "Outra OKX", "kind": "investimento", "custodian": "OKX"}
+    response = client.post(
+        "/api/money/accounts",
+        json={**body, "opening_date": "2026-01-01"},
+        headers={"X-TomorrowPath": "1"},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def btc_fill(number, day, **changes):
+    """Arquivo só com mais uma execução da ordem de BTC da fixture."""
+    rows = csv_rows("trading")
+    ids = (f"9{number:018}1", f"9{number:018}2")
+    return encode_rows([*rows[:2], *fill(rows, ids, day, **changes)])
+
+
+def shown(rows):
+    fields = ("kind", "posted_on", "quantity", "amount_cents", "fee_cents")
+    return [tuple(row[field] for field in fields) for row in rows]
+
+
+def saved(client, account_id=2, batch="okx:csv:trading"):
+    response = client.get("/api/investments/movements", params={"account_id": account_id})
+    return shown(row for row in response.json()["items"] if row["batch_key"] == batch)
+
+
+def test_okx_preview_shows_the_order_as_it_will_be_saved_in_that_account(client):
+    other = okx_account(client)
+    assert confirm(client, "trading", upload(client, "trading").json()).status_code == 200
+    btc = ("conversao", "2026-09-20", "0.000999", 59940, -60)
+    eth = ("conversao", "2026-09-10", "0.05", 100000, 0)
+    assert sorted(saved(client)) == sorted([btc, eth])
+    before = snapshot(client)
+    content = btc_fill(3, "2026-10-02")
+    preview = upload(client, "trading", content=content).json()
+    isolated = upload(client, "trading", content=content, account_id=other).json()
+    assert snapshot(client) == before
+    total = ("conversao", "2026-10-02", "0.001998", 119880, -120)
+    assert shown(preview["movements"]) == [total]
+    assert shown(isolated["movements"]) == [("conversao", "2026-10-02", *btc[2:])]
+    for _ in range(2):
+        response = confirm(client, "trading", preview, content=content)
+        assert response.status_code == 200, response.text
+        assert response.json()["movements"] == 1
+        assert sorted(saved(client)) == sorted([total, eth])
+    assert saved(client, other) == []
+
+
+@pytest.mark.parametrize(
+    "rival, status, code",
+    [
+        ("same_order", 409, "investment_preview_changed"),
+        ("conflicting_id", 409, "okx_id_conflict"),
+        ("same_file", 200, None),
+        ("other_order", 200, None),
+        ("funding", 200, None),
+        ("other_account", 200, None),
+    ],
+)
+def test_okx_confirmation_in_transit_rechecks_what_another_one_saved(
+    client, monkeypatch, rival, status, code
+):
+    rows = csv_rows("trading")
+    base = encode_rows(rows[:4])
+    assert (
+        confirm(
+            client, "trading", upload(client, "trading", content=base).json(), content=base
+        ).status_code
+        == 200
+    )
+    content = btc_fill(3, "2026-09-21")
+    preview = upload(client, "trading", content=content).json()
+    source, rival_content, account_id = {
+        "same_order": ("trading", btc_fill(4, "2026-09-21"), 2),
+        "conflicting_id": ("trading", btc_fill(3, "2026-09-21", fee="-0.000002"), 2),
+        "same_file": ("trading", content, 2),
+        "other_order": ("trading", encode_rows(rows[:2] + rows[4:]), 2),
+        "funding": ("funding", sample("funding"), 2),
+        "other_account": ("trading", btc_fill(4, "2026-09-21"), None),
+    }[rival]
+    account_id = account_id or okx_account(client)
+    params = {"content": rival_content, "account_id": account_id}
+    rival_preview = upload(client, source, **params).json()
+    write_tx, after_rival = investments.write_tx, []
+
+    def delayed_write(con):
+        # A outra confirmação termina depois da leitura desta e antes de seu BEGIN IMMEDIATE.
+        monkeypatch.setattr(investments, "write_tx", write_tx)
+        second = TestClient(client.app, base_url="http://127.0.0.1:8792")
+        assert confirm(second, source, rival_preview, **params).status_code == 200
+        after_rival.append(snapshot(client))
+        return write_tx(con)
+
+    monkeypatch.setattr(investments, "write_tx", delayed_write)
+    response = confirm(client, "trading", preview, content=content)
+    assert len(after_rival) == 1
+    assert response.status_code == status, response.text
+    if code:
+        assert response.json()["code"] == code
+        assert snapshot(client) == after_rival[0]
+        return
+    total = shown(preview["movements"])
+    assert total == [("conversao", "2026-09-21", "0.001998", 119880, -120)]
+    expected = shown(rival_preview["movements"])
+    if rival == "other_order":
+        assert sorted(saved(client)) == sorted(total + expected)
+    else:
+        assert saved(client) == total
+        assert sorted(saved(client, account_id, f"okx:csv:{source}")) == sorted(expected)
+    records = "SELECT count(*) AS n FROM okx_import_record WHERE account_id=2 AND source='trading'"
+    assert sql(client, records) == [{"n": 6 if rival == "other_order" else 4}]
 
 
 def test_okx_private_metadata_is_absent_from_preview_database_and_logs(client, caplog):

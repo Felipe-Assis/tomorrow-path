@@ -1,5 +1,6 @@
 # Operações do TomorrowPath
 
+2026-12-22 09:17 -03 | rooms-20/ctx_ae8cb361b83c+ctx_ba97c6221c19+ctx_1cccbfc4caa0 | Claude Opus 5.5 High | OKX | base 79e91c7 | Agrupa recebimentos parciais, valida conflitos de ID e confere a prévia na transação antes de gravar. Revisões ctx_8374f2b15080 e ctx_a49af39b0cdf. Cobertura em test_okx_csv, test_okx_imports e test_investment_imports_api.
 2026-12-21 17:34 -03 | rooms-20/coordenação | GPT-6 | H1/H3 | base 7b3cbdc | Aplica o formato do projeto nos testes do instalador. Ruff validou 499 arquivos, os 11 testes passaram e a única mudança de instrução foi a ordem de um import de teste.
 2026-12-21 17:31 -03 | rooms-20/ctx_4ba1e343f3ae + ctx_780368eead3d + ctx_b2dbd19b8145 | GPT-6.2-Sol High | H1/H3 | base b635984 | Isola perfis e processos nos testes da família e mede a abertura separadamente da verificação das portas. Revisões Sol High ctx_ddc2e0cb93d8 e ctx_a46594fb4f00. Passaram 11 testes unitários Python, 78 Node e 14 pytest. Medição do executável requer Windows descartável sem rede.
 2026-12-21 17:31 -03 | rooms-20/ctx_a8540e065f76 + ctx_a044237e1701 + ctx_5df4adf4620b | Claude Opus 5.5 High | OKX | base af8cea9 | Mostra taxas com sinal e transferências internas na prévia de CSV. Revisões Sol High ctx_1b1ac34f6870 e ctx_7ee1d2426dce. Passaram 135 testes Python, contrato, build e 28 cenários no navegador.

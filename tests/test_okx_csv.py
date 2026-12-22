@@ -276,6 +276,65 @@ def test_rejects_unsafe_input_without_echoing_data(change, code, caplog):
     assert caplog.text == ""
 
 
+@pytest.mark.parametrize(
+    "source, column, value",
+    [
+        ("funding", 1, "2026-09-30 21:00:06"),
+        ("funding", 4, "0.6"),
+        ("funding", 5, "0.7"),
+        ("trading", 2, "2026-09-20 10:00:01"),
+        ("trading", 8, "600001"),
+        ("trading", 15, "0.5"),
+    ],
+    ids=[
+        "funding-horario",
+        "funding-saldo-anterior",
+        "funding-saldo-posterior",
+        "trading-horario",
+        "trading-preco",
+        "trading-saldo",
+    ],
+)
+def test_same_id_with_any_different_cell_refuses_the_whole_file(source, column, value, caplog):
+    rows = csv_rows(source)
+    repeated = rows[2].copy()
+    # A cópia idêntica continua sendo duplicata; só a célula alterada vira conflito.
+    assert parse(encode_rows(rows + [repeated])) == parse(encode_rows(rows))
+    assert repeated[column] != value
+    repeated[column] = value
+    with pytest.raises(ValueError) as error:
+        parse(encode_rows(rows + [repeated]))
+    assert error.value.code == "okx_id_conflict"
+    assert str(error.value) == "okx_id_conflict"
+    assert caplog.text == ""
+
+
+@pytest.mark.parametrize(
+    "order, code",
+    [
+        (("valida", "nan"), "okx_invalid_row"),
+        (("nan", "valida"), "okx_invalid_row"),
+        (("valida", "diferente", "invalida"), "okx_invalid_row"),
+        (("valida", "invalida", "diferente"), "okx_invalid_row"),
+        (("valida", "diferente"), "okx_id_conflict"),
+    ],
+    ids=["nan-depois", "nan-antes", "conflito-antes-da-invalida", "invalida-no-meio", "conflito"],
+)
+def test_invalid_rows_win_over_id_conflicts_wherever_they_are(order, code, caplog):
+    rows = csv_rows("funding")
+    valid = rows[2]
+    variants = {
+        "valida": valid,
+        "nan": [*valid[:3], "NaN", *valid[4:]],
+        "diferente": [valid[0], "2026-09-30 21:00:06", *valid[2:]],
+        "invalida": [*rows[4][:3], "NaN", *rows[4][4:]],
+    }
+    with pytest.raises(ValueError) as error:
+        parse(encode_rows(rows[:2] + [variants[name] for name in order]))
+    assert error.value.code == code
+    assert caplog.text == ""
+
+
 @pytest.mark.parametrize("data, code", [(b"", "okx_empty_file"), (b"\xff", "okx_invalid_encoding")])
 def test_empty_or_non_utf8_file_has_safe_error(data, code):
     with pytest.raises(ValueError) as error:
@@ -320,6 +379,42 @@ def test_order_requires_two_legs_and_consistent_pair():
     with pytest.raises(ValueError) as error:
         parse(encode_rows(rows))
     assert error.value.code == "okx_order_invalid"
+
+
+@pytest.mark.parametrize(
+    "change, change_brl, quantity, cents",
+    [("0", "0", "0.000999", 59940), ("-0.000001", "-0.6", "0.000998", 59880)],
+    ids=["zero", "negativa"],
+)
+def test_conversion_date_ignores_later_changes_that_are_not_receipts(
+    change, change_brl, quantity, cents
+):
+    rows = csv_rows("trading")[:4]
+    later = rows[2].copy()
+    later[0], later[2] = "90000000000000000003", "2026-09-21 10:00:00"
+    later[14], later[21] = change, change_brl
+    document = parse(encode_rows(rows + [later]))
+    assert len(document.rows) == 1
+    row = document.rows[0]
+    assert (row.external_id, row.asset.symbol) == ("9000000000000000002", "BTC")
+    assert row.posted_on == date(2026, 9, 20)
+    # A linha posterior não define a data, mas a quantidade, o valor e a taxa seguem na soma.
+    assert (row.quantity, row.amount_cents, row.fee_cents) == (quantity, cents, -120)
+    assert document.orders[0].fee_by_currency == {"BTC": "-0.000002", "BRL": "0"}
+
+
+def test_conversion_date_is_the_last_receipt_of_a_partially_filled_order():
+    rows = csv_rows("trading")[:4]
+    receipt, zero = rows[2].copy(), rows[2].copy()
+    receipt[0], receipt[2] = "90000000000000000003", "2026-09-21 10:00:00"
+    zero[0], zero[2], zero[14], zero[21] = (
+        "90000000000000000004",
+        "2026-09-22 10:00:00",
+        "0",
+        "0",
+    )
+    row = parse(encode_rows(rows[:2] + [zero, receipt] + rows[2:])).rows[0]
+    assert (row.posted_on, row.quantity) == (date(2026, 9, 21), "0.001998")
 
 
 def test_timezone_preserves_month_end_and_ids_remain_text():

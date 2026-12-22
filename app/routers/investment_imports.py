@@ -5,7 +5,7 @@ import sqlite3
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import TypeAdapter, ValidationError
 
 from app.errors import ApiError, api_error
@@ -26,7 +26,7 @@ from app.services.investments.positions import investment_account_or_422
 from core.imports.b3_consolidado import ParsedInvestmentDocument
 from core.imports.b3_movimentacao import ParsedAnnualDocument
 from core.imports.investment_rows import MovementRow, PositionRow, PriceRow
-from core.imports.okx_csv import OkxReadError, parse_okx
+from core.imports.okx_csv import OkxReadError
 from core.investments.types import AssetKind
 
 router = APIRouter(
@@ -151,6 +151,19 @@ async def confirm_b3(
     )
 
 
+def okx_error(error: OkxReadError) -> HTTPException:
+    # A prévia e a confirmação recusam o mesmo arquivo com a mesma resposta.
+    if error.code == "okx_id_conflict":
+        # A divergência pode estar entre duas linhas do próprio arquivo, sem nada importado antes.
+        return api_error(
+            409,
+            error.code,
+            "O mesmo registro da OKX aparece com dados diferentes,"
+            " no arquivo ou em uma importação anterior.",
+        )
+    return api_error(400, error.code, "Não foi possível ler o arquivo da OKX.")
+
+
 @router.post("/okx/preview", openapi_extra=RAW_BODY)
 async def preview_okx(
     request: Request, con: Db, account_id: AccountId, filename: Filename
@@ -159,12 +172,12 @@ async def preview_okx(
     content = await read_body(request, request.app.state.settings.import_max_bytes)
     check_account(con, account_id, "okx")
     try:
-        document = parse_okx(content)
+        document = okx.preview_import(con, account_id=account_id, content=content)
     except OkxReadError as error:
-        raise api_error(400, error.code, "Não foi possível ler o arquivo da OKX.") from None
+        raise okx_error(error) from None
     return InvestmentImportPreview(
         source=document.source,
-        preview_sha256=preview_hash(content, "okx", account_id),
+        preview_sha256=okx.preview_hash(content, account_id, document),
         parser_version=document.parser_version,
         warnings=document.warnings,
         movements=tuple(ImportMovementPreview.model_validate(row) for row in document.rows),
@@ -182,15 +195,12 @@ async def confirm_okx(
 ) -> OkxImportResult:
     safe_display_name(filename)
     content = await read_body(request, request.app.state.settings.import_max_bytes)
-    check_hash(preview_sha256, preview_hash(content, "okx", account_id))
     try:
-        document = okx.import_okx(con, account_id=account_id, content=content)
+        document = okx.import_okx(
+            con, account_id=account_id, content=content, expected_sha256=preview_sha256
+        )
     except OkxReadError as error:
-        if error.code == "okx_id_conflict":
-            raise api_error(
-                409, error.code, "O arquivo contém um registro diferente do já importado."
-            ) from None
-        raise api_error(400, error.code, "Não foi possível ler o arquivo da OKX.") from None
+        raise okx_error(error) from None
     return OkxImportResult(
         source=document.source, movements=len(document.rows), warnings=document.warnings
     )

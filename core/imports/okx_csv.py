@@ -313,7 +313,10 @@ def _trading(
         if len(incoming) != 1 or len(outgoing) != 1 or len(balance_totals) != 2:
             raise OkxReadError("okx_order_invalid")
         received = [r for r in group if r.symbol == incoming[0]]
-        representative = max(received, key=lambda r: r.posted_on)
+        # Linhas sem recebimento entram nas somas, mas não datam a conversão.
+        representative = max(
+            (r for r in received if Decimal(r.quantity) > 0), key=lambda r: r.posted_on
+        )
         quantity = balance_totals[incoming[0]]
         assert quantity is not None
         fee = _cents([r.fee_brl for r in group])
@@ -391,15 +394,23 @@ def parse_okx(content: bytes) -> ParsedOkxDocument:
             source = "trading"
         else:
             raise OkxReadError("okx_layout_unsupported")
-        records = []
+        lines = []
         for cells in reader:
             if not cells:
                 continue
             if len(cells) != len(header):
                 raise OkxReadError("okx_invalid_row")
-            records.append(_record(dict(zip(header, cells, strict=True)), source))
-        if not records:
+            lines.append((_record(dict(zip(header, cells, strict=True)), source), cells))
+        if not lines:
             raise OkxReadError("okx_empty_file")
+        # Só depois de validar todas as linhas: uma inválida vence o conflito, onde quer
+        # que esteja. O registro normalizado não guarda horário nem saldos, então a linha
+        # inteira é comparada aqui, só em memória.
+        cells_by_id: dict[str, list[str]] = {}
+        for record, cells in lines:
+            if cells_by_id.setdefault(record.external_id, cells) != cells:
+                raise OkxReadError("okx_id_conflict")
+        records = [record for record, _ in lines]
         return build_document(source, records)
     except OkxReadError:
         raise
