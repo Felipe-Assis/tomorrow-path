@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | Anotar durante o carregamento | O endereço de destino já aparecia quando a pessoa começou a escrever. A chegada de Semana ou Mês fechava Anotar e apagava a edição. | Compare o endereço da abertura com o da tela que chegou. Confira o foco, o texto e a limpeza da confirmação em [quick-capture-pending](frontend/e2e/quick-capture-pending.spec.ts).
+
 2026-12-22 | Navegação rápida | O redirecionamento sem título desmontava Hoje, mas o caminho registrado ficava igual ao da nova página de Hoje. O foco não voltava ao título. | Cubra a volta antes de o destino carregar, o primeiro Tab e a entrada num campo enquanto a rota carrega em [shell.spec.ts](frontend/e2e/shell.spec.ts).
 
 2026-12-22 | Área de toque da prévia da DriveWealth | O resumo de dividendos só ganhava a altura necessária quando a outra página de investimentos já tinha carregado o CSS. | Abra a importação diretamente em uma aba nova nos dois temas. Use o estilo da própria tela, como em [DriveWealth](frontend/src/views/Dinheiro/Importar/DriveWealth.tsx) e [sua prova no celular](frontend/e2e/drivewealth.spec.ts).

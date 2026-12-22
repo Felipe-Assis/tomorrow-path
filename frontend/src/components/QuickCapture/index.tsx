@@ -46,6 +46,7 @@ export default function QuickCapture() {
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const openedAt = useRef<string | null>(null);
   const [opened, setOpened] = useState(false);
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState<"Hoje" | "Amanhã" | "Sem data">("Hoje");
@@ -115,6 +116,7 @@ export default function QuickCapture() {
   function open() {
     if (document.querySelector("dialog[open]")) return;
     opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : anchor();
+    openedAt.current = window.location.pathname;
     setNotice("");
     const box = (opener.current ?? anchor())?.getBoundingClientRect();
     if (box) {
@@ -162,8 +164,14 @@ export default function QuickCapture() {
     };
   }, []);
 
+  // Trocar de página fecha a folha. O endereço muda antes de a tela carregar: quem abriu nessa espera
+  // já estava indo para cá e continua escrevendo.
   // A confirmação "Tarefa guardada." não segue para a próxima página (B9).
-  useEffect(() => { dialog.current?.close(); setNotice(""); }, [pathname]);
+  useEffect(() => {
+    if (openedAt.current !== pathname) dialog.current?.close();
+    openedAt.current = null;
+    setNotice("");
+  }, [pathname]);
   const inline = pathname === "/hoje";
 
   // Clique no fundo escurecido: o alvo é o próprio dialog, fora da caixa desenhada.

@@ -1,5 +1,6 @@
 # Operações do TomorrowPath
 
+2026-12-22 12:52 -03 | rooms-20/ctx_7afea331b93d | Claude Opus 5.6 High | Anotar | base 9fe8a10 | Preserva o rascunho e o foco quando Semana ou Mês terminam de abrir. Revisão independente ctx_a4031e6a3c22. Falha reproduzida nos quatro casos de digitação. Passaram 70 testes de apoio, tipagem, lint, build e os seis cenários em desktop e celular.
 2026-12-22 11:47 -03 | rooms-20/ctx_e11c9d961080 | Claude Opus 5.6 High | Foco no Hoje | base 7a0d3d9 | Devolve o foco ao título na volta pelo redirecionamento sem tirar o foco de campos em uso. Falha reproduzida em desktop e celular. Revisão ctx_a96afdd02ff5. No conjunto com listas, 62 passaram e dois foram pulados.
 2026-12-22 11:47 -03 | rooms-20/ctx_ae71ab958b9f+ctx_9b5619de9977 | Claude Opus 5.6 High e Sonnet 5.6 Medium | Preparar lista | base ff2a4bc | Permite separar jogos e livros do mesmo texto e voltar à lista revisada, que só dura nesta visita. Revisão ctx_e72eddbc8ba4. Build e 62 testes de navegador com a navegação do Hub, dois pulados.
 2026-12-22 10:26 -03 | rooms-20/ctx_790ecd650bf7 | Claude Opus 5.6 High | E2E local | base e45fb9e | Permite limitar a dois os pedidos simultâneos de arquivos estáticos da mesma origem por contexto do navegador. Sem repetição automática. Revisão ctx_78ee114b7db7, seis testes focais e tipagem passaram.
