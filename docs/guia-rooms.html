@@ -164,6 +164,13 @@
       <a href="#hub-propostas">TomorrowPath</a><a href="#watch-propostas">Watch</a><a href="#social-propostas">Social</a><a href="#content-propostas">Content</a><a href="#finance-propostas">Finance</a><a href="#reading-propostas">Reading</a><a href="#gaming-propostas">Gaming</a>
     </nav>
   </details>
+  <details>
+    <summary>Quando usar a OpenAI e como configurar</summary>
+    <p>Use o editor manual para escrever sem custo de IA. Para testar o fluxo sem conta, abra os exemplos de <a href="#exemplo-ia-mensagem">mensagem em tópicos</a> e <a href="#exemplo-ia-descricao">descrição curta</a>. São simulações locais.</p>
+    <p>No Social ou no Content, salve a edição e abra <strong>Assistente de texto</strong>. Informe a chave na própria sala. Se você executa o código com <code>run.py</code> e já tem <code>OPENAI_API_KEY</code> no <code>.env</code> desse projeto, use <strong>Trazer do .env</strong> com o cofre vazio. Apague a linha depois de copiá-la para o Cofre do Windows. A chave do TomorrowPath fica separada. A cópia não liga o assistente.</p>
+    <p>Defina o limite de consultas e ative o assistente para a sessão. Selecione o trecho, escolha a tarefa e confira a prévia. Os dois assistentes de texto usam GPT-6 Luna. <strong>Enviar trecho à OpenAI</strong> pode gerar custo. Cada tentativa enviada conta, mesmo se a resposta não chegar. O limite é de consultas, sem valor fixo em reais.</p>
+    <p>No TomorrowPath, abra <strong>Ajustes → IA (OpenAI)</strong> para configurar a ajuda com planilhas. Para separar uma lista de jogos e livros, use <strong>Salas</strong>. Essa tarefa funciona sem IA.</p>
+  </details>
   <noscript><p>Os passos do guia estão disponíveis. Para testar os controles das demonstrações, habilite JavaScript.</p></noscript>
   <section class="room" id="hub" aria-labelledby="hub-title">
     <div>
@@ -171,7 +178,7 @@
       <p>Use <strong>Hoje</strong> para organizar o dia. Em <strong>Salas</strong>, personalize os atalhos e consulte os resumos que autorizou. A consulta do Watch, Social ou Content termina ao sair de <strong>Salas</strong> ou recarregar a página.</p>
       <p>Reading Room e Gaming Room também ficam em Salas, com acesso aos livros e jogos em andamento.</p>
       <ol>
-        <li>Inicie a sala que quer abrir no PC.</li>
+        <li>No aplicativo de computador, escolha uma sala instalada para iniciá-la. Se você usa o navegador, inicie a sala no PC antes de abrir o atalho.</li>
         <li>Em <strong>Outras salas → Personalizar atalhos</strong>, escolha o que mostrar, a ordem e o que fixar em Hoje.</li>
         <li>Em <strong>Cópia de segurança → Conectar salas</strong> na origem, autorize o perfil e o ano. Copie o <strong>Código do resumo</strong> e use o atalho <strong>Consultar resumo com código</strong> na sala fixada em Hoje. Também é possível colar o código em <strong>Conectar resumo de outra sala</strong> no TomorrowPath.</li>
       </ol>
@@ -209,6 +216,7 @@
         <ul>
           <li><strong>Rotina pessoal.</strong> Hoje reúne tarefas, compromissos e informações úteis para o dia. Metas e revisões ficam no TomorrowPath.</li>
           <li><strong>Atalhos por navegador.</strong> Organize, oculte e fixe salas em Hoje. O cartão do Finance abre o aplicativo sem exibir valores.</li>
+          <li><strong>Separar jogos e livros.</strong> Em Salas, cole os títulos, um por linha. Revise uma lista e copie para a sala escolhida. Use <strong>Outra lista do mesmo texto</strong> para preparar a segunda. Você pode voltar à anterior enquanto estiver nesta tela.</li>
           <li><strong>Contas e importação.</strong> Confira a moeda do extrato e a da conta antes de confirmar o lote. Saldos em reais e em dólares ficam separados. Se houver divergência, confira a origem do arquivo antes de tentar de novo.</li>
           <li><strong>Cotações da carteira.</strong> Confira a moeda do ativo, a regra de conversão e a fonte da taxa. Uma nova cotação preserva o que já foi registrado no fechamento.</li>
           <li><strong>Resumos locais.</strong> Watch, Social e Content compartilham uma leitura por escopo e ano com autorização na origem. A data acompanha a última leitura válida. Revogar ou trocar de escopo retira os dados anteriores da vista.</li>
@@ -260,9 +268,10 @@
       <div>
         <h3>O que já funciona</h3>
         <ul>
-          <li><strong>Escolher pelo tempo disponível.</strong> Em Acervo, informe quantos minutos tem. O filtro usa o tempo que falta e separa as obras sem duração conhecida. Abra uma delas para completar a duração.</li>
+          <li><strong>Escolher pelo tempo disponível.</strong> No Início ou no Acervo, informe quantos minutos tem. O filtro usa o tempo que falta e separa as obras sem duração conhecida. Abra uma delas para completar a duração.</li>
           <li><strong>Acervo e fila.</strong> Cadastre obras, edições, animes e infográficos. Ao pausar um título, procure a seção Em pausa no Início.</li>
           <li><strong>Diário e retomada.</strong> Salve a posição de um episódio e registre outro sem perder o ponto em que parou. Em Continuar, confira a sugestão de episódio já lançado. O perfil define o fuso de “Vi hoje” e o ano em que a sessão aparece no Diário. As notas com spoiler ficam ocultas até você abri-las.</li>
+          <li><strong>O que estava previsto para hoje?</strong> Abra <strong>Registrar ou remarcar</strong>. Se o episódio já estiver no Diário, confira o ciclo. Use <strong>Dispensar</strong> para tirar só o plano e preservar o registro.</li>
           <li><strong>Agenda e disponibilidade.</strong> Acompanhe referências TVmaze, datas em diferentes fusos e ofertas manuais por região, áudio e legenda. Autorize avisos, antecedência e horário silencioso por perfil. A sala precisa estar aberta para continuar consultando.</li>
           <li><strong>Importar o histórico.</strong> Confira a prévia do CSV, inclusive quando a planilha usa Windows-1252. Se uma linha corresponde a uma sessão que você removeu, escolha se quer restaurá-la. No Diário, confira os minutos medidos e estimados.</li>
         </ul>
@@ -313,6 +322,18 @@
         <p class="status" aria-live="polite" id="telegram-count">Duas mensagens na prévia. Nenhuma na Caixa.</p>
       </details>
       <details>
+        <summary id="exemplo-fila-telegram">Interpretar uma mudança na fila do Telegram</summary>
+        <p>Na conta da loja, abra Histórico de conferências. Às 14h03 o bot tinha dois eventos na fila. A leitura mais recente aparece primeiro.</p>
+        <div class="choices"><label>Leitura seguinte
+          <select id="fila-telegram" data-scenario="fila-telegram-status">
+            <option value="A fila esvaziou. Confira se o sistema da loja recebeu os eventos antes de encerrar o atendimento. Consultar a fila não lê nem confirma as mensagens.">14h05 · fila em zero</option>
+            <option value="O horário do último erro é anterior às duas consultas. Ele sozinho não comprova uma nova falha. Confira a fila e a entrega na loja.">14h06 · erro das 13h</option>
+            <option value="A lista de até cinco leituras pertence ao bot desta sessão. A troca limpa a lista. Confira a conta antes de consultar de novo.">Trocar de bot</option>
+          </select>
+        </label></div>
+        <p class="status" id="fila-telegram-status" aria-live="polite">A fila esvaziou. Confira se o sistema da loja recebeu os eventos antes de encerrar o atendimento. Consultar a fila não lê nem confirma as mensagens.</p>
+      </details>
+      <details>
         <summary id="exemplo-pedidos">Separar dois pedidos de uma mensagem</summary>
         <p>Ana, do Ateliê Maré, pediu o orçamento para terça e uma visita para sexta. Na Caixa você pode dar a cada pedido um prazo próprio.</p>
         <div class="actions"><button type="button" data-action="budget" aria-pressed="false">Concluir orçamento</button></div>
@@ -320,14 +341,19 @@
       </details>
       <details>
         <summary id="exemplo-whatsapp">Conferir uma resposta do WhatsApp Business</summary>
-        <p>Ana pediu um orçamento ao Ateliê Maré. Confira na rede a conta, a autorização e o horário da mensagem. Aqui você simula a conferência sem copiar nem enviar o texto.</p>
+        <p>Ana pediu um orçamento ao Ateliê Maré. A conta diz apenas “WhatsApp Business”. Escolha por onde você vai responder. Esta simulação não copia nem envia texto.</p>
         <dl class="table">
           <dt>Conta da marca</dt><dd>Ateliê Maré</dd>
           <dt>Rede e identificador</dt><dd>WhatsApp Business · @mare</dd>
         </dl>
         <blockquote>Olá, Ana. Podemos rever o orçamento 42?</blockquote>
         <div class="choices">
-          <label>Autorização para contato na rede<select id="wa-permission">
+          <label>Onde você responde?<select id="wa-route">
+            <option value="">Escolher caminho</option>
+            <option value="app">Aplicativo</option>
+            <option value="platform">Plataforma/API</option>
+          </select></label>
+          <label id="wa-permission-label" hidden>Autorização para contato na rede<select id="wa-permission">
             <option value="pending">Ainda preciso conferir</option>
             <option value="confirmed">Confirmada e vigente</option>
             <option value="blocked">Houve desistência</option>
@@ -338,12 +364,25 @@
             <option value="25">Há 25 horas</option>
           </select></label>
         </div>
-        <label id="wa-confirm-label" class="confirmation"><input type="checkbox" id="wa-confirm" disabled>Conferi o destinatário, o horário da mensagem mais recente e o caminho de atendimento humano.</label>
+        <label id="wa-confirm-label" class="confirmation" hidden><input type="checkbox" id="wa-confirm" disabled><span id="wa-confirm-text">Conferi o destinatário e a conta.</span></label>
         <div class="actions">
           <button type="button" class="primary" id="wa-copy" data-action="wa-copy" disabled>Copiar resposta</button>
           <button type="button" data-action="wa-reset">Recomeçar</button>
         </div>
-        <p class="status" id="wa-status" aria-live="polite">Confira na plataforma se a pessoa autorizou o contato. A cópia continua indisponível.</p>
+        <p class="status" id="wa-status" aria-live="polite">Escolha Aplicativo para o WhatsApp Business do celular ou do computador. Se você usa um sistema conectado à conta, escolha Plataforma/API.</p>
+      </details>
+      <details>
+        <summary id="exemplo-ia-mensagem">Separar pedidos de uma mensagem longa</summary>
+        <p>Você está preparando a mensagem “Pode enviar o orçamento até sexta e confirmar o horário da visita? Meu telefone mudou.” Quer organizar só os dois pedidos.</p>
+        <div class="choices"><label>Próximo passo
+          <select id="ia-mensagem" data-scenario="ia-mensagem-status">
+            <option value="Na prévia do Social, confira se Seu trecho termina em “visita?”. O aviso sobre o telefone fica fora da seleção.">Conferir antes de enviar</option>
+            <option value="Proposta simulada em dois tópicos — Enviar o orçamento até sexta. Confirmar o horário da visita. No aplicativo, confirmar a consulta usa uma tentativa e pode gerar custo.">Pedir os tópicos</option>
+            <option value="A sugestão está pronta para você revisar. Copiar mantém seu rascunho e não envia uma resposta ao contato.">Copiar para revisar</option>
+            <option value="O rascunho continua disponível para edição manual. Sair da prévia antes do envio não gasta uma consulta.">Recuar sem enviar</option>
+          </select>
+        </label></div>
+        <p class="status" id="ia-mensagem-status" aria-live="polite">Na prévia do Social, confira se Seu trecho termina em “visita?”. O aviso sobre o telefone fica fora da seleção.</p>
       </details>
     </div>
     <div class="room-guide">
@@ -353,12 +392,12 @@
           <li><strong>Caixa local.</strong> Separe Pessoal e Trabalho. Filtre mensagens por remetente, rede e conta. Concluir o orçamento de Ana mantém a visita em aberto. Marcar uma mensagem como lida afeta só a sala.</li>
           <li><strong>Conversa do Telegram.</strong> Cadastre uma conta Telegram e abra Caixa → Importar conversa do Telegram. Escolha o <code>result.json</code> de uma conversa privada exportada pelo Telegram Desktop, de até 8 MB. Confira a conta e selecione até 50 textos recebidos por vez. Uma mudança de nome é aceita. Se o texto ou a data de uma mensagem antiga mudou, confira a divergência antes de importar o lote.</li>
           <li><strong>Retomar uma resposta.</strong> Se o servidor reiniciar, deixe a aba aberta. Use Conferir versão atual e compare os rascunhos. Se a pessoa, a conta ou a base mudou, copie seu texto antes de reabrir. Recarregar a página apaga o que ficou só na aba.</li>
-          <li><strong>Responder pela conta certa.</strong> Confira o destinatário no WhatsApp Business, no Instagram profissional ou na página do Facebook. Para o WhatsApp, verifique na rede a autorização para contato e a hora da última mensagem recebida. Copiar o texto mantém o retorno aberto.</li>
+          <li><strong>Responder pela conta certa.</strong> Confira o destinatário e a conta. No WhatsApp Business, confirme que a autorização de contato continua válida. Na Plataforma/API, confira também o horário da mensagem mais recente da pessoa. Copiar mantém o retorno aberto. O envio acontece na rede.</li>
           <li><strong>Pessoas e histórico.</strong> Vincule identidades explicitamente, organize grupos e importe contatos por CSV ou vCard com prévia. Notas privadas ficam fora da resposta e da exportação padrão.</li>
           <li><strong>Respostas salvas.</strong> Confira o texto preenchido, a conta e a pessoa. Se a conversa começou em público, confirme que deseja preparar uma resposta privada. Para enviá-la, copie o rascunho e abra o canal da conta.</li>
           <li><strong>Comunidade e campanhas.</strong> Acompanhe comentários, oculte-os na sua lista e desfaça a ação. Adapte uma publicação por canal, confira o fuso e registre manualmente resultados e correções. O calendário organiza o trabalho local.</li>
-          <li><strong>Bot do Telegram.</strong> A consulta opcional mostra qual bot respondeu, se há um endereço de entrega e quantas atualizações aguardam. Consultar a situação não consome mensagens. A conexão ainda precisa de teste com uma conta autorizada.</li>
-          <li><strong>Assistência em teste.</strong> O simulador de atendimento permite testar regras e encaminhamento para uma pessoa com eventos fictícios. A assistência de texto tem prévia e pausa local. A homologação com conta real permanece aberta.</li>
+          <li><strong>Bot do Telegram.</strong> A consulta opcional mostra qual bot respondeu, se há um endereço de entrega e quantas atualizações aguardam. Em Histórico de conferências, compare até cinco leituras da sessão, da mais nova para a mais antiga. Consultar a situação não consome mensagens. A conexão ainda precisa de teste com uma conta autorizada.</li>
+          <li><strong>Assistência em teste.</strong> O simulador de atendimento permite testar regras e encaminhamento para uma pessoa com eventos fictícios. Selecione a parte do seu rascunho que quer organizar e escolha <strong>Organizar em tópicos</strong>. Confira o trecho e a instrução. Copiar uma sugestão não envia a resposta ao contato. A homologação com conta real permanece aberta.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="social-propostas">
@@ -394,6 +433,18 @@
         <button type="button" data-action="reset-measure">Voltar ao exemplo inicial</button>
       </div>
       <p class="status" id="content-status" aria-live="polite">Leitura acumulada de 12 de maio às 10h.</p>
+      <details>
+        <summary id="exemplo-rascunho-video">Retomar a montagem depois de uma interrupção</summary>
+        <p>Você ajustou a legenda para “Regue pela manhã”. Outra aba salvou “Regue ao amanhecer”. Volte à mesma peça e abra Montagem e legendas.</p>
+        <div class="choices"><label>Próxima ação
+          <select id="rascunho-video" data-scenario="rascunho-video-status">
+            <option value="A montagem salva está na revisão 2. O rascunho partiu da revisão 1. Confira os trechos, os direitos de uso e as legendas antes de decidir.">Comparar as versões</option>
+            <option value="A legenda “Regue pela manhã” volta ao editor. Localize os arquivos originais no dispositivo e confira o resultado. Para guardar seu corte após o conflito, escolha Salvar como nova revisão.">Retomar rascunho</option>
+            <option value="O rascunho escolhido sai da lista. A revisão 2 com “Regue ao amanhecer” continua salva.">Descartar rascunho</option>
+          </select>
+        </label></div>
+        <p class="status" id="rascunho-video-status" aria-live="polite">A montagem salva está na revisão 2. O rascunho partiu da revisão 1. Confira os trechos, os direitos de uso e as legendas antes de decidir.</p>
+      </details>
       <details>
         <summary id="exemplo-aprovacao">Acompanhar a versão aprovada</summary>
         <p>O Blog e o YouTube vão usar a versão 2, já aprovada. Você pode continuar editando a versão 3 sem mudar o pacote anterior.</p>
@@ -448,6 +499,19 @@
         <p class="status" id="video-consulta-status" aria-live="polite">O agendamento foi visto às 12h. Confira o canal e o vídeo antes de depender desse horário.</p>
         <p class="source"><a href="https://support.google.com/accounts/answer/13533235?hl=pt-BR" target="_blank" rel="noreferrer">Como revisar permissões da Conta Google (abre a ajuda online)</a></p>
       </details>
+      <details>
+        <summary id="exemplo-ia-descricao">Resumir uma descrição sem incluir os bastidores</summary>
+        <p>O texto público explica como plantar manjericão em um vaso na varanda. As notas de produção guardam o endereço da gravação. O que vai na descrição?</p>
+        <div class="choices"><label>Próximo passo
+          <select id="ia-descricao" data-scenario="ia-descricao-status">
+            <option value="Selecione o trecho do texto público e escolha Resumir para descrição. Na prévia, leia Seu trecho e Instrução. O endereço das notas fica de fora.">Conferir a seleção</option>
+            <option value="Sugestão simulada — Aprenda a plantar manjericão em um vaso, mesmo em uma varanda pequena. O texto da peça continua intacto.">Ver uma sugestão de resumo</option>
+            <option value="Copie a sugestão e aproveite só o que quiser. Para substituir diretamente, confira o campo de destino e salve a edição.">Usar só uma parte</option>
+            <option value="Use Manter original para fechar o assistente. Uma consulta já enviada pode ser cobrada mesmo se você descartar a sugestão.">Manter o original</option>
+          </select>
+        </label></div>
+        <p class="status" id="ia-descricao-status" aria-live="polite">Selecione o trecho do texto público e escolha Resumir para descrição. Na prévia, leia Seu trecho e Instrução. O endereço das notas fica de fora.</p>
+      </details>
     </div>
     <div class="room-guide">
       <div>
@@ -455,11 +519,12 @@
         <ul>
           <li><strong>Da ideia à gravação.</strong> Promova uma pauta a roteiro, ordene planos, ensaie com tempos definidos ou avanço manual e agrupe tomadas por locação.</li>
           <li><strong>Versões e adaptações.</strong> Compare revisões, preserve comentários ligados ao trecho original e adapte uma matriz para formatos como Short. A aprovação acompanha a versão revisada.</li>
-          <li><strong>Campanhas e agenda.</strong> Planeje entregas por canal, confira conflitos no mês, crie links UTM e registre o resultado com fonte, janela de medição e próxima ação.</li>
+          <li><strong>Campanhas e agenda.</strong> Abra uma entrega para criar ou retomar a peça. Se a confirmação não chegar, use <strong>Conferir vínculo</strong> antes de tentar de novo. Confira conflitos no mês, crie links UTM e registre o resultado com fonte, janela de medição e próxima ação.</li>
           <li><strong>YouTube.</strong> Compare títulos e miniaturas com imagens escolhidas neste aparelho, marque a preferida e anote sua hipótese. Copie os campos do pacote separadamente. Um pacote salvo ainda precisa ser publicado.</li>
+          <li><strong>Resumir para descrição.</strong> Selecione parte do texto público salvo. Se o campo estiver vazio, confira se quer trabalhar com o título. Você pode copiar a sugestão ou substituir o trecho no campo indicado e salvar.</li>
           <li><strong>Qual canal vai receber o vídeo?</strong> Na configuração opcional para computador, autorize uma consulta pelo navegador. Compare o nome e o ID com seu cadastro. Você pode apagar o resultado e preparar o material manualmente, sem publicar nada.</li>
           <li><strong>Comparar um vídeo já registrado.</strong> Em Acompanhar destinos, autorize a consulta opcional no navegador. Compare o ID, a visibilidade e o horário com a anotação manual. A consulta não altera a publicação. Se a revogação ficar pendente, confira o acesso no Google.</li>
-          <li><strong>Montagem e legendas.</strong> Combine imagem, som e vídeo, confira as legendas sem som e gere o WebM. Para continuar em outro editor, leve o arquivo OTIO e os originais. Ao reconectar os arquivos, confira os trechos mudos, os níveis de áudio e a identificação das mídias em Origem, direitos e créditos.</li>
+          <li><strong>Montagem e legendas.</strong> Combine imagem, som e vídeo, confira as legendas sem som e gere o WebM. O rascunho fica neste perfil do navegador, mesmo depois de fechar a aba. Ao reabrir a peça, compare o rascunho recuperado com a montagem salva e localize os originais. Para continuar em outro editor, leve o arquivo OTIO e os originais. Ao reconectar os arquivos, confira os trechos mudos, os níveis de áudio e a identificação das mídias em Origem, direitos e créditos.</li>
           <li><strong>Transcrição opcional.</strong> Selecione até dois minutos de áudio, ouça o trecho e confira o que seria enviado antes de autorizar o serviço externo. Revise a alternativa recebida antes de usá-la.</li>
           <li><strong>Estudo visual.</strong> Confira qual trecho do roteiro entra no pedido e autorize uma imagem de estudo. Se o roteiro mudar, faça outra prévia antes de usar a sugestão.</li>
           <li><strong>Automações locais.</strong> Visualize a regra antes de ativá-la. Prazo e mudança de etapa podem gerar lembrete, revisão ou rascunho. Consulte o histórico e pause a regra quando quiser.</li>
@@ -533,6 +598,54 @@
         <p class="status" id="payment-status" aria-live="polite">Do saldo de R$ 100,00, há R$ 20,00 comprometidos.</p>
       </details>
       <details>
+        <summary id="exemplo-inter">Conferir compras e estornos na fatura Inter</summary>
+        <p>Em Faturas e parcelas, use Conferir com PDF e escolha uma fatura fictícia em reais. Após Comparar PDF, a soma bate. Ainda há linhas diferentes.</p>
+        <div class="choices"><label>Linha que chamou atenção
+          <select id="inter" data-scenario="inter-status">
+            <option value="Confira o número da linha e a descrição no exercício. Se é a mesma compra com outro nome, não a lance de novo. Duas compras distintas podem ter a mesma data e o mesmo valor.">Duas compras de R$ 3</option>
+            <option value="O estorno é um crédito. Se ele realmente falta, use Anotar estorno nesta fatura e confira a data e o valor positivo antes de confirmar.">Estorno de R$ 10</option>
+            <option value="A compra foi em 26/07, mas a parcela entrou no cartão em 10/09. Confira esse lançamento. Uma despesa sem vínculo com a previsão pode já estar no total mesmo aparecendo separada.">Parcela de setembro</option>
+          </select>
+        </label></div>
+        <p class="status" id="inter-status" aria-live="polite">Confira o número da linha e a descrição no exercício. Se é a mesma compra com outro nome, não a lance de novo. Duas compras distintas podem ter a mesma data e o mesmo valor.</p>
+      </details>
+      <details>
+        <summary id="exemplo-drivewealth">Entender uma diferença no extrato da DriveWealth</summary>
+        <p>Escolha uma conta em dólares na Carteira e compare o PDF de 30/09. O resumo mostra US$ 110 e as posições lidas somam US$ 105.</p>
+        <div class="choices"><label>O que você quer conferir?
+          <select id="drivewealth" data-scenario="drivewealth-status">
+            <option value="Procure saldo em dinheiro ou uma posição que não entrou na lista lida. A comparação não atribui a diferença a um ativo e não altera o saldo.">Diferença de US$ 5</option>
+            <option value="Use Cadastrar ativo para informar o código e a moeda. Depois, confira a data e a quantidade antes de anotar a posição.">Ativo que ainda não existe</option>
+            <option value="Use Nova data para registrar a posição de 30/09 preservando a anterior. Se o erro for no próprio dia 30, confira o Histórico antes de corrigir.">Posição anterior a 30/09</option>
+          </select>
+        </label></div>
+        <p class="status" id="drivewealth-status" aria-live="polite">Procure saldo em dinheiro ou uma posição que não entrou na lista lida. A comparação não atribui a diferença a um ativo e não altera o saldo.</p>
+      </details>
+      <details>
+        <summary id="exemplo-b3">Ler o consolidado mensal da B3</summary>
+        <p>Em setembro, uma ação aparece com quantidade total 40. A prévia indica que as 40 estão em empréstimo. Você registrou 25 em uma corretora e 15 em outra.</p>
+        <div class="choices"><label>O que você quer conferir?
+          <select id="b3" data-scenario="b3-status">
+            <option value="As 40 ações já incluem as que estão em empréstimo. Some uma vez as posições das duas corretoras na mesma data. O total é 40.">Quantidade em empréstimo</option>
+            <option value="O arquivo consolida várias corretoras. A prévia compara uma conta por vez. Confira os 15 da segunda conta antes de ajustar a primeira.">Diferença de 15 na primeira conta</option>
+            <option value="As posições com código somam R$ 3.510,00. Com R$ 301,50 de renda fixa e R$ 1.180,00 de Tesouro, as linhas lidas somam R$ 4.991,50. Esses dois grupos ficam fora da comparação por código.">Total em reais</option>
+          </select>
+        </label></div>
+        <p class="status" id="b3-status" aria-live="polite">As 40 ações já incluem as que estão em empréstimo. Some uma vez as posições das duas corretoras na mesma data. O total é 40.</p>
+      </details>
+      <details>
+        <summary id="exemplo-okx">Conferir movimentos da OKX</summary>
+        <p>Você tem dois extratos fictícios da OKX. Um mostra a transferência entre Funding e Trading. O outro traz duas execuções da mesma ordem de conversão.</p>
+        <div class="choices"><label>O que procurar na prévia?
+          <select id="okx" data-scenario="okx-status">
+            <option value="Abra um CSV por vez. A transferência entre Funding e Trading aparece na contagem de transferências internas e fica fora da lista de movimentos.">Transferência interna</option>
+            <option value="Procure uma só conversão. Confira a moeda entregue, a recebida e as taxas da ordem. A data é a do último recebimento no horário do arquivo (UTC−3).">Conversão em duas partes</option>
+            <option value="Confira as taxas em cada moeda. Se faltar o valor em reais de uma parte, a prévia deixa a taxa em reais sem valor. O exercício permanece igual.">Taxa em reais ausente</option>
+          </select>
+        </label></div>
+        <p class="status" id="okx-status" aria-live="polite">Abra um CSV por vez. A transferência entre Funding e Trading aparece na contagem de transferências internas e fica fora da lista de movimentos.</p>
+      </details>
+      <details>
         <summary id="exemplo-fluxo">Ver exemplo de fluxo por competência</summary>
         <p>O cenário de fluxo tem exemplos próprios. Uma compra de cartão entra no mês em que a fatura fecha.</p>
         <div class="choices"><label>Competência<select id="finance-month">
@@ -589,6 +702,18 @@
         <p class="status" id="ofx-status" aria-live="polite">Escolha a conta de destino e leia o arquivo. O saldo continua em R$ 0,00.</p>
       </details>
       <details>
+        <summary id="exemplo-transferencia">Vincular uma saída e uma entrada entre suas contas</summary>
+        <p>Em 8 de maio saíram R$ 50 da corrente. Em 9 de maio entraram R$ 50 na reserva. Os dois lançamentos vieram de lotes distintos e estão sem categoria.</p>
+        <div class="choices"><label>Revisão do mês
+          <select id="transferencia" data-scenario="transferencia-status">
+            <option value="Abra Transferências entre contas próprias. Confira as contas, as datas, o valor e a linha de cada lote. Compare as alternativas antes de escolher.">Conferir par</option>
+            <option value="Se você reconheceu a mesma transferência, vincule os dois lados. O saldo das contas é o mesmo. A entrada sai das receitas e a saída sai dos gastos.">Vincular saída e entrada</option>
+            <option value="No Histórico de vínculos, desfaça o par. As duas linhas voltam a ficar pendentes. Se o mês estiver fechado, reabra antes de editar.">Desfazer vínculo</option>
+          </select>
+        </label></div>
+        <p class="status" id="transferencia-status" aria-live="polite">Abra Transferências entre contas próprias. Confira as contas, as datas, o valor e a linha de cada lote. Compare as alternativas antes de escolher.</p>
+      </details>
+      <details>
         <summary id="exemplo-fechamento">Fechar e reabrir um mês do exercício</summary>
         <p>Em Praticar, novembro tem uma compra fictícia marcada como Revisado, mas sem categoria. Fechar o mês aqui não altera o TomorrowPath nem o seu dinheiro.</p>
         <dl class="table">
@@ -619,9 +744,13 @@
           <li><strong>Carteira de demonstração.</strong> Confira as datas de posição, avaliação e câmbio. Uma posição sem cotação mantém valor desconhecido.</li>
           <li><strong>Praticar.</strong> Anote receitas, gastos, transferências, estornos, posições, cotações e câmbio. O exercício dura enquanto o serviço estiver aberto. Também é possível configurá-lo para guardar os dados em arquivo separado.</li>
           <li><strong>Comparar câmbio.</strong> Em uma posição em USD, confira o número da conta e escolha Comparar câmbio. A prévia usa a última taxa de venda do arquivo até a data escolhida. Ela não salva a taxa nem confirma quem forneceu o arquivo. Confira também de qual conta vieram o preço e o câmbio usados na carteira.</li>
-          <li><strong>Dois usos do CSV.</strong> A aba CSV simula a leitura de um extrato só nesta aba do navegador. Em Praticar, confira repetições linha a linha e confirme o lote para lançar no caixa do exercício. Se a linha mudar depois da importação, o lote fica protegido contra o desfazer.</li>
+          <li><strong>Conferir com PDF.</strong> Compare a fatura Inter ou as posições da DriveWealth com uma conta do exercício. Escolha um PDF fictício de até 2 MiB com texto selecionável e sem senha. A prévia não altera o exercício.</li>
+          <li><strong>Conferir com XLSX da B3.</strong> Escolha o mês e uma conta em reais. Compare as quantidades no último dia do mês. A planilha pode reunir várias corretoras. Confira o que há em cada uma antes de corrigir a conta escolhida.</li>
+          <li><strong>Conferir CSV da OKX.</strong> Na Carteira, consulte os movimentos e as taxas de um extrato de cada vez. Use um CSV fictício de Funding ou Trading em UTC−3. Assim como na B3, a prévia aceita até 2 MiB e não altera a carteira.</li>
+          <li><strong>Transferências importadas.</strong> Em Revisão do mês, vincule os dois lados depois de conferir os lotes. A operação retira o par das receitas e dos gastos sem mudar o saldo. Para corrigir, abra Histórico de vínculos.</li>
+          <li><strong>Extrato de caixa em CSV.</strong> A aba CSV simula a leitura de um extrato só nesta aba do navegador. Em Praticar, confira repetições linha a linha e confirme o lote para lançar no caixa do exercício. Se a linha mudar depois da importação, o lote fica protegido contra o desfazer.</li>
           <li><strong>Conferir um OFX.</strong> Em Praticar, o leitor mostra o banco e o final da conta antes da prévia. Só o lote confirmado muda o saldo do exercício. Praticar é um ensaio com dados fictícios e não lê a conta do banco real.</li>
-          <li><strong>Revisão do mês.</strong> Em Praticar, escolha a competência e revise a próxima pendência. Defina o limite em reais na categoria ou nas subcategorias. Se outra aba mudar o valor, confira a nova leitura antes de salvar seu rascunho.</li>
+          <li><strong>Revisão do mês.</strong> Em Praticar, escolha a competência e revise a próxima pendência. Defina o limite em reais na categoria ou nas subcategorias. Se o fechamento estiver bloqueado, siga o link para o formulário aberto ou o envio sem resposta. Se outra aba mudar o valor, confira a nova leitura antes de salvar seu rascunho.</li>
           <li><strong>Fechar e reabrir.</strong> Confira os itens e os pagamentos da fatura. Categorize as compras pendentes e registre a revisão do mês antes de fechá-lo. Para corrigir algo, reabra com um motivo. A consulta do histórico preserva o retrato anterior.</li>
           <li><strong>Recuperação.</strong> Crie uma base de caixa sintética, faça uma cópia e ensaie a restauração antes de abrir outro arquivo. A ferramenta verifica a estrutura, os identificadores e os totais.</li>
           <li><strong>Ensaio de migração.</strong> A prova técnica reúne contas, lançamentos, faturas, parcelas, metas, carteira, importações e dois comprovantes em uma cópia fictícia. Caixa, Fluxo, Livre hoje e Carteira consultam a cópia em modo de leitura. O exercício em Praticar fica separado.</li>
@@ -673,7 +802,7 @@
       <ol>
         <li>Em <strong>Ajustes</strong>, aponte para a biblioteca Calibre.</li>
         <li>Em <strong>Biblioteca</strong>, busque por título e abra a ficha de um livro.</li>
-        <li>Atualize o progresso ou leia um EPUB. Use <strong>Continuar lendo</strong> para retomar e <strong>Estatísticas</strong> para acompanhar o histórico.</li>
+        <li>Atualize o progresso ou leia um EPUB. Ao vir de Salas, confira o leitor ativo. Em <strong>Continuar lendo</strong>, escolha o livro e use <strong>Continuar leitura</strong>. Consulte <strong>Estatísticas</strong> para ver o histórico.</li>
       </ol></details>
     </div>
     <div class="room-guide">
@@ -681,16 +810,16 @@
         <h3>O que já funciona</h3>
         <ul>
           <li><strong>Acervo e descoberta.</strong> Busque por título ou autor, filtre por gênero, idioma e estado e explore livros relacionados e séries. Ao voltar da ficha, a grade procura a obra que você abriu.</li>
-          <li><strong>Leitura e progresso.</strong> Abra EPUBs no navegador, registre estado, avaliação e releituras. A importação de progresso do Kindle depende de correspondência com o exemplar Calibre.</li>
+          <li><strong>Leitura e progresso.</strong> Abra EPUBs no navegador, retome pelo último ponto e registre uma avaliação por leitura. A importação de progresso do Kindle depende de correspondência com o exemplar Calibre.</li>
           <li><strong>Itens não reconhecidos.</strong> Nos Ajustes, veja o motivo da dúvida. Confira o caminho no Kindle, a edição no acervo e o dono do aparelho. Vincular, ignorar ou desfazer só afeta a próxima sincronização. Se outra pessoa já decidiu, confira novamente a lista.</li>
-          <li><strong>Estantes e resumo.</strong> Organize estantes manuais ou por regras. Consulte estatísticas na sala e livros em andamento no TomorrowPath.</li>
+          <li><strong>Estantes e resumo.</strong> Organize estantes manuais ou por regras. Na estante manual, adicione vários livros sem sair da busca. Se algum ficar de fora, use <strong>Ver 1 falha</strong> para voltar a ele. Consulte estatísticas na sala e livros em andamento no TomorrowPath.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="reading-propostas">
         <h3 id="reading-propostas">Propostas do Reading</h3>
         <ul>
           <li><strong>Histórico do Kindle.</strong> Conferir leituras antigas em cópias autorizadas de diferentes aparelhos, mantendo cada histórico com o leitor certo.</li>
-          <li><strong>Retomar com contexto no hub.</strong> Sugestão para abrir diretamente o livro em andamento, com indicação da origem e da data do progresso.</li>
+          <li><strong>Retomar com contexto no hub.</strong> Antes de abrir um livro diretamente pelo resumo, confirmar que a biblioteca e o leitor ativos correspondem aos do resumo. Uma janela de leitura já aberta deve manter o capítulo em andamento.</li>
         </ul>
         <p class="source"><a href="https://github.com/Felipe-Assis/reading-room#readme">Documentação do Reading</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
@@ -713,7 +842,7 @@
         <dt>Pomar · PC</dt><dd>Sem histórico</dd>
       </dl>
       <p class="status" id="game-status" aria-live="polite">Trilha da Lua cabe em 30 minutos pelo histórico de sessões.</p>
-      <p>As durações estimam uma sessão com base nas partidas anteriores. O tempo para concluir o jogo é outra medida.</p>
+      <p>Em Trilha da Lua, seis das últimas dez sessões no PC duraram 20 minutos e quatro duraram duas horas. A mediana é 20 minutos. Essa estimativa ajuda a escolher uma partida. O tempo para concluir o jogo é outra medida.</p>
       <details><summary id="exemplo-biblioteca">Como experimentar no Gaming Room</summary>
       <ol>
         <li>Em <strong>Biblioteca</strong>, escolha <strong>Adicionar jogo</strong> e informe título e plataforma.</li>
@@ -727,15 +856,15 @@
         <ul>
           <li><strong>Biblioteca e desejos.</strong> Cadastre jogos manualmente ou em lote. Separe cópias por plataforma e preserve o histórico de preços quando um desejo vira compra.</li>
           <li><strong>Integrações e arquivos.</strong> Importe dados de fontes configuradas, como Steam, GOG e Epic. Organize pastas, capturas e emuladores locais.</li>
-          <li><strong>Sessões e retomada.</strong> Acompanhe sessões com o rastreador configurado. No hub, o resumo prioriza sessões abertas e sinaliza totais sem histórico suficiente.</li>
-          <li><strong>Tempo para uma sessão.</strong> No Início, informe quantos minutos tem. A estimativa usa a mediana de pelo menos duas sessões encerradas na mesma plataforma. Sincronizar o total acumulado de uma loja não cria uma sessão típica.</li>
-          <li><strong>Modo TV.</strong> Procure o título com o teclado físico ou virtual. Ao mudar de controle durante a busca, confira o texto digitado. A seleção acompanha o jogo mesmo quando o resultado chega em outra ordem.</li>
+          <li><strong>Sessões e retomada.</strong> Acompanhe sessões com o rastreador configurado. No Diário, volte à mesma entrada para recuperar o texto, a data e a captura se trocar de modo ou de jogo. Recarregar a página descarta o rascunho. No hub, o resumo prioriza sessões abertas e sinaliza totais sem histórico suficiente.</li>
+          <li><strong>Tempo para uma sessão.</strong> No Início, informe quantos minutos tem. A partir de duas sessões, a estimativa usa a mediana das dez mais recentes disponíveis na mesma plataforma. Só entram sessões concluídas do rastreador ou registradas à mão. Sincronizar o total acumulado de uma loja não cria uma sessão típica.</li>
+          <li><strong>Modo TV.</strong> Na Sala, navegue pelas abas com as setas e confirme com <strong>A</strong> ou <strong>Enter</strong>. O texto do Diário fica oculto até você escolher vê-lo. Procure o título com o teclado físico ou virtual. Ao mudar de controle durante a busca, confira o texto digitado. A seleção acompanha o jogo mesmo quando o resultado chega em outra ordem.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="gaming-propostas">
         <h3 id="gaming-propostas">Propostas do Gaming</h3>
         <ul>
-          <li><strong>Comparar padrões de jogo.</strong> Permitir escolher entre a mediana recente e o histórico completo quando há dados suficientes para aquela plataforma.</li>
+          <li><strong>Comparar padrões de jogo.</strong> Mostrar, sob demanda, como a duração recente das partidas mudou em relação ao histórico da mesma plataforma.</li>
           <li><strong>Conferir sincronizações.</strong> Sugestão para reunir última atualização, falhas e cobertura de sessões por origem, facilitando a leitura da retrospectiva.</li>
         </ul>
         <p class="source"><a href="https://github.com/Felipe-Assis/gaming-room#readme">Documentação do Gaming</a><a href="#inicio">Voltar ao índice ↑</a></p>
@@ -795,24 +924,32 @@
     buttons[active].focus();
   }
   function showWhatsapp() {
+    const route = byId('wa-route').value;
     const permission = byId('wa-permission').value;
     const hours = byId('wa-time').value;
-    const confirmed = permission === 'confirmed';
-    const open = confirmed && hours === '2';
-    byId('wa-time-label').hidden = !confirmed;
-    byId('wa-confirm-label').hidden = permission === 'blocked';
+    const platform = route === 'platform';
+    const confirmed = route !== '' && permission === 'confirmed';
+    const open = confirmed && (!platform || hours === '2');
+    byId('wa-permission-label').hidden = !route;
+    byId('wa-time-label').hidden = !(confirmed && platform);
+    byId('wa-confirm-label').hidden = !confirmed;
     byId('wa-copy').hidden = permission === 'blocked';
+    setText('wa-confirm-text', platform
+      ? 'Conferi o destinatário, o horário da mensagem mais recente e o caminho de atendimento humano.'
+      : 'Conferi o destinatário e a conta na conversa privada do aplicativo.');
     if (!open) byId('wa-confirm').checked = false;
     byId('wa-confirm').disabled = !open;
     const ready = open && byId('wa-confirm').checked;
     byId('wa-copy').disabled = !ready;
     setText('wa-status',
       permission === 'blocked' ? 'Não contate esta pessoa. Volte ao rascunho e marque a ficha como “Não contatar”.' :
-      !confirmed ? 'Confira na plataforma se a pessoa autorizou o contato. A cópia continua indisponível.' :
-      hours === '' ? 'Informe quando a pessoa enviou a última mensagem. A cópia continua indisponível.' :
+      !route ? routeHelp :
+      !confirmed ? 'Confira na rede se a pessoa autorizou o contato. A cópia continua indisponível.' :
+      platform && !hours ? 'Informe quando a pessoa enviou a última mensagem. A cópia continua indisponível.' :
       !open ? 'A janela de 24 horas terminou. Na rede, use um modelo aprovado aplicável fora da janela. A cópia fica bloqueada.' :
       ready ? 'Copiar resposta está liberado. A sala só copia o texto. A rede ainda decide se a mensagem pode ser enviada.' :
-      'Janela aberta por mais 22 horas. Marque a conferência para liberar Copiar resposta.');
+      platform ? 'Janela aberta por mais 22 horas. Marque a conferência para liberar Copiar resposta.' :
+      'No aplicativo, confira a conversa privada antes de copiar. A janela de 24 horas se aplica à Plataforma/API.');
   }
   const actions = {
     'choose-request'(button) {
@@ -1010,11 +1147,12 @@
       setText('wa-status', 'Nesta página nada foi copiado nem enviado. Na sala, a cópia deixa o retorno aberto. Antes de colar, confirme a conversa na rede.');
     },
     'wa-reset'() {
+      byId('wa-route').value = '';
       byId('wa-permission').value = 'pending';
       byId('wa-time').value = '';
       byId('wa-confirm').checked = false;
       showWhatsapp();
-      byId('wa-permission').focus();
+      byId('wa-route').focus();
     },
     measure() {
       setText('content-reading', '32 cliques');
@@ -1051,7 +1189,15 @@
   for (const choice of document.querySelectorAll('select[data-scenario]')) {
     choice.addEventListener('change', () => setText(choice.dataset.scenario, choice.value));
   }
-  for (const id of ['wa-permission', 'wa-time', 'wa-confirm']) byId(id).addEventListener('change', showWhatsapp);
+  const routeHelp = byId('wa-status').textContent;
+  for (const id of ['wa-route', 'wa-permission', 'wa-time', 'wa-confirm']) {
+    byId(id).addEventListener('change', () => {
+      if (id === 'wa-route' && byId('wa-permission').value !== 'blocked') byId('wa-permission').value = 'pending';
+      if (id === 'wa-route' || id === 'wa-permission') byId('wa-time').value = '';
+      if (id !== 'wa-confirm') byId('wa-confirm').checked = false;
+      showWhatsapp();
+    });
+  }
   byId('social-destination').addEventListener('change', () => {
     byId('social-preview').hidden = true;
     byId('social-use').hidden = true;

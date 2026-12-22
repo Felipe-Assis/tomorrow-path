@@ -16,13 +16,14 @@ ROOT = DESKTOP.parent
 TMP = Path("X:/dev-tmp/tomorrow-path")
 NPM = "npm.cmd"
 UV = shutil.which("uv")
-INSTALLER_PRODUCTS = ("hub", "reading", "gaming")
-PORTABLE_ROOMS = ("watch", "social", "content", "finance")
+BASE_PRODUCTS = ("hub", "reading", "gaming")
+# The installer offers those pinned in rooms.lock.json; --portable-room adds others to the portable.
+EXTRA_ROOMS = ("watch", "social", "content", "finance")
 COMMIT_SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 # rooms.js lists a room only when these exist; a payload without one vanishes from the tray.
 ROOM_ENTRY_FILES = ("app/run.py", "python/python.exe", "app/frontend/dist/index.html")
-# Written only beside portable rooms. rooms.js reads it to give that shell its own profile,
-# so it can run next to an installed TomorrowPath.
+# Written only in a win-unpacked that carries extra rooms, never in the installer. rooms.js reads it
+# to give that shell its own profile, so it can run next to an installed TomorrowPath.
 PORTABLE_MARKER = "portable-shell.txt"
 
 
@@ -76,7 +77,7 @@ def python_home(stage, supplied):
 
 def make_product(product, repo, revision, source, target, home):
     paths = ["run.py", "app", "frontend", "pyproject.toml"]
-    if product in INSTALLER_PRODUCTS:
+    if product in BASE_PRODUCTS:
         paths.append("core")
     if product != "reading":
         paths.append("uv.lock")
@@ -153,18 +154,45 @@ def make_product(product, repo, revision, source, target, home):
     return {"commit": revision, "python": version, "dependencies": deps.splitlines()}
 
 
+def installer_products(lock):
+    """Products of the installer, in menu order: the hub and every room pinned in the lock."""
+    missing = [room for room in BASE_PRODUCTS[1:] if room not in lock]
+    unknown = sorted(set(lock) - {*BASE_PRODUCTS[1:], *EXTRA_ROOMS})
+    if missing or unknown:
+        raise ValueError(f"Fix rooms.lock.json: missing {missing}, unknown {unknown}")
+    for room, pin in lock.items():
+        if not pin.get("repository") or not COMMIT_SHA.fullmatch(pin.get("commit", "")):
+            raise ValueError(f"Fix rooms.lock.json: {room} needs a repository and a full SHA")
+    return (*BASE_PRODUCTS, *(room for room in EXTRA_ROOMS if room in lock))
+
+
+def check_shell(shell, products):
+    """Stop before the long build when this shell could not install or open a selected product."""
+    script = (shell / "family.nsh").read_text(encoding="utf-8-sig")
+    launcher = (shell / "rooms.js").read_text(encoding="utf-8-sig")
+    for product in products:
+        if (
+            f"!insertmacro ${{each}} {product} " not in script
+            or f"\n  {product}: {{ name:" not in launcher
+            or not (shell / f"icons/{product}.ico").is_file()
+        ):
+            raise RuntimeError(
+                f"Commit desktop/ first: family.nsh, rooms.js or icons/ does not know {product}"
+            )
+
+
 def portable_room_pins(entries):
     pins = {}
     for entry in entries:
         room, _, revision = entry.partition("=")
-        if room not in PORTABLE_ROOMS or not COMMIT_SHA.fullmatch(revision):
+        if room not in EXTRA_ROOMS or not COMMIT_SHA.fullmatch(revision):
             raise ValueError(
-                f"Use --portable-room ID=COMMIT with {', '.join(PORTABLE_ROOMS)} and a full SHA"
+                f"Use --portable-room ID=COMMIT with {', '.join(EXTRA_ROOMS)} and a full SHA"
             )
         if room in pins:
             raise ValueError(f"Choose only one commit for {room}")
         pins[room] = revision
-    return {room: pins[room] for room in PORTABLE_ROOMS if room in pins}
+    return {room: pins[room] for room in EXTRA_ROOMS if room in pins}
 
 
 def room_payload_identity(directory):
@@ -195,10 +223,16 @@ def package(stage, args):
     snapshot = stage / "source"
     archive(ROOT, revision, snapshot, ["desktop"])
     shell = snapshot / "desktop"
+    lock = json.loads((shell / "rooms.lock.json").read_text(encoding="utf-8"))
+    products = installer_products(lock)
+    repeated = sorted(set(args.portable_rooms) & set(products))
+    if repeated:
+        raise ValueError(f"Already in the installer by rooms.lock.json: {', '.join(repeated)}")
+    extra_rooms = [room for room in (*products, *args.portable_rooms) if room in EXTRA_ROOMS]
+    print("Installer products:", ", ".join(products), flush=True)
     # The shell comes from HEAD, not from the working tree that runs this script.
-    if args.portable_rooms and PORTABLE_MARKER not in (shell / "rooms.js").read_text(
-        encoding="utf-8"
-    ):
+    check_shell(shell, products)
+    if extra_rooms and PORTABLE_MARKER not in (shell / "rooms.js").read_text(encoding="utf-8"):
         raise RuntimeError(
             f"Commit desktop/ first: the launcher at {revision[:7]} does not open portable rooms"
         )
@@ -208,7 +242,6 @@ def package(stage, args):
     release = release.resolve()
     if release.exists():
         raise FileExistsError(f"Use a new release directory: {release}")
-    lock = json.loads((shell / "rooms.lock.json").read_text(encoding="utf-8"))
     node_lock = json.loads((shell / "package-lock.json").read_text(encoding="utf-8"))
     builder_version = node_lock["packages"]["node_modules/electron-builder"]["version"]
     installed_builder = DESKTOP / "node_modules/electron-builder/package.json"
@@ -231,11 +264,11 @@ def package(stage, args):
         "electronBuilder": builder_version,
         "products": {},
     }
-    for product in INSTALLER_PRODUCTS:
+    for product in products:
         repo = (
             ROOT
             if product == "hub"
-            else getattr(args, product + "_repo") or ROOT.parent / lock[product]["repository"]
+            else getattr(args, product + "_repo", None) or ROOT.parent / lock[product]["repository"]
         )
         sha = revision if product == "hub" else lock[product]["commit"]
         target = stage / product
@@ -248,6 +281,8 @@ def package(stage, args):
                     zipped.write(file, file.relative_to(target).as_posix())
                     size += file.stat().st_size
         details.update(installedBytes=size, payloadBytes=payload.stat().st_size)
+        if product in EXTRA_ROOMS:
+            details.update(room_payload_identity(target))
         manifest["products"][product] = details
 
     if args.portable_rooms:
@@ -276,13 +311,13 @@ def package(stage, args):
         file.stat().st_size for file in unpacked.rglob("*") if file.is_file()
     )
     portable = unpacked / "resources"
-    for product in (*INSTALLER_PRODUCTS, *args.portable_rooms):
+    for product in (*products, *args.portable_rooms):
         source = stage / product
         dest = portable if product == "hub" else portable / product
         dest.mkdir(exist_ok=True)
         for subtree in source.iterdir():
             subtree.rename(dest / subtree.name)
-    if args.portable_rooms:
+    if extra_rooms:
         (portable / PORTABLE_MARKER).write_text(
             "Este portátil leva salas e usa o perfil tomorrowpath-desktop-portable.\n",
             encoding="utf-8",
@@ -321,7 +356,7 @@ if __name__ == "__main__":
         metavar="ID=COMMIT",
         action="append",
         default=[],
-        help=f"add a pinned room to win-unpacked ({', '.join(PORTABLE_ROOMS)})",
+        help=f"add a pinned room to win-unpacked ({', '.join(EXTRA_ROOMS)})",
     )
     options = parser.parse_args()
     try:

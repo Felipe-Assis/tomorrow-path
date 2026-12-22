@@ -4,14 +4,19 @@ param(
     [Parameter(Mandatory)][string]$Installer,
     [Parameter(Mandatory)][switch]$DisposableProfile,
     [string]$LegacyInstaller,
+    # Rooms pinned in rooms.lock.json besides Reading and Gaming; the installer refuses any other.
+    [ValidateSet('watch','social','content','finance')]
+    [string[]]$ExtraRooms = @('watch','social','content','finance'),
     [string]$TestRoot = 'X:\dev-tmp\tomorrow-path'
 )
 $ErrorActionPreference = 'Stop'
 if (!$DisposableProfile) { throw 'Use a fresh disposable profile.' }
 $setup = (Resolve-Path -LiteralPath $Installer).Path
 $menu = [Environment]::GetFolderPath('Programs')
-$products = [ordered]@{hub='TomorrowPath'; reading='Reading Room'; gaming='Gaming Room'}
-$folders = @{hub='TomorrowPath'; reading='ReadingRoom'; gaming='GamingRoom'}
+$products = [ordered]@{hub='TomorrowPath'; reading='Reading Room'; gaming='Gaming Room';
+    watch='Watch Room'; social='Social Room'; content='Content Room'; finance='Finance Room'}
+$folders = @{hub='TomorrowPath'; reading='ReadingRoom'; gaming='GamingRoom';
+    watch='WatchRoom'; social='SocialRoom'; content='ContentRoom'; finance='FinanceRoom'}
 foreach ($id in $products.Keys) {
     if ((Test-Path (Join-Path $menu ($products[$id]+'.lnk'))) -or
         (Test-Path (Join-Path $env:LOCALAPPDATA $folders[$id]))) {
@@ -92,8 +97,15 @@ function Test-Selection([string[]]$Expected) {
     }
 }
 try {
-    foreach ($case in 'reading','gaming','rooms','full') {
-        $expected = switch ($case) { 'rooms' { 'reading','gaming' } 'full' { 'hub','reading','gaming' } default { $case } }
+    $cases = @('reading','gaming','rooms','full') + $ExtraRooms
+    if ($ExtraRooms) { $cases += "hub,$($ExtraRooms[0])" }
+    foreach ($case in $cases + 'all') {
+        $expected = switch ($case) {
+            'rooms' { 'reading','gaming' }
+            'full' { 'hub','reading','gaming' }
+            'all' { @('hub','reading','gaming') + $ExtraRooms }
+            default { $case -split ',' }
+        }
         Install-Selection $case
         Test-Selection $expected
         if ($case -eq 'reading') {

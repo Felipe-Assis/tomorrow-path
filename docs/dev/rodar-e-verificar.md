@@ -28,7 +28,7 @@ cada comando. O `check.ps1` e o `run_dev.ps1` já fazem isso sozinhos.
 | 5175 | Vite, só no modo de desenvolvimento. Tem `strictPort`: se estiver ocupada, o Vite para |
 | 18793 | e2e, por padrão. Mude com `TOMORROW_PATH_E2E_PORT` |
 
-Não use nem mude as portas dos outros projetos: 8788 (Reading Room), 8790 (Gaming Room) e 5173.
+Reserve 8788 para Reading, 8790 para Gaming, 8791 para Watch, 8793 para Content, 8795 para Social e 8796 para Finance. Preserve também a porta 5173 do outro projeto.
 Quando duas worktrees rodam o e2e ao mesmo tempo, cada uma usa a sua porta em
 `TOMORROW_PATH_E2E_PORT`.
 
@@ -55,12 +55,14 @@ que a ocupa. Ele também exige `.venv` e `frontend/node_modules`, e diz o comand
 
 ## Portátil Windows
 
-Para incluir uma sala no portátil, rode
-`python desktop/build_family.py --output <pasta-nova> --portable-room watch=<sha-completo>`.
-Repita `--portable-room` para incluir `social`, `content` ou `finance`. O build lê cada commit dos
-repositórios vizinhos e registra os pins em `portableRooms` no `release.json`. Essas salas ficam em
-`win-unpacked` e abrem pela bandeja ou com `TomorrowPath.exe --product=<id>`. O instalador seletivo
-oferece TomorrowPath, Reading e Gaming.
+Use `python desktop/build_family.py` para gerar a partir dos commits em
+[`rooms.lock.json`](../../desktop/rooms.lock.json). O instalador oferece o hub e as salas fixadas nesse
+arquivo. A versão portátil fica em `win-unpacked`. As salas abrem pela bandeja ou com
+`TomorrowPath.exe --product=<id>`. O [guia de distribuição](../../desktop/README.md) explica a seleção de aplicativos.
+
+Para ensaiar uma sala ainda ausente do arquivo, use `--portable-room <id>=<sha-completo>`.
+Essa opção só acrescenta a sala ao portátil. O build recusa uma sala já fixada. A lista de produtos do
+instalador fica em `products` e os adicionais do portátil em `portableRooms` no `release.json`.
 
 A casca Electron sai do commit em `HEAD`, não do working tree: faça o commit de `desktop/` antes
 de gerar. Com `--portable-room`, o build para no início se o launcher do `HEAD` ainda não abre
@@ -73,15 +75,24 @@ O portátil com salas usa o perfil `%APPDATA%\tomorrowpath-desktop-portable` e a
 `%APPDATA%\tomorrowpath-desktop`. Assim os dois ficam abertos ao mesmo tempo, cada um com a própria
 instância. Os dados dos produtos continuam em `%LOCALAPPDATA%\<Produto>`, iguais nas duas cascas.
 
-O smoke padrão abre só TomorrowPath, Reading e Gaming. Para o portátil com salas, rode da raiz:
+Confira os arquivos da versão sem executar o instalador. O inspetor lê o `rooms.lock.json` do commit da
+versão, que precisa estar no repositório local.
 
 ```powershell
-python desktop/tests/family-smoke.py "<release>/win-unpacked/TomorrowPath.exe" --temp-root X:/dev-tmp/tomorrow-path `
-  --products hub reading gaming watch social content finance --side-by-side watch
+python desktop/tests/inspect-installer.py "<release>" --temp-root X:/dev-tmp/tomorrow-path/inspecao
 ```
 
-`--side-by-side` prova a convivência com a instalação sem instalar nada. As demais opções estão em
-[desktop/README.md](../../desktop/README.md#teste-de-fumaça).
+Para abrir o portátil, prepare um Windows descartável e offline, com X: próprio e sem acesso aos
+recursos da máquina anfitriã. A opção `--isolated-host` apenas confirma que esse ambiente já existe.
+O teste padrão abre TomorrowPath, Reading e Gaming. Para testar as seis salas e a coexistência de
+perfis sem instalar nada, execute da raiz nesse ambiente.
+
+```powershell
+python desktop/tests/family-smoke.py "<release>/win-unpacked/TomorrowPath.exe" --isolated-host `
+  --temp-root X:/dev-tmp/tomorrow-path/abertura --products hub reading gaming watch social content finance --side-by-side watch
+```
+
+Veja as [medições de abertura e memória e a prova de instalação](../../desktop/README.md#teste-de-fumaça).
 
 ## Configuração
 

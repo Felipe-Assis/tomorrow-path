@@ -1,5 +1,9 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | Inspeção do pacote | O inspetor aprovava um setup com bytes a mais e um app.asar trocado, porque só olhava os pacotes internos. | Confira também o SHA-256 do setup, a casca e as versões fixadas no commit do release. Veja [inspect-installer](desktop/tests/inspect-installer.py).
+
+2026-12-22 | Instalador NSIS e falha no meio | A seleção só era gravada no fim. Uma atualização interrompida perdia as salas na repetição, e gravar a escolha antes fazia a primeira instalação falha contar como pronta. | Durante a extração, guarde só o que já estava instalado, e a nova seleção depois das salas. Teste falha e repetição em [installer_components](desktop/tests/installer_components.py).
+
 2026-12-22 | Anotar na abertura do app | O redirecionamento da raiz trocava o endereço depois que a pessoa já tinha começado a escrever, e a folha tratava isso como saída voluntária. | Separe a navegação do próprio app (REPLACE) da ação da pessoa e segure a resposta que decide o destino em [quick-capture-pending](frontend/e2e/quick-capture-pending.spec.ts).
 
 2026-12-22 | Anotar durante o carregamento | O endereço de destino já aparecia quando a pessoa começou a escrever. A chegada de Semana ou Mês fechava Anotar e apagava a edição. | Compare o endereço da abertura com o da tela que chegou. Confira o foco, o texto e a limpeza da confirmação em [quick-capture-pending](frontend/e2e/quick-capture-pending.spec.ts).
