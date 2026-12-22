@@ -77,6 +77,7 @@ class Capture(BaseModel):
     client_id: UUID
     title: Title
     planned_on: CivilDate | None = None
+    due_on: CivilDate | None = None
     estimate_min: Estimate | None = None
 
 
@@ -129,11 +130,7 @@ def apply_item(
     stamp = wall_clock.now(UTC).isoformat()
     status: Literal["applied", "kept", "duplicate"] = "applied"
     if isinstance(item, Capture):
-        body = TaskCreate.model_validate(
-            item.model_dump(
-                mode="json", include={"client_id", "title", "planned_on", "estimate_min"}
-            )
-        )
+        body = TaskCreate.model_validate(item.model_dump(mode="json", exclude={"kind"}))
         _, created = insert_task(con, body, allocate_id=allocate_id)
         if not created:
             status = "duplicate"

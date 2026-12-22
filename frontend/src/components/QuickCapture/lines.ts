@@ -39,14 +39,14 @@ export function changeLine(item: PastedTask, change: (draft: Draft) => Draft): P
 }
 
 /** O que a linha vai guardar: o dia dela ou, sem dia próprio, o comum da lista. */
-export function lineView(item: PastedTask, today: string, shared: Choice, keepDue = false): View {
-  return resolve(lineDraft(item), today, { keepDue, fallback: shared });
+export function lineView(item: PastedTask, today: string, shared: Choice): View {
+  return resolve(lineDraft(item), today, { fallback: shared });
 }
 
 /** "Usar os dias sugeridos": fica de fora a linha com dia escolhido à mão ou com mais de um dia possível. */
-export function suggestedDays(items: PastedTask[], today: string, keepDue = false): { used: boolean; toggle: () => PastedTask[] } | null {
+export function suggestedDays(items: PastedTask[], today: string): { used: boolean; toggle: () => PastedTask[] } | null {
   const offers = items.map((item) => {
-    const all = lineError(item.title) || item.marks?.when !== undefined ? [] : lineView(item, today, "Hoje", keepDue).offers;
+    const all = lineError(item.title) || item.marks?.when !== undefined ? [] : lineView(item, today, "Hoje").offers;
     return new Set(all.map(({ kind }) => kind)).size === all.length ? all : [];
   });
   if (!offers.some((all) => all.length)) return null;

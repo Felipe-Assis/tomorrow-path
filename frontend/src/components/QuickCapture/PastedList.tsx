@@ -13,7 +13,7 @@ function dayOptions(today: string, planned: string | null): string[] {
 }
 
 /** Lista montada ao colar várias linhas no campo Tarefa, igual no PC e no celular. */
-export default function PastedList({ items, onChange, onEmpty, id, escBack, today, shared, keepDue = false, sent }: {
+export default function PastedList({ items, onChange, onEmpty, id, escBack, today, shared, sent }: {
   items: PastedTask[];
   onChange: (items: PastedTask[]) => void;
   /** Tirou a última: a captura volta ao campo único. */
@@ -24,8 +24,6 @@ export default function PastedList({ items, onChange, onEmpty, id, escBack, toda
   today: string;
   /** Dia comum: vale para as linhas sem dia próprio. */
   shared: Choice;
-  /** O celular não grava prazo. */
-  keepDue?: boolean;
   /** Envio de resultado incerto: a linha mostra o dia que já foi pedido, não um recalculado. */
   sent?: Record<string, { planned_on?: string | null }>;
 }) {
@@ -47,7 +45,7 @@ export default function PastedList({ items, onChange, onEmpty, id, escBack, toda
     onChange(items.filter((_, i) => i !== index));
   }
 
-  const suggested = suggestedDays(items, today, keepDue);
+  const suggested = suggestedDays(items, today);
   return (
     <div className="quick-capture__list">
       <p id={`${id}-count`} className="quick-capture__count">{listCount(items)}</p>
@@ -57,7 +55,7 @@ export default function PastedList({ items, onChange, onEmpty, id, escBack, toda
       <ol ref={list} aria-labelledby={`${id}-count`}>
         {items.map((item, index) => {
           const error = lineError(item.title);
-          const view = lineView(item, today, shared, keepDue);
+          const view = lineView(item, today, shared);
           const planned = sent?.[item.client_id] ? sent[item.client_id].planned_on ?? null : view.planned_on;
           return (
             <li key={item.client_id}>

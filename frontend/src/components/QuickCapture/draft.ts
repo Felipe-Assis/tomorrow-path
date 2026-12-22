@@ -29,8 +29,6 @@ export interface View extends Omit<Reading, "suggestions"> {
   estimate_min: number | null;
   minutesUsed: boolean;
   offers: Offer[];
-  /** Prazo escrito que o celular não grava. */
-  lost: string | null;
   /** O destino foi escolhido fora de Hoje, Amanhã e Sem data: o botão precisa dizer qual é. */
   named: boolean;
   /** O dia da tarefa fica depois do prazo: só avisa. */
@@ -60,17 +58,16 @@ export const toggleOffer = (draft: Draft, { kind, key, date, used }: Offer, toda
 export const toggleMinutes = (draft: Draft, piece: MinutesPiece): Draft => draft.minutesKey === piece.key
   ? { ...draft, minutesKey: undefined, estimate: null } : { ...draft, minutesKey: piece.key, estimate: piece.minutes };
 
-export function resolve(draft: Draft, today: string, { keepDue = false, fallback = "Hoje" as Choice } = {}): View {
+export function resolve(draft: Draft, today: string, { fallback = "Hoje" as Choice } = {}): View {
   const { suggestions, minutes, repeats } = readPhrase(draft.text, today);
   const { when, due } = draft;
   // Aceita num dia e guardada em outro, a data pode ter passado: vale hoje. O prazo fica como está.
   const day = draft.day && { ...draft.day, date: choiceDate(draft.day.date, today)! };
   const planned_on = day?.date ?? choiceDate(when ?? due?.date ?? fallback, today);
-  // A fila do celular não leva prazo: lá ele só pode sugerir o dia.
   const offers = suggestions.map((item): Offer => {
-    const kind = keepDue ? "day" : item.kind, taken = { day, due }[kind];
-    return { ...item, kind, used: taken?.key === item.key && taken.date === item.date };
-  }).filter((item, i, all) => all.findIndex(({ kind, date }) => kind === item.kind && date === item.date) === i);
+    const taken = { day, due }[item.kind];
+    return { ...item, used: taken?.key === item.key && taken.date === item.date };
+  });
   for (const kind of ["day", "due"] as const) {
     const taken = { day, due }[kind];
     if (!taken || offers.some((item) => item.kind === kind && item.used)) continue;
@@ -81,7 +78,6 @@ export function resolve(draft: Draft, today: string, { keepDue = false, fallback
   return {
     offers, minutes, repeats, planned_on, due_on: due?.date ?? null, estimate_min: draft.estimate, title: draft.text.trim(),
     minutesUsed: !!minutes && minutes.key === draft.minutesKey,
-    lost: keepDue ? suggestions.find((item) => item.kind === "due")?.text ?? null : null,
     named: !!day || (when === undefined ? !!due : !["Hoje", "Amanhã", "Sem data"].includes(when)),
     late: !!due && planned_on !== null && planned_on > due.date,
   };

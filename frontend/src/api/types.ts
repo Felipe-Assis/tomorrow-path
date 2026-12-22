@@ -4347,6 +4347,8 @@ export interface components {
             title: string;
             /** Planned On */
             planned_on?: string | null;
+            /** Due On */
+            due_on?: string | null;
             /** Estimate Min */
             estimate_min?: number | null;
         };

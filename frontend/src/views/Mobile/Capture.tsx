@@ -34,8 +34,7 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
     alertFocus.current = false;
     alert.current.focus();
   });
-  // A fila do celular não leva prazo: "até sexta" só sugere o dia.
-  const view = resolve(draft, today, { keepDue: true });
+  const view = resolve(draft, today);
   const shared = draft.when ?? "Hoje";
   useEffect(() => {
     if (!opened) return;
@@ -62,8 +61,8 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
     setBusy(true); setError(""); setProgress({ done: 0, total: ready.length });
     try {
       for (const item of ready) {
-        const { title, planned_on } = lineView(item, now, shared, true);
-        await save({ kind: "task", client_id: item.client_id, title, planned_on, estimate_min: draft.estimate });
+        const { title, planned_on, due_on } = lineView(item, now, shared);
+        await save({ kind: "task", client_id: item.client_id, title, planned_on, due_on, estimate_min: draft.estimate });
         done.add(item.client_id);
         setProgress({ done: done.size, total: ready.length });
       }
@@ -83,8 +82,8 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
     if (!view.title) return;
     setBusy(true); setError("");
     try {
-      const now = civilToday(), ready = resolve(draft, now, { keepDue: true });
-      await save({ kind: "task", client_id: crypto.randomUUID(), title: ready.title, planned_on: ready.planned_on, estimate_min: ready.estimate_min });
+      const now = civilToday(), ready = resolve(draft, now);
+      await save({ kind: "task", client_id: crypto.randomUUID(), title: ready.title, planned_on: ready.planned_on, due_on: ready.due_on, estimate_min: ready.estimate_min });
       clear(); dialog.current?.close();
       setSaved(savedNotice(ready, now));
     } catch { setError("Não foi possível guardar neste celular. Tente de novo."); focusAlert(); }
@@ -101,7 +100,7 @@ export default function Capture({ save }: { save: (item: Operation) => Promise<v
       <form className="quick-capture__form" onSubmit={submit}>
         <h2 id="mobile-capture-title">Anotar tarefa</h2>
         {items
-          ? <fieldset className="quick-capture__fields" disabled={busy}><PastedList id="mobile-capture-list" items={items} onChange={setItems} onEmpty={backToSingle} escBack={false} today={today} shared={shared} keepDue /></fieldset>
+          ? <fieldset className="quick-capture__fields" disabled={busy}><PastedList id="mobile-capture-list" items={items} onChange={setItems} onEmpty={backToSingle} escBack={false} today={today} shared={shared} /></fieldset>
           : <>
             <label className="quick-capture__field">Tarefa<input ref={input} autoComplete="off" required maxLength={500} value={draft.text} onChange={e => setDraft(typeText(draft, e.target.value))} onPaste={paste} /></label>
             <Suggestions view={view} today={today} onOffer={offer => setDraft(toggleOffer(draft, offer, today))} onMinutes={piece => setDraft(toggleMinutes(draft, piece))} />

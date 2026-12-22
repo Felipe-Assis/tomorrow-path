@@ -5,7 +5,7 @@ import { lineView, suggestedDays, toItems } from "../src/components/QuickCapture
 const TODAY = "2026-10-26", NEXT = "2026-10-27"; // segunda e terça
 const draft = (text: string, more: Partial<Draft> = {}): Draft => ({ ...emptyDraft, text, ...more });
 /** Toca na sugestão de número `n`. */
-const tap = (from: Draft, n = 0, today = TODAY, keepDue = false) => toggleOffer(from, resolve(from, today, { keepDue }).offers[n], today);
+const tap = (from: Draft, n = 0, today = TODAY) => toggleOffer(from, resolve(from, today).offers[n], today);
 const dates = (from: Draft, today = TODAY) => resolve(from, today).offers.map((item) => item.date);
 
 test("sem toque nada entra: vale Hoje, o prazo não é gravado e o título é o texto", () => {
@@ -99,11 +99,9 @@ describe("virada do dia", () => {
     const used = tap(draft("pagar até hoje"));
     expect(resolve(used, NEXT)).toMatchObject({ planned_on: NEXT, due_on: TODAY, late: true, offers: [{ kind: "due", date: TODAY, used: true }] });
   });
-  test("na lista e no celular também não se guarda no passado", () => {
+  test("na lista também não se guarda no passado", () => {
     const list = suggestedDays(toItems(["jantar hoje", "pagar até hoje"]), TODAY)!.toggle();
     expect(list.map((item) => { const v = lineView(item, "2026-10-29", "Sem data"); return [v.planned_on, v.due_on]; })).toEqual([["2026-10-29", null], ["2026-10-29", TODAY]]);
-    const phone = tap(draft("pagar até hoje"), 0, TODAY, true);
-    expect(resolve(phone, "2026-10-29", { keepDue: true })).toMatchObject({ planned_on: "2026-10-29", due_on: null, offers: [{ date: "2026-10-29", used: true }] });
   });
   test("sem toque, a sugestão conta do dia novo e mostra a data", () => {
     expect(dates(draft("dentista amanhã"), NEXT)).toEqual(["2026-10-28"]);
@@ -119,13 +117,6 @@ test("prazo antes do dia escolhido é avisado, sem impedir", () => {
   const used = tap(draft("pagar a luz até sexta"));
   expect(resolve(choose(used, "2026-11-02"), TODAY)).toMatchObject({ late: true, planned_on: "2026-11-02", due_on: "2026-10-30" });
   expect(resolve(choose(used, "Sem data"), TODAY)).toMatchObject({ late: false, planned_on: null });
-});
-
-test("no celular o prazo só sugere o dia, e a tela sabe que ele se perde", () => {
-  const before = draft("pagar a luz até sexta");
-  expect(resolve(before, TODAY, { keepDue: true })).toMatchObject({ lost: "até sexta", offers: [{ kind: "day", date: "2026-10-30" }] });
-  expect(resolve(tap(before, 0, TODAY, true), TODAY, { keepDue: true })).toMatchObject({ planned_on: "2026-10-30", due_on: null, late: false });
-  expect(resolve(before, TODAY).lost).toBeNull();
 });
 
 describe("lista colada: usar os dias sugeridos", () => {

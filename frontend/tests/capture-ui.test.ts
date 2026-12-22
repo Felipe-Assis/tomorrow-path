@@ -10,8 +10,8 @@ import Suggestions from "../src/components/QuickCapture/Suggestions";
 
 const TODAY = "2026-10-26";
 const text = (html: string) => html.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-const suggestions = (phrase: string, more: Partial<Draft> = {}, keepDue = false, line?: number) => renderToStaticMarkup(createElement(Suggestions, {
-  view: resolve({ ...emptyDraft, text: phrase, ...more }, TODAY, { keepDue }), today: TODAY, line, onOffer: vi.fn(), onMinutes: vi.fn(),
+const suggestions = (phrase: string, more: Partial<Draft> = {}, line?: number) => renderToStaticMarkup(createElement(Suggestions, {
+  view: resolve({ ...emptyDraft, text: phrase, ...more }, TODAY), today: TODAY, line, onOffer: vi.fn(), onMinutes: vi.fn(),
 }));
 
 test("sem nada a sugerir, nada aparece; a hora não vira botão", () => {
@@ -32,9 +32,6 @@ test("aplicada, o botão continua no lugar, marcado para quem vê e para quem ou
   expect(after).toContain('aria-pressed="true"');
   expect(after).toContain("#i-concluido");
   expect(text(after)).toBe(text(before));
-});
-test("no celular, o prazo escrito diz que não é gravado", () => {
-  expect(text(suggestions("pagar luz até sexta", {}, true))).toBe("Planejar para sex 30 No celular o prazo não é gravado: “até sexta” fica só no título.");
 });
 test("repetição e prazo ultrapassado são ditos em uma linha", () => {
   expect(text(suggestions("todo dia 5 pagar aluguel"))).toBe("“todo dia 5” guarda uma tarefa só, sem repetir.");

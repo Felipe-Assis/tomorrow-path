@@ -235,22 +235,31 @@ test("lista colada: cada linha com o seu botão e um para usar todos", async ({ 
   ]);
 });
 
-test("no celular o prazo só sugere o dia, e a tela diz que ele não é gravado", async ({ page }, info) => {
+test("no celular o prazo também é um botão e vai para o PC; trocar o dia mantém o prazo", async ({ page, request }, info) => {
   test.skip(info.project.name !== "celular");
   await page.clock.setFixedTime(new Date(NOON));
   const items: Record<string, unknown>[] = [];
   page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/mobile/sync") items.push(...request.postDataJSON().items); });
   const { dialog, field } = await openSheet(page, "/m/hoje");
   await field.fill("pagar gás sintético até sexta");
-  await expect(dialog.getByText("No celular o prazo não é gravado: “até sexta” fica só no título.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Prazo/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Planejar para sex 30", exact: true }).tap();
+  await expect(dialog.getByRole("button", { name: /^Planejar para/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Prazo sex 30", exact: true }).tap();
+  await expect(dialog.getByRole("button", { name: "Guardar em sex 30", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Amanhã", exact: true }).tap();
   // Os ícones existem nesta página, que não tem a casca do PC.
   await expect(page.locator("symbol#i-chevron")).toHaveCount(1);
   await fitsAndPassesAxe(page, dialog);
   await shot(page, "fila-celular");
-  await dialog.getByRole("button", { name: "Guardar em sex 30", exact: true }).click();
+  await dialog.getByRole("button", { name: "Guardar tarefa", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect.poll(() => items.length).toBeGreaterThan(0);
-  expect(items[0]).toEqual({ kind: "task", client_id: expect.any(String), title: "pagar gás sintético até sexta", planned_on: "2026-10-30", estimate_min: null });
+  expect(items[0]).toEqual({ kind: "task", client_id: expect.any(String), title: "pagar gás sintético até sexta", planned_on: "2026-10-27", due_on: "2026-10-30", estimate_min: null });
+  await expect.poll(async () => (await stored(request, "pagar gás sintético até sexta"))?.due_on).toBe("2026-10-30");
+  // Lista colada: o prazo vai na linha dele, e a linha sem prazo mantém o corpo de antes.
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await paste(field, "entregar fichas sintéticas até quinta\ncomprar pão sintético");
+  await dialog.getByRole("button", { name: "Usar os dias sugeridos", exact: true }).click();
+  await dialog.getByRole("button", { name: "Guardar 2 tarefas" }).click();
+  await expect.poll(async () => (await stored(request, "entregar fichas sintéticas"))?.due_on).toBe("2026-10-29");
+  expect(items.find((item) => item.title === "comprar pão sintético")).not.toHaveProperty("due_on");
 });

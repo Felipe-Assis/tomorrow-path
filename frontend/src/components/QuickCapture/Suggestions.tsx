@@ -14,7 +14,7 @@ export default function Suggestions({ view, today, line, onOffer, onMinutes }: {
   /** Só no campo único: na lista, o tempo é comum a todas. */
   onMinutes?: (piece: MinutesPiece) => void;
 }) {
-  const { offers, minutes, minutesUsed, repeats, late, due_on, lost } = view;
+  const { offers, minutes, minutesUsed, repeats, late, due_on } = view;
   return <div className="quick-capture__read" aria-live="polite">
     {offers.length > 0 && <div className="quick-capture__offers">
       {offers.map((offer) => <Button key={`${offer.kind} ${offer.date}`} className="quick-capture__offer" aria-pressed={offer.used} onClick={() => onOffer(offer)}>
@@ -22,7 +22,6 @@ export default function Suggestions({ view, today, line, onOffer, onMinutes }: {
         {offer.kind === "due" ? "Prazo" : "Planejar para"} {dayShort(offer.date, today)}{line !== undefined && <span className="visually-hidden">na tarefa {line}</span>}
       </Button>)}
     </div>}
-    {lost && <p className="quick-capture__note"><Icon name="i-cal-vencimento" />No celular o prazo não é gravado: “{lost}” fica só no título.</p>}
     {late && due_on && <p className="quick-capture__note"><Icon name="i-atencao" />O dia fica depois do prazo, {dayShort(due_on, today)}.</p>}
     {repeats && <p className="quick-capture__note"><Icon name="i-atencao" />“{repeats}” guarda uma tarefa só, sem repetir.</p>}
     {minutes && onMinutes && <Button className="quick-capture__offer" aria-pressed={minutesUsed} onClick={() => onMinutes(minutes)}>

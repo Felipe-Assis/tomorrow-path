@@ -657,8 +657,7 @@ O que o celular faz:
 
 - **Hoje.** A próxima ação, a agenda, as tarefas e os hábitos do dia, com o céu.
 - **Anotar tarefa.** Só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista.
-  O dia da frase também aparece como sugestão aqui. Já o prazo não vai para o PC: em "pagar a luz até sexta", o botão
-  só planeja a tarefa para sexta, e "até sexta" continua no título.
+  O dia e o prazo da frase também aparecem como sugestão aqui e vão para o PC com a tarefa.
 - **Marcar hábito.** Escolha feito ou mínimo. Para corrigir a marca de hoje neste mesmo celular,
   toque na outra opção ou em **Desfazer marcação**. Isso também funciona durante o envio e depois
   que a marca chega ao PC. Marcas anteriores à atualização e marcas de outro aparelho podem ser editadas no PC.
@@ -944,7 +943,7 @@ valor inclui as colunas de valor, débito e crédito e o separador decimal. Qual
 erro nesses campos reprova. A leitura local também precisa reproduzir todas as linhas,
 datas, descrições e centavos esperados; erros de aba, delimitador ou filtro reprovam.
 Confira também os demais campos impressos. Guarde o
-modelo, a data e a saída da avaliação; repita ao trocar o modelo, o prompt ou o
+modelo, a data e a saída da avaliação; repita ao trocar o modelo, o esforço de raciocínio, o prompt ou o
 mascaramento. Os resultados valem para as amostras avaliadas. O comando não liga a função nem altera seus dados, e não
 é executado pelos testes ou pelo gate.
 

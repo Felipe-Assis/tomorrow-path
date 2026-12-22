@@ -30764,6 +30764,18 @@
             ],
             "title": "Planned On"
           },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
           "estimate_min": {
             "anyOf": [
               {

@@ -106,6 +106,27 @@ def test_delayed_phone_mark_cannot_reach_replacement_habit(mobile_client, local_
     assert (result["status"], result["code"]) == ("rejected", "habit_not_found")
 
 
+def test_task_due_date_is_optional_and_checked(mobile_client, local_client):
+    # Fila gravada antes do prazo existir: o corpo antigo continua valendo.
+    old = {**task(), "title": "Sem prazo", "planned_on": "2026-10-30", "estimate_min": 15}
+    new = {**task(), "title": "Com prazo", "planned_on": "2026-10-28", "due_on": "2026-10-30"}
+    empty = {**task(), "title": "Prazo nulo", "due_on": None}
+    response = sync(mobile_client, [old, new, empty])
+    assert [r["status"] for r in response.json()["results"]] == ["applied"] * 3
+    saved = {t["title"]: t for t in local_client.get("/api/time/tasks").json()["items"]}
+    assert {title: (t["planned_on"], t["due_on"]) for title, t in saved.items()} == {
+        "Sem prazo": ("2026-10-30", None),
+        "Com prazo": ("2026-10-28", "2026-10-30"),
+        "Prazo nulo": (None, None),
+    }
+    # O reenvio não troca o prazo que já entrou.
+    again = sync(mobile_client, [{**new, "due_on": "2026-11-30"}])
+    assert again.json()["results"][0]["status"] == "duplicate"
+    saved = {t["title"]: t for t in local_client.get("/api/time/tasks").json()["items"]}
+    assert saved["Com prazo"]["due_on"] == "2026-10-30"
+    assert sync(mobile_client, [{**task(), "due_on": "30/10/2026"}]).status_code == 422
+
+
 def test_task_replay_preserves_pc_edit(mobile_client, local_client):
     capture = task()
     payload = {key: value for key, value in capture.items() if key != "kind"}

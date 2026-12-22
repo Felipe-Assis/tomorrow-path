@@ -36,7 +36,12 @@ describe("limites da persistência móvel", () => {
     expect(normalizeOperation({ kind: "task", client_id, title: "  Ler  ", planned_on: null, estimate_min: null })).toEqual({
       kind: "task", client_id, title: "Ler", planned_on: null, estimate_min: null,
     });
+    // Sem prazo, o corpo é o mesmo de antes; assim a fila já gravada compara igual.
+    const planned = { kind: "task", client_id, title: "Ler", planned_on: "2026-10-28", estimate_min: null };
+    expect(normalizeOperation({ ...planned, due_on: null })).toEqual(planned);
+    expect(normalizeOperation({ ...planned, due_on: "2026-10-30" })).toEqual({ ...planned, due_on: "2026-10-30" });
     for (const item of [
+      { ...planned, due_on: "30/10/2026" },
       { kind: "money", client_id, amount: 12 },
       { kind: "task", client_id, title: "Ler", account: "Privado" },
       { kind: "task", client_id: "bad", title: "Ler" },

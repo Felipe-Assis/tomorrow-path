@@ -57,6 +57,10 @@ responder.
 Em 19/11/2026, a avaliação do item 14 passou com `gpt-6-luna` nos seis layouts
 sintéticos, incluindo um cartão internacional. Todos os campos e a leitura local acertaram 6/6. A avaliação usou o
 arquivo local de desenvolvimento. A ativação continua a cargo do dono em Ajustes.
-Repita o teste se mudar o modelo, o prompt ou o mascaramento.
+Repita o teste se mudar o modelo, o esforço de raciocínio, o prompt ou o mascaramento.
+
+Opcional, para gastar menos: o pedido usa o esforço padrão do `gpt-6-luna`, `medium`, que é o da avaliação aprovada.
+A OpenAI indica `low` para extração (conferido em 22/12/2026). Para trocar, inclua `"reasoning_effort": "low"` no pedido
+de `app/services/ai/openai_client.py` e rode a avaliação, que faz seis chamadas pagas. Só mantenha a troca se ela passar.
 
 Os releases (1.12, 2.8, 3.8 e V-12) pedem o gate verde duas vezes e uso de verdade: o primeiro fechamento do mês cronometrado e uma semana de uso, conforme o critério de cada marco. Confira as contas e os dados necessários ao marco; não é preciso ativar todas as integrações opcionais desta lista. As chaves opcionais não bloqueiam o uso local.

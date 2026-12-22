@@ -55,12 +55,14 @@ export function normalizeOperation(value: unknown): Operation {
   const client_id = text(item.client_id);
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuid.test(client_id)) throw new Error("Identificador inválido.");
-  const keys = item.kind === "task" ? ["kind", "client_id", "title", "planned_on", "estimate_min"] : ["kind", "client_id", "habit_id", "day", "result", "previous_client_id"];
+  const keys = item.kind === "task" ? ["kind", "client_id", "title", "planned_on", "due_on", "estimate_min"] : ["kind", "client_id", "habit_id", "day", "result", "previous_client_id"];
   if (Object.keys(item).some(key => !keys.includes(key))) throw new Error("Campo não permitido na fila.");
   if (item.kind === "task") {
     const title = text(item.title).trim();
     if (!title || title.length > 500) throw new Error("Confira o título da tarefa.");
-    return { kind: "task", client_id, title, planned_on: item.planned_on == null ? null : civil(item.planned_on), estimate_min: item.estimate_min == null ? null : id(item.estimate_min) };
+    // Sem prazo, o campo fica de fora: o corpo é igual ao das tarefas que já estavam na fila.
+    return { kind: "task", client_id, title, planned_on: item.planned_on == null ? null : civil(item.planned_on),
+      ...(item.due_on == null ? {} : { due_on: civil(item.due_on) }), estimate_min: item.estimate_min == null ? null : id(item.estimate_min) };
   }
   const previous = item.previous_client_id;
   if (previous != null && (typeof previous !== "string" || !uuid.test(previous))) throw new Error("Marca anterior inválida.");

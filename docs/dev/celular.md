@@ -81,7 +81,7 @@ No PC, o loopback é contexto seguro para testar; no celular é necessário o HT
 ## O que o app faz no celular (WP 2.6)
 
 - **Hoje** (`/m/hoje`): próxima ação, agenda, tarefas e hábitos do dia, com o céu.
-- **Anotar tarefa:** só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista, e cada
+- **Anotar tarefa:** só o título é obrigatório; dia, prazo e estimativa são opcionais. Dá para colar uma lista, e cada
   linha vira um item da fila.
 - **Marcar hábito:** escolha feito ou mínimo. No mesmo navegador, a outra opção corrige a marca de hoje
   e **Desfazer marcação** a remove. Antes do primeiro envio, desfazer cancela a marca na fila.
@@ -114,6 +114,10 @@ Na passagem de v3 para v4, o navegador conserva os arquivos JavaScript e CSS ide
 para que **Escrever nas salas** abra mesmo na aba antiga, sem uma visita prévia ao editor. Ao recarregar, entra
 a versão nova. A fila e os rascunhos continuam no IndexedDB. Para voltar a ter um **Hoje** guardado, conecte-se
 ao PC e faça a primeira leitura autorizada. Uma recusa do PC invalida também respostas que ainda estavam a caminho.
+
+Uma aba aberta antes desta versão não lê uma fila que já tenha uma tarefa com prazo. Ela pode mostrar "Não foi
+possível guardar neste celular" depois de guardar a tarefa, e tentar de novo cria uma tarefa repetida. Recarregar a
+aba resolve.
 
 Ao publicar outra versão do aplicativo móvel, troque o nome do cache em
 [`sw.ts`](../../frontend/src/sw.ts) e ajuste os nomes da versão anterior. Confira a atualização com a aba aberta,
