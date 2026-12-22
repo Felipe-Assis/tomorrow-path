@@ -1,7 +1,7 @@
 // Escrita para as salas no /m. As quedas de rede simuladas viram console.error no navegador; por isso
 // fora do guard de fixtures.ts, com a própria lista do que é esperado.
 import AxeBuilder from "@axe-core/playwright";
-import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page, type Route } from "@playwright/test";
 import { ANA, content, late, Pc, RUI, social, stored } from "./escrita-salas-pc";
 
 const test = base.extend<{ quiet: void }>({
@@ -1193,7 +1193,8 @@ for (const when of ["put", "commit"] as const) for (const target of ["mesma liga
   });
 }
 
-test("copiar de uma versão que mudou em outra aba não grava nada na ligação nova", async ({ page, context }) => {
+/** Deixa `page` com a versão anterior na tela, numa ligação restaurada, e `other` pronta para guardar a mais nova. */
+async function twoVersions(page: Page, context: BrowserContext, restored = true) {
   const pc = new Pc(content());
   await pc.attach(context);
   await keepPauta(page, "Primeira versão");
@@ -1202,18 +1203,202 @@ test("copiar de uma versão que mudou em outra aba não grava nada na ligação 
   await pauta(other).click();
   await button(other, "Corrigir pauta").click();
   await area(other).getByLabel("Título").fill("Versão mais nova");
-  // A outra aba ainda não sabe da restauração e guarda enquanto esta mostra a versão anterior.
-  pc.items = [content(ANA, 9)];
-  await page.reload();
-  await openWriting(page);
-  await area(page).getByRole("button", { name: /Da ligação anterior com o PC/ }).click();
+  if (restored) {
+    // A outra aba ainda não sabe da restauração e guarda enquanto esta mostra a versão anterior.
+    pc.items = [content(ANA, 9)];
+    await page.reload();
+    await openWriting(page);
+    await area(page).getByRole("button", { name: /Da ligação anterior com o PC/ }).click();
+  }
   await expect(area(page).getByText("Primeira versão")).toBeVisible();
-  await button(other, "Guardar correção").click();
-  await expect(area(other).getByText("Versão mais nova")).toBeVisible();
+  // O Playwright foca a aba quando quer; aqui só os avisos do próprio teste contam, para a ordem ser sempre a mesma.
+  await page.evaluate(() => window.addEventListener("focus", event => { if (event.isTrusted) event.stopImmediatePropagation(); }, true));
+  const saveNewer = async () => {
+    await button(other, "Guardar correção").dispatchEvent("click");
+    await expect(area(other).getByText("Versão mais nova")).toBeVisible();
+  };
+  return { pc, saveNewer };
+}
+const reread = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+const swapped = (page: Page) => area(page).getByText("O texto mudou em outra aba. Esta é a versão atual.", { exact: true });
+const newerInOldLink = [{ destination: content(ANA, 1), draft: { fields: { title: "Versão mais nova" } } }];
+
+test("o texto trocado pela releitura só é copiado depois de lido e de um novo toque", async ({ page, context }) => {
+  const { saveNewer } = await twoVersions(page, context);
+  const copy = button(page, "Guardar como nova pauta");
+  await expect(copy).toBeVisible();
+  await saveNewer();
+  await reread(page);
+  await expect(area(page).getByText("Versão mais nova")).toBeVisible();
+  await expect(swapped(page)).toBeVisible();
+  await expect(copy).toHaveCount(0);
+  await expect(title(page, "Pauta para o Content Room")).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  if (process.env.TOMORROW_PATH_CAPTURAS) await page.screenshot({ path: `${process.env.TOMORROW_PATH_CAPTURAS}/texto-trocado.png`, fullPage: true });
+  await button(page, "Continuar com este texto").click();
+  await expect(copy).toBeVisible();
+  expect((await stored(page)).rows).toMatchObject(newerInOldLink);
+  await copy.click();
+  await expect(copy).toHaveCount(0);
+  await expect.poll(async () => (await stored(page)).rows).toMatchObject([{ destination: content(ANA, 9), draft: { fields: { title: "Versão mais nova" } } }]);
+});
+
+test("um toque que começou no texto anterior não copia a versão que chegou no meio dele", async ({ page, context }) => {
+  const { saveNewer } = await twoVersions(page, context);
+  const copy = button(page, "Guardar como nova pauta");
+  await copy.scrollIntoViewIfNeeded();
+  const box = (await copy.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await saveNewer();
+  await reread(page);
+  await expect(area(page).getByText("Versão mais nova")).toBeVisible();
+  await page.mouse.up();
+  await expect(swapped(page)).toBeVisible();
+  await expect(copy).toHaveCount(0);
+  expect((await stored(page)).rows).toMatchObject(newerInOldLink);
+});
+
+test("a releitura não toca no que está sendo digitado, e ficar com o texto da outra aba não pede outra confirmação", async ({ page, context }) => {
+  const { saveNewer } = await twoVersions(page, context, false);
+  await button(page, "Corrigir pauta").click();
+  await area(page).getByLabel("Título").fill("Ainda digitando");
+  await saveNewer();
+  await reread(page);
+  await button(page, "Guardar correção").click();
+  await expect(area(page).getByText("Versão mais nova")).toBeVisible();
+  await expect(area(page).getByLabel("Título")).toHaveValue("Ainda digitando");
+  await button(page, "Ficar com o da outra aba").click();
+  await expect(area(page).getByText("Versão mais nova")).toBeVisible();
+  await expect(button(page, "Enviar pauta")).toBeVisible();
+});
+
+test("copiar de uma versão que mudou em outra aba não grava nada na ligação nova", async ({ page, context }) => {
+  const { saveNewer } = await twoVersions(page, context);
+  await saveNewer();
   await button(page, "Guardar como nova pauta").click();
   await expect(area(page).getByRole("alert")).toHaveText(/^Não foi possível guardar como nova pauta\./);
   await expect(area(page).getByText("Versão mais nova")).toBeVisible();
-  expect((await stored(page)).rows).toMatchObject([{ destination: content(ANA, 1), draft: { fields: { title: "Versão mais nova" } } }]);
+  await expect(swapped(page)).toBeVisible();
+  await expect(button(page, "Guardar como nova pauta")).toHaveCount(0);
+  expect((await stored(page)).rows).toMatchObject(newerInOldLink);
+});
+
+test("o texto trocado pela releitura também não vai para o PC sem ser lido", async ({ page, context }) => {
+  const { pc, saveNewer } = await twoVersions(page, context, false);
+  await saveNewer();
+  await reread(page);
+  await expect(swapped(page)).toBeVisible();
+  await expect(button(page, "Enviar pauta")).toHaveCount(0);
+  await button(page, "Continuar com este texto").click();
+  expect(pc.saves).toHaveLength(0);
+  await button(page, "Enviar pauta").click();
+  await expect(area(page).getByText("Recebida", { exact: true })).toBeVisible();
+  expect(pc.only().fields).toMatchObject({ title: "Versão mais nova" });
+});
+
+/** Outra aba troca o rascunho guardado: o teste escolhe o instante exato e depois faz esta aba reler. */
+async function replaceDraft(page: Page, change: Record<string, unknown>) {
+  await page.evaluate(async next => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("tomorrowpath-room-capture");
+      open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("captures", "readwrite"), cursor = tx.objectStore("captures").openCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result!.value;
+        cursor.result!.update({ ...row, draft: { ...row.draft, ...next, version: crypto.randomUUID() } });
+      };
+      tx.oncomplete = () => { db.close(); resolve(); }; tx.onabort = () => reject(tx.error);
+    });
+  }, change);
+  await reread(page);
+}
+async function press(page: Page, target: ReturnType<typeof button>) {
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+}
+
+test("uma terceira versão que chega no meio do toque em Continuar também precisa ser lida", async ({ page, context }) => {
+  const { pc, saveNewer } = await twoVersions(page, context, false);
+  await saveNewer();
+  await reread(page);
+  await expect(swapped(page)).toBeVisible();
+  const go = button(page, "Continuar com este texto"), send = button(page, "Enviar pauta");
+  // O leitor de tela só anuncia de novo se o conteúdo do aviso for trocado.
+  await area(page).getByRole("status").evaluate(element => {
+    const state = window as typeof window & { announced: number };
+    state.announced = 0;
+    new MutationObserver(changes => { state.announced += changes.filter(change => change.addedNodes.length).length; }).observe(element, { childList: true, subtree: true });
+  });
+  const announced = () => page.evaluate(() => (window as typeof window & { announced: number }).announced);
+
+  await press(page, go);
+  await replaceDraft(page, { fields: { title: "Terceira versão", public_text: "" } });
+  await expect(area(page).getByText("Terceira versão")).toBeVisible();
+  await page.mouse.up();
+  await expect(title(page, "Pauta para o Content Room")).toBeFocused();
+  await expect(go).toBeVisible();
+  await expect(send).toHaveCount(0);
+  await expect(swapped(page)).toBeVisible();
+  expect(await announced()).toBe(1);
+
+  await go.focus();
+  await page.keyboard.down("Space");
+  await replaceDraft(page, { fields: { title: "Quarta versão", public_text: "" } });
+  await expect(area(page).getByText("Quarta versão")).toBeVisible();
+  await page.keyboard.up("Space");
+  // O botão foi recriado: o foco vai para o título, e o Tab volta a alcançar o botão.
+  await expect(title(page, "Pauta para o Content Room")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(go).toBeFocused();
+  await expect(send).toHaveCount(0);
+  expect(await announced()).toBe(2);
+
+  await page.keyboard.press("Enter");
+  await expect(title(page, "Pauta para o Content Room")).toBeFocused();
+  await expect(send).toBeVisible();
+  expect(pc.saves).toHaveLength(0);
+});
+
+test("em conflito, o texto do PC que mudou é avisado e lido antes da escolha", async ({ page }) => {
+  const pc = new Pc(content());
+  await pc.attach(page);
+  await keepPauta(page, "Pauta em conflito");
+  await button(page, "Enviar pauta").click();
+  await expect(area(page).getByText("Recebida", { exact: true })).toBeVisible();
+  const card = pc.only();
+  card.fields = { title: "Escrito no PC", public_text: "" };
+  card.revision += 1;
+  await button(page, "Corrigir pauta").click();
+  await area(page).getByLabel("Título").fill("Corrigida no celular");
+  await button(page, "Guardar correção").click();
+  await button(page, "Enviar correção").click();
+  const mine = button(page, "Usar o meu texto"), theirs = button(page, "Ficar com o texto do PC");
+  // O conflito que nasce do próprio envio já mostra os dois textos e a escolha.
+  await expect(theirs).toBeVisible();
+  const notice = area(page).getByText("O texto do PC mudou. Esta é a versão atual.", { exact: true });
+  await expect(notice).toHaveCount(0);
+  await page.evaluate(() => window.addEventListener("focus", event => { if (event.isTrusted) event.stopImmediatePropagation(); }, true));
+
+  await press(page, theirs);
+  await replaceDraft(page, { revision: card.revision + 1, pcFields: { title: "Mais novo no PC", public_text: "" } });
+  await expect(area(page).getByText("Mais novo no PC")).toBeVisible();
+  await page.mouse.up();
+  await expect(notice).toBeVisible();
+  await expect(area(page).getByText("Corrigida no celular")).toBeVisible();
+  await expect(mine).toHaveCount(0);
+  await expect(theirs).toHaveCount(0);
+  expect((await stored(page)).rows).toMatchObject([{ draft: { status: "conflict", fields: { title: "Corrigida no celular" } } }]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  if (process.env.TOMORROW_PATH_CAPTURAS) await page.screenshot({ path: `${process.env.TOMORROW_PATH_CAPTURAS}/conflito-trocado.png`, fullPage: true });
+  await button(page, "Continuar com estes textos").click();
+  await expect(mine).toBeVisible();
+  await theirs.click();
+  await expect.poll(async () => (await stored(page)).rows).toMatchObject([{ draft: { status: "saved", fields: { title: "Mais novo no PC" } } }]);
 });
 
 test("envio sem confirmação não passa para a sala restaurada, e a ligação ocupada não é trocada", async ({ page }) => {

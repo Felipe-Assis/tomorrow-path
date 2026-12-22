@@ -246,7 +246,7 @@ export default function Mobile() {
     {refused.length > 0 && <section className="support__block" aria-labelledby="mobile-refused"><h2 id="mobile-refused">Não foi enviado</h2><p>Estes itens ficam neste celular até serem removidos. Não serão enviados de novo.</p><ul className="mobile__list">{refused.map(({ item, rejection }) => <li key={item.client_id}><b>{item.kind === "habit" ? `${view?.habits.find(h => h.id === item.habit_id)?.name ?? "Hábito"} · ${shortDate(item.day)}` : item.title}</b><p>{rejectionMessage(item.kind, rejection)}</p><Button onClick={() => void removeRejected(item.client_id, item.kind)}>{item.kind === "task" ? "Remover tarefa" : "Remover marcação"}</Button></li>)}</ul></section>}
     <div className="support__block">
       <p id="mobile-sync-scope">Tarefas e hábitos são enviados automaticamente quando o PC responde. Textos das salas só vão quando você toca em Enviar.</p>
-      <Button ref={refreshButton} aria-describedby="mobile-sync-scope" onClick={() => void refresh()} disabled={today.isFetching}>Atualizar e enviar pendentes</Button>
+      <Button ref={refreshButton} aria-describedby="mobile-sync-scope" aria-disabled={today.isFetching} onClick={() => { if (!today.isFetching) void refresh(); }}>Atualizar e enviar pendentes</Button>
     </div>
     <RoomWritingEntry connected={connected} open={writingOpen} heading={writingHeading}
       onReturn={() => writingShortcut.current?.focus()}

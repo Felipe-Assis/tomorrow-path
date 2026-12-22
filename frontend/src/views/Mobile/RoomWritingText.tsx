@@ -11,6 +11,7 @@ import { CLOSED, claimOwner, denySession, markForDenial, readMark, recordedOwner
 
 /** Maior que a soma dos prazos do PC para conferir e gravar numa sala. */
 const SEND_MS = 20_000;
+const CHANGED = "O texto mudou em outra aba. Esta é a versão atual.";
 export const REMOVED = "Os textos foram retirados deste celular em outra aba.";
 type Busy = "" | "local" | "send" | "check";
 type Confirmation = "" | "leave" | { version: string; draft: Draft | null };
@@ -71,6 +72,8 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
   const [error, setError] = useState("");
   const [ask, setAsk] = useState<Confirmation>("");
   const [clash, setClash] = useState<{ slot: Slot | null } | null>(null);
+  // O que a pessoa viu ou escreveu aqui. Se uma releitura trouxer outro texto, ele precisa ser lido antes de sair daqui.
+  const [read, setRead] = useState(draft);
   const life = useRef(new AbortController());
   const working = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -90,7 +93,12 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
   const correcting = !!draft && draft.revision !== null;
   const dirty = !!form && !sameText(room, form.values, draft?.fields);
   const usable = (stored?: Draft | null) => !stored || stored.status === "local" || stored.status === "saved";
-  const view = editing ? "form" : remembered ? `text:${draft?.version}` : "consent";
+  const same = (seen?: Fields, now?: Fields) => !!seen && sameText(room, typed(room, seen), now);
+  const conflict = draft?.status === "conflict" && link !== "replaced" ? draft : null;
+  const mineChanged = !!draft && !same(read?.fields, draft.fields);
+  const pcChanged = !!conflict && !same(read?.status === "conflict" ? read.pcFields : undefined, conflict.pcFields);
+  const unread = !editing && !busy && (mineChanged || pcChanged);
+  const view = editing ? "form" : remembered ? `text:${draft?.version}:${unread}` : "consent";
   const checking = busy === "check";
   useLayoutEffect(() => { if (!checking) heading.current?.focus(); }, [view, checking]);
   useLayoutEffect(() => { if (ask || clash) question.current?.focus(); }, [ask, clash]);
@@ -135,7 +143,7 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
   const store = (base: string | null, values: Typed) => act("local", "Não foi possível guardar neste celular. O que você escreveu continua na tela.", async signal => {
     try {
       if (base === null) throw new Error("Destino não lembrado.");
-      await saveRoomCaptureLocally(destination, base, toFields(values));
+      setRead(await saveRoomCaptureLocally(destination, base, toFields(values)));
     } catch (failure) {
       const slot = await readRoomCaptureSlot(destination);
       if (signal.aborted) return;
@@ -156,7 +164,7 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
     // Uma terceira aba pode ter escrito enquanto isso; o texto dela não é trocado sem perguntar.
     if (slot.draft) { setClash({ slot }); return; }
     setForm({ base: slot.version, values });
-    await saveRoomCaptureLocally(destination, slot.version, toFields(values));
+    setRead(await saveRoomCaptureLocally(destination, slot.version, toFields(values)));
     if (signal.aborted) return;
     await reload();
     if (signal.aborted) return;
@@ -192,6 +200,8 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
     }
     const { status } = result;
     if (status === "denied" || status === "cancelled" || signal.aborted || !acceptsMark(mark)) return;
+    // O conflito que nasce deste envio já mostra os dois textos e pede a escolha.
+    if (result.status === "updated") setRead(result.draft);
     if (status === "permission" || status === "session" || (status === "stale" && connected)) {
       setBusy("check");
       // A consulta confirma a conta antes de reler seus textos e atualiza o vínculo exibido.
@@ -207,11 +217,11 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
     if (status === "session") setMessage(`O PC não aceitou este envio porque a ligação com a sala mudou. ${kept} ${stuck}`);
     if (result.status === "invalid") setMessage(`O PC não aceitou este texto. ${kept}${result.editable ? " Corrija antes de enviar de novo." : ` ${stuck}`}`);
     if (status === "unverified") setMessage(`Não deu para entender a resposta do PC. ${kept} Você pode enviar de novo.`);
-    if (status === "stale") setMessage("O texto mudou em outra aba. Esta é a versão atual.");
+    if (status === "stale") setMessage(CHANGED);
   });
 
   const choose = (choice: "device" | "pc") => draft && act("local", "O texto mudou em outra aba. Confira a versão atual e escolha de novo.", async signal => {
-    await resolveRoomCaptureConflict(destination, draft.version, choice);
+    setRead(await resolveRoomCaptureConflict(destination, draft.version, choice));
     if (!signal.aborted) await reload();
   });
 
@@ -272,6 +282,11 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
     }}>
       {draft ? "Excluir deste celular" : `Esquecer o ${kind.room} neste celular`}</Button>;
 
+  // Uma versão que chega entre apertar e soltar recria o botão, e o toque não vale para ela.
+  const confirmRead = unread && <div className="room-writing__actions">
+    <Button key={draft!.version} variant="primary" onClick={() => { setRead(draft); setMessage(""); setError(""); }}>{conflict ? "Continuar com estes textos" : "Continuar com este texto"}</Button>
+    <p className="field__hint">Leia antes de continuar. Este toque não copia nem envia nada.</p></div>;
+
   if (checking) return <p role="status">Conferindo a conta e a permissão com o PC…</p>;
 
   return <article className="room-writing__sheet" aria-labelledby="room-writing-title" aria-busy={busy !== ""}>
@@ -284,7 +299,7 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
       {room === "social" && <p className="muted">Área {scope}</p>}
     </header>
     {error && <p ref={alert} tabIndex={-1} role="alert" className="room-writing__alert">{error}</p>}
-    <p role="status" className="room-writing__message">{busy === "send" ? "Enviando para o PC. Não precisa tocar de novo." : message}</p>
+    <p role="status" className="room-writing__message">{busy === "send" ? "Enviando para o PC. Não precisa tocar de novo." : unread ? <span key={draft!.version}>{mineChanged ? CHANGED : "O texto do PC mudou. Esta é a versão atual."}</span> : message}</p>
 
     {!remembered && !form && <>
       <p><b>Guardar neste celular o que você escrever?</b></p>
@@ -335,7 +350,7 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
           {!clash.slot ? <Button variant="primary" aria-disabled={blocked} onClick={() => void restore(editing.values)}>Lembrar e guardar o que escrevi</Button>
             : usable(theirs) && <Button variant="primary" aria-disabled={blocked} onClick={() => void store(clash.slot!.version,
               room === "social" && theirs?.revision != null ? { ...typed(room, theirs.fields), draft: editing.values.draft } : editing.values)}>Guardar o que escrevi</Button>}
-          <Button onClick={() => { closeForm(); void reload(); }}>{theirs ? "Ficar com o da outra aba" : "Não guardar"}</Button>
+          <Button onClick={() => { if (theirs) setRead(theirs); closeForm(); void reload(); }}>{theirs ? "Ficar com o da outra aba" : "Não guardar"}</Button>
         </div>
       </div> : <div className="room-writing__actions">
         <Button type="submit" variant="primary" aria-disabled={blocked}>{busy === "local" ? "Guardando…" : draft ? "Guardar correção" : `Guardar ${item}`}</Button>
@@ -346,7 +361,7 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
 
     {!editing && draft && <>
       <Where draft={draft} />
-      {link === "replaced" ? <>
+      {unread && !conflict ? <><Written room={room} fields={draft.fields} />{confirmRead}</> : link === "replaced" ? <>
         <p>A sala do PC foi restaurada ou trocada. Este texto é da ligação anterior e não vai para a nova.</p>
         {draft.status !== "awaiting" && (draft.status !== "local" || draft.revision !== null) && <p>O PC pode ter recebido uma versão antes. Confira lá para não repetir.</p>}
         {!current && <p>Esta área não está liberada agora no {kind.room}.</p>}
@@ -356,15 +371,16 @@ export default function RoomWritingText({ entry, connected, offline, ownerSignal
         {current && !current.taken && draft.status !== "awaiting" && <div className="room-writing__actions"><Button variant="primary" aria-disabled={blocked} onClick={() => void copy()}>Guardar como {kind.fresh}</Button>
           <p className="field__hint">O texto passa para a ligação atual e continua guardado neste celular. O envio é outro toque.</p></div>}
       </> : draft.status === "conflict" ? <>
-        <p>O texto mudou no PC depois do último envio. Escolha qual fica.</p>
+        <p>O texto mudou no PC depois do último envio. {unread ? "Leia os dois antes de escolher." : "Escolha qual fica."}</p>
         <section className="room-writing__side" aria-labelledby="room-writing-mine"><h4 id="room-writing-mine">Seu texto, neste celular</h4>
           <Written room={room} fields={draft.fields} other={draft.pcFields} />
-          <Button aria-disabled={blocked} onClick={() => void choose("device")}>Usar o meu texto</Button>
-          <p className="field__hint">O PC só muda depois que você tocar em Enviar.</p></section>
+          {!unread && <><Button aria-disabled={blocked} onClick={() => void choose("device")}>Usar o meu texto</Button>
+          <p className="field__hint">O PC só muda depois que você tocar em Enviar.</p></>}</section>
         <section className="room-writing__side" aria-labelledby="room-writing-pc"><h4 id="room-writing-pc">Texto que está no PC</h4>
           <Written room={room} fields={draft.pcFields} other={draft.fields} />
-          <Button aria-disabled={blocked} onClick={() => void choose("pc")}>Ficar com o texto do PC</Button>
-          <p className="field__hint">O seu texto sai deste celular.</p></section>
+          {!unread && <><Button aria-disabled={blocked} onClick={() => void choose("pc")}>Ficar com o texto do PC</Button>
+          <p className="field__hint">O seu texto sai deste celular.</p></>}</section>
+        {confirmRead}
       </> : <>
         {draft.status === "awaiting" && <p>Pode ter chegado ou não. Enviar de novo não cria {kind.another}. Para corrigir, espere a confirmação.</p>}
         {draft.status === "unavailable" && <p>{kind.this} pode ter sido apagad{kind.end}, encerrad{kind.end} ou mudad{kind.end} no PC. O seu texto continua aqui.</p>}

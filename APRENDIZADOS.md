@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | Texto trocado durante o toque | Uma versão nova podia chegar entre apertar e soltar o botão, e o toque valia para um texto não lido. | Prenda o botão à versão mostrada e peça leitura quando o texto mudar, antes, durante ou depois do toque. Confira [a escrita nas salas](frontend/e2e/escrita-salas.spec.ts).
+
 2026-12-22 | Entender a frase da pessoa | Três rodadas de regras para cortar o dia do título ainda estragavam frases: "pagar diarista sexta" e "estudar prova sexta" têm a mesma forma. | Não altere o texto nem aplique sozinho o que a forma não distingue; ofereça um toque. Confira a [tabela de frases](frontend/tests/capture-phrase.test.ts).
 
 2026-12-22 | App local sem internet | O TanStack Query pausava leituras e gravações do servidor local, e um hábito aparecia feito sem ter sido gravado. | No PC, use networkMode "always". Deixe em "online" o que consulta a internet e guarda a hora da tentativa, como o clima. Veja [query-client](frontend/tests/query-client.test.ts).

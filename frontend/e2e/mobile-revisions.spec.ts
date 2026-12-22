@@ -304,10 +304,17 @@ for (const change of [
 ] as const) {
   for (const timing of ["antes do envio", "depois do envio"] as const) {
     test(`hábito ${change.name} no PC ${timing} transfere foco e anuncia a mudança da lista`, async ({ page }, testInfo) => {
-      let changed = false;
-      await page.route("**/api/rituals/today", route => route.fulfill({ json: { ...EMPTY, habits: changed ? change.habits : [HABIT] } }));
+      let changed = false, synced = false;
+      let release = () => {};
+      const afterTab = new Promise<void>(resolve => { release = resolve; });
+      await page.route("**/api/rituals/today", async route => {
+        const habits = changed ? change.habits : [HABIT];
+        // A releitura que segue o envio fica aberta até o Tab: é quando o botão de atualizar não podia receber o foco.
+        if (synced && timing === "antes do envio") await afterTab;
+        await route.fulfill({ json: { ...EMPTY, habits } });
+      });
       await page.route("**/api/mobile/sync", route => {
-        changed = true;
+        changed = synced = true;
         return route.fulfill({ json: { results: route.request().postDataJSON().items.map((i: { client_id: string }) => ({ client_id: i.client_id, status: change.result, code: change.code })) } });
       });
       await page.goto("/m/hoje");
@@ -323,10 +330,60 @@ for (const change of [
       if (change.reason) await expect(page.getByRole("region", { name: "Não foi enviado" }).getByText(change.reason, { exact: true })).toBeVisible();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: change.reason ? "Remover marcação" : "Atualizar e enviar pendentes", exact: true })).toBeFocused();
+      release();
       if (timing === "antes do envio") await captureThemes(page, testInfo, `habito-${change.name}`);
     });
   }
 }
+
+test("durante a recarga, Atualizar continua no Tab, diz que está ocupado e não envia duas vezes", async ({ page }) => {
+  let live = false, reads = 0;
+  const sent: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  // Sem o ciclo de 15 s, só os pedidos deste teste contam.
+  await page.addInitScript(() => {
+    const start = window.setInterval.bind(window);
+    window.setInterval = ((run: TimerHandler, every?: number) => every === 15_000 ? 0 : start(run, every)) as typeof window.setInterval;
+  });
+  await page.route("**/api/rituals/today", async route => {
+    if (!live) return route.fulfill({ json: { ...EMPTY, offline: true } });
+    reads += 1;
+    if (reads === 1) await held;
+    return route.fulfill({ json: EMPTY });
+  });
+  await page.route("**/api/mobile/sync", route => {
+    const { items } = route.request().postDataJSON();
+    sent.push(...items.map((item: { client_id: string }) => item.client_id));
+    return route.fulfill({ json: { results: items.map((item: { client_id: string }) => ({ client_id: item.client_id, status: "applied" })) } });
+  });
+  await page.goto("/m/hoje");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Tarefa", { exact: true }).fill("Tarefa sintética");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("◷ Pendente de envio")).toBeVisible();
+  const update = page.getByRole("button", { name: "Atualizar e enviar pendentes", exact: true });
+  await expect(update).toBeEnabled();
+  live = true;
+  await update.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => reads).toBe(1);
+  await expect(update).toHaveAttribute("aria-disabled", "true");
+  await expect(update).toBeFocused();
+  expect(await update.evaluate(element => Number(getComputedStyle(element).opacity) < 1 || getComputedStyle(element).cursor)).not.toBe("pointer");
+  await page.keyboard.press("Enter");
+  await update.evaluate((element: HTMLButtonElement) => element.click());
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(update).toBeFocused();
+  release();
+  await expect(page.getByRole("status").filter({ hasText: "1 item do celular entrou." })).toBeVisible();
+  await expect(update).toBeEnabled();
+  await expect(update).toBeFocused();
+  expect(sent).toHaveLength(1);
+  // Uma leitura do toque e outra depois do envio; os toques durante a recarga não abriram uma terceira.
+  expect(reads).toBe(2);
+});
 
 test("a atualização dos hábitos preserva o foco se a pessoa já foi para outro controle", async ({ page }) => {
   let reads = 0;
