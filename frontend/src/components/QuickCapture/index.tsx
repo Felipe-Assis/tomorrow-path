@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import Button from "../Button";
 import { ApiError, request } from "../../api/client";
 import type { components } from "../../api/types";
@@ -67,6 +67,7 @@ export default function QuickCapture() {
   const alertFocus = useRef(false);
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
+  const navigation = useNavigationType();
   const mutation = useMutation({ mutationFn: createTask, retry: false });
   const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), enabled: opened, retry: false });
   const keysOn = useKeysOn();
@@ -165,12 +166,19 @@ export default function QuickCapture() {
   }, []);
 
   // Trocar de página fecha a folha. O endereço muda antes de a tela carregar: quem abriu nessa espera
-  // já estava indo para cá e continua escrevendo.
+  // já estava indo para cá e continua escrevendo. Redirecionamento do próprio app (REPLACE, como o da raiz)
+  // também não é uma saída.
   // A confirmação "Tarefa guardada." não segue para a próxima página (B9).
   useEffect(() => {
-    if (openedAt.current !== pathname) dialog.current?.close();
-    openedAt.current = null;
+    if (openedAt.current !== pathname && navigation !== "REPLACE") dialog.current?.close();
+    openedAt.current = pathname;
     setNotice("");
+    // Voltar antes de a outra tela chegar é desistir dela, mas o pathname daqui nem chega a mudar.
+    function back() {
+      if (window.location.pathname === pathname && openedAt.current !== pathname) dialog.current?.close();
+    }
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
   }, [pathname]);
   const inline = pathname === "/hoje";
 

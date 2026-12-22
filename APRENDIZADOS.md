@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | Anotar na abertura do app | O redirecionamento da raiz trocava o endereço depois que a pessoa já tinha começado a escrever, e a folha tratava isso como saída voluntária. | Separe a navegação do próprio app (REPLACE) da ação da pessoa e segure a resposta que decide o destino em [quick-capture-pending](frontend/e2e/quick-capture-pending.spec.ts).
+
 2026-12-22 | Anotar durante o carregamento | O endereço de destino já aparecia quando a pessoa começou a escrever. A chegada de Semana ou Mês fechava Anotar e apagava a edição. | Compare o endereço da abertura com o da tela que chegou. Confira o foco, o texto e a limpeza da confirmação em [quick-capture-pending](frontend/e2e/quick-capture-pending.spec.ts).
 
 2026-12-22 | Navegação rápida | O redirecionamento sem título desmontava Hoje, mas o caminho registrado ficava igual ao da nova página de Hoje. O foco não voltava ao título. | Cubra a volta antes de o destino carregar, o primeiro Tab e a entrada num campo enquanto a rota carrega em [shell.spec.ts](frontend/e2e/shell.spec.ts).

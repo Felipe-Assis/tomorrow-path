@@ -1,11 +1,11 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
-// Segura o código de uma tela sob demanda até o teste liberar.
-async function segura(page: Page, asset: RegExp) {
+// Segura o código de uma tela ou uma resposta até o teste liberar.
+async function segura(page: Page, asset: RegExp, segue = (route: Route) => route.continue()) {
   let solta = () => {};
   const presa = new Promise<void>((resolve) => { solta = resolve; });
-  await page.route(asset, async (route) => { await presa; await route.continue(); });
+  await page.route(asset, async (route) => { await presa; await segue(route); });
   return solta;
 }
 
@@ -102,6 +102,76 @@ test("a confirmação de quem guardou durante a espera não segue para a tela qu
     solta();
     await expect(page.locator(".semana-next")).toBeVisible();
     await expect(aviso).toHaveText("");
+  } finally {
+    solta();
+  }
+});
+
+for (const destino of ["/hoje", "/comecar"]) {
+  test(`o redirecionamento da raiz para ${destino} não apaga o que a pessoa está anotando`, async ({ page }) => {
+    // Relógio parado: a raiz só decide quando o teste liberar a leitura ou passar o limite de espera dela.
+    await page.clock.install({ time: new Date("2026-10-26T12:00:00Z") });
+    await page.clock.pauseAt(new Date("2026-10-26T12:00:01Z"));
+    const vazia = { items: [], total: 0, limit: 1, offset: 0, oldest_competence_month: null };
+    await page.route(/\/api\/(money\/accounts|goals)$/, (route) => route.fulfill({ json: [] }));
+    await page.route(/\/api\/(money\/transactions|time\/tasks)\?limit=1$/, (route) => route.fulfill({ json: vazia }));
+    await page.route(/\/api\/time\/habits$/, (route) => route.fulfill({ json: { date: "2026-10-26", habits: [] } }));
+    const solta = await segura(page, /\/api\/goals$/, (route) => route.fallback());
+    try {
+      await page.goto("/");
+      const gatilho = page.getByRole("button", { name: "Anotar", exact: true });
+      await gatilho.click();
+      const folha = page.getByRole("dialog", { name: "Anotar tarefa" });
+      const campo = folha.getByLabel("Tarefa", { exact: true });
+      await campo.fill("Rascunho fictício da raiz");
+      await expect(page.getByText("Abrindo o TomorrowPath…")).toBeVisible();
+      await expect(page).toHaveURL(/\/$/);
+
+      if (destino === "/hoje") await page.clock.runFor(3000);
+      else solta();
+      await expect(page).toHaveURL(new RegExp(`${destino}$`));
+      await expect(page.getByRole("heading", { level: 1, includeHidden: true })).toBeVisible();
+      await expect(folha).toBeVisible();
+      await expect(campo).toHaveValue("Rascunho fictício da raiz");
+      await expect(campo).toBeFocused();
+
+      // No Hoje o botão da abertura já saiu: o foco vai para o Anotar que está na tela.
+      await page.keyboard.press("Escape");
+      await expect(folha).not.toBeVisible();
+      await expect(gatilho).toBeFocused();
+    } finally {
+      solta();
+    }
+  });
+}
+
+test("Voltar durante a espera descarta o rascunho; Avançar e anotar até a tela chegar preserva", async ({ page }) => {
+  const solta = await segura(page, /\/assets\/Semana-[\w-]+\.js$/);
+  try {
+    await page.goto("/hoje");
+    const gatilho = page.getByRole("button", { name: "Anotar", exact: true });
+    await expect(gatilho).toBeVisible();
+    await page.keyboard.press("2");
+    await expect(page).toHaveURL(/\/semana$/);
+    await gatilho.click();
+    const folha = page.getByRole("dialog", { name: "Anotar tarefa" });
+    const campo = folha.getByLabel("Tarefa", { exact: true });
+    await campo.fill("Rascunho que some ao voltar");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/hoje$/);
+    await expect(folha).not.toBeVisible();
+    await expect(gatilho).toBeFocused();
+
+    await page.goForward();
+    await expect(page).toHaveURL(/\/semana$/);
+    await gatilho.click();
+    await expect(campo).toHaveValue("");
+    await campo.fill("Rascunho fictício ao avançar");
+    solta();
+    await expect(page.locator(".semana-next")).toBeVisible();
+    await expect(folha).toBeVisible();
+    await expect(campo).toHaveValue("Rascunho fictício ao avançar");
+    await expect(campo).toBeFocused();
   } finally {
     solta();
   }
