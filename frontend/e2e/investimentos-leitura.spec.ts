@@ -181,40 +181,40 @@ test("detalhe do percentual troca o valor anterior pelo da nova leitura", async 
   await expect(dialog).toContainText("5,25%");
 });
 
-test("sem rede, a tela e o detalhe explicam a pausa e leem ao reconectar", async ({ page }) => {
+test("PC sem internet: a tela e o detalhe leem do servidor local", async ({ page }) => {
   const { reads, lose } = await openWithPendingImport(page);
   await total(page).getByRole("button").last().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("78.000,00");
-  // O React Query segue estes eventos do navegador; as rotas simuladas continuam respondendo.
+  // O React Query segue estes eventos do navegador; as rotas simuladas respondem como o servidor local.
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   await lose();
-  const paused = "Sem rede, a leitura está pausada. Reconecte para continuar.";
-  await expect(dialog.getByRole("status")).toHaveText(paused);
-  await expect(page.locator(".investments__refresh [role=status]")).toHaveText(paused);
-  await expect(dialog).not.toContainText("78.000,00");
-  expect(reads).toHaveLength(1);
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(() => reads.length).toBe(2);
+  await expect(dialog.getByRole("status")).toHaveText(LOADING);
+  await expect(page.locator(".investments__refresh [role=status]")).toHaveText(LOADING);
+  await expect(dialog).not.toContainText("78.000,00");
   await reads[1](nextPortfolio());
   await expect(dialog).toContainText("79.000,00");
+  await expect(dialog.getByRole("status")).toHaveText("");
 });
 
-test("detalhe aberto avisa quando mostra a última leitura, sem rede ou depois de falha", async ({ page }) => {
+test("detalhe aberto avisa quando mostra a última leitura e deixa tentar de novo, mesmo sem internet", async ({ page }) => {
   const reads = await mockReads(page);
   await page.goto("/dinheiro/investimentos");
   await total(page).getByRole("button").last().click();
   const dialog = page.getByRole("dialog");
+  const again = () => page.locator("#investments-refresh").evaluate((button: HTMLButtonElement) => button.click());
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-  await page.locator("#investments-refresh").evaluate((button: HTMLButtonElement) => button.click());
-  await expect(dialog.getByRole("status")).toHaveText("Sem rede, a leitura está pausada. Mostrando a última leitura.");
-  await expect(dialog).toContainText("78.000,00");
-  expect(reads).toHaveLength(1);
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await again();
   await expect.poll(() => reads.length).toBe(2);
   await reads[1](null);
   await expect(dialog.getByRole("status")).toHaveText("Não foi possível atualizar. Mostrando a última leitura.");
   await expect(dialog).toContainText("78.000,00");
+  await again();
+  await expect.poll(() => reads.length).toBe(3);
+  await reads[2](nextPortfolio());
+  await expect(dialog).toContainText("79.000,00");
+  await expect(dialog.getByRole("status")).toHaveText("");
 });
 
 test("sem folha aberta, o foco do valor retirado vai para Atualizar investimentos", async ({ page }) => {

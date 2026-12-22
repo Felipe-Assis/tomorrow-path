@@ -1,11 +1,12 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider, useLocation } from "react-router-dom";
 import AppShell from "./AppShell";
+import { createQueryClient } from "./queryClient";
 import AppRoutes from "./routes";
 import QuickCapture from "../components/QuickCapture";
 import WeatherRefresh from "../views/Ajustes/Clima/WeatherRefresh";
 
-const client = new QueryClient();
+const client = createQueryClient();
 
 function Surface() {
   const { pathname } = useLocation();

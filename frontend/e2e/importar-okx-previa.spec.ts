@@ -470,24 +470,27 @@ test("importar setembro da B3 não apaga o aviso de outubro", async ({ page }) =
   await expect(alerts).toHaveText([unconfirmedB3("outubro de 2026")]);
 });
 
-test("sem rede, a conferência aparece pausada e continua ao reconectar", async ({ page }) => {
+test("PC sem internet: a conferência lê do servidor local e não repete o envio", async ({ page }) => {
   await page.clock.setFixedTime(new Date(SENT_AT));
   await mockStatus(page);
-  await page.route("**/api/investments/imports/okx/confirm?**", (route) => route.fulfill(LOST));
+  let sends = 0;
+  await page.route("**/api/investments/imports/okx/confirm?**", (route) => { sends += 1; return route.fulfill(LOST); });
   await openPreview(page, {});
   let reads = 0;
   await page.route("**/api/settings", (route) => { reads += 1; return route.fulfill({ json: savedSettings() }); });
-  // O React Query segue estes eventos do navegador; as rotas simuladas continuam respondendo.
+  // O React Query segue estes eventos do navegador; as rotas simuladas respondem como o servidor local.
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   await page.getByRole("button", { name: "Importar o arquivo da OKX" }).click();
   const area = page.getByRole("region", { name: "Arquivo", exact: true });
   await expect(area.getByRole("alert")).toHaveText(unconfirmed("okx.csv", "OKX"));
-  await expect(area.getByRole("status")).toHaveText("Sem rede, a leitura está pausada. Reconecte para ver a última importação.");
-  await expect(area.getByRole("button", { name: "Conferir a última importação" })).toHaveAttribute("aria-disabled", "true");
-  expect(reads).toBe(0);
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(area.getByRole("status")).toHaveText("Última importação em 24/10 às 14:32.");
+  await expect(area.getByRole("button", { name: "Conferir a última importação" })).not.toHaveAttribute("aria-disabled", "true");
+  const before = reads;
+  expect(before).toBeGreaterThan(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => reads).toBeGreaterThan(before);
   await expect(area.getByRole("alert")).toHaveText(unconfirmed("okx.csv", "OKX"));
+  expect(sends).toBe(1);
 });
 
 test("Investimentos não mostra a leitura anterior ao envio sem confirmação", async ({ page }) => {

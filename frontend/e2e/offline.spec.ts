@@ -395,3 +395,55 @@ test("celular: falha ao guardar a lista diz o que ficou neste celular e leva o f
   await expect(dialog.getByText("1 tarefa", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("c3-celular-falha.png") });
 });
+
+test("PC sem internet: Hoje, Anotar e hábito continuam falando com o servidor local", async ({ page, request }, testInfo) => {
+  const name = `sem internet ${testInfo.project.name}`;
+  const created = await request.post("/api/time/habits", { headers: { "X-TomorrowPath": "1" }, data: { name: `Hábito ${name}`, start_date: day } });
+  expect(created.status()).toBe(201);
+  const id = (await created.json()).id;
+  const readHabit = async () => (await (await request.get("/api/time/habits")).json()).habits.find((h: { id: number }) => h.id === id);
+  const sent: string[] = [];
+  page.on("request", req => { if (req.method() !== "GET") sent.push(`${req.method()} ${new URL(req.url()).pathname}`); });
+  try {
+    await page.goto("/hoje");
+    const habit = page.getByRole("button", { name: new RegExp(`^Hábito ${name}`) });
+    await expect(habit).toHaveAttribute("aria-pressed", "false");
+    // Só a internet cai: o navegador avisa, e o endereço 127.0.0.1 segue respondendo (setOffline cortaria os dois).
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+      window.dispatchEvent(new Event("offline"));
+    });
+
+    await habit.click();
+    await expect(habit).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await readHabit()).days.at(-1).result).toBe("feito");
+
+    await page.getByRole("button", { name: "Anotar", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Anotar tarefa" });
+    await dialog.getByLabel("Tarefa", { exact: true }).fill(`Tarefa ${name}`);
+    await dialog.getByRole("button", { name: "Guardar tarefa", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByText("Tarefa guardada.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`Tarefa ${name}`) })).toBeVisible();
+
+    // Uma tela ainda sem dados também abre.
+    await page.goto("about:blank");
+    await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }));
+    await page.goto("/hoje");
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await page.evaluate(() => { history.pushState(null, "", "/tempo/tarefas"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(page.getByRole("heading", { name: `Tarefa ${name}`, exact: true })).toBeVisible();
+
+    // A volta da internet não reenvia o que já entrou.
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(async () => titlesWith(request, `Tarefa ${name}`)).toEqual([`Tarefa ${name}`]);
+    expect(sent.filter(item => item === "POST /api/time/tasks")).toHaveLength(1);
+    expect(sent.filter(item => item.startsWith(`PUT /api/time/habits/${id}/`))).toHaveLength(1);
+  } finally {
+    const current = await readHabit();
+    const archived = await request.patch(`/api/time/habits/${id}`, {
+      headers: { "X-TomorrowPath": "1" }, data: { expected_revision: current.revision, archived: true },
+    });
+    expect(archived.status()).toBe(200);
+  }
+});

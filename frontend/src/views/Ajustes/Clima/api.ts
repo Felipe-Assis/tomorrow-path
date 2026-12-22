@@ -10,6 +10,8 @@ const interval = 60 * 60 * 1000 + 1000;
 export const refreshOptions = queryOptions({
   queryKey: refreshKey,
   queryFn: () => postJson<Weather>("/api/weather/refresh"),
+  // Depende da internet: uma busca offline voltaria com o cache velho e adiaria a próxima em 1 h.
+  networkMode: "online",
   staleTime: interval,
   retry: false,
   refetchOnWindowFocus: false,

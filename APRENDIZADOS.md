@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | App local sem internet | O TanStack Query pausava leituras e gravações do servidor local, e um hábito aparecia feito sem ter sido gravado. | No PC, use networkMode "always". Deixe em "online" o que consulta a internet e guarda a hora da tentativa, como o clima. Veja [query-client](frontend/tests/query-client.test.ts).
+
 2026-12-22 | Inspeção do pacote | O inspetor aprovava um setup com bytes a mais e um app.asar trocado, porque só olhava os pacotes internos. | Confira também o SHA-256 do setup, a casca e as versões fixadas no commit do release. Veja [inspect-installer](desktop/tests/inspect-installer.py).
 
 2026-12-22 | Instalador NSIS e falha no meio | A seleção só era gravada no fim. Uma atualização interrompida perdia as salas na repetição, e gravar a escolha antes fazia a primeira instalação falha contar como pronta. | Durante a extração, guarde só o que já estava instalado, e a nova seleção depois das salas. Teste falha e repetição em [installer_components](desktop/tests/installer_components.py).
