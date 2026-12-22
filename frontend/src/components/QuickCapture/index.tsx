@@ -10,32 +10,28 @@ import { Icon } from "../../app/Icons";
 import { createTask, refreshTasks } from "../../views/Tempo/Tarefas/api";
 import { todayKey } from "../../views/Hoje/api";
 import type { TodayView } from "../../views/Hoje/model";
-import { fitLine } from "./fit";
-import { enteredPrefix, lineError, pastedLines, saveLabel, toItems, type PastedTask } from "./lines";
+import { mondayOf } from "../../views/Semana/model";
+import { getWeek, weekKey } from "../../views/Semana/api";
+import { civilToday } from "./day";
+import DayPicker from "./DayPicker";
+import { choose, dayShort, emptyDraft, resolve, savedNotice, saveTaskLabel, toggleMinutes, toggleOffer, typeText, type Draft } from "./draft";
+import { dayLine, fitLine, fitReason } from "./fit";
+import { enteredPrefix, lineError, lineView, pastedLines, saveLabel, toItems, type PastedTask } from "./lines";
 import PastedList from "./PastedList";
-import { MIN_TITLE, PAUSE_MS, suggestionLine } from "./suggest";
+import { MIN_TITLE, PAUSE_MS, SUGGESTION_REASON, suggestionLine } from "./suggest";
+import Suggestions from "./Suggestions";
 import "./QuickCapture.css";
 
 type Area = components["schemas"]["Area"];
 type TaskSuggestion = components["schemas"]["TaskSuggestion"];
-type Shared = Pick<Parameters<typeof createTask>[0], "planned_on" | "estimate_min" | "area_id">;
+type Payload = Parameters<typeof createTask>[0];
 
-export function plannedDate(when: "Hoje" | "Amanhã" | "Sem data", now = new Date()): string | null {
-  if (when === "Sem data") return null;
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
-  const part = (name: string) => parts.find((item) => item.type === name)!.value;
-  const day = new Date(`${part("year")}-${part("month")}-${part("day")}T12:00:00Z`);
-  if (when === "Amanhã") day.setUTCDate(day.getUTCDate() + 1);
-  return day.toISOString().slice(0, 10);
-}
+export { plannedDate } from "./day";
 
 /** "N" só é anunciado quando o atalho de uma tecla está ligado em Ajustes. */
 export function useKeysOn(): boolean {
   return useSettings().data?.keyboard_shortcuts ?? readKeysOn();
 }
-
-/** Teclas que só passam pelo select ou fecham a folha; não são escolha de área. */
-const PASSING_KEYS = new Set(["Tab", "Shift", "Control", "Alt", "Meta", "Escape"]);
 
 function isRejected(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status >= 400 && error.status < 500;
@@ -48,20 +44,18 @@ export default function QuickCapture() {
   const opener = useRef<HTMLElement | null>(null);
   const openedAt = useRef<string | null>(null);
   const [opened, setOpened] = useState(false);
-  const [title, setTitle] = useState("");
-  const [when, setWhen] = useState<"Hoje" | "Amanhã" | "Sem data">("Hoje");
-  // `undefined` = a pessoa ainda não escolheu; só aí a sugestão das tarefas parecidas entra.
-  const [estimate, setEstimate] = useState<number | null | undefined>(undefined);
+  const [today, setToday] = useState(civilToday);
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
   // Área da vida da tarefa (task.area_id da 3.1), opcional; a lista vem das áreas de Metas.
-  const [area, setArea] = useState<string | undefined>(undefined);
+  const [area, setArea] = useState("");
   const [pause, setPause] = useState("");
   const [notice, setNotice] = useState("");
-  const [attempt, setAttempt] = useState<Parameters<typeof createTask>[0] | null>(null);
-  // Várias linhas coladas viram uma lista; `locked` guarda os campos comuns de um envio de resultado incerto.
+  const [attempt, setAttempt] = useState<Payload | null>(null);
+  // Várias linhas coladas viram uma lista; `locked` guarda, por linha, o que um envio de resultado incerto pediu.
   const [items, setItems] = useState<PastedTask[] | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [batchError, setBatchError] = useState("");
-  const [locked, setLocked] = useState<Shared | null>(null);
+  const [locked, setLocked] = useState<Record<string, Payload> | null>(null);
   const focusSingle = useRef(false);
   const alert = useRef<HTMLParagraphElement>(null);
   const alertFocus = useRef(false);
@@ -72,7 +66,16 @@ export default function QuickCapture() {
   const areas = useQuery({ queryKey: ["goals", "areas"], queryFn: () => request<Area[]>("/api/goals/areas"), enabled: opened, retry: false });
   const keysOn = useKeysOn();
   const busy = mutation.isPending || progress !== null;
-  const typed = title.trim();
+  const view = resolve(draft, today);
+  // No reenvio incerto a tela mostra o dia que já foi pedido, mesmo se a data virou.
+  const planned = attempt ? attempt.planned_on ?? null : view.planned_on;
+  const typed = view.title;
+  // Com a folha aberta na virada do dia, "Hoje" e os dias da semana acompanham.
+  useEffect(() => {
+    if (!opened) return;
+    const timer = setInterval(() => setToday(civilToday()), 15_000);
+    return () => clearInterval(timer);
+  }, [opened]);
   // Tarefas parecidas já feitas (GET /api/time/tasks/suggest). Lista colada não sugere; erro de rede,
   // nada na tela. Só vale para o título em que a pessoa parou de digitar.
   useEffect(() => {
@@ -86,25 +89,30 @@ export default function QuickCapture() {
     enabled: opened && !items && attempt === null && pause.length >= MIN_TITLE, staleTime: 5 * 60_000, retry: false,
   });
   const found = !items && pause === typed && typed.length >= MIN_TITLE && !similar.isError ? similar.data : undefined;
-  const suggestedArea = area === undefined && found?.area_id != null
+  // Só oferecidas: tempo e área das parecidas entram com um toque, e nunca no lugar do que já foi escolhido.
+  const suggestedArea = area === "" && found?.area_id != null
     ? (areas.data ?? []).find((item) => item.id === found.area_id && !item.archived) : undefined;
-  const suggestedMinutes = estimate === undefined ? found?.estimate_min ?? null : null;
-  const chosenEstimate = estimate === undefined ? suggestedMinutes : estimate;
-  const chosenArea = area ?? (suggestedArea ? String(suggestedArea.id) : "");
-  // Escolher a opção que já está marcada não dispara change. Tocar no select ou usar o teclado nele com
-  // "Sem área" na tela fixa essa escolha, para uma sugestão que chega depois não trocá-la. Com a sugestão
-  // já aplicada, nada muda: ela segue sendo sugestão e o "Desfazer" continua valendo.
-  const keepNoArea = () => { if (area === undefined && !suggestedArea) setArea(""); };
+  const suggestedMinutes = draft.estimate === null && !view.minutes ? found?.estimate_min ?? null : null;
   const suggestion = found && suggestionLine(found.based_on, suggestedMinutes, suggestedArea?.name ?? null);
+  const shared = draft.when ?? "Hoje";
   const ready = items?.filter((item) => !lineError(item.title)) ?? [];
+  const forToday = items ? ready.filter((item) => lineView(item, today, shared).planned_on === today).length : Number(planned === today);
   // Mesma chave do Hoje: aproveita o que a tela já buscou. Guardar invalida ["ritual"], então a Sobra
   // volta atualizada. Erro, outro dia ou dia sem janela: a linha some e a captura segue igual.
-  const today = useQuery({
+  const todayView = useQuery({
     queryKey: todayKey, queryFn: () => request<TodayView>("/api/rituals/today"),
-    enabled: opened && when === "Hoje", staleTime: 5 * 60_000, retry: false,
+    enabled: opened && forToday > 0, staleTime: 5 * 60_000, retry: false,
   });
-  const saldo = !today.isError && today.data?.date === plannedDate("Hoje") ? today.data.capacity?.saldo_min : null;
-  const fit = when === "Hoje" && chosenEstimate !== null ? fitLine(saldo, chosenEstimate * (items ? ready.length : 1)) : null;
+  const capacity = !todayView.isError && todayView.data?.date === today ? todayView.data.capacity : null;
+  const minutesToday = forToday && draft.estimate !== null ? draft.estimate * forToday : null;
+  const fit = minutesToday === null ? null : fitLine(capacity?.saldo_min, minutesToday);
+  // Noutro dia, só o que já está nele, com a leitura da Semana.
+  const otherDay = !items && planned !== null && planned !== today ? planned : null;
+  const week = useQuery({
+    queryKey: weekKey(mondayOf(otherDay ?? today)), queryFn: () => getWeek(mondayOf(otherDay ?? today)),
+    enabled: opened && otherDay !== null, staleTime: 5 * 60_000, retry: false,
+  });
+  const sheet = otherDay && !week.isError ? week.data?.sheet?.days?.find((item) => item.date === otherDay) : undefined;
 
   useEffect(() => {
     if (items === null && focusSingle.current) input.current?.focus();
@@ -118,7 +126,7 @@ export default function QuickCapture() {
     if (document.querySelector("dialog[open]")) return;
     opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : anchor();
     openedAt.current = window.location.pathname;
-    setNotice("");
+    setNotice(""); setToday(civilToday());
     const box = (opener.current ?? anchor())?.getBoundingClientRect();
     if (box) {
       dialog.current?.style.setProperty("--capture-top", `${box.bottom}px`);
@@ -129,13 +137,17 @@ export default function QuickCapture() {
     input.current?.focus();
   }
 
+  function clear() {
+    setDraft(emptyDraft); setArea(""); setPause("");
+    setItems(null); setBatchError(""); setAttempt(null); setLocked(null);
+  }
+
   function restoreFocus() {
     setOpened(false);
     // Esc, "Fechar sem guardar" e a troca de página descartam o rascunho do mesmo jeito (B10, B11);
     // só a tentativa de resultado incerto fica para repetir com o mesmo id.
     if (attempt === null && locked === null) {
-      setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause("");
-      setItems(null); setBatchError("");
+      clear();
       mutation.reset();
     }
     const target = opener.current;
@@ -190,8 +202,7 @@ export default function QuickCapture() {
   }
 
   function discard() {
-    setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause(""); setAttempt(null);
-    setItems(null); setBatchError(""); setLocked(null);
+    clear();
     mutation.reset();
     dialog.current?.close();
   }
@@ -200,7 +211,7 @@ export default function QuickCapture() {
     const lines = pastedLines(event.clipboardData.getData("text/plain"));
     if (!lines) return;
     event.preventDefault();
-    setTitle(""); setItems(toItems(lines)); setBatchError(""); mutation.reset();
+    setDraft(typeText(draft, "")); setItems(toItems(lines)); setBatchError(""); mutation.reset();
   }
 
   // O botão de guardar fica desabilitado no envio e perde o foco; depois da falha, o foco vai para o aviso
@@ -221,14 +232,18 @@ export default function QuickCapture() {
   // Uma por uma, cada qual com o client_id da lista; para no primeiro erro e mantém só as que faltam.
   async function saveMany() {
     if (busy || !items || !ready.length) return;
-    const shared = locked ?? { planned_on: plannedDate(when), estimate_min: chosenEstimate, area_id: chosenArea ? Number(chosenArea) : null };
+    const now = civilToday();
+    const payloads = locked ?? Object.fromEntries(ready.map((item) => {
+      const { title, planned_on, due_on } = lineView(item, now, shared);
+      return [item.client_id, { client_id: item.client_id, title, planned_on, due_on, estimate_min: draft.estimate, area_id: area ? Number(area) : null }];
+    }));
     const sent = new Set<string>();
     let failure: unknown = null;
-    setBatchError(""); setLocked(shared);
+    setBatchError(""); setLocked(payloads);
     setProgress({ done: 0, total: ready.length });
     for (const item of ready) {
       try {
-        await createTask({ client_id: item.client_id, title: item.title.trim(), ...shared });
+        await createTask(payloads[item.client_id]);
       } catch (error) { failure = error; break; }
       sent.add(item.client_id);
       setProgress({ done: sent.size, total: ready.length });
@@ -236,8 +251,7 @@ export default function QuickCapture() {
     if (sent.size) await refreshTasks(queryClient).catch(() => {});
     setProgress(null);
     if (failure === null) {
-      setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause("");
-      setItems(null); setLocked(null);
+      clear();
       setNotice(sent.size === 1 ? "Tarefa guardada." : `${sent.size} tarefas guardadas.`);
       dialog.current?.close();
       return;
@@ -254,15 +268,16 @@ export default function QuickCapture() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (items) return void saveMany();
-    if (mutation.isPending || !title.trim()) return;
+    if (mutation.isPending || !typed) return;
     // Uma resposta perdida repete exatamente a captura anterior, inclusive ao reabrir a folha.
-    const payload = attempt ?? { client_id: crypto.randomUUID(), title: title.trim(), planned_on: plannedDate(when), estimate_min: chosenEstimate, area_id: chosenArea ? Number(chosenArea) : null };
+    const now = civilToday(), { title, planned_on, due_on, estimate_min, named } = resolve(draft, now);
+    const payload = attempt ?? { client_id: crypto.randomUUID(), title, planned_on, due_on, estimate_min, area_id: area ? Number(area) : null };
     setAttempt(payload);
     try {
       await mutation.mutateAsync(payload);
       await refreshTasks(queryClient);
-      setTitle(""); setWhen("Hoje"); setEstimate(undefined); setArea(undefined); setPause(""); setAttempt(null);
-      setNotice("Tarefa guardada.");
+      clear();
+      setNotice(savedNotice({ named, planned_on: payload.planned_on ?? null }, now));
       dialog.current?.close();
       mutation.reset();
     } catch (error) {
@@ -289,18 +304,17 @@ export default function QuickCapture() {
           <h2 id="capture-title">Anotar tarefa</h2>
           <fieldset className="quick-capture__fields" disabled={attempt !== null || locked !== null}>
             {items
-              ? <PastedList id="capture-list" items={items} onChange={setItems} onEmpty={backToSingle} escBack={!locked} />
-              : <label className="quick-capture__field">Tarefa
-                <input ref={input} value={title} onChange={(event) => setTitle(event.target.value)} onPaste={paste} maxLength={500} required autoComplete="off" />
-              </label>}
-            <fieldset className="quick-capture__choice"><legend>Para quando</legend>
-              <div className="quick-capture__options">
-                {(["Hoje", "Amanhã", "Sem data"] as const).map((value) => <Button key={value} aria-pressed={when === value} onClick={() => setWhen(value)}>{value}</Button>)}
-              </div>
-            </fieldset>
+              ? <PastedList id="capture-list" items={items} onChange={setItems} onEmpty={backToSingle} escBack={!locked} today={today} shared={shared} sent={locked ?? undefined} />
+              : <>
+                <label className="quick-capture__field">Tarefa
+                  <input ref={input} value={draft.text} onChange={(event) => setDraft(typeText(draft, event.target.value))} onPaste={paste} maxLength={500} required autoComplete="off" />
+                </label>
+                <Suggestions view={view} today={today} onOffer={(offer) => setDraft(toggleOffer(draft, offer, today))} onMinutes={(piece) => setDraft(toggleMinutes(draft, piece))} />
+              </>}
+            <DayPicker today={today} value={planned} onPick={(choice) => setDraft(choose(draft, choice))} days={!items} />
+            {sheet && <p className="quick-capture__hint">{dayLine(sheet, dayShort(sheet.date, today))}</p>}
             <label className="quick-capture__field">Área da vida
-              <select value={chosenArea} onChange={(event) => setArea(event.target.value)}
-                onClick={keepNoArea} onKeyDown={(event) => { if (!PASSING_KEYS.has(event.key)) keepNoArea(); }} aria-describedby={areas.isError ? "capture-areas-error" : undefined}>
+              <select value={area} onChange={(event) => setArea(event.target.value)} aria-describedby={areas.isError ? "capture-areas-error" : undefined}>
                 <option value="">Sem área</option>
                 {(areas.data ?? []).filter((item) => !item.archived).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -309,11 +323,17 @@ export default function QuickCapture() {
             <fieldset className="quick-capture__choice"><legend>Quanto tempo</legend>
               <div className="quick-capture__options quick-capture__options--four">
                 {([{ value: 15, label: "15 min" }, { value: 30, label: "30 min" }, { value: 60, label: "1 h" }, { value: null, label: "Não sei" }]).map(({ value, label }) =>
-                  <Button key={label} aria-pressed={chosenEstimate === value} onClick={() => setEstimate(value)}>{label}</Button>)}
+                  <Button key={label} aria-pressed={draft.estimate === value} onClick={() => setDraft({ ...draft, estimate: value, minutesKey: undefined })}>{label}</Button>)}
               </div>
               <p className="muted quick-capture__fit" aria-live="polite">{fit && <><Icon name={fit.fits ? "i-concluido" : "i-atencao"} />{fit.text}</>}</p>
+              {fit && capacity && minutesToday !== null && <details className="quick-capture__how"><summary>Como calculamos</summary><p>{fitReason(capacity, minutesToday)}</p></details>}
               <p className="muted quick-capture__suggest" aria-live="polite">{suggestion && <>{suggestion}
-                <Button variant="ghost" onClick={() => { if (suggestedMinutes !== null) setEstimate(null); if (suggestedArea) setArea(""); input.current?.focus(); }}>Desfazer</Button></>}</p>
+                <Button variant="ghost" onClick={() => {
+                  if (suggestedMinutes !== null) setDraft({ ...draft, estimate: suggestedMinutes, minutesKey: undefined });
+                  if (suggestedArea) setArea(String(suggestedArea.id));
+                  input.current?.focus();
+                }}>Usar</Button></>}</p>
+              {suggestion && <details className="quick-capture__how"><summary>De onde veio</summary><p>{SUGGESTION_REASON}</p></details>}
             </fieldset>
           </fieldset>
           {batchError && <p role="alert" ref={alert} tabIndex={-1}>{batchError}</p>}
@@ -321,7 +341,7 @@ export default function QuickCapture() {
           <div className="quick-capture__actions">
             {items
               ? <Button type="submit" variant="primary" disabled={busy || !ready.length}>{progress ? `Guardando ${Math.min(progress.done + 1, progress.total)} de ${progress.total} tarefas…` : saveLabel(ready.length)}</Button>
-              : <Button type="submit" variant="primary" disabled={mutation.isPending || !title.trim()}>{mutation.isPending ? "Guardando tarefa…" : "Guardar tarefa"}</Button>}
+              : <Button type="submit" variant="primary" disabled={mutation.isPending || !typed}>{mutation.isPending ? "Guardando tarefa…" : saveTaskLabel({ named: view.named, planned_on: planned }, today)}</Button>}
             <Button onClick={() => attempt || locked ? dialog.current?.close() : discard()} disabled={busy}>{attempt || locked ? "Fechar" : "Fechar sem guardar"}</Button>
             {attempt && mutation.isError && <Button onClick={discard} disabled={mutation.isPending}>Descartar esta tarefa</Button>}
             {locked && !progress && batchError && <Button onClick={discard}>Descartar estas tarefas</Button>}

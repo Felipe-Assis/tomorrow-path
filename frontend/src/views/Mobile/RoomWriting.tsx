@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Icon, IconSprite } from "../../app/Icons";
+import { Icon } from "../../app/Icons";
 import Button from "../../components/Button";
 import { ApiError } from "../../api/client";
 import { isAccountDenied } from "../../api/accountAccess";
@@ -252,7 +252,6 @@ export default function RoomWriting({ connected, onClose }: { connected: boolean
   </div>;
 
   return <div className="room-writing">
-    <IconSprite />
     {entry && <RoomWritingText key={keyOf(entry.destination)} entry={entry} connected={connected} offline={link === "offline"}
       ownerSignal={ownerLifetime.current.signal} reload={reload} check={check} acceptsMark={acceptsMark}
       onBack={goBack} onMove={destination => { setNotice(""); setSelected(destination); }} />}

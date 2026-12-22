@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | Entender a frase da pessoa | Três rodadas de regras para cortar o dia do título ainda estragavam frases: "pagar diarista sexta" e "estudar prova sexta" têm a mesma forma. | Não altere o texto nem aplique sozinho o que a forma não distingue; ofereça um toque. Confira a [tabela de frases](frontend/tests/capture-phrase.test.ts).
+
 2026-12-22 | App local sem internet | O TanStack Query pausava leituras e gravações do servidor local, e um hábito aparecia feito sem ter sido gravado. | No PC, use networkMode "always". Deixe em "online" o que consulta a internet e guarda a hora da tentativa, como o clima. Veja [query-client](frontend/tests/query-client.test.ts).
 
 2026-12-22 | Inspeção do pacote | O inspetor aprovava um setup com bytes a mais e um app.asar trocado, porque só olhava os pacotes internos. | Confira também o SHA-256 do setup, a casca e as versões fixadas no commit do release. Veja [inspect-installer](desktop/tests/inspect-installer.py).

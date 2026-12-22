@@ -1,3 +1,5 @@
+import { emptyDraft, resolve, toggleOffer, type Choice, type Draft, type View } from "./draft";
+
 // Marcador de lista no começo da linha: "-", "*", "•", "–", "[ ]", "[x]", "☐" e "1." / "1)" seguidos de espaço.
 const MARKER = /^(?:[-*•–][ \t]+|\[[ xX]\][ \t]*|☐[ \t]*|\d{1,3}[.)][ \t]+)/;
 // Depois de um marcador só pode vir uma caixa de seleção ("- [ ]"); um número ali é conteúdo ("- 2. via do boleto").
@@ -26,6 +28,31 @@ export function lineError(title: string): string | null {
 export interface PastedTask {
   client_id: string;
   title: string;
+  /** O que a pessoa escolheu só nesta linha. */
+  marks?: Pick<Draft, "when" | "day" | "due">;
+}
+
+const lineDraft = (item: PastedTask): Draft => ({ ...emptyDraft, ...item.marks, text: item.title });
+export function changeLine(item: PastedTask, change: (draft: Draft) => Draft): PastedTask {
+  const { text, when, day, due } = change(lineDraft(item));
+  return { ...item, title: text, marks: { when, day, due } };
+}
+
+/** O que a linha vai guardar: o dia dela ou, sem dia próprio, o comum da lista. */
+export function lineView(item: PastedTask, today: string, shared: Choice, keepDue = false): View {
+  return resolve(lineDraft(item), today, { keepDue, fallback: shared });
+}
+
+/** "Usar os dias sugeridos": fica de fora a linha com dia escolhido à mão ou com mais de um dia possível. */
+export function suggestedDays(items: PastedTask[], today: string, keepDue = false): { used: boolean; toggle: () => PastedTask[] } | null {
+  const offers = items.map((item) => {
+    const all = lineError(item.title) || item.marks?.when !== undefined ? [] : lineView(item, today, "Hoje", keepDue).offers;
+    return new Set(all.map(({ kind }) => kind)).size === all.length ? all : [];
+  });
+  if (!offers.some((all) => all.length)) return null;
+  const used = offers.every((all) => all.every((offer) => offer.used));
+  return { used, toggle: () => items.map((item, i) => offers[i].filter((offer) => offer.used === used)
+    .reduce((line, offer) => changeLine(line, (draft) => toggleOffer(draft, offer, today)), item)) };
 }
 
 /** O client_id nasce aqui, ao montar a lista: o reenvio depois de falha usa o mesmo. */

@@ -581,12 +581,27 @@ Em **Tarefas**, se você reabrir por engano uma tarefa concluída, use **Desfaze
   ligado em Ajustes › Aparência e reserva). Esc, clicar fora ou "Fechar sem guardar" descartam o rascunho.
 - **Cabe no dia?** Com a tarefa para hoje e um tempo informado, a captura diz antes de guardar "Cabe: sobram 2 h."
   ou "Passa 30 min.".
-- **Sugestão.** Se você já fez tarefas parecidas, a captura preenche o tempo e a área e diz de onde veio
-  ("Como nas últimas 4: 30 min, Casa"). **Desfazer** tira a sugestão. Lista colada não recebe sugestão.
+  **Como calculamos** abre a conta: horas sem compromisso, margem e o que já está em tarefas. Para outro dia,
+  ela mostra só o que já está planejado nele.
+- **Dia na frase.** Escreva "dentista terça 15h" e toque em **Planejar para ter 27**, logo abaixo do campo; outro
+  toque desfaz. Nada entra sozinho, e o título fica como você escreveu. Valem hoje, amanhã, dias da semana, "dia 30",
+  "5 de novembro", "daqui a 3 dias" e parecidos. Datas só com números precisam de um sinal: "dia 30/10", "até 30/10".
+  No teclado, Tab leva à sugestão, e Enter no campo guarda sem ela.
+- **Prazo.** Em "pagar a luz até sexta", o botão é **Prazo sex 30**: ele grava o prazo e planeja a tarefa para a
+  própria sexta. Para fazer antes, toque em outro dia: o prazo continua. Se o dia ficar depois do prazo, a captura avisa.
+- **Dois sentidos.** "Reunião segunda", escrita numa segunda, mostra os dois dias. Se você mudar o trecho do dia
+  depois de aplicar, a escolha cai e aparece a sugestão nova. Um dia tocado em "Para quando" continua valendo.
+  Se o dia aplicado já tiver passado quando você guardar, a tarefa vai para hoje, e o botão mostra isso antes.
+- **Repetição.** "Todo dia 5" guarda uma tarefa só, e a captura diz isso.
+- **Tempo na frase.** Em "ler 30 min", toque em **Usar "30 min" como tempo** para preencher a estimativa.
+- **Sugestão.** Se você já fez tarefas parecidas, a captura oferece o tempo e a área e diz de onde veio
+  ("Como nas últimas 4: 30 min, Casa"). Nada muda até você tocar em **Usar**; **De onde veio** explica a regra.
+  Lista colada não recebe sugestão.
 - **Colando uma lista:** cole várias linhas no campo Tarefa. A captura vira uma lista com um campo por linha,
   contagem ("12 tarefas") e **Tirar** em cada uma. Marcadores no começo (`-`, `*`, `•`, `[ ]`, `1.`, `1)`)
-  saem; `-5 graus` e `1.5 kg` ficam como estão. Os campos "Para quando", "Área da vida" e "Quanto tempo" valem
-  para todas. O botão vira **Guardar N tarefas** e mostra "Guardando 3 de 12 tarefas…". Se alguma falhar, o envio para, diz quantas entraram e deixa na lista só as que faltam. Enviar de novo não duplica. Vale também no celular.
+  saem; `-5 graus` e `1.5 kg` ficam como estão. Cada linha mostra o seu dia, que você pode trocar, e o botão com o dia sugerido.
+  No fim da lista, **Usar os dias sugeridos** aplica todos de uma vez; a linha com dois dias possíveis fica para você escolher.
+  "Para quando" vale para as linhas sem dia; "Área da vida" e "Quanto tempo" valem para todas. O botão vira **Guardar N tarefas** e mostra "Guardando 3 de 12 tarefas…". Se alguma falhar, o envio para, diz quantas entraram e deixa na lista só as que faltam. Enviar de novo não duplica. Vale também no celular.
 - **No celular:** a tela `/m` (veja "Celular e fila offline").
 - **No app desktop:** **Ctrl+Alt+T** abre uma janelinha de captura de qualquer lugar do Windows, mesmo com o app
   na bandeja. Enter guarda uma vez só, mostra "Tarefa guardada." e fecha. Esc descarta. Se você clicar fora, a
@@ -642,6 +657,8 @@ O que o celular faz:
 
 - **Hoje.** A próxima ação, a agenda, as tarefas e os hábitos do dia, com o céu.
 - **Anotar tarefa.** Só o título é obrigatório; data e estimativa são opcionais. Dá para colar uma lista.
+  O dia da frase também aparece como sugestão aqui. Já o prazo não vai para o PC: em "pagar a luz até sexta", o botão
+  só planeja a tarefa para sexta, e "até sexta" continua no título.
 - **Marcar hábito.** Escolha feito ou mínimo. Para corrigir a marca de hoje neste mesmo celular,
   toque na outra opção ou em **Desfazer marcação**. Isso também funciona durante o envio e depois
   que a marca chega ao PC. Marcas anteriores à atualização e marcas de outro aparelho podem ser editadas no PC.

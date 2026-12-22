@@ -32,8 +32,8 @@ O [guia interativo das salas](docs/guia-rooms.html) reúne funcionalidades e pro
 - **Tempo:** tarefas, hábitos com força, sem contador que zera e horários (janela do dia, margem e sono). Lê o Google
   Agenda, importa o Google Tasks e cria blocos de tempo numa agenda própria. As três ligações com o Google foram
   testadas com a API simulada; falta conectar a sua conta. O céu do Hoje segue a hora e o clima.
-- **Anotar tarefa:** pelo botão **Anotar** ou pela tecla `N` em qualquer tela, colando uma lista de várias
-  tarefas, pelo celular e, no app desktop, por **Ctrl+Alt+T**.
+- **Anotar tarefa:** pelo botão **Anotar** ou pela tecla `N` em qualquer tela, com o dia ou o prazo
+  da frase a um toque ("dentista terça 15h", "pagar a luz até sexta"), colando uma lista de várias tarefas, pelo celular e, no app desktop, por **Ctrl+Alt+T**.
 - **Metas e áreas da vida:** cada meta diz quanto custa em horas e em reais e se cabe (a agenda do Google entra
   na conta). As áreas se criam, renomeiam e arquivam em Metas.
 - **Salas:** o TomorrowPath consulta o resumo de livros e jogos. No aplicativo completo, **Abrir o Reading Room** e **Abrir o Gaming Room** iniciam a sala escolhida em sua própria janela. Cada sala também pode ser instalada e aberta diretamente.

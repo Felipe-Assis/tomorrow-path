@@ -58,6 +58,32 @@
 .quick-capture__dialog:has(.quick-capture__list) .quick-capture__fields:has(.quick-capture__list) { display: contents; }
 .quick-capture__dialog .quick-capture__fields > .quick-capture__list { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* Linhas no topo mesmo com sobra de altura; a folga de 3 px não deixa a rolagem cortar o anel de foco. */
-.quick-capture__list ol { flex: 1 1 auto; min-height: calc(var(--target-min) * 2.5); overflow-y: auto; align-content: start; padding: 3px; margin: -3px; }
+.quick-capture__lines { display: grid; gap: var(--space-3); flex: 1 1 auto; min-height: calc(var(--target-min) * 2.5); overflow-y: auto; align-content: start; padding: 3px; margin: -3px; }
 .quick-capture__suggest { margin: 0; font-size: var(--step--1); }
 .quick-capture__suggest:not(:empty) { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+/* O que a frase sugere, logo abaixo do campo. */
+.quick-capture__read { display: grid; gap: var(--space-2); font-size: var(--step--1); }
+.quick-capture__fields > .quick-capture__read:empty,
+.quick-capture__form > .quick-capture__read:empty { display: none; }
+.quick-capture__offers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.quick-capture__note { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--fg-muted); }
+.quick-capture__days [aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-text); }
+/* Tracejado é sugestão; aplicado, o contorno fecha e o ícone vira a marca. */
+.quick-capture__offer { justify-self: start; border: var(--line-width) dashed var(--accent); color: var(--accent-text); }
+.quick-capture__offer[aria-pressed="true"] { border-style: solid; background: var(--accent-wash); }
+/* Os outros dias, de cinco em cinco, entre as duas setas. */
+.quick-capture__days { display: grid; grid-template-columns: var(--target-min) repeat(5, minmax(0, 1fr)) var(--target-min); gap: var(--space-1); margin-block-start: var(--space-1); }
+.quick-capture__days .button { min-width: 0; padding-inline: 0; font-size: var(--step--1); line-height: var(--leading-tight, 1.2); white-space: normal; }
+.quick-capture__turn--back .icon { transform: scaleX(-1); }
+.quick-capture__turn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.quick-capture__line-day { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-2); align-items: start; margin-block-start: var(--space-1); }
+.quick-capture__line-day .quick-capture__read { gap: var(--space-1); }
+/* Com a lista, os dois botões dividem uma linha: sobra altura para ler o que cada linha virou. */
+.quick-capture__dialog:has(.quick-capture__list) .quick-capture__actions { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.quick-capture__line-day select {
+  justify-self: start; min-height: var(--target-min); padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: inherit; font-size: var(--step--1);
+}
+.quick-capture__how { font-size: var(--step--1); color: var(--fg-muted); }
+.quick-capture__how summary { width: fit-content; min-height: var(--target-min); align-content: center; color: var(--accent-text); cursor: pointer; }
+.quick-capture__how p { margin: 0; }

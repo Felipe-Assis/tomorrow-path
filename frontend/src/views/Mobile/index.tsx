@@ -13,6 +13,7 @@ import { focusHeading } from "../Hoje/shared";
 import { SkyScene, useLiveSky } from "../Hoje/Ceu";
 import { FreeLine } from "../Hoje/Support";
 import Capture from "./Capture";
+import { IconSprite } from "../../app/Icons";
 import RoomWritingEntry from "./RoomWritingEntry";
 import { denySession, markForDenial } from "./roomWritingOwner";
 import Upload from "./Upload";
@@ -191,6 +192,7 @@ export default function Mobile() {
     if (writingOpen) writingHeading.current?.focus();
   }, [writingOpen]);
   return <main className="page mobile" id="conteudo">
+    <IconSprite />
     <PageHeader kicker={<><b>Hoje</b>{view && <> · {shortDate(view.date)} · <time>{hm(view.read_at)}</time></>}</>} title={view ? title : "Hoje"} />
     {blank && <p className="mobile__welcome">Configure as contas e a rotina no PC; aqui ficam o dia e a captura.</p>}
     <section className="mobile__next" aria-labelledby={view ? "mobile-next" : undefined} aria-label={view ? undefined : "Anotar tarefa"}>

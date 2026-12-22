@@ -360,32 +360,29 @@ async function heldSuggestion(page: Page, request: APIRequestContext, info: Test
   }
 }
 
-for (const way of ["teclado", "ponteiro"] as const) {
-  test(`Sem área escolhida pelo ${way} não é trocada pela sugestão que chega depois (N-2)`, async ({ page, request }, info) => {
-    await heldSuggestion(page, request, info, async ({ select, line, name, release }) => {
-      // "Sem área" já vem marcada: escolher a mesma opção não dispara change no navegador.
-      if (way === "teclado") { await select.focus(); await page.keyboard.press("Home"); }
-      else if (info.project.name === "celular") await select.tap();
-      else await select.click();
-      release();
-      await expect(line).toContainText("Como nas últimas 3: 30 min");
-      await expect(line).not.toContainText(name);
-      await expect(select).toHaveValue("");
-    });
-  });
-}
-
-test("com a sugestão já aplicada, passar pelo select não tira o Desfazer da área (N-2)", async ({ page, request }, info) => {
+test("tempo e área das parecidas só entram com um toque (N-2)", async ({ page, request }, info) => {
   await heldSuggestion(page, request, info, async ({ dialog, select, line, name, release }) => {
     release();
     await expect(line).toContainText(`Como nas últimas 3: 30 min, ${name}`);
-    await select.focus();
-    await page.keyboard.press("Shift+Tab");
-    if (info.project.name === "celular") await select.tap(); else await select.click();
-    await expect(line).toContainText(`Como nas últimas 3: 30 min, ${name}`);
-    await line.getByRole("button", { name: "Desfazer" }).click();
     await expect(select).toHaveValue("");
     await expect(dialog.getByRole("button", { name: "Não sei", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByText("De onde veio", { exact: true }).click();
+    await expect(dialog.getByText(/pelo menos metade das palavras em comum/)).toBeVisible();
+    await line.getByRole("button", { name: "Usar", exact: true }).click();
+    await expect(select.locator("option:checked")).toHaveText(name);
+    await expect(dialog.getByRole("button", { name: "30 min", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByLabel("Tarefa", { exact: true })).toBeFocused();
+    await expect(line).toBeEmpty();
+  });
+});
+
+test("a sugestão que chega depois não mexe no que já foi escolhido (N-2)", async ({ page, request }, info) => {
+  await heldSuggestion(page, request, info, async ({ dialog, line, name, release }) => {
+    await dialog.getByRole("button", { name: "1 h", exact: true }).click();
+    release();
+    await expect(line).toContainText(`Como nas últimas 3: ${name}`);
+    await expect(line).not.toContainText("30 min");
+    await expect(dialog.getByRole("button", { name: "1 h", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -620,7 +617,7 @@ test("lista longa: Guardar fica visível, só a lista rola e as contagens batem 
   await expect(dialog.getByText("15 tarefas, 1 fica de fora", { exact: true })).toBeVisible();
   const save = dialog.getByRole("button", { name: "Guardar 14 tarefas" });
   const boxes = await dialog.evaluate((root) => {
-    const list = root.querySelector("ol")!;
+    const list = root.querySelector(".quick-capture__lines")!;
     const button = [...root.querySelectorAll("button")].find((item) => item.textContent === "Guardar 14 tarefas")!.getBoundingClientRect();
     const sheet = root.getBoundingClientRect();
     return { sheetScrolls: root.scrollHeight > root.clientHeight + 1, listScrolls: list.scrollHeight > list.clientHeight,
