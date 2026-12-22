@@ -49,6 +49,8 @@
 .investments__table td { white-space: nowrap; }
 .investments__dialog .sheet { display: grid; gap: var(--space-4); }
 .investments__dialog .sheet h2 { overflow-wrap: anywhere; }
+/* Vazio, o aviso continua na página para o leitor de tela, sem abrir um vão na folha. */
+.investments__dialog-status:empty { position: absolute; }
 .investments__selection, .investments__selection fieldset { display: grid; gap: var(--space-3); min-width: 0; }
 .investments__selection fieldset { border: var(--line-width) solid var(--border); padding: var(--space-3); }
 .investments__choice { display: flex; align-items: center; gap: var(--space-3); cursor: pointer; }

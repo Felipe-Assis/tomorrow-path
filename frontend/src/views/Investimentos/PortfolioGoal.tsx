@@ -4,7 +4,7 @@ import { ApiError, putJson, request } from "../../api/client";
 import type { components } from "../../api/types";
 import type { Settings } from "../../api/settings";
 import Button, { ButtonLink } from "../../components/Button";
-import { day, money } from "./model";
+import { day, money, readStatus } from "./model";
 import { AllocationEditor, allocationPart, allocationSource } from "./GoalAllocation";
 
 type Portfolio = components["schemas"]["PortfolioOut"];
@@ -25,7 +25,9 @@ function Selection({ data, close }: { data: Portfolio; close: (saved?: boolean) 
         return { account_id, asset_id, ...(fraction !== undefined && Number(fraction) !== 1 ? { fraction } : {}) };
       }),
     }),
-    onSuccess: result => {
+    onSuccess: async result => {
+      // Uma leitura pedida antes de salvar traria a seleção antiga de volta.
+      await client.cancelQueries({ queryKey: ["goal-portfolio", data.goal_id] });
       client.setQueryData(["goal-portfolio", data.goal_id], result);
       void client.invalidateQueries({ queryKey: ["goals"] });
       close(true);
@@ -66,13 +68,15 @@ function Selection({ data, close }: { data: Portfolio; close: (saved?: boolean) 
   </form>;
 }
 
-export default function PortfolioGoal({ settings, settingsError, today }: { settings?: Settings; settingsError: boolean; today: string }) {
+/** Sem `today`, a carteira está sendo lida de novo: a edição continua, e os valores anteriores saem da tela. */
+export default function PortfolioGoal({ settings, settingsError, today, onEdit }: { settings?: Settings; settingsError: boolean; today?: string; onEdit: () => void }) {
   const goalId = settings?.reserve_goal_id;
   const query = useQuery({ queryKey: ["goal-portfolio", goalId], queryFn: () => request<Portfolio>(`/api/goals/${goalId}/portfolio`), enabled: !!goalId, retry: false });
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const data = query.data;
+  const shown = today ? data : undefined;
   const percent = data?.guardado_cents != null ? Math.max(0, Math.min(100, data.guardado_cents / data.target_cents * 100)) : null;
   // Crítica de design da 3.7: os números vêm antes das ações (manchete → dado → ação, N1 P8) e as
   // ações ficam numa linha só; o ritmo usa a pílula com ícone (MASTER invariante 5).
@@ -83,9 +87,9 @@ export default function PortfolioGoal({ settings, settingsError, today }: { sett
       <p>Ainda não está ligada aos investimentos.</p>
       <ButtonLink to="/ajustes/aparencia">Ajustar o valor alvo</ButtonLink>
     </>}
-    {(settingsError || query.isError) && <p role="alert">Não foi possível atualizar a reserva. {data ? "Mostrando a última leitura." : "Tente atualizar de novo."}</p>}
-    {goalId && query.isFetching && <p role="status">Carregando a reserva…</p>}
-    {data && <>
+    {(settingsError || query.isError) && <p role="alert">Não foi possível atualizar a reserva. {shown ? "Mostrando a última leitura." : "Tente atualizar de novo."}</p>}
+    {goalId && query.fetchStatus !== "idle" && <p role="status">{readStatus({ data: shown, fetchStatus: query.fetchStatus, isError: query.isError }, "Carregando a reserva…")}</p>}
+    {data && today && <>
       {data.guardado_cents === null ? <p>O guardado ainda está sem dado.</p> : <>
         <p><b className="investments__money">{money(data.guardado_cents)}</b> guardados de {money(data.target_cents)}{data.contribution_cents !== null && `, com ${money(data.contribution_cents)} por mês`}.</p>
         <div className="investments__bar" aria-hidden="true"><span style={{ "--share": `${percent}%` } as CSSProperties} /></div>
@@ -103,7 +107,7 @@ export default function PortfolioGoal({ settings, settingsError, today }: { sett
     </>}
     {goalId && <div className="investments__reserve-actions">
       <ButtonLink to={`/metas/${goalId}`}>Ver a meta</ButtonLink>
-      {data && <Button ref={opener} aria-expanded={editing} aria-disabled={editing} onClick={() => { if (!editing) { setSaved(false); setEditing(true); } }}>Escolher os investimentos da reserva</Button>}
+      {data && <Button ref={opener} aria-expanded={editing} aria-disabled={editing} onClick={() => { if (!editing) { setSaved(false); setEditing(true); onEdit(); } }}>Escolher os investimentos da reserva</Button>}
       <Button variant="ghost" disabled={query.isFetching || editing} onClick={() => void query.refetch()}>Atualizar reserva</Button>
     </div>}
     {data && editing && <Selection data={data} close={didSave => { setEditing(false); setSaved(!!didSave); opener.current?.focus(); }} />}

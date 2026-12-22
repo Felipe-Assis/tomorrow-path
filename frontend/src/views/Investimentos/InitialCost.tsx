@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, postJson } from "../../api/client";
 import Button from "../../components/Button";
+import { returnFocus } from "./Detail";
 import { decimalInput, type Overview } from "./model";
 
 export default function InitialCost({ data, close, saved }: { data: Overview; close: () => void; saved: () => void }) {
@@ -22,7 +23,7 @@ export default function InitialCost({ data, close, saved }: { data: Overview; cl
   useEffect(() => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.current?.showModal(); title.current?.focus();
-    return () => { if (opener.current?.isConnected) opener.current.focus(); };
+    return () => returnFocus(opener.current);
   }, []);
   function clear() { setAmount(""); setFx(""); setErrors({}); setError(""); }
   async function submit(event: FormEvent) {

@@ -1,12 +1,13 @@
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "../../api/client";
 import type { components } from "../../api/types";
 import Button, { ButtonLink } from "../../components/Button";
 import { Icon } from "../../app/Icons";
-import { day, money } from "./model";
+import Detail from "./Detail";
+import { day, money, readStatus } from "./model";
 
 type Comparison = components["schemas"]["BenchmarkComparison"];
+const comparisonQuery = { queryKey: ["investments", "benchmarks"], queryFn: () => request<Comparison>("/api/investments/benchmarks"), retry: false };
 const month = (value: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`));
 const fullDate = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`));
 
@@ -30,8 +31,14 @@ function Percentage({ data }: { data: Comparison }) {
   </>;
 }
 
-export default function Benchmarks({ open }: { open: (body: ReactNode) => void }) {
-  const query = useQuery({ queryKey: ["investments", "benchmarks"], queryFn: () => request<Comparison>("/api/investments/benchmarks"), retry: false });
+/** Lê a mesma consulta do cartão, para o detalhe aberto acompanhar cada nova leitura. Abrir não busca de novo. */
+export function PercentageDetail({ close }: { close: () => void }) {
+  const query = useQuery({ ...comparisonQuery, refetchOnMount: false });
+  return <Detail title="Percentual ponderado pelo tempo" status={readStatus(query, "Carregando comparação…")} close={close}>{query.data && <Percentage data={query.data} />}</Detail>;
+}
+
+export default function Benchmarks({ open }: { open: () => void }) {
+  const query = useQuery(comparisonQuery);
   const data = query.data;
   const hasValue = data != null && (data.cdi_cents != null || data.ipca_cents != null);
   return <section aria-labelledby="comparison-title" className="investments__comparison">
@@ -49,7 +56,7 @@ export default function Benchmarks({ open }: { open: (body: ReactNode) => void }
         {data.estimated && <p className="ajustes__state"><Icon name="i-erro" />Não foi possível atualizar. Mostrando os últimos dados, com as datas.</p>}
       </>}
       {(data.cdi_cents == null || data.ipca_cents == null) && <ButtonLink to="/ajustes/cotacoes">Ver as cotações</ButtonLink>}
-      {(hasValue || data.time_weighted_pct != null) && <Button onClick={() => open(<Percentage data={data} />)}>Ver o percentual ponderado pelo tempo</Button>}
+      {(hasValue || data.time_weighted_pct != null) && <Button onClick={open}>Ver o percentual ponderado pelo tempo</Button>}
     </>}
   </section>;
 }

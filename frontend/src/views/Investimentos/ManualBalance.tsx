@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, putJson } from "../../api/client";
 import Button, { ButtonLink } from "../../components/Button";
+import { returnFocus } from "./Detail";
 import { decimalInput, type Overview } from "./model";
 
-export default function ManualBalance({ data: initialData, close, saved }: { data: Overview; close: () => void; saved: () => void }) {
-  // Uma atualização em segundo plano não pode trocar a revisão de um rascunho aberto.
-  const [data] = useState(initialData);
+/** `data` é a leitura em que a folha foi aberta: uma atualização em segundo plano não pode trocar a revisão do rascunho. */
+export default function ManualBalance({ data, close, saved }: { data: Overview; close: () => void; saved: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -25,7 +25,7 @@ export default function ManualBalance({ data: initialData, close, saved }: { dat
   useEffect(() => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.current?.showModal(); title.current?.focus();
-    return () => { if (opener.current?.isConnected) opener.current.focus(); };
+    return () => returnFocus(opener.current);
   }, []);
 
   function selectPosition(nextAccount: number, nextAsset: number) {

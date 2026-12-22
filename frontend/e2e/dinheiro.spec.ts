@@ -573,7 +573,7 @@ test("importar: banco vai para Mês › Importação, B3 com prévia, mês confi
   await expect(page.getByText("Há movimentos sem valor em reais no arquivo.")).toBeVisible();
   await page.getByRole("button", { name: "Importar o arquivo da OKX" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Arquivo da OKX importado.");
-  await expect(page.getByText("12 movimentos no histórico da OKX.")).toBeVisible();
+  await expect(page.getByText("12 movimentos no histórico da OKX para este arquivo.")).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {

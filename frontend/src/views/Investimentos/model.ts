@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "../../api/types";
 
 export type Overview = components["schemas"]["OverviewOut"];
@@ -62,6 +63,21 @@ export function source(position: Position, data: Overview): string {
   const price = position.price_date ? ` · preço de ${day(position.price_date, data.summary.as_of)} (${position.price_source ? priceNames[position.price_source] : "sem fonte"})` : "";
   const fx = position.fx_date ? ` · ${fxLabel(position)} de ${day(position.fx_date, data.summary.as_of)}` : "";
   return `${origin}${price}${fx}${position.quality === "estimada" ? " · estimado" : ""}`;
+}
+
+/** Depois de gravar: uma leitura pedida antes pode chegar depois com o valor antigo, e só invalidar não a descarta na primeira carga. */
+export async function readAgain(client: QueryClient, key: "investments" | "goal-portfolio"): Promise<void> {
+  await client.cancelQueries({ queryKey: [key] });
+  await client.invalidateQueries({ queryKey: [key] });
+}
+
+/** O que dizer da leitura em curso, pausada ou que falhou. Vazio quando os dados mostrados são os da última leitura pedida. */
+export function readStatus(query: { data: unknown; fetchStatus: "fetching" | "paused" | "idle"; isError: boolean }, loading: string): string {
+  const kept = query.data !== undefined;
+  if (query.fetchStatus === "fetching") return loading;
+  if (query.fetchStatus === "paused") return `Sem rede, a leitura está pausada. ${kept ? "Mostrando a última leitura." : "Reconecte para continuar."}`;
+  if (query.isError) return kept ? "Não foi possível atualizar. Mostrando a última leitura." : "Não foi possível fazer a leitura. Feche e tente de novo.";
+  return "";
 }
 
 export function sumKnown(values: (number | null)[]): number | null {

@@ -5,7 +5,7 @@ import type { components } from "../../../api/types";
 import Button, { ButtonLink } from "../../../components/Button";
 import { Icon } from "../../../app/Icons";
 import type { Account } from "../model";
-import { dollars } from "../../Investimentos/model";
+import { dollars, readAgain } from "../../Investimentos/model";
 import { monthLabel, parseMonth } from "../../../app/month";
 import { plural } from "../model";
 import { FieldError } from "../shared";
@@ -71,7 +71,7 @@ export default function DriveWealth({ accounts, onTitleChange }: { accounts: Acc
       const params = new URLSearchParams({ account_id: String(accountId), preview_sha256: preview.preview_sha256, classifications: JSON.stringify(labels), difference_confirmed: String(checked) });
       await postFile(`/api/investments/imports/drivewealth/confirm?${params}`, file);
       setDone(preview); setPreview(null); setFile(null);
-      await Promise.all([client.invalidateQueries({ queryKey: ["investments"] }), client.invalidateQueries({ queryKey: ["settings"] })]);
+      await Promise.all([readAgain(client, "investments"), readAgain(client, "goal-portfolio"), client.invalidateQueries({ queryKey: ["settings"] })]);
     });
   }
   if (!accounts.length) return <section className="stage"><div className="stage__frame import-form"><h2>Cadastrar a conta do Inter em dólar</h2><p>Cadastre a conta do Inter em dólar antes de importar o extrato.</p><ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></div></section>;
@@ -88,7 +88,7 @@ export default function DriveWealth({ accounts, onTitleChange }: { accounts: Acc
       {preview.difference_cents !== 0 && <p className="notice notice--attention"><Icon name="i-atencao" />O resumo não confere com as posições. Confira as duas somas antes de importar.</p>}
       <div className="import-table"><table><caption>Posições em dólar</caption><thead><tr><th scope="col">Investimento</th><th scope="col">Quantidade</th><th scope="col">Valor</th></tr></thead><tbody>{preview.positions.map((row, i) => <tr key={i}><td>{row.asset.symbol} · {row.asset.name}</td><td>{row.quantity?.replace(".", ",")}</td><td>{dollars(row.value_native ?? null)}</td></tr>)}</tbody></table></div>
       {preview.classifications_required.length > 0 && <fieldset className="import-kinds"><legend>Tipo dos investimentos novos</legend><p>O extrato não distingue REIT de ação. Informe uma vez por investimento.</p>{preview.classifications_required.map(symbol => <div className="field" key={symbol}><label className="field__label" htmlFor={`dw-kind-${symbol}`}>Tipo de {symbol}</label><select id={`dw-kind-${symbol}`} className="field__control" value={labels[symbol] ?? ""} disabled={busy} aria-invalid={Boolean(errors[`kind-${symbol}`]) || undefined} aria-describedby={errors[`kind-${symbol}`] ? `dw-kind-${symbol}-error` : undefined} onChange={event => { setLabels(previous => ({ ...previous, [symbol]: event.target.value as Kind })); setErrors(previous => ({ ...previous, [`kind-${symbol}`]: "" })); setError(""); }}><option value="">Escolha o tipo</option><option value="acao">Ação</option><option value="etf">ETF</option><option value="reit">REIT</option></select><FieldError id={`dw-kind-${symbol}-error`} message={errors[`kind-${symbol}`]} /></div>)}</fieldset>}
-      {preview.movements.length > 0 && <details className="investments__table"><summary>Dividendos e imposto retido</summary><ul>{preview.movements.map((row, i) => <li key={i}>{row.posted_on.split("-").reverse().join("/")} · {row.asset?.symbol} · {row.kind === "imposto_retido" ? "Imposto retido" : "Dividendo"} · {dollars(row.native_amount)}</li>)}</ul></details>}
+      {preview.movements.length > 0 && <details className="money-fold"><summary><Icon name="i-chevron" />Dividendos e imposto retido</summary><ul>{preview.movements.map((row, i) => <li key={i}>{row.posted_on.split("-").reverse().join("/")} · {row.asset?.symbol} · {row.kind === "imposto_retido" ? "Imposto retido" : "Dividendo"} · {dollars(row.native_amount)}</li>)}</ul></details>}
       {preview.unknown_activities.map((row, i) => <p className="notice notice--attention" key={i}><Icon name="i-atencao" />{row.activity_type === "BUY" ? "Compra (BUY)" : row.activity_type} em {row.posted_on.split("-").reverse().join("/")}: atividade não reconhecida, não será importada.</p>)}
       <p className="money-note">Reimportar o mesmo mês troca as posições e os movimentos daquele mês. Custo inicial e remessas não mudam.</p>
       {preview.difference_cents !== 0 && <div className="field"><label className="money-check"><input id="dw-difference" type="checkbox" disabled={busy} checked={checked} aria-invalid={Boolean(errors.difference) || undefined} aria-describedby={errors.difference ? "dw-difference-error" : undefined} onChange={event => { setChecked(event.target.checked); setErrors(previous => ({ ...previous, difference: "" })); setError(""); }} /><span>Conferi a diferença e quero importar as posições do extrato.</span></label><FieldError id="dw-difference-error" message={errors.difference} /></div>}

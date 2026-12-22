@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | Área de toque da prévia da DriveWealth | O resumo de dividendos só ganhava a altura necessária quando a outra página de investimentos já tinha carregado o CSS. | Abra a importação diretamente em uma aba nova nos dois temas. Use o estilo da própria tela, como em [DriveWealth](frontend/src/views/Dinheiro/Importar/DriveWealth.tsx) e [sua prova no celular](frontend/e2e/drivewealth.spec.ts).
+
 2026-12-21 | Validação dos scripts do instalador | Os ensaios passaram isolados, mas o gate verificou também a organização dos imports e a formatação de desktop/tests. | Antes de rodar o conjunto, confira ruff check e ruff format --check na raiz, usando o pyproject.toml do projeto.
 
 2026-12-21 | Ensaios do pacote no Windows | O .venv iniciou um processo intermediário com PID diferente do Python que registrou a abertura. | Compare o PID do evento de início ao da recusa da mesma execução, conforme desktop/tests/test_family_fixture.py.
