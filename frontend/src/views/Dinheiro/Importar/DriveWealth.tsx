@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, postFile } from "../../../api/client";
 import type { components } from "../../../api/types";
@@ -9,6 +9,7 @@ import { dollars, readAgain } from "../../Investimentos/model";
 import { monthLabel, parseMonth } from "../../../app/month";
 import { plural } from "../model";
 import { FieldError } from "../shared";
+import { accountGoneText, driveWealthCheck, fileName, lostText, targetAccount, wasRefused } from "./envios";
 
 type Preview = components["schemas"]["DriveWealthPreview"];
 type Kind = "acao" | "etf" | "reit";
@@ -18,10 +19,21 @@ const cents = (value: number) => {
   return dollars(`${amount < 0n ? "-" : ""}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`);
 };
 
-export default function DriveWealth({ accounts, onTitleChange }: { accounts: Account[]; onTitleChange: (title: string) => void }) {
+type Props = {
+  accounts: Account[]; onTitleChange: (title: string) => void;
+  /** Os avisos ficam com a tela Importar, que os guarda mesmo quando a resposta chega depois de a pessoa sair daqui. */
+  lostNotices: ReactNode; onLost: (sha: string, text: string) => void; onImported: (sha: string) => void;
+};
+
+export default function DriveWealth({ accounts, onTitleChange, lostNotices, onLost, onImported }: Props) {
   const client = useQueryClient();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? 0);
+  const usable = accounts.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD");
+  const [accountId, setAccountId] = useState("");
+  const account = targetAccount(usable, accountId);
+  const accountGone = Boolean(accountId && !account);
   const [file, setFile] = useState<File | null>(null);
+  // Depois de um envio sem confirmação, o arquivo e os tipos informados continuam valendo.
+  const [fileKept, setFileKept] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [labels, setLabels] = useState<Record<string, Kind>>({});
   const [checked, setChecked] = useState(false);
@@ -34,6 +46,11 @@ export default function DriveWealth({ accounts, onTitleChange }: { accounts: Acc
   const step = done ? "done" : preview ? "preview" : "file";
   const previousStep = useRef(step);
   useLayoutEffect(() => {
+    // Um envio em andamento espera a resposta: só ela diz se vira aviso, resultado ou recusa.
+    if (!accountGone || busy) return;
+    setError(""); setFileKept(true); setPreview(null);
+  }, [accountGone, busy, preview]);
+  useLayoutEffect(() => {
     if (previousStep.current !== step) heading.current?.focus();
     previousStep.current = step;
   }, [step]);
@@ -43,44 +60,61 @@ export default function DriveWealth({ accounts, onTitleChange }: { accounts: Acc
   useEffect(() => onTitleChange(title), [title, onTitleChange]);
 
   function reset() {
-    setFile(null); setPreview(null); setLabels({}); setChecked(false); setError(""); setErrors({}); setDone(null);
+    setFile(null); setFileKept(false); setPreview(null); setLabels({}); setChecked(false); setError(""); setErrors({}); setDone(null);
   }
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, lost?: () => void) {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError("");
     try { await action(); }
-    catch (failure) { setError(failure instanceof ApiError ? failure.message : "Não foi possível ler o extrato. Tente de novo."); }
+    catch (failure) {
+      if (lost && !wasRefused(failure)) lost();
+      else {
+        // A recusa pode ser da conta, arquivada em outra aba depois da última leitura da lista.
+        if (failure instanceof ApiError && failure.status === 422) void client.invalidateQueries({ queryKey: ["money", "accounts"] });
+        setError(failure instanceof ApiError ? failure.message : "Não foi possível ler o extrato. Tente de novo.");
+      }
+    }
     finally { busyRef.current = false; setBusy(false); }
   }
   function read(event: FormEvent) {
     event.preventDefault();
+    if (!account) { setErrors({ account: "Escolha a conta." }); document.getElementById("dw-account")?.focus(); return; }
     if (!file) { setErrors({ file: "Escolha o extrato mensal em PDF." }); document.getElementById("dw-file")?.focus(); return; }
     void run(async () => {
-      const data = await postFile<Preview>(`/api/investments/imports/drivewealth/preview?account_id=${accountId}`, file);
-      setPreview(data); setLabels({}); setChecked(false); setErrors({});
+      const data = await postFile<Preview>(`/api/investments/imports/drivewealth/preview?account_id=${account.id}`, file);
+      setPreview(data); if (!fileKept) setLabels({}); setChecked(false); setErrors({});
     });
   }
   function confirm() {
-    if (!file || !preview) return;
+    if (!account || !file || !preview) return;
     const missing = preview.classifications_required.filter(symbol => !labels[symbol]);
     const next = Object.fromEntries(missing.map(symbol => [`kind-${symbol}`, "Informe o tipo deste investimento, incluindo se é REIT."]));
     if (preview.difference_cents && !checked) next.difference = "Confira a diferença entre o resumo e as posições antes de importar.";
     setErrors(next);
     if (Object.keys(next).length) { document.getElementById(missing.length ? `dw-kind-${missing[0]}` : "dw-difference")?.focus(); return; }
+    const sentAt = new Date();
     void run(async () => {
-      const params = new URLSearchParams({ account_id: String(accountId), preview_sha256: preview.preview_sha256, classifications: JSON.stringify(labels), difference_confirmed: String(checked) });
+      const params = new URLSearchParams({ account_id: String(account.id), preview_sha256: preview.preview_sha256, classifications: JSON.stringify(labels), difference_confirmed: String(checked) });
       await postFile(`/api/investments/imports/drivewealth/confirm?${params}`, file);
+      onImported(preview.preview_sha256);
       setDone(preview); setPreview(null); setFile(null);
       await Promise.all([readAgain(client, "investments"), readAgain(client, "goal-portfolio"), client.invalidateQueries({ queryKey: ["settings"] })]);
+    }, () => {
+      onLost(preview.preview_sha256, lostText(file.name, `${account.name} (${month})`, sentAt, driveWealthCheck(preview)));
+      setFileKept(true); setPreview(null);
     });
   }
-  if (!accounts.length) return <section className="stage"><div className="stage__frame import-form"><h2>Cadastrar a conta do Inter em dólar</h2><p>Cadastre a conta do Inter em dólar antes de importar o extrato.</p><ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></div></section>;
+  const goneNotice = accountGone && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{accountGoneText(accounts.find(item => String(item.id) === accountId)?.name, usable.length > 0)}</p>;
+  if (!usable.length && !preview && !done) return <section className="stage"><div className="stage__frame import-form"><h2 ref={heading} tabIndex={-1}>Cadastrar a conta do Inter em dólar</h2><p>Cadastre a conta do Inter em dólar antes de importar o extrato.</p>{goneNotice}{lostNotices}<ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink></div></section>;
   return <section className="stage" aria-label="Extrato da DriveWealth"><div className="stage__frame money" aria-busy={busy && !done}>
-    {done ? <><h2 ref={heading} tabIndex={-1}>Extrato importado.</h2><p>{plural(done.positions.length, "posição", "posições")} e {plural(done.movements.filter(row => row.kind === "rendimento").length, "dividendo", "dividendos")} de {month} importados.</p><p>As posições e os dividendos aparecem em Investimentos, com a data do extrato.</p><div className="review__actions"><ButtonLink to="/dinheiro/investimentos">Ver investimentos</ButtonLink><Button onClick={reset}>Importar outro extrato</Button></div></> : !preview ? <form className="import-form" onSubmit={read} noValidate>
+    {done ? <><h2 ref={heading} tabIndex={-1}>Extrato importado.</h2><p>{plural(done.positions.length, "posição", "posições")} e {plural(done.movements.filter(row => row.kind === "rendimento").length, "dividendo", "dividendos")} de {month} importados.</p><p>As posições e os dividendos aparecem em Investimentos, com a data do extrato.</p>{lostNotices}<div className="review__actions"><ButtonLink to="/dinheiro/investimentos">Ver investimentos</ButtonLink><Button onClick={reset}>Importar outro extrato</Button></div></> : !preview ? <form className="import-form" onSubmit={read} noValidate>
       <h2 ref={heading} tabIndex={-1}>Escolher o PDF do mês</h2><p>Posições e dividendos em dólar da conta internacional do Inter. Nada é gravado antes da prévia.</p>
-      <div className="field"><label className="field__label" htmlFor="dw-account">Conta</label><select id="dw-account" className="field__control" value={accountId} disabled={busy} onChange={event => { setAccountId(Number(event.target.value)); setFile(null); setError(""); }}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></div>
-      <div className="field"><label className="field__label" htmlFor="dw-file">Arquivo PDF</label><input key={accountId} id="dw-file" className="field__control" type="file" accept=".pdf" disabled={busy} aria-invalid={Boolean(errors.file) || undefined} aria-describedby={errors.file ? "dw-file-error" : undefined} onChange={event => { setFile(event.target.files?.[0] ?? null); setError(""); setErrors({}); }} /><FieldError id="dw-file-error" message={errors.file} /></div>
+      {goneNotice}
+      <div className="field"><label className="field__label" htmlFor="dw-account">Conta</label><select id="dw-account" className="field__control" value={account?.id ?? ""} disabled={busy} aria-invalid={Boolean(errors.account) || undefined} aria-describedby={errors.account ? "dw-account-error" : undefined} onChange={event => { setAccountId(event.target.value); if (account) setFile(null); setFileKept(!account && Boolean(file)); setError(""); setErrors({}); }}>{!account && <option value="" disabled>Escolha a conta</option>}{usable.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><FieldError id="dw-account-error" message={errors.account} /></div>
+      <div className="field"><label className="field__label" htmlFor="dw-file">Arquivo PDF</label><input key={accountId || account?.id} id="dw-file" className="field__control" type="file" accept=".pdf" disabled={busy} aria-invalid={Boolean(errors.file) || undefined} aria-describedby={[fileKept && file && "dw-file-kept", errors.file && "dw-file-error"].filter(Boolean).join(" ") || undefined} onChange={event => { setFile(event.target.files?.[0] ?? null); setFileKept(false); setLabels({}); if (account) setAccountId(String(account.id)); setError(""); setErrors({}); }} />{fileKept && file && <p id="dw-file-kept" className="money-note" style={{ overflowWrap: "anywhere" }}>Arquivo escolhido: {fileName(file)}</p>}<FieldError id="dw-file-error" message={errors.file} /></div>
+      {lostNotices}
       <Button type="submit" variant="primary" aria-disabled={busy}>{busy ? "Lendo o extrato…" : "Ver a prévia"}</Button>
+      {lostNotices && <ButtonLink to="/dinheiro/investimentos">Ver investimentos</ButtonLink>}
     </form> : <>
       <h2 ref={heading} tabIndex={-1}>Extrato de {month} da DriveWealth</h2>
       <p>Dividendos líquidos: {dollars(preview.net_dividends_native)}, já sem o imposto retido.</p>

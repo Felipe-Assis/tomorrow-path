@@ -165,8 +165,9 @@ test("registro divergente já na prévia mantém o arquivo no campo", async ({ p
 
 const LOST = { headers: { "x-mock-status": "perdida" }, json: {} };
 const lostText = (file: string, target: string, check: string, sentAt = "24/10/2026 às 14:32") => `Não foi possível confirmar a importação de ${file} na conta ${target}, enviada em ${sentAt}. Ela pode já ter entrado. ${check}`;
-const inDates = (dates: string) => `Os movimentos da prévia ${dates}. Antes de repetir, confira a conta, as datas e os valores em Investimentos.`;
-const unconfirmed = (file: string, account: string, dates = "vão de 22/10/2026 a 23/10/2026") => lostText(file, account, inDates(dates));
+const listed = (movements: string) => `A prévia listou ${movements}. Antes de repetir, confira a conta, as datas e os valores em Investimentos, que não lista cada movimento.`;
+const EFFECT = "Só retira este aviso, sem mudar a carteira.";
+const unconfirmed = (file: string, account: string, movements = "2 movimentos, de 22/10/2026 a 23/10/2026") => lostText(file, account, listed(movements));
 const unconfirmedB3 = (period: string) => lostText("relatorio.xlsx", `B3 (${period})`, "Antes de repetir, confira a conta e o período originais e os valores em Investimentos.");
 const SENT_AT = "2026-10-24T17:32:00Z";
 // Ajustes como ficam depois que o servidor grava o arquivo.
@@ -214,7 +215,7 @@ for (const [name, reply] of [
 
 // 22:30 em São Paulo já é dia 25 em UTC: o aviso usa o dia de quem enviou.
 for (const [name, movements, check] of [
-  ["um dia", [movement("ETH", { posted_on: "2026-10-01" }), movement("BTC", { posted_on: "2026-10-01" })], inDates("são de 01/10/2026")],
+  ["um dia", [movement("ETH", { posted_on: "2026-10-01" }), movement("BTC", { posted_on: "2026-10-01" })], listed("2 movimentos, de 01/10/2026")],
   ["nenhum movimento", [], "A prévia não listou movimentos, por isso não há datas para conferir. Antes de repetir, confira a conta original e o horário da última importação."],
 ] satisfies [string, Movement[], string][]) {
   test(`envio da OKX sem confirmação e com ${name} na prévia diz o que conferir`, async ({ page }, info) => {
@@ -269,7 +270,7 @@ test("prévia que falha não grava e não apaga o aviso do envio sem confirmaç�
 const previewHash = (url: URL, state = "") => createHash("sha256").update(["account_id", "month", "filename"].map((key) => url.searchParams.get(key)).join("\0") + state).digest("hex");
 
 // O b.csv vira o ano e vem fora de ordem: o intervalo não pode sair da primeira e da última linha, nem perder o ano.
-const OTHER_DATES = "vão de 30/12/2025 a 03/01/2026";
+const OTHER_MOVEMENTS = "4 movimentos, de 30/12/2025 a 03/01/2026";
 const otherMovements = ["2026-01-02", "2025-12-30", "2026-01-03", "2025-12-31"].map((posted_on) => movement("ETH", { kind: "rendimento", posted_on }));
 
 /** Responde às confirmações na ordem de `replies` e devolve o que foi enviado; `state` simula a base mudando entre prévias. */
@@ -324,13 +325,100 @@ for (const [name, file, account] of [["outro arquivo", "b.csv", "OKX"], ["a mesm
   });
 }
 
+const gone = (account: string, others: boolean) => `A conta ${account} não está mais disponível para importar.${others ? " Escolha outra conta e confira uma nova prévia." : ""}`;
+
+/** Arquiva a conta do arquivo em outra aba. `reread` volta a esta, e o React Query lê as contas de novo. */
+async function archiveElsewhere(page: Page, name: "B3" | "OKX", others: boolean, reread = true) {
+  const list = accounts.map((item) => (item.name === name ? { ...item, archived_at: "2026-10-24T17:31:00Z" } : item));
+  if (others) list.push({ ...accounts.find((item) => item.name === name)!, id: 60, name: `${name} 2` });
+  await page.route("**/api/money/accounts", (route) => route.fulfill({ json: list }));
+  if (!reread) return;
+  const response = page.waitForResponse("**/api/money/accounts");
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await (await response).finished();
+}
+async function openOwnPreview(page: Page, source: "b3" | "okx") {
+  if (source === "b3") await page.getByLabel("Mês do relatório").fill("10/2026");
+  await page.getByLabel(source === "b3" ? "Arquivo do relatório" : "Arquivo CSV").setInputFiles({ name: "a.csv", mimeType: "application/octet-stream", buffer: Buffer.from("arquivo sintético") });
+  await page.getByRole("button", { name: "Ver a prévia" }).click();
+  await expect(page.getByRole("region", { name: "Prévia" })).toBeVisible();
+}
+
+for (const [source, name] of [["okx", "OKX"], ["b3", "B3"]] as const) for (const others of [true, false]) {
+  test(`conta da ${name} arquivada com a prévia aberta descarta a prévia quando ${others ? "resta outra conta" : "não resta conta"}`, async ({ page }, info) => {
+    const server = await openSends(page, source, []);
+    await openOwnPreview(page, source);
+    await archiveElsewhere(page, name, others);
+    await expect(page.getByRole("alert")).toHaveText(gone(name, others));
+    await expect(page.getByRole("region", { name: "Prévia" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    if (info.project.name === "celular") await page.setViewportSize({ width: 320, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await shot(page, info, `${source}-conta-arquivada-${others ? "outra" : "nenhuma"}-${info.project.name}.png`);
+    if (others) {
+      // Mesmo com uma só conta na lista, ela precisa ser escolhida.
+      const account = page.getByLabel("Conta", { exact: true });
+      await expect(account).toHaveValue("");
+      await expect(page.getByText("Arquivo escolhido: a.csv", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Ver a prévia" }).click();
+      await expect(account).toBeFocused();
+      await expect(account).toHaveAccessibleDescription("Escolha a conta.");
+      await account.selectOption({ label: `${name} 2` });
+      // O seletor sai com a escolha da única conta, e o foco não pode cair no body.
+      await expect(account).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      const read = page.waitForRequest(`**/api/investments/imports/${source}/preview?**`);
+      await page.getByRole("button", { name: "Ver a prévia" }).click();
+      expect(new URL((await read).url()).searchParams.get("account_id")).toBe("60");
+      await expect(page.getByText(`a.csv · ${name} 2`)).toBeVisible();
+    } else {
+      await expect(page.getByRole("button", { name: "Ver a prévia" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Ver contas" })).toBeVisible();
+    }
+    expect(server.sent).toEqual([]);
+  });
+}
+
+for (const others of [true, false]) {
+  test(`resposta perdida com a conta da OKX arquivada durante o envio mantém o aviso quando ${others ? "resta outra conta" : "não resta conta"}`, async ({ page }) => {
+    await openSends(page, "okx", []);
+    const sent: string[] = [];
+    await page.route("**/api/investments/imports/okx/confirm?**", async (route) => {
+      sent.push(new URL(route.request().url()).searchParams.get("account_id")!);
+      await archiveElsewhere(page, "OKX", others);
+      // Sem a resposta, a prévia enviada continua na tela, com a conta dela.
+      await expect(page.getByRole("button", { name: "Importando…" })).toBeVisible();
+      await expect(page.getByText("a.csv · OKX", { exact: true })).toBeVisible();
+      return route.fulfill(LOST);
+    });
+    const alerts = page.getByRole("alert");
+    await sendOkx(page, "a.csv", "OKX");
+    await expect(alerts).toHaveText([gone("OKX", others), unconfirmed("a.csv", "OKX")]);
+    await page.getByRole("button", { name: "Já conferi este envio" }).click();
+    await expect(alerts).toHaveText([gone("OKX", others)]);
+    expect(sent).toEqual(["6"]);
+  });
+}
+
+test("conta recusada pelo servidor atualiza a lista e pede outra conta", async ({ page }) => {
+  await openSends(page, "okx", []);
+  await page.route("**/api/investments/imports/okx/confirm?**", (route) => route.fulfill({ headers: { "x-mock-status": "422" }, json: { code: "account_unknown", message: "Conta não encontrada ou arquivada." } }));
+  await openOwnPreview(page, "okx");
+  // Esta aba ainda não sabe que a conta foi arquivada.
+  await archiveElsewhere(page, "OKX", true, false);
+  await page.getByRole("button", { name: "Importar o arquivo da OKX" }).click();
+  await expect(page.getByRole("alert")).toHaveText([gone("OKX", true)]);
+  await expect(page.getByLabel("Conta", { exact: true })).toHaveValue("");
+});
+
 test("dois envios sem confirmação ficam na tela e cada um é conferido à parte", async ({ page }, info) => {
   const server = await openSends(page, "okx", []);
   const alerts = page.getByRole("alert");
   await sendOkx(page, "a.csv", "OKX");
   await expect(alerts).toHaveCount(1);
   await sendOkx(page, "b.csv", "OKX 2");
-  await expect(alerts).toHaveText([unconfirmed("a.csv", "OKX"), unconfirmed("b.csv", "OKX 2", OTHER_DATES)]);
+  await expect(alerts).toHaveText([unconfirmed("a.csv", "OKX"), unconfirmed("b.csv", "OKX 2", OTHER_MOVEMENTS)]);
   await expect(page.getByText("Arquivo escolhido: b.csv", { exact: true })).toBeVisible();
   await expect(page.getByText(OTHER_FILE, { exact: true })).toHaveCount(1);
   if (info.project.name === "celular") await page.setViewportSize({ width: 320, height: 844 });
@@ -338,9 +426,11 @@ test("dois envios sem confirmação ficam na tela e cada um é conferido à part
   await shot(page, info, `okx-dois-sem-confirmacao-${info.project.name}.png`);
   const list = page.getByRole("list", { name: "Envios sem confirmação" });
   const reviewed = (file: string) => list.getByRole("listitem").filter({ hasText: file }).getByRole("button", { name: "Já conferi este envio" });
-  await expect(reviewed("a.csv")).toHaveAccessibleDescription(unconfirmed("a.csv", "OKX"));
+  await expect(reviewed("a.csv")).toHaveAccessibleDescription(`${unconfirmed("a.csv", "OKX")} ${EFFECT}`);
+  // Cada aviso explica o próprio botão.
+  await expect(list.getByText(EFFECT, { exact: true })).toHaveCount(2);
   await reviewed("a.csv").click();
-  await expect(alerts).toHaveText([unconfirmed("b.csv", "OKX 2", OTHER_DATES)]);
+  await expect(alerts).toHaveText([unconfirmed("b.csv", "OKX 2", OTHER_MOVEMENTS)]);
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await reviewed("b.csv").click();
   await expect(alerts).toHaveCount(0);
@@ -460,16 +550,16 @@ test("voltar de Investimentos mantém os envios sem confirmação até a confer�
   await visitInvestments();
   // Sem origem no endereço, a tela abre na do aviso mais recente, e não na B3.
   await expect(okx).toBeChecked();
-  await expect(alerts).toHaveText([unconfirmed("a.csv", "OKX"), unconfirmed("b.csv", "OKX 2", OTHER_DATES)]);
+  await expect(alerts).toHaveText([unconfirmed("a.csv", "OKX"), unconfirmed("b.csv", "OKX 2", OTHER_MOVEMENTS)]);
   // O arquivo não fica guardado: para repetir, é preciso escolher de novo.
   await expect(page.getByText(/^Arquivo escolhido:/)).toHaveCount(0);
   if (info.project.name === "celular") await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await shot(page, info, `okx-volta-de-investimentos-${info.project.name}.png`);
   await page.getByRole("listitem").filter({ hasText: "a.csv" }).getByRole("button", { name: "Já conferi este envio" }).click();
-  await expect(alerts).toHaveText([unconfirmed("b.csv", "OKX 2", OTHER_DATES)]);
+  await expect(alerts).toHaveText([unconfirmed("b.csv", "OKX 2", OTHER_MOVEMENTS)]);
   await visitInvestments();
-  await expect(alerts).toHaveText([unconfirmed("b.csv", "OKX 2", OTHER_DATES)]);
+  await expect(alerts).toHaveText([unconfirmed("b.csv", "OKX 2", OTHER_MOVEMENTS)]);
   expect(server.sent).toEqual(["a.csv na conta 6", "b.csv na conta 60"]);
   // Os avisos ficam só na memória da aba.
   await page.reload();

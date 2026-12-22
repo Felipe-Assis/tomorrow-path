@@ -2,7 +2,7 @@
 // os CSVs da OKX pelas rotas da 1.20: o arquivo fica só na memória, a prévia vem antes de gravar e a
 // confirmação reenvia os bytes com o hash da prévia. O OFX dos bancos entra por Mês › Importação; a tela
 // manda para lá, assim como o CSV e o XLSX (I-2). `?origem=` abre a origem certa a partir de Ajustes.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { ApiError, postFile } from "../../../api/client";
@@ -19,6 +19,7 @@ import { importHeadline, money, plural, shiftMonth, shortDate, type Account } fr
 import { FieldError, LoadState } from "../shared";
 import { readAgain } from "../../Investimentos/model";
 import DriveWealth from "./DriveWealth";
+import { accountGoneText, clock, fileName, localDay, lostText, okxCheck, targetAccount, wasRefused } from "./envios";
 
 type Preview = components["schemas"]["InvestmentImportPreview"];
 type B3Result = components["schemas"]["BatchResult"];
@@ -55,16 +56,6 @@ const okxConflictText = "O mesmo registro da OKX aparece com dados diferentes, n
 const quantity = (value: string | null | undefined) => (value ? value.replace(".", ",") : "—");
 // Negativa é cobrança, positiva é devolução; nula é desconhecida, diferente de zero.
 const feeText = (cents: number | null) => (cents == null ? "Não informada" : `${cents > 0 ? "+" : ""}${money(cents)}`);
-const clock = (at: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(at);
-const localDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(at);
-/** Só as datas que a prévia mostrou: não é o período do arquivo nem o do histórico. São datas civis em AAAA-MM-DD, que ordenam como texto e não passam por fuso. */
-function previewDates(movements: Preview["movements"]) {
-  const days = movements.map((row) => row.posted_on).sort();
-  if (!days.length) return "A prévia não listou movimentos, por isso não há datas para conferir. Antes de repetir, confira a conta original e o horário da última importação.";
-  const [first, last] = [days[0], days.at(-1)!].map((day) => displayInput(day, "date"));
-  return `${first === last ? `Os movimentos da prévia são de ${first}` : `Os movimentos da prévia vão de ${first} a ${last}`}. Antes de repetir, confira a conta, as datas e os valores em Investimentos.`;
-}
-const fileName = (file: File) => file.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "arquivo";
 
 function focusTitle() {
   const h1 = document.querySelector<HTMLHeadingElement>("h1.headline__title");
@@ -115,7 +106,9 @@ export default function Importar() {
 
   const usable = (accounts.data ?? []).filter((item: Account) => !item.archived_at && item.kind === "investimento"
     && (source === "b3" ? item.custodian === "B3" && item.currency === "BRL" : item.custodian === "OKX"));
-  const account = usable.find((item) => String(item.id) === accountId) ?? usable[0];
+  const account = targetAccount(usable, accountId);
+  const accountName = accounts.data?.find((item) => String(item.id) === accountId)?.name;
+  const accountGone = Boolean(accounts.data && accountId && !account);
   const monthText = parseMonth(month) ? monthLabel(parseMonth(month)!) : null;
   const annual = source === "b3" && /^b3-(movimentacao|negociacao)-/.test(preview?.parser_version ?? "");
   const trading = preview?.source === "trading";
@@ -137,7 +130,28 @@ export default function Importar() {
     focusTitle();
   }, [title]);
 
-  function chooseFile(next: File | null) { setFile(next); setFileKept(false); }
+  useLayoutEffect(() => {
+    // Um envio em andamento espera a resposta: só ela diz se vira aviso, resultado ou recusa.
+    if (!accountGone || busy) return;
+    setError("");
+    setFileKept(true);
+    if (preview) { focusHeading.current = true; setPreview(null); }
+  }, [accountGone, busy, preview]);
+
+  function keepLostSend(from: Source, sha: string, text: string) {
+    setLostSends((items) => [...items, { id: (items.at(-1)?.id ?? 0) + 1, source: from, sha, text }]);
+    // Sem o valor guardado, Investimentos só mostra o que ler do servidor depois deste envio. Se já estiver aberta, a tela lê de novo.
+    void client.resetQueries({ queryKey: ["investments"] });
+    // A reserva também pode ter mudado; ela lê de novo sem fechar uma seleção em andamento.
+    void readAgain(client, "goal-portfolio");
+    void client.invalidateQueries({ queryKey: ["settings"] });
+  }
+  // Só responde aos envios desta mesma prévia. Se a base mudou entre as duas, o hash é outro e o aviso fica.
+  const answerLostSends = (sha: string) => { setLostSends((items) => items.filter((item) => item.sha !== sha)); };
+  function chooseFile(next: File | null) {
+    setFile(next); setFileKept(false);
+    if (next && account) setAccountId(String(account.id));
+  }
   function reset() {
     setPreview(null); setResult(null); chooseFile(null); setPeriodChecked(false); setError(""); setErrors({});
     focusHeading.current = true;
@@ -153,23 +167,18 @@ export default function Importar() {
     const sentAt = new Date();
     try { await action(); }
     catch (failure) {
-      // Só a recusa (4xx) garante que o servidor não gravou. Sem resposta, com resposta ilegível ou erro 5xx, o envio pode ter entrado.
-      const refused = failure instanceof ApiError && failure.status >= 400 && failure.status < 500;
+      const refused = wasRefused(failure);
       if (preview && file && !refused) {
         const period = source === "b3" ? ` (${annual ? yearsText : monthText!.full})` : "";
-        const check = source === "okx" ? previewDates(preview.movements) : "Antes de repetir, confira a conta e o período originais e os valores em Investimentos.";
-        const text = `Não foi possível confirmar a importação de ${fileName(file)} na conta ${account!.name}${period}, enviada em ${displayInput(localDay(sentAt), "date")} às ${clock(sentAt)}. Ela pode já ter entrado. ${check}`;
-        setLostSends((items) => [...items, { id: (items.at(-1)?.id ?? 0) + 1, source, sha: preview.preview_sha256, text }]);
+        const check = source === "okx" ? okxCheck(preview.movements) : "Antes de repetir, confira a conta e o período originais e os valores em Investimentos.";
+        keepLostSend(source, preview.preview_sha256, lostText(file.name, `${account!.name}${period}`, sentAt, check));
         setFileKept(true);
         focusHeading.current = true;
         setPreview(null);
-        // Sem o valor guardado, Investimentos só mostra o que ler do servidor depois deste envio. Se já estiver aberta, a tela lê de novo.
-        void client.resetQueries({ queryKey: ["investments"] });
-        // A reserva também pode ter mudado; ela lê de novo sem fechar uma seleção em andamento.
-        void readAgain(client, "goal-portfolio");
-        void client.invalidateQueries({ queryKey: ["settings"] });
         return;
       }
+      // A recusa pode ser da conta, arquivada em outra aba depois da última leitura da lista.
+      if (failure instanceof ApiError && failure.status === 422) void client.invalidateQueries({ queryKey: ["money", "accounts"] });
       const code = failure instanceof ApiError ? failure.code : "";
       const stale = code === "investment_preview_changed";
       const conflict = code === "okx_id_conflict";
@@ -187,6 +196,7 @@ export default function Importar() {
   function askPreview(event: FormEvent) {
     event.preventDefault();
     const problems: Record<string, string> = {};
+    if (!account) problems.account = "Escolha a conta.";
     if (source === "b3" && !parseMonth(month)) problems.month = monthField.trim() ? inputError("month") : "Escolha o mês do relatório.";
     if (!file) problems.file = source === "b3" ? "Escolha o relatório em Excel." : "Escolha o arquivo CSV da OKX.";
     setErrors(problems);
@@ -199,7 +209,7 @@ export default function Importar() {
     });
   }
   function confirm() {
-    if (!preview || !file || (annual && !preview.years.length)) return;
+    if (!account || !preview || !file || (annual && !preview.years.length)) return;
     if (source === "b3" && !periodChecked) { setErrors({ confirm: annual ? `Confirme a substituição dos movimentos de ${yearsText} nesta conta.` : `Confirme que o relatório é de ${monthText!.full}.` }); document.getElementById("import-confirm-period")?.focus(); return; }
     setErrors({});
     void run(async () => {
@@ -214,8 +224,7 @@ export default function Importar() {
         setResult({ title: "Arquivo da OKX importado.", text: done.movements ? `${plural(done.movements, "movimento", "movimentos")} no histórico da OKX para este arquivo.` : "Este arquivo não tem movimentos para o histórico da OKX." });
       }
       focusHeading.current = true;
-      // Só responde aos envios desta mesma prévia. Se a base mudou entre as duas, o hash é outro e o aviso fica.
-      setLostSends((items) => items.filter((item) => item.sha !== preview.preview_sha256));
+      answerLostSends(preview.preview_sha256);
       setPreview(null);
       await Promise.all([readAgain(client, "investments"), readAgain(client, "goal-portfolio"), client.invalidateQueries({ queryKey: ["settings"] })]);
     });
@@ -232,12 +241,16 @@ export default function Importar() {
     : integration?.last_success_at ? `${integration.detail === "v1" ? "Última leitura pela API" : "Última importação"} em ${shortDate(localDay(new Date(integration.last_success_at)))} às ${clock(new Date(integration.last_success_at))}.`
     : "Nenhuma importação registrada ainda.";
 
+  const goneNotice = accountGone && <p className="notice notice--attention" role="alert"><Icon name="i-atencao" />{accountGoneText(accountName, usable.length > 0)}</p>;
   const lostNotices = pending && <ul className="import-warnings" aria-label="Envios sem confirmação">{unconfirmed.map((item) =>
     <li key={item.id} className="notice notice--attention"><Icon name="i-atencao" />
       <div style={{ display: "grid", gap: "var(--space-2)", justifyItems: "start", minWidth: 0, overflowWrap: "anywhere" }}>
         <p id={`import-lost-${item.id}`} role="alert" style={{ margin: 0 }}>{item.text}</p>
         {/* O botão sai junto com o aviso; o foco vai para o título para não cair no body. */}
-        <Button aria-describedby={`import-lost-${item.id}`} onClick={() => { setLostSends((items) => items.filter((other) => other.id !== item.id)); focusTitle(); }}>Já conferi este envio</Button>
+        <div className="review__actions" style={{ alignItems: "center" }}>
+          <Button aria-describedby={`import-lost-${item.id} import-lost-effect-${item.id}`} onClick={() => { setLostSends((items) => items.filter((other) => other.id !== item.id)); focusTitle(); }}>Já conferi este envio</Button>
+          <p id={`import-lost-effect-${item.id}`} style={{ margin: 0 }}>Só retira este aviso, sem mudar a carteira.</p>
+        </div>
       </div></li>)}</ul>;
 
   return <>
@@ -260,7 +273,7 @@ export default function Importar() {
           {([["b3", "Relatório da B3", "Consolidado mensal, Movimentação ou Negociação em Excel"], ["okx", "Arquivo da OKX", "CSV de Funding ou de Trading"], ["drivewealth", "Extrato mensal da DriveWealth", "PDF da conta internacional do Inter"], ["banco", "Extrato ou fatura do banco", "OFX, CSV, XLSX ou fatura Inter em PDF"]] as const).map(([value, label, hint]) =>
             <label key={value} className="money-check"><input type="radio" name="source" value={value} checked={source === value} onChange={() => { setSource(value); setAccountId(""); chooseFile(null); setErrors({}); setError(""); }} /><span>{label} <span className="money-note">· {hint}</span>{lostCount(value) > 0 && <strong> · {plural(lostCount(value), "envio sem confirmação", "envios sem confirmação")}</strong>}</span></label>)}
         </fieldset>
-        {source === "drivewealth" ? <DriveWealth onTitleChange={setDriveWealthTitle} accounts={accounts.data.filter(item => !item.archived_at && item.kind === "investimento" && item.custodian === "DriveWealth" && item.currency === "USD")} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
+        {source === "drivewealth" ? <DriveWealth onTitleChange={setDriveWealthTitle} lostNotices={lostNotices} onLost={(sha, text) => keepLostSend("drivewealth", sha, text)} onImported={answerLostSends} accounts={accounts.data} /> : <section className="stage" aria-label="Arquivo"><div className="stage__frame">
           {source === "banco" ? <div className="import-form">
             <h2>Extratos e faturas dos bancos</h2>
             <p>Em Mês › Importação, escolha o extrato em OFX, CSV ou XLSX, ou a fatura do cartão Inter em PDF. Confira a prévia antes de importar.</p>
@@ -268,15 +281,22 @@ export default function Importar() {
           </div> : !usable.length ? <div className="import-form">
             <h2>{source === "b3" ? "Relatório da B3" : "Arquivo da OKX"}</h2>
             <p>{source === "b3" ? "Cadastre a conta de investimento da B3, em reais, antes de importar o relatório." : "Cadastre a conta de investimento da OKX antes de importar o arquivo."}</p>
+            {goneNotice}
             {lostNotices}
             <ButtonLink to="/dinheiro/contas">Ver contas</ButtonLink>
           </div> : <form ref={form} className="import-form" onSubmit={askPreview} noValidate aria-busy={busy}>
             <h2>{source === "b3" ? "Relatório da B3" : "Arquivo da OKX"}</h2>
-            {usable.length > 1 && <div className="field"><label className="field__label" htmlFor="import-account">Conta</label>
-              <select id="import-account" disabled={busy} className="field__control" value={account?.id} onChange={(event) => setAccountId(event.target.value)}>
+            {goneNotice}
+            {(usable.length > 1 || !account) && <div className="field"><label className="field__label" htmlFor="import-account">Conta</label>
+              <select id="import-account" disabled={busy} className="field__control" value={account?.id ?? ""} aria-invalid={Boolean(errors.account) || undefined} aria-describedby={errors.account ? "import-account-error" : undefined} onChange={(event) => {
+                setAccountId(event.target.value); setErrors({});
+                // Com uma só conta, o seletor sai ao escolher; o foco vai para o título para não cair no body.
+                if (usable.length === 1) focusTitle();
+              }}>
+                {!account && <option value="" disabled>Escolha a conta</option>}
                 {usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select></div>}
-            {usable.length === 1 && <p className="money-note">Vai para a conta {account!.name}.</p>}
+              </select><FieldError id="import-account-error" message={errors.account} /></div>}
+            {usable.length === 1 && account && <p className="money-note">Vai para a conta {account.name}.</p>}
             {source === "b3" && <FormInput id="import-month" label="Mês do relatório" kind="month" value={monthField} onChange={setMonthField} disabled={busy} error={errors.month}
               note="Vale para o consolidado mensal, que chega no começo do mês seguinte. Em Movimentação e Negociação, os anos serão lidos do arquivo." />}
             <div className="field"><label className="field__label" htmlFor="import-file">{source === "b3" ? "Arquivo do relatório" : "Arquivo CSV"}</label>
@@ -294,7 +314,7 @@ export default function Importar() {
         </div></section>}
       </>}
       {preview && <>
-        <p className="money-note">{file && `${fileName(file)} · `}{account?.name}{source === "b3" ? ` · ${annual ? yearsText || "Sem ano identificado" : monthText!.full}` : ""}</p>
+        <p className="money-note">{file && `${fileName(file)} · `}{accountName}{source === "b3" ? ` · ${annual ? yearsText || "Sem ano identificado" : monthText!.full}` : ""}</p>
         {preview.warnings.length > 0 && <ul className="import-warnings" aria-label="Avisos da leitura">{[...new Set(preview.warnings.map((code) => warningText[code] ?? "O arquivo tem um trecho que o leitor não reconheceu. Confira a prévia."))].map((text) =>
           <li key={text} className="notice notice--attention"><Icon name="i-atencao" />{text}</li>)}</ul>}
         <section className="stage" aria-label="Prévia"><div className="stage__frame money">

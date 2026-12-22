@@ -343,6 +343,29 @@ test("a divisão entre metas guarda os percentuais antes, durante e depois da re
   ] }]);
 });
 
+test("importação da DriveWealth sem resposta relê a carteira e a reserva sem perder o saldo digitado", async ({ page }) => {
+  const server = await mockReserve(page);
+  const { reads, lose } = await openWithPendingImport(page, "drivewealth");
+  await expect(reserveRegion(page)).toContainText("38.400,00");
+  await page.getByRole("button", { name: "Informar saldo", exact: true }).click();
+  const balance = page.getByLabel("Saldo em dólar");
+  await balance.fill("1.100,00");
+  server.now = { ...RESERVE, guardado_cents: 3900000 };
+  await lose();
+  await expect.poll(() => reads.length).toBe(2);
+  await expect(total(page)).toHaveCount(0);
+  await reads[1](nextPortfolio());
+  await expect(total(page)).toContainText("90.000,00");
+  await expect(balance).toHaveValue("1.100,00");
+  await expect(balance).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(reserveRegion(page)).toContainText("39.000,00");
+  // O aviso espera na tela de importação, mesmo que a resposta tenha se perdido fora dela.
+  await page.getByRole("link", { name: "Importar extrato mensal" }).click();
+  await expect(page.getByRole("alert")).toContainText("Não foi possível confirmar a importação de extrato.pdf na conta Conta internacional do Inter (setembro de 2026)");
+});
+
 for (const [name, source] of [["da OKX", "okx"], ["da DriveWealth", "drivewealth"]] as const) {
   test(`importação ${name} confirmada com Investimentos aberta atualiza também a reserva`, async ({ page }, info) => {
     const server = await mockReserve(page);
