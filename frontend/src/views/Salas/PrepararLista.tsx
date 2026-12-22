@@ -14,11 +14,14 @@ export default function PrepararLista() {
   const [text, setText] = useState("");
   // null: ainda não preparada. Vazia, a lista continua aberta para edição.
   const [list, setList] = useState<string | null>(null);
+  // A outra lista do mesmo texto, guardada enquanto esta está na tela.
+  const [other, setOther] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const [copy, setCopy] = useState<"" | "copied" | "error">("");
+  const [copy, setCopy] = useState<"" | "copied" | "kept" | "error">("");
   const source = useRef<HTMLTextAreaElement>(null);
   const result = useRef<HTMLTextAreaElement>(null);
   const total = countTitles(list ?? "");
+  const original = list === null ? "" : cleanList(text);
 
   function prepare() {
     const clean = cleanList(text);
@@ -32,8 +35,16 @@ export default function PrepararLista() {
     result.current?.focus();
   }
 
+  /** Alterna entre a lista na tela e a outra. Sem outra, refaz a partir do texto copiado. */
+  function switchList() {
+    // Vazia ou igual ao original, não há revisão a guardar.
+    const keep = total > 0 && list !== original;
+    flushSync(() => { setOther(keep ? list : null); setList(other ?? original); setCopy(keep ? "kept" : ""); });
+    result.current?.focus();
+  }
+
   function restart() {
-    flushSync(() => { setText(""); setList(null); setCopy(""); });
+    flushSync(() => { setText(""); setList(null); setOther(null); setCopy(""); });
     source.current?.focus();
   }
 
@@ -54,7 +65,7 @@ export default function PrepararLista() {
   return <details className="local-fold">
     <summary>Preparar lista de jogos ou livros</summary>
     <div className="local-fold__body">
-      <p>Cole títulos copiados de outro lugar. Marcadores, numeração e linhas vazias saem, e você confere antes de levar para a sala.</p>
+      <p>Cole títulos copiados de outro lugar. Marcadores, numeração e linhas vazias saem. Antes de copiar, deixe na lista só jogos ou só livros.</p>
       <div className="list-prep">
         <div className="field">
           <label className="field__label" htmlFor="lista-colada">Texto copiado</label>
@@ -78,9 +89,14 @@ export default function PrepararLista() {
         ? <Button onClick={prepare}>Preparar lista</Button>
         : <div className="list-prep__actions">
           <Button aria-disabled={!total} onClick={() => void copyList()}>Copiar lista</Button>
+          {(other !== null || list !== original) && <Button variant="ghost" onClick={switchList}>
+            {other === null ? "Outra lista do mesmo texto" : "Voltar à lista anterior"}
+          </Button>}
           <Button variant="ghost" onClick={restart}>Limpar e começar outra</Button>
         </div>}
-      <p className="list-prep__status" role="status">{copy === "copied" ? "Lista copiada. Agora cole na sala." : ""}</p>
+      <p className="list-prep__status" role="status">
+        {copy === "copied" ? "Lista copiada. Agora cole na sala." : copy === "kept" ? "A lista anterior fica guardada só nesta visita." : ""}
+      </p>
       {invalid && <p className="field__error" role="alert"><GoalIcon name="atencao" />Cole pelo menos um título.</p>}
       {copy === "error" && <p className="field__error" role="alert"><GoalIcon name="atencao" />Não foi possível copiar. A lista está selecionada, use Ctrl+C.</p>}
       {list !== null && <ul className="list-prep__rooms">

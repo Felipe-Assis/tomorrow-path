@@ -535,6 +535,83 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("preparar lista separa jogos e livros do mesmo texto sem perder a lista revisada", async ({ page }, info) => {
+  const { source, result, prepare, copy } = await openListPrep(page);
+  await mockClipboard(page);
+  const section = page.locator("details", { has: source });
+  const another = section.getByRole("button", { name: "Outra lista do mesmo texto" });
+  const back = section.getByRole("button", { name: "Voltar à lista anterior" });
+  const copied = () => page.evaluate(() => document.documentElement.dataset.copied);
+  await expect(section.getByText("Antes de copiar, deixe na lista só jogos ou só livros.")).toBeVisible();
+
+  const pasted = "1. Hades\n2. Duna;Frank Herbert\n3. Celeste\n4. 1984;George Orwell";
+  const [mixed, games, books] = ["Hades\nDuna;Frank Herbert\nCeleste\n1984;George Orwell", "Hades\nCeleste", "Duna;Frank Herbert\n1984;George Orwell"];
+  await source.fill(pasted);
+  await prepare.click();
+  await expect(result).toHaveValue(mixed);
+  // Sem edição, a lista já é a do texto: não há outra a preparar.
+  await expect(another).toHaveCount(0);
+
+  await result.fill(games);
+  await copy.click();
+  await expect.poll(copied).toBe(games);
+  await another.focus();
+  await page.keyboard.press("Enter");
+  await expect(result).toBeFocused();
+  await expect(result).toHaveValue(mixed);
+  await expect(source).toHaveValue(pasted);
+  await expect(section.getByRole("status")).toHaveText("A lista anterior fica guardada só nesta visita.");
+
+  await result.fill(books);
+  await expect(section.getByRole("status")).toBeEmpty();
+  await copy.click();
+  await expect.poll(copied).toBe(books);
+
+  // As duas listas revisadas se alternam, sem perder nenhuma.
+  await back.click();
+  await expect(result).toHaveValue(games);
+  await back.click();
+  await expect(result).toHaveValue(books);
+
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const last = section.getByRole("button", { name: "Limpar e começar outra" });
+  for (const width of info.project.name === "celular" ? [320, 390] : [768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await fits(page), `${width}px`).toBe(true);
+    // A última ação aparece inteira, sem ficar sob a barra de navegação, e o último item da barra também.
+    const ends = [last, ...(info.project.name === "celular" ? [page.locator("nav.bottom-nav a, nav.bottom-nav button").last()] : [])];
+    for (const end of ends) {
+      const whole = await end.evaluate(el => {
+        if (!el.closest("nav")) el.scrollIntoView({ block: "center", behavior: "instant" });
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        const middle = (top + bottom) / 2;
+        return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight && el.scrollWidth <= el.clientWidth
+          && [left + 4, right - 4].every(x => el.contains(document.elementFromPoint(x, middle)));
+      });
+      expect(whole, `${width}px, ${await end.textContent()}`).toBe(true);
+    }
+    if (info.project.name === "celular") for (const target of await section.locator("button").all()) {
+      expect((await target.boundingBox())!.height, `${width}px`).toBeGreaterThanOrEqual(44);
+    }
+    const folder = process.env.TOMORROW_PATH_E2E_SHOTS;
+    if (folder) await section.screenshot({ path: path.join(folder, `preparar-lista-mista-${width}.png`) });
+  }
+
+  // Esvaziada, a lista não é guardada: o texto original volta a ficar disponível.
+  await result.fill("");
+  await back.click();
+  await expect(result).toHaveValue(games);
+  await another.click();
+  await expect(result).toHaveValue(mixed);
+
+  await last.click();
+  await expect(source).toBeFocused();
+  await source.fill("- Tunic");
+  await prepare.click();
+  await expect(result).toHaveValue("Tunic");
+  await expect(back).toHaveCount(0);
+});
+
 test("preparar lista conserva o texto selecionado quando a cópia falha", async ({ page }) => {
   const { source, result, prepare, copy } = await openListPrep(page);
   await mockClipboard(page, true);
