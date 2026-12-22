@@ -171,6 +171,65 @@ test("atalhos 1 a 5 levam a Hoje, Semana, Mês, Ano e Diário, fora de campo de 
   await expect(page).toHaveURL(/\/hoje$/);
 });
 
+// Segura o código de uma tela sob demanda até o teste liberar.
+async function segura(page: Page, asset: RegExp) {
+  let solta = () => {};
+  const presa = new Promise<void>((resolve) => { solta = resolve; });
+  await page.route(asset, async (route) => { await presa; await route.continue(); });
+  return solta;
+}
+
+test("voltar ao Hoje antes de o Mês carregar leva o foco ao novo título (WCAG 2.4.3)", async ({ page }) => {
+  const solta = await segura(page, /\/assets\/Calendario-[\w-]+\.js$/);
+  try {
+    await page.goto("/hoje");
+    const titulo = page.getByRole("heading", { level: 1 });
+    await expect(titulo).not.toHaveText("Hoje");
+    await page.keyboard.press("3");
+    await expect(page).toHaveURL(/\/mes\/\d{4}-\d{2}$/);
+    // O redirecionamento de /mes já desmontou o Hoje, e o calendário ainda não chegou.
+    await expect(titulo).toHaveCount(0);
+    await page.keyboard.press("1");
+    await expect(page).toHaveURL(/\/hoje$/);
+    await expect(titulo).toBeFocused();
+    // O mesmo título segue com o foco quando o dia termina de carregar.
+    await expect(titulo).not.toHaveText("Hoje");
+    await expect(titulo).toBeFocused();
+  } finally {
+    solta();
+  }
+});
+
+test("a tela que termina de carregar não tira o foco de um campo escolhido durante a espera", async ({ page }) => {
+  const solta = await segura(page, /\/assets\/Semana-[\w-]+\.js$/);
+  try {
+    await page.goto("/hoje");
+    await page.keyboard.press("2");
+    await expect(page).toHaveURL(/\/semana$/);
+    await page.evaluate(() => {
+      const campo = document.createElement("input");
+      campo.setAttribute("aria-label", "Campo de teste");
+      document.querySelector("main")!.append(campo);
+      campo.focus();
+    });
+    const campo = page.getByRole("textbox", { name: "Campo de teste" });
+    await expect(campo).toBeFocused();
+    solta();
+    await expect(page.locator(".semana-next")).toBeVisible();
+    await expect(campo).toBeFocused();
+  } finally {
+    solta();
+  }
+});
+
+test("abrir /mes direto não move o foco, mesmo com o redirecionamento", async ({ page }) => {
+  await page.goto("/mes");
+  await expect(page).toHaveURL(/\/mes\/\d{4}-\d{2}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Pular para o conteúdo" })).toBeFocused();
+});
+
 test("o primeiro Tab chega ao link de pular para o conteúdo", async ({ page }) => {
   await page.goto("/hoje");
   await page.keyboard.press("Tab");

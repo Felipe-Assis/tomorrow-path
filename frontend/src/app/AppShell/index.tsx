@@ -126,7 +126,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // página o foco fica onde o navegador põe, para o primeiro Tab chegar ao link de pular.
   const onRouteCommit = useCallback((path: string) => {
     const title = main.current?.querySelector("h1");
-    if (!title) return; // redirecionamento (/ e /mes): espera a tela de destino
+    if (!title) {
+      // Redirecionamento (/ e /mes): espera a tela de destino, mas a anterior já saiu. Sem isto,
+      // voltar a ela antes de o destino carregar não levaria o foco ao novo título.
+      if (shownPath.current !== null) shownPath.current = path;
+      return;
+    }
     document.title = `${title.textContent} · TomorrowPath`;
     const previous = shownPath.current;
     shownPath.current = path;
@@ -134,7 +139,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
     focusAtShortcut.current = null;
     if (previous === null || previous === path) return;
     const active = document.activeElement;
-    if (active?.closest("dialog[open]")) return;
+    // Quem passou a um campo enquanto a tela carregava continua nele.
+    if (active?.closest("dialog[open]") || isField(active)) return;
     if (shortcut && (path === shortcut.to || path.startsWith(`${shortcut.to}/`)) &&
       active === shortcut.element && active !== document.body) return;
     title.tabIndex = -1;
