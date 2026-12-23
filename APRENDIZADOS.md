@@ -1,5 +1,7 @@
 # Aprendizados do TomorrowPath
 
+2026-12-22 | O computador reiniciou no meio de uma gravação | docs/guia-rooms.html ficou com o tamanho certo e só bytes nulos, e o git status mostrava apenas uma modificação. | Depois de uma queda, rode git fsck e procure bytes nulos nos arquivos modificados antes de retomar ou fazer commit.
+
 2026-12-22 | Texto trocado durante o toque | Uma versão nova podia chegar entre apertar e soltar o botão, e o toque valia para um texto não lido. | Prenda o botão à versão mostrada e peça leitura quando o texto mudar, antes, durante ou depois do toque. Confira [a escrita nas salas](frontend/e2e/escrita-salas.spec.ts).
 
 2026-12-22 | Entender a frase da pessoa | Três rodadas de regras para cortar o dia do título ainda estragavam frases: "pagar diarista sexta" e "estudar prova sexta" têm a mesma forma. | Não altere o texto nem aplique sozinho o que a forma não distingue; ofereça um toque. Confira a [tabela de frases](frontend/tests/capture-phrase.test.ts).

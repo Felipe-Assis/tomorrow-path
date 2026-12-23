@@ -37,7 +37,7 @@ O código já está pronto e testado com dados fictícios. Esses passos conferem
 |---|---|---|
 | 16 | Dar o push (ou o merge, se preferir revisar antes) do `GET /api/hub/summary` nos dois apps irmãos. As duas mudanças (S-1, no Gaming Room, e S-2, no Reading Room) já estão no `main` local de cada repositório, sem push. Sem isso, o resumo das salas só existe na sua máquina. | `docs/orquestracao/progresso.md` (S-1 e S-2); repositórios `gaming-room` e `reading-room` (o checkout em `stacks/librarian/webapp` é o mesmo projeto). Em 23/11 o `main` local do `reading-room` seguia à frente do remoto |
 | 17 | Depois de atualizar o TomorrowPath, pode ser preciso **um** recarregamento forçado (Ctrl+F5) no navegador e no app desktop. O cache antigo pode segurar a tela de um build anterior; a correção da rodada de 09/11 (K-4) evita isso daqui para frente, mas não limpa o que já está guardado. | `docs/superpowers/specs/2026-11-09-auditoria-correcoes-e-journal.md` (K-4) |
-| 18 | Completar o aceite do instalador 0.3.0, com as seis salas, numa conta Windows descartável, com a rede desligada: atalhos do menu Iniciar, registro, atualização por cima da 0.1.0 e da 0.2.0, desinstalação, tempo de abertura e memória. Neste PC não havia Sandbox nem VM para isso. | `docs/reviews/2026-11-20-instalador-familia.md`; `desktop/README.md` (teste de fumaça) |
+| 18 | Completar o aceite do instalador 0.4.0, com as seis salas, numa conta Windows descartável, com a rede desligada: atalhos do menu Iniciar, registro, atualização por cima da 0.1.0 e da 0.2.0, desinstalação, tempo de abertura e memória. Neste PC não havia Sandbox nem VM para isso. | `docs/reviews/2026-11-20-instalador-familia.md`; `desktop/README.md` (teste de fumaça) |
 
 ## Perguntas sem resposta
 
@@ -45,6 +45,20 @@ Nenhuma bloqueia código. A lista fica em `docs/plan/06-decisoes-pendentes.md`, 
 cinco perguntas do banco de ideias, quatro de finanças no Brasil, duas sobre a conta do Claude (só se o plano B
 for usado) e a retrospectiva do ano (Relógio do ano e "Doze coisas"), que ficou fora da rodada de 23/11 até você
 responder.
+
+## Decisões da rodada de 22/12/2026
+
+Os estudos estão em `docs/brainstorm/2026-12-22/`. Nenhuma decisão trava o que já funciona.
+
+| # | Decisão ou passo | O que destrava |
+|---|---|---|
+| 20 | Dizer em quantas das últimas quatro semanas houve cinco tarefas concluídas ou mais. Com três ou quatro, vale fazer. | Edição da semana (`edicao-da-semana.html`) |
+| 21 | Retirar ou manter a aba Relações do Gaming, agora que há Mapa e Vizinhos. | Limpeza da navegação |
+| 22 | Criar a chave gratuita do TMDB e digitá-la na sala, sem enviá-la a um agente. | Cartazes de filmes no Watch |
+| 23 | Escolher um contato público para o Wikidata, que pede um no cabeçalho dos pedidos. | Ligação de filmes por identificador |
+| 24 | Comparar o palpite de fôlego e clima com 50 jogos conhecidos: fôlego certo em 40, um dos climas em 35. | Ajuste da tabela do Gaming |
+| 25 | Conferir 20 sugestões de Parecidos no Reading; 14 boas ou mais confirmam a regra. | Uso de sinopses em dois idiomas |
+| 26 | Gerar a primeira imagem real no Content e comparar o valor cobrado com o estimado. Definir um limite mensal no painel da OpenAI. | Confirmação do fundo por IA |
 
 ## Lista de termos privados
 

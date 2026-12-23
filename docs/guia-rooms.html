@@ -21,6 +21,7 @@
   }
   *, *::before, *::after { box-sizing: border-box }
   body { background: var(--paper); color: var(--ink); margin: 0 }
+  h2, .hero-map a, main li { overflow-wrap: anywhere }
   h1, h2, h3, p, dl { margin: 0 }
   h1, h2 { font: 500 clamp(1.8rem, 4vw, 3.6rem)/1.05 Georgia, serif }
   h1 { font-size: clamp(2.6rem, 6.5vw, 5.6rem); max-width: 14ch; text-wrap: balance }
@@ -99,6 +100,14 @@
   .choices label { display: grid; gap: .25rem; flex: 1 1 13rem; min-width: 0 }
   .choices select { min-width: 0; width: 100% }
   .status { color: var(--quiet); min-height: 1.55em }
+  .map-games { margin: .8rem 0 0; padding: 0; list-style: none }
+  .map-games li { padding: .5rem .7rem; border: 1px dashed var(--border); border-radius: .45rem; margin-top: .4rem }
+  .map-games li.fits { border: 2px solid var(--accent); font-weight: 650 }
+  .thumbs { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: .8rem }
+  .thumb { flex: 1 1 12rem; max-width: 20rem; margin: 0 }
+  .thumb div { aspect-ratio: 16 / 9; display: grid; place-content: end start; padding: 6%; border-radius: .4rem; color: #fff; background: #123c46; font-weight: 700; overflow: hidden }
+  .thumb + .thumb div { background: #4a2d5e }
+  .thumbs.phone .thumb { flex: 0 1 10.5rem; font-size: .8rem }
   .demo details { margin-top: 1rem; padding-top: .65rem; border-top: 1px solid var(--border) }
   summary { cursor: pointer; font-weight: 650; min-height: 44px; padding: .45rem 0 }
   .table { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .75rem; padding-block: .5rem; border-block: 1px solid var(--border) }
@@ -151,7 +160,7 @@
   </div>
 </header>
 <main id="guia" class="wrap">
-  <p class="intro">Cada sala funciona por conta própria. Para abrir uma delas pelos links do guia, inicie o aplicativo antes, no mesmo PC.</p>
+  <p class="intro">Este guia acompanha a versão 0.4.0. Cada sala funciona por conta própria. Para abrir uma delas pelos links do guia, inicie o aplicativo antes, no mesmo PC.</p>
   <form class="jump" id="jump" hidden>
     <label>Ir direto a um exemplo
       <select id="example" required><option value="">Escolha uma tarefa</option></select>
@@ -165,7 +174,14 @@
     </nav>
   </details>
   <details>
-    <summary>Quando usar a OpenAI e como configurar</summary>
+    <summary>Recursos com IA paga e como configurar</summary>
+    <p>A IA paga é sempre opcional e fica desligada até você ativar. A conta da OpenAI de quem informa a chave paga o uso. Usam IA paga:</p>
+    <ul>
+      <li><strong>Social:</strong> assistente de texto.</li>
+      <li><strong>Content:</strong> assistente de texto, transcrição, estudo visual e fundo por IA.</li>
+      <li><strong>TomorrowPath:</strong> sugestão para mapear uma planilha.</li>
+    </ul>
+    <p>Watch, Finance, Reading e Gaming não usam IA paga nos recursos deste guia. A revisão preparada pelo Claude, no TomorrowPath, também é opcional e usa a sua assinatura do Claude.</p>
     <p>Use o editor manual para escrever sem custo de IA. Para testar o fluxo sem conta, abra os exemplos de <a href="#exemplo-ia-mensagem">mensagem em tópicos</a> e <a href="#exemplo-ia-descricao">descrição curta</a>. São simulações locais.</p>
     <p>No Social ou no Content, salve a edição e abra <strong>Assistente de texto</strong>. Informe a chave na própria sala. Se você executa o código com <code>run.py</code> e já tem <code>OPENAI_API_KEY</code> no <code>.env</code> desse projeto, use <strong>Trazer do .env</strong> com o cofre vazio. Apague a linha depois de copiá-la para o Cofre do Windows. A chave do TomorrowPath fica separada. A cópia não liga o assistente.</p>
     <p>Defina o limite de consultas e ative o assistente para a sessão. Selecione o trecho, escolha a tarefa e confira a prévia. Os dois assistentes de texto usam GPT-6 Luna. <strong>Enviar trecho à OpenAI</strong> pode gerar custo. Cada tentativa enviada conta, mesmo se a resposta não chegar. O limite é de consultas, sem valor fixo em reais.</p>
@@ -221,7 +237,10 @@
           <li><strong>Cotações da carteira.</strong> Confira a moeda do ativo, a regra de conversão e a fonte da taxa. Uma nova cotação preserva o que já foi registrado no fechamento.</li>
           <li><strong>Resumos locais.</strong> Watch, Social e Content compartilham uma leitura por escopo e ano com autorização na origem. A data acompanha a última leitura válida. Revogar ou trocar de escopo retira os dados anteriores da vista.</li>
           <li><strong>Captura pelo celular.</strong> Em Conectar salas → Celular, copie o código do Content ou do Social e autorize o destino em Salas no TomorrowPath. Com o acesso móvel configurado, use Escrever nas salas para guardar pautas ou retornos. Em aparelho compartilhado, recuse a gravação local. <a href="guia-do-usuario.md#escrever-para-as-salas">Como autorizar o aparelho</a></li>
-          <li><strong>Instalação no Windows.</strong> Escolha uma sala, o hub ou a combinação que quiser no instalador da família. Abra as salas pelos próprios atalhos ou pela bandeja do TomorrowPath.</li>
+          <li><strong>Instalação no Windows.</strong> O instalador da família oferece as seis salas: Watch, Social, Content, Finance, Reading e Gaming. Escolha uma, o hub ou a combinação que quiser. Se a instalação falhar no meio, repetir mantém a sua escolha. Abra as salas pelos próprios atalhos ou pela bandeja do TomorrowPath.</li>
+          <li><strong>Dia e prazo ao anotar.</strong> Em <strong>Anotar</strong>, escreva “dentista terça 15h” ou “pagar a luz até sexta”. A sala oferece o dia ou o prazo em um botão, logo abaixo do campo. Nada entra sozinho e o título fica como você escreveu. Em lista colada, cada linha tem o seu botão, e <strong>Usar os dias sugeridos</strong> aplica todos. <em>Desfazer:</em> toque de novo no botão antes de guardar. <em>No computador:</em> a frase é lida no próprio aparelho, sem IA. No celular, o dia e o prazo escolhidos vão com a tarefa só para o seu PC.</li>
+          <li><strong>Sem internet no PC.</strong> Se a internet cair, continue lendo e gravando no aplicativo do PC. O que consulta a internet, como o clima, espera a conexão voltar. <em>Desfazer:</em> não há nada para ligar ou desligar. <em>No computador:</em> o que você grava fica no PC.</li>
+          <li><strong>Texto mudado em outra aba do celular.</strong> Em <strong>Escrever nas salas</strong>, se outra aba trocar o texto, a tela avisa e pede que você leia a versão nova antes de continuar.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="hub-propostas">
@@ -274,6 +293,11 @@
           <li><strong>O que estava previsto para hoje?</strong> Abra <strong>Registrar ou remarcar</strong>. Se o episódio já estiver no Diário, confira o ciclo. Use <strong>Dispensar</strong> para tirar só o plano e preservar o registro.</li>
           <li><strong>Agenda e disponibilidade.</strong> Acompanhe referências TVmaze, datas em diferentes fusos e ofertas manuais por região, áudio e legenda. Autorize avisos, antecedência e horário silencioso por perfil. A sala precisa estar aberta para continuar consultando.</li>
           <li><strong>Importar o histórico.</strong> Confira a prévia do CSV, inclusive quando a planilha usa Windows-1252. Se uma linha corresponde a uma sessão que você removeu, escolha se quer restaurá-la. No Diário, confira os minutos medidos e estimados.</li>
+          <li><strong>Acervo em cartazes.</strong> No <strong>Acervo</strong>, escolha <strong>Cartazes</strong>. Clique em um cartaz para ver a ficha curta. Para usar uma imagem sua, abra <strong>Trocar cartaz → Escolher imagem</strong> (JPEG, PNG ou WebP). <em>Desfazer:</em> <strong>Desfazer</strong> volta à escolha anterior. <strong>Excluir</strong> tira a imagem para sempre. <em>No computador:</em> a imagem fica neste PC e entra na cópia de segurança.</li>
+          <li><strong>Cartazes e notas de fora.</strong> Em <strong>Cartazes</strong>, o botão <strong>Cartazes e notas</strong> busca cartazes e notas de séries no TVmaze e notas no IMDb. Nada começa sozinho e não há IA. Filmes ainda não têm busca de cartaz. Os dados do IMDb são só para uso pessoal e não comercial. <em>Desfazer:</em> em <strong>Entraram sozinhas</strong>, desfaça uma série ou a busca inteira. O botão <strong>Notas</strong> esconde todas. <em>No computador:</em> para o TVmaze saem os títulos ou os códigos das séries; abra <strong>Vai para o TVmaze</strong> para conferir. A lista do IMDb é baixada inteira, sem dizer quais títulos você procura. O que veio das fontes fica fora da cópia de segurança.</li>
+          <li><strong>Série recusada.</strong> Se você desfizer um vínculo, tirar o link da ficha ou juntar cadastros, a próxima busca não vincula a série sozinha. Ela vai para <strong>Conferir</strong>. <em>Desfazer:</em> escolha a série em <strong>Conferir</strong> quando quiser. <em>No computador:</em> a recusa fica guardada na sala.</li>
+          <li><strong>Plateia.</strong> No <strong>Acervo</strong>, escolha <strong>Plateia</strong> para ver a fila como poltronas, por gênero ou clima. <strong>Parecidos</strong> acende até cinco títulos com algo em comum com o último visto. <em>Desfazer:</em> <strong>Ver hoje</strong> cria um plano para hoje, e <strong>Desfazer</strong> o retira. <em>No computador:</em> a comparação é feita no navegador e nada é enviado.</li>
+          <li><strong>Avisos.</strong> Em <strong>Avisos e dublagem</strong>, a obra já acompanhada sai da lista de escolha. A sala pergunta antes de recarregar com formulário não salvo e recusa um fuso inválido.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="watch-propostas">
@@ -398,6 +422,8 @@
           <li><strong>Comunidade e campanhas.</strong> Acompanhe comentários, oculte-os na sua lista e desfaça a ação. Adapte uma publicação por canal, confira o fuso e registre manualmente resultados e correções. O calendário organiza o trabalho local.</li>
           <li><strong>Bot do Telegram.</strong> A consulta opcional mostra qual bot respondeu, se há um endereço de entrega e quantas atualizações aguardam. Em Histórico de conferências, compare até cinco leituras da sessão, da mais nova para a mais antiga. Consultar a situação não consome mensagens. A conexão ainda precisa de teste com uma conta autorizada.</li>
           <li><strong>Assistência em teste.</strong> O simulador de atendimento permite testar regras e encaminhamento para uma pessoa com eventos fictícios. Selecione a parte do seu rascunho que quer organizar e escolha <strong>Organizar em tópicos</strong>. Confira o trecho e a instrução. Copiar uma sugestão não envia a resposta ao contato. A homologação com conta real permanece aberta.</li>
+          <li><strong>Semana na Agenda.</strong> Em <strong>Agenda</strong>, veja os compromissos e as publicações planejadas de cada dia, por conta. Toque em uma publicação para abrir a campanha e use <strong>Voltar à Agenda</strong>. Um <strong>?</strong> no dia indica algo que não carregou. <em>Desfazer:</em> para mudar o horário, use <strong>Editar</strong> ou <strong>Escolher outro horário</strong> na publicação. <em>No computador:</em> a Agenda usa os dados da sala. Ela não publica nada.</li>
+          <li><strong>Ao voltar para a aba.</strong> A Agenda e a fila de retornos buscam o que mudou em outra aba, sem apagar o que você está escrevendo. Um fuso inválido é recusado.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="social-propostas">
@@ -444,6 +470,22 @@
           </select>
         </label></div>
         <p class="status" id="rascunho-video-status" aria-live="polite">A montagem salva está na revisão 2. O rascunho partiu da revisão 1. Confira os trechos, os direitos de uso e as legendas antes de decidir.</p>
+      </details>
+      <details>
+        <summary id="exemplo-miniaturas">Comparar miniaturas A e B</summary>
+        <p>A peça é sobre uma horta de bolso. Crie a segunda versão, compare no tamanho do celular e marque a sua preferida.</p>
+        <div class="thumbs" id="thumbs">
+          <figure class="thumb"><div>Horta em um vaso</div><figcaption>Versão A</figcaption></figure>
+          <figure class="thumb" id="thumb-b" hidden><div>Tempero na janela</div><figcaption>Versão B</figcaption></figure>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" data-action="thumb-create">Criar versão B</button>
+          <button type="button" data-action="thumb-phone" aria-pressed="false">No celular</button>
+          <button type="button" data-action="thumb-prefer" data-version="A" aria-pressed="false" hidden>Preferir A</button>
+          <button type="button" data-action="thumb-prefer" data-version="B" aria-pressed="false" hidden>Preferir B</button>
+          <button type="button" data-action="thumb-reset">Recomeçar</button>
+        </div>
+        <p class="status" id="thumb-status" aria-live="polite">Só a versão A.</p>
       </details>
       <details>
         <summary id="exemplo-aprovacao">Acompanhar a versão aprovada</summary>
@@ -529,6 +571,11 @@
           <li><strong>Estudo visual.</strong> Confira qual trecho do roteiro entra no pedido e autorize uma imagem de estudo. Se o roteiro mudar, faça outra prévia antes de usar a sugestão.</li>
           <li><strong>Automações locais.</strong> Visualize a regra antes de ativá-la. Prazo e mudança de etapa podem gerar lembrete, revisão ou rascunho. Consulte o histórico e pause a regra quando quiser.</li>
           <li><strong>Entrega local.</strong> Copie o texto público da versão aprovada para o Social Room. Registre em separado o que conferiu em cada canal. Baixar o vídeo ou preparar o pacote deixa a publicação pendente.</li>
+          <li><strong>Artes da peça.</strong> Salve a peça e abra <strong>Artes</strong>, o primeiro botão. Monte miniatura, post, retrato, story e carrossel com o título, os cartões e as cores da marca, e baixe o ZIP. <em>Desfazer:</em> <strong>Desfazer</strong> e <strong>Refazer</strong> valem com a janela aberta. Apagar uma imagem guardada não tem volta. <em>No computador:</em> tudo é feito no PC. Baixar não publica.</li>
+          <li><strong>Quadro do vídeo.</strong> Em <strong>Artes → Imagem → Vídeo</strong>, escolha o arquivo. A sala sugere até seis quadros, ou pare no ponto que quiser e use <strong>Usar este quadro</strong>. Na <strong>Montagem</strong>, o atalho é <strong>Usar como miniatura</strong>. <em>Desfazer:</em> <strong>Desfazer</strong>, ou não salve as artes. <em>No computador:</em> o vídeo e o nome do arquivo não são copiados nem enviados. Só o quadro escolhido fica na sala. Não usa IA.</li>
+          <li><strong>Miniaturas A e B.</strong> Em <strong>Miniatura</strong>, use <strong>Criar versão B</strong> e compare as duas em <strong>No celular</strong>. Depois de salvar, marque <strong>Preferir A</strong> ou <strong>Preferir B</strong>. A sala não mede qual rende mais cliques. <em>Desfazer:</em> marque a outra, ou use <strong>Desfazer</strong> nas artes. <em>No computador:</em> as duas ficam na sala.</li>
+          <li><strong>Fundo por IA (opcional e pago).</strong> Em <strong>Artes → Imagem → Fundo por IA</strong>, ative, escolha o limite de consultas, edite o <strong>Pedido</strong> e use <strong>Conferir envio</strong>. A prévia mostra o texto, o modelo, o custo estimado e o gasto do mês. Só depois vem <strong>Gerar</strong>. Em qualidade média, cada imagem custa cerca de US$ 0,03 (preços lidos em 22/12/2026, sem impostos e câmbio). O <strong>teto do mês</strong> começa em US$ 2, soma fundos e estudos visuais e bloqueia o que passar. Com 0, nada é gerado. A geração com uma conta real ainda não foi comprovada. <em>Desfazer:</em> <strong>Descartar</strong> tira o fundo, mas não devolve o gasto. A arte só muda com <strong>Usar nesta arte</strong>. <em>No computador:</em> só o texto conferido vai à OpenAI. Título e marca são desenhados pela sala.</li>
+          <li><strong>Antes de recarregar.</strong> Com algo digitado e não salvo, o navegador pergunta antes. Um fuso inválido é recusado.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="content-propostas">
@@ -536,7 +583,7 @@
         <ul>
           <li><strong>Intercâmbio de montagem.</strong> Abrir a sequência em editores de destino e comparar a imagem, os volumes e os efeitos com a prévia. Já é possível conferir a estrutura no leitor de referência do OTIO.</li>
           <li><strong>Publicar pelo aplicativo.</strong> Confirmar identidade e permissão, testar o agendamento de uma versão aprovada e consultar o resultado no canal.</li>
-          <li><strong>Serviços opcionais.</strong> Validar texto, transcrição, estudo visual e consultas de canal e vídeo em contas de teste autorizadas.</li>
+          <li><strong>Serviços opcionais.</strong> Validar texto, transcrição, estudo visual, fundo por IA e consultas de canal e vídeo em contas de teste autorizadas.</li>
         </ul>
         <p class="source"><a href="https://github.com/Felipe-Assis/content-room/blob/main/docs/CHECKLIST.md">Checklist do Content</a><a href="#inicio">Voltar ao índice ↑</a></p>
       </div>
@@ -754,6 +801,7 @@
           <li><strong>Fechar e reabrir.</strong> Confira os itens e os pagamentos da fatura. Categorize as compras pendentes e registre a revisão do mês antes de fechá-lo. Para corrigir algo, reabra com um motivo. A consulta do histórico preserva o retrato anterior.</li>
           <li><strong>Recuperação.</strong> Crie uma base de caixa sintética, faça uma cópia e ensaie a restauração antes de abrir outro arquivo. A ferramenta verifica a estrutura, os identificadores e os totais.</li>
           <li><strong>Ensaio de migração.</strong> A prova técnica reúne contas, lançamentos, faturas, parcelas, metas, carteira, importações e dois comprovantes em uma cópia fictícia. Caixa, Fluxo, Livre hoje e Carteira consultam a cópia em modo de leitura. O exercício em Praticar fica separado.</li>
+          <li><strong>Aviso antes de recarregar.</strong> Em <strong>Praticar</strong>, se houver algo digitado no Caixa, na importação de CSV ou na Carteira, o navegador pergunta antes de recarregar ou fechar a aba. Em Faturas, na Revisão do mês e em Corrigir ou Zerar, mudar só uma data ou opção já conta.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="finance-propostas">
@@ -813,6 +861,10 @@
           <li><strong>Leitura e progresso.</strong> Abra EPUBs no navegador, retome pelo último ponto e registre uma avaliação por leitura. A importação de progresso do Kindle depende de correspondência com o exemplar Calibre.</li>
           <li><strong>Itens não reconhecidos.</strong> Nos Ajustes, veja o motivo da dúvida. Confira o caminho no Kindle, a edição no acervo e o dono do aparelho. Vincular, ignorar ou desfazer só afeta a próxima sincronização. Se outra pessoa já decidiu, confira novamente a lista.</li>
           <li><strong>Estantes e resumo.</strong> Organize estantes manuais ou por regras. Na estante manual, adicione vários livros sem sair da busca. Se algum ficar de fora, use <strong>Ver 1 falha</strong> para voltar a ele. Consulte estatísticas na sala e livros em andamento no TomorrowPath.</li>
+          <li><strong>Parecidos.</strong> Na ficha, veja até cinco livros que o leitor ativo ainda não leu, cada um com o motivo. Vale sinopse, autor, série e assuntos; o texto do livro não é lido. <em>Desfazer:</em> <strong>Não combina</strong> retira a ligação, só para esse leitor, e <strong>Desfazer</strong> a devolve. <em>No computador:</em> o cálculo é feito aqui, sem IA e sem enviar nada.</li>
+          <li><strong>O que ler depois.</strong> Parte de um livro lido: pela ficha, ao terminar em <strong>Continuar lendo</strong> ou pelo <strong>Mapa de leituras</strong>. Mostra as sugestões no meio do acervo, com <strong>Lista</strong>, <strong>Até 250 páginas</strong> e <strong>Há 1 ano na estante</strong>. <strong>Ler depois</strong> põe o livro em <strong>Próximas leituras</strong>, agora uma escolha de cada leitor, igual em todos os aparelhos. <em>Desfazer:</em> a seta volta ao livro anterior. Para sair da fila, tire o livro da estante. <em>No computador:</em> nada é enviado. Todos os leitores veem as estantes.</li>
+          <li><strong>A mesa não se perde.</strong> Se você abrir um livro, retomar ou mexer antes de a mesa terminar de carregar, o que você fez é mantido.</li>
+          <li><strong>Onde parei.</strong> Num livro sem leitura há mais tempo que o prazo de <strong>Ajustes</strong>, o botão <strong>Relembrar</strong>, ao lado de <strong>Continuar leitura</strong>, mostra os últimos parágrafos antes de onde você parou. <em>Desfazer:</em> não precisa; abrir não muda progresso nem datas. <em>No computador:</em> o trecho é lido do EPUB na hora, sem IA, sem rede e sem ser gravado. O botão não aparece em todos os casos, por exemplo sem posição salva no leitor.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="reading-propostas">
@@ -839,10 +891,26 @@
       <dl class="table">
         <dt>Trilha da Lua · PC</dt><dd>20 min</dd>
         <dt>Ilha do Norte · PC</dt><dd>45 min</dd>
-        <dt>Pomar · PC</dt><dd>Sem histórico</dd>
+        <dt>Pomar · PC</dt><dd>Sem sessões</dd>
       </dl>
       <p class="status" id="game-status" aria-live="polite">Trilha da Lua cabe em 30 minutos pelo histórico de sessões.</p>
       <p>Em Trilha da Lua, seis das últimas dez sessões no PC duraram 20 minutos e quatro duraram duas horas. A mediana é 20 minutos. Essa estimativa ajuda a escolher uma partida. O tempo para concluir o jogo é outra medida.</p>
+      <details>
+        <summary id="exemplo-mapa">Filtrar o Mapa por tempo</summary>
+        <p>Cinco jogos fictícios. Sem sessões, a estimativa vem do fôlego escolhido na ficha ou do gênero.</p>
+        <div class="choices"><label>Tempo para jogar
+          <select id="map-time"><option value="0">Qualquer</option><option value="40">40 min</option><option value="90">1 h 30</option></select>
+        </label></div>
+        <label class="confirmation"><input type="checkbox" id="map-new" checked><span>Nunca abertos</span></label>
+        <ul class="map-games" id="map-games">
+          <li data-minutes="30" data-new>Pomar · Simulação · fôlego Curto na ficha</li>
+          <li data-minutes="90" data-new>Farol Frio · Quebra-cabeça · palpite pelo gênero: até 1 h 30</li>
+          <li data-minutes="180" data-new>Cidade de Papel · Estratégia · fôlego Longo</li>
+          <li data-minutes="20">Trilha da Lua · Aventura · sessões de 20 min</li>
+          <li data-minutes="45">Ilha do Norte · Aventura · sessões de 45 min</li>
+        </ul>
+        <p class="status" id="map-status" aria-live="polite"></p>
+      </details>
       <details><summary id="exemplo-biblioteca">Como experimentar no Gaming Room</summary>
       <ol>
         <li>Em <strong>Biblioteca</strong>, escolha <strong>Adicionar jogo</strong> e informe título e plataforma.</li>
@@ -857,8 +925,13 @@
           <li><strong>Biblioteca e desejos.</strong> Cadastre jogos manualmente ou em lote. Separe cópias por plataforma e preserve o histórico de preços quando um desejo vira compra.</li>
           <li><strong>Integrações e arquivos.</strong> Importe dados de fontes configuradas, como Steam, GOG e Epic. Organize pastas, capturas e emuladores locais.</li>
           <li><strong>Sessões e retomada.</strong> Acompanhe sessões com o rastreador configurado. No Diário, volte à mesma entrada para recuperar o texto, a data e a captura se trocar de modo ou de jogo. Recarregar a página descarta o rascunho. No hub, o resumo prioriza sessões abertas e sinaliza totais sem histórico suficiente.</li>
-          <li><strong>Tempo para uma sessão.</strong> No Início, informe quantos minutos tem. A partir de duas sessões, a estimativa usa a mediana das dez mais recentes disponíveis na mesma plataforma. Só entram sessões concluídas do rastreador ou registradas à mão. Sincronizar o total acumulado de uma loja não cria uma sessão típica.</li>
+          <li><strong>Tempo para uma sessão.</strong> No Início, informe quantos minutos tem. A partir de duas sessões, a estimativa usa a mediana das dez mais recentes. Sem sessões suficientes na plataforma, conta as de todas e diz quais. Sem sessões, vale o fôlego escolhido na ficha ou uma estimativa pelo gênero, e o cartão diz qual foi. Nas sessões, só entram sessões concluídas do rastreador ou registradas à mão. Sincronizar o total acumulado de uma loja não cria uma sessão típica.</li>
           <li><strong>Modo TV.</strong> Na Sala, navegue pelas abas com as setas e confirme com <strong>A</strong> ou <strong>Enter</strong>. O texto do Diário fica oculto até você escolher vê-lo. Procure o título com o teclado físico ou virtual. Ao mudar de controle durante a busca, confira o texto digitado. A seleção acompanha o jogo mesmo quando o resultado chega em outra ordem.</li>
+          <li><strong>Mapa.</strong> Na <strong>Biblioteca</strong>, escolha <strong>Mapa</strong>; na Sala, abra a aba <strong>Mapa</strong> no Início. Cada região reúne um gênero. Ele abre com <strong>Nunca abertos</strong> ligado. <strong>Tempo para jogar</strong> e <strong>Clima</strong> destacam o que combina, e <strong>Ver em lista</strong> mostra tudo em tabela. Com menos de 24 jogos, o Mapa só sugere por onde começar. <em>Desfazer:</em> depois de <strong>Já joguei</strong>, o aviso traz <strong>Desfazer</strong> por 20 segundos. <em>No computador:</em> o Mapa usa a sua biblioteca. Não usa IA.</li>
+          <li><strong>Parecidos e Vizinhos.</strong> Na ficha, veja os parecidos com o motivo. <strong>Ver vizinhos</strong> põe o jogo no centro, com seis em volta. <strong>Outros seis</strong> mostra mais. Se os gêneros estiverem errados, corrija em <strong>Gêneros → Editar</strong>. <em>Desfazer:</em> a trilha no alto volta aos jogos anteriores. O gênero que você escolhe não é trocado pela busca. <em>No computador:</em> a comparação usa a sua biblioteca. Só <strong>Buscar metadados</strong> consulta a internet.</li>
+          <li><strong>Esquecido da semana.</strong> No Início (na Sala, em <strong>Novidades</strong>), um jogo nunca aberto, com o motivo, o mesmo de segunda a domingo. Aparece com pelo menos cinco jogos nunca abertos. <strong>Outro</strong> troca. <strong>Não mostrar mais este</strong> o tira só desse bloco. <em>Desfazer:</em> o aviso traz <strong>Desfazer</strong>. Depois, use <strong>Ajustes → Personalização → Voltar a mostrar os jogos recusados</strong>. <em>No computador:</em> a escolha usa a sua biblioteca.</li>
+          <li><strong>Fôlego e clima.</strong> Na ficha, em <strong>Fôlego e clima</strong>, marque <strong>Curto</strong> (até 30 min), <strong>Médio</strong> (até 1 h 30) ou <strong>Longo</strong> e até dois climas. O app mostra um palpite antes. O que você escolhe vale mais que ele. <em>Desfazer:</em> toque de novo no marcado ou use <strong>Desfazer</strong>. <em>No computador:</em> a escolha fica na sua biblioteca.</li>
+          <li><strong>Antes de recarregar.</strong> Com texto, cópia ou campo por salvar, o app pergunta antes.</li>
         </ul>
       </div>
       <div class="roadmap" aria-labelledby="gaming-propostas">
@@ -952,6 +1025,32 @@
       'No aplicativo, confira a conversa privada antes de copiar. A janela de 24 horas se aplica à Plataforma/API.');
   }
   const actions = {
+    'thumb-create'(button) {
+      byId('thumb-b').hidden = false;
+      button.hidden = true;
+      const prefer = document.querySelectorAll('[data-action="thumb-prefer"]');
+      prefer.forEach(item => { item.hidden = false; });
+      setText('thumb-status', 'Duas versões. Compare e marque a preferida.');
+      prefer[0].focus();
+    },
+    'thumb-phone'(button) {
+      const phone = byId('thumbs').classList.toggle('phone');
+      button.setAttribute('aria-pressed', String(phone));
+    },
+    'thumb-prefer'(button) {
+      document.querySelectorAll('[data-action="thumb-prefer"]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      setText('thumb-status', 'Versão ' + button.dataset.version + ' preferida. É uma escolha sua, não um resultado de cliques.');
+    },
+    'thumb-reset'() {
+      byId('thumb-b').hidden = true;
+      byId('thumbs').classList.remove('phone');
+      document.querySelectorAll('[data-action^="thumb-p"]').forEach(item => item.setAttribute('aria-pressed', 'false'));
+      document.querySelectorAll('[data-action="thumb-prefer"]').forEach(item => { item.hidden = true; });
+      const create = document.querySelector('[data-action="thumb-create"]');
+      create.hidden = false;
+      setText('thumb-status', 'Só a versão A.');
+      create.focus();
+    },
     'choose-request'(button) {
       step(button, 1, 'Selecionada uma mensagem de Ana. Confira o destino. Quem abrir a sala neste computador poderá ler a cópia.');
     },
@@ -1222,6 +1321,25 @@
   byId('finance-month').addEventListener('change', (event) => {
     setText('finance-flow', months[event.target.value]);
   });
+function showMap() {
+  const limit = Number(byId('map-time').value);
+  const onlyNew = byId('map-new').checked;
+  let shown = 0;
+  let fits = 0;
+  for (const game of byId('map-games').children) {
+    game.hidden = onlyNew && !game.hasAttribute('data-new');
+    const match = !game.hidden && limit > 0 && Number(game.dataset.minutes) <= limit;
+    game.classList.toggle('fits', match);
+    game.dataset.name ??= game.textContent;
+    game.textContent = game.dataset.name + (match ? ' · cabe no tempo' : '');
+    if (!game.hidden) shown += 1;
+    if (match) fits += 1;
+  }
+  setText('map-status', shown + ' jogos à vista.' + (limit ? ' Destacados: ' + fits + '.' : ' Escolha um tempo para destacar.'));
+}
+byId('map-time').addEventListener('change', showMap);
+byId('map-new').addEventListener('change', showMap);
+showMap();
 byId('reader').addEventListener('change', showReading);
 byId('watch-time').addEventListener('change', event => {
   const fits = Number(event.target.value) >= 24;
@@ -1242,7 +1360,7 @@ byId('csv-choice').addEventListener('change', event => {
 });
 byId('play-time').addEventListener('change', (event) => {
   const minutes = Number(event.target.value);
-  setText('game-status', minutes < 20 ? 'As sessões conhecidas passaram de 15 minutos. Para Pomar ainda faltam dados.' :
+  setText('game-status', minutes < 20 ? 'As sessões conhecidas passaram de 15 minutos. Pomar não tem sessões: na sala, vale o fôlego da ficha ou uma estimativa pelo gênero.' :
     minutes < 45 ? 'Trilha da Lua cabe em 30 minutos pelo histórico de sessões.' :
     'Trilha da Lua e Ilha do Norte cabem em uma hora pelo histórico de sessões.');
 });

@@ -1,8 +1,8 @@
 {
-  "reading": {"repository": "reading-room", "commit": "8ad7da4112aba6897e610fa3f575d0086393fcfe"},
-  "gaming": {"repository": "gaming-room", "commit": "a315b0c884b4c0101a77612a14812805a7a4c87c"},
-  "watch": {"repository": "watch-room", "commit": "e427ed4fdbf3522cda6e2360c2fc7a1d0b6734a4"},
-  "social": {"repository": "social-room", "commit": "1de888f273212660d73b697aee6f5237112bd2e3"},
-  "content": {"repository": "content-room", "commit": "399f694bc7abfe351fedf677298f55dce3bbea07"},
-  "finance": {"repository": "finance-room", "commit": "ac575f06a04e1ae201620f878322248d8625b2af7f7a1688c8495fe7a3242cb4"}
+  "reading": {"repository": "reading-room", "commit": "9fcd0f644a19d047f270eff62a93503057b87bcf"},
+  "gaming": {"repository": "gaming-room", "commit": "38c3cff88087be27afd16784ad34966af0abd79b"},
+  "watch": {"repository": "watch-room", "commit": "cf51707d7d38209cbb6cffb55ffdb51c59a6bb70"},
+  "social": {"repository": "social-room", "commit": "7127669e631d60cc92b9cdca6f6f0241f4f5e77c"},
+  "content": {"repository": "content-room", "commit": "a65b9f3019bdf80e6c1b291e2342ee32231eaf30"},
+  "finance": {"repository": "finance-room", "commit": "83b5658f482494d2d3529ad45cb7c4813d3cf4ad66c382d771e87d4f57e65f1d"}
 }

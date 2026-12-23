@@ -2,14 +2,14 @@
 
 ## Instalar no Windows
 
-Execute **TomorrowPath Setup 0.3.0.exe**. Na tela **Escolha os aplicativos**, marque o que quer instalar: o TomorrowPath, uma sala sozinha ou qualquer combinação. Na primeira instalação, TomorrowPath, Reading Room e Gaming Room já vêm marcados; desmarque o que não quiser. Cada aplicativo ganha seu próprio atalho no menu Iniciar. Para acrescentar outra sala, execute o instalador novamente: os aplicativos que você já tem aparecem marcados como **(instalado)** e são atualizados. Os dados de cada aplicativo ficam em `%LOCALAPPDATA%`, fora da pasta do programa, e não mudam de lugar.
+Execute **TomorrowPath Setup 0.4.0.exe**. Na tela **Escolha os aplicativos**, marque o que quer instalar: o TomorrowPath, uma sala sozinha ou qualquer combinação. Na primeira instalação, TomorrowPath, Reading Room e Gaming Room já vêm marcados; desmarque o que não quiser. Cada aplicativo ganha seu próprio atalho no menu Iniciar. Para acrescentar outra sala, execute o instalador novamente: os aplicativos que você já tem aparecem marcados como **(instalado)** e são atualizados. Os dados de cada aplicativo ficam em `%LOCALAPPDATA%`, fora da pasta do programa, e não mudam de lugar.
 
 O instalador lista as salas fixadas em [rooms.lock.json](rooms.lock.json) na hora do build. Se faltar no instalador uma sala que você já tem, ele se encerra sem alterar nada, porque a atualização a removeria. O instalador 0.2.0 não tem essa proteção: não o execute por cima de uma instalação com Watch, Social, Content ou Finance.
 
 Para instalar sem a janela, use `/S` e liste os aplicativos em `/PRODUCTS`. No PowerShell, mantenha as aspas:
 
 ```powershell
-$p = Start-Process "./TomorrowPath Setup 0.3.0.exe" '/S', '/PRODUCTS=hub,watch' -Wait -PassThru
+$p = Start-Process "./TomorrowPath Setup 0.4.0.exe" '/S', '/PRODUCTS=hub,watch' -Wait -PassThru
 $p.ExitCode
 ```
 
@@ -112,7 +112,7 @@ Cada modo roda três vezes. `firstWindowMs` mede a chegada à primeira tela. Nos
 Para verificar atalhos, registro, atualização e desinstalação, use uma conta nova nesse Windows descartável. O ensaio altera a instalação dessa conta.
 
 ```powershell
-./desktop/tests/installer-acceptance.ps1 -DisposableProfile -Installer "<instalador 0.3.0>" -LegacyInstaller "<instalador 0.1.0>"
+./desktop/tests/installer-acceptance.ps1 -DisposableProfile -Installer "<instalador 0.4.0>" -LegacyInstaller "<instalador 0.1.0>"
 ```
 
 Se o instalador não trouxer as quatro salas novas, informe as que ele traz em `-ExtraRooms` (por exemplo, `-ExtraRooms watch,finance`, ou `-ExtraRooms @()` se não trouxer nenhuma).
