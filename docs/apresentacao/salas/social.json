@@ -1,0 +1,270 @@
+{
+ "id": "social",
+ "nome": "Social Room",
+ "curto": "Social",
+ "frase": "Saiba com quem falar hoje",
+ "resumo": "Guarde o que combinou em cada conversa, separe contas pessoais e de trabalho e responda pela conta certa, sem perder o prazo.",
+ "capa": {
+  "f": "inicio",
+  "alt": "Fila de hoje no contexto Trabalho, com o retorno de Júlia Sampaio aberto ao lado"
+ },
+ "tema": {
+  "fundo": "#F1F5FB",
+  "papel": "#FFFFFF",
+  "tinta": "#142743",
+  "suave": "#49607B",
+  "cor": "#2059B6",
+  "capa": "#153A75",
+  "capaTinta": "#EEF5FF",
+  "titulo": "\"Outfit\",sans-serif",
+  "texto": "\"Inter\",sans-serif",
+  "letras": {
+   "Outfit": "outfit.woff2",
+   "Inter": "inter.woff2"
+  }
+ },
+ "grupos": [
+  {
+   "titulo": "Saber com quem falar hoje",
+   "cenas": [
+    {
+     "id": "hoje",
+     "titulo": "Conversa e rascunho lado a lado",
+     "texto": "À esquerda, quem espera retorno, com prazo e conta. À direita, o combinado e a resposta que você está preparando. Os atrasados aparecem como vencidos.",
+     "onde": "Hoje, no contexto Trabalho",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "inicio",
+       "alt": "Lista de retornos com prazos vencidos e a ficha de Júlia Sampaio com rascunho de resposta"
+      }
+     ]
+    },
+    {
+     "id": "varal",
+     "titulo": "Varal da semana",
+     "texto": "Cada dia mostra quantas publicações e compromissos tem. Logo abaixo, você vê quem retornar e o que sai em cada conta.",
+     "onde": "Mais, Agenda, Semana",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "varal",
+       "alt": "Linha com os sete dias da semana e a lista de compromissos e publicações de segunda a quarta"
+      }
+     ]
+    },
+    {
+     "id": "celular",
+     "titulo": "A sala na tela pequena",
+     "texto": "Em uma tela estreita, a fila, a ficha e a agenda aparecem uma de cada vez, com botões fáceis de tocar.",
+     "onde": "Hoje e Agenda em tela de celular",
+     "tipo": "celular",
+     "imgs": [
+      {
+       "f": "cel-fila",
+       "alt": "Fila de hoje em tela de celular",
+       "legenda": "Quem espera"
+      },
+      {
+       "f": "cel-ficha",
+       "alt": "Ficha de Júlia Sampaio em tela de celular",
+       "legenda": "O combinado"
+      },
+      {
+       "f": "cel-agenda",
+       "alt": "Agenda da semana em tela de celular",
+       "legenda": "A semana"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Guardar o que chegou",
+   "cenas": [
+    {
+     "id": "caixa",
+     "titulo": "Uma caixa que mostra a conta",
+     "texto": "Guarde mensagens sabendo em qual conta cada uma chegou. Abra uma delas e anote um ou mais retornos, cada um com seu prazo.",
+     "onde": "Caixa",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "caixa",
+       "alt": "Caixa de mensagens com a conversa de Fernanda Reis aberta e o retorno anotado a partir dela"
+      }
+     ]
+    },
+    {
+     "id": "publicacoes",
+     "titulo": "Comentários de cada publicação",
+     "texto": "Os comentários ficam reunidos por publicação, com os não lidos e os retornos em aberto no alto. Você também pode pausar os avisos.",
+     "onde": "Caixa, Publicações",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "publicacoes",
+       "alt": "Publicação das canecas com quatro comentários e um retorno em aberto"
+      }
+     ]
+    },
+    {
+     "id": "telegram",
+     "titulo": "Traga uma conversa do Telegram",
+     "texto": "Escolha o arquivo exportado pelo Telegram, marque só os textos recebidos que interessam e confira a conta antes de importar.",
+     "onde": "Caixa, Importar conversa do Telegram",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "telegram",
+       "alt": "Prévia de uma conversa do Telegram com três mensagens marcadas para importar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Responder pela conta certa",
+   "cenas": [
+    {
+     "id": "respostas",
+     "titulo": "Respostas salvas com prévia",
+     "texto": "Escolha um texto guardado, preencha o que muda e confira destinatário e conta antes de levar para o rascunho.",
+     "onde": "Ficha do retorno, Respostas salvas",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "respostas-salvas",
+       "alt": "Prévia de uma resposta salva preenchida com o nome de Júlia e o prazo de 20 dias"
+      }
+     ]
+    },
+    {
+     "id": "conferir",
+     "titulo": "Confira antes de copiar",
+     "texto": "Nas contas profissionais, a sala mostra quem recebe, qual marca responde e o texto. Ela só copia. O envio continua na rede.",
+     "onde": "Ficha do retorno, Conferir para copiar",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "conferir-copia",
+       "alt": "Janela de conferência com destinatário, conta da marca e texto a copiar"
+      }
+     ]
+    },
+    {
+     "id": "assistente",
+     "titulo": "Ajuda no texto, com prévia",
+     "texto": "Peça para encurtar, mudar o tom ou organizar em tópicos. Você vê o que será enviado à OpenAI e decide se usa a sugestão. Usa sua chave.",
+     "onde": "Ficha do retorno, Assistente de texto",
+     "tipo": "dupla",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "assistente-envio",
+       "alt": "Trecho e instrução conferidos antes do envio à OpenAI",
+       "legenda": "Antes de enviar"
+      },
+      {
+       "f": "assistente-sugestao",
+       "alt": "Sugestão em tópicos ao lado do trecho original",
+       "legenda": "A sugestão"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Pessoas, campanhas e bot",
+   "cenas": [
+    {
+     "id": "pessoa",
+     "titulo": "A ficha de cada pessoa",
+     "texto": "Reúna os contatos de uma mesma pessoa em várias redes, com grupos, etiquetas, datas importantes e um histórico privado.",
+     "onde": "Mais, Pessoas",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "pessoa",
+       "alt": "Ficha de Júlia Sampaio com grupos, etiquetas, três identidades e histórico",
+       "legenda": "Contatos"
+      },
+      {
+       "f": "pessoa-historico",
+       "alt": "Histórico da pessoa com um retorno pendente e uma nota privada",
+       "legenda": "Histórico"
+      }
+     ]
+    },
+    {
+     "id": "campanha",
+     "titulo": "Uma campanha, um texto por conta",
+     "texto": "Monte o roteiro por data, com horário e texto próprios em cada conta, e registre o que já foi publicado. Nada é publicado pela sala.",
+     "onde": "Mais, Campanhas",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "campanha",
+       "alt": "Campanha de Natal com três destinos em datas diferentes, um já publicado"
+      }
+     ]
+    },
+    {
+     "id": "bot",
+     "titulo": "Confira o bot do Telegram",
+     "texto": "Veja qual bot responde pela conta e quantas atualizações esperam entrega, sem ler nem enviar mensagens. É um diagnóstico experimental.",
+     "onde": "Mais, Contas, Conferir bot no Telegram",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "bot",
+       "alt": "Diagnóstico do bot com identidade conferida e quatro atualizações à espera"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Do seu jeito",
+   "cenas": [
+    {
+     "id": "captura",
+     "titulo": "Receba retornos do celular",
+     "texto": "Gere um código no PC e autorize o TomorrowPath. O retorno escrito no celular entra em Pessoal ou Trabalho, como você escolher.",
+     "onde": "Cópia de segurança, Conectar salas, Celular",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "celular-codigo",
+       "alt": "Código de acesso do celular gerado para o contexto Trabalho, com os três passos"
+      }
+     ]
+    },
+    {
+     "id": "escuro",
+     "titulo": "Claro ou escuro",
+     "texto": "Troque o tema no alto da tela. Arraste para comparar a mesma conversa nos dois.",
+     "onde": "Botão de tema, no alto",
+     "tipo": "compara",
+     "imgs": [
+      {
+       "f": "tema-claro",
+       "alt": "Fila e ficha no tema claro",
+       "legenda": "Claro"
+      },
+      {
+       "f": "tema-escuro",
+       "alt": "Fila e ficha no tema escuro",
+       "legenda": "Escuro"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

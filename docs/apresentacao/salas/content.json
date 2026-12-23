@@ -1,0 +1,343 @@
+{
+ "id": "content",
+ "nome": "Content Room",
+ "curto": "Content",
+ "frase": "Da ideia à miniatura, ao post e ao story",
+ "resumo": "Roteirize, monte artes e vídeos curtos, organize a agenda e acompanhe cada canal, com seus arquivos no seu computador.",
+ "capa": {
+  "f": "miniatura",
+  "alt": "Editor de artes do Content Room com uma miniatura sobre horta de varanda"
+ },
+ "tema": {
+  "fundo": "#F1F6F4",
+  "papel": "#FFFFFF",
+  "tinta": "#122D30",
+  "suave": "#446366",
+  "cor": "#006A70",
+  "capa": "#0B3F45",
+  "capaTinta": "#F1FBF8",
+  "titulo": "\"Newsreader\",serif",
+  "texto": "\"Inter\",sans-serif",
+  "letras": {
+   "Newsreader": "newsreader.woff2",
+   "Inter": "inter.woff2"
+  }
+ },
+ "grupos": [
+  {
+   "titulo": "Miniaturas, posts e stories",
+   "cenas": [
+    {
+     "id": "miniatura",
+     "titulo": "A miniatura sai do título",
+     "texto": "Escolha a imagem, toque nas palavras que quer destacar e veja a arte mudar na hora, com o nome e as cores da sua marca.",
+     "onde": "Peça, botão Artes",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "miniatura",
+       "alt": "Editor de artes com a miniatura 3 erros que matam a planta, uma apresentadora ilustrada na varanda e as palavras destacadas"
+      }
+     ]
+    },
+    {
+     "id": "direcoes",
+     "titulo": "Três jeitos de montar a arte",
+     "texto": "Compare Cartaz, Janela e Cena lado a lado com o seu próprio título e imagem. A marca guarda cores, nome, fonte e logo.",
+     "onde": "Artes, Direções e Marca",
+     "tipo": "dupla",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "direcoes",
+       "alt": "Três direções de arte lado a lado: Cartaz, Janela e Cena",
+       "legenda": "Escolha uma direção"
+      },
+      {
+       "f": "marca",
+       "alt": "Painel Marca com quatro cores, nome na arte e fonte do título",
+       "legenda": "Sua marca em todas as peças"
+      }
+     ]
+    },
+    {
+     "id": "formatos",
+     "titulo": "Um título, vários formatos",
+     "texto": "A sala monta post, retrato, story e carrossel com o que a peça já tem. Cada cartão do carrossel vira uma arte.",
+     "onde": "Artes, Baixar",
+     "tipo": "dupla",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "formatos",
+       "alt": "Post, retrato e story baixados da sala, com o mesmo título",
+       "legenda": "Post, retrato e story"
+      },
+      {
+       "f": "carrossel",
+       "alt": "Carrossel com capa, dois cartões numerados e chamada final",
+       "legenda": "Carrossel"
+      }
+     ]
+    },
+    {
+     "id": "duas-miniaturas",
+     "titulo": "Miniaturas A e B no celular",
+     "texto": "Crie uma versão B com outro título e outra imagem, veja as duas no tamanho de uma lista de vídeos e marque a preferida.",
+     "onde": "Artes, Criar versão B e No celular",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "ab",
+       "alt": "Lista de vídeos em tamanho de celular com as miniaturas A e B e o botão de preferida"
+      }
+     ]
+    },
+    {
+     "id": "quadro",
+     "titulo": "Tire a capa do seu próprio vídeo",
+     "texto": "A sala sugere até seis quadros nítidos e diferentes entre si. Escolha um ou pare o vídeo no ponto que quiser.",
+     "onde": "Artes, Vídeo",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "quadro",
+       "alt": "Janela Quadro do vídeo com a prévia, a linha de tempo e seis quadros sugeridos"
+      }
+     ]
+    },
+    {
+     "id": "baixar",
+     "titulo": "Baixe o conjunto pronto",
+     "texto": "Marque os formatos, revise a legenda e o texto alternativo e baixe tudo em um arquivo. Baixar não publica nada.",
+     "onde": "Artes, Baixar",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "baixar",
+       "alt": "Janela Baixar artes com onze artes marcadas, legenda e texto alternativo"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Imagens por IA, com a sua chave",
+   "cenas": [
+    {
+     "id": "fundo-ia",
+     "titulo": "Peça um fundo e veja o custo antes",
+     "texto": "A IA faz só o fundo, o título continua desenhado pela sala. Usa a sua chave da OpenAI e respeita um teto mensal. Aqui, a imagem é de exemplo.",
+     "onde": "Artes, Fundo por IA",
+     "tipo": "passos",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "ia-pedido",
+       "alt": "Pedido de fundo com formatos, qualidade e gasto do mês",
+       "legenda": "Escreva o pedido"
+      },
+      {
+       "f": "ia-conferir",
+       "alt": "Conferência com o texto exato, tamanhos, modelo e custo estimado",
+       "legenda": "Confira o envio"
+      },
+      {
+       "f": "ia-pronto",
+       "alt": "Fundo pronto deitado e em pé, com opções de usar, tentar de novo ou descartar (imagem de exemplo)",
+       "legenda": "Use ou descarte"
+      }
+     ]
+    },
+    {
+     "id": "estudo",
+     "titulo": "Experimente um enquadramento antes de gravar",
+     "texto": "Selecione um trecho salvo, confira o que será enviado e peça um estudo visual à OpenAI. Seu vídeo continua como estava. Aqui, a imagem é de exemplo.",
+     "onde": "Peça, botão Estudo visual",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "estudo",
+       "alt": "Estudo visual recebido, com botão para baixar uma cópia (imagem de exemplo)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Do roteiro ao vídeo",
+   "cenas": [
+    {
+     "id": "roteiro",
+     "titulo": "Roteiro em planos e ensaio com tempo",
+     "texto": "Escreva fala, imagem e segundos de cada plano. No ensaio, leia no seu ritmo e marque a tomada preferida.",
+     "onde": "Peça, Roteiro e Ensaio e tomadas",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "roteiro",
+       "alt": "Editor da peça com planos de fala, imagem e segundos",
+       "legenda": "Roteiro"
+      },
+      {
+       "f": "ensaio",
+       "alt": "Ensaio com a fala em letras grandes, barra de tempo e tomadas marcadas",
+       "legenda": "Ensaio e tomadas"
+      }
+     ]
+    },
+    {
+     "id": "montagem",
+     "titulo": "Corte e legende na própria sala",
+     "texto": "Ligue o vídeo do seu computador, escolha entrada e saída de cada trecho, confira as legendas na prévia e gere o arquivo WebM.",
+     "onde": "Peça, Montagem e legendas",
+     "tipo": "passos",
+     "imgs": [
+      {
+       "f": "cortes",
+       "alt": "Lista de cortes com entrada, saída e opção de silenciar",
+       "legenda": "Monte os cortes"
+      },
+      {
+       "f": "previa",
+       "alt": "Prévia do vídeo com a legenda Primeiro: água demais",
+       "legenda": "Confira a prévia"
+      },
+      {
+       "f": "legendas",
+       "alt": "Legendas com início, fim e texto de cada trecho",
+       "legenda": "Ajuste as legendas"
+      }
+     ]
+    },
+    {
+     "id": "assistente",
+     "titulo": "Ajuda para escrever, com prévia",
+     "texto": "Escolha um trecho, confira exatamente o que será enviado e compare a sugestão antes de trocar. Usa a sua chave da OpenAI e pode ter custo.",
+     "onde": "Peça, Assistente de texto",
+     "tipo": "passos",
+     "imgs": [
+      {
+       "f": "texto-conferir",
+       "alt": "Trecho, instrução, modelo e aviso de custo antes do envio",
+       "legenda": "Confira o envio"
+      },
+      {
+       "f": "texto-sugestao",
+       "alt": "Sugestão editável com botões para substituir ou manter o original (resposta de exemplo)",
+       "legenda": "Compare a sugestão"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Pautas, agenda e canais",
+   "cenas": [
+    {
+     "id": "ideia",
+     "titulo": "Anote a ideia e reencontre depois",
+     "texto": "Comece uma peça só com o título. A busca procura no roteiro, no texto e nas notas e mostra onde a palavra apareceu.",
+     "onde": "Mesa e Peças",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "ideia",
+       "alt": "Mesa com o campo Nova ideia e as peças para retomar",
+       "legenda": "Mesa"
+      },
+      {
+       "f": "busca",
+       "alt": "Busca pela palavra vaso mostrando onde ela apareceu em cada peça",
+       "legenda": "Busca em Peças"
+      }
+     ]
+    },
+    {
+     "id": "agenda",
+     "titulo": "O mês e a meta da campanha",
+     "texto": "Veja as entregas no calendário, com canal e etapa. Na campanha, registre leituras da meta e anote a decisão seguinte.",
+     "onde": "Agenda, Campanhas e entregas",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "agenda",
+       "alt": "Calendário de dezembro com entregas por dia, canal e etapa",
+       "legenda": "Mês"
+      },
+      {
+       "f": "campanha",
+       "alt": "Avaliação da campanha Horta de Bolso com meta, leituras e decisão",
+       "legenda": "Avaliar campanha"
+      }
+     ]
+    },
+    {
+     "id": "destinos",
+     "titulo": "Cada canal com sua situação",
+     "texto": "Prepare a versão aprovada para cada destino e anote o que viu no canal: preparado, agendado ou publicado. A publicação é feita por você.",
+     "onde": "Peça, Acompanhar destinos",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "destinos",
+       "alt": "Destinos da peça no Instagram preparado e no YouTube agendado, com anexos e horários"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "De noite e no celular",
+   "cenas": [
+    {
+     "id": "escuro",
+     "titulo": "Tema claro ou escuro",
+     "texto": "Troque o tema no botão do topo. As artes continuam com as cores da sua marca.",
+     "onde": "Botão de tema, no topo",
+     "tipo": "compara",
+     "imgs": [
+      {
+       "f": "tema-claro",
+       "alt": "Editor de artes no tema claro",
+       "legenda": "Claro"
+      },
+      {
+       "f": "tema-escuro",
+       "alt": "Editor de artes no tema escuro",
+       "legenda": "Escuro"
+      }
+     ]
+    },
+    {
+     "id": "celular",
+     "titulo": "Cabe na tela do celular",
+     "texto": "A interface se ajusta a telas estreitas: anote pautas, confira o story e ensaie a fala.",
+     "onde": "Sala em tela estreita",
+     "tipo": "celular",
+     "imgs": [
+      {
+       "f": "cel-mesa",
+       "alt": "Mesa em tela de celular",
+       "legenda": "Nova ideia"
+      },
+      {
+       "f": "cel-story",
+       "alt": "Story em tela de celular",
+       "legenda": "Story"
+      },
+      {
+       "f": "cel-ensaio",
+       "alt": "Ensaio em tela de celular",
+       "legenda": "Ensaio"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

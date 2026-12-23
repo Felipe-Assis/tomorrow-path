@@ -1,5 +1,6 @@
 # Operações do TomorrowPath
 
+2026-12-23 10:01 -03 | apresentação/coord + agentes | Claude Sonnet 5.6 (cenas) e Opus 5.6 (montagem e conferência) | Apresentação visual | base 1ba4945 | Sete páginas em docs/apresentacao, com 111 cenas de telas reais e dados fictícios. Cada cena aceita Gostei, Mudar ou Tirar e um comentário para copiar. Conferidas a 1440 e 390.
 2026-12-23 09:59 -03 | apresentação/coord + agente Opus | Claude Opus 5.6 (implementa e revisa em execuções separadas) | Metas | base 7164aca | Quando uma meta ocupa pouco da faixa, os nomes viram lista em vez de quebrar letra por letra. Passaram 98 de 100 testes da tela; as duas falhas passaram ao repetir isoladas.
 2026-12-23 00:12 -03 | rooms-20/coord | Claude Opus 5.6 | Pacote 0.4.0 | 7164aca | Pacote em X:/releases/TomorrowPath/0.4.0-7164aca, SHA-256 f28e40a7…, com o hub e as seis salas publicadas. O inspetor aprovou os sete produtos. Sem assinatura digital. O instalador não foi executado (pendência 18).
 2026-12-22 23:57 -03 | rooms-20/coord + ctx_2144fbcb4163 | Claude Opus 5.6 e Sonnet 5.6 | Versão 0.4.0 | base f02d640 | Fixa reading 9fcd0f6, gaming 38c3cff, watch cf51707, social 7127669, content a65b9f3 e finance 83b5658. Atualiza o guia das salas e guarda os estudos de ideias. Passaram 22 testes Python do empacotamento e 78 da casca.

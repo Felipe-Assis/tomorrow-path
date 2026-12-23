@@ -1,0 +1,298 @@
+{
+ "id": "reading",
+ "nome": "Reading Room",
+ "curto": "Reading",
+ "frase": "O livro aberto onde você parou",
+ "resumo": "Uma mesa com as leituras em andamento, estantes para o acervo e sugestões do que ler depois.",
+ "capa": {
+  "f": "mesa",
+  "alt": "Mesa com um livro aberto, dois livros ao lado e a estante de próximas leituras"
+ },
+ "tema": {
+  "fundo": "#E9E6DF",
+  "papel": "#F3F1EB",
+  "tinta": "#221F2A",
+  "suave": "#5E5866",
+  "cor": "#7A5E22",
+  "capa": "#221F2A",
+  "capaTinta": "#F3F1EB",
+  "titulo": "\"Fraunces\",Georgia,serif",
+  "texto": "\"Inter\",sans-serif",
+  "letras": {
+   "Fraunces": "fraunces.woff2",
+   "Inter": "inter.woff2"
+  }
+ },
+ "grupos": [
+  {
+   "titulo": "Ler e retomar",
+   "cenas": [
+    {
+     "id": "mesa",
+     "titulo": "A mesa de leitura",
+     "texto": "Os livros em andamento ficam sobre a mesa, com o atual aberto. Veja quanto falta, a previsão de término e continue com um clique.",
+     "onde": "Continuar lendo",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "mesa",
+       "alt": "Mesa com O observatório de Serra Fria aberto, 68% lido"
+      }
+     ]
+    },
+    {
+     "id": "relembrar",
+     "titulo": "Relembrar onde parou",
+     "texto": "Voltou depois de dias? Leia o trecho logo antes do ponto em que você parou, sem mudar sua posição.",
+     "onde": "Continuar lendo, Relembrar",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "relembrar",
+       "alt": "Janela Onde parei, com o fim do trecho já lido"
+      }
+     ]
+    },
+    {
+     "id": "leitor",
+     "titulo": "Leitor de EPUB",
+     "texto": "Abra o livro dentro da sala, escolha o capítulo e o tamanho do texto. A posição fica guardada pelo parágrafo.",
+     "onde": "Livro, Continuar leitura",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "leitor",
+       "alt": "Capítulo aberto com texto grande"
+      }
+     ]
+    },
+    {
+     "id": "ritmo",
+     "titulo": "Progresso e ritmo",
+     "texto": "Informe a porcentagem ou a página. A sala calcula quanto falta e uma previsão pelo seu ritmo recente.",
+     "onde": "Ficha do livro",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "ritmo",
+       "alt": "47% lido, 204 páginas restantes e previsão de término"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "O que ler depois",
+   "cenas": [
+    {
+     "id": "ceu",
+     "titulo": "Um céu de livros",
+     "texto": "Parta de um livro e veja os parecidos ao redor, cada um com o motivo: série, autor ou palavras em comum na sinopse. Siga de um para outro.",
+     "onde": "O que ler depois",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "ceu",
+       "alt": "Céu de livros com três sugestões ligadas a A cartógrafa das marés"
+      }
+     ]
+    },
+    {
+     "id": "parecidos",
+     "titulo": "Parecidos na ficha",
+     "texto": "A ficha sugere livros que você ainda não leu e explica por quê. Diga \"Não combina\" para tirar um da lista.",
+     "onde": "Ficha do livro, Parecidos",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "parecidos",
+       "alt": "Três livros parecidos com o motivo de cada um"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Acervo e estantes",
+   "cenas": [
+    {
+     "id": "biblioteca",
+     "titulo": "Capas ou lombadas",
+     "texto": "Veja o acervo como grade de capas ou como lombadas na madeira. Filtre por gênero, idioma, série, formato e situação.",
+     "onde": "Biblioteca",
+     "tipo": "passos",
+     "imgs": [
+      {
+       "f": "biblioteca",
+       "alt": "Grade de capas com filtros",
+       "legenda": "Capas"
+      },
+      {
+       "f": "lombadas",
+       "alt": "Livros de lombada em prateleiras de madeira",
+       "legenda": "Lombadas"
+      }
+     ]
+    },
+    {
+     "id": "estantes",
+     "titulo": "Suas estantes",
+     "texto": "Monte estantes à mão ou deixe uma estante inteligente se encher por regra, como os livros de cinco estrelas.",
+     "onde": "Estantes",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "estantes",
+       "alt": "Seis estantes, uma delas inteligente"
+      }
+     ]
+    },
+    {
+     "id": "adicionar",
+     "titulo": "Adicionar sem sair da estante",
+     "texto": "Busque no acervo e vá adicionando livros à estante aberta.",
+     "onde": "Estante, Adicionar livros",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "adicionar",
+       "alt": "Busca por Vila com um livro para adicionar"
+      }
+     ]
+    },
+    {
+     "id": "releitura",
+     "titulo": "Reler sem perder a primeira vez",
+     "texto": "Cada leitura guarda as próprias datas e nota. Comece uma releitura e a anterior continua no histórico.",
+     "onde": "Ficha do livro, Histórico de leituras",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "releitura",
+       "alt": "Duas leituras do mesmo livro, cada uma com suas datas"
+      }
+     ]
+    },
+    {
+     "id": "trechos",
+     "titulo": "Destaques do Kindle",
+     "texto": "Cole o arquivo de destaques, confira a edição e escolha o que importar. Os trechos aparecem na ficha do livro.",
+     "onde": "Ajustes, Destaques do Kindle",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "importar",
+       "alt": "Prévia com dois destaques marcados para importar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Seu ano de leitura",
+   "cenas": [
+    {
+     "id": "ano",
+     "titulo": "Estante dos lidos",
+     "texto": "Os livros terminados formam uma estante, mês a mês, com o total de páginas e horas.",
+     "onde": "Estatísticas",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "ano",
+       "alt": "Estante de 2026 com 24 livros lidos"
+      }
+     ]
+    },
+    {
+     "id": "numeros",
+     "titulo": "Gêneros, notas e fila",
+     "texto": "Compare suas notas com as da Open Library e veja quantas horas a fila de não lidos pede.",
+     "onde": "Estatísticas",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "ano-numeros",
+       "alt": "Contagem por gênero, notas e fila de leitura"
+      }
+     ]
+    },
+    {
+     "id": "mapa",
+     "titulo": "Mapa de leituras",
+     "texto": "Veja quais gêneros aparecem juntos nos seus livros e, em cada um, quantos você leu ou ainda vai ler.",
+     "onde": "Mapa de leituras",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "grafo",
+       "alt": "Gêneros ligados por livros em comum",
+       "legenda": "Gêneros ligados"
+      },
+      {
+       "f": "status",
+       "alt": "Tabela de gêneros por situação",
+       "legenda": "Por situação"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "De noite e no celular",
+   "cenas": [
+    {
+     "id": "tema",
+     "titulo": "Mesa de dia e de noite",
+     "texto": "A mesa muda com o tema. Troque pelo botão no pé do menu.",
+     "onde": "Menu, Tema",
+     "tipo": "compara",
+     "imgs": [
+      {
+       "f": "mesa",
+       "alt": "Mesa no tema claro",
+       "legenda": "Claro"
+      },
+      {
+       "f": "mesa-noite",
+       "alt": "Mesa no tema escuro",
+       "legenda": "Escuro"
+      }
+     ]
+    },
+    {
+     "id": "celular",
+     "titulo": "No celular",
+     "texto": "Retome a leitura, leia e escolha o próximo livro no telefone.",
+     "onde": "Sala em tela estreita",
+     "tipo": "celular",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "cel-mesa",
+       "alt": "Continuar lendo no celular",
+       "legenda": "Mesa"
+      },
+      {
+       "f": "cel-leitor",
+       "alt": "Leitor no celular",
+       "legenda": "Leitor"
+      },
+      {
+       "f": "cel-depois",
+       "alt": "O que ler depois no celular",
+       "legenda": "Próximo"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

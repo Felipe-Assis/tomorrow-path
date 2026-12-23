@@ -1,0 +1,374 @@
+{
+ "id": "hub",
+ "nome": "TomorrowPath",
+ "curto": "TomorrowPath",
+ "frase": "Seu dia, seu mês e seu ano",
+ "resumo": "Tempo, dinheiro, metas, diário e salas num só lugar, para ver se o que você planeja cabe na sua vida.",
+ "capa": {
+  "f": "hoje",
+  "alt": "Tela Hoje com o tempo que sobra, o céu do dia, tarefas, hábitos, dinheiro e salas"
+ },
+ "tema": {
+  "fundo": "#e8eeea",
+  "papel": "#ffffff",
+  "tinta": "#213f38",
+  "suave": "#53665f",
+  "cor": "#35695b",
+  "capa": "#213f38",
+  "capaTinta": "#e8eeea",
+  "titulo": "\"Newsreader\",serif",
+  "texto": "\"Inter\",sans-serif",
+  "letras": {
+   "Newsreader": "newsreader.woff2",
+   "Inter": "inter.woff2"
+  }
+ },
+ "grupos": [
+  {
+   "titulo": "O seu dia",
+   "cenas": [
+    {
+     "id": "hoje",
+     "titulo": "Hoje",
+     "texto": "Veja quanto do dia ainda sobra, o próximo compromisso, as tarefas, os hábitos, o dinheiro até o fim do mês e o que você lê e joga.",
+     "onde": "Hoje",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "hoje",
+       "alt": "Tela Hoje dizendo que sobram 5 h 47, com agenda sobre o céu, tarefas, hábitos, dinheiro e salas"
+      }
+     ]
+    },
+    {
+     "id": "ceu",
+     "titulo": "O céu acompanha o dia",
+     "texto": "O desenho atrás da sua agenda segue a hora e o tempo lá fora. Os compromissos aparecem como janelas na paisagem.",
+     "onde": "Hoje",
+     "tipo": "passos",
+     "imgs": [
+      {
+       "f": "ceu-amanhecer",
+       "alt": "Céu do amanhecer com o sol nascendo",
+       "legenda": "Amanhecer"
+      },
+      {
+       "f": "ceu-meio-dia",
+       "alt": "Céu claro com o sol alto",
+       "legenda": "Meio do dia"
+      },
+      {
+       "f": "ceu-tarde",
+       "alt": "Céu alaranjado no fim da tarde",
+       "legenda": "Fim da tarde"
+      },
+      {
+       "f": "ceu-noite",
+       "alt": "Céu escuro com estrelas e lua",
+       "legenda": "Noite"
+      }
+     ]
+    },
+    {
+     "id": "anotar",
+     "titulo": "Anotar com dia e prazo",
+     "texto": "Escreva do seu jeito. O app oferece o dia ou o prazo que entendeu da frase, você aceita com um toque e o texto fica como está.",
+     "onde": "Botão Anotar ou tecla N",
+     "tipo": "dupla",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "anotar-frase",
+       "alt": "Anotar tarefa com a frase até sexta e o botão Prazo sex 25",
+       "legenda": "O app oferece o prazo"
+      },
+      {
+       "f": "anotar-dia",
+       "alt": "Frase Dentista terça 15h com o dia 29 escolhido",
+       "legenda": "Dia aceito com um toque"
+      }
+     ]
+    },
+    {
+     "id": "varias",
+     "titulo": "Várias tarefas de uma vez",
+     "texto": "Cole uma lista e cada linha vira uma tarefa. Ajuste, tire ou dê um dia a cada uma antes de guardar.",
+     "onde": "Anotar, colando uma lista",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "varias",
+       "alt": "Quatro tarefas coladas, uma delas com o prazo sugerido"
+      }
+     ]
+    },
+    {
+     "id": "encerrar",
+     "titulo": "Encerrar o dia",
+     "texto": "Decida o destino do que ficou, diga se o dia foi leve ou pesado e guarde uma linha sobre ele.",
+     "onde": "Hoje, encerramento do dia",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "encerrar",
+       "alt": "Tarefas que ficaram com as opções amanhã, outro dia ou deixar de lado, e uma linha escrita sobre o dia"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Semana, mês e ano",
+   "cenas": [
+    {
+     "id": "semana",
+     "titulo": "A semana em janelas",
+     "texto": "Cada dia é uma janela que enche conforme o planejado. Uma revisão em três passos ajuda a limpar, rever e planejar a próxima.",
+     "onde": "Semana",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "semana",
+       "alt": "Sete janelas da semana, revisão guiada, próximos vencimentos, hábitos e semana que vem"
+      }
+     ]
+    },
+    {
+     "id": "mes",
+     "titulo": "O mês no calendário e fechado",
+     "texto": "Veja quanto saiu em cada dia e o que falta revisar. Ao fechar o mês, guarde um retrato com a sobra e para onde o dinheiro foi.",
+     "onde": "Mês, Calendário e Fechamento",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "calendario",
+       "alt": "Calendário de dezembro colorido pelo gasto de cada dia",
+       "legenda": "Calendário"
+      },
+      {
+       "f": "fechamento",
+       "alt": "Fechamento de novembro com a sobra, as maiores compras e a divisão por categoria",
+       "legenda": "Fechamento"
+      }
+     ]
+    },
+    {
+     "id": "ano",
+     "titulo": "O ano em quatro vistas",
+     "texto": "Percorra o ano pelos meses, por cada dia, pelo destino do dinheiro ou pela prateleira do que você terminou.",
+     "onde": "Ano",
+     "tipo": "passos",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "ano-meses",
+       "alt": "Terreno do ano com entradas e saídas e a folha de categorias",
+       "legenda": "Meses"
+      },
+      {
+       "f": "ano-dias",
+       "alt": "Um quadradinho para cada dia do ano",
+       "legenda": "Dias"
+      },
+      {
+       "f": "ano-dinheiro",
+       "alt": "Gráfico do dinheiro por categoria ao longo dos meses",
+       "legenda": "Dinheiro"
+      },
+      {
+       "f": "ano-prateleira",
+       "alt": "Prateleira com filmes, séries, cursos e metas terminados em cada mês",
+       "legenda": "Prateleira"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Metas, hábitos e diário",
+   "cenas": [
+    {
+     "id": "diario",
+     "titulo": "O diário é uma estrada",
+     "texto": "Cada dia é uma pedra do tamanho do gasto, com a sua linha escrita. Toque num dia para ver compras, sono e hábitos.",
+     "onde": "Diário",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "diario",
+       "alt": "Estrada com as semanas de dezembro, frases do diário e a folha do dia 22"
+      }
+     ]
+    },
+    {
+     "id": "metas",
+     "titulo": "Metas que cabem na vida",
+     "texto": "Veja se as metas cabem nas suas horas e no seu dinheiro. Em cada uma, acompanhe o caminho feito, o que falta e as etapas.",
+     "onde": "Metas",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "metas",
+       "alt": "Barra com as horas que cada meta pede e a lista por área da vida",
+       "legenda": "Todas juntas"
+      },
+      {
+       "f": "meta-caminho",
+       "alt": "Caminho do curso de aquarela numa paisagem, com as etapas",
+       "legenda": "Uma meta"
+      }
+     ]
+    },
+    {
+     "id": "habitos",
+     "titulo": "Hábitos sem contador que zera",
+     "texto": "Marque o que fez, ou a versão mínima nos dias difíceis. A força do hábito sobe com a repetição e uma falha não apaga tudo.",
+     "onde": "Tempo, Hábitos",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "habitos",
+       "alt": "Hábitos com os últimos sete dias, botões Feito hoje e Versão mínima e a força de cada um"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Dinheiro",
+   "cenas": [
+    {
+     "id": "investimentos",
+     "titulo": "Quanto guardou e quanto rendeu",
+     "texto": "Compare mês a mês o que você colocou com quanto vale hoje. A diferença é o que rendeu.",
+     "onde": "Dinheiro, Investimentos",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "investimentos",
+       "alt": "Gráfico com o valor dos investimentos acima do total guardado"
+      }
+     ]
+    },
+    {
+     "id": "gastos",
+     "titulo": "O que se repete e os limites",
+     "texto": "Descubra quanto volta todo mês e acompanhe quanto ainda resta em cada categoria com limite.",
+     "onde": "Dinheiro, O que se repete e Limites",
+     "tipo": "dupla",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "recorrentes",
+       "alt": "Lista de gastos fixos e de hábito com o valor de cada mês",
+       "legenda": "O que se repete"
+      },
+      {
+       "f": "limites",
+       "alt": "Barras de limite por categoria com o que resta",
+       "legenda": "Limites"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Salas, celular e ajustes",
+   "cenas": [
+    {
+     "id": "salas",
+     "titulo": "As suas salas",
+     "texto": "Veja o livro e o jogo em andamento, os números do ano e abra cada sala instalada no PC.",
+     "onde": "Salas",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "salas",
+       "alt": "Portas do Reading Room e do Gaming Room e atalhos das outras quatro salas"
+      }
+     ]
+    },
+    {
+     "id": "preparar",
+     "titulo": "Separar uma lista de títulos",
+     "texto": "Cole títulos copiados de qualquer lugar. Marcadores, numeração e linhas vazias saem, e a lista fica pronta para levar à sala.",
+     "onde": "Salas, Preparar lista de jogos ou livros",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "preparar",
+       "alt": "Texto copiado ao lado da lista limpa com seis títulos"
+      }
+     ]
+    },
+    {
+     "id": "celular",
+     "titulo": "No celular",
+     "texto": "Veja o dia, anote uma tarefa com o dia sugerido e marque hábitos. O que você anota vai para o PC quando ele responder.",
+     "onde": "Celular",
+     "tipo": "celular",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "cel-hoje",
+       "alt": "Tela do dia no celular com o céu e a agenda",
+       "legenda": "O dia"
+      },
+      {
+       "f": "cel-anotar",
+       "alt": "Anotar no celular com o dia de amanhã aceito",
+       "legenda": "Anotar"
+      },
+      {
+       "f": "cel-habitos",
+       "alt": "Hábitos no celular com botões para marcar",
+       "legenda": "Hábitos"
+      }
+     ]
+    },
+    {
+     "id": "comecar",
+     "titulo": "Começar e ajustar",
+     "texto": "Seis passos mostram o que já está pronto. Em Ajustes, cada assunto tem a sua página.",
+     "onde": "Começar e Ajustes",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "comecar",
+       "alt": "Seis passos iniciais marcados como feitos",
+       "legenda": "Começar"
+      },
+      {
+       "f": "ajustes",
+       "alt": "Índice de Ajustes por assunto",
+       "legenda": "Ajustes"
+      }
+     ]
+    },
+    {
+     "id": "tema",
+     "titulo": "De dia e de noite",
+     "texto": "A mesma tela no tema claro e no escuro. Troque pelo botão no pé do menu.",
+     "onde": "Menu, Noite",
+     "tipo": "compara",
+     "imgs": [
+      {
+       "f": "tema-claro",
+       "alt": "Diário no tema claro",
+       "legenda": "Dia"
+      },
+      {
+       "f": "tema-escuro",
+       "alt": "Diário no tema escuro",
+       "legenda": "Noite"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

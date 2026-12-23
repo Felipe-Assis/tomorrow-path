@@ -1,0 +1,326 @@
+{
+ "id": "finance",
+ "nome": "Finance Room",
+ "curto": "Finance",
+ "frase": "Veja o que sobra depois das contas",
+ "resumo": "Contas, faturas, extratos, carteira e fechamento do mês. Hoje a sala trabalha só com dados de demonstração e de prática, não com seu dinheiro real.",
+ "capa": {
+  "f": "inicio",
+  "alt": "Saldos em reais e em dólares com o fluxo de dezembro"
+ },
+ "tema": {
+  "fundo": "#f5f6f2",
+  "papel": "#ffffff",
+  "tinta": "#1d2926",
+  "suave": "#4c5e56",
+  "cor": "#23624f",
+  "capa": "#1d4a37",
+  "capaTinta": "#f1f7f2",
+  "titulo": "\"Inter\",sans-serif",
+  "texto": "\"Inter\",sans-serif",
+  "letras": {
+   "Inter": "inter.woff2"
+  }
+ },
+ "grupos": [
+  {
+   "titulo": "Ver quanto você tem",
+   "cenas": [
+    {
+     "id": "panorama",
+     "titulo": "Contas e fluxo do mês",
+     "texto": "Veja cada conta e cartão, com reais e dólares em totais separados. Logo abaixo, quanto entrou e saiu no mês em cada moeda.",
+     "onde": "Praticar, Caixa",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "panorama",
+       "alt": "Totais em reais e em dólares, lista de contas e fluxo de dezembro"
+      }
+     ]
+    },
+    {
+     "id": "livre-hoje",
+     "titulo": "Livre hoje",
+     "texto": "Parta do saldo em conta, desconte faturas e parcelas que ainda vão vencer e saiba quanto dá para gastar por dia até o fim do mês.",
+     "onde": "Praticar, Faturas",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "livre-hoje",
+       "alt": "Quadro Livre hoje com o valor livre, os descontos e o valor por dia"
+      }
+     ]
+    },
+    {
+     "id": "carteira",
+     "titulo": "Carteira de exercício",
+     "texto": "Some ações, fundos e aplicações em reais e em dólares. Cada posição mostra quantidade, preço e a data de onde o valor veio.",
+     "onde": "Praticar, Carteira",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "carteira",
+       "alt": "Total da carteira em reais e cartões de cada posição"
+      }
+     ]
+    },
+    {
+     "id": "cambio",
+     "titulo": "Testar outro câmbio",
+     "texto": "Escolha um arquivo com a cotação do dólar e compare o valor da posição. A carteira continua como estava.",
+     "onde": "Carteira, botão Comparar câmbio",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "cambio-posicao",
+       "alt": "Posição em dólar convertida para reais",
+       "legenda": "A posição como está"
+      },
+      {
+       "f": "cambio-simulacao",
+       "alt": "Valor atual e valor com a cotação do arquivo",
+       "legenda": "Com o arquivo"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Cartões e contas a pagar",
+   "cenas": [
+    {
+     "id": "faturas",
+     "titulo": "Faturas e parcelas",
+     "texto": "Abra uma fatura para ver vencimento, gastos, pagamentos e quanto falta. As parcelas dos próximos meses ficam na mesma tela.",
+     "onde": "Praticar, Faturas",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "fatura-aurora",
+       "alt": "Fatura de dezembro aberta com as despesas e os botões de ação",
+       "legenda": "A fatura do mês"
+      },
+      {
+       "f": "parcelas",
+       "alt": "Lista de parcelas lançadas e previstas",
+       "legenda": "O que vem pela frente"
+      }
+     ]
+    },
+    {
+     "id": "pdf",
+     "titulo": "Comparar a fatura com o PDF",
+     "texto": "Envie o PDF da fatura fictícia e veja o que só aparece nele. Aqui falta anotar uma compra de R$ 14,00.",
+     "onde": "Faturas, botão Conferir com PDF",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "pdf",
+       "alt": "Totais do PDF e do exercício lado a lado, com uma compra só no PDF"
+      }
+     ]
+    },
+    {
+     "id": "conciliar",
+     "titulo": "Conciliar a fatura",
+     "texto": "Compare os itens com o total informado. Quando a diferença chega a zero, marque a fatura como conciliada.",
+     "onde": "Faturas, botão Conferir fatura",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "conciliar",
+       "alt": "Valores registrados, campos de conferência e itens da fatura"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Trazer extratos",
+   "cenas": [
+    {
+     "id": "csv",
+     "titulo": "Importar CSV com prévia",
+     "texto": "Veja o efeito no saldo antes de gravar. Se uma linha parece repetida, você decide se ela se liga ao que já existe.",
+     "onde": "Praticar, Caixa, Importar CSV",
+     "tipo": "passos",
+     "imgs": [
+      {
+       "f": "csv-previa",
+       "alt": "Prévia do lote com total, efeito no saldo e linhas",
+       "legenda": "Confira a prévia"
+      },
+      {
+       "f": "csv-escolha",
+       "alt": "Escolha entre criar outro lançamento ou vincular ao existente",
+       "legenda": "Resolva a repetida"
+      },
+      {
+       "f": "csv-recibo",
+       "alt": "Recibo do lote confirmado",
+       "legenda": "Guarde o recibo"
+      }
+     ]
+    },
+    {
+     "id": "ofx",
+     "titulo": "Importar OFX",
+     "texto": "Confira se o banco e o final da conta do arquivo batem com a conta escolhida, e só então veja os lançamentos.",
+     "onde": "Praticar, Caixa, Importar OFX",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "ofx-contas",
+       "alt": "Comparação entre a conta do arquivo e a conta do exercício",
+       "legenda": "A conta certa"
+      },
+      {
+       "f": "ofx-previa",
+       "alt": "Prévia dos cinco lançamentos do arquivo",
+       "legenda": "Os lançamentos"
+      }
+     ]
+    },
+    {
+     "id": "corretoras",
+     "titulo": "Conferir com B3 e OKX",
+     "texto": "Compare a planilha da B3 com suas posições ou leia o CSV da OKX por tipo de movimento. Nada é lançado sozinho.",
+     "onde": "Praticar, Carteira",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "b3",
+       "alt": "Comparação com a planilha da B3, com uma quantidade diferente",
+       "legenda": "Planilha da B3"
+      },
+      {
+       "f": "okx",
+       "alt": "Movimentos lidos do CSV da OKX, separados por tipo",
+       "legenda": "CSV da OKX"
+      }
+     ]
+    },
+    {
+     "id": "desfazer",
+     "titulo": "Desfazer um lote inteiro",
+     "texto": "Importou o arquivo errado? Antes de confirmar, a sala mostra quanto o saldo vai mudar ao retirar o lote.",
+     "onde": "Histórico de lotes, Desfazer lote",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "desfazer",
+       "alt": "Pedido de confirmação para desfazer um lote, com o efeito no saldo"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Revisar e fechar o mês",
+   "cenas": [
+    {
+     "id": "categorias",
+     "titulo": "Categorias e limites",
+     "texto": "Dê categoria ao que está pendente e acompanhe quanto resta do limite de alimentação, transporte, lazer e saúde.",
+     "onde": "Praticar, Revisão do mês",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "categorizar",
+       "alt": "Formulário para escolher a categoria de um lançamento",
+       "legenda": "Revisar um gasto"
+      },
+      {
+       "f": "limites",
+       "alt": "Limites em reais com gasto e saldo de cada categoria",
+       "legenda": "Acompanhar limites"
+      }
+     ]
+    },
+    {
+     "id": "transferencias",
+     "titulo": "Ligar contas próprias",
+     "texto": "Uma saída e uma entrada do mesmo valor podem ser a mesma transferência. Confirme o par e ele deixa de contar como gasto e receita.",
+     "onde": "Revisão do mês, Transferências entre contas próprias",
+     "tipo": "passos",
+     "imgs": [
+      {
+       "f": "transferencia-par",
+       "alt": "Par possível entre a conta do dia a dia e a reserva",
+       "legenda": "O par sugerido"
+      },
+      {
+       "f": "transferencia-conferir",
+       "alt": "Confirmação do vínculo com a explicação do efeito",
+       "legenda": "Confirme o vínculo"
+      }
+     ]
+    },
+    {
+     "id": "fechar-mes",
+     "titulo": "Fechar o mês",
+     "texto": "Depois de revisar, guarde um retrato do mês. Se precisar corrigir, reabra informando o motivo.",
+     "onde": "Revisão do mês, Fechamento do mês",
+     "tipo": "passos",
+     "imgs": [
+      {
+       "f": "mes-revisado",
+       "alt": "Mês revisado com o botão Fechar mês",
+       "legenda": "Revisado"
+      },
+      {
+       "f": "mes-fechado",
+       "alt": "Mês fechado com contas, faturas e fluxo guardados",
+       "legenda": "Fechado"
+      },
+      {
+       "f": "mes-reabrir",
+       "alt": "Pedido de motivo para reabrir o mês",
+       "legenda": "Reabrir"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Praticar sem risco",
+   "cenas": [
+    {
+     "id": "anotar",
+     "titulo": "Anotar e ver o efeito",
+     "texto": "Registre uma saída fictícia e confira o saldo antes e depois. Se errar, anule o lançamento pelo histórico.",
+     "onde": "Praticar, Caixa, Anotar saída",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "recibo-saida",
+       "alt": "Recibo de uma saída com os saldos anterior e novo"
+      }
+     ]
+    },
+    {
+     "id": "celular",
+     "titulo": "Em tela estreita",
+     "texto": "Com a janela na largura de um celular, saldos, Livre hoje e carteira se reorganizam em uma coluna.",
+     "onde": "Praticar",
+     "tipo": "celular",
+     "imgs": [
+      {
+       "f": "cel-saldos",
+       "alt": "Saldos em tela estreita"
+      },
+      {
+       "f": "cel-livre",
+       "alt": "Livre hoje em tela estreita"
+      },
+      {
+       "f": "cel-carteira",
+       "alt": "Carteira em tela estreita"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

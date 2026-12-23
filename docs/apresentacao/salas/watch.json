@@ -1,0 +1,326 @@
+{
+ "id": "watch",
+ "nome": "Watch Room",
+ "curto": "Watch",
+ "frase": "Sua própria parede de cartazes",
+ "resumo": "Escolha o que ver pelo tempo que você tem, retome do ponto certo e guarde suas notas ao lado das do IMDb e do TVmaze.",
+ "capa": {
+  "f": "cartazes",
+  "alt": "Parede de cartazes com notas e a ficha de uma série ao lado"
+ },
+ "tema": {
+  "fundo": "#F5F4FA",
+  "papel": "#FFFFFF",
+  "tinta": "#211939",
+  "suave": "#5F5675",
+  "cor": "#5C3D9C",
+  "capa": "#221444",
+  "capaTinta": "#F7F5FF",
+  "titulo": "\"Outfit\",sans-serif",
+  "texto": "\"Inter\",sans-serif",
+  "letras": {
+   "Outfit": "outfit.woff2",
+   "Inter": "inter.woff2"
+  }
+ },
+ "grupos": [
+  {
+   "titulo": "A parede de cartazes",
+   "cenas": [
+    {
+     "id": "cartazes",
+     "titulo": "Cartazes",
+     "texto": "Veja o acervo como uma parede, com sua nota no canto de cada cartaz. Filtre por tempo, estado ou gênero e clique para abrir a ficha ao lado.",
+     "onde": "Acervo, Cartazes",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "cartazes",
+       "alt": "Parede de cartazes ordenada pela sua nota, com a ficha de Porto das Sombras aberta"
+      }
+     ]
+    },
+    {
+     "id": "notas",
+     "titulo": "Três notas lado a lado",
+     "texto": "A sua nota aparece junto das notas do IMDb e do TVmaze, cada uma com escala, votos e data. A sala não mistura tudo numa média.",
+     "onde": "Ficha do cartaz",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "ficha-notas",
+       "alt": "Ficha com a sua nota 9,5, IMDb 8,7 e TVmaze 8,4"
+      }
+     ]
+    },
+    {
+     "id": "fontes",
+     "titulo": "Buscar cartazes e notas",
+     "texto": "Você pede a busca e vê antes o que será enviado. Quando há mais de uma série parecida, é você quem escolhe qual é a sua.",
+     "onde": "Cartazes, botão Cartazes e notas",
+     "tipo": "dupla",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "fontes",
+       "alt": "Janela com a busca no TVmaze e a lista de notas do IMDb",
+       "legenda": "O que vai para cada fonte"
+      },
+      {
+       "f": "duvida",
+       "alt": "Três séries parecidas com cartaz, ano e canal para escolher",
+       "legenda": "Qual destas é a sua"
+      }
+     ]
+    },
+    {
+     "id": "trocar",
+     "titulo": "Trocar cartaz",
+     "texto": "Fique com a imagem do TVmaze, envie uma do seu computador ou use o cartaz desenhado pela sala. A imagem enviada fica só no computador.",
+     "onde": "Ficha do cartaz, botão de imagem",
+     "tipo": "lado",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "trocar",
+       "alt": "Opções de cartaz: TVmaze, lambe-lambe, imagem enviada e Escolher imagem"
+      }
+     ]
+    },
+    {
+     "id": "lambe",
+     "titulo": "Lambe-lambe",
+     "texto": "Obra sem imagem também ganha cartaz. A sala desenha um com o título, o formato, o ano e as cores do gênero.",
+     "onde": "Cartazes, obras sem imagem",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "lambe",
+       "alt": "Quatro cartazes desenhados pela sala, cada um com cores e formas do gênero"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Escolher o que ver",
+   "cenas": [
+    {
+     "id": "tempo",
+     "titulo": "Quanto tempo você tem",
+     "texto": "Toque em 25, 50 ou 100 minutos e a parede mostra só o que cabe, contando o que falta de cada título já começado.",
+     "onde": "Cartazes, botões de tempo",
+     "tipo": "passos",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "tempo-25",
+       "alt": "Com 25 minutos restam cinco títulos",
+       "legenda": "25 minutos"
+      },
+      {
+       "f": "tempo-100",
+       "alt": "Com 100 minutos aparecem vinte e três títulos",
+       "legenda": "100 minutos"
+      }
+     ]
+    },
+    {
+     "id": "plateia",
+     "titulo": "Plateia",
+     "texto": "Cada título ocupa uma poltrona. A sala acende os parecidos com o último que você viu e diz o motivo. Se quiser, peça outro.",
+     "onde": "Acervo, Plateia",
+     "tipo": "passos",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "plateia",
+       "alt": "Plateia em fileiras por gênero, com cinco poltronas acesas e ligadas por linhas",
+       "legenda": "Por gênero"
+      },
+      {
+       "f": "plateia-clima",
+       "alt": "Plateia em fileiras por clima, mostrando também os já vistos",
+       "legenda": "Por clima, com os já vistos"
+      }
+     ]
+    },
+    {
+     "id": "hoje",
+     "titulo": "Fila e planos do dia",
+     "texto": "Filtre o que quer ver pelo tempo livre e toque em Ver hoje. No Início, registre a sessão no diário, remarque ou dispense.",
+     "onde": "Acervo e Início",
+     "tipo": "dupla",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "desejos",
+       "alt": "Lista filtrada em Quero ver com até 100 minutos",
+       "legenda": "Quero ver que cabe em 100 minutos"
+      },
+      {
+       "f": "hoje",
+       "alt": "Início com duas sessões de hoje, uma aberta para registrar ou remarcar, e as próximas estreias",
+       "legenda": "As sessões de hoje"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Retomar de onde parou",
+   "cenas": [
+    {
+     "id": "continuar",
+     "titulo": "Continuar e próximo episódio",
+     "texto": "Os títulos em andamento mostram o minuto em que você parou. Nas séries em dia, o próximo episódio já pode ser registrado dali.",
+     "onde": "Início, Continuar",
+     "tipo": "larga",
+     "novo": true,
+     "imgs": [
+      {
+       "f": "continuar",
+       "alt": "Lista Continuar com barras de progresso e botões para registrar o próximo episódio"
+      }
+     ]
+    },
+    {
+     "id": "posicao",
+     "titulo": "Ficha da série",
+     "texto": "Guarde o ponto de cada episódio sem marcar como visto. Pause, abandone ou registre no diário quando terminar.",
+     "onde": "Ficha do título",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "ficha",
+       "alt": "Ficha de Porto das Sombras com a posição salva em 28:30",
+       "legenda": "A ficha"
+      },
+      {
+       "f": "posicao",
+       "alt": "Janela para salvar a posição em horas, minutos e segundos",
+       "legenda": "Salvar posição"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Estreias e avisos",
+   "cenas": [
+    {
+     "id": "agenda",
+     "titulo": "Agenda",
+     "texto": "Estreias, sessões planejadas e tarefas numa linha do tempo, com serviço, idioma e a marca de data confirmada ou provisória.",
+     "onde": "Agenda",
+     "tipo": "larga",
+     "imgs": [
+      {
+       "f": "agenda",
+       "alt": "Agenda a partir de hoje com estreias, sessões e uma tarefa"
+      }
+     ]
+    },
+    {
+     "id": "avisos",
+     "titulo": "Avisos e dublagem",
+     "texto": "Receba aviso de estreia e de áudio em português, com antecedência e horário de silêncio. Os avisos chegam enquanto a sala está aberta.",
+     "onde": "Agenda, Avisos e dublagem",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "agenda-avisos",
+       "alt": "Avisos de estreia e de dublagem com opções de adiar ou dispensar",
+       "legenda": "Os avisos"
+      },
+      {
+       "f": "dublagem",
+       "alt": "Preferências de avisos e obras com dublagem acompanhada",
+       "legenda": "Os ajustes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titulo": "Diário e apoio",
+   "cenas": [
+    {
+     "id": "diario",
+     "titulo": "Diário e retrospectiva",
+     "texto": "Veja o ano por mês, filme ou episódio. A retrospectiva separa por gênero e serviço e pode ser baixada.",
+     "onde": "Diário",
+     "tipo": "dupla",
+     "imgs": [
+      {
+       "f": "diario",
+       "alt": "Totais do ano e gráfico de registros por mês",
+       "legenda": "O ano em números"
+      },
+      {
+       "f": "retrospectiva",
+       "alt": "Retrospectiva com meses, gêneros e serviços",
+       "legenda": "Por mês, gênero e serviço"
+      }
+     ]
+    },
+    {
+     "id": "importar",
+     "titulo": "Trazer sua planilha",
+     "texto": "Escolha um arquivo CSV, diga o nome de cada coluna e confira linha por linha antes de importar para o diário.",
+     "onde": "Perfis e dados, Importar CSV",
+     "tipo": "lado",
+     "imgs": [
+      {
+       "f": "importar",
+       "alt": "Prévia da importação com seis sessões novas e a decisão de cada linha"
+      }
+     ]
+    },
+    {
+     "id": "tema",
+     "titulo": "Escuro ou claro",
+     "texto": "A sala abre no tema escuro. Um toque no alto da tela troca para o claro. Arraste para comparar.",
+     "onde": "Botão de tema",
+     "tipo": "compara",
+     "imgs": [
+      {
+       "f": "tema-escuro",
+       "alt": "Parede de cartazes no tema escuro",
+       "legenda": "Escuro"
+      },
+      {
+       "f": "tema-claro",
+       "alt": "Parede de cartazes no tema claro",
+       "legenda": "Claro"
+      }
+     ]
+    },
+    {
+     "id": "celular",
+     "titulo": "Tela estreita",
+     "texto": "Em largura de celular, os cartazes ficam três por linha e a ficha sobe numa janela. A sala continua abrindo só no próprio PC.",
+     "onde": "Janela estreita",
+     "tipo": "celular",
+     "imgs": [
+      {
+       "f": "cel-inicio",
+       "alt": "Início em tela estreita"
+      },
+      {
+       "f": "cel-cartazes",
+       "alt": "Parede de cartazes em tela estreita"
+      },
+      {
+       "f": "cel-ficha",
+       "alt": "Ficha com as três notas em tela estreita"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
