@@ -383,6 +383,17 @@
     gap: var(--space-1);
   }
 }
+/* Um segmento estreito demais para o nome: as etiquetas viram a mesma lista do celular, na ordem da faixa. */
+.cap--list .cap__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.cap--list .cap__label {
+  flex-direction: row;
+  align-items: center;
+  --cover-w: 32px;
+}
 @media (max-width: 719px) {
   /* Coluna estreita demais para o nome: as etiquetas viram uma lista acima da faixa. */
   .cap__labels {

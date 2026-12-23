@@ -18,14 +18,18 @@ export interface CapacityProps {
   free: number | null;
 }
 
+/** Abaixo desta fração da faixa, a coluna não comporta uma palavra do nome a partir de 720 px. */
+const MIN_LABEL_SHARE = 0.15;
+
 export default function Capacity({ items, free }: CapacityProps) {
   const asked = items.reduce((sum, item) => sum + item.minutes, 0);
   const total = Math.max(asked, free ?? 0, 1);
   const over = free !== null && asked > free ? asked - free : 0;
   const style = { "--total": total, "--free": free ?? total } as CSSProperties;
+  const narrow = items.some((item) => item.minutes / total < MIN_LABEL_SHARE);
   const columns = items.map((item) => `${Math.max(item.minutes, 1)}fr`).join(" ") + (asked < total ? ` ${total - asked}fr` : "");
   return (
-    <div className={`cap${free === null ? " cap--unknown" : ""}`} style={style}>
+    <div className={`cap${free === null ? " cap--unknown" : ""}${narrow ? " cap--list" : ""}`} style={style}>
       <ul className="cap__labels" style={{ "--cols": columns } as CSSProperties}>
         {items.map((item) => (
           <li className="cap__label" key={item.goal.id} data-cat={item.slug ?? undefined}>

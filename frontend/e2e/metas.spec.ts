@@ -145,6 +145,37 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+for (const theme of ["light", "dark"] as const) {
+  test(`meta de poucas horas ao lado de outras maiores mostra o nome sem quebrar palavras (${theme})`, async ({ page }, info) => {
+    const state = await mockGoals(page, theme);
+    const efforts: Record<number, number> = { 1: 900, 2: 120, 4: 120, 5: 1800 };
+    state.goals = goals().filter((goal) => efforts[goal.id]).map((goal) => ({ ...goal, state: "ativa", effort_minutes: efforts[goal.id] }));
+    await page.route(/\/api\/goals\/\d+\/fit\?/, (route) => {
+      const result = fit(1, "2026-10-24", "2026-10-31", true);
+      return route.fulfill({ json: { ...result, weeks: [{ ...result.weeks[0], demand_minutes: 2940, available_minutes: 4080, remaining_minutes: 1140, goal_effort_minutes: efforts }] } });
+    });
+    await page.goto("/metas");
+    await expect(page.getByText("68 h livres", { exact: true })).toBeVisible();
+    const names = page.locator(".cap__name");
+    await expect(names).toHaveText(["15 hLer 24 livros em 2026", "2 hZerar 5 jogos do backlog de RPG", "2 hAprender 12 músicas no violão", "30 hTerminar o curso de japonês"]);
+    for (const width of info.project.name === "celular" ? [390] : [1440, 1024, 720]) {
+      await page.setViewportSize({ width, height: 900 });
+      // Uma palavra dividida ocupa mais de uma linha.
+      await expect.poll(() => names.evaluateAll((items) => items.flatMap((item) => {
+        const text = item.lastChild!;
+        return [...text.textContent!.matchAll(/\S+/g)].filter((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1;
+        }).map((word) => word[0]);
+      })), { message: `${width} px` }).toEqual([]);
+      await checkScreen(page, info.project.name);
+      await page.screenshot({ path: info.outputPath(`metas-estreita-${theme}-${width}.png`) });
+    }
+  });
+}
+
 test("ajustar 2 h muda a manchete, mantém o foco e pode ser desfeito", async ({ page }, info) => {
   const state = await mockGoals(page);
   await page.goto("/metas");
